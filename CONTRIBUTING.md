@@ -32,4 +32,4 @@ No publiques archivos `.env`, credenciales, datos personales de clientes ni arch
 
 ## Integración
 
-La [integración nativa de Linear con GitLab](https://linear.app/docs/gitlab) enlaza merge requests y requiere un token de GitLab y un webhook configurados en las respectivas plataformas. No guardes el token en el repositorio. Los permisos de la integración y sus automatizaciones se administran en Linear y GitHub; enlazar una tarea manualmente no demuestra que la sincronización automática funcione.
+La [integración nativa de Linear con GitLab](https://linear.app/docs/gitlab) enlaza merge requests y requiere un token de GitLab y un webhook configurados en las respectivas plataformas. No guardes el token en el repositorio. Los permisos de la integración y sus automatizaciones se administran en Linear y GitLab; enlazar una tarea manualmente no demuestra que la sincronización automática funcione.
