@@ -1,0 +1,44 @@
+# Despliegue en boxd
+
+Máquina: `cevallos-marketplace`, región NYC, 2 vCPU y 8 GiB de RAM.
+
+- Tienda: https://cevallos-marketplace.nyc.boxd.sh/
+- Dashboard: https://cevallos-marketplace.nyc.boxd.sh/dashboard
+- Código desplegado: `/home/boxd/marketplace`.
+- Node.js: 22, instalado en `/home/boxd/.nvm`.
+- Configuración privada: `/home/boxd/.config/cevallos/{server,database,redis,storefront}.env`, modo 600. No copiar estos archivos a Git.
+
+PostgreSQL 16 y Redis 7 arrancan mediante `docker compose -f deploy/boxd/compose.yml up -d`. Sus puertos solo escuchan en loopback. Los datos persisten en volúmenes Docker. Redis conserva AOF cada segundo y no expulsa claves.
+
+API, Worker general, Worker de admisión y storefront son servicios systemd: `cevallos-api`, `cevallos-worker`, `cevallos-admission` y `cevallos-storefront`. Nginx escucha en 8000 y enruta API/dashboard/activos a 3000, y tienda a 3001. boxd termina HTTPS. Nginx establece el esquema HTTPS hacia Vendure y bloquea el buzón de desarrollo y GraphiQL. No publicar puertos de base de datos ni Redis mediante proxies boxd.
+
+La máquina no se suspende ni hiberna automáticamente: los vencimientos de reservas requieren Workers activos. Esto mantiene consumo de créditos. Se programaron copias de máquina cada 24 horas con retención de 7 días. No sustituye verificar periódicamente una restauración.
+
+## Operación
+
+```bash
+boxd machine exec cevallos-marketplace -- 'sudo systemctl status cevallos-api cevallos-worker cevallos-admission cevallos-storefront --no-pager'
+boxd machine exec cevallos-marketplace -- 'sudo journalctl -u cevallos-api -n 50 --no-pager'
+boxd machine exec cevallos-marketplace -- 'cd /home/boxd/marketplace && docker compose -f deploy/boxd/compose.yml ps'
+boxd machine backup now cevallos-marketplace --json
+```
+
+Antes de actualizar, hacer una copia de seguridad. Compilar con Node 22; para el servidor cargar `server.env` y ejecutar `npx vendure build all` desde `apps/server`. Para la tienda cargar `storefront.env` en el entorno del shell y ejecutar `npm run build -w storefront`. Reiniciar los servicios después de verificar la compilación. La API aplica migraciones al arrancar; no habilitar `synchronize`.
+
+## Alcance de la copia inicial
+
+Se copiaron PostgreSQL e imágenes del equipo local. Se renovaron JWT, secretos de infraestructura y contraseña del superadministrador; las sesiones copiadas se invalidaron. Las credenciales de acceso se entregan en un archivo privado del equipo del propietario. El despliegue no sincroniza automáticamente nuevos cambios locales.
+
+No se copiaron las colas Redis locales; las reservas persistidas se recuperan mediante el reconciliador existente. No iniciar pedidos reales hasta revisar pagos, tarifas, datos publicados y comunicaciones. El correo del proyecto sigue en modo de archivos local: falta configurar un proveedor SMTP para entrega externa.
+
+## Actualizaciones automáticas desde GitLab
+
+El job `deploy-production` se ejecuta únicamente para `main` protegida, después de la comprobación de tipos, en pipelines de push o lanzados desde la interfaz. Los merge requests no despliegan. `resource_group` y un bloqueo en la máquina evitan despliegues simultáneos.
+
+Requiere una variable GitLab `BOXD_TOKEN` enmascarada y protegida, con alcance de entorno `production`. Es una clave de boxd con acceso a la organización; la plataforma no ofrece aquí una clave restringida a esta única máquina. Debe renovarse antes de su vencimiento. No guardar esta clave ni los secretos de la aplicación en el código.
+
+El pipeline envía un archivo Git del commit, instala dependencias y compila en `/home/boxd/releases/<sha>-<pipeline>`. Los datos persistentes se comparten desde `/home/boxd/cevallos-shared`, y los secretos permanecen fuera de los releases. Solo tras compilar detiene API/Workers, guarda un dump privado de PostgreSQL y activa el release. Existe una breve interrupción de servicio durante la activación y migraciones. La tienda se compila contra la API actualmente activa: cambios incompatibles de esquema requieren coordinar el despliegue.
+
+Si falla la activación, el script intenta volver al código anterior y reiniciar servicios. No revierte migraciones de base de datos: si son incompatibles con el código anterior, se necesita recuperar el dump. Las copias SQL y releases quedan en disco para recuperación; revisar periódicamente su espacio y retención. El correo generado localmente sigue siendo un recurso de desarrollo, no un envío SMTP.
+
+La compilación, los permisos del job y un primer despliegue completo deben verificarse antes de considerar activa esta automatización.

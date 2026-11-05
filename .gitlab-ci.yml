@@ -1,0 +1,41 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+stages: [verify, deploy]
+
+type-check:
+  stage: verify
+  image: node:22
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run check-types -w server
+    - npm run check-types -w storefront
+
+deploy-production:
+  stage: deploy
+  image: node:22
+  resource_group: cevallos-production
+  interruptible: false
+  timeout: 30m
+  environment:
+    name: production
+    url: https://cevallos-marketplace.nyc.boxd.sh
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")'
+  script:
+    - test -n "$BOXD_TOKEN"
+    - curl -fsSL https://boxd.sh/downloads/install.sh -o /tmp/install-boxd.sh
+    - sh /tmp/install-boxd.sh --yes
+    - export PATH="$HOME/.local/bin:$PATH"
+    - git archive --format=tar HEAD -o /tmp/source.tar
+    - boxd machine cp /tmp/source.tar "cevallos-marketplace:/tmp/cevallos-${CI_PIPELINE_ID}.tar"
+    - boxd machine exec cevallos-marketplace -- "mkdir -p /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID} && tar xf /tmp/cevallos-${CI_PIPELINE_ID}.tar -C /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID} && bash /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID}/deploy/boxd/deploy.sh ${CI_COMMIT_SHA}"
