@@ -30,3 +30,15 @@ Antes de actualizar, hacer una copia de seguridad. Compilar con Node 22; para el
 Se copiaron PostgreSQL e imágenes del equipo local. Se renovaron JWT, secretos de infraestructura y contraseña del superadministrador; las sesiones copiadas se invalidaron. Las credenciales de acceso se entregan en un archivo privado del equipo del propietario. El despliegue no sincroniza automáticamente nuevos cambios locales.
 
 No se copiaron las colas Redis locales; las reservas persistidas se recuperan mediante el reconciliador existente. No iniciar pedidos reales hasta revisar pagos, tarifas, datos publicados y comunicaciones. El correo del proyecto sigue en modo de archivos local: falta configurar un proveedor SMTP para entrega externa.
+
+## Actualizaciones automáticas desde GitLab
+
+El job `deploy-production` se ejecuta únicamente para `main` protegida, después de la comprobación de tipos, en pipelines de push o lanzados desde la interfaz. Los merge requests no despliegan. `resource_group` y un bloqueo en la máquina evitan despliegues simultáneos.
+
+Requiere una variable GitLab `BOXD_TOKEN` enmascarada y protegida, con alcance de entorno `production`. Es una clave de boxd con acceso a la organización; la plataforma no ofrece aquí una clave restringida a esta única máquina. Debe renovarse antes de su vencimiento. No guardar esta clave ni los secretos de la aplicación en el código.
+
+El pipeline envía un archivo Git del commit, instala dependencias y compila en `/home/boxd/releases/<sha>-<pipeline>`. Los datos persistentes se comparten desde `/home/boxd/cevallos-shared`, y los secretos permanecen fuera de los releases. Solo tras compilar detiene API/Workers, guarda un dump privado de PostgreSQL y activa el release. Existe una breve interrupción de servicio durante la activación y migraciones. La tienda se compila contra la API actualmente activa: cambios incompatibles de esquema requieren coordinar el despliegue.
+
+Si falla la activación, el script intenta volver al código anterior y reiniciar servicios. No revierte migraciones de base de datos: si son incompatibles con el código anterior, se necesita recuperar el dump. Las copias SQL y releases quedan en disco para recuperación; revisar periódicamente su espacio y retención. El correo generado localmente sigue siendo un recurso de desarrollo, no un envío SMTP.
+
+La compilación, los permisos del job y un primer despliegue completo deben verificarse antes de considerar activa esta automatización.
