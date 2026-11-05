@@ -16,8 +16,11 @@ const nextConfig: NextConfig = {
     },
     images: {
         // This is necessary to display images from your local Vendure instance
-        dangerouslyAllowLocalIP: true,
+        dangerouslyAllowLocalIP: process.env.NODE_ENV !== 'production',
         remotePatterns: [
+            ...(process.env.VENDURE_SHOP_API_URL
+                ? [new URL('/assets/**', process.env.VENDURE_SHOP_API_URL)]
+                : []),
             {
                 hostname: 'readonlydemo.vendure.io',
             },
