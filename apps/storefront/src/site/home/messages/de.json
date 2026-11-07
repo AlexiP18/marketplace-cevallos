@@ -1,28 +1,33 @@
 {
   "Hero": {
-    "title": "Entdecke hochwertige",
-    "titleHighlight": "Produkte",
-    "subtitle": "Hochwertige Produkte zu außergewöhnlichen Preisen. Kostenloser Versand ab 50 €.",
-    "shopNow": "Jetzt einkaufen",
-    "viewCollections": "Kategorien ansehen"
+    "origin": "Cevallos · Tungurahua · Ecuador",
+    "title": "Dein nächster Schritt,",
+    "titleHighlight": "aus Cevallos.",
+    "subtitle": "Entdecke Schuhe lokaler Werkstätten. Vergleiche Modelle und Größen und finde dein Paar für den Alltag.",
+    "shopNow": "Schuhe entdecken",
+    "sellWithUs": "Werkstatt registrieren",
+    "viewCollections": "Katalog entdecken",
+    "craftTitle": "Ein Ort. Viele Werkstätten.",
+    "craftDescription": "Dieser Marktplatz vereint Schuhe aus Cevallos. Jede Werkstatt verwaltet ihren eigenen Katalog und Bestand.",
+    "footnote": "Lokale Werkstätten · Schuhe mit Herkunft"
   },
   "Home": {
-    "pageTitle": "Ihr One-Stop-Shop",
-    "description": "Entdecken Sie hochwertige Produkte zu wettbewerbsfähigen Preisen. Jetzt einkaufen und die besten Angebote für Elektronik, Mode, Haushaltswaren und mehr finden.",
-    "ogDescription": "Entdecken Sie hochwertige Produkte zu wettbewerbsfähigen Preisen. Jetzt die besten Angebote sichern.",
-    "whyShopWithUs": "Warum bei uns einkaufen",
+    "pageTitle": "Schuhe aus Cevallos",
+    "description": "Entdecke Schuhe aus den Werkstätten von Cevallos, Ecuador. Modelle, Größen und Farben auf einem Marktplatz.",
+    "ogDescription": "Entdecke die Schuhe und lokalen Werkstätten von Cevallos.",
+    "whyShopWithUs": "Von der Werkstatt zu deinem nächsten Schritt",
     "features": {
       "highQuality": {
-        "title": "Hohe Qualität",
-        "description": "Sorgfältig ausgewählte Premiumprodukte für Sie"
+        "title": "Lokale Hersteller entdecken",
+        "description": "Entdecke das Schuhangebot der Werkstätten von Cevallos an einem Ort."
       },
       "bestPrices": {
-        "title": "Beste Preise",
-        "description": "Wettbewerbsfähige Preise für alle unsere Produkte"
+        "title": "Dein Paar finden",
+        "description": "Vergleiche verfügbare Modelle, Größen und Farben vor dem Kauf."
       },
       "fastDelivery": {
-        "title": "Schnelle Lieferung",
-        "description": "Schneller und zuverlässiger Versand weltweit"
+        "title": "Bestellungen verfolgen",
+        "description": "Sieh deine Bestellungen und ihren Fortschritt in deinem Konto."
       }
     }
   }

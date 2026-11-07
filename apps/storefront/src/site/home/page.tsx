@@ -4,7 +4,7 @@ import {getRouteLocale} from "@/platform/i18n/server";
 import {HeroSection} from "@/site/home/hero-section";
 import {FeaturedProducts} from '@/features/products/featured-products';
 import {SITE_NAME, SITE_URL, buildCanonicalUrl} from "@/config/metadata";
-import {BadgeCheck, Tag, Zap} from "lucide-react";
+import {Store, Footprints, PackageCheck} from "lucide-react";
 import {getTranslations} from 'next-intl/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
 
@@ -32,9 +32,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const featureKeys = [
-    {icon: BadgeCheck, key: 'highQuality'},
-    {icon: Tag, key: 'bestPrices'},
-    {icon: Zap, key: 'fastDelivery'},
+    {icon: Store, key: 'highQuality'},
+    {icon: Footprints, key: 'bestPrices'},
+    {icon: PackageCheck, key: 'fastDelivery'},
 ] as const;
 
 export default async function Home() {
@@ -42,7 +42,7 @@ export default async function Home() {
     const t = await getTranslations({locale, namespace: 'Home'});
 
     return (
-        <div className="min-h-screen">
+        <div className="min-h-screen pt-16">
             <HeroSection/>
             <Suspense>
                 <FeaturedProducts/>

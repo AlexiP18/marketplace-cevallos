@@ -17,6 +17,9 @@
     "remove": "Remove",
     "enterCode": "Enter code",
     "apply": "Apply",
-    "sku": "SKU: {sku}"
+    "sku": "SKU: {sku}",
+    "increaseQuantity": "Increase quantity of {name}",
+    "decreaseQuantity": "Decrease quantity of {name}",
+    "removeProduct": "Remove {name}"
   }
 }

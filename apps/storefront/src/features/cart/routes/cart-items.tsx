@@ -35,7 +35,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
         return (
             <div className="container mx-auto px-4 py-16">
                 <div className="text-center">
-                    <h1 className="text-3xl font-bold mb-4">{t('empty')}</h1>
+                    <h2 className="text-3xl font-medium mb-4">{t('empty')}</h2>
                     <p className="text-muted-foreground mb-8">
                         {t('emptyMessage')}
                     </p>
@@ -62,7 +62,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                 alt={line.productVariant.name}
                                 width={120}
                                 height={120}
-                                className="rounded-xl object-cover w-full sm:w-[120px] h-[120px]"
+                                className="rounded-xl object-contain bg-muted p-2 w-full sm:w-[120px] h-[120px]"
                             />
                         </Link>
                     )}
@@ -99,6 +99,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                         variant="ghost"
                                         size="icon"
                                         className="h-9 w-9 rounded-full transition-all duration-200 hover:bg-background"
+                                        aria-label={t('decreaseQuantity', {name: line.productVariant.name})}
                                         disabled={line.quantity <= 1}
                                     >
                                         <Minus className="h-4 w-4"/>
@@ -118,8 +119,9 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                         variant="ghost"
                                         size="icon"
                                         className="h-9 w-9 rounded-full transition-all duration-200 hover:bg-background"
+                                        aria-label={t('increaseQuantity', {name: line.productVariant.name})}
                                     >
-                                        <Plus className="h-4 w-4"/>
+                                        <Plus className="h-4 w-4" aria-hidden="true"/>
                                     </Button>
                                 </form>
                             </div>
@@ -135,6 +137,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                     variant="ghost"
                                     size="icon"
                                     className="h-9 w-9 rounded-full text-destructive hover:text-destructive hover:bg-destructive/10 transition-colors duration-200"
+                                    aria-label={t('removeProduct', {name: line.productVariant.name})}
                                 >
                                     <X className="h-5 w-5"/>
                                 </Button>

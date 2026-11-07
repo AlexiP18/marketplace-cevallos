@@ -24,7 +24,7 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
                   alt={line.productVariant.name}
                   width={56}
                   height={56}
-                  className="object-cover w-full h-full"
+                  className="object-contain w-full h-full"
                 />
               </div>
             ) : (
@@ -106,7 +106,7 @@ export default function OrderSummary() {
     <>
       {/* Mobile: Collapsible summary */}
       <div className="lg:hidden">
-        <Card>
+        <Card className="rounded-2xl shadow-sm">
           <Collapsible open={isOpen} onOpenChange={setIsOpen}>
             <CollapsibleTrigger className="w-full">
               <CardHeader className="cursor-pointer">
@@ -135,7 +135,7 @@ export default function OrderSummary() {
 
       {/* Desktop: Always visible sticky summary */}
       <div className="hidden lg:block">
-        <Card className="sticky top-24">
+        <Card className="sticky top-24 rounded-2xl shadow-sm">
           <CardHeader>
             <CardTitle>{t('orderSummary')}</CardTitle>
           </CardHeader>

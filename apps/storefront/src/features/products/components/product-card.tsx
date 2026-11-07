@@ -18,7 +18,7 @@ export function ProductCard({product: productProp, preload}: ProductCardProps) {
     return (
         <Link
             href={`/product/${product.slug}`}
-            className="group block bg-card rounded-xl overflow-hidden border border-border hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+            className="group block bg-card rounded-xl overflow-hidden border border-border focus-visible:outline-2 focus-visible:outline-offset-4 hover:shadow-md motion-safe:hover:-translate-y-1 transition-all duration-300"
         >
             <div className="aspect-square relative bg-muted overflow-hidden">
                 {product.productAsset ? (
@@ -27,7 +27,7 @@ export function ProductCard({product: productProp, preload}: ProductCardProps) {
                         alt={product.productName}
                         fill
                         preload={preload}
-                        className="object-cover group-hover:scale-105 group-hover:opacity-90 transition-all duration-500"
+                        className="object-contain p-4 motion-safe:group-hover:scale-105 group-hover:opacity-90 transition-all duration-500"
                         sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
                     />
                 ) : (
@@ -36,7 +36,7 @@ export function ProductCard({product: productProp, preload}: ProductCardProps) {
                     </div>
                 )}
             </div>
-            <div className="p-4 space-y-2">
+            <div className="p-5 space-y-2">
                 <h3 className="font-medium leading-snug line-clamp-2 group-hover:text-primary transition-colors">
                     {product.productName}
                 </h3>

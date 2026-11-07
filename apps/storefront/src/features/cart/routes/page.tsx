@@ -20,8 +20,8 @@ export default async function CartPage() {
     const t = await getTranslations({locale, namespace: 'Cart'});
 
     return (
-        <div className="container mx-auto px-4 py-20">
-            <h1 className="text-3xl font-bold mb-8">{t('title')}</h1>
+        <div className="container mx-auto px-4 py-12 mt-16">
+            <h1 className="text-4xl font-medium mb-8 md:text-5xl">{t('title')}</h1>
 
             <Suspense fallback={<CartSkeleton />}>
                 <Cart/>

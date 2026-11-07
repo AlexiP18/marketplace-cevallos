@@ -95,8 +95,8 @@ export default function CheckoutFlow() {
       <div className="lg:col-span-2">
         <ReservationCountdown orderCode={order.code} activeOrder />
         {/* Step Progress Indicator */}
-        <div className="mb-8 hidden sm:block">
-          <div className="flex items-center justify-between">
+        <div className="mb-8 overflow-x-auto rounded-2xl border bg-card p-5" tabIndex={0} aria-label={t('pageTitle')}>
+          <div className="flex min-w-[28rem] items-center justify-between sm:min-w-0">
             {stepOrder.map((step, index) => (
               <div key={step} className="flex items-center flex-1 last:flex-0">
                 <div className="flex flex-col items-center gap-1.5">
@@ -146,7 +146,7 @@ export default function CheckoutFlow() {
           className="space-y-4"
         >
           {isGuest && (
-            <AccordionItem value="contact" className="border rounded-lg px-6">
+            <AccordionItem value="contact" className="border rounded-2xl bg-card px-4 sm:px-6">
               <AccordionTrigger className="hover:no-underline">
                 <div className="flex items-center gap-3">
                   <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
@@ -171,7 +171,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="shipping"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('shipping')}
           >
             <AccordionTrigger
@@ -200,7 +200,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="delivery"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('delivery')}
           >
             <AccordionTrigger
@@ -229,7 +229,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="payment"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('payment')}
           >
             <AccordionTrigger
@@ -258,7 +258,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="review"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('review')}
           >
             <AccordionTrigger

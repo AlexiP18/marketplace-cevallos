@@ -146,14 +146,14 @@ export default async function ProductDetailPage({
                     </BreadcrumbList>
                 </Breadcrumb>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16">
                     {/* Left Column: Image Carousel */}
                     <div className="lg:sticky lg:top-20 lg:self-start">
                         <ProductImageCarousel images={product.assets} />
                     </div>
 
                     {/* Right Column: Product Info */}
-                    <div>
+                    <div className="rounded-2xl border bg-card p-6 md:p-8">
                         <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} />
                     </div>
                 </div>

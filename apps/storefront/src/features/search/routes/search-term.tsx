@@ -14,8 +14,8 @@ export async function SearchTerm({searchParams}: SearchTermProps) {
     const t = await getTranslations({locale, namespace: 'Search'});
 
     return (
-        <div className="mb-6">
-            <h1 className="text-3xl font-bold">
+        <div className="mb-8 border-b pb-8">
+            <h1 className="text-4xl font-medium md:text-5xl">
                 {searchTerm ? t('resultsFor', {query: searchTerm}) : t('title')}
             </h1>
         </div>
@@ -24,7 +24,7 @@ export async function SearchTerm({searchParams}: SearchTermProps) {
 
 export function SearchTermSkeleton() {
     return (
-        <div className="mb-6">
+        <div className="mb-8 border-b pb-8">
             <div className="h-9 w-64 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
         </div>
     )

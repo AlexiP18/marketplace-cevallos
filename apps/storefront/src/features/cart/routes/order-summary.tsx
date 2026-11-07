@@ -1,5 +1,5 @@
 import { Link } from '@/platform/i18n/navigation';
-import {Button} from '@/components/ui/button';
+import {buttonVariants} from '@/components/ui/button-variants';
 import {Lock} from 'lucide-react';
 import {Price} from '@/features/pricing/price';
 import {getTranslations} from 'next-intl/server';
@@ -19,8 +19,8 @@ type ActiveOrder = {
 export async function OrderSummary({activeOrder}: { activeOrder: ActiveOrder }) {
     const t = await getTranslations('Cart');
     return (
-        <div className="border rounded-xl p-6 bg-card sticky top-24 shadow-sm">
-            <h2 className="text-xl font-bold mb-4">{t('orderSummary')}</h2>
+        <div className="border rounded-2xl p-6 md:p-8 bg-card shadow-sm">
+            <h2 className="text-2xl font-medium mb-4">{t('orderSummary')}</h2>
 
             <div className="space-y-2 mb-4">
                 <div className="flex justify-between text-sm">
@@ -60,14 +60,14 @@ export async function OrderSummary({activeOrder}: { activeOrder: ActiveOrder }) 
                 </div>
             </div>
 
-            <Button render={<Link href="/checkout" />} nativeButton={false} className="w-full" size="lg">{t('proceedToCheckout')}</Button>
+            <Link href="/checkout" className={buttonVariants({size: 'lg', className: 'w-full'})}>{t('proceedToCheckout')}</Link>
 
             <div className="flex items-center justify-center gap-1.5 mt-3 text-xs text-muted-foreground">
                 <Lock className="h-3 w-3" />
                 <span>{t('secureCheckout')}</span>
             </div>
 
-            <Button render={<Link href="/" />} nativeButton={false} variant="outline" className="w-full mt-3">{t('continueShopping')}</Button>
+            <Link href="/search" className={buttonVariants({variant: 'outline', className: 'w-full mt-3'})}>{t('continueShopping')}</Link>
         </div>
     );
 }

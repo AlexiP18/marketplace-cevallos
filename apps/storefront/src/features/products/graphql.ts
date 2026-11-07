@@ -74,3 +74,11 @@ export const GetProductDetailQuery = graphql(`
         }
     }
 `);
+
+export const FeaturedProductsQuery = graphql(`
+    query FeaturedProducts($input: SearchInput!) {
+        search(input: $input) {
+            items { ...ProductCard }
+        }
+    }
+`, [ProductCardFragment]);
