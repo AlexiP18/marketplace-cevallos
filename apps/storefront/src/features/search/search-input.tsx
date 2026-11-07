@@ -8,7 +8,7 @@ import {Input} from '@/components/ui/input';
 import {useTranslations} from 'next-intl';
 
 export function SearchInput({className = "w-64"}: {className?: string}) {
-    const t = useTranslations('Navigation');
+    const t = useTranslations('Search');
     const router = useRouter();
     const searchParams = useSearchParams();
     const [isPending, startTransition] = useTransition();
@@ -31,14 +31,14 @@ export function SearchInput({className = "w-64"}: {className?: string}) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
             <Input
                 type="search"
-                placeholder={t('searchProducts')}
+                placeholder={t('pageTitle')}
                 className="h-11 w-full rounded-full bg-card pl-10 pr-14"
-                aria-label={t('searchProducts')}
+                aria-label={t('pageTitle')}
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
                 disabled={isPending}
             />
-            <button type="submit" aria-label={t('searchProducts')} disabled={isPending} className="absolute right-1 top-1 flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2">
+            <button type="submit" aria-label={t('pageTitle')} disabled={isPending} className="absolute right-1 top-1 flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2">
                 <Search className="size-4" aria-hidden="true"/>
             </button>
         </form>

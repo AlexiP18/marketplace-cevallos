@@ -22,7 +22,7 @@ Se conservan las rutas de catálogo, registro de vendedor, cuenta y compra. La a
 
 Conservar las traducciones personalizadas de Home/Hero. Los enlaces de la portada utilizan buttonVariants con enlaces semánticos. FeaturedProductsQuery se limita al contrato ProductCard del dominio de productos.
 
-SearchInput pertenece ahora a features/search y se reutiliza desde navegación y catálogo. buttonVariants está separado en un módulo sin directiva de cliente para poder invocarse desde Server Components. Se preservan validaciones, importes y mutaciones existentes del carrito y checkout.
+SearchInput pertenece ahora a features/search, usa las traducciones propias de Search y se reutiliza desde navegación y catálogo. buttonVariants está separado en un módulo sin directiva de cliente para poder invocarse desde Server Components. Se preservan validaciones, importes y mutaciones existentes del carrito y checkout.
 
 ## Verification
 
