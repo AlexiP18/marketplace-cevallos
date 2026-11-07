@@ -45,6 +45,17 @@
         "question": "Wohin kann geliefert werden?",
         "answer": "Prüfe die verfügbaren Länder und Versandarten im Checkout, bevor du bestellst."
       }
+    },
+    "gallery": {
+      "enlarge": "{name}, Foto {index} vergrößern",
+      "imageAlt": "{name}, Foto {index}",
+      "previous": "Vorheriges Foto",
+      "next": "Nächstes Foto",
+      "close": "Vergrößertes Foto schließen",
+      "select": "Foto {index} anzeigen",
+      "counter": "{current} / {total}",
+      "hint": "Öffne ein Foto für mehr Details",
+      "instructions": "Mit den Pfeilen zwischen Fotos wechseln. Escape schließt die Ansicht."
     }
   }
 }
