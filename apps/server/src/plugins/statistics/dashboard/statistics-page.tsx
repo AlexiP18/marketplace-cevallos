@@ -1,5 +1,6 @@
 import { generateWorkerFile } from '../../marketplace/dashboard/file-jobs';
-import { api, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useAuth, useChannel, useQuery } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useAuth, useChannel, useQuery } from '@vendure/dashboard';
+import { Banknote, ShoppingBag, Footprints, ChartNoAxesCombined, FileDown, Sheet } from 'lucide-react';
 import { isSuperadmin } from '../../multivendor/dashboard/superadmin-scope';
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -289,8 +290,8 @@ export function StatisticsPage() {
         window.setTimeout(() => URL.revokeObjectURL(url), 300_000);
     }
 
-    return <div className="space-y-6 p-6">
-        <div><h1 className="text-2xl font-semibold">Estadísticas de calzado</h1><p className="text-sm text-muted-foreground">Pedidos pagados del canal activo, en su moneda. Ventas de artículos con descuentos e impuestos, sin envío y antes de reembolsos.</p></div>
+    return <div className="cevallos-statistics space-y-6 p-4 md:p-6">
+        <div className="max-w-3xl space-y-2"><p className="text-xs font-semibold uppercase tracking-widest text-primary">Ventas y demanda</p><h1 className="text-3xl font-semibold">Estadísticas de calzado</h1><p className="text-sm leading-relaxed text-muted-foreground">Pedidos pagados del canal activo, en su moneda. Ventas de artículos con descuentos e impuestos, sin envío y antes de reembolsos.</p></div>
         <div className="flex flex-wrap items-end gap-3 rounded-md border p-4">
             <label className="text-sm">Desde<input type="date" value={start} onChange={event => setStart(event.target.value)} className="mt-1 block h-9 rounded-md border bg-background px-2" /></label>
             <label className="text-sm">Hasta<input type="date" value={end} onChange={event => setEnd(event.target.value)} className="mt-1 block h-9 rounded-md border bg-background px-2" /></label>
@@ -301,20 +302,20 @@ export function StatisticsPage() {
         {statistics.error && <p className="text-sm text-destructive">No se pudieron cargar las estadísticas: {String(statistics.error)}</p>}
         {report && valid && <Tabs value={activeTab} onValueChange={value => setActiveTab(value as ReportTab)} className="space-y-4">
             <TabsList className="h-auto flex-wrap"><TabsTrigger value="resumen">Resumen</TabsTrigger><TabsTrigger value="productos">Productos y variantes</TabsTrigger><TabsTrigger value="matriz">Tallas y colores</TabsTrigger><TabsTrigger value="inventario">Inventario y reposición</TabsTrigger><TabsTrigger value="catalogo">Catálogo y rotación</TabsTrigger></TabsList>
-            <div className="flex flex-wrap items-center gap-3"><Button type="button" onClick={generateReport} disabled={statistics.isFetching}>Generar informe PDF</Button><span className="text-xs text-muted-foreground">El PDF incluye la pestaña y filtros actuales.</span><Button type="button" variant="outline" onClick={() => void exportExcel()} disabled={excelBusy || statistics.isFetching}>{excelBusy ? 'Generando Excel en el Worker…' : 'Descargar Excel del período'}</Button></div>
+            <div className="flex flex-wrap items-center gap-3"><Button type="button" onClick={generateReport} disabled={statistics.isFetching}><FileDown className="size-4" aria-hidden="true" />Generar informe PDF</Button><span className="text-xs text-muted-foreground">El PDF incluye la pestaña y filtros actuales.</span><Button type="button" variant="outline" onClick={() => void exportExcel()} disabled={excelBusy || statistics.isFetching}><Sheet className="size-4" aria-hidden="true" />{excelBusy ? 'Generando Excel en el Worker…' : 'Descargar Excel del período'}</Button></div>
             {pdfError && <p className="text-sm text-destructive" role="alert">{pdfError}</p>}
             <TabsContent value="resumen" className="space-y-4">
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                     {[
-                        { label: 'Ventas de artículos', value: money(report.summary.articleSales, currency), previous: change(report.summary.previousArticleSales, report.summary.articleSales) },
-                        { label: 'Pedidos pagados', value: report.summary.orderCount.toLocaleString('es-EC'), previous: change(report.summary.previousOrderCount, report.summary.orderCount) },
-                        { label: 'Pares vendidos', value: report.summary.pairCount.toLocaleString('es-EC'), previous: change(report.summary.previousPairCount, report.summary.pairCount) },
-                        { label: 'Promedio por pedido', value: money(report.summary.averageOrderValue, currency), previous: 'Solo artículos, sin envío' },
-                    ].map(card => <div key={card.label} className="rounded-md border p-4"><div className="text-sm text-muted-foreground">{card.label}</div><div className="mt-2 text-2xl font-semibold">{card.value}</div><div className="mt-1 text-xs text-muted-foreground">{card.previous}</div></div>)}
+                        { label: 'Ventas de artículos', icon: Banknote, value: money(report.summary.articleSales, currency), previous: change(report.summary.previousArticleSales, report.summary.articleSales) },
+                        { label: 'Pedidos pagados', icon: ShoppingBag, value: report.summary.orderCount.toLocaleString('es-EC'), previous: change(report.summary.previousOrderCount, report.summary.orderCount) },
+                        { label: 'Pares vendidos', icon: Footprints, value: report.summary.pairCount.toLocaleString('es-EC'), previous: change(report.summary.previousPairCount, report.summary.pairCount) },
+                        { label: 'Promedio por pedido', icon: ChartNoAxesCombined, value: money(report.summary.averageOrderValue, currency), previous: 'Solo artículos, sin envío' },
+                    ].map(card => <Card key={card.label}><CardContent><div className="flex items-start justify-between gap-3"><div className="text-sm font-medium text-muted-foreground">{card.label}</div><span className="rounded-lg bg-accent p-2 text-accent-foreground"><card.icon className="size-4" aria-hidden="true" /></span></div><div className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{card.value}</div><div className="mt-2 text-xs leading-relaxed text-muted-foreground">{card.previous}</div></CardContent></Card>)}
                 </div>
                 <div className="rounded-md border p-4 text-sm">Reembolsos registrados para estos pedidos: <strong>{money(report.summary.refundedAmount, currency)}</strong> · pares asociados a reembolsos: <strong>{report.summary.refundedPairs}</strong>. El importe de reembolsos puede incluir envío o ajustes generales.</div>
                 <section className="rounded-md border p-4"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-medium">Evolución de ventas</h2><label className="text-sm">Agrupar por <select value={grouping} onChange={event => setGrouping(event.target.value as typeof grouping)} className="ml-2 h-9 rounded-md border bg-background px-2"><option value="day">Día</option><option value="week">Semana</option><option value="month">Mes</option></select></label></div>
-                    <div role="img" aria-label="Gráfico de ventas de artículos por período" className="h-72 w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" minTickGap={24} /><YAxis tickFormatter={value => String(Math.round(Number(value) / 100))} /><Tooltip formatter={value => money(Number(value), currency)} /><Bar dataKey="articleSales" name="Ventas" fill="#2563eb" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
+                    <div role="img" aria-label="Gráfico de ventas de artículos por período" className="h-72 w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" minTickGap={24} /><YAxis tickFormatter={value => String(Math.round(Number(value) / 100))} /><Tooltip formatter={value => money(Number(value), currency)} contentStyle={{ backgroundColor: 'var(--popover)', borderColor: 'var(--border)', borderRadius: '0.75rem', color: 'var(--popover-foreground)' }} itemStyle={{ color: 'var(--popover-foreground)' }} /><Bar dataKey="articleSales" name="Ventas" fill="var(--chart-1)" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>
                 </section>
             </TabsContent>
             {generalOnly && <>

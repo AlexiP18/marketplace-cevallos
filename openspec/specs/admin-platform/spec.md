@@ -5,6 +5,19 @@ Definir el acceso y los límites comunes de las extensiones del administrador de
 
 ## Requirements
 
+### Requirement: Identidad visual de la administración
+El dashboard SHALL usar una identidad visual común de Cevallos en el acceso, cabecera, navegación, tablas y estadísticas, con superficies y textos legibles en los modos claro y oscuro. La personalización SHALL conservar los controles de teclado, estados desactivados, mensajes de error y restricciones de navegación existentes.
+
+#### Scenario: Cambio de apariencia
+- **GIVEN** un usuario autenticado con acceso al dashboard
+- **WHEN** cambia entre los modos claro y oscuro
+- **THEN** los controles, tarjetas y gráficos utilizan los colores del modo seleccionado y siguen siendo legibles
+
+#### Scenario: Navegación según el rol
+- **GIVEN** un superadministrador o un usuario de almacén
+- **WHEN** usa el dashboard personalizado en escritorio o móvil
+- **THEN** conserva únicamente las secciones autorizadas para su rol y canal, sin que el tema habilite menús o selectores restringidos
+
 ### Requirement: Secciones de administración
 El administrador SHALL ofrecer navegación a Multivendedor, Etiquetas y Estadísticas de calzado junto al catálogo de Vendure.
 

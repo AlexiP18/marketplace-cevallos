@@ -28,6 +28,38 @@ export default defineConfig({
             // These types can be used in your dashboard extensions to provide
             // type safety when writing queries and mutations.
             gqlOutputPath: './src/gql',
+            theme: {
+                light: {
+                    background: '#f3f6f4', foreground: '#192f2a',
+                    card: '#ffffff', 'card-foreground': '#192f2a',
+                    primary: '#17634b', 'primary-foreground': '#ffffff',
+                    secondary: '#e8efeb', 'secondary-foreground': '#264b3e',
+                    muted: '#edf2ef', 'muted-foreground': '#556962',
+                    accent: '#e1eee7', 'accent-foreground': '#174a37',
+                    border: '#d8e2dc', input: '#d0ddd5', ring: '#39826b',
+                    sidebar: '#122d25', 'sidebar-foreground': '#e6f0ec',
+                    'sidebar-primary': '#9de0c2', 'sidebar-primary-foreground': '#122d25',
+                    'sidebar-accent': '#244b3c', 'sidebar-accent-foreground': '#ffffff',
+                    'sidebar-border': '#305143', 'sidebar-ring': '#9de0c2',
+                    'chart-1': '#17634b', brand: '#17634b', 'brand-foreground': '#ffffff',
+                },
+                dark: {
+                    background: '#111e1a', foreground: '#e4eee8',
+                    card: '#192a23', 'card-foreground': '#e4eee8',
+                    popover: '#192a23', 'popover-foreground': '#e4eee8',
+                    primary: '#8dd8b9', 'primary-foreground': '#10251b',
+                    secondary: '#263d32', 'secondary-foreground': '#d5e8dc',
+                    muted: '#21372c', 'muted-foreground': '#adc2b5',
+                    accent: '#2b4839', 'accent-foreground': '#e4eee8',
+                    border: '#365044', input: '#405c4d', ring: '#8dd8b9',
+                    sidebar: '#0c1713', 'sidebar-foreground': '#d7e8dd',
+                    'sidebar-primary': '#8dd8b9', 'sidebar-primary-foreground': '#10251b',
+                    'sidebar-accent': '#244b3c', 'sidebar-accent-foreground': '#ffffff',
+                    'sidebar-border': '#2b4437', 'sidebar-ring': '#8dd8b9',
+                    'chart-1': '#8dd8b9', brand: '#8dd8b9', 'brand-foreground': '#10251b',
+                },
+                additionalStylesheets: [resolve(__dirname, 'src/plugins/multivendor/dashboard/administration.css')],
+            },
         }),
     ],
     resolve: {
