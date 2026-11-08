@@ -11,6 +11,9 @@ export default defineConfig({
     },
     plugins: [
         vendureDashboardPlugin({
+            // Keep the dashboard shell and extensions on the same bundled contexts.
+            useExperimentalBundle: true,
+            disablePlugins: { bundleEntry: true },
             // The vendureDashboardPlugin will scan your configuration in order
             // to find any plugins which have dashboard extensions, as well as
             // to introspect the GraphQL schema based on any API extensions
@@ -61,6 +64,17 @@ export default defineConfig({
                 additionalStylesheets: [resolve(__dirname, 'src/plugins/multivendor/dashboard/administration.css')],
             },
         }),
+        {
+            name: 'cevallos-themed-dashboard-entry',
+            transformIndexHtml: {
+                order: 'pre',
+                // Vendure 3.7's bundle entry omits additionalStylesheets and loads its defaults last.
+                handler: html => html.replace(
+                    /<script\s+type="module"\s+src="[^"]*src\/app\/main\.jsx"\s*><\/script>/,
+                    '<script type="module">import "/dist/bundle/dashboard.css"; import "/src/app/styles.css"; import "/dist/bundle/main.js";</script>',
+                ),
+            },
+        },
     ],
     resolve: {
         alias: {
