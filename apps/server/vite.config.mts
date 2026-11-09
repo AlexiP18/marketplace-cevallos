@@ -66,6 +66,13 @@ export default defineConfig({
         }),
         {
             name: 'cevallos-themed-dashboard-entry',
+            transform(code, id) {
+                if (!/\/@vendure\/dashboard\/dist\/bundle\/chunks\/main-[^/?]+\.js(?:\?.*)?$/.test(id.replaceAll('\\', '/'))) return;
+                // Vendure 3.7.3 bakes in "/"; emitted assets lose its module-path base detection.
+                const entry = 'const processedBaseUrl = deriveBaseUrl(typeof import.meta?.url === "string" ? import.meta.url : "", "/");';
+                if (!code.includes(entry)) throw new Error('Revisar la base del bundle de Vendure: la entrada del SDK cambió.');
+                return { code: code.replace(entry, entry.replace('"/");', 'import.meta.env.BASE_URL);')), map: null };
+            },
             transformIndexHtml: {
                 order: 'pre',
                 // Vendure 3.7's bundle entry omits additionalStylesheets and loads its defaults last.
