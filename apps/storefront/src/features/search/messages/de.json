@@ -17,7 +17,8 @@
     "resultsFor": "Suchergebnisse für \"{query}\"",
     "resultsTitle": "Suchergebnisse für \"{query}\"",
     "metaDescription": "Produkte für \"{query}\" bei {siteName} finden",
-    "metaCatalogDescription": "Durchsuchen Sie unseren Produktkatalog bei {siteName}"
+    "metaCatalogDescription": "Durchsuchen Sie unseren Produktkatalog bei {siteName}",
+    "placeholder": "Schuhe, Modelle und mehr suchen…"
   },
   "FootwearFilters": {
     "title": "Schuhmerkmale",

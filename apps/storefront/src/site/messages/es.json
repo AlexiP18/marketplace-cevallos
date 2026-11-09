@@ -1,0 +1,26 @@
+{
+  "NotFound": {
+    "title": "Página no encontrada",
+    "message": "La página que buscas no existe, cambió de dirección o no está disponible temporalmente.",
+    "goHome": "Ir al inicio",
+    "browseProducts": "Explorar calzado",
+    "popularCollections": "Categorías populares"
+  },
+  "Footer": {
+    "description": "Calzado de los talleres de Cevallos, Ecuador. Conoce a los productores locales y encuentra tu próximo par.",
+    "categories": "Categorías",
+    "customer": "Tu cuenta",
+    "shopAll": "Ver todo el calzado",
+    "orders": "Mis pedidos",
+    "account": "Mi cuenta",
+    "vendure": "Vendure",
+    "github": "GitHub",
+    "documentation": "Documentación",
+    "sourceCode": "Código fuente",
+    "copyright": "Calzado Cevallos. Todos los derechos reservados.",
+    "poweredBy": "Desarrollado con",
+    "makersTitle": "Hecho por talleres locales",
+    "makersDescription": "Ofrece tu calzado en el marketplace y gestiona tu propio almacén.",
+    "joinMarketplace": "Registrar un taller"
+  }
+}

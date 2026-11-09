@@ -1,6 +1,6 @@
 import { Link } from '@/platform/i18n/navigation';
 import {buttonVariants} from '@/components/ui/button-variants';
-import {Lock} from 'lucide-react';
+import {ClipboardCheck} from 'lucide-react';
 import {Price} from '@/features/pricing/price';
 import {getTranslations} from 'next-intl/server';
 
@@ -63,7 +63,7 @@ export async function OrderSummary({activeOrder}: { activeOrder: ActiveOrder }) 
             <Link href="/checkout" className={buttonVariants({size: 'lg', className: 'w-full'})}>{t('proceedToCheckout')}</Link>
 
             <div className="flex items-center justify-center gap-1.5 mt-3 text-xs text-muted-foreground">
-                <Lock className="h-3 w-3" />
+                <ClipboardCheck className="h-3 w-3" />
                 <span>{t('secureCheckout')}</span>
             </div>
 

@@ -17,7 +17,7 @@ export function FootwearFilters({values}: {values: FootwearFilterValues}) {
         params.delete('page');
         router.push(`${pathname}?${params}`);
     }
-    return <div className="mb-6 space-y-3 rounded-md border p-4"><h2 className="font-semibold">{t('title')}</h2>
+    return <div className="space-y-3">
         {keys.map(key => {
             const items = [{value: '', label: t('any')}, ...Array.from(new Set([...(values[key] || []), ...(search.get(key) ? [search.get(key)!] : [])])).sort((a,b) => a.localeCompare(b, undefined, {numeric: true})).map(value => ({value, label: value}))];
             return <div key={key} className="text-sm"><label htmlFor={`footwear-${key}`}>{t(key)}</label>

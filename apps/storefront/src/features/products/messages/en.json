@@ -24,7 +24,7 @@
     "trustBadges": {
       "fastShipping": "Delivery options at checkout",
       "freeReturns": "Review size and color",
-      "secureCheckout": "Protected checkout",
+      "secureCheckout": "Review before payment",
       "guarantee": "Order details in your account"
     },
     "faq": {
@@ -56,6 +56,11 @@
       "counter": "{current} / {total}",
       "hint": "Open a photo to see more detail",
       "instructions": "Use the arrows to browse photos. Press Escape to close."
-    }
+    },
+    "viewDetails": "View sizes and details",
+    "priceHint": "The final price depends on your chosen variant.",
+    "unavailableCombination": "This combination is unavailable. Try another size or color.",
+    "previousProducts": "Previous products",
+    "nextProducts": "More products"
   }
 }

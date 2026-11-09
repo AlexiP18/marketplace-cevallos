@@ -30,7 +30,7 @@ export async function Cart() {
         <div className="grid lg:grid-cols-3 gap-8">
             <CartItems activeOrder={activeOrder}/>
 
-            <div className="space-y-4 lg:col-span-1 lg:sticky lg:top-24 lg:self-start">
+            <div className="space-y-4 lg:col-span-1 lg:sticky lg:top-40 lg:self-start">
                 <OrderSummary activeOrder={activeOrder}/>
                 <PromotionCode activeOrder={activeOrder}/>
             </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import {primeFeedback, playFeedback} from '@/features/shopping/preferences';
+import {SaveProductButton} from '@/features/shopping/widgets';
 import {safeHtml} from '@/lib/safe-html';
 
 import {useState, useMemo, useTransition} from 'react';
@@ -19,6 +21,7 @@ interface ProductInfoProps {
     product: {
         id: string;
         name: string;
+        slug: string;
         description: string;
         variants: Array<{
             id: string;
@@ -120,11 +123,13 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
     const handleAddToCart = async () => {
         if (!selectedVariant) return;
 
+        primeFeedback();
         startTransition(async () => {
             const result = await addToCart(selectedVariant.id, 1);
 
             if (result.success) {
                 setIsAdded(true);
+                playFeedback('success');
                 toast.success(t('addedToCartMessage'), {
                     description: t('addedToCartDescription', {name: product.name}),
                 });
@@ -141,17 +146,19 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
 
     const isInStock = selectedVariant && selectedVariant.stockLevel !== 'OUT_OF_STOCK';
     const canAddToCart = selectedVariant && isInStock;
+    const displayPrice = selectedVariant?.priceWithTax ?? (product.variants.length ? Math.min(...product.variants.map(v => v.priceWithTax)) : null);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 rounded-2xl border bg-card p-5 sm:p-7">
             {/* Product Title & Price */}
-            <div className="space-y-2">
-                <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{product.name}</h1>
-                {selectedVariant && (
-                    <p className="text-2xl md:text-3xl text-muted-foreground font-semibold mt-3">
-                        <Price value={selectedVariant.priceWithTax} currencyCode={currencyCode}/>
-                    </p>
-                )}
+            <div className="relative space-y-2">
+                <SaveProductButton product={product}/>
+                <h1 className="pr-12 text-3xl md:text-4xl font-bold tracking-tight">{product.name}</h1>
+                {displayPrice !== null && <p className="mt-3 text-3xl font-semibold tabular-nums">
+                    {!selectedVariant && product.variants.length > 1 && <span className="mr-2 text-sm font-normal text-muted-foreground">{t('from')}</span>}
+                    <Price value={displayPrice} currencyCode={currencyCode}/>
+                </p>}
+                {!selectedVariant && displayPrice !== null && <p className="text-xs text-muted-foreground">{t('priceHint')}</p>}
             </div>
 
             <Separator />
@@ -165,10 +172,8 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
             {product.optionGroups.length > 0 && (
                 <div className="space-y-5">
                     {product.optionGroups.map((group) => (
-                        <div key={group.id} className="space-y-3">
-                            <Label className="text-base font-semibold">
-                                {group.name}
-                            </Label>
+                        <fieldset key={group.id} className="space-y-3">
+                            <legend className="text-base font-semibold">{group.name}</legend>
                             <RadioGroup
                                 value={selectedOptions[group.id] || ''}
                                 onValueChange={(value) => handleOptionChange(group.id, value)}
@@ -183,7 +188,7 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                                             />
                                             <Label
                                                 htmlFor={option.id}
-                                                className="flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-4 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-all"
+                                                className="flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-4 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
                                             >
                                                 {option.name}
                                             </Label>
@@ -191,11 +196,12 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                                     ))}
                                 </div>
                             </RadioGroup>
-                        </div>
+                        </fieldset>
                     ))}
                 </div>
             )}
 
+            {Object.keys(selectedOptions).length === product.optionGroups.length && !selectedVariant && <p role="status" className="text-sm text-destructive">{t('unavailableCombination')}</p>}
             {/* Stock Status */}
             {selectedVariant && (
                 <div className="text-sm">

@@ -35,3 +35,7 @@ Translations live with their feature or site module. Each owner exposes one top-
 ## Route types
 
 Feature route implementations use Next.js-generated `PageProps` and `LayoutProps` with their concrete filesystem route. This keeps route parameters checked against the `app/` tree even though the thin files under `app/` delegate their implementations to features.
+
+### Marketplace de calzado
+
+`shopping` es propietario de favoritos locales, consentimiento de audio y feedback. Sus módulos públicos `widgets`, `preferences` y `experience` se consumen desde la composición del sitio y productos. Solo persiste referencias validadas; la disponibilidad y los precios se consultan a Vendure al abrir el producto. `seller/discovery` consulta únicamente perfiles activos y campos públicos del plugin multivendedor; no atribuye productos a un vendedor sin vínculo explícito. Las rutas de registro delegan en el dominio seller. Las traducciones permanecen en su dominio y se componen en `site/i18n/messages.ts` para es/en/de.

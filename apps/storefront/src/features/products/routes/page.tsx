@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import { notFound } from 'next/navigation';
 import { cacheLife, cacheTag } from 'next/cache';
-import { Truck, RotateCcw, ShieldCheck, Clock } from 'lucide-react';
+import { Truck, RotateCcw, ClipboardCheck, Clock } from 'lucide-react';
 import { routing } from '@/platform/i18n/routing';
 import {
     SITE_NAME,
@@ -122,7 +122,7 @@ export default async function ProductDetailPage({
 
     return (
         <>
-            <div className="container mx-auto px-4 py-8 mt-16">
+            <div className="container mx-auto px-4 py-8">
                 {/* Breadcrumb Navigation */}
                 <Breadcrumb className="mb-6">
                     <BreadcrumbList>
@@ -148,12 +148,12 @@ export default async function ProductDetailPage({
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16">
                     {/* Left Column: Image Carousel */}
-                    <div className="lg:sticky lg:top-20 lg:self-start">
+                    <div className="lg:sticky lg:top-40 lg:self-start">
                         <ProductImageCarousel images={product.assets} productName={product.name} />
                     </div>
 
                     {/* Right Column: Product Info */}
-                    <div className="rounded-2xl border bg-card p-6 md:p-8">
+                    <div>
                         <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} />
                     </div>
                 </div>
@@ -172,7 +172,7 @@ export default async function ProductDetailPage({
                             {t('trustBadges.freeReturns')}
                         </div>
                         <div className="inline-flex items-center gap-2 rounded-full bg-muted/60 px-4 py-2 text-sm font-medium text-muted-foreground">
-                            <ShieldCheck className="h-4 w-4 text-primary" />
+                            <ClipboardCheck className="h-4 w-4 text-primary" />
                             {t('trustBadges.secureCheckout')}
                         </div>
                         <div className="inline-flex items-center gap-2 rounded-full bg-muted/60 px-4 py-2 text-sm font-medium text-muted-foreground">

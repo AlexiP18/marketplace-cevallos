@@ -1,20 +1,38 @@
-# Selección de herramientas para el storefront
+# Herramientas del baúl aplicadas al marketplace (ECOMM-48)
 
-Se consultó devtools_graph.query_graph sobre el baúl `/home/joelpp/Escritorio/devtools-kit`, con la pregunta «Frontend UI React Tailwind shadcn herramientas tienda comercio electrónico». El grafo condujo al mapa Frontend & UI. Como sus fichas individuales no están representadas en el grafo actual, se leyeron las notas de shadcn/ui, Lucide, React Bits y Magic UI en `wiki/resources/tools`.
+Se consultó `devtools_graph.query_graph` antes de implementar el rediseño. El resultado llevó a `wiki/mocs/moc-frontend-ui.md` del baúl `/home/joelpp/Escritorio/devtools-kit`, conectado a 15 notas. El grafo actual indexa los mapas temáticos; las fichas individuales se leyeron siguiendo sus enlaces en `wiki/resources/tools`. No se modificó el baúl.
 
-| Herramienta del baúl | Decisión en este cambio |
+## Ficha recomendada: Impeccable
+
+| Campo | Selección |
 | --- | --- |
-| shadcn/ui | Reutilizar componentes locales y buttonVariants para los enlaces de la portada. Ya está instalado, con Base UI y Tailwind. |
-| Lucide | Usar los iconos existentes para ubicación, calzado y acción de catálogo, con texto visible y decoración oculta a lectores de pantalla. |
-| React Bits | Posponer: no se necesita un efecto animado para resolver la navegación o mostrar el catálogo real. |
-| Magic UI | Posponer: los bloques de marketing adicionales no son necesarios para esta primera adaptación. |
-| Motion | Integrado para transiciones entre fotos ampliadas. Usa LazyMotion y desactiva la transición con preferencia de movimiento reducido. |
-| AI Design Skills | Consultado como referencia de revisión de jerarquía, acción principal y estados de interacción; no se instala como dependencia del portal. |
+| Ficha local | `wiki/resources/tools/impeccable.md` |
+| Fuente verificada | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) |
+| Versión consultada | Skill 4.8.1, commit `4b6b80f9c21cac9376deadaa2ef4924f341b8b4d` |
+| Resuelve | Jerarquía comercial, navegación, contraste, estados, accesibilidad y revisión visual |
+| Aplicación | Contexto del producto, brief de la tienda, interfaz de compra y revisión final documentada |
+| Integración | Procedimiento de diseño; no añade dependencias al bundle de la tienda |
 
-Embla, ya instalado en el proyecto, controla el deslizamiento y la selección de fotos. El diálogo de Base UI existente gestiona ampliación, foco y cierre. Se reutilizan esos mecanismos junto con Motion en lugar de implementar gestos o un sistema de modales propio.
+La referencia funcional del usuario es un marketplace conocido, centrado en calzado. El comprador debe poder encontrar un par, comparar opciones y comprar. Se aplica el modo **Operate**: búsqueda siempre visible, categorías reales, precio legible, opciones antes de agregar al carrito y estados claros. Los documentos `apps/storefront/PRODUCT.md` y `.impeccable/surfaces/src-site-home-page-tsx.md` recogen el contexto y la dirección. `DESIGN.md` y `.impeccable/design.json` registran el resultado revisado.
 
-Referencias de implementación: https://ui.shadcn.com/docs/components/base/button y https://lucide.dev/guide/react/.
+## Complementos utilizados
 
-Referencias adicionales: https://github.com/elayadesign/ai-design-skills, https://motion.dev/docs/react-lazy-motion y https://motion.dev/docs/react-accessibility. La ampliación de galería usa la dependencia motion; las fichas del baúl consultadas para esta segunda selección fueron ai-design-skills.md, motion.md, 21stdev.md y uiverse.md. Los dos últimos se revisaron como catálogos, sin copiar bloques externos.
+| Herramienta | Uso real en el código |
+| --- | --- |
+| [shadcn/ui](https://ui.shadcn.com/docs/components/base/button) + Base UI | Componentes ya instalados: botones, menú de idioma/tema, panel de favoritos y diálogos accesibles. Se conservan Escape y gestión de foco. |
+| [Motion](https://motion.dev/docs/react-accessibility) | Ya instalado. Un gesto breve en el corazón de favoritos y transiciones de la galería; `MotionConfig` y `useReducedMotion` respetan movimiento reducido. |
+| [soundcn](https://github.com/kapishdima/soundcn) | Motor Web Audio y dos recursos locales adaptados del commit `7cbfbb3f56e8548b81fb26410bdcea657447d087`. Código MIT, sonidos Kenney CC0. Apagados inicialmente; activación voluntaria y fallo de audio sin bloquear la compra. |
+| Embla | Carruseles existentes sin reproducción automática; conserva gesto táctil y botones de navegación. |
+| Lucide | Iconos existentes, con nombres accesibles y decoración oculta cuando hay texto. |
 
-El alcance confirmado comprende toda la tienda: portada, marca en navegación/pie, catálogo y búsqueda, ficha, carrito y checkout. El sistema visual usa tokens de color cálidos, tipografía editorial y superficies comunes. Se reutilizan la API Vendure y las interacciones existentes. SearchInput se ubica en su dominio para compartirlo con la navegación y el catálogo móvil. Se conservan los idiomas en/de actuales; una localización completa al español requiere trabajar también las traducciones del resto de la tienda.
+Se consultaron también UX UI Agent Skills, UI Maxxing, AI Design Skills, Howler, React Bits y Magic UI. No se añadieron motores de sonido, bibliotecas de efectos o bloques de marketing adicionales: el stack instalado y los dos recursos seleccionados cubren el trabajo solicitado. No se añadieron dependencias en esta ampliación.
+
+## Producto y límites
+
+- Español inicial confirmado por el usuario; inglés y alemán permanecen disponibles mediante rutas y selector. Se mantienen las búsquedas y filtros al cambiar de idioma.
+- Los modelos, fotos, precios, categorías y talleres proceden de la API existente. No se inventan descuentos, ventas, reseñas, plazos ni atribuciones producto-vendedor.
+- Los favoritos guardan como máximo 30 referencias (id, nombre, slug) en este navegador, con validación al leer almacenamiento. No sincronizan cuentas ni conservan precios o stock.
+- Las reglas comerciales, reservas y pagos siguen en Vendure. El rediseño no modifica inventario ni confirma pagos.
+- El destacado reutiliza el recorte por entropía del AssetServer de Vendure (960×640) y se muestra con contain, sin doble optimización de Next. El encuadre de la imagen actual se comprueba en tres anchos. No se crean fotografías nuevas ni se duplican imágenes del catálogo en el repositorio. Las capturas de QA son evidencia, no assets publicados.
+- Los datos públicos de los talleres usan la extensión `activeSellerProfiles`. Su contrato está tipado en el dominio seller porque la introspección base del starter no incluye el plugin multivendedor.
+- La ficha `.vendure/storefront.json` existente se conserva como procedencia del starter v1.0.0; el commit upstream sigue desconocido (`null`). Se versiona este metadato para que la validación no dependa de un archivo local ignorado; los datos de ejecución siguen excluidos.

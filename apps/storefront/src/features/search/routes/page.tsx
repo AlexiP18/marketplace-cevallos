@@ -5,7 +5,6 @@ import {getRouteLocale} from '@/platform/i18n/server';
 import {SearchResults} from "@/features/search/routes/search-results";
 import {SearchTerm, SearchTermSkeleton} from "@/features/search/routes/search-term";
 import {SearchResultsSkeleton} from "@/features/search/components/search-results-skeleton";
-import {SearchInput} from '@/features/search/search-input';
 import {SITE_NAME, noIndexRobots} from '@/config/metadata';
 
 export async function generateMetadata({
@@ -31,11 +30,10 @@ export async function generateMetadata({
 
 export default async function SearchPage({searchParams}: PageProps<'/[locale]/search'>) {
     return (
-        <div className="container mx-auto px-4 py-12 mt-16">
+        <div className="container mx-auto px-4 py-12">
             <Suspense fallback={<SearchTermSkeleton/>}>
                 <SearchTerm searchParams={searchParams}/>
             </Suspense>
-            <div className="mb-8"><Suspense><SearchInput className="w-full max-w-xl"/></Suspense></div>
             <Suspense fallback={<SearchResultsSkeleton />}>
                 <SearchResults searchParams={searchParams}/>
             </Suspense>

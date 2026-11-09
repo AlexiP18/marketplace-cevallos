@@ -1,0 +1,25 @@
+{
+  "Cart": {
+    "title": "Mi carrito",
+    "empty": "Tu carrito está vacío",
+    "emptyMessage": "Explora el catálogo y encuentra tu próximo par.",
+    "continueShopping": "Seguir comprando",
+    "each": "cada uno",
+    "orderSummary": "Resumen del pedido",
+    "subtotal": "Subtotal",
+    "shipping": "Envío",
+    "calculatedAtCheckout": "Se calcula al finalizar la compra",
+    "total": "Total",
+    "proceedToCheckout": "Continuar con la compra",
+    "secureCheckout": "Revisión antes del pago",
+    "promotionCode": "Código promocional",
+    "enterDiscountCode": "Ingresa tu código de descuento",
+    "remove": "Quitar",
+    "enterCode": "Ingresar código",
+    "apply": "Aplicar",
+    "sku": "SKU: {sku}",
+    "increaseQuantity": "Aumentar la cantidad de {name}",
+    "decreaseQuantity": "Reducir la cantidad de {name}",
+    "removeProduct": "Quitar {name}"
+  }
+}

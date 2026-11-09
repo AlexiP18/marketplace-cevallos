@@ -9,7 +9,6 @@ import {query} from "@/platform/vendure/api";
 import {SearchProductsQuery} from '@/features/search/graphql';
 import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
 import {FilterPanel} from '@/features/search/filter-panel';
-import {getTranslations} from 'next-intl/server';
 
 interface SearchResultsProps {
     searchParams: Promise<{
@@ -20,7 +19,6 @@ interface SearchResultsProps {
 export async function SearchResults({searchParams}: SearchResultsProps) {
     const searchParamsResolved = await searchParams;
     const locale = await getRouteLocale();
-    const t = await getTranslations({locale, namespace: 'FootwearFilters'});
     const currencyCode = await getActiveCurrencyCode();
     const page = getCurrentPage(searchParamsResolved);
 
@@ -32,7 +30,7 @@ export async function SearchResults({searchParams}: SearchResultsProps) {
     return (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
             {/* Filters Sidebar */}
-            <FilterPanel title={t('title')}>
+            <FilterPanel>
                 <Suspense fallback={<div className="h-32 animate-pulse bg-muted rounded-lg"/>}><FootwearFiltersData /></Suspense>
                 <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg"/>}>
                     <FacetFilters productDataPromise={productDataPromise}/>

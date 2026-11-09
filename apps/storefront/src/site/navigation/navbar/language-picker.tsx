@@ -1,5 +1,6 @@
 'use client';
 
+import {useSearchParams} from 'next/navigation';
 import {useLocale} from 'next-intl';
 import {useRouter, usePathname} from '@/platform/i18n/navigation';
 import {routing, localeNames} from '@/platform/i18n/routing';
@@ -16,9 +17,10 @@ export function LanguagePicker() {
     const locale = useLocale();
     const router = useRouter();
     const pathname = usePathname();
+    const searchParams = useSearchParams();
 
     const handleLocaleChange = (newLocale: string) => {
-        router.replace(pathname, {locale: newLocale});
+        router.replace(searchParams.size ? `${pathname}?${searchParams}` : pathname, {locale: newLocale});
     };
 
     return (

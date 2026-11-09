@@ -1,0 +1,38 @@
+{
+  "Hero": {
+    "origin": "Cevallos · Tungurahua · Ecuador",
+    "title": "Tu próximo paso,",
+    "titleHighlight": "hecho en Cevallos.",
+    "subtitle": "Encuentra calzado de talleres locales. Explora modelos, tallas y colores para tu día a día.",
+    "shopNow": "Explorar calzado",
+    "sellWithUs": "Registrar mi taller",
+    "viewCollections": "Ver el catálogo",
+    "craftTitle": "Un lugar. Muchos talleres.",
+    "craftDescription": "Una tienda compartida reúne el calzado de Cevallos. Cada taller gestiona su catálogo e inventario.",
+    "footnote": "Talleres locales · Calzado con origen"
+  },
+  "Home": {
+    "pageTitle": "Calzado de Cevallos",
+    "description": "Explora el calzado de los talleres de Cevallos, Ecuador. Encuentra modelos, tallas y colores en un solo marketplace.",
+    "ogDescription": "Descubre el calzado de Cevallos y sus talleres locales.",
+    "whyShopWithUs": "Del taller a tu próximo paso",
+    "features": {
+      "highQuality": {
+        "title": "Conoce a los productores",
+        "description": "Encuentra el calzado que ofrecen los talleres de Cevallos en un solo lugar."
+      },
+      "bestPrices": {
+        "title": "Elige tu próximo par",
+        "description": "Compara modelos, tallas y colores antes de agregarlos al carrito."
+      },
+      "fastDelivery": {
+        "title": "Sigue tu pedido",
+        "description": "Consulta tus pedidos y su estado desde tu cuenta."
+      }
+    },
+    "categoriesTitle": "¿Qué calzado buscas?",
+    "sellTitle": "Tu taller también tiene un lugar aquí",
+    "sellDescription": "Registra tu negocio y gestiona tu catálogo, inventario y pedidos desde tu propio canal.",
+    "sellAction": "Registrar mi taller"
+  }
+}

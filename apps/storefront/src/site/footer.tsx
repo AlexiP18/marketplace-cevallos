@@ -38,7 +38,7 @@ export async function Footer() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
                     <div className="md:col-span-1">
                         <NavigationLink href="/" className="inline-block mb-4">
-                            <span className="font-serif text-xl tracking-tight">Calzado <span className="font-bold">Cevallos</span></span>
+                            <span className="font-sans text-xl tracking-tight">Calzado <span className="font-bold">Cevallos</span></span>
                         </NavigationLink>
                         <p className="text-sm text-muted-foreground text-balance leading-relaxed">
                             {t('description')}
@@ -94,7 +94,7 @@ export async function Footer() {
                                     className="hover:text-foreground transition-colors text-primary font-medium flex items-center gap-1.5"
                                 >
                                     <Store className="h-3.5 w-3.5" />
-                                    Vender en el Marketplace
+                                    {t('joinMarketplace')}
                                 </NavigationLink>
                             </li>
                         </ul>

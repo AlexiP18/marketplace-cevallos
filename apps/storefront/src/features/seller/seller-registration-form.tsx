@@ -29,15 +29,12 @@ import {
     Building2,
     FileText,
     User,
-    CreditCard,
     Landmark,
-    ShieldCheck,
     AlertCircle,
     CheckCircle2,
     Loader2,
     ArrowRight,
     ArrowLeft,
-    Sparkles,
 } from 'lucide-react';
 
 /**

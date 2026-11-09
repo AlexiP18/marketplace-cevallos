@@ -135,7 +135,7 @@ export default function OrderSummary() {
 
       {/* Desktop: Always visible sticky summary */}
       <div className="hidden lg:block">
-        <Card className="sticky top-24 rounded-2xl shadow-sm">
+        <Card className="sticky top-48 rounded-2xl shadow-sm">
           <CardHeader>
             <CardTitle>{t('orderSummary')}</CardTitle>
           </CardHeader>

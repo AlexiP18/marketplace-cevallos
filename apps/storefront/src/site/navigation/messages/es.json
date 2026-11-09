@@ -1,0 +1,29 @@
+{
+  "Navigation": {
+    "openMenu": "Abrir menú",
+    "menu": "Menú",
+    "searchProducts": "Buscar calzado…",
+    "shopAll": "Todo el calzado",
+    "collections": "Categorías",
+    "account": "Mi cuenta",
+    "profile": "Perfil",
+    "orders": "Mis pedidos",
+    "addresses": "Direcciones",
+    "signIn": "Ingresar",
+    "signOut": "Cerrar sesión",
+    "greeting": "Hola, {name}",
+    "shoppingCart": "Carrito de compras",
+    "switchLanguage": "Cambiar idioma",
+    "switchCurrency": "Cambiar moneda",
+    "sellWithUs": "Vende con nosotros",
+    "catalog": "Catálogo",
+    "workshops": "Talleres",
+    "sellerPrompt": "¿Fabricas o vendes calzado?",
+    "sellerDescription": "Ofrece tu calzado con un canal propio y un panel de gestión.",
+    "sellerRegister": "Registrar mi negocio",
+    "theme": "Cambiar tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  }
+}

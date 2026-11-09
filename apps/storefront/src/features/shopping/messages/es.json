@@ -1,0 +1,15 @@
+{
+  "Shopping": {
+    "saveNamed": "Guardar {name}",
+    "removeNamed": "Quitar {name} de favoritos",
+    "enableSound": "Activar sonidos",
+    "disableSound": "Silenciar sonidos",
+    "savedCount": "Favoritos: {count}",
+    "savedTitle": "Mis favoritos",
+    "savedDescription": "Guardados en este navegador. El precio y la disponibilidad se consultan al abrir el producto.",
+    "close": "Cerrar",
+    "emptyTitle": "Aquí van tus próximos favoritos",
+    "emptyDescription": "Toca el corazón de un producto para guardarlo y volver a verlo después.",
+    "browse": "Explorar el catálogo"
+  }
+}

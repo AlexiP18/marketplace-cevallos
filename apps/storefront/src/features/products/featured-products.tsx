@@ -10,7 +10,8 @@ import {getTranslations} from 'next-intl/server';
 import {preconnect} from 'react-dom';
 import {readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
-import {ProductCard} from '@/features/products/components/product-card';
+import Image from 'next/image';
+import {Price} from '@/features/pricing/price';
 
 function getAssetOrigin(preview?: string) {
     if (!preview) return undefined;
@@ -44,7 +45,22 @@ async function getFeaturedCollectionProducts(currencyCode: string) {
 
 export async function FeaturedProductSpotlight() {
     const products = await getFeaturedCollectionProducts(await getActiveCurrencyCode());
-    return products[0] ? <ProductCard product={products[0]} preload/> : null;
+    if (!products[0]) return null;
+    const product = readFragment(ProductCardFragment, products[0]);
+    const spotlightImage = product.productAsset ? new URL(product.productAsset.preview) : null;
+    if (spotlightImage) {
+        // Vendure crops empty margins by image entropy; contain keeps the result complete at every width.
+        spotlightImage.searchParams.set('w', '960');
+        spotlightImage.searchParams.set('h', '640');
+        spotlightImage.searchParams.set('mode', 'crop');
+    }
+    const price = product.priceWithTax.__typename === 'PriceRange' ? product.priceWithTax.min : product.priceWithTax.__typename === 'SinglePrice' ? product.priceWithTax.value : null;
+    return <Link href={`/product/${product.slug}`} className="product-spotlight" aria-label={product.productName}>
+        <div className="relative h-40 sm:h-52 lg:h-60">{spotlightImage && <Image src={spotlightImage.toString()} alt={product.productName} fill preload unoptimized className="object-contain p-3 sm:p-5"/>}</div>
+        <div className="flex flex-col gap-1 border-t border-slate-100 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <span className="font-semibold">{product.productName}</span>{price !== null && <span className="font-bold"><Price value={price} currencyCode={product.currencyCode}/></span>}
+        </div>
+    </Link>;
 }
 
 export async function FeaturedProducts() {

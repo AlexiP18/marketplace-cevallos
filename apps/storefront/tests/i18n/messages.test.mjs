@@ -68,15 +68,14 @@ test('message keys match across locales', async () => {
     const discovered = await findMessageFiles(path.join(root, 'src'));
     const englishFiles = discovered.filter(file => path.basename(file) === 'en.json');
     for (const englishFile of englishFiles) {
-        const germanFile = path.join(path.dirname(englishFile), 'de.json');
-        assert.ok(discovered.includes(germanFile), `${englishFile} has no matching de.json file.`);
         const english = JSON.parse(await readFile(path.join(root, englishFile), 'utf8'));
-        const german = JSON.parse(await readFile(path.join(root, germanFile), 'utf8'));
-        assert.deepEqual(
-            messageKeys(german).sort(),
-            messageKeys(english).sort(),
-            `${englishFile} and ${germanFile} must define the same message keys.`,
-        );
+        for (const locale of ['es', 'de']) {
+            const translatedFile = path.join(path.dirname(englishFile), `${locale}.json`);
+            assert.ok(discovered.includes(translatedFile), `${englishFile} has no matching ${locale}.json file.`);
+            const translated = JSON.parse(await readFile(path.join(root, translatedFile), 'utf8'));
+            assert.deepEqual(messageKeys(translated).sort(), messageKeys(english).sort(),
+                `${englishFile} and ${translatedFile} must define the same message keys.`);
+        }
     }
 });
 

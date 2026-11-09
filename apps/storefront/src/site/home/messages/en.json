@@ -29,6 +29,10 @@
         "title": "Follow your order",
         "description": "Check your orders and their progress from your account."
       }
-    }
+    },
+    "categoriesTitle": "What are you looking for?",
+    "sellTitle": "Your workshop belongs here, too",
+    "sellDescription": "Register your business and manage your catalog, inventory and orders in your own channel.",
+    "sellAction": "Register my workshop"
   }
 }

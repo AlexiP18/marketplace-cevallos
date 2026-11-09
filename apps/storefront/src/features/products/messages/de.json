@@ -24,7 +24,7 @@
     "trustBadges": {
       "fastShipping": "Versandoptionen im Checkout",
       "freeReturns": "Größe und Farbe prüfen",
-      "secureCheckout": "Geschützter Checkout",
+      "secureCheckout": "Prüfung vor der Zahlung",
       "guarantee": "Bestelldetails im Konto"
     },
     "faq": {
@@ -56,6 +56,11 @@
       "counter": "{current} / {total}",
       "hint": "Öffne ein Foto für mehr Details",
       "instructions": "Mit den Pfeilen zwischen Fotos wechseln. Escape schließt die Ansicht."
-    }
+    },
+    "viewDetails": "Größen und Details ansehen",
+    "priceHint": "Der Endpreis hängt von der gewählten Variante ab.",
+    "unavailableCombination": "Diese Kombination ist nicht verfügbar. Wähle eine andere Größe oder Farbe.",
+    "previousProducts": "Vorherige Produkte",
+    "nextProducts": "Weitere Produkte"
   }
 }

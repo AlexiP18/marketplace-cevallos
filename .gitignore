@@ -22,6 +22,9 @@ build/
 out/
 admin-ui/
 .vendure/
+!apps/storefront/.vendure/
+apps/storefront/.vendure/*
+!apps/storefront/.vendure/storefront.json
 
 # Vendure asset storage / generated emails
 apps/server/static/assets/

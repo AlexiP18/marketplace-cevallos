@@ -1,8 +1,9 @@
 'use client';
 
-import {ProductCard} from "@/features/products/components/product-card";
-import {Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious,} from "@/components/ui/carousel";
-import {FragmentOf, readFragment} from "@/platform/vendure/graphql";
+import {useTranslations} from 'next-intl';
+import {ProductCard} from './product-card';
+import {Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, useCarousel} from '@/components/ui/carousel';
+import {FragmentOf, readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
 
 interface ProductCarouselClientProps {
@@ -11,30 +12,32 @@ interface ProductCarouselClientProps {
     preloadFirstProduct?: boolean;
 }
 
+function ProductCarouselControls() {
+    const {canScrollPrev, canScrollNext} = useCarousel();
+    const t = useTranslations('Product');
+    if (!canScrollPrev && !canScrollNext) return null;
+    return <>
+        <CarouselPrevious aria-label={t('previousProducts')} className="hidden md:flex md:-left-3 xl:-left-4"/>
+        <CarouselNext aria-label={t('nextProducts')} className="hidden md:flex md:-right-3 xl:-right-4"/>
+    </>;
+}
+
 export function ProductCarousel({title, products, preloadFirstProduct}: ProductCarouselClientProps) {
-    return (
-        <section className="py-12 md:py-16">
-            <div className="container mx-auto px-4">
-                <h2 className="text-3xl md:text-4xl font-bold mb-8">{title}</h2>
-                <Carousel
-                    opts={{
-                        align: "start",
-                        loop: true,
-                    }}
-                    className="w-full"
-                >
-                    <CarouselContent className="-ml-2 md:-ml-4">
-                        {products.map((product, index) => (
-                            <CarouselItem key={readFragment(ProductCardFragment, product).productId}
-                                          className="pl-2 md:pl-4 basis-full sm:basis-1/2 lg:basis-1/3 xl:basis-1/4">
-                                <ProductCard product={product} preload={preloadFirstProduct && index === 0}/>
-                            </CarouselItem>
-                        ))}
-                    </CarouselContent>
-                    <CarouselPrevious className="hidden md:flex"/>
-                    <CarouselNext className="hidden md:flex"/>
-                </Carousel>
-            </div>
-        </section>
-    );
+    return <section className="py-8 md:py-10">
+        <div className="container mx-auto px-4">
+            <h2 className="text-xl md:text-2xl font-semibold mb-5">{title}</h2>
+            {products.length <= 2 ? <div className="grid grid-cols-2 gap-3 md:gap-5">
+                {products.map((product, index) => <ProductCard key={readFragment(ProductCardFragment, product).productId}
+                    product={product} horizontal preload={preloadFirstProduct && index === 0}/>)}
+            </div> : <Carousel opts={{align: 'start', loop: false}} className="w-full">
+                <CarouselContent className="-ml-2 md:-ml-4">
+                    {products.map((product, index) => <CarouselItem key={readFragment(ProductCardFragment, product).productId}
+                        className="pl-2 md:pl-4 basis-1/2 md:basis-1/3 xl:basis-1/4">
+                        <ProductCard product={product} preload={preloadFirstProduct && index === 0}/>
+                    </CarouselItem>)}
+                </CarouselContent>
+                <ProductCarouselControls/>
+            </Carousel>}
+        </div>
+    </section>;
 }

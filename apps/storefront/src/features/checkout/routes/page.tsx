@@ -55,7 +55,7 @@ export default async function CheckoutPage() {
         paymentMethodsRes.data.eligiblePaymentMethods?.filter((m) => m.isEligible) || [];
 
     return (
-        <div className="container mx-auto px-4 py-12 mt-16">
+        <div className="container mx-auto px-4 py-12">
             <h1 className="text-4xl font-medium mb-8 md:text-5xl">{t('pageTitle')}</h1>
             <CheckoutProvider
                 order={activeOrder}

@@ -29,6 +29,10 @@
         "title": "Bestellungen verfolgen",
         "description": "Sieh deine Bestellungen und ihren Fortschritt in deinem Konto."
       }
-    }
+    },
+    "categoriesTitle": "Welche Schuhe suchst du?",
+    "sellTitle": "Auch deine Werkstatt hat hier Platz",
+    "sellDescription": "Registriere deinen Betrieb und verwalte Katalog, Bestand und Bestellungen in deinem eigenen Kanal.",
+    "sellAction": "Werkstatt registrieren"
   }
 }

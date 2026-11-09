@@ -30,9 +30,9 @@ export default async function AccountLayout({children}: LayoutProps<'/[locale]/a
                         <AccountNavLinks items={navItems} layout="vertical" />
                     </Suspense>
                 </aside>
-                <main className="flex-1 min-w-0">
+                <section className="flex-1 min-w-0">
                     {children}
-                </main>
+                </section>
             </div>
         </div>
     );

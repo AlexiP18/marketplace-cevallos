@@ -8,6 +8,11 @@ export const GetTopCollectionsQuery = graphql(`
                 id
                 name
                 slug
+                children {
+                    id
+                    name
+                    slug
+                }
             }
         }
     }

@@ -3,7 +3,9 @@
     "loading": "Loading...",
     "sending": "Sending...",
     "sku": "SKU",
-    "siteDescription": "Shop the best products at {siteName}. Quality products, competitive prices, and fast delivery."
+    "siteDescription": "Discover footwear from the workshops of Cevallos at {siteName}. Explore models, sizes and colors.",
+    "skipToContent": "Skip to content",
+    "close": "Close"
   },
   "Errors": {
     "fieldsRequired": "All fields are required",
