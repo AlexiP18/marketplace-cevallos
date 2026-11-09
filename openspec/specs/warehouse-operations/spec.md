@@ -41,7 +41,10 @@ El bodeguero o administrador SHALL poder mover pares libres entre dos perchas de
 
 ### Requirement: Alistamiento asistido RF-08
 El sistema SHALL listar pedidos en estado de pago confirmado con variante, cantidad y percha asignada. El bodeguero SHALL escanear un QR individual emitido `SBX1:<uuid>` por cada caja; el servidor SHALL resolver su variante internamente y verificar canal, pedido, percha y cantidad asignada. Una lectura discrepante o no emitida SHALL mostrar un error.
-Al reservar stock para un pedido nuevo y publicar disponibilidad, Vendure SHALL utilizar exclusivamente perchas activas del canal propietario. El stock anterior sin percha SHALL conservarse, pero no ofrecerse como disponible para una nueva reserva hasta regularizar su ubicación.
+
+#### Scenario: Disponibilidad de perchas activas
+- **WHEN** se publica disponibilidad o se intenta una nueva reserva
+- **THEN** Al reservar stock para un pedido nuevo y publicar disponibilidad, Vendure SHALL utilizar exclusivamente perchas activas del canal propietario. El stock anterior sin percha SHALL conservarse, pero no ofrecerse como disponible para una nueva reserva hasta regularizar su ubicación.
 
 #### Scenario: QR equivocado
 - **GIVEN** un pedido que requiere la variante 123 desde `P-A01`
@@ -73,7 +76,11 @@ Las consultas y mutaciones de bodega SHALL exigir sesión y SHALL limitar percha
 - **THEN** la operación se rechaza sin cambiar ninguna existencia
 
 ### Requirement: Validación de comprobantes RF-07
-El despachador o administrador del almacén SHALL adjuntar un comprobante JPG, PNG o PDF de hasta 512 KB, referencia, institución e importe exacto del pedido pendiente. El archivo SHALL conservarse en la base de datos con acceso autorizado por canal, sin URL pública. La aprobación SHALL registrar un pago manual confirmado en Vendure y comprometer la reserva para que deje de expirar. La mutación nativa addManualPaymentToOrder SHALL rechazarse por API para impedir omitir el comprobante, incluso si se utiliza un alias o el nombre de una pasarela. Las llamadas internas que distribuyen un pago verificado entre subórdenes SHALL conservarse. Aprobar el pago no SHALL descontar físicamente el mismo par antes del fulfillment; la salida física única se registra al despachar conforme RF-09. El rechazo SHALL exigir motivo y cancelar el pedido para liberar sus reservas. El registro SHALL conservar usuario y fecha de la decisión.
+El despachador o administrador del almacén SHALL adjuntar un comprobante JPG, PNG o PDF de hasta 512 KB, referencia, institución e importe exacto del pedido pendiente. El archivo SHALL conservarse en la base de datos con acceso autorizado por canal, sin URL pública. La aprobación SHALL registrar un pago manual confirmado en Vendure y comprometer la reserva para que deje de expirar.
+
+#### Scenario: Aprobación y liberación de reservas
+- **WHEN** se intenta registrar, aprobar o rechazar un pago del almacén
+- **THEN** La mutación nativa addManualPaymentToOrder SHALL rechazarse por API para impedir omitir el comprobante, incluso si se utiliza un alias o el nombre de una pasarela. Las llamadas internas que distribuyen un pago verificado entre subórdenes SHALL conservarse. Aprobar el pago no SHALL descontar físicamente el mismo par antes del fulfillment; la salida física única se registra al despachar conforme RF-09. El rechazo SHALL exigir motivo y cancelar el pedido para liberar sus reservas. El registro SHALL conservar usuario y fecha de la decisión.
 
 #### Scenario: Rechazo de comprobante
 - **GIVEN** un comprobante pendiente en el canal del almacén
@@ -90,6 +97,11 @@ El despachador SHALL registrar transportista y guía. El servidor SHALL exigir p
 
 ### Requirement: Etiquetas individuales
 Cada etiqueta QR generada SHALL tener un identificador individual. Una etiqueta ya escaneada SHALL rechazarse en lecturas posteriores, incluso para otro pedido. Las etiquetas antiguas sin identificador individual SHALL requerir reimpresión para nuevas validaciones.
+
+#### Scenario: Reutilización de una etiqueta
+- **GIVEN** una etiqueta individual ya escaneada para un pedido
+- **WHEN** se vuelve a escanear para el mismo pedido u otro
+- **THEN** se rechaza la lectura sin incrementar los pares validados
 
 ### Requirement: Regularización de ubicaciones anteriores con reservas
 El administrador SHALL poder vincular una ubicación anterior exclusiva del almacén a un código de percha sin cambiar sus cantidades, asignaciones ni movimientos históricos. El servidor SHALL rechazar ubicaciones compartidas con otro vendedor o con existencias ajenas. Las líneas antiguas sin percha SHALL permanecer visibles en Alistamiento con un aviso y bloqueo de despacho hasta su regularización.

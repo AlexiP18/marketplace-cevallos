@@ -8,9 +8,13 @@ Especificar los datos del modelo de calzado que se administran en la ficha del p
 ### Requirement: RNF-MV-02 Filtros JSONB indexados
 La búsqueda SHALL aceptar `SearchInput.footwear` con talla, color, capellada, suela y horma. Todos los atributos seleccionados SHALL coincidir en una misma variante activa y publicada en el canal actual. Los atributos SHALL persistirse en una proyección JSONB por variante, consultada mediante contención `@>` e índice GIN `jsonb_path_ops`. La horma SHALL ser un dato opcional del modelo, con máximo de 100 caracteres.
 
-La proyección SHALL actualizarse en la misma transacción que los colores, materiales, opciones, nombres y vínculos de variante, incluidas bajas de opciones. Los materiales del modelo solo SHALL servir como alternativa cuando existe un único material y la variante no especifica otro. Los rangos de tallas y materiales ofrecidos por el modelo no SHALL inventar combinaciones inexistentes.
+#### Scenario: Actualización de los atributos indexados
+- **WHEN** se guardan cambios de atributos de una variante
+- **THEN** La proyección SHALL actualizarse en la misma transacción que los colores, materiales, opciones, nombres y vínculos de variante, incluidas bajas de opciones. Los materiales del modelo solo SHALL servir como alternativa cuando existe un único material y la variante no especifica otro. Los rangos de tallas y materiales ofrecidos por el modelo no SHALL inventar combinaciones inexistentes.
 
-Los filtros SHALL conservar texto, facetas, colecciones, agrupación y precios de la búsqueda. El storefront SHALL ofrecer los filtros en búsqueda y colecciones y reiniciar la paginación al cambiarlos. Sin atributos seleccionados SHALL conservarse la estrategia nativa.
+#### Scenario: Filtros combinados y paginación
+- **WHEN** el comprador modifica los filtros del catálogo
+- **THEN** Los filtros SHALL conservar texto, facetas, colecciones, agrupación y precios de la búsqueda. El storefront SHALL ofrecer los filtros en búsqueda y colecciones y reiniciar la paginación al cambiarlos. Sin atributos seleccionados SHALL conservarse la estrategia nativa.
 
 #### Scenario: Atributos de variantes diferentes
 - **GIVEN** un modelo con talla 38 de cuero y talla 39 sintética

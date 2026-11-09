@@ -6,6 +6,27 @@ workflow:
 
 stages: [verify, deploy]
 
+deployment-checks:
+  stage: verify
+  image: node:22
+  script:
+    - npm run test:deployment
+
+openspec-validate:
+  stage: verify
+  image: node:22
+  variables:
+    OPENSPEC_TELEMETRY: "0"
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
+    - npm ci --ignore-scripts --cache .npm --prefer-offline
+    - npm run spec:validate
+
 type-check:
   stage: verify
   image: node:22
@@ -26,6 +47,8 @@ deploy-production:
   resource_group: cevallos-production
   interruptible: false
   timeout: 30m
+  variables:
+    BOXD_REGION: nyc
   environment:
     name: production
     url: https://cevallos-marketplace.nyc.boxd.sh
@@ -39,3 +62,11 @@ deploy-production:
     - git archive --format=tar HEAD -o /tmp/source.tar
     - boxd machine cp /tmp/source.tar "cevallos-marketplace:/tmp/cevallos-${CI_PIPELINE_ID}.tar"
     - boxd machine exec cevallos-marketplace -- "mkdir -p /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID} && tar xf /tmp/cevallos-${CI_PIPELINE_ID}.tar -C /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID} && bash /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID}/deploy/boxd/deploy.sh ${CI_COMMIT_SHA}"
+    - boxd machine exec cevallos-marketplace --json --timeout 30 -- 'bash -s' < deploy/boxd/probe-deployment.sh > /tmp/boxd-verification.json
+    - node deploy/boxd/verify-deployment.mjs "$CI_COMMIT_SHA" /tmp/boxd-verification.json > deployment.json
+  artifacts:
+    name: "production-${CI_COMMIT_SHORT_SHA}"
+    expose_as: Evidencia de entrega en boxd
+    paths:
+      - deployment.json
+    expire_in: 1 year

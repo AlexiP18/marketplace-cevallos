@@ -29,6 +29,7 @@ apps/server/static/email/test-emails/
 
 # Testing
 coverage/
+/deployment.json
 
 # Misc & OS files
 .DS_Store

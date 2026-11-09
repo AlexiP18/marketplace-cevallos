@@ -14,10 +14,14 @@ vendure-prueba/
 └── package.json      # Root workspace configuration
 ```
 
-## Trabajo con Linear y GitLab
+## Trabajo con OpenSpec, Linear, GitLab y boxd
 
 Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para crear ramas, vincular tareas ECOMM,
 abrir merge requests y registrar la validación de los cambios.
+El [flujo de OpenSpec](openspec/README.md) conserva requisitos, propuestas y tareas
+en Git. Tras `npm ci`, ejecuta `npm run spec:list` y `npm run spec:validate`.
+El [despliegue en boxd](deploy/boxd/README.md) se ejecuta desde `main` protegida
+y conserva evidencia de la revisión activa y de las comprobaciones públicas.
 
 ## Architecture and Requirements
 
