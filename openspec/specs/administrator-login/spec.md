@@ -1,5 +1,8 @@
 # Inicio de sesión del administrador
 
+## Purpose
+Definir el acceso, la redirección según el perfil y la vigencia de las sesiones del administrador.
+
 ## Requirements
 
 ### Requirement: Acceso de usuarios activos
@@ -20,3 +23,7 @@ Tras autenticarse, un usuario que entra en la página principal SHALL ser dirigi
 
 ### Requirement: Expiración de sesión
 La sesión del dashboard y storefront SHALL utilizar JWT firmado HS256 con identidad y rol, duración máxima de ocho horas y verificación de firma, emisor, audiencia y expiración en cada petición. Vendure SHALL conservar la sesión revocable y la autorización por canal en el servidor. El cierre de sesión SHALL revocar la sesión y eliminar el token del cliente.
+
+#### Scenario: Sesión vencida
+- **WHEN** un usuario solicita un recurso protegido después de caducar su JWT
+- **THEN** se rechaza el acceso y debe volver a autenticarse
