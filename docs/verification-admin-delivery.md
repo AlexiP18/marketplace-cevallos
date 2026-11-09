@@ -20,3 +20,11 @@ Se mantienen los límites descritos en dashboard-visual-design.md: chequeo indep
 Antes de la entrega se comprobó que cevallos-marketplace (NYC) tenía activos los cuatro servicios y el SHA efd27757525a9bdbf08b48489419c9b102848a37. Se solicitó una copia de máquina bkp_4154fbaeab8e42d183b9ec08338b6e6e. El script de despliegue conserva un dump SQL antes de activar.
 
 La copia solicitada, este documento y un MR fusionado no prueban la entrega. La evidencia final debe conservarse en GitLab (`deployment.json`) y ECOMM-48/49 con pipeline/job, SHA activo, HTTPS y estado de servicios. Se reutiliza el pipeline protegido de main; no se copian secretos ni datos de ejecución a Git.
+
+## Corrección de la base en el build de producción
+
+La primera entrega conjunta 348d51067e7c8613e39241c4353449304d698b5b terminó con pipeline 3046751599 y recibo HTTP/servicios correcto. La comprobación adicional en navegador detectó `Not Found` en `/dashboard/login`: recibir HTML 200 no había probado el enrutamiento. ECOMM-49 se mantuvo abierto.
+
+El SDK 3.7.3 tiene el fallback `/` precompilado; después del segundo build, la ruta `dashboard/assets` ya no contiene el marcador del que deriva la base. El adaptador restaura la base de Vite antes de compilar, conserva contextos compartidos y falla si cambia el formato esperado del SDK. La prueba utiliza el chunk instalado y se ejecuta también en CI.
+
+Se compiló dashboard, servidor y Worker y se sirvió el artefacto estático mediante Vite preview en `/dashboard`. Abrir directamente `/dashboard/login` y recargar mostró `Bienvenido a tu administración`, los campos de usuario/contraseña y ningún `Not Found` ni error de AlertsProvider. La comprobación del nuevo SHA y de vendedores/estadísticas con sesión real en boxd debe quedar en el recibo de GitLab y Linear; este documento local no la da por realizada.

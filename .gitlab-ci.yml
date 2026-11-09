@@ -38,6 +38,7 @@ type-check:
       - .npm/
   script:
     - npm ci --cache .npm --prefer-offline
+    - npm run test:dashboard -w server
     - npm run check-types -w server
     - npm run check-types -w storefront
 

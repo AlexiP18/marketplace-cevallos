@@ -29,4 +29,14 @@ test('dashboard y extensiones comparten el bundle y conservan la hoja de estilos
     }
     const otherPage = '<html><body>Otra página</body></html>';
     assert.equal(entry.transformIndexHtml.handler(otherPage), otherPage);
+
+    const chunks = path.join(dashboardRoot, 'dist/bundle/chunks');
+    const mainChunk = fs.readdirSync(chunks).find(name => /^main-.*\.js$/.test(name));
+    assert.ok(mainChunk, 'el SDK debe conservar una entrada main identificable');
+    const mainPath = path.join(chunks, mainChunk);
+    const bundled = fs.readFileSync(mainPath, 'utf8');
+    const transformed = entry.transform(bundled, mainPath).code;
+    assert.ok(transformed.includes('const processedBaseUrl = deriveBaseUrl(typeof import.meta?.url === "string" ? import.meta.url : "", import.meta.env.BASE_URL);'));
+    assert.equal(entry.transform(bundled, '/another-package/main.js'), undefined);
+    assert.throws(() => entry.transform('entrada incompatible', mainPath), /entrada del SDK cambió/);
 });
