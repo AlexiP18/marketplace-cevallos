@@ -8,6 +8,7 @@ import {buildSearchInput, getCurrentPage} from "@/features/search/search-helpers
 import {query} from "@/platform/vendure/api";
 import {SearchProductsQuery} from '@/features/search/graphql';
 import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
+import {FilterPanel} from '@/features/search/filter-panel';
 
 interface SearchResultsProps {
     searchParams: Promise<{
@@ -29,12 +30,12 @@ export async function SearchResults({searchParams}: SearchResultsProps) {
     return (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
             {/* Filters Sidebar */}
-            <aside className="lg:col-span-1">
+            <FilterPanel>
                 <Suspense fallback={<div className="h-32 animate-pulse bg-muted rounded-lg"/>}><FootwearFiltersData /></Suspense>
                 <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg"/>}>
                     <FacetFilters productDataPromise={productDataPromise}/>
                 </Suspense>
-            </aside>
+            </FilterPanel>
 
             {/* Product Grid */}
             <div className="lg:col-span-3">

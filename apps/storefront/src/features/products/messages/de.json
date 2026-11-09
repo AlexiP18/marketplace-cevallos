@@ -22,29 +22,45 @@
     "shopProductAt": "{name} bei {siteName} kaufen",
     "productCount": "{count, plural, one {# Produkt} other {# Produkte}}",
     "trustBadges": {
-      "fastShipping": "Schneller Versand",
-      "freeReturns": "Kostenlose Rücksendung",
-      "secureCheckout": "Sicherer Checkout",
-      "guarantee": "30-Tage-Garantie"
+      "fastShipping": "Versandoptionen im Checkout",
+      "freeReturns": "Größe und Farbe prüfen",
+      "secureCheckout": "Prüfung vor der Zahlung",
+      "guarantee": "Bestelldetails im Konto"
     },
     "faq": {
-      "title": "Häufig gestellte Fragen",
+      "title": "Vor der Auswahl deines Paars",
       "shipping": {
-        "question": "Welche Versandoptionen bieten Sie an?",
-        "answer": "Wir bieten Standardversand (5–7 Werktage), Expressversand (2–3 Werktage) und Lieferung am nächsten Tag für ausgewählte Gebiete an. Kostenloser Standardversand ist ab einem Bestellwert von 50 € verfügbar."
+        "question": "Wie viel kostet die Lieferung?",
+        "answer": "Verfügbare Versandarten und Kosten werden im Checkout für deine Adresse angezeigt."
       },
       "returns": {
-        "question": "Wie ist Ihre Rückgaberichtlinie?",
-        "answer": "Wir akzeptieren Rücksendungen innerhalb von 30 Tagen nach dem Kauf. Die Artikel müssen unbenutzt und in der Originalverpackung sein. Kontaktieren Sie einfach unser Support-Team, um eine Rücksendung einzuleiten und ein vorfrankiertes Versandetikett zu erhalten."
+        "question": "Wie wähle ich mein Paar aus?",
+        "answer": "Prüfe Beschreibung, Größe und Farbe vor dem Hinzufügen zum Warenkorb. Beachte die Bedingungen des Verkäufers."
       },
       "tracking": {
-        "question": "Wie kann ich meine Bestellung verfolgen?",
-        "answer": "Sobald Ihre Bestellung versendet wurde, erhalten Sie eine E-Mail mit einer Sendungsverfolgungsnummer. Sie können den Status Ihrer Bestellung auch jederzeit einsehen, indem Sie sich in Ihr Konto einloggen und den Bestellverlauf aufrufen."
+        "question": "Wo kann ich meine Bestellung prüfen?",
+        "answer": "Melde dich in deinem Konto an, um Bestellungen und ihren Status zu sehen."
       },
       "international": {
-        "question": "Bieten Sie internationalen Versand an?",
-        "answer": "Ja! Wir versenden in über 50 Länder weltweit. Die internationalen Versandkosten und Lieferzeiten variieren je nach Standort. Die genauen Kosten sehen Sie an der Kasse, bevor Sie Ihren Einkauf abschließen."
+        "question": "Wohin kann geliefert werden?",
+        "answer": "Prüfe die verfügbaren Länder und Versandarten im Checkout, bevor du bestellst."
       }
-    }
+    },
+    "gallery": {
+      "enlarge": "{name}, Foto {index} vergrößern",
+      "imageAlt": "{name}, Foto {index}",
+      "previous": "Vorheriges Foto",
+      "next": "Nächstes Foto",
+      "close": "Vergrößertes Foto schließen",
+      "select": "Foto {index} anzeigen",
+      "counter": "{current} / {total}",
+      "hint": "Öffne ein Foto für mehr Details",
+      "instructions": "Mit den Pfeilen zwischen Fotos wechseln. Escape schließt die Ansicht."
+    },
+    "viewDetails": "Größen und Details ansehen",
+    "priceHint": "Der Endpreis hängt von der gewählten Variante ab.",
+    "unavailableCombination": "Diese Kombination ist nicht verfügbar. Wähle eine andere Größe oder Farbe.",
+    "previousProducts": "Vorherige Produkte",
+    "nextProducts": "Weitere Produkte"
   }
 }

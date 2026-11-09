@@ -1,6 +1,7 @@
 import {getRouteLocale} from '@/platform/i18n/server';
 import {User} from 'lucide-react';
 import {Button} from '@/components/ui/button';
+import {buttonVariants} from '@/components/ui/button-variants';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -21,15 +22,20 @@ export async function NavbarUser() {
 
     if (!customer) {
         return (
-            <Button render={<LoginButton isLoggedIn={false} />} variant="ghost" />
+            <>
+                <Link href="/sign-in" aria-label={t('signIn')} className={buttonVariants({variant: 'ghost', size: 'icon', className: 'sm:hidden'})}>
+                    <User className="size-5" aria-hidden="true"/>
+                </Link>
+                <div className="hidden sm:block"><Button render={<LoginButton isLoggedIn={false} />} variant="ghost" /></div>
+            </>
         );
     }
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" />}>
+            <DropdownMenuTrigger aria-label={t('profile')} render={<Button variant="ghost" />}>
                 <User className="h-5 w-5"/>
-                {t('greeting', {name: customer.firstName})}
+                <span className="hidden max-w-32 truncate lg:inline">{t('greeting', {name: customer.firstName})}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
                 <DropdownMenuItem render={<Link href="/account/profile" />}>{t('profile')}</DropdownMenuItem>

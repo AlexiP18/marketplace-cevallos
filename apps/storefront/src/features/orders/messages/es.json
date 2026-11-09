@@ -1,0 +1,33 @@
+{
+  "OrderStatus": {
+    "AddingItems": "En carrito",
+    "ArrangingPayment": "Pendiente de pago",
+    "PaymentAuthorized": "Pago autorizado",
+    "PaymentSettled": "Pago confirmado",
+    "PartiallyShipped": "Enviado parcialmente",
+    "Shipped": "Enviado",
+    "PartiallyDelivered": "Entregado parcialmente",
+    "Delivered": "Entregado",
+    "Cancelled": "Cancelado"
+  },
+  "OrderConfirmation": {
+    "pageTitle": "Confirmación del pedido",
+    "orderConfirmed": "¡Pedido confirmado!",
+    "thankYou": "Gracias por tu compra. Tu número de pedido es",
+    "emailConfirmation": "Te enviaremos un correo con los detalles de tu pedido y la información de seguimiento.",
+    "orderSummary": "Resumen del pedido",
+    "qty": "Cantidad: {quantity}",
+    "total": "Total",
+    "shippingAddress": "Dirección de envío",
+    "continueShopping": "Seguir comprando",
+    "viewOrders": "Ver mis pedidos"
+  },
+  "OrderReservation": {
+    "pending": "Tiempo para confirmar el pago: {clock}",
+    "deadlineReached": "Terminó el plazo de pago; esperando la liberación automática",
+    "paid": "Pago confirmado: pares comprometidos hasta el despacho",
+    "expired": "Reserva vencida y liberada",
+    "cancelled": "Reserva cancelada",
+    "unavailable": "No se pudo actualizar el estado de la reserva. Vuelve a intentarlo."
+  }
+}

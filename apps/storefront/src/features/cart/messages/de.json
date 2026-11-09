@@ -11,12 +11,15 @@
     "calculatedAtCheckout": "Wird an der Kasse berechnet",
     "total": "Gesamt",
     "proceedToCheckout": "Zur Kasse",
-    "secureCheckout": "Sicherer Checkout",
+    "secureCheckout": "Prüfung vor der Zahlung",
     "promotionCode": "Gutscheincode",
     "enterDiscountCode": "Geben Sie Ihren Rabattcode unten ein",
     "remove": "Entfernen",
     "enterCode": "Code eingeben",
     "apply": "Einlösen",
-    "sku": "Art.-Nr.: {sku}"
+    "sku": "Art.-Nr.: {sku}",
+    "increaseQuantity": "Menge von {name} erhöhen",
+    "decreaseQuantity": "Menge von {name} reduzieren",
+    "removeProduct": "{name} entfernen"
   }
 }

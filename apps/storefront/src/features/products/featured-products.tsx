@@ -3,13 +3,15 @@ import {getRouteLocale} from "@/platform/i18n/server";
 import {cacheLife, cacheTag} from "next/cache";
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {query} from "@/platform/vendure/api";
-import {GetCollectionProductsQuery} from '@/features/collections/graphql';
+import {FeaturedProductsQuery} from '@/features/products/graphql';
 import { Link } from '@/platform/i18n/navigation';
 import {ArrowRight} from "lucide-react";
 import {getTranslations} from 'next-intl/server';
 import {preconnect} from 'react-dom';
 import {readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
+import Image from 'next/image';
+import {Price} from '@/features/pricing/price';
 
 function getAssetOrigin(preview?: string) {
     if (!preview) return undefined;
@@ -29,12 +31,8 @@ async function getFeaturedCollectionProducts(currencyCode: string) {
     cacheTag(`featured-${locale}-${currencyCode}`);
     cacheTag('products');
 
-    // Fetch featured products from a specific collection
-    // Replace 'featured' with your actual collection slug
-    const result = await query(GetCollectionProductsQuery, {
-        slug: "electronics",
+    const result = await query(FeaturedProductsQuery, {
         input: {
-            collectionSlug: "electronics",
             take: 12,
             skip: 0,
             groupByProduct: true
@@ -45,11 +43,32 @@ async function getFeaturedCollectionProducts(currencyCode: string) {
 }
 
 
+export async function FeaturedProductSpotlight() {
+    const products = await getFeaturedCollectionProducts(await getActiveCurrencyCode());
+    if (!products[0]) return null;
+    const product = readFragment(ProductCardFragment, products[0]);
+    const spotlightImage = product.productAsset ? new URL(product.productAsset.preview) : null;
+    if (spotlightImage) {
+        // Vendure crops empty margins by image entropy; contain keeps the result complete at every width.
+        spotlightImage.searchParams.set('w', '960');
+        spotlightImage.searchParams.set('h', '640');
+        spotlightImage.searchParams.set('mode', 'crop');
+    }
+    const price = product.priceWithTax.__typename === 'PriceRange' ? product.priceWithTax.min : product.priceWithTax.__typename === 'SinglePrice' ? product.priceWithTax.value : null;
+    return <Link href={`/product/${product.slug}`} className="product-spotlight" aria-label={product.productName}>
+        <div className="relative h-40 sm:h-52 lg:h-60">{spotlightImage && <Image src={spotlightImage.toString()} alt={product.productName} fill preload unoptimized className="object-contain p-3 sm:p-5"/>}</div>
+        <div className="flex flex-col gap-1 border-t border-slate-100 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <span className="font-semibold">{product.productName}</span>{price !== null && <span className="font-bold"><Price value={price} currencyCode={product.currencyCode}/></span>}
+        </div>
+    </Link>;
+}
+
 export async function FeaturedProducts() {
     const locale = await getRouteLocale();
     const currencyCode = await getActiveCurrencyCode();
     const t = await getTranslations({locale, namespace: 'Product'});
     const products = await getFeaturedCollectionProducts(currencyCode);
+    if (!products.length) return null;
     const firstProduct = products[0]
         ? readFragment(ProductCardFragment, products[0])
         : undefined;

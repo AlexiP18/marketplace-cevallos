@@ -1,0 +1,32 @@
+{
+  "Sort": {
+    "nameAsc": "Nombre: A a Z",
+    "nameDesc": "Nombre: Z a A",
+    "priceAsc": "Precio: menor a mayor",
+    "priceDesc": "Precio: mayor a menor",
+    "placeholder": "Ordenar por"
+  },
+  "Filters": {
+    "title": "Filtros",
+    "clearAll": "Limpiar filtros",
+    "filtersButton": "Filtrar"
+  },
+  "Search": {
+    "title": "Buscar",
+    "pageTitle": "Buscar calzado",
+    "resultsFor": "Resultados para «{query}»",
+    "resultsTitle": "Resultados para «{query}»",
+    "metaDescription": "Encuentra calzado que coincida con «{query}» en {siteName}",
+    "metaCatalogDescription": "Busca en el catálogo de calzado de {siteName}",
+    "placeholder": "Buscar zapatos, modelos y más…"
+  },
+  "FootwearFilters": {
+    "title": "Características del calzado",
+    "talla": "Talla",
+    "color": "Color",
+    "capellada": "Material de capellada",
+    "suela": "Material de suela",
+    "horma": "Horma",
+    "any": "Cualquiera"
+  }
+}

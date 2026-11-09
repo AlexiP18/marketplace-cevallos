@@ -1,0 +1,15 @@
+{
+  "Shopping": {
+    "saveNamed": "{name} merken",
+    "removeNamed": "{name} aus Merkliste entfernen",
+    "enableSound": "Töne aktivieren",
+    "disableSound": "Töne ausschalten",
+    "savedCount": "Gemerkte Produkte: {count}",
+    "savedTitle": "Meine Merkliste",
+    "savedDescription": "In diesem Browser gespeichert. Öffne ein Produkt, um aktuellen Preis und Verfügbarkeit zu sehen.",
+    "close": "Schließen",
+    "emptyTitle": "Hier ist Platz für deine Favoriten",
+    "emptyDescription": "Tippe auf das Herz eines Produkts, um es für später zu merken.",
+    "browse": "Katalog entdecken"
+  }
+}

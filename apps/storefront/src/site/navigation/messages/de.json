@@ -14,6 +14,16 @@
     "greeting": "Hallo, {name}",
     "shoppingCart": "Warenkorb",
     "switchLanguage": "Sprache wechseln",
-    "switchCurrency": "Währung wechseln"
+    "switchCurrency": "Währung wechseln",
+    "sellWithUs": "Bei uns verkaufen",
+    "catalog": "Katalog",
+    "workshops": "Werkstätten",
+    "sellerPrompt": "Stellst du Schuhe her oder verkaufst du sie?",
+    "sellerDescription": "Biete deine Schuhe mit eigenem Kanal und Verwaltungsbereich an.",
+    "sellerRegister": "Betrieb registrieren",
+    "theme": "Darstellung ändern",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System"
   }
 }

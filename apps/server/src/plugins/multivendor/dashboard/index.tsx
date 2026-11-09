@@ -10,11 +10,12 @@ import { AdministratorPersonalProfileBlock } from './administrator-personal-prof
 import { CombinedShippingPreference } from './combined-shipping-preference';
 import { warehouseUsersRoute } from './warehouse-users';
 import { SuperadminDashboardScope, superadminSectionIcon } from './superadmin-navigation';
-import { WarehouseLoginIntro } from './warehouse-login-intro';
+import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
 import './navigation-scope.css';
 
 defineDashboardExtension({
-    login: { beforeForm: { component: WarehouseLoginIntro } },
+    login: { logo: { component: MarketplaceLoginBrand }, beforeForm: { component: WarehouseLoginIntro } },
+    toolbarItems: [{ id: 'cevallos-brand', component: MarketplaceToolbarBrand, position: { itemId: 'alerts', order: 'before' } }],
     customProviders: [{ id: 'superadmin-dashboard-scope', location: 'layout', component: SuperadminDashboardScope }],
     navSections: [
         {

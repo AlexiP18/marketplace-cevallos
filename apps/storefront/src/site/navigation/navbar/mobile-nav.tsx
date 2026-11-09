@@ -59,6 +59,7 @@ export function MobileNav({collections}: MobileNavProps) {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                             type="search"
+                            aria-label={t('searchProducts')}
                             placeholder={t('searchProducts')}
                             className="pl-9 w-full"
                             value={searchValue}
@@ -161,10 +162,10 @@ export function MobileNav({collections}: MobileNavProps) {
                     <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2">
                         <p className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
                             <Store className="h-4 w-4" />
-                            ¿Eres Fabricante o Almacenista?
+                            {t('sellerPrompt')}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            Vende tu calzado en nuestro marketplace con canal propio y panel de gestión.
+                            {t('sellerDescription')}
                         </p>
                         <SheetClose
                             render={
@@ -176,7 +177,7 @@ export function MobileNav({collections}: MobileNavProps) {
                             nativeButton={false}
                             onClick={handleLinkClick}
                         >
-                            Registrarse como Vendedor
+                            {t('sellerRegister')}
                         </SheetClose>
                     </div>
                 </div>

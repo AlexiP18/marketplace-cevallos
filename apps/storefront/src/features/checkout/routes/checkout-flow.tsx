@@ -95,11 +95,11 @@ export default function CheckoutFlow() {
       <div className="lg:col-span-2">
         <ReservationCountdown orderCode={order.code} activeOrder />
         {/* Step Progress Indicator */}
-        <div className="mb-8 hidden sm:block">
+        <div className="mb-8 rounded-2xl border bg-card px-3 py-5 sm:px-5" aria-label={t('pageTitle')}>
           <div className="flex items-center justify-between">
             {stepOrder.map((step, index) => (
               <div key={step} className="flex items-center flex-1 last:flex-0">
-                <div className="flex flex-col items-center gap-1.5">
+                <button type="button" className="flex min-w-0 flex-col items-center gap-2 rounded disabled:opacity-50" disabled={!canAccessStep(step)} onClick={() => setCurrentStep(step)} aria-current={currentStep === step ? 'step' : undefined}>
                   <div
                     className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition-all duration-300 ${
                       completedSteps.has(step)
@@ -115,16 +115,16 @@ export default function CheckoutFlow() {
                       getStepNumber(step)
                     )}
                   </div>
-                  <span className={`text-xs font-medium whitespace-nowrap ${
+                  <span className={`text-[10px] font-medium sm:text-xs ${
                     completedSteps.has(step) || currentStep === step
                       ? 'text-primary'
                       : 'text-muted-foreground'
                   }`}>
                     {stepLabels[step]}
                   </span>
-                </div>
+                </button>
                 {index < stepOrder.length - 1 && (
-                  <div className="flex-1 mx-2 mb-5">
+                  <div className="flex-1 mx-1 mb-5 sm:mx-2">
                     <div className={`h-0.5 w-full transition-colors duration-300 ${
                       completedSteps.has(step) ? 'bg-primary' : 'bg-muted'
                     }`} />
@@ -146,7 +146,7 @@ export default function CheckoutFlow() {
           className="space-y-4"
         >
           {isGuest && (
-            <AccordionItem value="contact" className="border rounded-lg px-6">
+            <AccordionItem value="contact" className="border rounded-2xl bg-card px-4 sm:px-6">
               <AccordionTrigger className="hover:no-underline">
                 <div className="flex items-center gap-3">
                   <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
@@ -156,7 +156,7 @@ export default function CheckoutFlow() {
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted text-muted-foreground'
                   }`}>
-                    {completedSteps.has('contact') ? '✓' : getStepNumber('contact')}
+                    {completedSteps.has('contact') ? <Check className="size-4" aria-hidden="true"/> : getStepNumber('contact')}
                   </div>
                   <span className="text-lg font-semibold">{t('contactInformation')}</span>
                 </div>
@@ -171,7 +171,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="shipping"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('shipping')}
           >
             <AccordionTrigger
@@ -186,7 +186,7 @@ export default function CheckoutFlow() {
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
                 }`}>
-                  {completedSteps.has('shipping') ? '✓' : getStepNumber('shipping')}
+                  {completedSteps.has('shipping') ? <Check className="size-4" aria-hidden="true"/> : getStepNumber('shipping')}
                 </div>
                 <span className="text-lg font-semibold">{t('shippingAddress')}</span>
               </div>
@@ -200,7 +200,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="delivery"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('delivery')}
           >
             <AccordionTrigger
@@ -215,7 +215,7 @@ export default function CheckoutFlow() {
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
                 }`}>
-                  {completedSteps.has('delivery') ? '✓' : getStepNumber('delivery')}
+                  {completedSteps.has('delivery') ? <Check className="size-4" aria-hidden="true"/> : getStepNumber('delivery')}
                 </div>
                 <span className="text-lg font-semibold">{t('deliveryMethod')}</span>
               </div>
@@ -229,7 +229,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="payment"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('payment')}
           >
             <AccordionTrigger
@@ -244,7 +244,7 @@ export default function CheckoutFlow() {
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
                 }`}>
-                  {completedSteps.has('payment') ? '✓' : getStepNumber('payment')}
+                  {completedSteps.has('payment') ? <Check className="size-4" aria-hidden="true"/> : getStepNumber('payment')}
                 </div>
                 <span className="text-lg font-semibold">{t('paymentMethod')}</span>
               </div>
@@ -258,7 +258,7 @@ export default function CheckoutFlow() {
 
           <AccordionItem
             value="review"
-            className="border rounded-lg px-6"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('review')}
           >
             <AccordionTrigger

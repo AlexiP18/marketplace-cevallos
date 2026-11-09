@@ -5,30 +5,35 @@ import {Price} from '@/features/pricing/price';
 import {Suspense} from "react";
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
+import {SaveProductButton} from '@/features/shopping/widgets';
 
 interface ProductCardProps {
     product: FragmentOf<typeof ProductCardFragment>;
     preload?: boolean;
+    horizontal?: boolean;
 }
 
-export function ProductCard({product: productProp, preload}: ProductCardProps) {
+export function ProductCard({product: productProp, preload, horizontal = false}: ProductCardProps) {
     const t = useTranslations('Product');
     const product = readFragment(ProductCardFragment, productProp);
 
     return (
+        <article className="product-card group relative">
+        <SaveProductButton product={{id: product.productId, name: product.productName, slug: product.slug}}/>
         <Link
             href={`/product/${product.slug}`}
-            className="group block bg-card rounded-xl overflow-hidden border border-border hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+            className={`block overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 ${horizontal ? 'md:grid md:grid-cols-[45%_55%] md:items-center' : ''}`}
+            aria-label={product.productName}
         >
-            <div className="aspect-square relative bg-muted overflow-hidden">
+            <div className={`aspect-square relative bg-white overflow-hidden ${horizontal ? 'md:min-h-44' : ''}`}>
                 {product.productAsset ? (
                     <Image
                         src={product.productAsset.preview}
                         alt={product.productName}
                         fill
                         preload={preload}
-                        className="object-cover group-hover:scale-105 group-hover:opacity-90 transition-all duration-500"
-                        sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                        className="object-contain p-4 motion-safe:group-hover:scale-105 group-hover:opacity-90 transition-all duration-500"
+                        sizes="(max-width: 640px) calc(50vw - 1.5rem), (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
                     />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -36,12 +41,12 @@ export function ProductCard({product: productProp, preload}: ProductCardProps) {
                     </div>
                 )}
             </div>
-            <div className="p-4 space-y-2">
-                <h3 className="font-medium leading-snug line-clamp-2 group-hover:text-primary transition-colors">
+            <div className="p-3 sm:p-4 space-y-2">
+                <h3 className="min-h-10 text-sm font-medium leading-snug line-clamp-2 group-hover:text-primary transition-colors sm:text-base">
                     {product.productName}
                 </h3>
                 <Suspense fallback={<div className="h-8 w-36 rounded bg-muted"></div>}>
-                    <p className="text-lg font-bold tracking-tight">
+                    <p className="text-xl font-semibold tracking-tight tabular-nums">
                         {product.priceWithTax.__typename === 'PriceRange' ? (
                             product.priceWithTax.min !== product.priceWithTax.max ? (
                                 <>
@@ -56,7 +61,9 @@ export function ProductCard({product: productProp, preload}: ProductCardProps) {
                         ) : null}
                     </p>
                 </Suspense>
+                <p className="text-xs text-muted-foreground">{t('viewDetails')}</p>
             </div>
         </Link>
+        </article>
     );
 }

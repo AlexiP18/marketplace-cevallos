@@ -1,7 +1,6 @@
 import {getRouteLocale} from '@/platform/i18n/server';
 import {cacheLife, cacheTag} from 'next/cache';
 import {getTopCollections} from '@/features/collections/data';
-import Image from "next/image";
 import {NavigationLink} from '@/site/navigation/navigation-link';
 import {getTranslations} from 'next-intl/server';
 import {Store} from 'lucide-react';
@@ -39,7 +38,7 @@ export async function Footer() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
                     <div className="md:col-span-1">
                         <NavigationLink href="/" className="inline-block mb-4">
-                            <Image src="/vendure.svg" alt="Vendure" width={40} height={27} className="h-6 w-auto dark:invert" />
+                            <span className="font-sans text-xl tracking-tight">Calzado <span className="font-bold">Cevallos</span></span>
                         </NavigationLink>
                         <p className="text-sm text-muted-foreground text-balance leading-relaxed">
                             {t('description')}
@@ -95,46 +94,17 @@ export async function Footer() {
                                     className="hover:text-foreground transition-colors text-primary font-medium flex items-center gap-1.5"
                                 >
                                     <Store className="h-3.5 w-3.5" />
-                                    Vender en el Marketplace
+                                    {t('joinMarketplace')}
                                 </NavigationLink>
                             </li>
                         </ul>
                     </div>
 
-                    <div>
-                        <p className="text-sm font-semibold mb-4">{t('vendure')}</p>
-                        <ul className="space-y-2 text-sm text-muted-foreground">
-                            <li>
-                                <a
-                                    href="https://github.com/vendure-ecommerce"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="hover:text-foreground transition-colors"
-                                >
-                                    {t('github')}
-                                </a>
-                            </li>
-                            <li>
-                                <a
-                                    href="https://docs.vendure.io"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="hover:text-foreground transition-colors"
-                                >
-                                    {t('documentation')}
-                                </a>
-                            </li>
-                            <li>
-                                <a
-                                    href="https://github.com/vendure-ecommerce/vendure"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="hover:text-foreground transition-colors"
-                                >
-                                    {t('sourceCode')}
-                                </a>
-                            </li>
-                        </ul>
+                    <div className="rounded-2xl border bg-muted/50 p-5">
+                        <Store className="mb-3 size-5 text-primary" aria-hidden="true"/>
+                        <p className="font-semibold">{t('makersTitle')}</p>
+                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t('makersDescription')}</p>
+                        <NavigationLink href="/seller-registration" className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">{t('joinMarketplace')}</NavigationLink>
                     </div>
                 </div>
 
@@ -142,26 +112,7 @@ export async function Footer() {
                 <div
                     className="mt-12 pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
                     <Copyright/>
-                    <div className="flex items-center gap-2">
-                        <span>{t('poweredBy')}</span>
-                        <a
-                            href="https://vendure.io"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-foreground transition-colors"
-                        >
-                            <Image src="/vendure.svg" alt="Vendure" width={40} height={27} className="h-4 w-auto dark:invert" />
-                        </a>
-                        <span>&</span>
-                        <a
-                            href="https://nextjs.org"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-foreground transition-colors"
-                        >
-                            <Image src="/next.svg" alt="Next.js" width={16} height={16} className="h-5 w-auto dark:invert" />
-                        </a>
-                    </div>
+                    <span>Cevallos · Tungurahua · Ecuador</span>
                 </div>
             </div>
         </footer>

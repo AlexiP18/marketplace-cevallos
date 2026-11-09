@@ -1,0 +1,736 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T18:56:03.192896+00:00",
+  "title": "Design System: Calzado Cevallos",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Papel frío",
+        "tonalRamp": [
+          "oklch(15% 0.0009 247.858)",
+          "oklch(27% 0.0017 247.858)",
+          "oklch(39% 0.0026 247.858)",
+          "oklch(51% 0.0034 247.858)",
+          "oklch(63% 0.0034 247.858)",
+          "oklch(75% 0.0026 247.858)",
+          "oklch(87% 0.0014 247.858)",
+          "oklch(95% 0.0004 247.858)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Tinta de lectura",
+        "tonalRamp": [
+          "oklch(15% 0.0097 237.169)",
+          "oklch(27% 0.0195 237.169)",
+          "oklch(39% 0.0292 237.169)",
+          "oklch(51% 0.0389 237.169)",
+          "oklch(63% 0.0389 237.169)",
+          "oklch(75% 0.0292 237.169)",
+          "oklch(87% 0.0156 237.169)",
+          "oklch(95% 0.0047 237.169)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Blanco de producto",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.876)",
+          "oklch(27% 0.0000 89.876)",
+          "oklch(39% 0.0000 89.876)",
+          "oklch(51% 0.0000 89.876)",
+          "oklch(63% 0.0000 89.876)",
+          "oklch(75% 0.0000 89.876)",
+          "oklch(87% 0.0000 89.876)",
+          "oklch(95% 0.0000 89.876)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Azul de taller",
+        "tonalRamp": [
+          "oklch(15% 0.0137 235.262)",
+          "oklch(27% 0.0274 235.262)",
+          "oklch(39% 0.0410 235.262)",
+          "oklch(51% 0.0547 235.262)",
+          "oklch(63% 0.0547 235.262)",
+          "oklch(75% 0.0410 235.262)",
+          "oklch(87% 0.0219 235.262)",
+          "oklch(95% 0.0066 235.262)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "neutral",
+        "displayName": "Blanco sobre acción",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.876)",
+          "oklch(27% 0.0000 89.876)",
+          "oklch(39% 0.0000 89.876)",
+          "oklch(51% 0.0000 89.876)",
+          "oklch(63% 0.0000 89.876)",
+          "oklch(75% 0.0000 89.876)",
+          "oklch(87% 0.0000 89.876)",
+          "oklch(95% 0.0000 89.876)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Gris de apoyo",
+        "tonalRamp": [
+          "oklch(15% 0.0019 241.666)",
+          "oklch(27% 0.0038 241.666)",
+          "oklch(39% 0.0057 241.666)",
+          "oklch(51% 0.0076 241.666)",
+          "oklch(63% 0.0076 241.666)",
+          "oklch(75% 0.0057 241.666)",
+          "oklch(87% 0.0030 241.666)",
+          "oklch(95% 0.0009 241.666)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Gris de superficie",
+        "tonalRamp": [
+          "oklch(15% 0.0015 239.821)",
+          "oklch(27% 0.0029 239.821)",
+          "oklch(39% 0.0044 239.821)",
+          "oklch(51% 0.0059 239.821)",
+          "oklch(63% 0.0059 239.821)",
+          "oklch(75% 0.0044 239.821)",
+          "oklch(87% 0.0024 239.821)",
+          "oklch(95% 0.0007 239.821)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Gris de ayuda",
+        "tonalRamp": [
+          "oklch(15% 0.0082 238.842)",
+          "oklch(27% 0.0165 238.842)",
+          "oklch(39% 0.0247 238.842)",
+          "oklch(51% 0.0329 238.842)",
+          "oklch(63% 0.0329 238.842)",
+          "oklch(75% 0.0247 238.842)",
+          "oklch(87% 0.0132 238.842)",
+          "oklch(95% 0.0039 238.842)"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Miel suave",
+        "tonalRamp": [
+          "oklch(15% 0.0145 87.558)",
+          "oklch(27% 0.0290 87.558)",
+          "oklch(39% 0.0435 87.558)",
+          "oklch(51% 0.0580 87.558)",
+          "oklch(63% 0.0580 87.558)",
+          "oklch(75% 0.0435 87.558)",
+          "oklch(87% 0.0232 87.558)",
+          "oklch(95% 0.0070 87.558)"
+        ]
+      },
+      "destructive": {
+        "role": "neutral",
+        "displayName": "Rojo de error",
+        "tonalRamp": [
+          "oklch(15% 0.0449 22.169)",
+          "oklch(27% 0.0897 22.169)",
+          "oklch(39% 0.1346 22.169)",
+          "oklch(51% 0.1794 22.169)",
+          "oklch(63% 0.1794 22.169)",
+          "oklch(75% 0.1346 22.169)",
+          "oklch(87% 0.0718 22.169)",
+          "oklch(95% 0.0215 22.169)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Línea fría",
+        "tonalRamp": [
+          "oklch(15% 0.0032 236.640)",
+          "oklch(27% 0.0064 236.640)",
+          "oklch(39% 0.0096 236.640)",
+          "oklch(51% 0.0127 236.640)",
+          "oklch(63% 0.0127 236.640)",
+          "oklch(75% 0.0096 236.640)",
+          "oklch(87% 0.0051 236.640)",
+          "oklch(95% 0.0015 236.640)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Línea de campo",
+        "tonalRamp": [
+          "oklch(15% 0.0058 239.543)",
+          "oklch(27% 0.0115 239.543)",
+          "oklch(39% 0.0173 239.543)",
+          "oklch(51% 0.0231 239.543)",
+          "oklch(63% 0.0231 239.543)",
+          "oklch(75% 0.0173 239.543)",
+          "oklch(87% 0.0092 239.543)",
+          "oklch(95% 0.0028 239.543)"
+        ]
+      },
+      "ring": {
+        "role": "neutral",
+        "displayName": "Azul de foco",
+        "tonalRamp": [
+          "oklch(15% 0.0154 233.608)",
+          "oklch(27% 0.0309 233.608)",
+          "oklch(39% 0.0463 233.608)",
+          "oklch(51% 0.0618 233.608)",
+          "oklch(63% 0.0618 233.608)",
+          "oklch(75% 0.0463 233.608)",
+          "oklch(87% 0.0247 233.608)",
+          "oklch(95% 0.0074 233.608)"
+        ]
+      },
+      "header": {
+        "role": "primary",
+        "displayName": "Tinta de cabecera",
+        "tonalRamp": [
+          "oklch(15% 0.0113 238.592)",
+          "oklch(27% 0.0226 238.592)",
+          "oklch(39% 0.0340 238.592)",
+          "oklch(51% 0.0453 238.592)",
+          "oklch(63% 0.0453 238.592)",
+          "oklch(75% 0.0340 238.592)",
+          "oklch(87% 0.0181 238.592)",
+          "oklch(95% 0.0054 238.592)"
+        ]
+      },
+      "header-foreground": {
+        "role": "neutral",
+        "displayName": "Blanco de cabecera",
+        "tonalRamp": [
+          "oklch(15% 0.0010 236.496)",
+          "oklch(27% 0.0021 236.496)",
+          "oklch(39% 0.0031 236.496)",
+          "oklch(51% 0.0042 236.496)",
+          "oklch(63% 0.0042 236.496)",
+          "oklch(75% 0.0031 236.496)",
+          "oklch(87% 0.0017 236.496)",
+          "oklch(95% 0.0005 236.496)"
+        ]
+      },
+      "hero": {
+        "role": "secondary",
+        "displayName": "Lino miel",
+        "tonalRamp": [
+          "oklch(15% 0.0113 85.866)",
+          "oklch(27% 0.0225 85.866)",
+          "oklch(39% 0.0338 85.866)",
+          "oklch(51% 0.0450 85.866)",
+          "oklch(63% 0.0450 85.866)",
+          "oklch(75% 0.0338 85.866)",
+          "oklch(87% 0.0180 85.866)",
+          "oklch(95% 0.0054 85.866)"
+        ]
+      },
+      "honey": {
+        "role": "primary",
+        "displayName": "Miel de interacción",
+        "tonalRamp": [
+          "oklch(15% 0.0294 81.941)",
+          "oklch(27% 0.0589 81.941)",
+          "oklch(39% 0.0883 81.941)",
+          "oklch(51% 0.1178 81.941)",
+          "oklch(63% 0.1178 81.941)",
+          "oklch(75% 0.0883 81.941)",
+          "oklch(87% 0.0471 81.941)",
+          "oklch(95% 0.0141 81.941)"
+        ]
+      },
+      "hover-border": {
+        "role": "neutral",
+        "displayName": "Contorno activo",
+        "tonalRamp": [
+          "oklch(15% 0.0091 233.343)",
+          "oklch(27% 0.0183 233.343)",
+          "oklch(39% 0.0274 233.343)",
+          "oklch(51% 0.0366 233.343)",
+          "oklch(63% 0.0366 233.343)",
+          "oklch(75% 0.0274 233.343)",
+          "oklch(87% 0.0146 233.343)",
+          "oklch(95% 0.0044 233.343)"
+        ]
+      },
+      "dark-background": {
+        "role": "neutral",
+        "displayName": "Noche de mercado",
+        "tonalRamp": [
+          "oklch(15% 0.0063 246.694)",
+          "oklch(27% 0.0127 246.694)",
+          "oklch(39% 0.0190 246.694)",
+          "oklch(51% 0.0254 246.694)",
+          "oklch(63% 0.0254 246.694)",
+          "oklch(75% 0.0190 246.694)",
+          "oklch(87% 0.0101 246.694)",
+          "oklch(95% 0.0030 246.694)"
+        ]
+      },
+      "dark-foreground": {
+        "role": "neutral",
+        "displayName": "Blanco de lectura nocturna",
+        "tonalRamp": [
+          "oklch(15% 0.0023 242.838)",
+          "oklch(27% 0.0046 242.838)",
+          "oklch(39% 0.0070 242.838)",
+          "oklch(51% 0.0093 242.838)",
+          "oklch(63% 0.0093 242.838)",
+          "oklch(75% 0.0070 242.838)",
+          "oklch(87% 0.0037 242.838)",
+          "oklch(95% 0.0011 242.838)"
+        ]
+      },
+      "dark-card": {
+        "role": "neutral",
+        "displayName": "Panel nocturno",
+        "tonalRamp": [
+          "oklch(15% 0.0086 244.343)",
+          "oklch(27% 0.0173 244.343)",
+          "oklch(39% 0.0259 244.343)",
+          "oklch(51% 0.0345 244.343)",
+          "oklch(63% 0.0345 244.343)",
+          "oklch(75% 0.0259 244.343)",
+          "oklch(87% 0.0138 244.343)",
+          "oklch(95% 0.0041 244.343)"
+        ]
+      },
+      "dark-primary": {
+        "role": "primary",
+        "displayName": "Miel de acción nocturna",
+        "tonalRamp": [
+          "oklch(15% 0.0294 81.941)",
+          "oklch(27% 0.0589 81.941)",
+          "oklch(39% 0.0883 81.941)",
+          "oklch(51% 0.1178 81.941)",
+          "oklch(63% 0.1178 81.941)",
+          "oklch(75% 0.0883 81.941)",
+          "oklch(87% 0.0471 81.941)",
+          "oklch(95% 0.0141 81.941)"
+        ]
+      },
+      "dark-secondary": {
+        "role": "neutral",
+        "displayName": "Azul de apoyo nocturno",
+        "tonalRamp": [
+          "oklch(15% 0.0099 240.948)",
+          "oklch(27% 0.0198 240.948)",
+          "oklch(39% 0.0297 240.948)",
+          "oklch(51% 0.0396 240.948)",
+          "oklch(63% 0.0396 240.948)",
+          "oklch(75% 0.0297 240.948)",
+          "oklch(87% 0.0158 240.948)",
+          "oklch(95% 0.0048 240.948)"
+        ]
+      },
+      "dark-muted-foreground": {
+        "role": "neutral",
+        "displayName": "Gris de ayuda nocturna",
+        "tonalRamp": [
+          "oklch(15% 0.0059 241.943)",
+          "oklch(27% 0.0118 241.943)",
+          "oklch(39% 0.0176 241.943)",
+          "oklch(51% 0.0235 241.943)",
+          "oklch(63% 0.0235 241.943)",
+          "oklch(75% 0.0176 241.943)",
+          "oklch(87% 0.0094 241.943)",
+          "oklch(95% 0.0028 241.943)"
+        ]
+      },
+      "dark-accent": {
+        "role": "secondary",
+        "displayName": "Azul de respuesta nocturna",
+        "tonalRamp": [
+          "oklch(15% 0.0107 241.593)",
+          "oklch(27% 0.0213 241.593)",
+          "oklch(39% 0.0320 241.593)",
+          "oklch(51% 0.0427 241.593)",
+          "oklch(63% 0.0427 241.593)",
+          "oklch(75% 0.0320 241.593)",
+          "oklch(87% 0.0171 241.593)",
+          "oklch(95% 0.0051 241.593)"
+        ]
+      },
+      "dark-accent-foreground": {
+        "role": "neutral",
+        "displayName": "Blanco sobre respuesta",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.876)",
+          "oklch(27% 0.0000 89.876)",
+          "oklch(39% 0.0000 89.876)",
+          "oklch(51% 0.0000 89.876)",
+          "oklch(63% 0.0000 89.876)",
+          "oklch(75% 0.0000 89.876)",
+          "oklch(87% 0.0000 89.876)",
+          "oklch(95% 0.0000 89.876)"
+        ]
+      },
+      "dark-destructive": {
+        "role": "neutral",
+        "displayName": "Rojo de error nocturno",
+        "tonalRamp": [
+          "oklch(15% 0.0300 14.342)",
+          "oklch(27% 0.0599 14.342)",
+          "oklch(39% 0.0899 14.342)",
+          "oklch(51% 0.1198 14.342)",
+          "oklch(63% 0.1198 14.342)",
+          "oklch(75% 0.0899 14.342)",
+          "oklch(87% 0.0479 14.342)",
+          "oklch(95% 0.0144 14.342)"
+        ]
+      },
+      "dark-border": {
+        "role": "neutral",
+        "displayName": "Línea nocturna",
+        "tonalRamp": [
+          "oklch(15% 0.0098 242.009)",
+          "oklch(27% 0.0196 242.009)",
+          "oklch(39% 0.0294 242.009)",
+          "oklch(51% 0.0392 242.009)",
+          "oklch(63% 0.0392 242.009)",
+          "oklch(75% 0.0294 242.009)",
+          "oklch(87% 0.0157 242.009)",
+          "oklch(95% 0.0047 242.009)"
+        ]
+      },
+      "dark-input": {
+        "role": "neutral",
+        "displayName": "Línea de campo nocturno",
+        "tonalRamp": [
+          "oklch(15% 0.0098 242.015)",
+          "oklch(27% 0.0196 242.015)",
+          "oklch(39% 0.0294 242.015)",
+          "oklch(51% 0.0392 242.015)",
+          "oklch(63% 0.0392 242.015)",
+          "oklch(75% 0.0294 242.015)",
+          "oklch(87% 0.0157 242.015)",
+          "oklch(95% 0.0047 242.015)"
+        ]
+      },
+      "search-action": {
+        "role": "primary",
+        "displayName": "Amarillo de búsqueda",
+        "tonalRamp": [
+          "oklch(15% 0.0423 91.605)",
+          "oklch(27% 0.0845 91.605)",
+          "oklch(39% 0.1268 91.605)",
+          "oklch(51% 0.1690 91.605)",
+          "oklch(63% 0.1690 91.605)",
+          "oklch(75% 0.1268 91.605)",
+          "oklch(87% 0.0676 91.605)",
+          "oklch(95% 0.0203 91.605)"
+        ]
+      },
+      "search-ink": {
+        "role": "neutral",
+        "displayName": "Tinta de búsqueda",
+        "tonalRamp": [
+          "oklch(15% 0.0105 265.755)",
+          "oklch(27% 0.0210 265.755)",
+          "oklch(39% 0.0315 265.755)",
+          "oklch(51% 0.0420 265.755)",
+          "oklch(63% 0.0420 265.755)",
+          "oklch(75% 0.0315 265.755)",
+          "oklch(87% 0.0168 265.755)",
+          "oklch(95% 0.0050 265.755)"
+        ]
+      },
+      "search-muted": {
+        "role": "neutral",
+        "displayName": "Gris de búsqueda",
+        "tonalRamp": [
+          "oklch(15% 0.0115 257.417)",
+          "oklch(27% 0.0230 257.417)",
+          "oklch(39% 0.0345 257.417)",
+          "oklch(51% 0.0460 257.417)",
+          "oklch(63% 0.0460 257.417)",
+          "oklch(75% 0.0345 257.417)",
+          "oklch(87% 0.0184 257.417)",
+          "oklch(95% 0.0055 257.417)"
+        ]
+      },
+      "search-border": {
+        "role": "neutral",
+        "displayName": "Línea de búsqueda",
+        "tonalRamp": [
+          "oklch(15% 0.0055 252.894)",
+          "oklch(27% 0.0110 252.894)",
+          "oklch(39% 0.0165 252.894)",
+          "oklch(51% 0.0220 252.894)",
+          "oklch(63% 0.0220 252.894)",
+          "oklch(75% 0.0165 252.894)",
+          "oklch(87% 0.0088 252.894)",
+          "oklch(95% 0.0026 252.894)"
+        ]
+      },
+      "search-ring": {
+        "role": "neutral",
+        "displayName": "Ámbar de foco de búsqueda",
+        "tonalRamp": [
+          "oklch(15% 0.0470 70.080)",
+          "oklch(27% 0.0940 70.080)",
+          "oklch(39% 0.1410 70.080)",
+          "oklch(51% 0.1880 70.080)",
+          "oklch(63% 0.1880 70.080)",
+          "oklch(75% 0.1410 70.080)",
+          "oklch(87% 0.0752 70.080)",
+          "oklch(95% 0.0226 70.080)"
+        ]
+      },
+      "nav-link": {
+        "role": "primary",
+        "displayName": "Amarillo de catálogo",
+        "tonalRamp": [
+          "oklch(15% 0.0300 95.746)",
+          "oklch(27% 0.0600 95.746)",
+          "oklch(39% 0.0900 95.746)",
+          "oklch(51% 0.1200 95.746)",
+          "oklch(63% 0.1200 95.746)",
+          "oklch(75% 0.0900 95.746)",
+          "oklch(87% 0.0480 95.746)",
+          "oklch(95% 0.0144 95.746)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Título de presentación, con ampliación responsive."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Títulos de sección amplios."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Encabezados compactos y precios de tarjeta."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Lectura general y descripción."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Botones, navegación y nombres compactos."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Ayuda y metadatos."
+      }
+    },
+    "shadows": [
+      {
+        "name": "header",
+        "value": "0 2px 8px #10233118",
+        "purpose": "Separación de cabecera persistente."
+      },
+      {
+        "name": "product-hover",
+        "value": "0 5px 18px #142f400c",
+        "purpose": "Respuesta de tarjeta al pasar el puntero."
+      },
+      {
+        "name": "library-xs",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Campos, botones outline y tarjetas genéricas."
+      },
+      {
+        "name": "sheet",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Paneles superpuestos."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Transiciones ordinarias de biblioteca."
+      },
+      {
+        "name": "state-standard",
+        "value": "150ms",
+        "purpose": "Colores y estados de biblioteca."
+      },
+      {
+        "name": "product-state",
+        "value": "180ms",
+        "purpose": "Borde/sombra de producto y respuesta de categoría."
+      },
+      {
+        "name": "save-pulse",
+        "value": "250ms; scale: 1, 1.25, 1",
+        "purpose": "Corazón al guardar; omitido con movimiento reducido."
+      },
+      {
+        "name": "product-image",
+        "value": "500ms",
+        "purpose": "Escala/opacity de la imagen de tarjeta; escala solo con movimiento permitido."
+      },
+      {
+        "name": "checkout-progress",
+        "value": "300ms",
+        "purpose": "Color y estado del indicador de pasos."
+      },
+      {
+        "name": "sheet",
+        "value": "200ms; cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Entrada/salida de panel lateral."
+      },
+      {
+        "name": "reduced-motion",
+        "value": ".01ms; animation-iteration-count: 1",
+        "purpose": "Preferencia reducida: animaciones y transiciones CSS mínimas; sin desplazamiento suave."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "40rem"
+      },
+      {
+        "name": "md",
+        "value": "48rem"
+      },
+      {
+        "name": "lg",
+        "value": "64rem"
+      },
+      {
+        "name": "xl",
+        "value": "80rem"
+      },
+      {
+        "name": "2xl",
+        "value": "96rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón primary",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Variante primary del botón canónico existente.",
+      "html": "<button type=\"button\" class=\"ds-button-primary\">Explorar calzado</button>",
+      "css": ".ds-button-primary{font-family:var(--font-geist-sans),sans-serif;display:inline-flex;align-items:center;justify-content:center;height:2.25rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-md,.625rem);font-size:.875rem;line-height:1.25rem;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer;transition:all .15s cubic-bezier(.4,0,.2,1);background:var(--primary,#173c50);color:var(--primary-foreground,#fff);}.ds-button-primary:hover{background:color-mix(in oklab,var(--primary,#173c50) 80%,transparent);}.ds-button-primary:focus-visible{border-color:var(--ring,#426e86);outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#426e86) 50%,transparent);}.ds-button-primary:active{transform:translateY(1px);}.ds-button-primary:disabled{opacity:.5;pointer-events:none;}@media(prefers-reduced-motion:reduce){.ds-button-primary{transition-duration:.01ms;}}"
+    },
+    {
+      "name": "Botón outline",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Variante outline del botón canónico existente.",
+      "html": "<button type=\"button\" class=\"ds-button-outline\">Ver opciones</button>",
+      "css": ".ds-button-outline{font-family:var(--font-geist-sans),sans-serif;display:inline-flex;align-items:center;justify-content:center;height:2.25rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-md,.625rem);font-size:.875rem;line-height:1.25rem;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer;transition:all .15s cubic-bezier(.4,0,.2,1);background:var(--background,#f4f6f8);color:var(--foreground,#142b39);border-color:var(--border,#d7e0e6);box-shadow:0 1px 2px 0 rgb(0 0 0 / .05);}.ds-button-outline:hover{background:var(--muted,#edf1f4);}.ds-button-outline:focus-visible{border-color:var(--ring,#426e86);outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#426e86) 50%,transparent);}.ds-button-outline:active{transform:translateY(1px);}.ds-button-outline:disabled{opacity:.5;pointer-events:none;}@media(prefers-reduced-motion:reduce){.ds-button-outline{transition-duration:.01ms;}}:host-context(.dark) .ds-button-outline{border-color:var(--input,#5a7183);background:color-mix(in oklab,var(--input,#5a7183) 30%,transparent);}:host-context(.dark) .ds-button-outline:hover{background:color-mix(in oklab,var(--input,#5a7183) 50%,transparent);}"
+    },
+    {
+      "name": "Botón secondary",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Variante secondary del botón canónico existente.",
+      "html": "<button type=\"button\" class=\"ds-button-secondary\">Volver</button>",
+      "css": ".ds-button-secondary{font-family:var(--font-geist-sans),sans-serif;display:inline-flex;align-items:center;justify-content:center;height:2.25rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-md,.625rem);font-size:.875rem;line-height:1.25rem;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer;transition:all .15s cubic-bezier(.4,0,.2,1);background:var(--secondary,#e8edf1);color:var(--secondary-foreground,#142b39);}.ds-button-secondary:hover{background:color-mix(in oklab,var(--secondary,#e8edf1) 80%,transparent);}.ds-button-secondary:focus-visible{border-color:var(--ring,#426e86);outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#426e86) 50%,transparent);}.ds-button-secondary:active{transform:translateY(1px);}.ds-button-secondary:disabled{opacity:.5;pointer-events:none;}@media(prefers-reduced-motion:reduce){.ds-button-secondary{transition-duration:.01ms;}}"
+    },
+    {
+      "name": "Botón ghost",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Variante ghost del botón canónico existente.",
+      "html": "<button type=\"button\" class=\"ds-button-ghost\">Cerrar</button>",
+      "css": ".ds-button-ghost{font-family:var(--font-geist-sans),sans-serif;display:inline-flex;align-items:center;justify-content:center;height:2.25rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-md,.625rem);font-size:.875rem;line-height:1.25rem;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer;transition:all .15s cubic-bezier(.4,0,.2,1);background:transparent;color:var(--foreground,#142b39);}.ds-button-ghost:hover{background:var(--muted,#edf1f4);}.ds-button-ghost:focus-visible{border-color:var(--ring,#426e86);outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#426e86) 50%,transparent);}.ds-button-ghost:active{transform:translateY(1px);}.ds-button-ghost:disabled{opacity:.5;pointer-events:none;}@media(prefers-reduced-motion:reduce){.ds-button-ghost{transition-duration:.01ms;}}:host-context(.dark) .ds-button-ghost:hover{background:color-mix(in oklab,var(--muted,#253b4b) 50%,transparent);}"
+    },
+    {
+      "name": "Botón destructive",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Variante destructive del botón canónico existente.",
+      "html": "<button type=\"button\" class=\"ds-button-destructive\">Eliminar</button>",
+      "css": ".ds-button-destructive{font-family:var(--font-geist-sans),sans-serif;display:inline-flex;align-items:center;justify-content:center;height:2.25rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-md,.625rem);font-size:.875rem;line-height:1.25rem;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer;transition:all .15s cubic-bezier(.4,0,.2,1);background:color-mix(in oklab,var(--destructive,#b42331) 10%,transparent);color:var(--destructive,#b42331);}.ds-button-destructive:hover{background:color-mix(in oklab,var(--destructive,#b42331) 20%,transparent);}.ds-button-destructive:focus-visible{border-color:var(--destructive,#b42331);outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 3px color-mix(in oklab,var(--destructive,#b42331) 20%,transparent);}.ds-button-destructive:active{transform:translateY(1px);}.ds-button-destructive:disabled{opacity:.5;pointer-events:none;}@media(prefers-reduced-motion:reduce){.ds-button-destructive{transition-duration:.01ms;}}:host-context(.dark) .ds-button-destructive{background:color-mix(in oklab,var(--destructive,#ff9ba4) 20%,transparent);}:host-context(.dark) .ds-button-destructive:hover{background:color-mix(in oklab,var(--destructive,#ff9ba4) 30%,transparent);}"
+    },
+    {
+      "name": "Botón link",
+      "kind": "button",
+      "refersTo": "button-link",
+      "description": "Variante link del botón canónico existente.",
+      "html": "<button type=\"button\" class=\"ds-button-link\">Ver todo el calzado</button>",
+      "css": ".ds-button-link{font-family:var(--font-geist-sans),sans-serif;display:inline-flex;align-items:center;justify-content:center;height:2.25rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-md,.625rem);font-size:.875rem;line-height:1.25rem;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer;transition:all .15s cubic-bezier(.4,0,.2,1);background:transparent;color:var(--primary,#173c50);text-underline-offset:4px;}.ds-button-link:hover{text-decoration:underline;}.ds-button-link:focus-visible{border-color:var(--ring,#426e86);outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#426e86) 50%,transparent);}.ds-button-link:active{transform:translateY(1px);}.ds-button-link:disabled{opacity:.5;pointer-events:none;}@media(prefers-reduced-motion:reduce){.ds-button-link{transition-duration:.01ms;}}"
+    },
+    {
+      "name": "Búsqueda de cabecera",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "Campo siempre blanco con acción de búsqueda integrada.",
+      "html": "<form class=\"ds-search\" role=\"search\"><span class=\"ds-search-icon\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg></span><input class=\"ds-search-field\" type=\"search\" aria-label=\"Buscar calzado\" placeholder=\"Buscar zapatos, modelos y más…\"/><button type=\"submit\" class=\"ds-search-submit\" aria-label=\"Buscar\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg></button></form>",
+      "css": ".ds-search{position:relative;width:100%;} .ds-search-icon{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);color:var(--color-slate-500,oklch(55.4% .046 257.417));} .ds-search-field{font-family:var(--font-geist-sans),sans-serif;box-sizing:border-box;width:100%;min-width:0;height:3rem;padding:.25rem 3.5rem .25rem 2.5rem;border:0;border-radius:var(--radius-xl,1rem);background:#fff;color:var(--color-slate-900,oklch(20.8% .042 265.755));font-size:1rem;line-height:1.5rem;box-shadow:0 0 0 1px var(--color-slate-300,oklch(86.9% .022 252.894));transition:color .15s,box-shadow .15s;} .ds-search-field::placeholder{color:var(--color-slate-500,oklch(55.4% .046 257.417));} .ds-search-field:focus-visible{outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 2px var(--color-amber-500,oklch(76.9% .188 70.08));} .ds-search-submit{position:absolute;right:.25rem;top:.25rem;display:flex;align-items:center;justify-content:center;width:2.5rem;height:2.5rem;border:0;border-radius:var(--radius-lg,.75rem);background:var(--color-amber-300,oklch(87.9% .169 91.605));color:var(--color-slate-900,oklch(20.8% .042 265.755));cursor:pointer;} .ds-search-submit:focus-visible{outline:2px solid var(--ring,#426e86);outline-offset:2px;} .ds-search-submit:disabled,.ds-search-field:disabled{opacity:.5;pointer-events:none;} @media(min-width:48rem){.ds-search-field{font-size:.875rem;line-height:1.25rem;}} @media(prefers-reduced-motion:reduce){.ds-search-field{transition-duration:.01ms;}}"
+    },
+    {
+      "name": "Navegación de catálogo",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Franja de navegación sobre azul tinta, con catálogo destacado.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Tienda\"><a class=\"ds-nav-link ds-nav-catalog\" href=\"#catalogo\">Catálogo</a><a class=\"ds-nav-link\" href=\"#talleres\">Talleres</a><a class=\"ds-nav-link\" href=\"#pedidos\">Mis pedidos</a></nav>",
+      "css": ".ds-nav{font-family:var(--font-geist-sans),sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:1.25rem;padding:.25rem 1rem;background:#142f40;color:#f5f8fa;font-size:.875rem;line-height:1.25rem;} .ds-nav-link{display:inline-flex;padding:.5rem 0;color:inherit;text-decoration:none;text-underline-offset:4px;} .ds-nav-catalog{font-weight:600;color:var(--color-amber-200,oklch(92.4% .12 95.746));} .ds-nav-link:hover{text-decoration:underline;} .ds-nav-link:focus-visible{outline:2px solid #f2c46d;outline-offset:3px;}"
+    },
+    {
+      "name": "Badge secundario",
+      "kind": "chip",
+      "refersTo": "badge-secondary",
+      "description": "Etiqueta compacta con forma de cápsula de la biblioteca existente.",
+      "html": "<a href=\"#detalles\" class=\"ds-badge\">Ver detalles</a>",
+      "css": ".ds-badge{font-family:var(--font-geist-sans),sans-serif;display:inline-flex;align-items:center;justify-content:center;height:1.25rem;padding:.125rem .5rem;box-sizing:border-box;border:1px solid transparent;border-radius:2rem;background:var(--secondary,#e8edf1);color:var(--secondary-foreground,#142b39);font-size:.75rem;font-weight:500;line-height:1rem;white-space:nowrap;text-decoration:none;transition:all .15s cubic-bezier(.4,0,.2,1);} .ds-badge:hover{background:color-mix(in oklab,var(--secondary,#e8edf1) 80%,transparent);} .ds-badge:focus-visible{border-color:var(--ring,#426e86);outline:2px solid var(--ring,#426e86);outline-offset:3px;box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#426e86) 50%,transparent);} @media(prefers-reduced-motion:reduce){.ds-badge{transition-duration:.01ms;}}"
+    },
+    {
+      "name": "Tarjeta de producto",
+      "kind": "card",
+      "refersTo": "product-card",
+      "description": "Contenedor comercial con nombre, precio y detalle; la fotografía real se inyecta desde la API de producto, no desde este ejemplo.",
+      "html": "<article class=\"ds-product-card\"><a class=\"ds-product-link\" href=\"#producto\"><h3 class=\"ds-product-name\">Nombre del producto</h3><p class=\"ds-product-price\">Precio del catálogo</p><p class=\"ds-product-help\">Ver tallas y detalles</p></a></article>",
+      "css": ".ds-product-card{font-family:var(--font-geist-sans),sans-serif;position:relative;border:1px solid var(--border,#d7e0e6);border-radius:.75rem;background:var(--card,#fff);color:var(--card-foreground,#142b39);transition:border-color .18s,box-shadow .18s;} .ds-product-card:hover{border-color:#859fae;box-shadow:0 5px 18px #142f400c;} .ds-product-link{display:block;padding:.75rem;color:inherit;text-decoration:none;border-radius:1rem;} .ds-product-link:focus-visible{outline:2px solid var(--ring,#426e86);outline-offset:4px;} .ds-product-name{min-height:2.5rem;margin:0 0 .5rem;font-size:.875rem;line-height:1.375;font-weight:500;transition:color .15s;} .ds-product-card:hover .ds-product-name{color:var(--primary,#173c50);} .ds-product-price{margin:0 0 .5rem;font-size:1.25rem;line-height:1.75rem;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums;} .ds-product-help{margin:0;font-size:.75rem;line-height:1rem;color:var(--muted-foreground,#526674);} @media(min-width:40rem){.ds-product-link{padding:1rem;}.ds-product-name{font-size:1rem;line-height:1.375;}} @media(prefers-reduced-motion:reduce){.ds-product-card,.ds-product-name{transition-duration:.01ms;}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El mercado de Cevallos",
+    "overview": "Un mercado de calzado local con lectura de compra familiar: cabecera azul tinta, búsqueda visible, producto real y acciones reconocibles. La claridad solicitada de MercadoLibre y Amazon se expresa en la jerarquía comercial; la identidad visible conserva el nombre y la procedencia de Cevallos.\n\nGeist sostiene títulos, controles y cifras. Las superficies neutras, los bordes suaves y el acento miel organizan una densidad práctica tanto en móvil como en escritorio. El modo oscuro conserva la jerarquía y mantiene claras las placas fotográficas. Español es el idioma principal; inglés y alemán usan los mismos componentes y estados.",
+    "keyCharacteristics": [
+      "Búsqueda y recorrido de compra reconocibles.",
+      "Azul tinta estructural y miel para orientación y respuesta.",
+      "Fotografías reales con el calzado completo.",
+      "Superficies delimitadas con profundidad ligera.",
+      "Movimiento contenido y sonido voluntario."
+    ],
+    "rules": [
+      {
+        "name": "The Contraste por función Rule",
+        "body": "La cabecera conserva su azul tinta en ambos temas; las superficies y acciones del contenido usan los tokens semánticos del tema activo. La miel señala búsqueda, contadores y orientación; el botón principal del contenido es azul en claro y miel en oscuro.",
+        "section": "colors"
+      },
+      {
+        "name": "The Precio legible Rule",
+        "body": "Presentar las cifras comerciales con números tabulares y una jerarquía clara respecto al nombre y la ayuda; el precio mostrado procede de los datos y la variante disponibles.",
+        "section": "typography"
+      },
+      {
+        "name": "The Contorno antes que sombra Rule",
+        "body": "Delimitar productos y paneles con superficie y borde; reservar la sombra leve para interacción o separación funcional y la sombra elevada para paneles superpuestos.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do mantener la búsqueda visible y los controles principales accesibles en móvil y escritorio.",
+      "Do reutilizar los colores semánticos y comprobar los dos temas, incluido el foco visible.",
+      "Do mostrar el calzado completo sobre una placa clara, con nombre y precio próximos a la imagen.",
+      "Do adaptar la distribución a la cantidad real de productos y ocultar controles de carrusel que no pueden desplazarse.",
+      "Do conservar etiquetas, errores y estados traducidos en español, inglés y alemán.",
+      "Do respetar movimiento reducido y activar el sonido únicamente mediante la preferencia voluntaria."
+    ],
+    "donts": [
+      "Don't inventar descuentos, opiniones, garantías ni promesas comerciales para completar una composición.",
+      "Don't sustituir las fotos reales por imágenes que alteren el producto ofrecido.",
+      "Don't duplicar tarjetas contenedoras alrededor de una ficha o grupo de filtros que ya tiene su propio panel.",
+      "Don't recortar el zapato para llenar el encuadre ni mantener flechas de carrusel inactivas como decoración.",
+      "Don't usar el color como única señal de selección, error o avance."
+    ]
+  }
+}

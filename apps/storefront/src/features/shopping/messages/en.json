@@ -1,0 +1,15 @@
+{
+  "Shopping": {
+    "saveNamed": "Save {name}",
+    "removeNamed": "Remove {name} from saved products",
+    "enableSound": "Enable sounds",
+    "disableSound": "Mute sounds",
+    "savedCount": "Saved products: {count}",
+    "savedTitle": "Saved products",
+    "savedDescription": "Saved in this browser. Open a product to check its current price and availability.",
+    "close": "Close",
+    "emptyTitle": "Your next favorites belong here",
+    "emptyDescription": "Tap a product’s heart to save it and find it again later.",
+    "browse": "Explore the catalog"
+  }
+}

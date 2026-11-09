@@ -8,5 +8,7 @@ export async function getTopCollections(locale: string) {
     cacheTag(`collections-${locale}`);
 
     const result = await query(GetTopCollectionsQuery, undefined, {languageCode: locale});
-    return result.data.collections.items;
+    const roots = result.data.collections.items;
+    const children = roots.length === 1 ? roots[0].children : null;
+    return children?.length ? children : roots;
 }

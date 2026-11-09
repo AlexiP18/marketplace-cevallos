@@ -7,7 +7,7 @@
     "popularCollections": "Popular Collections"
   },
   "Footer": {
-    "description": "A modern, headless e-commerce storefront built with Vendure and Next.js. Fast, flexible, and ready for production.",
+    "description": "Footwear from the workshops of Cevallos, Ecuador. Discover local makers and find your next pair.",
     "categories": "Categories",
     "customer": "Customer",
     "shopAll": "Shop All",
@@ -17,7 +17,10 @@
     "github": "GitHub",
     "documentation": "Documentation",
     "sourceCode": "Source Code",
-    "copyright": "Vendure Store. All rights reserved.",
-    "poweredBy": "Powered by"
+    "copyright": "Calzado Cevallos. All rights reserved.",
+    "poweredBy": "Powered by",
+    "makersTitle": "Made by local workshops",
+    "makersDescription": "Bring your footwear to the marketplace and manage your own store.",
+    "joinMarketplace": "Register a workshop"
   }
 }

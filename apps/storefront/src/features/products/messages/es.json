@@ -1,0 +1,66 @@
+{
+  "Product": {
+    "inStock": "Disponible",
+    "outOfStock": "Agotado",
+    "addToCart": "Agregar al carrito",
+    "addedToCart": "Agregado al carrito",
+    "adding": "Agregando…",
+    "selectOptions": "Elige talla y color",
+    "addedToCartMessage": "Agregado al carrito",
+    "addedToCartDescription": "Agregaste {name} a tu carrito",
+    "errorTitle": "Error",
+    "errorAddToCart": "No se pudo agregar el producto al carrito",
+    "sku": "SKU: {sku}",
+    "from": "Desde",
+    "noImage": "Sin imagen",
+    "featuredProducts": "Encuentra tu próximo par",
+    "relatedProducts": "También te puede interesar",
+    "viewAllProducts": "Ver todo el calzado",
+    "notFound": "Producto no encontrado",
+    "home": "Inicio",
+    "noProductsFound": "No se encontraron productos",
+    "shopProductAt": "Compra {name} en {siteName}",
+    "productCount": "{count, plural, one {# producto} other {# productos}}",
+    "trustBadges": {
+      "fastShipping": "Opciones de envío al finalizar",
+      "freeReturns": "Revisa talla y color",
+      "secureCheckout": "Revisión antes del pago",
+      "guarantee": "Tus pedidos en tu cuenta"
+    },
+    "faq": {
+      "title": "Antes de elegir tu par",
+      "shipping": {
+        "question": "¿Cuánto cuesta el envío?",
+        "answer": "Al finalizar la compra verás los métodos de envío y sus costos según tu dirección."
+      },
+      "returns": {
+        "question": "¿Cómo elijo el par adecuado?",
+        "answer": "Revisa la descripción, talla y color antes de agregar un par al carrito. Consulta las condiciones que indica el vendedor."
+      },
+      "tracking": {
+        "question": "¿Dónde puedo consultar mi pedido?",
+        "answer": "Ingresa a tu cuenta para consultar tus pedidos y su estado actual."
+      },
+      "international": {
+        "question": "¿A dónde pueden enviar mi pedido?",
+        "answer": "Revisa los países y métodos de envío disponibles antes de confirmar tu pedido."
+      }
+    },
+    "gallery": {
+      "enlarge": "Ampliar {name}, foto {index}",
+      "imageAlt": "{name}, foto {index}",
+      "previous": "Foto anterior",
+      "next": "Foto siguiente",
+      "close": "Cerrar foto ampliada",
+      "select": "Mostrar foto {index}",
+      "counter": "{current} / {total}",
+      "hint": "Abre una foto para ver más detalles",
+      "instructions": "Usa las flechas para recorrer las fotos. Presiona Escape para cerrar."
+    },
+    "viewDetails": "Ver tallas y detalles",
+    "priceHint": "El precio final depende de la variante elegida.",
+    "unavailableCombination": "Esta combinación no está disponible. Prueba otra talla o color.",
+    "previousProducts": "Productos anteriores",
+    "nextProducts": "Más productos"
+  }
+}

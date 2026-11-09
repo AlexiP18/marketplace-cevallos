@@ -11,12 +11,15 @@
     "calculatedAtCheckout": "Calculated at checkout",
     "total": "Total",
     "proceedToCheckout": "Proceed to Checkout",
-    "secureCheckout": "Secure Checkout",
+    "secureCheckout": "Review before payment",
     "promotionCode": "Promotion Code",
     "enterDiscountCode": "Enter your discount code below",
     "remove": "Remove",
     "enterCode": "Enter code",
     "apply": "Apply",
-    "sku": "SKU: {sku}"
+    "sku": "SKU: {sku}",
+    "increaseQuantity": "Increase quantity of {name}",
+    "decreaseQuantity": "Decrease quantity of {name}",
+    "removeProduct": "Remove {name}"
   }
 }

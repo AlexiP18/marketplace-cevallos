@@ -14,6 +14,16 @@
     "greeting": "Hi, {name}",
     "shoppingCart": "Shopping Cart",
     "switchLanguage": "Switch language",
-    "switchCurrency": "Switch currency"
+    "switchCurrency": "Switch currency",
+    "sellWithUs": "Sell with us",
+    "catalog": "Catalog",
+    "workshops": "Workshops",
+    "sellerPrompt": "Do you make or sell footwear?",
+    "sellerDescription": "Offer your footwear with your own channel and management dashboard.",
+    "sellerRegister": "Register my business",
+    "theme": "Change theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
   }
 }

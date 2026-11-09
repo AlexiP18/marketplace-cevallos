@@ -1,0 +1,1 @@
+Audio y motor adaptados de soundcn (https://github.com/kapishdima/soundcn). Motor bajo MIT; click-soft y success-chime de Kenney bajo CC0. Solo se crean contextos y se reproducen sonidos después de la activación del usuario. No hay dependencia de servicios de audio externos.

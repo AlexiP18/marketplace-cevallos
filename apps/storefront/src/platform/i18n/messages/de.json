@@ -3,7 +3,9 @@
     "loading": "Wird geladen...",
     "sending": "Wird gesendet...",
     "sku": "Art.-Nr.",
-    "siteDescription": "Entdecken Sie die besten Produkte bei {siteName}. Qualitätsprodukte, wettbewerbsfähige Preise und schnelle Lieferung."
+    "siteDescription": "Entdecke Schuhe aus den Werkstätten von Cevallos bei {siteName}. Finde Modelle, Größen und Farben.",
+    "skipToContent": "Zum Inhalt springen",
+    "close": "Schließen"
   },
   "Errors": {
     "fieldsRequired": "Alle Felder sind erforderlich",

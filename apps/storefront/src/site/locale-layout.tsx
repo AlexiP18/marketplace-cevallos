@@ -11,6 +11,7 @@ import {Toaster} from "@/components/ui/sonner";
 import {Navbar} from '@/site/navigation/navbar';
 import {Footer} from "@/site/footer";
 import {ThemeProvider} from "@/site/providers/theme-provider";
+import {ShoppingExperience} from '@/features/shopping/experience';
 import {SITE_NAME, SITE_URL} from "@/config/metadata";
 
 const geistSans = Geist({
@@ -85,6 +86,7 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
 
     setRequestLocale(locale);
     const messages = await getMessages({locale});
+    const common = await getTranslations({locale, namespace: 'Common'});
 
     return (
         <html lang={locale} data-scroll-behavior="smooth" suppressHydrationWarning>
@@ -93,10 +95,13 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
             >
                 <NextIntlClientProvider locale={locale} messages={messages}>
                     <ThemeProvider>
+                      <ShoppingExperience>
+                        <a href="#main-content" className="skip-link">{common('skipToContent')}</a>
                         <Navbar />
-                        {children}
+                        <main id="main-content" className="min-w-0 flex-1">{children}</main>
                         <Footer/>
                         <Toaster/>
+                      </ShoppingExperience>
                     </ThemeProvider>
                 </NextIntlClientProvider>
             </body>

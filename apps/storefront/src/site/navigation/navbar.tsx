@@ -1,4 +1,3 @@
-import Image from "next/image";
 import {NavigationLink} from '@/site/navigation/navigation-link';
 import {NavbarCollections} from '@/site/navigation/navbar/navbar-collections';
 import {NavbarCart} from '@/site/navigation/navbar/navbar-cart';
@@ -7,61 +6,54 @@ import {ThemeSwitcher} from '@/site/navigation/navbar/theme-switcher';
 import {LanguagePicker} from '@/site/navigation/navbar/language-picker';
 import {CurrencyPickerWrapper} from '@/site/navigation/navbar/currency-picker-wrapper';
 import {MobileNavWrapper} from '@/site/navigation/navbar/mobile-nav-wrapper';
-import {Suspense} from "react";
-import {SearchInput} from '@/site/navigation/search-input';
+import {Suspense} from 'react';
+import {SearchInput} from '@/features/search/search-input';
+import {SavedProducts, SoundToggle} from '@/features/shopping/widgets';
 import {NavbarUserSkeleton} from '@/site/navigation/skeletons/navbar-user-skeleton';
 import {SearchInputSkeleton} from '@/site/navigation/skeletons/search-input-skeleton';
-import {Store} from 'lucide-react';
+import {Footprints, MapPin, Store, Package} from 'lucide-react';
+import {getTranslations} from 'next-intl/server';
+import {getRouteLocale} from '@/platform/i18n/server';
 
-export function Navbar() {
-    return (
-        <header className="fixed top-0 left-0 right-0 z-50 border-b backdrop-blur-md bg-background/80">
-            <div className="container mx-auto px-4">
-                <div className="flex items-center justify-between h-16">
-                    <div className="flex items-center gap-8">
-                        <Suspense>
-                            <MobileNavWrapper />
-                        </Suspense>
-                        <NavigationLink href="/" className="text-xl font-bold">
-                            <Image src="/vendure.svg" alt="Vendure" width={40} height={27} className="h-6 w-auto dark:invert" />
-                        </NavigationLink>
-                        <nav className="hidden md:flex items-center gap-6">
-                            <Suspense>
-                                <NavbarCollections/>
-                            </Suspense>
-                        </nav>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <NavigationLink
-                            href="/seller-registration"
-                            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary transition-colors border border-primary/20"
-                        >
-                            <Store className="h-3.5 w-3.5" />
-                            <span>Vender</span>
-                        </NavigationLink>
-                        <div className="hidden lg:flex">
-                            <Suspense fallback={<SearchInputSkeleton />}>
-                                <SearchInput/>
-                            </Suspense>
-                        </div>
-                        <Suspense>
-                            <LanguagePicker />
-                        </Suspense>
-                        <Suspense>
-                            <CurrencyPickerWrapper />
-                        </Suspense>
-                        <Suspense>
-                            <ThemeSwitcher />
-                        </Suspense>
-                        <Suspense>
-                            <NavbarCart/>
-                        </Suspense>
-                        <Suspense fallback={<NavbarUserSkeleton />}>
-                            <NavbarUser/>
-                        </Suspense>
-                    </div>
+export async function Navbar() {
+    const t = await getTranslations({locale: await getRouteLocale(), namespace: 'Navigation'});
+    return <header className="marketplace-header sticky top-0 z-40">
+        <div className="hidden border-b border-white/10 md:block">
+            <div className="container mx-auto flex items-center justify-between px-4 py-2 text-xs">
+                <span className="inline-flex items-center gap-1.5"><MapPin className="size-3.5" aria-hidden="true"/>Cevallos · Tungurahua · Ecuador</span>
+                <NavigationLink href="/seller-registration" className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"><Store className="size-3.5" aria-hidden="true"/>{t('sellWithUs')}</NavigationLink>
+            </div>
+        </div>
+        <div className="container mx-auto grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 lg:grid-cols-[200px_minmax(0,1fr)_auto] lg:gap-6">
+            <div className="flex min-w-0 items-center gap-2">
+                <Suspense><MobileNavWrapper/></Suspense>
+                <NavigationLink href="/" className="brand-mark" aria-label="Calzado Cevallos">
+                    <Footprints className="size-8 shrink-0 text-amber-300" aria-hidden="true"/>
+                    <span><span className="block text-[11px] leading-none">Calzado</span><span className="text-xl font-bold tracking-tight">Cevallos</span></span>
+                </NavigationLink>
+            </div>
+            <div className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:row-start-auto"><Suspense fallback={<SearchInputSkeleton/>}><SearchInput className="w-full"/></Suspense></div>
+            <div className="header-actions col-start-2 row-start-1 flex items-center gap-1 lg:col-start-3">
+                <SavedProducts/>
+                <Suspense><NavbarCart/></Suspense>
+                <Suspense fallback={<NavbarUserSkeleton/>}><NavbarUser/></Suspense>
+            </div>
+        </div>
+        <div className="border-t border-white/10 bg-white/5">
+            <div className="container mx-auto flex min-w-0 items-center justify-between gap-2 px-4 py-1">
+                <div className="flex min-w-0 items-center gap-5 text-sm">
+                    <NavigationLink href="/search" className="shrink-0 py-2 font-semibold text-amber-200 hover:underline underline-offset-4">{t('catalog')}</NavigationLink>
+                    <div className="hidden min-w-0 md:block"><Suspense><NavbarCollections/></Suspense></div>
+                    <NavigationLink href="/#talleres" className="hidden shrink-0 py-2 hover:underline underline-offset-4 min-[380px]:inline-flex">{t('workshops')}</NavigationLink>
+                    <NavigationLink href="/account/orders" className="hidden shrink-0 items-center gap-1.5 xl:inline-flex"><Package className="size-4" aria-hidden="true"/>{t('orders')}</NavigationLink>
+                </div>
+                <div className="header-preferences flex shrink-0 items-center">
+                    <Suspense><LanguagePicker/></Suspense>
+                    <div className="hidden sm:block"><Suspense><CurrencyPickerWrapper/></Suspense></div>
+                    <Suspense><ThemeSwitcher/></Suspense>
+                    <SoundToggle/>
                 </div>
             </div>
-        </header>
-    );
+        </div>
+    </header>;
 }

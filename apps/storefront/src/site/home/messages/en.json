@@ -1,29 +1,38 @@
 {
   "Hero": {
-    "title": "Discover Quality",
-    "titleHighlight": "Products",
-    "subtitle": "Premium products, exceptional prices. Free shipping on orders over $50.",
-    "shopNow": "Shop Now",
-    "viewCollections": "View Collections"
+    "origin": "Cevallos · Tungurahua · Ecuador",
+    "title": "Your next step,",
+    "titleHighlight": "made in Cevallos.",
+    "subtitle": "Discover footwear from local workshops. Explore models, compare sizes and find the pair that fits your everyday life.",
+    "shopNow": "Explore footwear",
+    "sellWithUs": "Register your workshop",
+    "viewCollections": "Explore the catalog",
+    "craftTitle": "A place. Many makers.",
+    "craftDescription": "A shared storefront brings the footwear of Cevallos together. Each workshop manages its own catalog and inventory.",
+    "footnote": "Local workshops · Footwear with an origin"
   },
   "Home": {
-    "pageTitle": "Your One-Stop Shop",
-    "description": "Discover high-quality products at competitive prices. Shop now for the best deals on electronics, fashion, home goods, and more.",
-    "ogDescription": "Discover high-quality products at competitive prices. Shop now for the best deals.",
-    "whyShopWithUs": "Why Shop With Us",
+    "pageTitle": "Footwear from Cevallos",
+    "description": "Explore footwear from the workshops of Cevallos, Ecuador. Browse models, sizes and colors in one marketplace.",
+    "ogDescription": "Discover the footwear of Cevallos and its local workshops.",
+    "whyShopWithUs": "From the workshop to your next step",
     "features": {
       "highQuality": {
-        "title": "High Quality",
-        "description": "Premium products carefully selected for you"
+        "title": "Discover local makers",
+        "description": "Explore footwear offered by the workshops of Cevallos in one place."
       },
       "bestPrices": {
-        "title": "Best Prices",
-        "description": "Competitive pricing on all our products"
+        "title": "Find your pair",
+        "description": "Compare the available models, sizes and colors before adding them to your cart."
       },
       "fastDelivery": {
-        "title": "Fast Delivery",
-        "description": "Quick and reliable shipping worldwide"
+        "title": "Follow your order",
+        "description": "Check your orders and their progress from your account."
       }
-    }
+    },
+    "categoriesTitle": "What are you looking for?",
+    "sellTitle": "Your workshop belongs here, too",
+    "sellDescription": "Register your business and manage your catalog, inventory and orders in your own channel.",
+    "sellAction": "Register my workshop"
   }
 }

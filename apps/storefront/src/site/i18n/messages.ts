@@ -6,6 +6,8 @@ import {collectionsMessageLoaders} from '@/features/collections/messages';
 import {ordersMessageLoaders} from '@/features/orders/messages';
 import {productsMessageLoaders} from '@/features/products/messages';
 import {searchMessageLoaders} from '@/features/search/messages';
+import {sellerMessageLoaders} from '@/features/seller/messages';
+import {shoppingMessageLoaders} from '@/features/shopping/messages';
 import {
     platformMessageLoaders,
     type MessageLoader,
@@ -25,6 +27,8 @@ const registrations: MessageLoaders[] = [
     ordersMessageLoaders,
     productsMessageLoaders,
     searchMessageLoaders,
+    shoppingMessageLoaders,
+    sellerMessageLoaders,
     platformMessageLoaders,
     homeMessageLoaders,
     navigationMessageLoaders,

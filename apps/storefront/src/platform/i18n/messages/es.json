@@ -1,0 +1,27 @@
+{
+  "Common": {
+    "loading": "Cargando…",
+    "sending": "Enviando…",
+    "sku": "SKU",
+    "siteDescription": "Descubre el calzado de los talleres de Cevallos en {siteName}. Explora modelos, tallas y colores.",
+    "skipToContent": "Saltar al contenido",
+    "close": "Cerrar"
+  },
+  "Errors": {
+    "fieldsRequired": "Todos los campos son obligatorios",
+    "passwordsMismatch": "Las contraseñas no coinciden",
+    "unexpectedError": "Ocurrió un error inesperado. Vuelve a intentarlo.",
+    "emailPasswordRequired": "El correo electrónico y la contraseña son obligatorios",
+    "verifyEmailFirst": "Verifica tu correo electrónico antes de ingresar.",
+    "invalidCredentials": "Correo electrónico o contraseña incorrectos.",
+    "emailRequired": "El correo electrónico es obligatorio",
+    "firstLastNameRequired": "El nombre y el apellido son obligatorios",
+    "passwordEmailRequired": "La contraseña y el nuevo correo electrónico son obligatorios",
+    "invalidEmail": "Ingresa un correo electrónico válido",
+    "failedUpdateCustomer": "No se pudo actualizar la información del cliente",
+    "newPasswordMustDiffer": "La nueva contraseña debe ser diferente a la actual",
+    "failedPasswordReset": "No se pudo solicitar el restablecimiento de contraseña",
+    "verificationTokenRequired": "Se necesita el código de verificación",
+    "failedAddToCart": "No se pudo agregar el producto al carrito"
+  }
+}
