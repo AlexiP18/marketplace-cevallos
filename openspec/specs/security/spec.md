@@ -1,5 +1,8 @@
 # Seguridad de autenticación y transporte
 
+## Purpose
+Definir la protección de credenciales, transporte, contenido y sesiones con autorización vigente por canal.
+
 ## Requirements
 
 ### Requirement: RNF-01 Contraseñas y transporte
@@ -11,6 +14,10 @@ Las contraseñas SHALL almacenarse mediante bcrypt con coste mínimo 10 (configu
 
 ### Requirement: RNF-01 API y contenido
 Las credenciales y filtros SHALL pasarse como valores parametrizados a la base de datos. El frontend SHALL sanear HTML de productos y descripciones de pago antes de insertarlo en el documento. La API SHALL usar lista explícita de orígenes CORS y prevención CSRF. Las cookies del storefront SHALL ser HttpOnly, SameSite=Lax y Secure en producción.
+
+#### Scenario: Contenido HTML no confiable
+- **WHEN** se presenta una descripción de producto que contiene código ejecutable
+- **THEN** se sanea el contenido y no se ejecuta ese código en el navegador
 
 ### Requirement: RNF-02 JWT y permisos
 Cada token SHALL contener identidad (`sub`), rol (`role`), sesión (`jti`), emisión y caducidad, emisor y audiencia. Solo se SHALL aceptar HS256 con la clave configurada. Un identificador interno de sesión sin JWT SHALL rechazarse. La autorización por canal SHALL consultar los permisos actuales de Vendure; una firma válida no SHALL permitir eludir una revocación o elevar privilegios.
@@ -25,3 +32,7 @@ Cada token SHALL contener identidad (`sub`), rol (`role`), sesión (`jti`), emis
 
 ### Requirement: Cierre de sesión
 Cerrar sesión SHALL revocar la sesión de Vendure y eliminar el JWT del almacenamiento del cliente. Se SHALL conservar la comprobación de revocación en el servidor, por lo que la autorización combina JWT con sesiones revocables.
+
+#### Scenario: Reutilización del token tras cerrar sesión
+- **WHEN** se solicita un recurso protegido con el token de una sesión cerrada
+- **THEN** el servidor rechaza el acceso por revocación

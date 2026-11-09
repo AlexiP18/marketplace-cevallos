@@ -33,7 +33,7 @@ No se copiaron las colas Redis locales; las reservas persistidas se recuperan me
 
 ## Actualizaciones automáticas desde GitLab
 
-El job `deploy-production` se ejecuta únicamente para `main` protegida, después de la comprobación de tipos, en pipelines de push o lanzados desde la interfaz. Los merge requests no despliegan. `resource_group` y un bloqueo en la máquina evitan despliegues simultáneos.
+El job `deploy-production` se ejecuta únicamente para `main` protegida, después de validar OpenSpec, tipos y las pruebas del verificador de entrega, en pipelines de push o lanzados desde la interfaz. Los merge requests no despliegan. `resource_group` y un bloqueo en la máquina evitan despliegues simultáneos. El job fija la región NYC.
 
 Requiere una variable GitLab `BOXD_TOKEN` enmascarada y protegida, con alcance de entorno `production`. Es una clave de boxd con acceso a la organización; la plataforma no ofrece aquí una clave restringida a esta única máquina. Debe renovarse antes de su vencimiento. No guardar esta clave ni los secretos de la aplicación en el código.
 
@@ -41,4 +41,46 @@ El pipeline envía un archivo Git del commit, instala dependencias y compila en 
 
 Si falla la activación, el script intenta volver al código anterior y reiniciar servicios. No revierte migraciones de base de datos: si son incompatibles con el código anterior, se necesita recuperar el dump. Las copias SQL y releases quedan en disco para recuperación; revisar periódicamente su espacio y retención. El correo generado localmente sigue siendo un recurso de desarrollo, no un envío SMTP.
 
-La compilación, los permisos del job y un primer despliegue completo deben verificarse antes de considerar activa esta automatización.
+La automatización original se verificó en [ECOMM-47](https://linear.app/joel-penaloza/issue/ECOMM-47).
+La ampliación de verificación y evidencia de ECOMM-50 requiere combinar su MR para
+ejecutarse en el job real de producción; una comprobación de solo lectura no la despliega.
+
+## OpenSpec, Linear, GitLab y boxd
+
+El [flujo del proyecto](../../openspec/README.md) enlaza la tarea ECOMM con el cambio
+OpenSpec y el MR. La [capacidad de entrega](../../openspec/specs/delivery-workflow/spec.md)
+define qué debe comprobarse para confirmar una versión operativa.
+
+Después de la activación existente, el job consulta `deployed-revision` y exige
+que API, Workers general/admisión y storefront estén activos. El verificador
+compara ese SHA con `CI_COMMIT_SHA` y comprueba por HTTPS tienda, dashboard y Shop
+API. Una respuesta HTTP 200 con errores GraphQL, otro tipo de contenido o una
+redirección a otro origen no se acepta como disponibilidad correcta.
+Los fallos de red y respuestas 502/503/504 del mismo origen se reintentan hasta
+tres veces, con dos segundos de espera y timeout de quince segundos por intento,
+para tolerar el arranque de los servicios. El resto de errores se rechaza sin reintentos.
+
+Solo tras pasar todas las comprobaciones se conserva `deployment.json` como
+artefacto del job durante un año. Incluye SHA, fecha, servicios, respuestas públicas,
+URL de producción, enlaces a commit/pipeline/job/OpenSpec y los IDs ECOMM encontrados
+en el mensaje del commit. No contiene secretos ni datos de clientes. El historial
+de entornos de GitLab sigue siendo el registro de despliegues; el informe lo complementa.
+
+Para validar nuevamente una revisión esperada sin desplegar, sustituye el SHA
+del ejemplo por el commit que quieres comprobar:
+
+```bash
+boxd machine exec cevallos-marketplace --region nyc --json --timeout 30 -- 'bash -s' < deploy/boxd/probe-deployment.sh > /tmp/boxd-verification.json
+node deploy/boxd/verify-deployment.mjs "SHA_ESPERADO_DE_40_CARACTERES" /tmp/boxd-verification.json > /tmp/deployment.json
+```
+
+Registra en Linear el enlace al job de producción, SHA, URL e informe cuando el
+alcance incluya entrega. La integración GitLab/Linear puede cambiar el estado al
+combinar; eso no sustituye comprobar el job. El responsable o agente registra la
+evidencia mediante la conexión existente: no se añade otro token de Linear al CI.
+
+Si falla esta verificación posterior, el nuevo release puede estar activo y el
+job quedar fallido. No dispara por sí misma el rollback del script de activación,
+ni revierte migraciones. Revisa SHA, servicios y respaldos antes de reintentar.
+La verificación es una comprobación de disponibilidad, no ejecuta compras ni valida
+pagos, stock, QR o rendimiento.
