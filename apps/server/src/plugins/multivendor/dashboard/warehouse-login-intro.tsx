@@ -1,15 +1,16 @@
 import { useAuth } from '@vendure/dashboard';
-import { Store } from 'lucide-react';
 
 export function MarketplaceLoginBrand() {
-    return <div className="flex flex-col items-center gap-3 text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><Store className="size-7" aria-hidden="true" /></span>
-        <div><p className="text-xl font-semibold tracking-tight">Cevallos</p><p className="mt-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">Marketplace de calzado</p></div>
+    return <div className="mx-auto w-fit rounded-xl bg-white p-4">
+        <img src="/dashboard/brand/calzarte-vertical.svg" alt="CalzArte — GAD Cevallos Hub" width={1253} height={1238} className="h-auto w-40" />
     </div>;
 }
 
 export function MarketplaceToolbarBrand() {
-    return <span className="flex items-center gap-2 text-primary" aria-label="Cevallos, marketplace de calzado"><Store className="size-5" aria-hidden="true" /><span className="hidden text-xs font-semibold tracking-wide lg:inline">CEVALLOS</span></span>;
+    return <span className="inline-flex items-center rounded-md bg-white p-1.5">
+        <img src="/dashboard/brand/calzarte-box.svg" alt="CalzArte" width={942} height={1087} className="h-7 w-auto sm:hidden" />
+        <img src="/dashboard/brand/calzarte-wordmark.svg" alt="CalzArte — GAD Cevallos Hub" width={1320} height={379} className="hidden h-auto w-28 sm:block" />
+    </span>;
 }
 
 export function WarehouseLoginIntro() {

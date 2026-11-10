@@ -28,7 +28,7 @@ Catálogo, filtros, variantes, carrito, cuentas, reservas temporales, pago y seg
 
 ## Brand Commitments
 
-Nombre Calzado Cevallos y procedencia Cevallos, Tungurahua, Ecuador. Referencias de experiencia de compra: MercadoLibre y Amazon; no se reproduce su marca ni se inventan promociones, opiniones o garantías.
+Marca gráfica oficial CalzArte — GAD Cevallos Hub, con procedencia Cevallos, Tungurahua, Ecuador. El nombre del sitio sigue siendo configurable. Referencias de experiencia de compra: MercadoLibre y Amazon; no se reproduce su marca ni se inventan promociones, opiniones o garantías.
 
 ## Evidence on Hand
 

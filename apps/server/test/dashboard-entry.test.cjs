@@ -8,6 +8,10 @@ test('dashboard y extensiones comparten el bundle y conservan la hoja de estilos
     const env = { command: 'build', mode: 'production' };
     const loaded = await loadConfigFromFile(env, path.resolve(__dirname, '../vite.config.mts'));
     assert.ok(loaded);
+    assert.equal(loaded.config.publicDir, path.resolve(__dirname, '../dashboard-public'));
+    for (const icon of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png']) {
+        assert.ok(fs.statSync(path.join(loaded.config.publicDir, icon)).isFile());
+    }
     const plugins = loaded.config.plugins.flat(Infinity);
     const dashboardRoot = path.resolve(path.dirname(require.resolve('@vendure/dashboard')), '../..');
 
@@ -26,6 +30,10 @@ test('dashboard y extensiones comparten el bundle y conservan la hoja de estilos
         const main = result.indexOf('import "/dist/bundle/main.js"');
         assert.ok(defaults >= 0 && defaults < customized && customized < main);
         assert.ok(!result.includes('src/app/main.jsx'));
+        assert.ok(result.includes('href="/favicon.svg"'));
+        assert.ok(result.includes('href="/favicon.ico"'));
+        assert.ok(result.includes('rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"'));
+        assert.ok(!result.includes('favicon.png'));
     }
     const otherPage = '<html><body>Otra página</body></html>';
     assert.equal(entry.transformIndexHtml.handler(otherPage), otherPage);

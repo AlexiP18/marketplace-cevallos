@@ -4,6 +4,7 @@ import {getTopCollections} from '@/features/collections/data';
 import {NavigationLink} from '@/site/navigation/navigation-link';
 import {getTranslations} from 'next-intl/server';
 import {Store} from 'lucide-react';
+import Image from 'next/image';
 
 
 const COPYRIGHT_YEAR = 2026;
@@ -37,8 +38,8 @@ export async function Footer() {
             <div className="container mx-auto px-4 py-12">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
                     <div className="md:col-span-1">
-                        <NavigationLink href="/" className="inline-block mb-4">
-                            <span className="font-sans text-xl tracking-tight">Calzado <span className="font-bold">Cevallos</span></span>
+                        <NavigationLink href="/" className="mb-4 inline-block rounded-md bg-white p-3">
+                            <Image src="/brand/calzarte-wordmark.svg" alt="CalzArte — GAD Cevallos Hub" width={1320} height={379} className="h-auto w-44" unoptimized/>
                         </NavigationLink>
                         <p className="text-sm text-muted-foreground text-balance leading-relaxed">
                             {t('description')}

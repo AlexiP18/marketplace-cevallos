@@ -13,7 +13,7 @@ Se consultó `devtools_graph.query_graph` del baúl `devtools-kit` y las fichas 
 | `multivendor/dashboard/warehouse-login-intro.tsx` | Identidad en acceso y cabecera, conservando el formulario y sus errores. |
 | `statistics/dashboard/statistics-page.tsx` | Tarjetas con iconos, cabecera y gráfico que consumen los tokens del tema. |
 
-El icono de tienda representa la plataforma; no sustituye ni modifica los logos de los negocios. Se conserva la atribución de Vendure. La personalización no modifica API, permisos, importes, cálculo de métricas, filtros, exportaciones ni alcance por canal.
+Los logos oficiales de CalzArte representan la plataforma; su asignación y procedencia se documentan en [la guía de marca](calzarte-brand.md). El acceso usa la variante vertical y la cabecera la tipográfica o la caja según el espacio. Los recursos se sirven desde dashboard-public, incluidos los iconos de pestaña y pantalla de inicio. Este publicDir sustituye al del SDK 3.7.3, que solo contiene favicon.png; al actualizar Vendure se deben revisar posibles recursos públicos nuevos. No sustituyen ni modifican los logos de los negocios. Se conserva la atribución de Vendure. La personalización no modifica API, permisos, importes, cálculo de métricas, filtros, exportaciones ni alcance por canal.
 
 ## Límites de mantenimiento
 
