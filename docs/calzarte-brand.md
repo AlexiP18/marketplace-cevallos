@@ -5,9 +5,9 @@ SVG oficiales proporcionados por el usuario el 9 de noviembre de 2026. Los archi
 | Variante | Aplicación |
 | --- | --- |
 | Horizontal | Cabecera de tienda, con enlace al inicio |
-| Vertical | Acceso del administrador |
-| Solo marca tipográfica | Pie de tienda y cabecera administrativa en escritorio |
-| Caja | Cabecera de tienda menor a 360 px, cabecera administrativa compacta y origen de los iconos del sitio |
+| Vertical | Recurso oficial conservado para composiciones verticales |
+| Solo marca tipográfica | Pie de tienda, acceso administrativo y cabecera administrativa en escritorio |
+| Caja | Cabecera compacta de tienda, cabecera administrativa compacta y origen de los iconos del sitio |
 
 La tienda conserva sus recursos en `apps/storefront/public/brand`; el dashboard en `apps/server/dashboard-public/brand`. La carpeta pública de Vite se configura explícitamente y la entrada HTML utiliza los iconos del dashboard bajo `/dashboard`. Las copias de caja y marca tipográfica en ambas aplicaciones son idénticas. Las marcas particulares de los vendedores permanecen bajo su gestión habitual.
 

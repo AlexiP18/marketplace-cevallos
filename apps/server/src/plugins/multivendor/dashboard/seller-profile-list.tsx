@@ -120,7 +120,7 @@ export const sellerProfileList: DashboardRouteDefinition = {
         >
             <ActionBarItem itemId="create-seller" requiresPermission={['SuperAdmin']}>
                 <Button render={<Link to="/seller-profiles/new" />}>
-                    <Plus className="mr-2 h-4 w-4" /> Agregar vendedor / almacenista
+                    <Plus className="mr-2 h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Agregar vendedor / almacenista</span><span className="sm:hidden">Agregar almacén</span>
                 </Button>
             </ActionBarItem>
         </ListPage>
