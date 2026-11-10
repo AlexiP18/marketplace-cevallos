@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 const code = ts.transpileModule(readFileSync(new URL('../../src/features/catalog/model.ts', import.meta.url), 'utf8'), {compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
-const {readFilters, recommendSize, curveValid, stockState, money} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const {readFilters, recommendSize, curveValid, stockState, money, purchaseModeUrl} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 test('shared catalogue URLs round-trip filters and constrain pagination', () => {
     const params = new URLSearchParams('talla=40&material=Cuero+Graso&suela=TR&taller=CEVALLOS-01&modo=b2b&stock=1&page=2.9');
@@ -27,4 +27,13 @@ test('size runs require exactly six or twelve integer pairs within known stock',
 test('stock status boundaries and prices use server minor units', () => {
     assert.deepEqual([null,0,1,5,6].map(stockState), ['unknown','empty','low','low','available']);
     assert.match(money(6850),/68[,.]50/);
+});
+
+test('purchase mode navigation preserves filters, locale path and history destinations', () => {
+    const initial = 'talla=40&material=Cuero+Graso&taller=CEVALLOS-01&page=2';
+    const wholesale = purchaseModeUrl('/de/storefront/catalogo', initial, 'b2b');
+    assert.equal(wholesale, `/de/storefront/catalogo?${initial}&modo=b2b`);
+    const retail = purchaseModeUrl('/de/storefront/catalogo', wholesale.split('?')[1], 'b2c');
+    assert.equal(retail, `/de/storefront/catalogo?${initial}&modo=b2c`);
+    assert.equal(purchaseModeUrl('/', '', 'b2b'), '/?modo=b2b');
 });

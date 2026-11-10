@@ -87,3 +87,9 @@ export const money = (value: number, currency = "USD") =>
   new Intl.NumberFormat("es-EC", { style: "currency", currency }).format(
     value / 100,
   );
+
+export function purchaseModeUrl(pathname: string, query: string, mode: "b2c" | "b2b") {
+  const params = new URLSearchParams(query);
+  params.set("modo", mode);
+  return `${pathname}?${params.toString()}`;
+}

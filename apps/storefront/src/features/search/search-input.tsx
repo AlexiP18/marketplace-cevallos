@@ -22,7 +22,9 @@ export function SearchInput({className = "w-64"}: {className?: string}) {
         e.preventDefault();
         if (!searchValue.trim()) return;
         startTransition(() => {
-            router.push(`/storefront/catalogo?q=${encodeURIComponent(searchValue.trim())}`);
+            router.push(searchParams.get("modo") === "b2b"
+                ? `/storefront/catalogo?modo=b2b&q=${encodeURIComponent(searchValue.trim())}`
+                : `/search?q=${encodeURIComponent(searchValue.trim())}`);
         });
     };
 

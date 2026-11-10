@@ -1,4 +1,5 @@
 "use client";
+import {PurchaseModeSwitch} from "./purchase-mode-switch";
 import { useLocale, useTranslations } from "next-intl";
 import { useCatalogPreview } from "./purchase";
 import { useEffect, useState } from "react";
@@ -647,26 +648,7 @@ export function Catalog({
           <span className="catalog-label">CALZARTE / GAD CEVALLOS HUB</span>
           <p className="mt-1 text-xs text-muted-foreground">{t("origin")}</p>
         </div>
-        <div
-          className="purchase-mode"
-          role="group"
-          aria-label={t("purchaseMode")}
-        >
-          <button
-            aria-pressed={filters.modo === "b2c"}
-            onClick={() => change("modo", "b2c")}
-          >
-            {t("retail")}
-            <span>{t("perPair")}</span>
-          </button>
-          <button
-            aria-pressed={filters.modo === "b2b"}
-            onClick={() => change("modo", "b2b")}
-          >
-            {t("wholesale")}
-            <span>{t("curveDozen")}</span>
-          </button>
-        </div>
+        <PurchaseModeSwitch />
       </div>
       <section className="catalog-hero">
         <div>

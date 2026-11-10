@@ -1,1 +1,1 @@
-export {default, generateMetadata} from '@/features/catalog/page';
+export {default, generateMetadata} from '@/site/home/page';
