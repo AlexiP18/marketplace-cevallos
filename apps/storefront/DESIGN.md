@@ -302,3 +302,7 @@ Guardar usa corazón con relleno y `aria-pressed`, contador sincronizado y un pu
 - **Don't** usar el color como única señal de selección, error o avance.
 
 La evidencia visual y los límites de comprobación de esta entrega quedan en `.impeccable/review/qa-notes.md`; los resultados de revisión no convierten condiciones comerciales ni datos del catálogo de ejemplo en reglas visuales. Las capturas locales son material de revisión ignorado y no son assets publicados.
+
+## Logos oficiales de CalzArte
+
+La cabecera utiliza la variante horizontal (caja compacta por debajo de 360 px) y el pie la marca tipográfica originales, sobre superficies blancas en ambos temas. La caja completa genera favicon SVG/ICO y pantalla de inicio PNG, centrada con margen. No aplicar filtros, recortes o recoloreado a los SVG. Se conservan los colores del resto de la interfaz y las marcas de talleres. Procedencia, dimensiones y usos en [la guía de marca](../../docs/calzarte-brand.md).

@@ -35,6 +35,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
     return {
         metadataBase: new URL(SITE_URL),
+        icons: {
+            icon: [
+                {url: '/favicon.ico', sizes: '16x16 32x32 48x48', type: 'image/x-icon'},
+                {url: '/favicon.svg', type: 'image/svg+xml'},
+            ],
+            apple: [{url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png'}],
+        },
         title: {
             default: SITE_NAME,
             template: `%s | ${SITE_NAME}`,

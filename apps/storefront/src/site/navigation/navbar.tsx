@@ -11,7 +11,8 @@ import {SearchInput} from '@/features/search/search-input';
 import {SavedProducts, SoundToggle} from '@/features/shopping/widgets';
 import {NavbarUserSkeleton} from '@/site/navigation/skeletons/navbar-user-skeleton';
 import {SearchInputSkeleton} from '@/site/navigation/skeletons/search-input-skeleton';
-import {Footprints, MapPin, Store, Package} from 'lucide-react';
+import {MapPin, Store, Package} from 'lucide-react';
+import Image from 'next/image';
 import {getTranslations} from 'next-intl/server';
 import {getRouteLocale} from '@/platform/i18n/server';
 
@@ -27,9 +28,9 @@ export async function Navbar() {
         <div className="container mx-auto grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 lg:grid-cols-[200px_minmax(0,1fr)_auto] lg:gap-6">
             <div className="flex min-w-0 items-center gap-2">
                 <Suspense><MobileNavWrapper/></Suspense>
-                <NavigationLink href="/" className="brand-mark" aria-label="Calzado Cevallos">
-                    <Footprints className="size-8 shrink-0 text-amber-300" aria-hidden="true"/>
-                    <span><span className="block text-[11px] leading-none">Calzado</span><span className="text-xl font-bold tracking-tight">Cevallos</span></span>
+                <NavigationLink href="/" className="brand-mark shrink-0 rounded-md bg-white px-2 py-1.5" aria-label="CalzArte">
+                    <Image src="/brand/calzarte-box.svg" alt="CalzArte" width={942} height={1087} className="h-9 w-auto min-[360px]:hidden" unoptimized priority/>
+                    <Image src="/brand/calzarte-horizontal.svg" alt="CalzArte — GAD Cevallos Hub" width={1318} height={471} className="hidden h-auto w-28 min-[360px]:block min-[380px]:w-[132px] lg:w-[164px]" unoptimized priority/>
                 </NavigationLink>
             </div>
             <div className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:row-start-auto"><Suspense fallback={<SearchInputSkeleton/>}><SearchInput className="w-full"/></Suspense></div>

@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
     base: '/dashboard',
+    publicDir: resolve(__dirname, 'dashboard-public'),
     build: {
         outDir: join(__dirname, 'dist/dashboard'),
     },
@@ -77,6 +78,9 @@ export default defineConfig({
                 order: 'pre',
                 // Vendure 3.7's bundle entry omits additionalStylesheets and loads its defaults last.
                 handler: html => html.replace(
+                    /<link\s+rel="icon"[^>]*>/,
+                    '<link rel="icon" type="image/x-icon" href="/favicon.ico" /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />',
+                ).replace(
                     /<script\s+type="module"\s+src="[^"]*src\/app\/main\.jsx"\s*><\/script>/,
                     '<script type="module">import "/dist/bundle/dashboard.css"; import "/src/app/styles.css"; import "/dist/bundle/main.js";</script>',
                 ),
