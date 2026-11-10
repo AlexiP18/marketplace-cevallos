@@ -6,7 +6,7 @@ import { SearchIndexItem } from '@vendure/core/dist/plugin/default-search-plugin
 
 export const footwearKeys = ['talla', 'color', 'capellada', 'suela', 'horma'] as const;
 export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>>;
-export type FootwearSearchInput = SearchInput & { footwear?: FootwearFilters; inStock?: boolean };
+export type FootwearSearchInput = SearchInput & { footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean };
 export function normalizedFootwearFilters(input?: FootwearFilters) {
     const result: Record<string, string[]> = {};
     for (const key of footwearKeys) {
@@ -26,7 +26,7 @@ export class CatalogAttribute {
     private options: DefaultSearchPluginInitOptions;
     constructor(private connection: TransactionalConnection, private cache: RequestContextCacheService) {}
     async init(injector: Injector) { this.options = injector.get(PLUGIN_INIT_OPTIONS); await this.native.init(injector); }
-    private filtered(input: FootwearSearchInput) { return Object.keys(normalizedFootwearFilters(input.footwear)).length > 0; }
+    private filtered(input: FootwearSearchInput) { return Object.keys(normalizedFootwearFilters(input.footwear)).length > 0 || Boolean(input.workshop) || Boolean(input.publicCatalog); }
     private query(ctx: RequestContext, input: FootwearSearchInput, enabledOnly: boolean) {
         const qb = this.connection.getRepository(ctx, SearchIndexItem).createQueryBuilder('si')
             .innerJoin('footwear_catalog_attribute', 'fa', 'fa."variantId"=si.productVariantId')
@@ -35,10 +35,27 @@ export class CatalogAttribute {
             .where('fa.attributes @> CAST(:footwear AS jsonb)', { footwear: JSON.stringify(normalizedFootwearFilters(input.footwear)) })
             .andWhere('si.channelId=:channelId', { channelId: ctx.channelId })
             .andWhere('EXISTS(SELECT 1 FROM product_variant_channels_channel vc WHERE vc."productVariantId"=variant.id AND vc."channelId"=:channelId)');
+        if (input.publicCatalog) qb.andWhere(`
+            (SELECT count(*) FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" WHERE own."productVariantId"=variant.id)=1
+            AND EXISTS(SELECT 1 FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" AND owner.status='ACTIVE' WHERE own."productVariantId"=variant.id)`);
+        if (input.workshop) {
+            if (input.workshop.length > 100) throw new UserInputError('Taller inválido.');
+            qb.andWhere(`EXISTS(SELECT 1 FROM product_variant_channels_channel own JOIN channel workshop ON workshop.id=own."channelId" JOIN seller_profile sp ON sp."channelId"=workshop.id AND sp.status='ACTIVE' WHERE own."productVariantId"=variant.id AND workshop.code=:workshop)`, {workshop: input.workshop});
+        }
         applyLanguageConstraints(qb, ctx.languageCode, ctx.channel.defaultLanguageCode);
         if (enabledOnly) qb.andWhere('si.enabled=true AND variant.enabled=true AND product.enabled=true');
         if (this.options.indexCurrencyCode) qb.andWhere('si.currencyCode=:currencyCode', { currencyCode: ctx.currencyCode });
-        if (input.inStock != null) qb.andWhere(input.groupByProduct ? 'si.productInStock=:inStock' : 'si.inStock=:inStock', { inStock: input.inStock });
+        if (input.inStock != null && input.publicCatalog) {
+            // The search index can lag reservations or omit stock status entirely.
+            const available = `(variant."trackInventory" <> 'FALSE'
+                AND (variant."trackInventory" <> 'INHERIT' OR coalesce((SELECT gs."trackInventory" FROM global_settings gs ORDER BY gs.id LIMIT 1),true))
+                AND coalesce((SELECT sum(sl."stockOnHand"-sl."stockAllocated") FROM stock_level sl
+                    JOIN warehouse_shelf sh ON sh."stockLocationId"=sl."stockLocationId" AND sh.active
+                    JOIN stock_location_channels_channel lc ON lc."stockLocationId"=sl."stockLocationId" AND lc."channelId"=:channelId
+                    WHERE sl."productVariantId"=variant.id ${ctx.channel.code === '__default_channel__' ? '' : 'AND sh."channelId"=:channelId'}),0)
+                    > CASE WHEN variant."useGlobalOutOfStockThreshold" THEN coalesce((SELECT gs."outOfStockThreshold" FROM global_settings gs ORDER BY gs.id LIMIT 1),0) ELSE variant."outOfStockThreshold" END)`;
+            qb.andWhere(input.inStock ? available : `NOT ${available}`);
+        } else if (input.inStock != null) qb.andWhere(input.groupByProduct ? 'si.productInStock=:inStock' : 'si.inStock=:inStock', { inStock: input.inStock });
         const term = input.term?.trim().replace(/['":\\!|&()]/g, ' ').split(/\s+/).filter(Boolean).map(word => `'${word}':*`).join(' & ');
         if (term && input.term!.length > 2) qb.andWhere('(to_tsvector(si.productName) @@ to_tsquery(:term) OR to_tsvector(si.productVariantName) @@ to_tsquery(:term) OR to_tsvector(si.sku) @@ to_tsquery(:term) OR to_tsvector(si.description) @@ to_tsquery(:term))', { term });
         const legacy: FacetValueFilterInput[] = input.facetValueIds?.length

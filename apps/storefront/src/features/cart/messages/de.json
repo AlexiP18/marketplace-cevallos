@@ -20,6 +20,7 @@
     "sku": "Art.-Nr.: {sku}",
     "increaseQuantity": "Menge von {name} erhöhen",
     "decreaseQuantity": "Menge von {name} reduzieren",
-    "removeProduct": "{name} entfernen"
+    "removeProduct": "{name} entfernen",
+    "mutationFailed": "Der Warenkorb konnte nicht aktualisiert werden. Prüfe deine Verbindung und versuche es erneut."
   }
 }

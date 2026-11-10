@@ -2,7 +2,7 @@ import { PluginCommonModule, VendurePlugin } from '@vendure/core';
 import gql from 'graphql-tag';
 import { ReservationService } from './reservation.service';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
-import { MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver } from './marketplace.resolver';
+import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver } from './marketplace.resolver';
 import { MarketplaceFileService } from './marketplace-file.service';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
 import { StatisticsPlugin } from '../statistics/statistics.plugin';
@@ -16,6 +16,7 @@ import { CheckoutHoldInterceptor } from './checkout-hold.interceptor';
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
     type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! }
+    extend type OrderLine { marketplaceWorkshop: JSON }
     extend type Order { marketplaceReservations: [MarketplaceOrderReservation!]! }
 `;
 @VendurePlugin({
@@ -26,9 +27,9 @@ const reservationSchema = gql`
     shopApiExtensions: { schema: gql`
         ${reservationSchema}
         type MarketplaceCheckoutJob { id: String! state: String! result: JSON errorCode: String message: String }
-        extend type Mutation { reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
+        extend type Mutation { submitActiveOrderPaymentProof(reference: String!, institution: String!, amount: Int!, file: String!): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
         extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! }
-    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver] },
+    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
         type MarketplaceFileJob { id: ID! state: String! message: String result: JSON downloadUrl: String }
@@ -37,7 +38,7 @@ const reservationSchema = gql`
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!
         }
         extend type Query { marketplaceFileJob(id: ID!): MarketplaceFileJob! }
-    `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver] },
+    `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver] },
     compatibility: '^3.7.0',
 })
 export class MarketplacePlugin {

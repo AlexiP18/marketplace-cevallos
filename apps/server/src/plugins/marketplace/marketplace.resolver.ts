@@ -1,6 +1,7 @@
+import { WarehouseService } from '../warehouse/services/warehouse.service';
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Controller, Get, Param, Res } from '@nestjs/common';
-import { Allow, Ctx, Order, Permission, RequestContext } from '@vendure/core';
+import { Allow, Ctx, Order, OrderLine, Permission, RequestContext, UserInputError } from '@vendure/core';
 import { Response } from 'express';
 import { createReadStream } from 'node:fs';
 import { ReservationService } from './reservation.service';
@@ -15,7 +16,16 @@ export class MarketplaceOrderResolver {
 
 @Resolver()
 export class MarketplaceCheckoutResolver {
-    constructor(private reservations: ReservationService) {}
+    constructor(private reservations: ReservationService, private warehouse: WarehouseService) {}
+    @Allow(Permission.Owner) @Mutation()
+    async submitActiveOrderPaymentProof(@Ctx() ctx: RequestContext, @Args('reference') reference: string, @Args('institution') institution: string, @Args('amount') amount: number, @Args('file') file: string) {
+        const id = ctx.session?.activeOrderId;
+        if (!id) throw new UserInputError('No existe carrito activo.');
+        const reservations = await this.reservations.forOrder(ctx, id);
+        if (!reservations.length || reservations.some(r => r.status !== 'PENDING' || new Date(r.expiresAt) <= new Date())) throw new UserInputError('La reserva no está vigente.');
+        const expiresAt = new Date(Math.min(...reservations.map(r => new Date(r.expiresAt).getTime())));
+        return this.warehouse.saveCustomerProof(ctx, {reference, institution, amount, file}, expiresAt);
+    }
     @Allow(Permission.Owner) @Mutation()
     reserveMarketplaceCheckout(@Ctx() ctx: RequestContext) { return this.reservations.enqueue(ctx); }
     @Allow(Permission.Owner) @Query()
@@ -46,4 +56,11 @@ export class MarketplaceFilesController {
         stream.on('error', () => { if (!res.headersSent) res.status(404).end(); else res.destroy(); });
         stream.pipe(res);
     }
+}
+
+@Resolver('OrderLine')
+export class MarketplaceLineWorkshopResolver {
+    constructor(private reservations: ReservationService) {}
+    @ResolveField()
+    marketplaceWorkshop(@Ctx() ctx: RequestContext, @Parent() line: OrderLine) { return this.reservations.workshopForLine(ctx, line); }
 }

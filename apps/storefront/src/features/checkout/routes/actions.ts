@@ -206,3 +206,12 @@ export async function setCustomerForOrder(
             return { success: false, errorCode: 'UNKNOWN', message: 'Unknown error' };
     }
 }
+
+export async function submitBankProof(jobId: string, input: {reference:string;institution:string;amount:number;file:string}) {
+    const error = await waitForCheckoutPreparation(jobId);
+    if (error) throw new Error(error);
+    const document = parse('mutation Proof($reference:String!,$institution:String!,$amount:Int!,$file:String!){submitActiveOrderPaymentProof(reference:$reference,institution:$institution,amount:$amount,file:$file)}') as unknown as TadaDocumentNode<{submitActiveOrderPaymentProof:boolean},typeof input>;
+    const result = await mutate(document,input,{useAuthToken:true});
+    updateTag('cart'); updateTag('active-order');
+    return result.data.submitActiveOrderPaymentProof;
+}

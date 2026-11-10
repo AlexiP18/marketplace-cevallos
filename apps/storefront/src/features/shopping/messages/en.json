@@ -2,8 +2,8 @@
   "Shopping": {
     "saveNamed": "Save {name}",
     "removeNamed": "Remove {name} from saved products",
-    "enableSound": "Enable sounds",
-    "disableSound": "Mute sounds",
+    "enableSound": "Enable sound and vibration",
+    "disableSound": "Mute sound and vibration",
     "savedCount": "Saved products: {count}",
     "savedTitle": "Saved products",
     "savedDescription": "Saved in this browser. Open a product to check its current price and availability.",

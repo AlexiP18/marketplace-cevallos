@@ -1,7 +1,7 @@
 import type {Metadata, Viewport} from "next";
 import {locale as rootLocale} from "next/root-params";
 import {hasLocale, NextIntlClientProvider} from "next-intl";
-import {Geist, Geist_Mono} from "next/font/google";
+import {Plus_Jakarta_Sans, Inter, JetBrains_Mono} from "next/font/google";
 import {getMessages, getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
 import {routing} from "@/platform/i18n/routing";
@@ -14,15 +14,9 @@ import {ThemeProvider} from "@/site/providers/theme-provider";
 import {ShoppingExperience} from '@/features/shopping/experience';
 import {SITE_NAME, SITE_URL} from "@/config/metadata";
 
-const geistSans = Geist({
-    variable: "--font-geist-sans",
-    subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-    variable: "--font-geist-mono",
-    subsets: ["latin"],
-});
+const displayFont = Plus_Jakarta_Sans({variable: '--font-jakarta',subsets:['latin'],weight:['700','800']});
+const bodyFont = Inter({variable:'--font-inter',subsets:['latin']});
+const monoFont = JetBrains_Mono({variable:'--font-jetbrains-mono',subsets:['latin']});
 
 export function generateStaticParams() {
     return routing.locales.map((locale) => ({locale}));
@@ -98,7 +92,7 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
     return (
         <html lang={locale} data-scroll-behavior="smooth" suppressHydrationWarning>
             <body
-                className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen`}
+                className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} antialiased flex flex-col min-h-screen`}
             >
                 <NextIntlClientProvider locale={locale} messages={messages}>
                     <ThemeProvider>

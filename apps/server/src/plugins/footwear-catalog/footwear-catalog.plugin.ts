@@ -5,18 +5,19 @@ import { CatalogPublicationService } from './services/catalog-publication.servic
 import { VariantSkuSubscriber } from './services/variant-sku.subscriber';
 import { CatalogAttribute } from './services/catalog-attribute';
 import gql from 'graphql-tag';
+import { PublicCatalogService } from './services/public-catalog.service';
 import { FootwearFiltersResolver } from './api/footwear-filters.resolver';
 
 const filtersSchema = gql`input FootwearAttributeFilterInput { talla: String color: String capellada: String suela: String horma: String }
-    extend input SearchInput { footwear: FootwearAttributeFilterInput }
+    extend input SearchInput { footwear: FootwearAttributeFilterInput workshop: String }
     type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! }`;
 
 @VendurePlugin({
     imports: [PluginCommonModule],
     entities: [MarketplaceHiddenProduct],
-    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute],
+    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService],
     exports: [CatalogAttribute],
-    shopApiExtensions: { schema: gql`${filtersSchema} extend type Query { footwearFilterValues: FootwearFilterValues! }`, resolvers: [FootwearFiltersResolver] },
+    shopApiExtensions: { schema: gql`${filtersSchema} extend type Query { footwearFilterValues: FootwearFilterValues! calzarteCatalog(input: SearchInput!): JSON! }`, resolvers: [FootwearFiltersResolver] },
     adminApiExtensions: { schema: filtersSchema },
     dashboard: './dashboard/index.tsx',
     configuration: config => {

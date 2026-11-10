@@ -82,6 +82,16 @@
     "item": "Artikel",
     "items": "Artikel",
     "stockReservedPreparing": "Bestand reserviert. Ihre Bestellung wird vor der Zahlung vorbereitet.",
-    "reservingStock": "Bestand wird geprüft und reserviert…"
+    "reservingStock": "Bestand wird geprüft und reserviert…",
+    "proofSubmit": "Reservieren und Beleg senden",
+    "proofSent": "Beleg gesendet",
+    "proofComplete": "Vervollständige den Beleg vor der Reservierung.",
+    "proofPending": "Beleg gesendet. Die Werkstatt prüft den Zahlungseingang; die Zahlung ist noch nicht bestätigt.",
+    "proofRequired": "Füge den Beleg bei und gib Referenz und Finanzinstitut an.",
+    "manualMethod": "Überweisung / Deuna · Prüfung durch die Werkstatt",
+    "proofTitle": "Überweisung / Deuna",
+    "paymentAndReceipts": "Zahlungen und Belege",
+    "receiptPrivacy": "Dein Beleg wird bei der Bestellung zur Prüfung durch die Werkstatt gespeichert. Zahlungsanbieter zeigen ihre Bedingungen beim Bezahlen.",
+    "paymentIntro": "Wähle eine verfügbare Zahlungsart für deine Bestellung in USD."
   }
 }

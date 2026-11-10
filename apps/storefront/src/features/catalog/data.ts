@@ -1,0 +1,119 @@
+import "server-only";
+import { getLocale, getTranslations } from "next-intl/server";
+import { parse } from "graphql";
+import type { TadaDocumentNode } from "gql.tada";
+import { query } from "@/platform/vendure/api";
+import type { CatalogData, CatalogFilters } from "./model";
+const doc = parse(
+  "query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input)}",
+) as unknown as TadaDocumentNode<
+  { calzarteCatalog: Omit<CatalogData, "demo"> },
+  { input: Record<string, unknown> }
+>;
+export async function loadCatalog(
+  filters: CatalogFilters,
+): Promise<CatalogData> {
+  try {
+    const data = {
+      ...(
+        await query(
+          doc,
+          {
+            input: {
+              take: 60,
+              skip: (filters.page - 1) * 60,
+              groupByProduct: false,
+              term: filters.q || undefined,
+              inStock: filters.stock ? true : undefined,
+              workshop: filters.taller || undefined,
+              footwear: {
+                talla: filters.talla || undefined,
+                capellada: filters.material || undefined,
+                suela: filters.suela || undefined,
+              },
+            },
+          },
+          { languageCode: await getLocale(), fetch: { cache: "no-store" } },
+        )
+      ).data.calzarteCatalog,
+      demo: false,
+    };
+    return {
+      ...data,
+      items: data.items.map((v) => ({
+        ...v,
+        image:
+          v.image && !/^https?:\/\//.test(v.image)
+            ? new URL(
+                "/assets/" + v.image.replace(/^\/?assets\//, ""),
+                process.env.VENDURE_SHOP_API_URL ||
+                  process.env.NEXT_PUBLIC_VENDURE_SHOP_API_URL ||
+                  "http://localhost:3001/shop-api",
+              ).href
+            : v.image,
+      })),
+    };
+  } catch {
+    if (
+      process.env.NODE_ENV === "development" ||
+      (process.env.CALZARTE_PREVIEW_DEMO === "true" &&
+        (process.env.APP_ENV === "preview" ||
+          process.env.VERCEL_ENV === "preview"))
+    ) {
+      const items = Array.from({ length: 22 }, (_, i) => ({
+        id: `demo-${i}`,
+        productId: `demo-model-${Math.floor(i / 11)}`,
+        sku: `DEMO-${i + 1}`,
+        name: i < 11 ? "Derby de cuero" : "Zapatilla urbana",
+        slug: "demo",
+        image: null,
+        priceWithTax: i < 11 ? 6850 : 4250,
+        currency: "USD",
+        stockAvailable: i % 4 === 0 ? 0 : (i % 7) + 1,
+        channelCode: i < 11 ? "DEMO-TALLER-01" : "DEMO-TALLER-02",
+        workshop:
+          i < 11 ? "Taller ilustrativo Andino" : "Taller ilustrativo Cevallos",
+        municipalVerified: false,
+        size: String(34 + (i % 11)),
+        lengthMm: null,
+        color: i < 11 ? "Café" : "Arena",
+        material: i < 11 ? "cuero graso" : "gamuza",
+        sole: i < 11 ? "tr" : "eva ligera",
+        shelves: [`DEMO-EST-A1-P${(i % 5) + 1}`],
+      }));
+      const selected = items.filter(
+        (v) =>
+          (!filters.talla || v.size === filters.talla) &&
+          (!filters.material || v.material === filters.material) &&
+          (!filters.suela || v.sole === filters.suela) &&
+          (!filters.taller || v.channelCode === filters.taller) &&
+          (!filters.stock || v.stockAvailable > 0) &&
+          (!filters.q ||
+            v.name.toLowerCase().includes(filters.q.toLowerCase())),
+      );
+      return {
+        items: selected,
+        totalItems: selected.length,
+        workshops: [
+          { code: "DEMO-TALLER-01", name: "Taller ilustrativo Andino" },
+          { code: "DEMO-TALLER-02", name: "Taller ilustrativo Cevallos" },
+        ],
+        filters: {
+          capellada: ["cuero graso", "gamuza"],
+          suela: ["tr", "eva ligera"],
+        },
+        elapsedMs: 0,
+        demo: true,
+      };
+    }
+    return {
+      items: [],
+      totalItems: 0,
+      workshops: [],
+      filters: {},
+      elapsedMs: 0,
+      demo: false,
+      error: (await getTranslations("Catalog"))("apiError"),
+    };
+  }
+}

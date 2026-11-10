@@ -1,3 +1,4 @@
+import {CartMutation} from '../components/cart-mutation';
 import Image from 'next/image';
 import { Link } from '@/platform/i18n/navigation';
 import {Button} from '@/components/ui/button';
@@ -88,10 +89,10 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
 
                         <div className="flex items-center gap-3 mt-4">
                             <div className="flex items-center gap-1 border rounded-full bg-muted/50">
-                                <form
+                                <CartMutation
                                     action={async () => {
                                         'use server';
-                                        await adjustQuantity(line.id, Math.max(1, line.quantity - 1));
+                                        return adjustQuantity(line.id, Math.max(1, line.quantity - 1));
                                     }}
                                 >
                                     <Button
@@ -104,14 +105,14 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                     >
                                         <Minus className="h-4 w-4"/>
                                     </Button>
-                                </form>
+                                </CartMutation>
 
                                 <span className="w-10 text-center font-semibold tabular-nums transition-all duration-200">{line.quantity}</span>
 
-                                <form
+                                <CartMutation
                                     action={async () => {
                                         'use server';
-                                        await adjustQuantity(line.id, line.quantity + 1);
+                                        return adjustQuantity(line.id, line.quantity + 1);
                                     }}
                                 >
                                     <Button
@@ -123,13 +124,13 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                     >
                                         <Plus className="h-4 w-4" aria-hidden="true"/>
                                     </Button>
-                                </form>
+                                </CartMutation>
                             </div>
 
-                            <form
+                            <CartMutation
                                 action={async () => {
                                     'use server';
-                                    await removeFromCart(line.id);
+                                    return removeFromCart(line.id);
                                 }}
                             >
                                 <Button
@@ -141,7 +142,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                 >
                                     <X className="h-5 w-5"/>
                                 </Button>
-                            </form>
+                            </CartMutation>
 
                             <div className="sm:hidden ml-auto">
                                 <p className="font-semibold text-lg">

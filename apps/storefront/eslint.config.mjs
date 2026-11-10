@@ -2,6 +2,7 @@ import nextTypescript from "eslint-config-next/typescript";
 
 const featureNames = [
   "account",
+  "catalog",
   "authentication",
   "cart",
   "checkout",
@@ -27,6 +28,7 @@ const eslintConfig = [
   ...nextTypescript,
   {
     ignores: [
+      ".impeccable/review/**",
       "node_modules/**",
       ".next/**",
       "out/**",

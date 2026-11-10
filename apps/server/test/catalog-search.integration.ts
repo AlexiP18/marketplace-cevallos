@@ -5,6 +5,8 @@ import {bootstrapWorker, runMigrations, ChannelService, ProductService, ProductV
 import {config} from '../src/vendure-config';
 import {LogicalOperator} from '@vendure/common/lib/generated-types';
 import {CatalogAttribute, normalizedFootwearFilters} from '../src/plugins/footwear-catalog/services/catalog-attribute';
+import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
+import {PublicCatalogService} from '../src/plugins/footwear-catalog/services/public-catalog.service';
 import {ModuleRef} from '@nestjs/core';
 
 async function main() {
@@ -105,6 +107,35 @@ async function main() {
         await sql('UPDATE product_option SET "deletedAt"=now() WHERE id=$1', [s38.id]);
         assert.equal(await catalog.getTotalCount(ctx, {footwear: filter}, true), 0);
         await sql('UPDATE product_option SET "deletedAt"=NULL WHERE id=$1', [s38.id]);
+
+        const publicCatalog = app.get(PublicCatalogService);
+        const [workshop] = await sql('SELECT code FROM channel WHERE id=$1', [sellerCtx.channelId]);
+        const publicResult = await publicCatalog.list(ctx, {footwear: filter, workshop: workshop.code});
+        assert.equal(publicResult.items.length, 1, 'Catálogo público con filtros reales');
+        assert.equal(publicResult.items[0].channelCode, workshop.code);
+        assert.equal(publicResult.items[0].lengthMm, null, 'No inventar equivalencias de talla');
+        assert.equal(publicResult.items[0].municipalVerified, false, 'No inventar un sello municipal');
+        assert.equal((await publicCatalog.list(otherCtx, {footwear: filter})).items.length, 0, 'No filtrar variantes de otro canal');
+        assert.equal((await publicCatalog.list(ctx, {footwear: filter,workshop:'no-such-workshop'})).items.length, 0);
+        await assert.rejects(publicCatalog.list(ctx,{term:'x'.repeat(101)}));
+
+        const warehouse = app.get(WarehouseService);
+        const shelf = await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`CATALOG-${stamp}`}));
+        await sql('UPDATE product_variant SET "trackInventory"=\'TRUE\',"useGlobalOutOfStockThreshold"=false,"outOfStockThreshold"=0 WHERE id=ANY($1::int[])',[variants.map(v=>Number(v.id))]);
+        await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variants[0].id,shelfId:shelf.id,quantity:2}));
+        await sql('UPDATE search_index_item SET "inStock"=true WHERE "productId"=$1',[product.id]);
+        const liveFilter = {workshop:workshop.code,term:'Calzado índice',inStock:true};
+        assert.equal((await publicCatalog.list(ctx,liveFilter)).totalItems,1,'Filtrar saldo real aunque el índice marque todo disponible');
+        const livePage = await publicCatalog.list(ctx,{...liveFilter,skip:1,take:1});
+        assert.equal(livePage.items.length,0);assert.equal(livePage.totalItems,1,'Filtrar stock antes de paginar y contar');
+        await sql('UPDATE stock_level SET "stockAllocated"="stockOnHand" WHERE "productVariantId"=$1',[variants[0].id]);
+        assert.equal((await publicCatalog.list(ctx,liveFilter)).totalItems,0,'Una reserva se refleja sin esperar el índice');
+        await sql('UPDATE stock_level SET "stockAllocated"=0 WHERE "productVariantId"=$1',[variants[0].id]);
+        await sql('UPDATE product_variant SET "outOfStockThreshold"=2 WHERE id=$1',[variants[0].id]);
+        assert.equal((await publicCatalog.list(ctx,liveFilter)).totalItems,0,'Respetar el umbral de venta de Vendure');
+        await sql('UPDATE product_variant SET "outOfStockThreshold"=0,"trackInventory"=\'FALSE\' WHERE id=$1',[variants[0].id]);
+        assert.equal((await publicCatalog.list(ctx,liveFilter)).totalItems,0,'Stock sin seguimiento requiere consulta al taller');
+        await sql('UPDATE product_variant SET "trackInventory"=\'TRUE\' WHERE id=$1',[variants[0].id]);
 
         if (process.env.CATALOG_FUNCTIONAL_ONLY === '1') {console.log('PASS: filtros, sincronización, rollback, canales, paginación y consulta compartida por búsqueda.'); return;}
 
