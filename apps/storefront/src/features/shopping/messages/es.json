@@ -2,8 +2,8 @@
   "Shopping": {
     "saveNamed": "Guardar {name}",
     "removeNamed": "Quitar {name} de favoritos",
-    "enableSound": "Activar sonidos",
-    "disableSound": "Silenciar sonidos",
+    "enableSound": "Activar sonidos y vibración",
+    "disableSound": "Silenciar sonidos y vibración",
     "savedCount": "Favoritos: {count}",
     "savedTitle": "Mis favoritos",
     "savedDescription": "Guardados en este navegador. El precio y la disponibilidad se consultan al abrir el producto.",

@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { ActiveOrderService, ChannelService, ConfigService, ForbiddenError, GlobalSettingsService, ID, Order, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
+import { ActiveOrderService, ChannelService, ConfigService, ForbiddenError, GlobalSettingsService, ID, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
 // shortcut: Vendure 3.7.3 exposes no public early split method; rerun integration tests before upgrading.
 import { OrderSplitter } from '@vendure/core/dist/service/helpers/order-splitter/order-splitter';
 import { FlowProducer, Job, Queue, QueueEvents, Worker } from 'bullmq';
@@ -201,6 +201,14 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         if (decision) return {id,state:decision.stockConfirmed?'completed':'failed',result:decision,errorCode:decision.errorCode,message:decision.message};
         const state=await job.getState();
         return {id,state,result:job.returnvalue,errorCode:job.failedReason?.startsWith('INSUFFICIENT_STOCK')?'INSUFFICIENT_STOCK':state==='failed'?'RESERVATION_FAILED':null,message:job.failedReason};
+    }
+    async workshopForLine(ctx: RequestContext, line: OrderLine) {
+        if (!line.sellerChannelId) return null;
+        const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT c.code,sp."businessName" AS name,
+            (sp.status='ACTIVE' AND (coalesce((sp."paymentModalities"::jsonb->>'transferenciaBancaria')::boolean,false)
+                OR coalesce((sp."paymentModalities"::jsonb->>'deuna')::boolean,false))) AS "acceptsManualPayment"
+            FROM seller_profile sp JOIN channel c ON c.id=sp."channelId" WHERE c.id=$1`, [line.sellerChannelId]);
+        return row || null;
     }
     async forOrder(ctx: RequestContext, orderId: ID) {
         const order = await this.connection.findOneInChannel(ctx, Order, orderId, ctx.channelId, { relations: ['customer.user'] });

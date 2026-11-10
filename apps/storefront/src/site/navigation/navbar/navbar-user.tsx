@@ -18,7 +18,7 @@ import {getTranslations} from 'next-intl/server';
 export async function NavbarUser() {
     const locale = await getRouteLocale();
     const t = await getTranslations({locale, namespace: 'Navigation'});
-    const customer = await getActiveCustomer()
+    const customer = await getActiveCustomer().catch(() => null)
 
     if (!customer) {
         return (

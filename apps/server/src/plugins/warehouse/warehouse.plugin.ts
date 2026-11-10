@@ -1,3 +1,4 @@
+import { json } from "express";
 import { PermissionDefinition, PluginCommonModule, VendurePlugin } from '@vendure/core';
 import { WarehouseResolver } from './api/warehouse.resolver';
 import { warehouseAdminApi } from './api/warehouse.graphql';
@@ -16,11 +17,13 @@ import { WarehouseReservation } from './services/warehouse-reservation';
     imports: [PluginCommonModule, LabelingPlugin],
     entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation],
     providers: [WarehouseService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
-    exports: [WarehouseReservation],
+    exports: [WarehouseReservation, WarehouseService],
     adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
     configuration: config => {
+        // A 512 KB receipt needs up to 700 KB as base64 inside GraphQL JSON.
+        config.apiOptions.middleware = [...(config.apiOptions.middleware || []), ...[config.apiOptions.shopApiPath || 'shop-api', config.apiOptions.adminApiPath || 'admin-api'].map(route => ({route: '/' + route, beforeListen: true, handler: json({limit: '1mb'})}))];
         config.authOptions.customPermissions.push(new PermissionDefinition({ name: 'ManageWarehouseDispatch', description: 'Validar pagos y despachar pedidos del almacén' }));
         return config;
     },

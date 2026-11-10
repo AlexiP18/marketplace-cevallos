@@ -39,3 +39,7 @@ Comprobar proporciones y contraste en claro/oscuro y anchos de 320/390/1440 px, 
 Cabecera revisada en 320/390/1440 px: sin solapamiento con acciones; caja por debajo de 360 px y horizontal desde ese ancho. Tienda y acceso compilado revisados en claro/oscuro; fondo de marca blanco y proporciones conservadas. El HTML administrativo conserva base /dashboard/, con iconos resueltos bajo esa ruta. No se utilizaron CSS o imágenes sustitutos para la revisión. Las capturas y logs locales quedan fuera de Git.
 
 Teléfono físico y verificación con cuentas de almacén no se certifican aquí; el seguimiento móvil y por roles permanece en ECOMM-51. La evidencia de producción de esta marca debe registrarse después del pipeline, en GitLab y ECOMM-52.
+
+### Adaptación ECOMM-53
+
+El catálogo Swiss Industrial Craft conserva los originales y cambia el umbral de marca móvil a 400 px para alojar controles táctiles de 44 px. Los resultados anteriores de ECOMM-52 son históricos. La dirección visual y el flujo actual se documentan en [calzarte-catalog.md](calzarte-catalog.md).

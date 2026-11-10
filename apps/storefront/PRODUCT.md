@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Compradores minoristas de calzado de los talleres de Cevallos, Ecuador, que buscan modelos, tallas y colores desde móvil o escritorio. Los talleres administran su inventario y pedidos en canales propios de Vendure.
+Compradores minoristas y mayoristas de calzado de los talleres de Cevallos, Ecuador, que buscan modelos, tallas y colores desde móvil o escritorio. Los talleres administran su inventario y pedidos en canales propios de Vendure.
 
 ## Product Purpose
 
@@ -40,3 +40,7 @@ Imágenes, productos, colecciones y perfiles públicos reales de la API. El cat�
 - Mostrar información comercial real y condiciones del checkout existente.
 - Mantener navegación y controles familiares y accesibles en móvil.
 - Ofrecer feedback visual y sonoro sin reproducir audio automáticamente.
+
+## Catálogo industrial — ECOMM-53
+
+Compra al detal o por curvas de seis/doce pares, filtros URL multidimensionales, asistente de medida orientativo y comprobante propio pendiente de revisión. Identidad Swiss Industrial Craft; datos de demostración aislados de las operaciones reales. Contrato y límites en docs/calzarte-catalog.md de la raíz del repositorio.

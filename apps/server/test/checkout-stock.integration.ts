@@ -14,6 +14,7 @@ import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {MarketplaceCheckoutHold} from '../src/plugins/marketplace/marketplace-checkout-hold.entity';
 import {MarketplaceReservation} from '../src/plugins/marketplace/marketplace-reservation.entity';
 import {ReservationService} from '../src/plugins/marketplace/reservation.service';
+import {WarehouseOrderOperation} from '../src/plugins/warehouse/entities/warehouse-order-operation.entity';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 
 async function until(check:()=>Promise<boolean>,message:string) {
@@ -98,12 +99,24 @@ async function main(){
         const releases=await connection.rawConnection.query(`SELECT m.quantity FROM stock_movement m JOIN order_line l ON l.id=m."orderLineId" WHERE l."orderId"=$1 AND m.type='RELEASE' ORDER BY m.quantity`,[a.order.id]);
         assert.deepEqual(releases.map((row:any)=>row.quantity),[1,2]);
         assert.equal((await connection.getRepository(ctx,MarketplaceCheckoutHold).findOneByOrFail({orderId:Number(a.order.id)})).context,null);
+        await connection.rawConnection.query('UPDATE seller_profile SET "paymentModalities"=$1 WHERE "channelId"=$2',[JSON.stringify({transferenciaBancaria:true}),seller.id]);
         const c=await cart(3,'c'),third=(await c.request(reserve)).data.reserveMarketplaceCheckout;
         await until(async()=>((await c.request(status(third.id))).data.marketplaceCheckoutJob.state)==='completed','No se preparó el pedido válido');
         assert.equal(await allocated(),3);
         const parent=(await app.get(OrderService).findOne(ctx,c.order.id))!,children=await app.get(OrderService).getSellerOrders(ctx,parent);
         assert.equal(children.length,1);assert.equal(children[0].totalWithTax,parent.totalWithTax);
         assert.equal((await connection.getRepository(ctx,MarketplaceCheckoutHold).findOneByOrFail({orderId:Number(c.order.id)})).context,null);
+        const customerFile = 'data:application/pdf;base64,'+Buffer.concat([Buffer.from('%PDF-1.7\n'),Buffer.alloc(200000,32)]).toString('base64');
+        const proofMutation=(amount:number,file:string)=>`mutation {submitActiveOrderPaymentProof(reference:"WEB-${stamp}",institution:"Banco de prueba",amount:${amount},file:${JSON.stringify(file)})}`;
+        const ownerWorkshop=(await c.request('{activeOrder{lines{marketplaceWorkshop}}}')).data.activeOrder.lines[0].marketplaceWorkshop;
+        assert.equal(ownerWorkshop.acceptsManualPayment,true);
+        assert.ok((await b.request(proofMutation(parent.totalWithTax,customerFile),true)).errors?.length,'Una sesión sin reserva no puede registrar comprobantes');
+        assert.ok((await c.request(proofMutation(parent.totalWithTax-1,customerFile),true)).errors?.length,'Importe inválido');
+        assert.ok((await c.request(proofMutation(parent.totalWithTax,'data:image/png;base64,ZmFrZQ=='),true)).errors?.length,'Firma inválida');
+        assert.equal((await c.request(proofMutation(parent.totalWithTax,customerFile))).data.submitActiveOrderPaymentProof,true);
+        const operation=await connection.getRepository(ctx,WarehouseOrderOperation).createQueryBuilder('op').addSelect('op.proof').where('op.orderId=:id',{id:children[0].id}).getOneOrFail();
+        assert.equal(operation.details.status,'PENDING');assert.equal(operation.proof,customerFile);
+        assert.equal((await app.get(OrderService).findOne(ctx,children[0].id))!.state,'ArrangingPayment','El comprobante nunca aprueba el pago');
         await preparation.pause();
         const d=await cart(1,'d'),fourth=(await d.request(reserve)).data.reserveMarketplaceCheckout;
         await until(async()=>!!await expiration.getJob(`hold-${d.order.id}`),'No se despachó el TTL persistido');
@@ -118,6 +131,7 @@ async function main(){
         await connection.getRepository(ctx,MarketplaceReservation).update({orderId:Number(child.id)},{expiresAt:new Date(Date.now()-1000)});
         await app.get(ReservationService).expire(Number(child.id));
         assert.equal(await allocated(),0);
+        assert.ok((await c.request(proofMutation(parent.totalWithTax,customerFile),true)).errors?.length,'No aceptar comprobante después del TTL');
         const childReleases=await connection.rawConnection.query(`SELECT m.quantity FROM stock_movement m JOIN order_line l ON l.id=m."orderLineId" WHERE l."orderId"=$1 AND m.type='RELEASE' ORDER BY m.quantity`,[child.id]);
         assert.deepEqual(childReleases.map((row:any)=>row.quantity),[1,2]);
         await app.get(ReservationService).expire(Number(child.id));

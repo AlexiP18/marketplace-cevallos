@@ -1,21 +1,21 @@
 ---
-name: Calzado Cevallos
+name: CalzArte — GAD Cevallos HUB
 description: Sistema visual del marketplace de calzado de talleres de Cevallos, Ecuador.
 colors:
-  background: '#f4f6f8'
-  foreground: '#142b39'
+  background: '#FAF8F5'
+  foreground: '#0F172A'
   card: '#ffffff'
-  primary: '#173c50'
+  primary: '#A04018'
   primary-foreground: '#ffffff'
   secondary: '#e8edf1'
   muted: '#edf1f4'
-  muted-foreground: '#526674'
+  muted-foreground: '#475569'
   accent: '#f9e7bd'
   destructive: '#b42331'
-  border: '#d7e0e6'
+  border: '#E2DDD5'
   input: '#a2b1bc'
   ring: '#426e86'
-  header: '#142f40'
+  header: '#0F172A'
   header-foreground: '#f5f8fa'
   hero: '#f7e8c8'
   honey: '#f2c46d'
@@ -39,33 +39,33 @@ colors:
   nav-link: oklch(92.4% 0.12 95.746)
 typography:
   display:
-    fontFamily: Geist, sans-serif
+    fontFamily: Inter, sans-serif
     fontSize: 1.875rem
     fontWeight: 700
     lineHeight: 1.25
     letterSpacing: -0.025em
   headline:
-    fontFamily: Geist, sans-serif
+    fontFamily: Inter, sans-serif
     fontSize: 1.5rem
     fontWeight: 600
     lineHeight: 1.3333333333333333
   title:
-    fontFamily: Geist, sans-serif
+    fontFamily: Inter, sans-serif
     fontSize: 1.25rem
     fontWeight: 600
     lineHeight: 1.4
   body:
-    fontFamily: Geist, sans-serif
+    fontFamily: Inter, sans-serif
     fontSize: 1rem
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: Geist, sans-serif
+    fontFamily: Inter, sans-serif
     fontSize: 0.875rem
     fontWeight: 500
     lineHeight: 1.4285714285714286
   caption:
-    fontFamily: Geist, sans-serif
+    fontFamily: Inter, sans-serif
     fontSize: 0.75rem
     fontWeight: 400
     lineHeight: 1.3333333333333333
@@ -156,6 +156,12 @@ components:
 ---
 
 # Design System: Calzado Cevallos
+
+## Dirección vigente — ECOMM-53
+
+El catálogo usa **Swiss Industrial Craft**: cuadrícula técnica de 1 px, fondo alabastro, CTA terracota, títulos Plus Jakarta Sans, texto Inter y datos JetBrains Mono tabulares. La composición es 3/9 en escritorio y filtros en hoja inferior en móvil. Catálogo B2C/B2B, tarjetas de variantes reales, carrito por taller, sin promociones ni sellos inventados. [Contrato y decisiones actuales](../../docs/calzarte-catalog.md).
+
+El contenido posterior registra la dirección anterior ECOMM-48/52; no sustituye esta definición vigente. Sus métricas históricas no son evidencia de la nueva vista.
 
 ## Overview
 

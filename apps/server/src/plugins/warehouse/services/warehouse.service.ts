@@ -1,3 +1,4 @@
+import { validatePaymentProof } from './payment-proof';
 import { Injectable } from '@nestjs/common';
 import {
     Allocation, Channel, ChannelService, ForbiddenError, ID, Order, OrderLine, Permission,
@@ -74,17 +75,46 @@ export class WarehouseService {
         const institution = input.institution.trim();
         if (reference.length < 3 || reference.length > 100 || institution.length < 3 || institution.length > 150) throw new UserInputError('Ingresa una referencia y entidad financiera válidas.');
         if (!Number.isSafeInteger(input.amount) || input.amount !== order.totalWithTax) throw new UserInputError('El importe del comprobante debe coincidir con el total del pedido.');
-        const match = /^data:(image\/png|image\/jpeg|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/.exec(input.file);
-        if (!match || input.file.length > 720000) throw new UserInputError('Adjunta un archivo PNG, JPG o PDF de hasta 512 KB.');
-        const bytes = Buffer.from(match[2], 'base64');
-        const valid = match[1] === 'image/png' ? bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : match[1] === 'image/jpeg' ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 : bytes.subarray(0, 5).toString() === '%PDF-';
-        if (!valid || bytes.length > 524288) throw new UserInputError('El contenido del archivo no corresponde al formato indicado.');
+        validatePaymentProof(input, order.totalWithTax);
         const repo = this.connection.getRepository(ctx, WarehouseOrderOperation);
         const record = await repo.findOne({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } }) || new WarehouseOrderOperation({ channelId: Number(ctx.channelId), orderId: Number(order.id) });
         record.details = { reference, institution, amount: input.amount, status: 'PENDING', uploadedBy: String(ctx.activeUserId), uploadedAt: new Date().toISOString() };
         record.proof = input.file;
         await repo.save(record);
         return true;
+    }
+
+    async saveCustomerProof(ctx: RequestContext, input: {reference: string; institution: string; amount: number; file: string}, expiresAt: Date) {
+        const id = ctx.session?.activeOrderId;
+        if (!id) throw new ForbiddenError();
+        return this.connection.withTransaction(ctx, async tx => {
+            await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [id]);
+            const order = await this.connection.findOneInChannel(tx, Order, id, tx.channelId, {relations: ['lines', 'shippingLines', 'payments', 'customer.user']});
+            if (!order || order.state !== 'ArrangingPayment' || (order.customer?.user && String(order.customer.user.id) !== String(ctx.activeUserId))) throw new ForbiddenError();
+            if (expiresAt <= new Date()) throw new UserInputError('La reserva expiró.');
+            validatePaymentProof(input, order.totalWithTax);
+            const ids = await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE "aggregateOrderId"=$1 ORDER BY id', [order.id]);
+            for (const child of ids) {
+                await this.connection.getRepository(tx, Order).query('SELECT pg_advisory_xact_lock($1,$2)', [17917761, child.id]);
+                await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [child.id]);
+            }
+            const children = await this.connection.getRepository(tx, Order).find({where: {aggregateOrderId: order.id}, relations: ['lines', 'shippingLines', 'payments']});
+            if (!children.length || children.some(child => child.state !== 'ArrangingPayment' || child.payments.some(p => ['Settled','Authorized'].includes(p.state)))) throw new UserInputError('El pedido no admite comprobantes pendientes.');
+            if (expiresAt <= new Date()) throw new UserInputError('La reserva expiró.');
+            const repo = this.connection.getRepository(tx, WarehouseOrderOperation);
+            for (const child of children) {
+                const channelId = Number(child.lines[0]?.sellerChannelId);
+                if (!channelId || child.lines.some(line => Number(line.sellerChannelId) !== channelId)) throw new ForbiddenError();
+                const seller = await this.connection.getRepository(tx, SellerProfile).findOne({where:{channel:{id:channelId}}});
+                if (seller?.status !== 'ACTIVE' || (!seller.paymentModalities?.transferenciaBancaria && !seller.paymentModalities?.deuna)) throw new UserInputError('Este taller no acepta transferencia ni Deuna.');
+                const record = await repo.findOneBy({orderId: Number(child.id), channelId}) || new WarehouseOrderOperation({orderId: Number(child.id), channelId});
+                if (record.details?.status === 'APPROVED') throw new UserInputError('El comprobante ya fue aprobado.');
+                record.details = {...record.details, reference: input.reference.trim(), institution: input.institution.trim(), amount: child.totalWithTax, aggregateAmount: input.amount, status: 'PENDING', uploadedBy: 'CUSTOMER', uploadedAt: new Date().toISOString()};
+                record.proof = input.file;
+                await repo.save(record);
+            }
+            return true;
+        });
     }
 
     async paymentProof(ctx: RequestContext, orderId: ID) {

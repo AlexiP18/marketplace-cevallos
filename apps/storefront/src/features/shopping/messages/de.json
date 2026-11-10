@@ -2,8 +2,8 @@
   "Shopping": {
     "saveNamed": "{name} merken",
     "removeNamed": "{name} aus Merkliste entfernen",
-    "enableSound": "Töne aktivieren",
-    "disableSound": "Töne ausschalten",
+    "enableSound": "Ton und Vibration aktivieren",
+    "disableSound": "Ton und Vibration deaktivieren",
     "savedCount": "Gemerkte Produkte: {count}",
     "savedTitle": "Meine Merkliste",
     "savedDescription": "In diesem Browser gespeichert. Öffne ein Produkt, um aktuellen Preis und Verfügbarkeit zu sehen.",

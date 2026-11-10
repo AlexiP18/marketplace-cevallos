@@ -20,6 +20,7 @@
     "sku": "SKU: {sku}",
     "increaseQuantity": "Increase quantity of {name}",
     "decreaseQuantity": "Decrease quantity of {name}",
-    "removeProduct": "Remove {name}"
+    "removeProduct": "Remove {name}",
+    "mutationFailed": "Could not update your cart. Check your connection and try again."
   }
 }

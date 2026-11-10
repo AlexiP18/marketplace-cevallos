@@ -82,6 +82,16 @@
     "item": "producto",
     "items": "productos",
     "stockReservedPreparing": "Stock reservado. Preparando tu pedido antes del pago.",
-    "reservingStock": "Comprobando y reservando stock…"
+    "reservingStock": "Comprobando y reservando stock…",
+    "proofSubmit": "Reservar y enviar comprobante",
+    "proofSent": "Comprobante enviado",
+    "proofComplete": "Completa el comprobante antes de reservar.",
+    "proofPending": "Comprobante enviado. El taller verificará la acreditación; el pago todavía no está aprobado.",
+    "proofRequired": "Adjunta el comprobante y completa referencia y entidad financiera.",
+    "manualMethod": "Transferencia bancaria / Deuna · revisión por el taller",
+    "proofTitle": "Transferencia / Deuna",
+    "paymentAndReceipts": "Pago y comprobantes",
+    "receiptPrivacy": "El comprobante se guarda con el pedido para revisión del taller. Las pasarelas muestran sus condiciones al completar el pago.",
+    "paymentIntro": "Elige el medio de pago disponible para tu pedido en USD."
   }
 }

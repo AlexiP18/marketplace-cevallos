@@ -29,11 +29,11 @@ export async function Navbar() {
             <div className="flex min-w-0 items-center gap-2">
                 <Suspense><MobileNavWrapper/></Suspense>
                 <NavigationLink href="/" className="brand-mark shrink-0 rounded-md bg-white px-2 py-1.5" aria-label="CalzArte">
-                    <Image src="/brand/calzarte-box.svg" alt="CalzArte" width={942} height={1087} className="h-9 w-auto min-[360px]:hidden" unoptimized priority/>
-                    <Image src="/brand/calzarte-horizontal.svg" alt="CalzArte — GAD Cevallos Hub" width={1318} height={471} className="hidden h-auto w-28 min-[360px]:block min-[380px]:w-[132px] lg:w-[164px]" unoptimized priority/>
+                    <Image src="/brand/calzarte-box.svg" alt="CalzArte" width={942} height={1087} className="h-9 w-auto min-[400px]:hidden" unoptimized priority/>
+                    <Image src="/brand/calzarte-horizontal.svg" alt="CalzArte — GAD Cevallos Hub" width={1318} height={471} className="hidden h-auto w-28 min-[400px]:block min-[380px]:w-[132px] lg:w-[164px]" unoptimized priority/>
                 </NavigationLink>
             </div>
-            <div className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:row-start-auto"><Suspense fallback={<SearchInputSkeleton/>}><SearchInput className="w-full"/></Suspense></div>
+            <div className="header-search col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:row-start-auto"><Suspense fallback={<SearchInputSkeleton/>}><SearchInput className="w-full"/></Suspense></div>
             <div className="header-actions col-start-2 row-start-1 flex items-center gap-1 lg:col-start-3">
                 <SavedProducts/>
                 <Suspense><NavbarCart/></Suspense>
@@ -43,9 +43,9 @@ export async function Navbar() {
         <div className="border-t border-white/10 bg-white/5">
             <div className="container mx-auto flex min-w-0 items-center justify-between gap-2 px-4 py-1">
                 <div className="flex min-w-0 items-center gap-5 text-sm">
-                    <NavigationLink href="/search" className="shrink-0 py-2 font-semibold text-amber-200 hover:underline underline-offset-4">{t('catalog')}</NavigationLink>
+                    <NavigationLink href="/storefront/catalogo" className="shrink-0 py-2 font-semibold text-amber-200 hover:underline underline-offset-4">{t('catalog')}</NavigationLink>
                     <div className="hidden min-w-0 md:block"><Suspense><NavbarCollections/></Suspense></div>
-                    <NavigationLink href="/#talleres" className="hidden shrink-0 py-2 hover:underline underline-offset-4 min-[380px]:inline-flex">{t('workshops')}</NavigationLink>
+                    <NavigationLink href="/storefront/catalogo#talleres" className="hidden shrink-0 py-2 hover:underline underline-offset-4 min-[380px]:inline-flex">{t('workshops')}</NavigationLink>
                     <NavigationLink href="/account/orders" className="hidden shrink-0 items-center gap-1.5 xl:inline-flex"><Package className="size-4" aria-hidden="true"/>{t('orders')}</NavigationLink>
                 </div>
                 <div className="header-preferences flex shrink-0 items-center">

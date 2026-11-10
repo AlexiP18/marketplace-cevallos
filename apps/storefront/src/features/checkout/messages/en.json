@@ -82,6 +82,16 @@
     "item": "item",
     "items": "items",
     "stockReservedPreparing": "Stock reserved. Preparing your order before payment.",
-    "reservingStock": "Checking and reserving stock…"
+    "reservingStock": "Checking and reserving stock…",
+    "proofSubmit": "Reserve and submit receipt",
+    "proofSent": "Receipt sent",
+    "proofComplete": "Complete the receipt details before reserving.",
+    "proofPending": "Receipt sent. The workshop will verify the funds; payment is not approved yet.",
+    "proofRequired": "Attach your receipt and enter the reference and financial institution.",
+    "manualMethod": "Bank transfer / Deuna · workshop review",
+    "proofTitle": "Bank transfer / Deuna",
+    "paymentAndReceipts": "Payments and receipts",
+    "receiptPrivacy": "Your receipt is stored with the order for workshop review. Payment providers show their terms when you complete payment.",
+    "paymentIntro": "Choose an available payment method for your order in USD."
   }
 }

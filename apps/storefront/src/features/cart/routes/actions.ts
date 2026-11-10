@@ -7,14 +7,18 @@ import {updateTag} from 'next/cache';
 
 export async function removeFromCart(lineId: string) {
     const currencyCode = await getActiveCurrencyCode();
-    await mutate(RemoveFromCartMutation, {lineId}, {useAuthToken: true, currencyCode});
+    const result = await mutate(RemoveFromCartMutation, {lineId}, {useAuthToken: true, currencyCode});
     updateTag('cart');
+    updateTag('active-order');
+    return {error: result.data.removeOrderLine.__typename === 'Order' ? undefined : result.data.removeOrderLine.message};
 }
 
 export async function adjustQuantity(lineId: string, quantity: number) {
     const currencyCode = await getActiveCurrencyCode();
-    await mutate(AdjustCartItemMutation, {lineId, quantity}, {useAuthToken: true, currencyCode});
+    const result = await mutate(AdjustCartItemMutation, {lineId, quantity}, {useAuthToken: true, currencyCode});
     updateTag('cart');
+    updateTag('active-order');
+    return {error: result.data.adjustOrderLine.__typename === 'Order' ? undefined : result.data.adjustOrderLine.message};
 }
 
 export async function applyPromotionCode(formData: FormData) {

@@ -2,7 +2,7 @@ import {cacheLife, cacheTag} from 'next/cache';
 import {query} from '@/platform/vendure/api';
 import {GetTopCollectionsQuery} from './graphql';
 
-export async function getTopCollections(locale: string) {
+async function cachedTopCollections(locale: string) {
     'use cache';
     cacheLife('days');
     cacheTag(`collections-${locale}`);
@@ -11,4 +11,8 @@ export async function getTopCollections(locale: string) {
     const roots = result.data.collections.items;
     const children = roots.length === 1 ? roots[0].children : null;
     return children?.length ? children : roots;
+}
+
+export async function getTopCollections(locale: string) {
+    try {return await cachedTopCollections(locale);} catch {return [];}
 }

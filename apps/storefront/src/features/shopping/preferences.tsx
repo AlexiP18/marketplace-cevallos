@@ -2,9 +2,7 @@
 
 import {useSyncExternalStore} from 'react';
 import {EMPTY_PREFERENCES, parsePreferences, toggleSaved} from './preferences-model.mjs';
-import {getAudioContext, playSound} from './audio/sound-engine';
-import {clickSoftSound} from './audio/click-soft';
-import {successChimeSound} from './audio/success-chime';
+import {synthesize} from './audio/synthetic';
 
 const key = 'cevallos.shopping.v1';
 const listeners = new Set<() => void>();
@@ -44,15 +42,9 @@ export function useShoppingPreferences() {
     return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_PREFERENCES);
 }
 
-export function primeFeedback() {
-    if (!getSnapshot().sound) return;
-    try { void getAudioContext().resume().catch(() => {}); } catch { /* Audio is optional. */ }
-}
-
-export function playFeedback(kind: 'click' | 'success') {
-    if (!getSnapshot().sound) return;
-    const sound = kind === 'success' ? successChimeSound : clickSoftSound;
-    void playSound(sound.dataUri, {volume: 0.14}).catch(() => {});
+export function primeFeedback() { /* Audio starts only on an opted-in interaction. */ }
+export function playFeedback(kind: 'click' | 'success' | 'error') {
+    if (getSnapshot().sound) synthesize(kind);
 }
 
 export function toggleSound() {

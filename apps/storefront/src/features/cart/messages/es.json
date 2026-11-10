@@ -20,6 +20,7 @@
     "sku": "SKU: {sku}",
     "increaseQuantity": "Aumentar la cantidad de {name}",
     "decreaseQuantity": "Reducir la cantidad de {name}",
-    "removeProduct": "Quitar {name}"
+    "removeProduct": "Quitar {name}",
+    "mutationFailed": "No se pudo actualizar el carrito. Revisa la conexión y vuelve a intentarlo."
   }
 }
