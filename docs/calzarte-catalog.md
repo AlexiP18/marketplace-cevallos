@@ -25,3 +25,9 @@ Con API desconectada, desarrollo permite datos ilustrativos claramente identific
 Las dos API GraphQL aceptan JSON de hasta 1 MB para transportar el archivo base64 de 512 KB; la validación de firma y tamaño sigue en Warehouse. No se introducen migraciones. El servidor y la tienda se despliegan juntos por el flujo protegido de GitLab/boxd. La comprobación funcional de reservas/comprobantes utiliza una copia aislada de PostgreSQL y un prefijo Redis independiente, sin modificar existencias reales ni cobrar.
 
 La vista previa PDF usa el visor nativo, con descarga alternativa. No se coloca `sandbox` en ese iframe: [MDN documenta que bloquearía el visor PDF](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/General_embedding_technologies). El MIME de la vista local se fija a PDF; la firma y tamaño se comprueban al guardar en servidor.
+
+## Modalidades de presentación (ECOMM-54)
+
+El inicio y `/storefront/catalogo` muestran la portada editorial anterior por defecto (B2C): hero, categorías, productos destacados y talleres. El selector Mayorista B2B añade `modo=b2b` y muestra el catálogo técnico con curvas de 6/12 pares. Cambiar de modo conserva idioma, carrito y parámetros técnicos; estos se aplican al volver al catálogo B2B. La búsqueda general y el enlace Catálogo llevan al buscador B2C `/search`; buscar desde B2B conserva el modo mayorista.
+
+La composición de ambas vistas pertenece a `site/home`; el catálogo y su conmutador se exponen como módulos públicos de `features/catalog`. No cambia la autoridad del backend sobre precios, existencias, reservas ni pagos.

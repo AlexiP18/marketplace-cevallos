@@ -67,7 +67,7 @@ export async function Footer() {
                         <ul className="space-y-2 text-sm text-muted-foreground">
                             <li>
                                 <NavigationLink
-                                    href="/storefront/catalogo"
+                                    href="/search"
                                     className="hover:text-foreground transition-colors"
                                 >
                                     {t('shopAll')}
