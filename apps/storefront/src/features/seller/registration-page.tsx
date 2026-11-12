@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+import { getRouteLocale } from '@/platform/i18n/server';
 import { Suspense } from 'react';
 import { SellerRegistrationForm } from '@/features/seller/seller-registration-form';
 import { Store, ShieldCheck, Users } from 'lucide-react';
@@ -6,9 +8,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export async function generateMetadata(): Promise<Metadata> {
+    const locale = await getRouteLocale();
+    const t = await getTranslations({ locale, namespace: 'SellerRegistration' });
     return {
-        title: 'Registro de Vendedor / Almacenista | Marketplace de Calzado',
-        description: 'Únete a nuestra plataforma multivendedor para comercializar tus productos de calzado y artesanías con tu propio canal y panel de administración.',
+        title: t('metaTitle'),
+        description: t('metaDescription'),
     };
 }
 
@@ -30,6 +34,7 @@ function FormSkeleton() {
 }
 
 export default async function SellerRegistrationPage() {
+    const t = await getTranslations('SellerRegistration');
     return (
         <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-muted/30 via-background to-background">
             <div className="max-w-4xl mx-auto space-y-8">
@@ -37,13 +42,13 @@ export default async function SellerRegistrationPage() {
                 <div className="text-center space-y-3">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase">
                         <Store className="h-3.5 w-3.5" />
-                        Comunidad de Fabricantes y Almacenistas
+                        {t('heroBadge')}
                     </div>
                     <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-                        Vende tu Calzado en Nuestro Marketplace
+                        {t('heroTitle')}
                     </h1>
                     <p className="text-muted-foreground max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-                        Crea tu tienda oficial con canal propio, gestión de inventario por tallas y colores, modalidades de pago locales (Payphone, DeUna, transferencias) y catálogo personalizado.
+                        {t('heroDescription')}
                     </p>
                 </div>
 
@@ -54,8 +59,8 @@ export default async function SellerRegistrationPage() {
                             <Store className="h-5 w-5" />
                         </div>
                         <div>
-                            <p className="text-xs font-bold text-foreground">Canal y Tienda Propia</p>
-                            <p className="text-[11px] text-muted-foreground">Tu propia URL y catálogo exclusivo</p>
+                            <p className="text-xs font-bold text-foreground">{t('benefitChannelTitle')}</p>
+                            <p className="text-[11px] text-muted-foreground">{t('benefitChannelText')}</p>
                         </div>
                     </div>
 
@@ -64,8 +69,8 @@ export default async function SellerRegistrationPage() {
                             <ShieldCheck className="h-5 w-5" />
                         </div>
                         <div>
-                            <p className="text-xs font-bold text-foreground">Validación SRI / JNDA</p>
-                            <p className="text-[11px] text-muted-foreground">Comercio formal y seguro</p>
+                            <p className="text-xs font-bold text-foreground">{t('benefitTaxTitle')}</p>
+                            <p className="text-[11px] text-muted-foreground">{t('benefitTaxText')}</p>
                         </div>
                     </div>
 
@@ -74,8 +79,8 @@ export default async function SellerRegistrationPage() {
                             <Users className="h-5 w-5" />
                         </div>
                         <div>
-                            <p className="text-xs font-bold text-foreground">Aprobación Supervisada</p>
-                            <p className="text-[11px] text-muted-foreground">Revisión previa por el Superadmin</p>
+                            <p className="text-xs font-bold text-foreground">{t('benefitReviewTitle')}</p>
+                            <p className="text-[11px] text-muted-foreground">{t('benefitReviewText')}</p>
                         </div>
                     </div>
                 </div>

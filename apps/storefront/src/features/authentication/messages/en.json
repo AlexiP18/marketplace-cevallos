@@ -65,6 +65,8 @@
       "spamNote": "Don't see the email? Check your spam folder or request a new verification link.",
       "goToSignIn": "Go to Sign In"
     },
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "loadingTitle": "Verifying Your Account",
+    "loadingMessage": "Please wait while we verify your email address..."
   }
 }

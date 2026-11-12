@@ -261,7 +261,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
                   )}
                   {selectedPaymentMethodCode === "paypal" && (
                     <span className="text-[10px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 px-2 py-0.5 rounded-full">
-                      Internacional
+                      {t("paymentBadgeInternationalShort")}
                     </span>
                   )}
                 </div>

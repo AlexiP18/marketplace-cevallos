@@ -65,6 +65,8 @@
       "spamNote": "Si no encuentras el correo, revisa la carpeta de spam o solicita otro enlace.",
       "goToSignIn": "Ir a ingresar"
     },
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "loadingTitle": "Verificando tu cuenta",
+    "loadingMessage": "Espera mientras verificamos tu correo electrónico..."
   }
 }

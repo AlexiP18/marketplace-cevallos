@@ -46,13 +46,13 @@ export default function PaymentStep({ onComplete }: PaymentStepProps) {
       case "payphone":
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-            🇪🇨 Ecuador / Local
+            🇪🇨 {t("paymentBadgeLocal")}
           </span>
         );
       case "paypal":
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
-            🌐 Internacional (USD)
+            🌐 {t("paymentBadgeInternational")}
           </span>
         );
       default:
@@ -145,7 +145,7 @@ export default function PaymentStep({ onComplete }: PaymentStepProps) {
                     {method.code === "payphone" && (
                       <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="font-medium text-foreground">
-                          Tarjetas admitidas:
+                          {t("paymentAcceptedCards")}
                         </span>
                         <span className="bg-muted px-2 py-0.5 rounded">
                           Visa
@@ -160,7 +160,7 @@ export default function PaymentStep({ onComplete }: PaymentStepProps) {
                           Discover
                         </span>
                         <span className="bg-muted px-2 py-0.5 rounded">
-                          Saldo Payphone
+                          {t("paymentBalancePayphone")}
                         </span>
                       </div>
                     )}
@@ -168,16 +168,16 @@ export default function PaymentStep({ onComplete }: PaymentStepProps) {
                     {method.code === "paypal" && (
                       <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="font-medium text-foreground">
-                          Opciones:
+                          {t("paymentOptions")}
                         </span>
                         <span className="bg-muted px-2 py-0.5 rounded">
-                          Cuenta PayPal
+                          {t("paymentPaypalAccount")}
                         </span>
                         <span className="bg-muted px-2 py-0.5 rounded">
-                          Tarjetas Internacionales
+                          {t("paymentInternationalCards")}
                         </span>
                         <span className="bg-muted px-2 py-0.5 rounded">
-                          Protección al comprador
+                          {t("paymentBuyerProtection")}
                         </span>
                       </div>
                     )}

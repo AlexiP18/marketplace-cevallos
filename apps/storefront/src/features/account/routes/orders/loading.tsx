@@ -4,17 +4,17 @@ import {Skeleton} from '@/components/ui/skeleton';
 export default function OrdersLoading() {
     return (
         <div>
-            <h1 className="text-3xl font-bold mb-6">My Orders</h1>
+            <Skeleton className="mb-6 h-9 w-48"/>
 
             <div className="border rounded-lg">
                 <Table>
                     <TableHeader className="bg-muted">
                         <TableRow>
-                            <TableHead>Order Number</TableHead>
-                            <TableHead>Date</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Items</TableHead>
-                            <TableHead className="text-right">Total</TableHead>
+                            <TableHead><Skeleton className="h-4 w-24"/></TableHead>
+                            <TableHead><Skeleton className="h-4 w-14"/></TableHead>
+                            <TableHead><Skeleton className="h-4 w-14"/></TableHead>
+                            <TableHead><Skeleton className="h-4 w-14"/></TableHead>
+                            <TableHead className="text-right"><Skeleton className="ml-auto h-4 w-14"/></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>

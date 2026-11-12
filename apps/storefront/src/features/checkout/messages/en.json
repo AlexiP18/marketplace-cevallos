@@ -92,6 +92,15 @@
     "proofTitle": "Bank transfer / Deuna",
     "paymentAndReceipts": "Payments and receipts",
     "receiptPrivacy": "Your receipt is stored with the order for workshop review. Payment providers show their terms when you complete payment.",
-    "paymentIntro": "Choose an available payment method for your order in USD."
+    "paymentIntro": "Choose an available payment method for your order in USD.",
+    "paymentBadgeLocal": "Ecuador / Local",
+    "paymentBadgeInternational": "International (USD)",
+    "paymentBadgeInternationalShort": "International",
+    "paymentAcceptedCards": "Accepted cards:",
+    "paymentBalancePayphone": "Payphone balance",
+    "paymentOptions": "Options:",
+    "paymentPaypalAccount": "PayPal account",
+    "paymentInternationalCards": "International cards",
+    "paymentBuyerProtection": "Buyer protection"
   }
 }

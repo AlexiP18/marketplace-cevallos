@@ -108,6 +108,7 @@
       "errorMessage": "Vuelve a intentarlo más tarde. Si el problema continúa, contacta al administrador.",
       "verifying": "Verificando correo…",
       "verifyingDesc": "Espera mientras verificamos tu correo electrónico."
-    }
+    },
+    "addressActions": "Acciones de la dirección"
   }
 }

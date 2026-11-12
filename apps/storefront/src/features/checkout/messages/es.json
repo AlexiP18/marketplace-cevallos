@@ -92,6 +92,15 @@
     "proofTitle": "Transferencia / Deuna",
     "paymentAndReceipts": "Pago y comprobantes",
     "receiptPrivacy": "El comprobante se guarda con el pedido para revisión del taller. Las pasarelas muestran sus condiciones al completar el pago.",
-    "paymentIntro": "Elige el medio de pago disponible para tu pedido en USD."
+    "paymentIntro": "Elige el medio de pago disponible para tu pedido en USD.",
+    "paymentBadgeLocal": "Ecuador / Local",
+    "paymentBadgeInternational": "Internacional (USD)",
+    "paymentBadgeInternationalShort": "Internacional",
+    "paymentAcceptedCards": "Tarjetas admitidas:",
+    "paymentBalancePayphone": "Saldo Payphone",
+    "paymentOptions": "Opciones:",
+    "paymentPaypalAccount": "Cuenta PayPal",
+    "paymentInternationalCards": "Tarjetas internacionales",
+    "paymentBuyerProtection": "Protección al comprador"
   }
 }

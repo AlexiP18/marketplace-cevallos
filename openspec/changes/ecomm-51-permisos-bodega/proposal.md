@@ -8,13 +8,16 @@ Las operaciones GraphQL de bodega se declaraban con `Permission.Authenticated` y
 - Mover los esquemas GraphQL de `footwear-catalog` a `api/` y tipar `calzarteCatalog` (antes `JSON`), actualizando su único consumidor en el storefront.
 - Extraer a `plugins/shared/dashboard` las utilidades que varios dashboards importaban de otro dominio, con una regla de arquitectura que lo impide.
 - Cubrir con pruebas `SellerRegistrationService`.
+- Storefront: traducir el registro de vendedores y los textos fijos restantes (es/en/de), dividir `seller-registration-form.tsx` y `catalog/store.tsx`, registrar el error de `loadCatalog`, probar la validación de RUC del cliente y añadir `lint` y `npm test` al CI.
 - Corregir los 15 errores de tipos de las extensiones del dashboard y ejecutar su chequeo en el CI.
 
 ## Capabilities
 ### New Capabilities
 Ninguna.
 ### Modified Capabilities
-Ninguna. Se declara `skip_specs: true`: es un endurecimiento que preserva el comportamiento esperado de `warehouse-operations`; no introduce ni cambia un requisito funcional.
+- `storefront-shopping`: el registro de vendedores, sus validaciones, la tarjeta de solicitud, los estados de carga y las etiquetas accesibles se muestran en el idioma elegido (es/en/de).
+
+El resto del cambio (permisos por operación, contrato tipado, módulos compartidos, tipos del dashboard, pruebas y CI) preserva el comportamiento esperado de `warehouse-operations`, `footwear-catalog` y `seller-management`; solo la traducción modifica un requisito.
 
 ## Impact
 Resolvers de `warehouse` y `multivendor`, plugin y esquema de `footwear-catalog`, módulos de dashboard movidos a `shared/dashboard`, `features/catalog/data.ts` del storefront y pruebas. `WarehouseService.actor()` sigue siendo la autoridad por rol y canal. Cambia el esquema de la API de tienda: `calzarteCatalog` pasa de `JSON!` a `CalzarteCatalog!` (ver diseño). No cambian entidades, migraciones, Worker ni datos. Exclusiones: pagos (bypass de `metadata.simulated`), que requiere un cambio aparte.

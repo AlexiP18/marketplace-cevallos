@@ -108,6 +108,7 @@
       "errorMessage": "Please try again later or contact support if the problem persists.",
       "verifying": "Verifying Email...",
       "verifyingDesc": "Please wait while we verify your email address."
-    }
+    },
+    "addressActions": "Address actions"
   }
 }

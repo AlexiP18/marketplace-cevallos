@@ -65,6 +65,8 @@
       "spamNote": "Keine E-Mail erhalten? Überprüfen Sie Ihren Spam-Ordner oder fordern Sie einen neuen Bestätigungslink an.",
       "goToSignIn": "Zur Anmeldung"
     },
-    "loading": "Wird geladen..."
+    "loading": "Wird geladen...",
+    "loadingTitle": "Dein Konto wird verifiziert",
+    "loadingMessage": "Bitte warte, während wir deine E-Mail-Adresse verifizieren ..."
   }
 }

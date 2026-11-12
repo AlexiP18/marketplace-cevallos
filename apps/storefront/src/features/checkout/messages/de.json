@@ -92,6 +92,15 @@
     "proofTitle": "Überweisung / Deuna",
     "paymentAndReceipts": "Zahlungen und Belege",
     "receiptPrivacy": "Dein Beleg wird bei der Bestellung zur Prüfung durch die Werkstatt gespeichert. Zahlungsanbieter zeigen ihre Bedingungen beim Bezahlen.",
-    "paymentIntro": "Wähle eine verfügbare Zahlungsart für deine Bestellung in USD."
+    "paymentIntro": "Wähle eine verfügbare Zahlungsart für deine Bestellung in USD.",
+    "paymentBadgeLocal": "Ecuador / Lokal",
+    "paymentBadgeInternational": "International (USD)",
+    "paymentBadgeInternationalShort": "International",
+    "paymentAcceptedCards": "Akzeptierte Karten:",
+    "paymentBalancePayphone": "Payphone-Guthaben",
+    "paymentOptions": "Optionen:",
+    "paymentPaypalAccount": "PayPal-Konto",
+    "paymentInternationalCards": "Internationale Karten",
+    "paymentBuyerProtection": "Käuferschutz"
   }
 }

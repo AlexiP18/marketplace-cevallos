@@ -1,30 +1,26 @@
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
+import {Card, CardContent, CardHeader} from '@/components/ui/card';
 import {Skeleton} from '@/components/ui/skeleton';
 
 export default function ProfileLoading() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold">Profile</h1>
-                <p className="text-muted-foreground mt-2">
-                    Manage your account information
-                </p>
+                <Skeleton className="h-9 w-40" />
+                <Skeleton className="mt-3 h-4 w-72" />
             </div>
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Account Information</CardTitle>
-                    <CardDescription>
-                        Your personal details
-                    </CardDescription>
+                    <Skeleton className="h-6 w-48" />
+                    <Skeleton className="mt-2 h-4 w-40" />
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div>
-                        <p className="text-sm font-medium">Email</p>
+                        <Skeleton className="h-4 w-16" />
                         <Skeleton className="h-4 w-48 mt-1"/>
                     </div>
                     <div>
-                        <p className="text-sm font-medium">Name</p>
+                        <Skeleton className="h-4 w-16" />
                         <Skeleton className="h-4 w-32 mt-1"/>
                     </div>
                 </CardContent>
@@ -32,10 +28,8 @@ export default function ProfileLoading() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Change Password</CardTitle>
-                    <CardDescription>
-                        Update your password
-                    </CardDescription>
+                    <Skeleton className="h-6 w-44" />
+                    <Skeleton className="mt-2 h-4 w-36" />
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-2">
