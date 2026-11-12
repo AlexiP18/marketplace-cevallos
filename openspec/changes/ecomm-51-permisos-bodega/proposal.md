@@ -1,5 +1,13 @@
 ## Why
-ECOMM-51: https://linear.app/joel-penaloza/issue/ECOMM-51
+Tareas de Linear (equipo ECOMM):
+- ECOMM-56 — permiso por operación en bodega y usuarios del almacén: https://linear.app/joel-penaloza/issue/ECOMM-56
+- ECOMM-57 — contrato tipado de `calzarteCatalog`: https://linear.app/joel-penaloza/issue/ECOMM-57
+- ECOMM-58 — tipos del dashboard, utilidades compartidas y CI: https://linear.app/joel-penaloza/issue/ECOMM-58
+- ECOMM-59 — registro de vendedores y textos fijos del storefront en es/en/de: https://linear.app/joel-penaloza/issue/ECOMM-59
+
+El nombre de esta carpeta conserva el ID provisional `ecomm-51`, elegido antes de comprobar que ECOMM-51 trata de QA móvil y por roles; no corresponde a este cambio.
+
+Motivo del permiso por operación:
 Las operaciones GraphQL de bodega se declaraban con `Permission.Authenticated` y dependían solo de `WarehouseService.actor()` para limitar el rol. La comprobación actual es correcta (los 15 métodos públicos del servicio la invocan), pero una operación nueva sin ella quedaría abierta a cualquier usuario autenticado, incluidos clientes.
 
 ## What Changes
