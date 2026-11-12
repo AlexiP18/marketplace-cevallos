@@ -4,9 +4,9 @@ import { parse } from "graphql";
 import type { TadaDocumentNode } from "gql.tada";
 import { query } from "@/platform/vendure/api";
 import type { CatalogData, CatalogFilters } from "./model";
-const doc = parse(
-  "query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input)}",
-) as unknown as TadaDocumentNode<
+const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
+  items{id productId sku name slug image priceWithTax currency stockAvailable channelCode workshop municipalVerified size lengthMm color material sole shelves}
+  totalItems workshops{code name} filters{talla color capellada suela horma} elapsedMs}}`) as unknown as TadaDocumentNode<
   { calzarteCatalog: Omit<CatalogData, "demo"> },
   { input: Record<string, unknown> }
 >;

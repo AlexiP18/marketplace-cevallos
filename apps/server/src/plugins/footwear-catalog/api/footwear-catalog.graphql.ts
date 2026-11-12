@@ -1,0 +1,50 @@
+import gql from 'graphql-tag';
+
+/** Filtros compartidos por las API de tienda y administración. */
+export const footwearFiltersSchema = gql`
+    input FootwearAttributeFilterInput { talla: String color: String capellada: String suela: String horma: String }
+    extend input SearchInput { footwear: FootwearAttributeFilterInput workshop: String }
+    type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! }
+`;
+
+/** Catálogo público de calzado: el contrato es tipado y sustituye al antiguo escalar JSON. */
+export const footwearShopSchema = gql`
+    type CalzarteCatalogItem {
+        id: ID!
+        productId: ID!
+        sku: String!
+        name: String!
+        slug: String!
+        image: String
+        priceWithTax: Money!
+        currency: String!
+        stockAvailable: Int
+        channelCode: String!
+        workshop: String!
+        municipalVerified: Boolean!
+        size: String
+        lengthMm: Int
+        color: String
+        material: String
+        sole: String
+        shelves: [String!]!
+    }
+    type CalzarteWorkshop { code: String! name: String! }
+    type CalzarteCatalog {
+        items: [CalzarteCatalogItem!]!
+        totalItems: Int!
+        workshops: [CalzarteWorkshop!]!
+        filters: FootwearFilterValues!
+        elapsedMs: Int!
+    }
+    extend type Query {
+        footwearFilterValues: FootwearFilterValues!
+        calzarteCatalog(input: SearchInput!): CalzarteCatalog!
+    }
+`;
+
+/** Esquema completo de la API de tienda (Vendure admite un único documento por extensión). */
+export const footwearShopApiSchema = gql`
+    ${footwearFiltersSchema}
+    ${footwearShopSchema}
+`;
