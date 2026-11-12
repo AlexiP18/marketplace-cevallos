@@ -11,6 +11,7 @@
     "test:architecture": "node --test test/modular-architecture.test.cjs",
     "test:dashboard": "node --test test/dashboard-entry.test.cjs",
     "test:catalog-search": "node test/run-isolated.cjs catalog-search.integration.ts",
+    "test:catalog-contract": "node test/run-isolated.cjs catalog-contract.integration.ts",
     "test:reservation-performance": "ENFORCE_PERFORMANCE=1 node test/run-isolated.cjs marketplace-latency.benchmark.ts",
     "test:checkout-stock": "node test/run-isolated.cjs checkout-stock.integration.ts",
     "build:server": "vendure build server",
@@ -25,7 +26,9 @@
     "start": "vendure start all",
     "test:multivendor": "ts-node -T src/test-multivendor.ts",
     "test:seller-profile": "node --test test/seller-profile-update.test.cjs test/administrator-personal-profile.test.cjs",
-    "test:warehouse-users": "node --test test/warehouse-users.test.cjs"
+    "test:warehouse-users": "node --test test/warehouse-users.test.cjs",
+    "test:permissions": "node --test test/warehouse-permissions.test.cjs test/multivendor-permissions.test.cjs",
+    "test:seller-registration": "node --test test/seller-registration.test.cjs"
   },
   "dependencies": {
     "@vendure/asset-server-plugin": "3.7.3",

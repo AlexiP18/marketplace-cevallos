@@ -1,4 +1,4 @@
-import { generateWorkerFile } from '../../marketplace/dashboard/file-jobs';
+import { generateWorkerFile } from '../../shared/dashboard/file-jobs';
 import { api, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
 import { fabric } from 'fabric';
 import { Barcode, CircleDollarSign, Footprints, Hash, ImageIcon, Layers, Package, Palette, Ruler, ScanLine, Store, Type, type LucideIcon } from 'lucide-react';

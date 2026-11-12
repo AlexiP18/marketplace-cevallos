@@ -63,3 +63,15 @@ test('la interfaz compartida no importa persistencia y cada dashboard conserva s
         }
     }
 });
+
+test('un dashboard solo reutiliza código de otro dominio mediante shared/dashboard', () => {
+    const domain = file => label(file).split(path.sep)[0];
+    for (const [file, specifiers] of imports) {
+        if (!file.includes(`${path.sep}dashboard${path.sep}`) || domain(file) === 'shared') continue;
+        for (const specifier of specifiers) {
+            const target = resolve(file, specifier);
+            if (!target || domain(target) === domain(file) || domain(target) === 'shared') continue;
+            assert.ok(!target.includes(`${path.sep}dashboard${path.sep}`), `${label(file)} importa la interfaz de otro dominio: ${label(target)}`);
+        }
+    }
+});

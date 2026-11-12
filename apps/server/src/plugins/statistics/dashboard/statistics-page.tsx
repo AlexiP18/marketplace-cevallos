@@ -1,10 +1,10 @@
-import { generateWorkerFile } from '../../marketplace/dashboard/file-jobs';
+import { generateWorkerFile } from '../../shared/dashboard/file-jobs';
 import { api, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useAuth, useChannel, useQuery } from '@vendure/dashboard';
 import { Banknote, ShoppingBag, Footprints, ChartNoAxesCombined, FileDown, Sheet } from 'lucide-react';
-import { isSuperadmin } from '../../multivendor/dashboard/superadmin-scope';
+import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { buildStatisticsReportPdf, type StatisticsReportDocument } from './statistics-report-pdf';
+import { buildStatisticsReportPdf, type StatisticsReportDocument } from '../../shared/dashboard/statistics-report-pdf';
 
 type Summary = {
     currencyCode: string; orderCount: number; pairCount: number; refundedPairs: number;

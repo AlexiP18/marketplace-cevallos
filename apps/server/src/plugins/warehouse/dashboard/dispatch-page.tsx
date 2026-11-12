@@ -1,6 +1,6 @@
 import { api, Button, useChannel, useQuery } from '@vendure/dashboard';
 import { useState, type FormEvent } from 'react';
-import { buildStatisticsReportPdf } from '../../statistics/dashboard/statistics-report-pdf';
+import { buildStatisticsReportPdf } from '../../shared/dashboard/statistics-report-pdf';
 import { ReservationCountdown } from './reservation-countdown';
 
 type DispatchOrder = { id: string; code: string; state: string; total: number; currency: string; customer: string; email: string; address: Record<string, string>; lines: Array<{ id: string; sku: string; name: string; quantity: number; total: number }>; operation: { status?: string; reference?: string; institution?: string; reason?: string; delivery?: { code: string; carrier: string; trackingCode: string; date: string } } };
