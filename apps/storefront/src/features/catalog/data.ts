@@ -53,7 +53,9 @@ export async function loadCatalog(
             : v.image,
       })),
     };
-  } catch {
+  } catch (error) {
+    // El mensaje de la API no contiene datos del comprador; sin este registro el fallo quedaría oculto tras el estado vacío o la demostración.
+    console.error("Catálogo: no se pudo cargar calzarteCatalog:", error instanceof Error ? error.message : String(error));
     if (
       process.env.NODE_ENV === "development" ||
       (process.env.CALZARTE_PREVIEW_DEMO === "true" &&

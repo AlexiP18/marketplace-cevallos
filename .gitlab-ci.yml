@@ -42,6 +42,8 @@ type-check:
     - npm run check-types -w server
     - npm run check-types:dashboard -w server
     - npm run check-types -w storefront
+    - npm run lint -w storefront
+    - npm test -w storefront
 
 deploy-production:
   stage: deploy
