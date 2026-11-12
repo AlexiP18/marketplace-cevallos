@@ -6,6 +6,7 @@ import { api, Button, Card, CardContent, CardHeader, CardTitle, DashboardRouteDe
 import { graphql } from '@/gql';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { SellerLogo, SellerLogoPicker } from './seller-logo-picker';
+import { routeParams } from '../../shared/dashboard/routes';
 
 const createSellerProfileMutation = graphql(`
     mutation CreateSellerProfile($input: RegisterSellerInput!) {
@@ -280,7 +281,7 @@ function SellerProfileCreatePage() {
                     } : undefined,
                 },
             });
-            await navigate({ to: '/seller-profiles/$id', params: { id: result.createSellerProfile.id } });
+            await navigate({ to: '/seller-profiles/$id', params: routeParams({ id: String(result.createSellerProfile.id) }) });
         } catch (cause) {
             setError(friendlyError(cause));
         } finally {

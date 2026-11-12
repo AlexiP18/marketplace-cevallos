@@ -16,6 +16,7 @@
     "test:checkout-stock": "node test/run-isolated.cjs checkout-stock.integration.ts",
     "build:server": "vendure build server",
     "check-types": "tsc --project tsconfig.json --noEmit",
+    "check-types:dashboard": "node scripts/check-dashboard-types.cjs",
     "build:worker": "vendure build worker",
     "build:dashboard": "vendure build dashboard",
     "reset:superadmin": "ts-node src/reset-superadmin-password.ts",

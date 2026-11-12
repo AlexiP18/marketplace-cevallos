@@ -16,6 +16,7 @@ import {
 import { graphql } from '@/gql';
 import { Link, useParams } from '@tanstack/react-router';
 import { CheckCircle, XCircle, Ban } from 'lucide-react';
+import { routeParams } from '../../shared/dashboard/routes';
 
 export const sellerPhotoQuery = `query SellerAdministratorPhoto($id: ID!) { sellerProfile(id: $id) { administratorPhoto { id preview } } }`;
 
@@ -231,7 +232,7 @@ function SellerProfileDetailPage() {
                     <StatusBadge status={profile.status} />
                 </div>
                 <div className="flex gap-2">
-                    <PermissionGuard requires="SuperAdmin"><Button variant="outline" render={<Link to="/seller-profiles/$id/edit" params={{ id }} />}>Editar datos</Button></PermissionGuard>
+                    <PermissionGuard requires="SuperAdmin"><Button variant="outline" render={<Link to="/seller-profiles/$id/edit" params={routeParams({ id: String(id) })} />}>Editar datos</Button></PermissionGuard>
                     {profile.status === 'PENDING_APPROVAL' && (
                         <>
                             <Button

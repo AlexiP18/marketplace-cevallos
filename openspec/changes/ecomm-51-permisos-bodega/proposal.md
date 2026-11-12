@@ -8,6 +8,7 @@ Las operaciones GraphQL de bodega se declaraban con `Permission.Authenticated` y
 - Mover los esquemas GraphQL de `footwear-catalog` a `api/` y tipar `calzarteCatalog` (antes `JSON`), actualizando su único consumidor en el storefront.
 - Extraer a `plugins/shared/dashboard` las utilidades que varios dashboards importaban de otro dominio, con una regla de arquitectura que lo impide.
 - Cubrir con pruebas `SellerRegistrationService`.
+- Corregir los 15 errores de tipos de las extensiones del dashboard y ejecutar su chequeo en el CI.
 
 ## Capabilities
 ### New Capabilities

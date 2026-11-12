@@ -4,6 +4,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ResultOf } from 'gql.tada';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { routeParams } from '../../../shared/dashboard/routes';
 
 const variantMatrixDocument = graphql(`
     query FootwearVariantMatrix($productId: ID, $options: ProductVariantListOptions) {
@@ -494,7 +495,7 @@ function VariantMatrixTable({ variants, showProduct = false }: { variants: Varia
                             <tr key={variantRowKey(first)} className="border-b last:border-b-0 hover:bg-muted/20">
                                 {showProduct && (
                                     <td className="px-3 py-3">
-                                        <Link to="/products/$id" params={{ id: first.product.id }} className="font-medium hover:underline">
+                                        <Link to="/products/$id" params={routeParams({ id: String(first.product.id) })} className="font-medium hover:underline">
                                             {first.product.name}
                                         </Link>
                                     </td>
@@ -517,8 +518,8 @@ function VariantMatrixTable({ variants, showProduct = false }: { variants: Varia
                                             {variant ? (
                                                 <Link
                                                     to="/product-variants/$id"
-                                                    params={{ id: variant.id }}
-                                                    search={{ from: 'product' }}
+                                                    params={routeParams({ id: String(variant.id) })}
+                                                    search={routeParams({ from: 'product' })}
                                                     title={`${variant.sku}: ${stock} unidades`}
                                                     className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-md px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary ${stock === 0 ? 'bg-muted/70 text-destructive' : ''}`}
                                                 >

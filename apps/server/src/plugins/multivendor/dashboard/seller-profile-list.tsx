@@ -1,4 +1,5 @@
 import {
+    AdditionalColumns,
     DashboardRouteDefinition,
     ListPage,
     DetailPageButton,
@@ -46,6 +47,15 @@ function StatusBadge({ status }: { status: string }) {
     return <Badge variant={variants[status] ?? 'secondary'}>{labels[status] ?? status}</Badge>;
 }
 
+const additionalColumns: AdditionalColumns<typeof sellerProfileListDocument> = {
+    adminName: {
+        header: 'Administrador',
+        cell: ({ row }) => (
+            <span>{row.original.adminFirstName} {row.original.adminLastName}</span>
+        ),
+    },
+};
+
 export const sellerProfileList: DashboardRouteDefinition = {
     path: '/seller-profiles',
     navMenuItem: {
@@ -89,14 +99,7 @@ export const sellerProfileList: DashboardRouteDefinition = {
                     cell: ({ row }) => <StatusBadge status={row.original.status} />,
                 },
             }}
-            additionalColumns={{
-                adminName: {
-                    header: 'Administrador',
-                    cell: ({ row }) => (
-                        <span>{row.original.adminFirstName} {row.original.adminLastName}</span>
-                    ),
-                },
-            }}
+            additionalColumns={additionalColumns}
             defaultColumnOrder={['businessName', 'adminName', 'adminEmail', 'ruc', 'status', 'createdAt']}
             defaultVisibility={{
                 businessName: true,

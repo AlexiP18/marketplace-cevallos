@@ -6,6 +6,7 @@ import { institutionsQuery, type Institution } from './financial-institutions';
 import { formatEcuadorianMobile, InstitutionPicker, isEcuadorianIdentityDocument, isEcuadorianRuc } from './seller-profile-create';
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
+import { routeParams } from '../../shared/dashboard/routes';
 
 type Profile = NonNullable<ResultOf<typeof sellerProfileDetailDocument>['sellerProfile']>;
 const updateProfile = `mutation UpdateSellerProfile($input: UpdateSellerProfileInput!) {
@@ -53,7 +54,7 @@ function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; i
             await queryClient.invalidateQueries({ queryKey: ['seller-administrator-photo', String(profile.id)] });
             await queryClient.invalidateQueries({ queryKey: ['my-administrator-personal-data'] });
             await queryClient.invalidateQueries({ queryKey: ['PaginatedListDataTable'] });
-            await navigate({ to: '/seller-profiles/$id', params: { id: String(profile.id) } });
+            await navigate({ to: '/seller-profiles/$id', params: routeParams({ id: String(profile.id) }) });
         } catch (cause) {
             const message = cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/i, '') : '';
             setError(/email-address-conflict|email.*(already|exists)|correo.*(registrado|existe)/i.test(message) ? 'El correo ya está registrado. Usa otro correo para la cuenta administradora.' : message || 'No se pudieron guardar los cambios.');
@@ -104,7 +105,7 @@ function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; i
             {hasSecondary && <><h3 className="font-medium">Cuenta secundaria</h3>{bankFields('secondary', profile.secondaryBankAccount)}</>}
         </CardContent></Card>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button><Button variant="outline" render={<Link to="/seller-profiles/$id" params={{ id: String(profile.id) }} />}>Cancelar</Button></div>
+        <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button><Button variant="outline" render={<Link to="/seller-profiles/$id" params={routeParams({ id: String(profile.id) })} />}>Cancelar</Button></div>
     </form>;
 }
 

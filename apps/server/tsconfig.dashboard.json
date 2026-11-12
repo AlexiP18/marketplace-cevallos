@@ -11,7 +11,17 @@
       "@/vdb/*": [
         "../.././node_modules/@vendure/dashboard/src/lib/*"
       ]
-    }
+    },
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.iterable"
+    ],
+    "skipLibCheck": true,
+    "customConditions": [
+      "browser"
+    ]
   },
   "include": [
     "src/plugins/**/dashboard/**/*",

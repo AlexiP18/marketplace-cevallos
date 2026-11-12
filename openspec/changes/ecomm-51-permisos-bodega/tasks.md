@@ -5,8 +5,9 @@
 - [x] 1.4 Mover esquemas de `footwear-catalog` a `api/`, tipar `calzarteCatalog` y actualizar el storefront; añadir `test:catalog-contract`.
 - [x] 1.5 Extraer las utilidades compartidas entre dashboards a `shared/dashboard` y añadir la regla de arquitectura.
 - [x] 1.6 Añadir pruebas de `SellerRegistrationService`.
-- [ ] 1.7 Revisar los roles `seller-admin-*` existentes en producción.
-- [ ] 1.8 Publicar MR, archivar OpenSpec y dejar la entrega pendiente en Linear hasta verificar producción.
+- [x] 1.7 Corregir los errores de tipos del dashboard, añadir `check-types:dashboard` y ejecutarlo en el CI.
+- [ ] 1.8 Revisar los roles `seller-admin-*` existentes en producción.
+- [ ] 1.9 Publicar MR, archivar OpenSpec y dejar la entrega pendiente en Linear hasta verificar producción.
 
 ## Evidence
 Ver diseño, «Comprobaciones». Resultados al cierre de esta tarea en el MR.

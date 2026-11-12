@@ -203,7 +203,7 @@ function Picking() {
         if (!lineId || !shelfId) { setSuccess(false); setMessage('Selecciona la línea y la percha antes de escanear.'); return; }
         setBusy(true); setMessage('');
         try {
-            const response = await api.mutate<{ scanWarehousePair: { scanned: number; expected: number; shelfCode: string } }>(scanMutation, { input: { orderLineId: lineId, shelfId, code: value } });
+            const response = await api.mutate(scanMutation, { input: { orderLineId: lineId, shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
             setSuccess(true); setMessage(`✓ Coincide. ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected} pares validados en ${response.scanWarehousePair.shelfCode}.`);
             setCode(''); await client.invalidateQueries({ queryKey: ['warehouse-picking', activeChannel?.id] });
         } catch (error) { setSuccess(false); setMessage(`✗ ${messageOf(error)}`); } finally { setBusy(false); }
