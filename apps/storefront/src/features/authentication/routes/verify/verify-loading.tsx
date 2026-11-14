@@ -1,3 +1,5 @@
+'use client';
+
 import {Card, CardContent} from '@/components/ui/card';
 import {Loader2} from 'lucide-react';
 import {useTranslations} from 'next-intl';

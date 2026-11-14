@@ -34,7 +34,9 @@ function FormSkeleton() {
 }
 
 export default async function SellerRegistrationPage() {
-    const t = await getTranslations('SellerRegistration');
+    // El idioma se toma de la ruta: sin él, next-intl lee las cabeceras y la página no puede prerenderizarse.
+    const locale = await getRouteLocale();
+    const t = await getTranslations({ locale, namespace: 'SellerRegistration' });
     return (
         <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-muted/30 via-background to-background">
             <div className="max-w-4xl mx-auto space-y-8">
