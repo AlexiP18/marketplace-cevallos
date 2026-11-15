@@ -592,10 +592,6 @@ export function LabelingPage() {
         <div className="grid min-w-0 items-start gap-5 @[900px]:grid-cols-[minmax(0,1fr)_300px] @[1400px]:grid-cols-[minmax(0,1fr)_330px]">
 
             <section className="min-w-0 space-y-4 rounded-md border p-4">
-                <div className="space-y-3 rounded-md border p-3">
-                    <h2 className="font-medium">Propiedades de la etiqueta</h2>
-                    <div className="overflow-x-auto pb-1"><div className="flex min-w-max items-end gap-3"><label className="block w-48 text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="block w-24 text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" type="number" min="20" max="200" value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="block w-24 text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="block w-32 text-xs">Margen (unidades)<input type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="mb-2 flex items-center gap-2 whitespace-nowrap text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label></div></div>
-                </div>
                 <div className="space-y-2 rounded-md border p-3">
                     <h2 className="font-medium">Variables y contenido</h2>
                     <div className="flex flex-wrap gap-1">{fields.map(field => { const Icon = field.icon; return <span key={field.key} title={field.description}><Button size="sm" variant="secondary" type="button" disabled={!selectedRange} onClick={() => assign(field.key)}><Icon aria-hidden="true" className="mr-1 h-4 w-4" />{field.label}</Button></span>; })}
@@ -640,6 +636,17 @@ export function LabelingPage() {
             </section>
 
             <aside className="min-w-0 space-y-4">
+                {/* Propiedades de la etiqueta en la columna derecha, encima de las del área o variable (ECOMM-79). */}
+                <div className="space-y-3 rounded-md border p-4 text-sm">
+                    <h2 className="font-medium">Propiedades de la etiqueta</h2>
+                    <label className="block text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                    <div className="grid grid-cols-2 gap-2">
+                        <label className="block text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" type="number" min="20" max="200" value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                        <label className="block text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                    </div>
+                    <label className="block text-xs">Margen (unidades)<input type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                    <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label>
+                </div>
                 {!selectedArea && <div className="rounded-md border p-4 text-sm text-muted-foreground">Selecciona un área del lienzo para editarla.</div>}
                 {selectedArea && <div className="rounded-md border p-4 text-sm">
                     <div className="font-medium">{areaLabel(selectedArea)}</div>
