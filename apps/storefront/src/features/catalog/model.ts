@@ -1,3 +1,4 @@
+import type { ProductWhatsappContact } from "@/features/seller/workshops/contact";
 export interface CatalogVariant {
   id: string;
   productId: string;
@@ -17,6 +18,8 @@ export interface CatalogVariant {
   material: string | null;
   sole: string | null;
   shelves: string[];
+  /** WhatsApp del taller para pedir información (ECOMM-72); se agrega al cargar el catálogo. */
+  whatsapp?: ProductWhatsappContact | null;
 }
 export interface CatalogData {
   items: CatalogVariant[];

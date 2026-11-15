@@ -37,6 +37,12 @@ export class ShopSellerRegistrationResolver {
     ) {
         return this.sellerProfileService.findActive(ctx, args.options);
     }
+
+    @Allow(Permission.Public)
+    @Query()
+    productWorkshopContacts(@Ctx() ctx: RequestContext, @Args('productIds') productIds: string[]) {
+        return this.sellerProfileService.productWorkshopContacts(ctx, productIds);
+    }
 }
 
 /** Taller público dueño del producto en la Shop API (nulo si no hay un único taller activo). */

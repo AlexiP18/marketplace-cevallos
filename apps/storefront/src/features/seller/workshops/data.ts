@@ -2,7 +2,7 @@ import {cacheLife, cacheTag} from 'next/cache';
 import {parse} from 'graphql';
 import type {TadaDocumentNode} from 'gql.tada';
 import {query} from '@/platform/vendure/api';
-import type {WorkshopSocialLinks} from './contact';
+import type {ProductWhatsappContact, WorkshopSocialLinks} from './contact';
 import type {WorkshopStorefront} from './theme';
 
 // La introspección base de Vendure no incluye las extensiones públicas del plugin multivendor.
@@ -83,4 +83,28 @@ export async function getProductWorkshop(productSlug: string, locale: string): P
     cacheTag('seller-profiles');
     cacheTag('products');
     return (await query(ProductWorkshopQuery, {slug: productSlug}, {languageCode: locale})).data.product?.workshop ?? null;
+}
+
+const ProductWhatsappQuery = parse(`query StorefrontProductWhatsapp($ids: [ID!]!) {
+    productWorkshopContacts(productIds: $ids) { productId workshopSlug workshopName whatsapp }
+}`) as TadaDocumentNode<{productWorkshopContacts: Array<ProductWhatsappContact & {productId: string}>}, {ids: string[]}>;
+
+/**
+ * WhatsApp del taller de cada producto, en una sola consulta por grilla (ECOMM-72). Si la API no responde, las
+ * tarjetas se muestran sin botón: pedir información no debe impedir ver los productos.
+ */
+export async function getProductWhatsappContacts(productIds: string[]): Promise<Record<string, ProductWhatsappContact>> {
+    'use cache';
+    cacheLife('minutes');
+    cacheTag('seller-profiles');
+    cacheTag('products');
+    const ids = [...new Set(productIds)].filter(id => /^\d+$/.test(id)).slice(0, 100);
+    if (!ids.length) return {};
+    try {
+        const contacts = (await query(ProductWhatsappQuery, {ids})).data.productWorkshopContacts;
+        return Object.fromEntries(contacts.map(({productId, ...contact}) => [productId, contact]));
+    } catch (error) {
+        console.error('WhatsApp de productos no disponible:', error instanceof Error ? error.message : String(error));
+        return {};
+    }
 }

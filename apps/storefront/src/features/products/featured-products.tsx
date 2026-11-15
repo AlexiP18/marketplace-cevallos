@@ -7,6 +7,7 @@ import {FeaturedProductsQuery} from '@/features/products/graphql';
 import { Link } from '@/platform/i18n/navigation';
 import {ArrowRight} from "lucide-react";
 import {getTranslations} from 'next-intl/server';
+import {getProductWhatsappContacts} from '@/features/seller/workshops/data';
 import {preconnect} from 'react-dom';
 import {readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
@@ -84,6 +85,7 @@ export async function FeaturedProducts() {
                 title={t('featuredProducts')}
                 products={products}
                 preloadFirstProduct
+                whatsapp={await getProductWhatsappContacts(products.map(item => readFragment(ProductCardFragment, item).productId))}
             />
             <div className="container mx-auto px-4 -mt-6 mb-8">
                 <div className="flex justify-center">

@@ -38,3 +38,20 @@ test('arma los enlaces de contacto de un taller y descarta los inválidos', () =
     assert.equal(links.find(link => link.kind === 'facebook').label, 'facebook.com');
     assert.deepEqual(workshopContactLinks(null, null), []);
 });
+
+const {productWhatsappHref} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+
+test('arma el enlace de WhatsApp del producto con el mensaje y solo para celulares de Ecuador (ECOMM-72)', () => {
+    const href = productWhatsappHref('593962646958', 'Hola, Nike. Quiero información sobre «Samba»: https://tienda.ec/es/product/samba?x=1&y=2');
+    assert.equal(href, 'https://wa.me/593962646958?text=' + encodeURIComponent('Hola, Nike. Quiero información sobre «Samba»: https://tienda.ec/es/product/samba?x=1&y=2'));
+    for (const value of ['0962646958', '59332345678', '+593962646958', '593962646958&text=x', '', null]) assert.equal(productWhatsappHref(value, 'x'), null, String(value));
+});
+
+test('las tarjetas reciben el WhatsApp en lote, sin una consulta por producto', () => {
+    const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
+    for (const path of ['features/products/product-grid.tsx', 'features/products/featured-products.tsx', 'features/products/components/related-products.tsx', 'features/catalog/data.ts']) {
+        assert.match(read(path), /getProductWhatsappContacts\(/, path);
+    }
+    assert.match(read('features/products/components/product-card.tsx'), /<ProductWhatsappButton contact=\{whatsapp\}/);
+    assert.match(read('features/catalog/components/product-card.tsx'), /<ProductWhatsappButton\s+contact=\{variant\.whatsapp\}/);
+});

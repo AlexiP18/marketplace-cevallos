@@ -14,6 +14,18 @@ export const shopApiExtensions = gql`
         Lists all active vendor profiles for marketplace storefront discovery.
         """
         activeSellerProfiles(options: SellerProfileListOptions): PublicSellerProfileList!
+
+        "WhatsApp de los talleres dueños de hasta 100 productos; omite los que no tienen un número para mostrar."
+        productWorkshopContacts(productIds: [ID!]!): [ProductWorkshopContact!]!
+    }
+
+    "WhatsApp del taller dueño de un producto, para pedir información (ECOMM-72)."
+    type ProductWorkshopContact {
+        productId: ID!
+        workshopSlug: String!
+        workshopName: String!
+        "Celular de Ecuador en formato internacional sin «+», por ejemplo 593962646958."
+        whatsapp: String!
     }
 
     extend type Product {

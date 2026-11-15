@@ -18,6 +18,7 @@ import {
 } from '@vendure/core';
 import { Asset } from '@vendure/core';
 import { In } from 'typeorm';
+import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
@@ -142,6 +143,38 @@ export class SellerProfileService {
         return this.connection.getRepository(ctx, SellerProfile).findOne({
             where: { slug: value, status: SellerProfileStatus.ACTIVE },
             relations: ['channel', 'logo'],
+        });
+    }
+
+    /**
+     * WhatsApp de los talleres dueños de varios productos, en una sola consulta, para los botones de las tarjetas
+     * (ECOMM-72). Mismas reglas que `findActiveOwnerOfProduct`: un único taller dueño y activo, y el producto visible en
+     * el canal de la tienda. Usa el WhatsApp del taller o, si no tiene, su celular de contacto; omite el producto si el
+     * taller ocultó su WhatsApp en «Página en la tienda» o si el número no es un celular de Ecuador.
+     */
+    async productWorkshopContacts(ctx: RequestContext, productIds: ID[]) {
+        const ids = [...new Set(productIds.map(String))].filter(id => /^\d{1,10}$/.test(id)).slice(0, 100).map(Number);
+        if (!ids.length) return [];
+        const rows: Array<{ productId: number; slug: string; name: string; socialLinks: string | null; contactPhone: string; showWhatsapp: boolean }> =
+            await this.connection.getRepository(ctx, SellerProfile).query(
+                `SELECT p.id AS "productId", sp.slug, sp."businessName" AS name, sp."socialLinks" AS "socialLinks",
+                        sp."contactPhone" AS "contactPhone", coalesce(ws."showWhatsapp", true) AS "showWhatsapp"
+                   FROM product p
+                   JOIN product_channels_channel own ON own."productId" = p.id
+                   JOIN seller_profile sp ON sp."channelId" = own."channelId" AND sp.status = 'ACTIVE'
+                   LEFT JOIN workshop_storefront ws ON ws."sellerProfileId" = sp.id
+                  WHERE p.id = ANY($1::int[]) AND p."deletedAt" IS NULL AND p.enabled
+                    AND EXISTS (SELECT 1 FROM product_channels_channel visible WHERE visible."productId" = p.id AND visible."channelId" = $2)
+                    AND (SELECT count(*) FROM product_channels_channel o JOIN seller_profile osp ON osp."channelId" = o."channelId" WHERE o."productId" = p.id) = 1`,
+                [ids, ctx.channelId],
+            );
+        return rows.flatMap(row => {
+            if (!row.showWhatsapp) return [];
+            let social: { whatsapp?: string | null } = {};
+            try { social = row.socialLinks ? JSON.parse(row.socialLinks) : {}; } catch { social = {}; }
+            const mobile = [social.whatsapp, row.contactPhone].map(value => (value ? formatEcuadorMobile(value) : null)).find(Boolean);
+            if (!mobile) return [];
+            return [{ productId: String(row.productId), workshopSlug: row.slug, workshopName: row.name, whatsapp: `593${mobile.replace(/\D/g, '').slice(1)}` }];
         });
     }
 

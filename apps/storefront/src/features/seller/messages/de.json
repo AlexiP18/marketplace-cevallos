@@ -28,6 +28,9 @@
     "metaDescription": "Lerne {name} kennen, eine Schuhwerkstatt aus Cevallos, und kaufe ihre Produkte bei CalzArte.",
     "productWorkshop": "Werkstatt",
     "productWorkshopLink": "Werkstatt ansehen",
+    "askWhatsapp": "Per WhatsApp anfragen",
+    "askWhatsappLabel": "{workshop} per WhatsApp zu {product} anfragen",
+    "whatsappProductMessage": "Hallo, {workshop}. Ich hätte gern Informationen zum Produkt „{product}“: {url}",
     "aboutTitle": "Über die Werkstatt",
     "scheduleTitle": "Öffnungszeiten"
   },

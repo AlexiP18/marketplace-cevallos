@@ -4,6 +4,7 @@ import { parse } from "graphql";
 import type { TadaDocumentNode } from "gql.tada";
 import { query } from "@/platform/vendure/api";
 import type { CatalogData, CatalogFilters } from "./model";
+import { getProductWhatsappContacts } from "@/features/seller/workshops/data";
 const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
   items{id productId sku name slug image priceWithTax currency stockAvailable channelCode workshop municipalVerified size lengthMm color material sole shelves}
   totalItems workshops{code name} filters{talla color capellada suela horma} elapsedMs}}`) as unknown as TadaDocumentNode<
@@ -38,10 +39,14 @@ export async function loadCatalog(
       ).data.calzarteCatalog,
       demo: false,
     };
+    const whatsapp = await getProductWhatsappContacts(
+      data.items.map((v) => v.productId),
+    );
     return {
       ...data,
       items: data.items.map((v) => ({
         ...v,
+        whatsapp: whatsapp[v.productId] ?? null,
         image:
           v.image && !/^https?:\/\//.test(v.image)
             ? new URL(

@@ -48,3 +48,16 @@ export function workshopContactLinks(contactPhone: string | null | undefined, so
     }
     return links;
 }
+
+/** WhatsApp del taller dueño de un producto (ECOMM-72): número internacional sin «+», por ejemplo 593962646958. */
+export interface ProductWhatsappContact {
+    whatsapp: string;
+    workshopName: string;
+    workshopSlug: string;
+}
+
+/** Enlace `wa.me` con el mensaje ya escrito; null si el número no es un celular de Ecuador en formato internacional. */
+export function productWhatsappHref(whatsapp: string | null | undefined, message: string): string | null {
+    if (!whatsapp || !/^5939\d{8}$/.test(whatsapp)) return null;
+    return `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`;
+}

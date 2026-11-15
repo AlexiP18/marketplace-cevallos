@@ -8,6 +8,7 @@ import { Link } from "@/platform/i18n/navigation";
 import { playFeedback } from "@/features/shopping/preferences";
 import { addCatalogItems } from "../actions";
 import { useLoginRequired } from "@/features/authentication/login-required";
+import { ProductWhatsappButton } from "@/features/seller/workshops/product-whatsapp";
 import { stockState, curveValid, money, type CatalogVariant } from "../model";
 
 export function ProductCard({
@@ -311,6 +312,13 @@ export function ProductCard({
         >
           {message || (demo ? t("demoDisabled") : t("reservationHelp"))}
         </p>
+        {!demo && (
+          <ProductWhatsappButton
+            contact={variant.whatsapp}
+            productName={variant.name}
+            productSlug={variant.slug}
+          />
+        )}
         {!demo && (
           <Link
             href={`/product/${variant.slug}`}
