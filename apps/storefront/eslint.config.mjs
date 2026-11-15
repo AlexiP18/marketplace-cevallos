@@ -11,6 +11,7 @@ const featureNames = [
   "orders",
   "pricing",
   "products",
+  "reviews",
   "search",
   "seller",
   "shopping",

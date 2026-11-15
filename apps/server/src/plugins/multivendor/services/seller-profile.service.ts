@@ -178,6 +178,11 @@ export class SellerProfileService {
         });
     }
 
+    /** Perfil del almacén de un canal (o null), para otros dominios que trabajan con el canal activo. */
+    async findByChannel(ctx: RequestContext, channelId: ID): Promise<SellerProfile | null> {
+        return this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: channelId } }, relations: ['channel'] });
+    }
+
     /**
      * Taller público dueño de un producto. Como el catálogo público, exige un único taller dueño y que esté
      * activo; en otro caso devuelve null.

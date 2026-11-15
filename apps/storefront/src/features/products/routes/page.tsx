@@ -10,6 +10,8 @@ import {getProductSizeCharts} from '@/features/seller/workshops/data';
 import {getProductOptionColors} from '@/features/products/option-colors';
 import {getDisplayOptionGroups} from '@/features/products/product-options';
 import { RelatedProducts } from '@/features/products/components/related-products';
+import {RatingBadge} from '@/features/reviews/rating-badge';
+import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
 import {
     Accordion,
     AccordionContent,
@@ -161,6 +163,7 @@ export default async function ProductDetailPage({
                     {/* Right Column: Product Info */}
                     <div>
                         <Suspense fallback={null}><ProductWorkshop productSlug={product.slug} /></Suspense>
+                        <Suspense fallback={null}><RatingBadge kind="PRODUCT" reviewKey={String(product.id)} className="mb-3" /></Suspense>
                         <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} optionColors={optionColors} />
                     </div>
                 </div>
@@ -189,6 +192,11 @@ export default async function ProductDetailPage({
                     </div>
                 </div>
             </section>
+
+            {/* Opiniones de compradores verificados (ECOMM-78) */}
+            <div className="container mx-auto px-4 py-12">
+                <Suspense fallback={<ReviewSectionSkeleton />}><ReviewSection kind="PRODUCT" reviewKey={String(product.id)} /></Suspense>
+            </div>
 
             {/* Store FAQ Section */}
             <section className="py-16 bg-muted/30">

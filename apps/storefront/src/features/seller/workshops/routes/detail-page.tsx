@@ -21,6 +21,8 @@ import {FacetFilters} from '@/features/search/facet-filters';
 import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
 import {ProductGrid} from '@/features/products/product-grid';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
+import {RatingBadge} from '@/features/reviews/rating-badge';
+import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
 import {getWorkshop} from '../data';
 import {safeGoogleMapsUrl, workshopContactLinks, type WorkshopContactKind} from '../contact';
 import {visibleContactLinks, workshopHeaderTheme} from '../theme';
@@ -108,6 +110,7 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                         <p className={`text-xs font-semibold uppercase tracking-[0.14em] ${theme ? 'opacity-80' : 'text-primary'}`}>{t('eyebrow')}</p>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight">{workshop.businessName}</h1>
                         {storefront?.tagline && <p className={`mt-2 text-lg ${theme ? 'opacity-90' : 'text-muted-foreground'}`}>{storefront.tagline}</p>}
+                        <Suspense fallback={null}><RatingBadge kind="WORKSHOP" reviewKey={workshop.slug} className="mt-2"/></Suspense>
                     </div>
                     {(showAddress || mapsUrl) && <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${theme ? 'opacity-90' : 'text-muted-foreground'}`}>
                         {showAddress && <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true"/><span><span className="sr-only">{t('address')}: </span>{workshop.address}</span></p>}
@@ -162,5 +165,10 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                 </div>
             </div>
         </section>
+
+        {/* Opiniones de compradores verificados sobre el taller (ECOMM-78) */}
+        <div className="mt-16 border-t pt-12">
+            <Suspense fallback={<ReviewSectionSkeleton/>}><ReviewSection kind="WORKSHOP" reviewKey={workshop.slug}/></Suspense>
+        </div>
     </div>;
 }
