@@ -1,0 +1,46 @@
+/**
+ * Tabla de tallas de un taller (ECOMM-73): para cada número, el largo del pie (talón al dedo más largo) que calza
+ * con la horma del taller, en milímetros. Módulo puro: lo usan el servicio (autoridad) y el dashboard (validación previa).
+ */
+export interface WorkshopSize {
+    size: string;
+    lengthMm: number;
+}
+
+export const SIZE_CHART_LIMITS = { maxEntries: 40, minMm: 80, maxMm: 350 } as const;
+/** Números enteros o medios (por ejemplo, 38 o 38.5), entre 10 y 59. */
+export const SIZE_PATTERN = /^[1-5]\d(\.5)?$/;
+
+export function normalizeSize(value: string) {
+    return value.trim().replace(',', '.');
+}
+
+/** Ordena por número y valida la tabla. Devuelve la tabla normalizada o el primer error, en español. */
+export function validateSizeChart(entries: ReadonlyArray<{ size: string; lengthMm: number }>): { value: WorkshopSize[] } | { error: string } {
+    if (entries.length > SIZE_CHART_LIMITS.maxEntries) return { error: `La tabla admite hasta ${SIZE_CHART_LIMITS.maxEntries} números.` };
+    const seen = new Set<string>();
+    const value: WorkshopSize[] = [];
+    for (const entry of entries) {
+        const size = normalizeSize(String(entry.size ?? ''));
+        if (!SIZE_PATTERN.test(size)) return { error: `«${entry.size}» no es un número de calzado válido (por ejemplo, 38 o 38.5).` };
+        if (seen.has(size)) return { error: `El número ${size} está repetido.` };
+        seen.add(size);
+        const mm = Number(entry.lengthMm);
+        if (!Number.isInteger(mm) || mm < SIZE_CHART_LIMITS.minMm || mm > SIZE_CHART_LIMITS.maxMm) {
+            return { error: `El largo del número ${size} debe estar entre ${SIZE_CHART_LIMITS.minMm / 10} y ${SIZE_CHART_LIMITS.maxMm / 10} cm.` };
+        }
+        value.push({ size, lengthMm: mm });
+    }
+    value.sort((a, b) => Number(a.size) - Number(b.size));
+    for (let index = 1; index < value.length; index++) {
+        if (value[index].lengthMm <= value[index - 1].lengthMm) {
+            return { error: `El número ${value[index].size} debe medir más que el ${value[index - 1].size}.` };
+        }
+    }
+    return { value };
+}
+
+/** Número recomendado: el menor cuyo largo alcanza el pie medido. Null si el pie supera la tabla o no hay tabla. */
+export function recommendSizeFromChart(chart: ReadonlyArray<WorkshopSize>, footMm: number): string | null {
+    return [...chart].sort((a, b) => Number(a.size) - Number(b.size)).find(entry => entry.lengthMm >= footMm)?.size ?? null;
+}

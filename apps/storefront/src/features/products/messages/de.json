@@ -61,6 +61,25 @@
     "priceHint": "Der Endpreis hängt von der gewählten Variante ab.",
     "unavailableCombination": "Diese Kombination ist nicht verfügbar. Wähle eine andere Größe oder Farbe.",
     "previousProducts": "Vorherige Produkte",
-    "nextProducts": "Weitere Produkte"
+    "nextProducts": "Weitere Produkte",
+    "sizeGuideReminder": "Miss vor der Wahl deiner Größe deinen Fuß mit „Fuß messen“. Jede Werkstatt nutzt ihren eigenen Leisten: Dieselbe Größe kann je nach Werkstatt unterschiedlich ausfallen.",
+    "measureFoot": "Fuß messen",
+    "sizeChartShow": "Größentabelle von {workshop} ansehen",
+    "sizeChartHide": "Größentabelle ausblenden",
+    "sizeChartTitle": "Größentabelle von {workshop}",
+    "sizeChartMissing": "Diese Werkstatt hat noch keine Größentabelle veröffentlicht: Frag vor dem Kauf nach den Maßen.",
+    "sizeColumn": "Größe",
+    "footLengthColumn": "Fußlänge",
+    "measureDialogTitle": "Miss deinen Fuß",
+    "measureDialogHelp": "Stelle dich auf ein Blatt Papier, markiere Ferse und Spitze der längsten Zehe und miss den Abstand. Miss beide Füße und nimm den größeren Wert.",
+    "footLength": "Deine Fußlänge",
+    "footLengthLabel": "Deine Fußlänge in Millimetern",
+    "recommendedFromChart": "Empfohlene Größe laut Tabelle von {workshop}",
+    "recommendedLength": "Passt für Füße bis {length}.",
+    "noSizeFits": "Keine Größe dieses Produkts reicht für diese Länge. Frag die Werkstatt.",
+    "genericRecommendation": "Ungefähre Größe: EU {size}. Nur ein Richtwert, da diese Werkstatt keine Tabelle veröffentlicht hat.",
+    "measureDisclaimer": "Die Empfehlung ist ein Richtwert und ersetzt keine Anprobe.",
+    "pickSize": "Größe {size} wählen",
+    "sizeLength": "{length} Fuß"
   }
 }

@@ -17,6 +17,15 @@ export const shopApiExtensions = gql`
 
         "WhatsApp de los talleres dueños de hasta 100 productos; omite los que no tienen un número para mostrar."
         productWorkshopContacts(productIds: [ID!]!): [ProductWorkshopContact!]!
+
+        "Tablas de tallas de los talleres dueños de hasta 100 productos; omite los talleres sin tabla."
+        productSizeCharts(productIds: [ID!]!): [ProductSizeChart!]!
+    }
+
+    type ProductSizeChart {
+        productId: ID!
+        workshopName: String!
+        sizes: [WorkshopSize!]!
     }
 
     "WhatsApp del taller dueño de un producto, para pedir información (ECOMM-72)."

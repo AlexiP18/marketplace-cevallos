@@ -4,7 +4,11 @@ import { parse } from "graphql";
 import type { TadaDocumentNode } from "gql.tada";
 import { query } from "@/platform/vendure/api";
 import type { CatalogData, CatalogFilters } from "./model";
-import { getProductWhatsappContacts } from "@/features/seller/workshops/data";
+import {
+  getProductSizeCharts,
+  getProductWhatsappContacts,
+} from "@/features/seller/workshops/data";
+import { lengthForSize } from "@/features/products/size-guide";
 const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
   items{id productId sku name slug image priceWithTax currency stockAvailable channelCode workshop municipalVerified size lengthMm color material sole shelves}
   totalItems workshops{code name} filters{talla color capellada suela horma} elapsedMs}}`) as unknown as TadaDocumentNode<
@@ -39,14 +43,18 @@ export async function loadCatalog(
       ).data.calzarteCatalog,
       demo: false,
     };
-    const whatsapp = await getProductWhatsappContacts(
-      data.items.map((v) => v.productId),
-    );
+    const productIds = data.items.map((v) => v.productId);
+    const [whatsapp, sizeCharts] = await Promise.all([
+      getProductWhatsappContacts(productIds),
+      getProductSizeCharts(productIds),
+    ]);
     return {
       ...data,
       items: data.items.map((v) => ({
         ...v,
         whatsapp: whatsapp[v.productId] ?? null,
+        // Largo del pie según la tabla de tallas del taller (ECOMM-73).
+        lengthMm: lengthForSize(sizeCharts[v.productId], v.size) ?? v.lengthMm,
         image:
           v.image && !/^https?:\/\//.test(v.image)
             ? new URL(

@@ -6,7 +6,8 @@
 }
 [data-superadmin-dashboard] a[href$="/warehouse-users"],
 [data-superadmin-dashboard] a[href$="/my-warehouse"],
-[data-superadmin-dashboard] a[href$="/my-storefront"] {
+[data-superadmin-dashboard] a[href$="/my-storefront"],
+[data-superadmin-dashboard] a[href$="/my-size-chart"] {
     display: none;
 }
 [data-warehouse-dashboard] [data-sidebar="menu-sub-item"]:has(> a[href$="/sellers"]),

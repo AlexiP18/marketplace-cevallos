@@ -78,6 +78,12 @@ export const commonApiExtensions = gql`
         status: SellerProfileStatus!
     }
 
+    "Largo del pie, en mm, que calza un número con la horma del taller (ECOMM-73)."
+    type WorkshopSize {
+        size: String!
+        lengthMm: Int!
+    }
+
     enum WorkshopBackgroundType {
         PRESET
         GRADIENT

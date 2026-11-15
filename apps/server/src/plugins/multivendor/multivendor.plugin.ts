@@ -16,19 +16,23 @@ import { WarehouseUserService } from './services/warehouse-user.service';
 import { WorkshopStorefront } from './entities/workshop-storefront.entity';
 import { WorkshopStorefrontService } from './services/workshop-storefront.service';
 import { AdminWorkshopStorefrontResolver, ShopWorkshopStorefrontResolver } from './api/workshop-storefront.resolver';
+import { WorkshopSizeChart } from './entities/workshop-size-chart.entity';
+import { WorkshopSizeChartService } from './services/workshop-size-chart.service';
+import { AdminWorkshopSizeChartResolver, ShopWorkshopSizeChartResolver } from './api/workshop-size-chart.resolver';
 import { SellerProfileService } from './services/seller-profile.service';
 import { SellerRegistrationService } from './services/seller-registration.service';
 import { MultivendorPluginOptions } from './types';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
-    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser, WorkshopStorefront],
+    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser, WorkshopStorefront, WorkshopSizeChart],
     providers: [
         SellerRegistrationService,
         SellerProfileService,
         AdministratorPersonalProfileService,
         WarehouseUserService,
         WorkshopStorefrontService,
+        WorkshopSizeChartService,
         {
             provide: MULTIVENDOR_PLUGIN_OPTIONS,
             useFactory: () => MultivendorPlugin.options,
@@ -37,11 +41,11 @@ import { MultivendorPluginOptions } from './types';
     exports: [SellerProfileService],
     shopApiExtensions: {
         schema: shopApiExtensions,
-        resolvers: [ShopSellerRegistrationResolver, ShopProductWorkshopResolver, ShopWorkshopStorefrontResolver],
+        resolvers: [ShopSellerRegistrationResolver, ShopProductWorkshopResolver, ShopWorkshopStorefrontResolver, ShopWorkshopSizeChartResolver],
     },
     adminApiExtensions: {
         schema: adminApiExtensions,
-        resolvers: [AdminSellerProfileResolver, SellerAdministratorPhotoResolver, WarehouseUserResolver, ScopedChannelSellerResolver, AdminWorkshopStorefrontResolver],
+        resolvers: [AdminSellerProfileResolver, SellerAdministratorPhotoResolver, WarehouseUserResolver, ScopedChannelSellerResolver, AdminWorkshopStorefrontResolver, AdminWorkshopSizeChartResolver],
     },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',

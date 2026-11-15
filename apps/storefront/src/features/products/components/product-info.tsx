@@ -16,7 +16,9 @@ import {addToCart} from '@/features/products/add-to-cart';
 import {useLoginRequired} from '@/features/authentication/login-required';
 import {toast} from 'sonner';
 import {Price} from '@/features/pricing/price';
-import {useTranslations} from 'next-intl';
+import {useLocale, useTranslations} from 'next-intl';
+import {SizeGuidePanel} from '@/features/products/size-guide-panel';
+import {formatCm, isSizeOptionGroup, lengthForSize, normalizeSize, type ProductSizeChart} from '@/features/products/size-guide';
 
 interface ProductInfoProps {
     product: {
@@ -55,10 +57,13 @@ interface ProductInfoProps {
     };
     searchParams: { [key: string]: string | string[] | undefined };
     currencyCode: string;
+    /** Tabla de tallas del taller (ECOMM-73); null si no la publicó. */
+    sizeChart?: ProductSizeChart | null;
 }
 
-export function ProductInfo({product, searchParams, currencyCode}: ProductInfoProps) {
+export function ProductInfo({product, searchParams, currencyCode, sizeChart = null}: ProductInfoProps) {
     const t = useTranslations('Product');
+    const locale = useLocale();
     const pathname = usePathname();
     const router = useRouter();
     const currentSearchParams = useSearchParams();
@@ -180,6 +185,14 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                     {product.optionGroups.map((group) => (
                         <fieldset key={group.id} className="space-y-3">
                             <legend className="text-base font-semibold">{group.name}</legend>
+                            {/* Al elegir el número se recuerda medir el pie: cada taller usa su propia horma (ECOMM-73). */}
+                            {isSizeOptionGroup(group.code) && <SizeGuidePanel
+                                chart={sizeChart}
+                                availableSizes={group.options.map(option => normalizeSize(option.name))}
+                                onPick={size => {
+                                    const option = group.options.find(item => normalizeSize(item.name) === size);
+                                    if (option) handleOptionChange(group.id, option.id);
+                                }}/>}
                             <RadioGroup
                                 value={selectedOptions[group.id] || ''}
                                 onValueChange={(value) => handleOptionChange(group.id, value)}
@@ -196,7 +209,13 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                                                 htmlFor={option.id}
                                                 className="flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-4 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
                                             >
-                                                {option.name}
+                                                {(() => {
+                                                    const length = isSizeOptionGroup(group.code) ? lengthForSize(sizeChart, option.name) : null;
+                                                    return length ? <span className="flex flex-col items-center leading-tight">
+                                                        <span>{option.name}</span>
+                                                        <span className="text-[11px] font-normal text-muted-foreground">{t('sizeLength', {length: formatCm(length, locale)})}</span>
+                                                    </span> : option.name;
+                                                })()}
                                             </Label>
                                         </div>
                                     ))}

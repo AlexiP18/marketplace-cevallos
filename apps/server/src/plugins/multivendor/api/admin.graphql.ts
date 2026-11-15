@@ -133,6 +133,21 @@ export const adminApiExtensions = gql`
 
         "Personalización de la página en la tienda del almacén del canal activo."
         currentWorkshopStorefront: CurrentWorkshopStorefront!
+
+        "Tabla de tallas del almacén del canal activo."
+        currentWorkshopSizeChart: CurrentWorkshopSizeChart!
+    }
+
+    type CurrentWorkshopSizeChart {
+        sizes: [WorkshopSize!]!
+        "Números de talla de los productos del almacén."
+        productSizes: [String!]!
+        configured: Boolean!
+    }
+
+    input WorkshopSizeInput {
+        size: String!
+        lengthMm: Int!
     }
 
     type WorkshopBackgroundPreset {
@@ -192,6 +207,8 @@ export const adminApiExtensions = gql`
         setChannelCombinedShippingPreference(enabled: Boolean!): Boolean!
         "Guarda la personalización de la página en la tienda del almacén del canal activo."
         updateCurrentWorkshopStorefront(input: UpdateWorkshopStorefrontInput!): CurrentWorkshopStorefront!
+        "Sustituye la tabla de tallas del almacén del canal activo."
+        updateCurrentWorkshopSizeChart(sizes: [WorkshopSizeInput!]!): CurrentWorkshopSizeChart!
         updateMyAdministratorPersonalData(input: UpdateMyPersonalDataInput!): AdministratorPersonalData!
         saveWarehouseUser(input: SaveWarehouseUserInput!): WarehouseUser!
         removeWarehouseUser(id: ID!): Boolean!

@@ -1,5 +1,6 @@
 "use client";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatCm } from "@/features/products/size-guide";
 import { useState } from "react";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ export function ProductCard({
   demo: boolean;
 }) {
   const t = useTranslations("Catalog");
+  const locale = useLocale();
   const [selected, setSelected] = useState(
     variants.find((v) => (v.stockAvailable || 0) > 0)?.id || variants[0].id,
   );
@@ -136,7 +138,9 @@ export function ProductCard({
             <dt className="text-muted-foreground">{t("sizeLength")}</dt>
             <dd className="mt-1 font-mono">
               EU {variant.size || "—"} ·{" "}
-              {variant.lengthMm ? `${variant.lengthMm} mm` : t("noMm")}
+              {variant.lengthMm
+                ? `${formatCm(variant.lengthMm, locale)} (${variant.lengthMm} mm)`
+                : t("noMm")}
             </dd>
           </div>
           <div>
@@ -185,6 +189,10 @@ export function ProductCard({
               <legend className="mb-2 text-xs font-medium">
                 {t("chooseSize")}
               </legend>
+              {/* Cada taller usa su propia horma: se recuerda medir el pie (ECOMM-73). */}
+              <p className="mb-2 text-xs text-muted-foreground">
+                {t("measureReminder")}
+              </p>
               <div className="grid grid-cols-4 gap-2">
                 {variants.map((v) => (
                   <button
@@ -235,6 +243,9 @@ export function ProductCard({
             </button>
             {expanded && (
               <section className="space-y-3 border p-3">
+                <p className="text-xs text-muted-foreground">
+                  {t("measureReminder")}
+                </p>
                 <div className="flex gap-2">
                   {[6, 12].map((n) => (
                     <button
@@ -255,6 +266,7 @@ export function ProductCard({
                           size: v.size || "—",
                           count: v.stockAvailable ?? "—",
                         })}
+                        {v.lengthMm ? ` · ${formatCm(v.lengthMm, locale)}` : ""}
                       </p>
                       <div className="flex items-center border">
                         <button

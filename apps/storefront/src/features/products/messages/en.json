@@ -61,6 +61,25 @@
     "priceHint": "The final price depends on your chosen variant.",
     "unavailableCombination": "This combination is unavailable. Try another size or color.",
     "previousProducts": "Previous products",
-    "nextProducts": "More products"
+    "nextProducts": "More products",
+    "sizeGuideReminder": "Before choosing your size, measure your foot with “Measure my foot”. Each workshop uses its own last, so the same size can measure differently between workshops.",
+    "measureFoot": "Measure my foot",
+    "sizeChartShow": "See {workshop}'s size chart",
+    "sizeChartHide": "Hide size chart",
+    "sizeChartTitle": "{workshop}'s size chart",
+    "sizeChartMissing": "This workshop has not published its size chart yet: ask for the measurements before buying.",
+    "sizeColumn": "Size",
+    "footLengthColumn": "Foot length",
+    "measureDialogTitle": "Measure your foot",
+    "measureDialogHelp": "Standing on a sheet of paper, mark your heel and the tip of your longest toe and measure the distance. Measure both feet and use the larger one.",
+    "footLength": "Your foot length",
+    "footLengthLabel": "Your foot length in millimetres",
+    "recommendedFromChart": "Recommended size according to {workshop}'s chart",
+    "recommendedLength": "Fits a foot up to {length}.",
+    "noSizeFits": "No size of this product reaches that length. Ask the workshop.",
+    "genericRecommendation": "Approximate size: EU {size}. It is only a guide, because this workshop has not published its chart.",
+    "measureDisclaimer": "The recommendation is a guide and does not replace trying the shoes on.",
+    "pickSize": "Choose size {size}",
+    "sizeLength": "{length} foot"
   }
 }

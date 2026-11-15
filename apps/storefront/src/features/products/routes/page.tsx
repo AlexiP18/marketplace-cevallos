@@ -6,6 +6,7 @@ import {GetProductDetailQuery} from '@/features/products/graphql';
 import { ProductImageCarousel } from '@/features/products/components/product-image-carousel';
 import { ProductInfo } from '@/features/products/components/product-info';
 import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
+import {getProductSizeCharts} from '@/features/seller/workshops/data';
 import {getDisplayOptionGroups} from '@/features/products/product-options';
 import { RelatedProducts } from '@/features/products/components/related-products';
 import {
@@ -121,6 +122,7 @@ export default async function ProductDetailPage({
     // Hide options that belong to a shared option group but have no variant on
     // this product (Vendure 3.6 shared/global option groups).
     const productForDisplay = {...product, optionGroups: getDisplayOptionGroups(product)};
+    const sizeChart = (await getProductSizeCharts([String(product.id)]))[String(product.id)] ?? null;
 
     return (
         <>
@@ -157,7 +159,7 @@ export default async function ProductDetailPage({
                     {/* Right Column: Product Info */}
                     <div>
                         <Suspense fallback={null}><ProductWorkshop productSlug={product.slug} /></Suspense>
-                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} />
+                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} />
                     </div>
                 </div>
             </div>
