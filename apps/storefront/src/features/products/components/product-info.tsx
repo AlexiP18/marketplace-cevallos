@@ -11,7 +11,8 @@ import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {Separator} from '@/components/ui/separator';
-import {ShoppingCart, CheckCircle2} from 'lucide-react';
+import {ShoppingCart, CheckCircle2, Ruler, Palette, Layers, Footprints, Tag, type LucideIcon} from 'lucide-react';
+import {optionGroupKind, swatchBackground, swatchColors, type OptionColor, type OptionGroupKind} from '@/features/products/option-visuals';
 import {addToCart} from '@/features/products/add-to-cart';
 import {useLoginRequired} from '@/features/authentication/login-required';
 import {toast} from 'sonner';
@@ -59,9 +60,14 @@ interface ProductInfoProps {
     currencyCode: string;
     /** Tabla de tallas del taller (ECOMM-73); null si no la publicó. */
     sizeChart?: ProductSizeChart | null;
+    /** Colores registrados de las opciones de color, por id de opción (ECOMM-74). */
+    optionColors?: Record<string, OptionColor[]>;
 }
 
-export function ProductInfo({product, searchParams, currencyCode, sizeChart = null}: ProductInfoProps) {
+/** Ícono de cada característica en la ficha (ECOMM-74). */
+const GROUP_ICONS: Record<OptionGroupKind, LucideIcon> = {size: Ruler, color: Palette, upper: Layers, sole: Footprints, other: Tag};
+
+export function ProductInfo({product, searchParams, currencyCode, sizeChart = null, optionColors = {}}: ProductInfoProps) {
     const t = useTranslations('Product');
     const locale = useLocale();
     const pathname = usePathname();
@@ -184,7 +190,10 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                 <div className="space-y-5">
                     {product.optionGroups.map((group) => (
                         <fieldset key={group.id} className="space-y-3">
-                            <legend className="text-base font-semibold">{group.name}</legend>
+                            <legend className="flex items-center gap-2 text-base font-semibold">
+                                {(() => { const Icon = GROUP_ICONS[optionGroupKind(group.code)]; return <Icon className="size-5 text-primary" aria-hidden="true"/>; })()}
+                                {group.name}
+                            </legend>
                             {/* Al elegir el número se recuerda medir el pie: cada taller usa su propia horma (ECOMM-73). */}
                             {isSizeOptionGroup(group.code) && <SizeGuidePanel
                                 chart={sizeChart}
@@ -210,6 +219,14 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                                 className="flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-4 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
                                             >
                                                 {(() => {
+                                                    if (optionGroupKind(group.code) === 'color') {
+                                                        // Círculo con el color de la opción; si no se reconoce, solo el nombre.
+                                                        const background = swatchBackground(swatchColors(option.name, optionColors[option.id]));
+                                                        return <span className="flex items-center gap-2">
+                                                            {background && <span className="size-5 shrink-0 rounded-full border border-foreground/25 shadow-inner" style={{background}} aria-hidden="true"/>}
+                                                            <span>{option.name}</span>
+                                                        </span>;
+                                                    }
                                                     const length = isSizeOptionGroup(group.code) ? lengthForSize(sizeChart, option.name) : null;
                                                     return length ? <span className="flex flex-col items-center leading-tight">
                                                         <span>{option.name}</span>
