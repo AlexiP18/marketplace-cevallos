@@ -72,8 +72,6 @@ export function SellerRegistrationForm() {
             confirmPassword: '',
             adminContactPhone: '',
 
-            payphone: true,
-            deuna: true,
             paypal: false,
             transferenciaBancaria: true,
             pagoEnLocal: true,
@@ -163,8 +161,6 @@ export function SellerRegistrationForm() {
                     contactPhone: data.adminContactPhone.trim(),
                 },
                 paymentModalities: {
-                    payphone: data.payphone,
-                    deuna: data.deuna,
                     paypal: data.paypal,
                     transferenciaBancaria: data.transferenciaBancaria,
                     pagoEnLocal: data.pagoEnLocal,

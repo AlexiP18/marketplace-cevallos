@@ -1,5 +1,6 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
+import { CodeScanner } from '../../shared/dashboard/code-scanner';
 
 type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number };
 type Stock = { variantId: string; sku: string; variantName: string; shelfId: string; shelfCode: string; onHand: number; allocated: number; available: number };
@@ -20,7 +21,14 @@ const moveMutation = `mutation MoveWarehouseStock($input: WarehouseMoveInput!) {
 const adjustMutation = `mutation AdjustWarehouseStock($input: WarehouseStockInput!) { adjustWarehouseStock(input: $input) { variantId onHand } }`;
 const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode } }`;
 const variantsQuery = `query WarehouseVariantSearch($search: String!) { productVariants(options: { take: 30, filter: { sku: { contains: $search } } }) { items { id sku name } } }`;
+const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source } }`;
 const fieldClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
+
+type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE' };
+/** Variante del almacén para un QR individual o un código de barras leído con la cámara o un lector. */
+async function lookupScan(code: string) {
+    return (await api.query(scanLookupQuery, { code }) as { warehouseScanLookup: ScanLookup }).warehouseScanLookup;
+}
 
 function messageOf(error: unknown) {
     return error instanceof Error ? error.message.replace(/^GraphQL Request Error:\s*/i, '') : 'No se pudo completar la operación.';
@@ -43,6 +51,39 @@ function Receipts() {
     const [message, setMessage] = useState('');
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState<'receive' | 'adjust'>('receive');
+    const [placeSource, setPlaceSource] = useState('');
+    const [moveSource, setMoveSource] = useState('');
+    const [stockFilter, setStockFilter] = useState('');
+    const filteredStock = (stockData?.warehouseInventory ?? []).filter(row => !stockFilter || `${row.sku} ${row.variantName}`.toLowerCase().includes(stockFilter.toLowerCase()));
+
+    /** Lee un código y aplica la variante encontrada al formulario indicado. */
+    async function scanInto(code: string, apply: (found: ScanLookup) => string) {
+        try { setMessage(apply(await lookupScan(code))); } catch (error) { setMessage(messageOf(error)); }
+    }
+    const scanForMovement = (code: string) => void scanInto(code, found => {
+        setVariantSearch(found.sku); setSelectedVariant(found.variantId);
+        return `Variante seleccionada: ${found.sku} · ${found.variantName}.`;
+    });
+    const scanForPlacement = (code: string) => void scanInto(code, found => {
+        const row = unlocatedRows.find(item => item.variantId === found.variantId && item.onHand > item.allocated);
+        if (!row) return `${found.sku} no tiene pares libres sin percha.`;
+        setPlaceSource(`${row.variantId}:${row.sourceLocationId}`);
+        return `Origen seleccionado: ${row.sku} · ${row.sourceName}.`;
+    });
+    const scanForMove = (code: string) => void scanInto(code, found => {
+        const rows = (stockData?.warehouseInventory ?? []).filter(item => item.variantId === found.variantId && item.available > 0);
+        if (!rows.length) return `${found.sku} no tiene pares libres en perchas.`;
+        setMoveSource(`${rows[0].variantId}:${rows[0].shelfId}`);
+        return rows.length > 1 ? `${found.sku} está en ${rows.map(row => row.shelfCode).join(', ')}; se eligió ${rows[0].shelfCode}, cámbialo si hace falta.` : `Origen seleccionado: ${found.sku} en ${rows[0].shelfCode}.`;
+    });
+    const scanForStock = (code: string) => void scanInto(code, found => {
+        setStockFilter(found.sku);
+        const shelves = (stockData?.warehouseInventory ?? []).filter(item => item.variantId === found.variantId).map(item => `${item.shelfCode} (${item.available} libres)`);
+        return shelves.length ? `${found.sku} · ${found.variantName}: ${shelves.join(', ')}.` : `${found.sku} no tiene existencias en perchas.`;
+    });
+    const unlocatedRows = unlocatedData?.warehouseUnlocatedStock ?? [];
+    const unlocatedPairs = unlocatedRows.reduce((sum, row) => sum + Math.max(0, row.onHand - row.allocated), 0);
+    const unlocatedVariants = new Set(unlocatedRows.map(row => row.variantId)).size;
 
     async function createShelf(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -81,7 +122,7 @@ function Receipts() {
         setBusy(true); setMessage('');
         try {
             await api.mutate(placeMutation, { input: { variantId: source.variantId, sourceLocationId: source.sourceLocationId, shelfId: String(data.get('shelfId')), quantity: Number(data.get('quantity')) } });
-            form.reset();
+            form.reset(); setPlaceSource('');
             await Promise.all(['warehouse-inventory', 'warehouse-unlocated', 'warehouse-shelves', 'warehouse-kardex'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
             setMessage('Pares trasladados a la percha sin cambiar el total del inventario.');
         } catch (error) { setMessage(messageOf(error)); } finally { setBusy(false); }
@@ -96,7 +137,7 @@ function Receipts() {
         setBusy(true); setMessage('');
         try {
             await api.mutate(moveMutation, { input: { variantId: source.variantId, fromShelfId: source.shelfId, toShelfId: String(data.get('toShelfId')), quantity: Number(data.get('quantity')), reason: String(data.get('reason') || '') } });
-            form.reset();
+            form.reset(); setMoveSource('');
             await Promise.all(['warehouse-inventory', 'warehouse-shelves', 'warehouse-kardex'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
             setMessage('Pares trasladados entre perchas sin cambiar el total.');
         } catch (error) { setMessage(messageOf(error)); } finally { setBusy(false); }
@@ -106,6 +147,12 @@ function Receipts() {
         <div><h1 className="text-2xl font-semibold">Recepción física y perchas</h1><p className="text-sm text-muted-foreground">Canal: {activeChannel?.code || 'Selecciona tu almacén'}. El ingreso se suma al stock físico de la percha elegida.</p></div>
         {message && <p role="status" className="rounded-md border p-3 text-sm">{message}</p>}
         {shelvesError && <p role="alert" className="text-destructive">No se pudieron cargar las perchas. Selecciona el canal de tu almacén.</p>}
+        {shelvesData && !shelvesData.warehouseShelves.length && <p role="alert" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
+            <strong>Este almacén aún no tiene perchas.</strong> La tienda solo vende los pares ubicados en una percha activa: crea la primera en «Perchas y ubicaciones» y después registra o ubica tu stock en ella.
+        </p>}
+        {unlocatedPairs > 0 && <p role="alert" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
+            <strong>{unlocatedPairs} pares sin ubicar no se venden.</strong> Están fuera de percha ({unlocatedVariants} variantes). Ubícalos en «Stock anterior sin percha» para que aparezcan en la tienda; el traslado queda en el kardex.
+        </p>}
         <div className="grid gap-5 lg:grid-cols-2">
             <Card><CardHeader><CardTitle>Perchas y ubicaciones</CardTitle></CardHeader><CardContent className="space-y-4">
                 <PermissionGuard requires="UpdateSeller"><form onSubmit={event => void createShelf(event)} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
@@ -118,6 +165,7 @@ function Receipts() {
             <Card><CardHeader><CardTitle>Registrar movimiento físico</CardTitle></CardHeader><CardContent>
                 <form onSubmit={event => void postStock(event)} className="space-y-3">
                     <div className="flex gap-2"><Button type="button" variant={mode === 'receive' ? 'default' : 'outline'} onClick={() => setMode('receive')}>Ingreso del taller</Button><PermissionGuard requires="UpdateSeller"><Button type="button" variant={mode === 'adjust' ? 'default' : 'outline'} onClick={() => setMode('adjust')}>Ajuste justificado</Button></PermissionGuard></div>
+                    <CodeScanner onCode={scanForMovement} label="Escanear etiqueta (QR o código de barras)" />
                     <label className="block text-sm">Buscar variante por SKU<input className={fieldClass} value={variantSearch} onChange={event => { setVariantSearch(event.target.value); setSelectedVariant(''); }} placeholder="Código SKU" /></label>
                     <label className="block text-sm">Variante<select className={fieldClass} value={selectedVariant} onChange={event => setSelectedVariant(event.target.value)} required><option value="">Selecciona una variante</option>{variantsData?.productVariants.items.map(variant => <option key={variant.id} value={variant.id}>{variant.sku} · {variant.name}</option>)}</select></label>
                     <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Percha<select name="shelfId" className={fieldClass} required><option value="">Selecciona una percha</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">{mode === 'receive' ? 'Pares recibidos' : 'Diferencia de pares (+ / -)'}<input name="quantity" type="number" step="1" min={mode === 'receive' ? 1 : undefined} className={fieldClass} required /></label></div>
@@ -126,65 +174,10 @@ function Receipts() {
                 </form>
             </CardContent></Card>
         </div>
-        <PermissionGuard requires="UpdateSeller">{!!unlocatedData?.warehouseUnlocatedStock.length && <Card><CardHeader><CardTitle>Stock anterior sin percha</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">Ubica pares ya registrados. Este traslado conserva el total de existencias y excluye pares reservados.</p><form onSubmit={event => void placeStock(event)} className="grid gap-3 sm:grid-cols-4"><label className="text-sm">Origen<select name="source" className={fieldClass} required><option value="">Selecciona variante</option>{unlocatedData.warehouseUnlocatedStock.map(row => <option key={`${row.variantId}:${row.sourceLocationId}`} value={`${row.variantId}:${row.sourceLocationId}`}>{row.sku} · {row.sourceName} · {row.onHand - row.allocated} libres</option>)}</select></label><label className="text-sm">Percha de destino<select name="shelfId" className={fieldClass} required><option value="">Selecciona percha</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">Pares<input name="quantity" type="number" min="1" step="1" className={fieldClass} required /></label><Button type="submit" className="self-end" disabled={busy}>Ubicar pares</Button></form></CardContent></Card>}</PermissionGuard>
-        {!!stockData?.warehouseInventory.length && <Card><CardHeader><CardTitle>Trasladar entre perchas</CardTitle></CardHeader><CardContent><form onSubmit={event => void moveStock(event)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><label className="text-sm">Variante y origen<select name="source" className={fieldClass} required><option value="">Selecciona stock libre</option>{stockData.warehouseInventory.filter(row => row.available > 0).map(row => <option key={`${row.variantId}:${row.shelfId}`} value={`${row.variantId}:${row.shelfId}`}>{row.sku} · {row.shelfCode} · {row.available} libres</option>)}</select></label><label className="text-sm">Destino<select name="toShelfId" className={fieldClass} required><option value="">Selecciona percha</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">Pares<input name="quantity" type="number" min="1" step="1" className={fieldClass} required /></label><label className="text-sm">Motivo<input name="reason" className={fieldClass} required minLength={4} maxLength={400} placeholder="Reorganización de bodega" /></label><Button type="submit" className="self-end" disabled={busy}>Trasladar</Button></form></CardContent></Card>}
-        <Card><CardHeader><CardTitle>Existencias ubicadas</CardTitle></CardHeader><CardContent><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Variante</th><th className="p-2">Percha</th><th className="p-2 text-right">Físico</th><th className="p-2 text-right">Reservado</th><th className="p-2 text-right">Libre</th></tr></thead><tbody>{stockData?.warehouseInventory.map(row => <tr key={`${row.variantId}-${row.shelfId}`} className="border-t"><td className="p-2"><span className="font-medium">{row.sku}</span><br />{row.variantName}</td><td className="p-2">{row.shelfCode}</td><td className="p-2 text-right">{row.onHand}</td><td className="p-2 text-right">{row.allocated}</td><td className="p-2 text-right">{row.available}</td></tr>)}</tbody></table></div>{!stockData?.warehouseInventory.length && <p className="pt-3 text-sm text-muted-foreground">Todavía no hay existencias ubicadas en perchas.</p>}</CardContent></Card>
+        <PermissionGuard requires="UpdateSeller">{!!unlocatedData?.warehouseUnlocatedStock.length && <Card><CardHeader><CardTitle>Stock anterior sin percha</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">Ubica pares ya registrados. Este traslado conserva el total de existencias y excluye pares reservados.</p><form onSubmit={event => void placeStock(event)} className="grid gap-3 sm:grid-cols-4"><div className="sm:col-span-4"><CodeScanner onCode={scanForPlacement} label="Escanear etiqueta para ubicar" /></div><label className="text-sm">Origen<select name="source" className={fieldClass} required value={placeSource} onChange={event => setPlaceSource(event.target.value)}><option value="">Selecciona variante</option>{unlocatedData.warehouseUnlocatedStock.map(row => <option key={`${row.variantId}:${row.sourceLocationId}`} value={`${row.variantId}:${row.sourceLocationId}`}>{row.sku} · {row.sourceName} · {row.onHand - row.allocated} libres</option>)}</select></label><label className="text-sm">Percha de destino<select name="shelfId" className={fieldClass} required><option value="">Selecciona percha</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">Pares<input name="quantity" type="number" min="1" step="1" className={fieldClass} required /></label><Button type="submit" className="self-end" disabled={busy}>Ubicar pares</Button></form></CardContent></Card>}</PermissionGuard>
+        {!!stockData?.warehouseInventory.length && <Card><CardHeader><CardTitle>Trasladar entre perchas</CardTitle></CardHeader><CardContent><form onSubmit={event => void moveStock(event)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><div className="sm:col-span-2 lg:col-span-5"><CodeScanner onCode={scanForMove} label="Escanear etiqueta para trasladar" /></div><label className="text-sm">Variante y origen<select name="source" className={fieldClass} required value={moveSource} onChange={event => setMoveSource(event.target.value)}><option value="">Selecciona stock libre</option>{stockData.warehouseInventory.filter(row => row.available > 0).map(row => <option key={`${row.variantId}:${row.shelfId}`} value={`${row.variantId}:${row.shelfId}`}>{row.sku} · {row.shelfCode} · {row.available} libres</option>)}</select></label><label className="text-sm">Destino<select name="toShelfId" className={fieldClass} required><option value="">Selecciona percha</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">Pares<input name="quantity" type="number" min="1" step="1" className={fieldClass} required /></label><label className="text-sm">Motivo<input name="reason" className={fieldClass} required minLength={4} maxLength={400} placeholder="Reorganización de bodega" /></label><Button type="submit" className="self-end" disabled={busy}>Trasladar</Button></form></CardContent></Card>}
+        <Card><CardHeader><CardTitle>Existencias ubicadas</CardTitle></CardHeader><CardContent><div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-start"><input className={fieldClass} value={stockFilter} onChange={event => setStockFilter(event.target.value)} placeholder="Filtrar por SKU o nombre" aria-label="Filtrar existencias" /><CodeScanner onCode={scanForStock} label="¿Dónde está este par?" /></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Variante</th><th className="p-2">Percha</th><th className="p-2 text-right">Físico</th><th className="p-2 text-right">Reservado</th><th className="p-2 text-right">Libre</th></tr></thead><tbody>{filteredStock.map(row => <tr key={`${row.variantId}-${row.shelfId}`} className="border-t"><td className="p-2"><span className="font-medium">{row.sku}</span><br />{row.variantName}</td><td className="p-2">{row.shelfCode}</td><td className="p-2 text-right">{row.onHand}</td><td className="p-2 text-right">{row.allocated}</td><td className="p-2 text-right">{row.available}</td></tr>)}</tbody></table></div>{!stockData?.warehouseInventory.length && <p className="pt-3 text-sm text-muted-foreground">Todavía no hay existencias ubicadas en perchas.</p>}</CardContent></Card>
     </div>;
-}
-
-function Scanner({ onCode }: { onCode: (code: string) => void }) {
-    const video = useRef<HTMLVideoElement>(null);
-    const callback = useRef(onCode);
-    useEffect(() => { callback.current = onCode; }, [onCode]);
-    const [enabled, setEnabled] = useState(false);
-    const [error, setError] = useState('');
-    useEffect(() => {
-        if (!enabled) return;
-        let active = true;
-        let stream: MediaStream | undefined;
-        let frame = 0;
-        const Detector = (window as unknown as { BarcodeDetector?: { new (options: { formats: string[] }): { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> }; getSupportedFormats?: () => Promise<string[]> } }).BarcodeDetector;
-        const start = async () => {
-            try {
-                let detector: InstanceType<NonNullable<typeof Detector>> | undefined;
-                try { if (Detector && (!Detector.getSupportedFormats || (await Detector.getSupportedFormats()).includes('qr_code'))) detector = new Detector({ formats: ['qr_code'] }); } catch { /* Use the free software decoder below. */ }
-                let decoder = detector ? undefined : (await import('jsqr')).default;
-                const canvas = document.createElement('canvas');
-                const context = canvas.getContext('2d', { willReadFrequently: true });
-                if (!active) return;
-                if (!navigator.mediaDevices?.getUserMedia) throw new Error('La cámara requiere HTTPS o localhost.');
-                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-                if (!active || !video.current) { stream.getTracks().forEach(track => track.stop()); return; }
-                video.current.srcObject = stream;
-                await video.current.play();
-                let previous = 0;
-                const detect = async () => {
-                    if (!active || !video.current) return;
-                    if (video.current.readyState >= 2 && performance.now() - previous >= 100) {
-                        previous = performance.now();
-                        let value: string | undefined;
-                        if (detector) {
-                            try { value = (await detector.detect(video.current))[0]?.rawValue; }
-                            catch { detector = undefined; decoder = (await import('jsqr')).default; }
-                        }
-                        if (decoder && context) {
-                            canvas.width = Math.min(640, video.current.videoWidth);
-                            canvas.height = Math.round(canvas.width * video.current.videoHeight / video.current.videoWidth);
-                            context.drawImage(video.current, 0, 0, canvas.width, canvas.height);
-                            const image = context.getImageData(0, 0, canvas.width, canvas.height);
-                            value = decoder(image.data, image.width, image.height)?.data;
-                        }
-                        if (active && value) { callback.current(value); setEnabled(false); return; }
-                    }
-                    frame = window.requestAnimationFrame(() => { void detect(); });
-                };
-                void detect();
-            } catch { if (active) { setError('No se pudo abrir la cámara. Usa HTTPS y revisa los permisos, o conecta un lector QR.'); setEnabled(false); } }
-        };
-        void start();
-        return () => { active = false; window.cancelAnimationFrame(frame); stream?.getTracks().forEach(track => track.stop()); };
-    }, [enabled]);
-    return <div className="space-y-2"><Button type="button" variant="outline" onClick={() => { setError(''); setEnabled(!enabled); }}>{enabled ? 'Cerrar cámara' : 'Escanear con cámara'}</Button>{enabled && <video ref={video} muted playsInline className="max-h-52 w-full rounded-md bg-black object-contain" />}{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</div>;
 }
 
 function Picking() {
@@ -199,22 +192,34 @@ function Picking() {
     const [busy, setBusy] = useState(false);
     const selectedLine = data?.warehousePickOrders.flatMap(order => order.lines).find(line => line.id === lineId);
 
+    /** Sin línea elegida, el QR selecciona la primera línea y percha pendientes de su variante. */
+    async function target(value: string) {
+        if (lineId && shelfId) return { line: lineId, shelf: shelfId };
+        const found = await lookupScan(value);
+        for (const order of data?.warehousePickOrders ?? []) for (const line of order.lines) {
+            const shelf = line.variantId === found.variantId ? line.shelves.find(item => item.scanned < item.quantity) : undefined;
+            if (shelf) { setLineId(line.id); setShelfId(shelf.shelfId); return { line: line.id, shelf: shelf.shelfId }; }
+        }
+        throw new Error(`${found.sku} no está pendiente en ningún pedido por alistar.`);
+    }
+
     async function scan(value: string) {
-        if (!lineId || !shelfId) { setSuccess(false); setMessage('Selecciona la línea y la percha antes de escanear.'); return; }
         setBusy(true); setMessage('');
         try {
-            const response = await api.mutate(scanMutation, { input: { orderLineId: lineId, shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
+            const { line, shelf } = await target(value);
+            const response = await api.mutate(scanMutation, { input: { orderLineId: line, shelfId: shelf, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
             setSuccess(true); setMessage(`✓ Coincide. ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected} pares validados en ${response.scanWarehousePair.shelfCode}.`);
-            setCode(''); await client.invalidateQueries({ queryKey: ['warehouse-picking', activeChannel?.id] });
+            setCode(''); if (response.scanWarehousePair.scanned >= response.scanWarehousePair.expected) { setLineId(''); setShelfId(''); }
+            await client.invalidateQueries({ queryKey: ['warehouse-picking', activeChannel?.id] });
         } catch (error) { setSuccess(false); setMessage(`✗ ${messageOf(error)}`); } finally { setBusy(false); }
     }
 
     return <div className="mx-auto max-w-7xl space-y-5 p-6">
-        <div><h1 className="text-2xl font-semibold">Alistamiento con QR</h1><p className="text-sm text-muted-foreground">El pedido indica las perchas asignadas. Escanea cada caja antes del despacho. Usa etiquetas nuevas con QR individual.</p></div>
+        <div><h1 className="text-2xl font-semibold">Alistamiento con QR</h1><p className="text-sm text-muted-foreground">El pedido indica las perchas asignadas. Escanea cada caja antes del despacho, con un lector o con la cámara del celular. Usa etiquetas nuevas con QR individual.</p></div>
         {error && <p role="alert" className="text-destructive">No se pudieron cargar los pedidos del almacén.</p>}
         <PermissionGuard requires="ReadProduct"><Card><CardHeader><CardTitle>Validar par físico</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
             <div className="space-y-3"><label className="block text-sm">Línea de pedido<select className={fieldClass} value={lineId} onChange={event => { setLineId(event.target.value); setShelfId(''); }}><option value="">Selecciona pedido y variante</option>{data?.warehousePickOrders.flatMap(order => order.lines.map(line => <option key={line.id} value={line.id}>{order.code} · {line.sku} · {line.scanned}/{line.quantity}</option>))}</select></label><label className="block text-sm">Percha<select className={fieldClass} value={shelfId} onChange={event => setShelfId(event.target.value)}><option value="">Selecciona la ubicación</option>{selectedLine?.shelves.map(shelf => <option key={shelf.shelfId} value={shelf.shelfId}>{shelf.code} · {shelf.scanned}/{shelf.quantity}</option>)}</select></label></div>
-            <div className="space-y-3"><Scanner onCode={value => void scan(value)} /><form onSubmit={event => { event.preventDefault(); void scan(code); }} className="flex gap-2"><input className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="QR individual de la caja" aria-label="Código QR leído" /><Button type="submit" disabled={busy || !code.trim()}>Validar</Button></form>{message && <p role="status" className={`rounded-md p-2 text-sm ${success ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'}`}>{message}</p>}</div>
+            <div className="space-y-3"><CodeScanner kinds={['qr']} continuous onCode={value => void scan(value)} label="Escanear cajas con la cámara" /><p className="text-xs text-muted-foreground">Sin elegir línea, cada QR se asigna solo a la línea y percha pendientes de su variante.</p><form onSubmit={event => { event.preventDefault(); void scan(code); }} className="flex gap-2"><input className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="QR individual de la caja" aria-label="Código QR leído" /><Button type="submit" disabled={busy || !code.trim()}>Validar</Button></form>{message && <p role="status" className={`rounded-md p-2 text-sm ${success ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'}`}>{message}</p>}</div>
         </CardContent></Card></PermissionGuard>
         <div className="space-y-4">{data?.warehousePickOrders.map(order => <Card key={order.id}><CardHeader><CardTitle>Pedido {order.code}</CardTitle></CardHeader><CardContent>{order.lines.filter(line => line.unlocated > 0).map(line => <p key={line.id} role="alert" className="mb-3 rounded-md bg-amber-100 p-3 text-sm text-amber-950">{line.sku}: {line.unlocated} pares reservados sin percha activa. El administrador debe regularizar esta reserva antes del alistamiento y despacho.</p>)}<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Variante</th><th className="p-2">Percha</th><th className="p-2 text-right">Requeridos</th><th className="p-2 text-right">Validados</th><th className="p-2">Estado</th></tr></thead><tbody>{order.lines.flatMap(line => line.shelves.map(shelf => <tr key={`${line.id}-${shelf.shelfId}`} className="border-t"><td className="p-2">{line.sku}</td><td className="p-2 font-medium">{shelf.code}</td><td className="p-2 text-right">{shelf.quantity}</td><td className="p-2 text-right">{shelf.scanned}</td><td className={`p-2 ${shelf.scanned >= shelf.quantity ? 'text-green-700' : 'text-amber-700'}`}>{shelf.scanned >= shelf.quantity ? '✓ Validado' : 'Pendiente'}</td></tr>))}</tbody></table></div><p className="mt-3 text-sm">{order.lines.every(line => line.unlocated === 0 && line.shelves.every(shelf => shelf.scanned >= shelf.quantity)) ? 'Pedido validado. Ya puedes registrar el despacho en el pedido.' : 'El despacho queda bloqueado hasta validar todos los pares.'}</p></CardContent></Card>)}</div>
         {!data?.warehousePickOrders.length && <p className="text-sm text-muted-foreground">No hay pedidos pagados pendientes de alistamiento en este canal.</p>}
@@ -223,6 +228,11 @@ function Picking() {
 
 function Kardex() {
     const [filter, setFilter] = useState({ sku: '', type: '', from: '', to: '', userId: '', skip: 0, take: 30 });
+    const [scanError, setScanError] = useState('');
+    async function scanSku(code: string) {
+        setScanError('');
+        try { const found = await lookupScan(code); setFilter(current => ({ ...current, sku: found.sku, skip: 0 })); } catch (error) { setScanError(messageOf(error)); }
+    }
     const { data, error } = useWarehouseQuery<{ warehouseKardex: { totalItems: number; items: KardexEntry[] } }>('warehouse-kardex', kardexQuery, { filter: Object.fromEntries(Object.entries(filter).filter(([key, value]) => value || key === 'skip' || key === 'take')) });
     const { data: actors } = useWarehouseQuery<{ warehouseKardexActors: Array<{ id: string; name: string }> }>('warehouse-kardex-actors', actorsQuery);
     return <div className="mx-auto max-w-7xl space-y-5 p-6"><div><h1 className="text-2xl font-semibold">Kardex de existencias</h1><p className="text-sm text-muted-foreground">Movimientos cronológicos de Vendure, sin edición ni eliminación desde esta bitácora.</p></div>
@@ -231,6 +241,7 @@ function Kardex() {
             <label className="text-sm">Movimiento<select className={fieldClass} value={filter.type} onChange={event => setFilter({ ...filter, type: event.target.value, skip: 0 })}><option value="">Todos</option>{['ADJUSTMENT', 'ALLOCATION', 'RELEASE', 'SALE', 'CANCELLATION'].map(type => <option key={type} value={type}>{type}</option>)}</select></label>
             <label className="text-sm">Desde<input type="date" className={fieldClass} value={filter.from} onChange={event => setFilter({ ...filter, from: event.target.value, skip: 0 })} /></label>
             <label className="text-sm">Hasta<input type="date" className={fieldClass} value={filter.to} onChange={event => setFilter({ ...filter, to: event.target.value, skip: 0 })} /></label>
+            <div className="sm:col-span-2 lg:col-span-5"><CodeScanner onCode={code => void scanSku(code)} label="Filtrar escaneando una etiqueta" />{scanError && <p role="alert" className="mt-1 text-sm text-destructive">{scanError}</p>}</div>
             <label className="text-sm">Usuario<select className={fieldClass} value={filter.userId} onChange={event => setFilter({ ...filter, userId: event.target.value, skip: 0 })}><option value="">Todos</option>{actors?.warehouseKardexActors.map(actor => <option key={actor.id} value={actor.id}>{actor.name}</option>)}</select></label>
         </CardContent></Card>
         {error && <p role="alert" className="text-destructive">No se pudo cargar el kardex. Revisa los filtros y el canal activo.</p>}

@@ -216,7 +216,7 @@ function SellerProfileCreatePage() {
                     return false;
                 }
             }
-            if (!['payphone', 'deuna', 'paypal', 'transferenciaBancaria', 'pagoEnLocal'].some(name => form.has(name))) {
+            if (!['paypal', 'transferenciaBancaria', 'pagoEnLocal'].some(name => form.has(name))) {
                 setError('Selecciona al menos una modalidad de pago.');
                 return false;
             }
@@ -266,7 +266,7 @@ function SellerProfileCreatePage() {
                         contactPhone: value('adminPhone'), password: value('password'), confirmPassword: value('confirmPassword'),
                     },
                     paymentModalities: {
-                        payphone: checked('payphone'), deuna: checked('deuna'), paypal: checked('paypal'),
+                        paypal: checked('paypal'),
                         transferenciaBancaria: checked('transferenciaBancaria'), pagoEnLocal: checked('pagoEnLocal'),
                     },
                     primaryBankAccount: {
@@ -316,7 +316,7 @@ function SellerProfileCreatePage() {
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="Contraseña" name="password" required type="password" minLength={8} autoComplete="new-password" /><TextField label="Confirmar contraseña" name="confirmPassword" required type="password" minLength={8} autoComplete="new-password" /></div>
                         </fieldset>
                         <fieldset data-step="3" hidden={step !== 3} className="space-y-4">
-                            <div><p className="mb-2 text-sm font-medium">Modalidades de pago *</p><div className="flex flex-wrap gap-4 text-sm">{([['payphone', 'Payphone'], ['deuna', 'Deuna'], ['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const).map(([name, label]) => <label key={name} className="flex items-center gap-2"><input type="checkbox" name={name} defaultChecked={name === 'transferenciaBancaria'} />{label}</label>)}</div></div>
+                            <div><p className="mb-2 text-sm font-medium">Modalidades de pago *</p><div className="flex flex-wrap gap-4 text-sm">{([['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const).map(([name, label]) => <label key={name} className="flex items-center gap-2"><input type="checkbox" name={name} defaultChecked={name === 'transferenciaBancaria'} />{label}</label>)}</div></div>
                             <h2 className="font-medium">Cuenta bancaria principal</h2>
                             <div className="grid gap-4 sm:grid-cols-2"><InstitutionPicker label="Institución financiera" name="primaryBankName" institutions={activeInstitutions} /><label className="block text-sm">Tipo de cuenta *<select name="primaryAccountType" className={inputClass}><option value="AHORROS">Ahorros</option><option value="CORRIENTE">Corriente</option></select></label><TextField label="Número de cuenta" name="primaryAccountNumber" required minLength={4} /><TextField label="Nombre del titular" name="primaryAccountHolderName" required /><TextField label="Cédula o RUC del titular" name="primaryAccountHolderId" required inputMode="numeric" minLength={10} maxLength={13} /></div>
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasSecondary} onChange={event => setHasSecondary(event.target.checked)} /> Agregar cuenta secundaria</label>

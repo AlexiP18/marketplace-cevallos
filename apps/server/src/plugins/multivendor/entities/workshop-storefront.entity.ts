@@ -1,0 +1,37 @@
+import { Asset, DeepPartial, VendureEntity } from '@vendure/core';
+import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
+import type { WorkshopBackgroundType } from '../workshop-theme';
+import { SellerProfile } from './seller-profile.entity';
+
+/** Personalización de la página pública de un taller (ECOMM-68). Sin fila, la tienda usa el diseño por defecto. */
+@Entity('workshop_storefront')
+export class WorkshopStorefront extends VendureEntity {
+    constructor(input?: DeepPartial<WorkshopStorefront>) { super(input); }
+
+    @OneToOne(() => SellerProfile, { onDelete: 'CASCADE' })
+    @JoinColumn()
+    sellerProfile: SellerProfile;
+
+    @Column({ type: 'varchar', length: 10 }) backgroundType: WorkshopBackgroundType;
+    @Column({ type: 'varchar', length: 40 }) backgroundPreset: string;
+    @Column({ type: 'varchar', length: 7 }) gradientFrom: string;
+    @Column({ type: 'varchar', length: 7 }) gradientTo: string;
+    @Column({ type: 'smallint' }) gradientAngle: number;
+    @Column({ type: 'varchar', length: 7 }) solidColor: string;
+
+    @ManyToOne(() => Asset, { eager: true, nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn()
+    backgroundImage?: Asset | null;
+
+    @Column({ type: 'smallint' }) overlayOpacity: number;
+    @Column({ type: 'varchar', length: 7 }) primaryColor: string;
+    @Column({ type: 'varchar', length: 7 }) accentColor: string;
+    @Column({ type: 'varchar', length: 140, default: '' }) tagline: string;
+    @Column({ type: 'text', default: '' }) about: string;
+    @Column({ type: 'varchar', length: 200, default: '' }) schedule: string;
+    @Column({ type: 'boolean', default: true }) showAddress: boolean;
+    @Column({ type: 'boolean', default: true }) showPhone: boolean;
+    @Column({ type: 'boolean', default: true }) showWhatsapp: boolean;
+    @Column({ type: 'boolean', default: true }) showSocial: boolean;
+    @Column({ type: 'boolean', default: true }) showWholesaleLink: boolean;
+}

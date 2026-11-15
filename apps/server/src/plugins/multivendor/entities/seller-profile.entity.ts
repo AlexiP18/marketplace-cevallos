@@ -1,3 +1,4 @@
+import type { DigitalWalletEntry } from '../digital-wallets';
 import { Administrator, Asset, Channel, DeepPartial, Seller, VendureEntity } from '@vendure/core';
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
 import {
@@ -85,9 +86,13 @@ export class SellerProfile extends VendureEntity {
     // 4. Modalidades de Pago
     @Column({
         type: 'simple-json',
-        default: () => "'{\"payphone\":false,\"deuna\":false,\"paypal\":false,\"transferenciaBancaria\":true,\"pagoEnLocal\":false}'",
+        default: () => "'{\"paypal\":false,\"transferenciaBancaria\":true,\"pagoEnLocal\":false}'",
     })
     paymentModalities: PaymentModalities;
+
+    // QR estáticos de billeteras digitales del taller (ver digital-wallets.ts).
+    @Column({ type: 'simple-json', default: () => "'[]'" })
+    digitalWallets: DigitalWalletEntry[];
 
     // 5. Datos Bancarios
     @Column({ type: 'simple-json' })

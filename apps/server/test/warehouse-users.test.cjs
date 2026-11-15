@@ -16,7 +16,10 @@ function setup({ actorRole = 'seller-admin-tienda', channelId = '7', existingSta
             if (type.name === 'WarehouseUser') return existingStaff && where.sellerProfile.id === '2' && where.administrator.id === existingStaff.administrator.id ? existingStaff : null;
             return null;
         },
-        save: async value => value,
+        save: async value => {
+            if (type.name === 'Role') { const role = { id: '9', ...value }; roles.push(role); return role; }
+            return value;
+        },
     }) };
     const administrators = {
         findOneByUserId: async () => ({ user: { roles: [{ code: actorRole }] } }),
@@ -24,8 +27,7 @@ function setup({ actorRole = 'seller-admin-tienda', channelId = '7', existingSta
         update: async (_ctx, input) => { updated.push(input); return { id: input.id, ...input }; },
         softDelete: async (_ctx, id) => { removed.push(id); },
     };
-    const roleService = { create: async (_ctx, input) => { const role = { id: '9', ...input, channels: [{ id: '7' }] }; roles.push(role); return role; } };
-    const service = new WarehouseUserService(connection, administrators, roleService);
+    const service = new WarehouseUserService(connection, administrators);
     const ctx = { activeUserId: '11', channelId, userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
     return { service, ctx, created, updated, removed, roles };
 }
@@ -37,7 +39,9 @@ test('crea un bodeguero solo con permisos de consulta del canal propio', async (
     await state.service.save(state.ctx, { ...input });
     assert.deepEqual(state.created[0].roleIds, ['9']);
     assert.equal(state.created[0].emailAddress, 'ana@example.com');
-    assert.deepEqual(state.roles[1].channelIds, ['7']);
+    // El rol se crea sin RoleService, que exigiría CreateAdministrator al administrador del almacén.
+    assert.deepEqual(state.roles[1].channels.map(channel => channel.id), ['7']);
+    assert.equal(state.roles[1].code, 'warehouse-bodeguero-2');
     assert.ok(!state.roles[1].permissions.includes('UpdateProduct'));
     assert.ok(!state.roles[1].permissions.includes('UpdateOrder'));
 });

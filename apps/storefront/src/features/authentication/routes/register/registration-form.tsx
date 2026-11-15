@@ -12,6 +12,7 @@ import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import {
     Form,
     FormControl,
+    FormDescription,
     FormField,
     FormItem,
     FormLabel,
@@ -19,13 +20,14 @@ import {
 } from '@/components/ui/form';
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
+import {ECUADOR_MOBILE, formatEcuadorianMobile} from '@/lib/ecuador-mobile';
 
 function createRegistrationSchema(t: ReturnType<typeof useTranslations<'Auth'>>) {
     return z.object({
         emailAddress: z.string().email(t('emailValidation')),
         firstName: z.string().optional(),
         lastName: z.string().optional(),
-        phoneNumber: z.string().optional(),
+        phoneNumber: z.string().optional().refine(value => !value || ECUADOR_MOBILE.test(value), t('phoneNumberValidation')),
         password: z.string().min(8, t('passwordMinLength')),
         confirmPassword: z.string(),
     }).refine((data) => data.password === data.confirmPassword, {
@@ -97,7 +99,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                     <FormControl>
                                         <Input
                                             type="email"
-                                            placeholder="you@example.com"
+                                            placeholder={t('emailPlaceholder')}
                                             disabled={isPending}
                                             {...field}
                                         />
@@ -117,7 +119,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                         <FormControl>
                                             <Input
                                                 type="text"
-                                                placeholder="John"
+                                                placeholder={t('firstNamePlaceholder')}
                                                 disabled={isPending}
                                                 {...field}
                                             />
@@ -136,7 +138,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                         <FormControl>
                                             <Input
                                                 type="text"
-                                                placeholder="Doe"
+                                                placeholder={t('lastNamePlaceholder')}
                                                 disabled={isPending}
                                                 {...field}
                                             />
@@ -156,11 +158,15 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                     <FormControl>
                                         <Input
                                             type="tel"
-                                            placeholder="+1 (555) 000-0000"
+                                            inputMode="numeric"
+                                            autoComplete="tel-national"
+                                            placeholder="096 264 6958"
                                             disabled={isPending}
                                             {...field}
+                                            onChange={event => field.onChange(formatEcuadorianMobile(event.target.value))}
                                         />
                                     </FormControl>
+                                    <FormDescription>{t('phoneNumberHint')}</FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}

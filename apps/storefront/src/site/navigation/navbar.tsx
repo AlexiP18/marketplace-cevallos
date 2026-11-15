@@ -45,7 +45,7 @@ export async function Navbar() {
                 <div className="flex min-w-0 items-center gap-5 text-sm">
                     <NavigationLink href="/search" className="shrink-0 py-2 font-semibold text-amber-200 hover:underline underline-offset-4">{t('catalog')}</NavigationLink>
                     <div className="hidden min-w-0 md:block"><Suspense><NavbarCollections/></Suspense></div>
-                    <NavigationLink href="/#talleres" className="hidden shrink-0 py-2 hover:underline underline-offset-4 min-[380px]:inline-flex">{t('workshops')}</NavigationLink>
+                    <NavigationLink href="/workshops" className="hidden shrink-0 py-2 hover:underline underline-offset-4 min-[380px]:inline-flex">{t('workshops')}</NavigationLink>
                     <NavigationLink href="/account/orders" className="hidden shrink-0 items-center gap-1.5 xl:inline-flex"><Package className="size-4" aria-hidden="true"/>{t('orders')}</NavigationLink>
                 </div>
                 <div className="header-preferences flex shrink-0 items-center">

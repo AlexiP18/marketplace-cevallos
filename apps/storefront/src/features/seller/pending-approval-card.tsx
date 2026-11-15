@@ -19,8 +19,6 @@ interface PendingApprovalCardProps {
 export function PendingApprovalCard({ profile, adminEmail, ruc, regimenSri }: PendingApprovalCardProps) {
     const t = useTranslations('SellerRegistration');
     const paymentMethods = [];
-    if (profile.paymentModalities?.payphone) paymentMethods.push('Payphone');
-    if (profile.paymentModalities?.deuna) paymentMethods.push('DeUna');
     if (profile.paymentModalities?.paypal) paymentMethods.push('PayPal');
     if (profile.paymentModalities?.transferenciaBancaria) paymentMethods.push(t('doneMethodTransfer'));
     if (profile.paymentModalities?.pagoEnLocal) paymentMethods.push(t('doneMethodInStore'));

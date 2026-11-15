@@ -1,7 +1,7 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ResultOf } from 'gql.tada';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactElement, useState } from 'react';
 import { institutionsQuery, type Institution } from './financial-institutions';
 import { formatEcuadorianMobile, InstitutionPicker, isEcuadorianIdentityDocument, isEcuadorianRuc } from './seller-profile-create';
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
@@ -18,8 +18,14 @@ function TextField({ label, name, value, type = 'text', required = false, mobile
     return <label className="block text-sm">{label}{required && ' *'}<input className={field} name={name} type={type} required={required} defaultValue={value || ''} inputMode={mobile ? 'numeric' : undefined} onInput={mobile ? event => { event.currentTarget.value = formatEcuadorianMobile(event.currentTarget.value); } : undefined} /></label>;
 }
 
-function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; institutions: Institution[]; initialPhoto: SellerLogo | null }) {
-    const navigate = useNavigate();
+export type SellerProfileFormData = Profile;
+
+/**
+ * Formulario de datos del vendedor. Lo usan el superadministrador (`/seller-profiles/$id/edit`) y el propio
+ * almacén en «Mi almacén»: `afterSave` y `cancel` definen a dónde volver; `editAdministrator` en falso oculta la
+ * cuenta de acceso del dueño, que otro administrador del almacén no puede cambiar (el servidor también lo impide).
+ */
+export function EditForm({ profile, institutions, initialPhoto, afterSave, cancel, editAdministrator = true }: { profile: Profile; institutions: Institution[]; initialPhoto: SellerLogo | null; afterSave: () => Promise<unknown> | void; cancel?: ReactElement; editAdministrator?: boolean }) {
     const queryClient = useQueryClient();
     const [logo, setLogo] = useState<SellerLogo | null>(profile.logo ? { id: String(profile.logo.id), preview: profile.logo.preview } : null);
     const [profilePhoto, setProfilePhoto] = useState<SellerLogo | null>(initialPhoto);
@@ -27,7 +33,7 @@ function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; i
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const availableInstitutions = institutions.filter(item => item.active || item.name === profile.primaryBankAccount.bankName || item.name === profile.secondaryBankAccount?.bankName);
-    const paymentLabels = [['payphone', 'Payphone'], ['deuna', 'DeUna'], ['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const;
+    const paymentLabels = [['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const;
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -46,7 +52,7 @@ function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; i
                 id: profile.id,
                 business: { name: value('businessName'), address: value('address'), contactPhone: value('businessPhone'), logoAssetId: logo?.id ?? null, socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website') } },
                 tax: { ruc: value('ruc'), contactPhone: value('taxPhone'), regimenSri: value('regimenSri'), obligadoContabilidad: data.has('obligadoContabilidad'), calificacionArtesanalJnda: value('calificacionArtesanalJnda') },
-                administrator: { firstName: value('firstName'), lastName: value('lastName'), emailAddress: value('emailAddress'), contactPhone: value('adminPhone'), photoAssetId: profilePhoto?.id ?? null },
+                ...(editAdministrator ? { administrator: { firstName: value('firstName'), lastName: value('lastName'), emailAddress: value('emailAddress'), contactPhone: value('adminPhone'), photoAssetId: profilePhoto?.id ?? null } } : {}),
                 paymentModalities: Object.fromEntries(paymentLabels.map(([name]) => [name, data.has(name)])),
                 primaryBankAccount: primary, hasSecondaryAccount: hasSecondary, secondaryBankAccount: secondary,
             } });
@@ -54,7 +60,7 @@ function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; i
             await queryClient.invalidateQueries({ queryKey: ['seller-administrator-photo', String(profile.id)] });
             await queryClient.invalidateQueries({ queryKey: ['my-administrator-personal-data'] });
             await queryClient.invalidateQueries({ queryKey: ['PaginatedListDataTable'] });
-            await navigate({ to: '/seller-profiles/$id', params: routeParams({ id: String(profile.id) }) });
+            await afterSave();
         } catch (cause) {
             const message = cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/i, '') : '';
             setError(/email-address-conflict|email.*(already|exists)|correo.*(registrado|existe)/i.test(message) ? 'El correo ya está registrado. Usa otro correo para la cuenta administradora.' : message || 'No se pudieron guardar los cambios.');
@@ -91,13 +97,13 @@ function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; i
             <TextField label="Calificación artesanal JNDA" name="calificacionArtesanalJnda" value={profile.calificacionArtesanalJnda} />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="obligadoContabilidad" defaultChecked={profile.obligadoContabilidad} />Obligado a llevar contabilidad</label>
         </CardContent></Card>
-        <Card><CardHeader><CardTitle>Administrador</CardTitle></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2">
+        {editAdministrator && <Card><CardHeader><CardTitle>Administrador</CardTitle></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><SellerLogoPicker label="Foto de perfil" value={profilePhoto} onChange={setProfilePhoto} /></div>
             <TextField label="Nombres" name="firstName" value={profile.adminFirstName} required />
             <TextField label="Apellidos" name="lastName" value={profile.adminLastName} required />
             <TextField label="Correo de acceso" name="emailAddress" value={profile.adminEmail} type="email" required />
             <TextField label="Celular" name="adminPhone" value={profile.adminPhone} required mobile />
-        </CardContent></Card>
+        </CardContent></Card>}
         <Card><CardHeader><CardTitle>Modalidades de pago y cuentas</CardTitle></CardHeader><CardContent className="space-y-4">
             <div className="flex flex-wrap gap-4">{paymentLabels.map(([name, label]) => <label key={name} className="flex items-center gap-2 text-sm"><input type="checkbox" name={name} defaultChecked={profile.paymentModalities[name]} />{label}</label>)}</div>
             <h3 className="font-medium">Cuenta principal</h3>{bankFields('primary', profile.primaryBankAccount)}
@@ -105,18 +111,21 @@ function EditForm({ profile, institutions, initialPhoto }: { profile: Profile; i
             {hasSecondary && <><h3 className="font-medium">Cuenta secundaria</h3>{bankFields('secondary', profile.secondaryBankAccount)}</>}
         </CardContent></Card>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button><Button variant="outline" render={<Link to="/seller-profiles/$id" params={routeParams({ id: String(profile.id) })} />}>Cancelar</Button></div>
+        <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>{cancel}</div>
     </form>;
 }
 
 function SellerProfileEditPage() {
     const { id } = useParams({ strict: false }) as { id: string };
+    const navigate = useNavigate();
     const profile = useQuery({ queryKey: ['sellerProfile', id], queryFn: () => api.query(sellerProfileDetailDocument, { id }) });
     const photo = useQuery({ queryKey: ['seller-administrator-photo', id], queryFn: () => api.query<{ sellerProfile: { administratorPhoto: SellerLogo | null } | null }>(sellerPhotoQuery, { id }) });
     const institutions = useQuery({ queryKey: ['financial-institutions'], queryFn: () => api.query<{ financialInstitutions: Institution[] }>(institutionsQuery) });
     return <PermissionGuard requires="SuperAdmin"><div className="mx-auto max-w-4xl space-y-5 p-6">
         <h1 className="text-2xl font-semibold">Editar vendedor / almacenista</h1>
-        {(profile.isLoading || institutions.isLoading || photo.isLoading) ? <p>Cargando datos…</p> : profile.error || institutions.error || photo.error ? <p role="alert">No se pudieron cargar los datos del vendedor o las instituciones.</p> : profile.data?.sellerProfile ? <EditForm profile={profile.data.sellerProfile} institutions={institutions.data?.financialInstitutions || []} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null} /> : <p>Perfil de vendedor no encontrado.</p>}
+        {(profile.isLoading || institutions.isLoading || photo.isLoading) ? <p>Cargando datos…</p> : profile.error || institutions.error || photo.error ? <p role="alert">No se pudieron cargar los datos del vendedor o las instituciones.</p> : profile.data?.sellerProfile ? <EditForm profile={profile.data.sellerProfile} institutions={institutions.data?.financialInstitutions || []} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null}
+            afterSave={() => navigate({ to: '/seller-profiles/$id', params: routeParams({ id }) })}
+            cancel={<Button variant="outline" render={<Link to="/seller-profiles/$id" params={routeParams({ id })} />}>Cancelar</Button>} /> : <p>Perfil de vendedor no encontrado.</p>}
     </div></PermissionGuard>;
 }
 

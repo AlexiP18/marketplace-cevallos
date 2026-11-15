@@ -2,8 +2,34 @@
   "Workshops": {
     "title": "Meet the workshops",
     "description": "Businesses from Cevallos that are part of the marketplace.",
-    "contact": "View contact details",
-    "phone": "Call the workshop"
+    "viewAll": "See all {count, plural, one {# workshop} other {# workshops}}",
+    "viewWorkshop": "View workshop and products",
+    "home": "Home",
+    "breadcrumb": "Workshops",
+    "listMetaTitle": "Footwear workshops",
+    "listTitle": "Workshops of Cevallos",
+    "listDescription": "Get to know the marketplace workshops and browse each one's products.",
+    "count": "{count, plural, =0 {No workshops published} one {# workshop} other {# workshops}}",
+    "empty": "No workshops have been published yet.",
+    "notFound": "Workshop not found",
+    "eyebrow": "Footwear workshop",
+    "address": "Address",
+    "contactTitle": "Workshop contact",
+    "contactLinks": {
+      "phone": "Call",
+      "whatsapp": "WhatsApp",
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "website": "Website"
+    },
+    "wholesaleCatalog": "View in the wholesale catalog",
+    "productsTitle": "Products by {name}",
+    "metaDescription": "Get to know {name}, a footwear workshop from Cevallos, and buy its products on CalzArte.",
+    "productWorkshop": "Workshop",
+    "productWorkshopLink": "View workshop",
+    "aboutTitle": "About the workshop",
+    "scheduleTitle": "Opening hours"
   },
   "SellerRegistration": {
     "metaTitle": "Seller / Warehouse Registration | Footwear Marketplace",
@@ -87,8 +113,6 @@
     "step4Subtitle": "Select how you will charge your customers and the bank account for your settlements.",
     "paymentModalitiesLabel": "Payment Methods Accepted in Your Store *",
     "paymentTransfer": "Direct Bank Transfer",
-    "paymentPayphone": "Payphone (Visa / Mastercard Cards)",
-    "paymentDeuna": "DeUna (Banco Pichincha QR / Debit)",
     "paymentInStore": "In-Store / Workshop Payment",
     "paymentPaypal": "PayPal (International Payments)",
     "primaryAccountTitle": "Primary Bank Account *",
@@ -161,6 +185,7 @@
     "doneHome": "Go to Home",
     "doneCatalog": "Explore Catalog",
     "doneMethodTransfer": "Bank Transfer",
-    "doneMethodInStore": "In-Store Payment"
+    "doneMethodInStore": "In-Store Payment",
+    "walletsAfterApproval": "Once your workshop is approved you can connect your PayPal and upload the QR codes of your digital wallets (DeUna or Peigo) in the administration panel, under “Cobros”."
   }
 }

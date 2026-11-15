@@ -44,7 +44,7 @@ function input(overrides = {}) {
         business: { name: ' Taller Uno ', slug: 'taller-uno', address: 'Calle 1', contactPhone: '0962646958', socialLinks: { facebook: 'https://facebook.com/uno', whatsapp: '0962646958' } },
         tax: { ruc: RUC, contactPhone: '0962646958', regimenSri: 'GENERAL', obligadoContabilidad: false },
         administrator: { firstName: 'Ana', lastName: 'Lopez', emailAddress: 'Ana@Taller.com', password: 'clave-segura', confirmPassword: 'clave-segura', contactPhone: '0962646958' },
-        paymentModalities: { payphone: true },
+        paymentModalities: { transferenciaBancaria: true },
         primaryBankAccount: { bankName: 'Banco', accountType: 'AHORROS', accountNumber: '123', accountHolderId: CEDULA },
         ...overrides,
     };

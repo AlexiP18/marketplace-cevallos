@@ -2,8 +2,34 @@
   "Workshops": {
     "title": "Conoce a los talleres",
     "description": "Negocios de Cevallos que forman parte del marketplace.",
-    "contact": "Ver datos de contacto",
-    "phone": "Llamar al taller"
+    "viewAll": "Ver los {count, plural, one {# taller} other {# talleres}}",
+    "viewWorkshop": "Ver taller y productos",
+    "home": "Inicio",
+    "breadcrumb": "Talleres",
+    "listMetaTitle": "Talleres de calzado",
+    "listTitle": "Talleres de Cevallos",
+    "listDescription": "Conoce a los talleres del marketplace y explora los productos de cada uno.",
+    "count": "{count, plural, =0 {Sin talleres publicados} one {# taller} other {# talleres}}",
+    "empty": "Aún no hay talleres publicados.",
+    "notFound": "Taller no encontrado",
+    "eyebrow": "Taller de calzado",
+    "address": "Dirección",
+    "contactTitle": "Contacto del taller",
+    "contactLinks": {
+      "phone": "Llamar",
+      "whatsapp": "WhatsApp",
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "website": "Sitio web"
+    },
+    "wholesaleCatalog": "Ver en el catálogo mayorista",
+    "productsTitle": "Productos de {name}",
+    "metaDescription": "Conoce {name}, taller de calzado de Cevallos, y compra sus productos en CalzArte.",
+    "productWorkshop": "Taller",
+    "productWorkshopLink": "Ver taller",
+    "aboutTitle": "Sobre el taller",
+    "scheduleTitle": "Horario de atención"
   },
   "SellerRegistration": {
     "metaTitle": "Registro de Vendedor / Almacenista | Marketplace de Calzado",
@@ -87,8 +113,6 @@
     "step4Subtitle": "Selecciona cómo cobrarás a tus clientes y la cuenta bancaria para tus liquidaciones.",
     "paymentModalitiesLabel": "Modalidades de Pago Aceptadas en tu Tienda *",
     "paymentTransfer": "Transferencia Bancaria Directa",
-    "paymentPayphone": "Payphone (Tarjetas Visa / Mastercard)",
-    "paymentDeuna": "DeUna (Banco Pichincha QR / Débito)",
     "paymentInStore": "Pago en Local / Taller Físico",
     "paymentPaypal": "PayPal (Pagos Internacionales)",
     "primaryAccountTitle": "Cuenta Bancaria Principal *",
@@ -161,6 +185,7 @@
     "doneHome": "Ir al Inicio",
     "doneCatalog": "Explorar Catálogo",
     "doneMethodTransfer": "Transferencia Bancaria",
-    "doneMethodInStore": "Pago en Local"
+    "doneMethodInStore": "Pago en Local",
+    "walletsAfterApproval": "Cuando tu taller sea aprobado podrás conectar tu PayPal y cargar los códigos QR de tus billeteras digitales (DeUna o Peigo) en el panel de administración, en «Cobros»."
   }
 }

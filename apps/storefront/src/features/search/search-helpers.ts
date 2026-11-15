@@ -2,6 +2,8 @@ export interface SearchInputParams {
     footwear?: Partial<Record<'talla' | 'color' | 'capellada' | 'suela' | 'horma', string>>;
     term?: string;
     collectionSlug?: string;
+    /** Código del canal del taller (igual a su slug); filtro propio de la búsqueda de calzado. */
+    workshop?: string;
     take: number;
     skip: number;
     groupByProduct: boolean;
@@ -12,9 +14,10 @@ export interface SearchInputParams {
 interface BuildSearchInputOptions {
     searchParams: { [key: string]: string | string[] | undefined };
     collectionSlug?: string;
+    workshop?: string;
 }
 
-export function buildSearchInput({ searchParams, collectionSlug }: BuildSearchInputOptions): SearchInputParams {
+export function buildSearchInput({ searchParams, collectionSlug, workshop }: BuildSearchInputOptions): SearchInputParams {
     const page = Number(searchParams.page) || 1;
     const take = 12;
     const skip = (page - 1) * take;
@@ -40,6 +43,7 @@ export function buildSearchInput({ searchParams, collectionSlug }: BuildSearchIn
         footwear: Object.fromEntries(['talla', 'color', 'capellada', 'suela', 'horma'].flatMap(key => typeof searchParams[key] === 'string' && searchParams[key] ? [[key, searchParams[key]]] : [])),
         ...(searchTerm && { term: searchTerm }),
         ...(collectionSlug && { collectionSlug }),
+        ...(workshop && { workshop }),
         take,
         skip,
         groupByProduct: true,

@@ -13,6 +13,7 @@ import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {Separator} from '@/components/ui/separator';
 import {ShoppingCart, CheckCircle2} from 'lucide-react';
 import {addToCart} from '@/features/products/add-to-cart';
+import {useLoginRequired} from '@/features/authentication/login-required';
 import {toast} from 'sonner';
 import {Price} from '@/features/pricing/price';
 import {useTranslations} from 'next-intl';
@@ -62,6 +63,7 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
     const router = useRouter();
     const currentSearchParams = useSearchParams();
     const [isPending, startTransition] = useTransition();
+    const {requireLogin, dialog: loginDialog} = useLoginRequired();
     const [isAdded, setIsAdded] = useState(false);
 
     // Initialize selected options from URL
@@ -127,6 +129,10 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
         startTransition(async () => {
             const result = await addToCart(selectedVariant.id, 1);
 
+            if (!result.success && result.requiresLogin) {
+                requireLogin();
+                return;
+            }
             if (result.success) {
                 setIsAdded(true);
                 playFeedback('success');
@@ -245,6 +251,7 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                         </>
                     )}
                 </Button>
+                {loginDialog}
             </div>
 
             {/* SKU */}

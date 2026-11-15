@@ -1,0 +1,50 @@
+/** Enlaces de contacto de un taller, construidos solo con datos válidos (sin dependencias, probado en tests/seller). */
+export interface WorkshopSocialLinks {
+    facebook?: string | null;
+    instagram?: string | null;
+    tiktok?: string | null;
+    whatsapp?: string | null;
+    website?: string | null;
+}
+
+export type WorkshopContactKind = 'phone' | 'whatsapp' | 'facebook' | 'instagram' | 'tiktok' | 'website';
+export interface WorkshopContactLink {
+    kind: WorkshopContactKind;
+    href: string;
+    label: string;
+}
+
+/** Celular o fijo de Ecuador en formato internacional sin «+»: 09… → 5939…, 0X… → 593X…. */
+export function ecuadorPhoneDigits(value: string | null | undefined): string | null {
+    const raw = (value ?? '').trim();
+    if (!raw || !/^[+\d\s().-]+$/.test(raw)) return null;
+    let digits = raw.replace(/\D/g, '');
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    if (digits.startsWith('0') && (digits.length === 9 || digits.length === 10)) digits = `593${digits.slice(1)}`;
+    return /^593\d{8,9}$/.test(digits) ? digits : null;
+}
+
+/** Solo URLs https: evita `javascript:`, `http:` u otros esquemas en enlaces públicos. */
+export function safeHttpsUrl(value: string | null | undefined): string | null {
+    const raw = (value ?? '').trim();
+    if (!raw || raw.length > 500) return null;
+    try {
+        const url = new URL(raw);
+        return url.protocol === 'https:' && url.hostname.includes('.') ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+export function workshopContactLinks(contactPhone: string | null | undefined, social: WorkshopSocialLinks | null | undefined): WorkshopContactLink[] {
+    const links: WorkshopContactLink[] = [];
+    const phone = ecuadorPhoneDigits(contactPhone);
+    if (phone) links.push({kind: 'phone', href: `tel:+${phone}`, label: (contactPhone ?? '').trim()});
+    const whatsapp = ecuadorPhoneDigits(social?.whatsapp);
+    if (whatsapp) links.push({kind: 'whatsapp', href: `https://wa.me/${whatsapp}`, label: (social?.whatsapp ?? '').trim()});
+    for (const kind of ['facebook', 'instagram', 'tiktok', 'website'] as const) {
+        const href = safeHttpsUrl(social?.[kind]);
+        if (href) links.push({kind, href, label: new URL(href).hostname.replace(/^www\./, '')});
+    }
+    return links;
+}

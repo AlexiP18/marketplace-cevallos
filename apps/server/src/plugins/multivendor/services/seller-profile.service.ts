@@ -9,13 +9,17 @@ import {
     ListQueryBuilder,
     ListQueryOptions,
     PaginatedList,
+    Product,
     RequestContext,
     Permission,
     SellerService,
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
+import { Asset } from '@vendure/core';
+import { In } from 'typeorm';
 import { SellerProfile } from '../entities/seller-profile.entity';
+import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
 import {
     SellerProfileStatus,
@@ -51,9 +55,11 @@ export class SellerProfileService {
         await repo.save(profile);
         return profile.allowsCombinedShipping;
     }
+    /** Catálogo completo para el superadministrador; el almacén solo ve las activas, para elegir sus cuentas. */
     async financialInstitutions(ctx: RequestContext) {
-        if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
-        return this.connection.getRepository(ctx, FinancialInstitution).find({ order: { name: 'ASC' } });
+        if (ctx.userHasAllPermissions([Permission.SuperAdmin])) return this.connection.getRepository(ctx, FinancialInstitution).find({ order: { name: 'ASC' } });
+        if (!ctx.userHasAllPermissions([Permission.UpdateSeller])) throw new ForbiddenError();
+        return this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, order: { name: 'ASC' } });
     }
     async saveFinancialInstitution(ctx: RequestContext, input: { id?: ID; name: string; kind: string; ruc?: string; active: boolean }) {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
@@ -127,13 +133,31 @@ export class SellerProfileService {
     }
 
     /**
-     * Finds a single seller profile by unique slug.
+     * Perfil público por slug: solo talleres activos, para no exponer la dirección ni el contacto de un
+     * taller pendiente, rechazado o suspendido.
      */
-    async findOneBySlug(ctx: RequestContext, slug: string): Promise<SellerProfile | null> {
+    async findActiveBySlug(ctx: RequestContext, slug: string): Promise<SellerProfile | null> {
+        const value = (slug || '').trim().toLowerCase();
+        if (!value || value.length > 255) return null;
         return this.connection.getRepository(ctx, SellerProfile).findOne({
-            where: { slug: slug.toLowerCase() },
-            relations: ['seller', 'channel', 'administrator', 'logo'],
+            where: { slug: value, status: SellerProfileStatus.ACTIVE },
+            relations: ['channel', 'logo'],
         });
+    }
+
+    /**
+     * Taller público dueño de un producto. Como el catálogo público, exige un único taller dueño y que esté
+     * activo; en otro caso devuelve null.
+     */
+    async findActiveOwnerOfProduct(ctx: RequestContext, productId: ID): Promise<SellerProfile | null> {
+        const product = await this.connection.getRepository(ctx, Product).findOne({ where: { id: productId }, relations: ['channels'] });
+        const channelIds = product?.channels?.map(channel => channel.id) ?? [];
+        if (!channelIds.length) return null;
+        const owners = await this.connection.getRepository(ctx, SellerProfile).find({
+            where: { channel: { id: In(channelIds) } },
+            relations: ['channel', 'logo'],
+        });
+        return owners.length === 1 && owners[0].status === SellerProfileStatus.ACTIVE ? owners[0] : null;
     }
 
     /**
@@ -162,6 +186,12 @@ export class SellerProfileService {
         }
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin]) && String(profile.channel.id) !== String(ctx.channelId)) {
             throw new ForbiddenError();
+        }
+        // La cuenta de acceso del dueño (nombre, correo, foto) solo la cambia él mismo o el superadministrador,
+        // no otro administrador del almacén con el mismo rol.
+        if (input.administrator && profile.administrator && !ctx.userHasAllPermissions([Permission.SuperAdmin])) {
+            const actor = ctx.activeUserId ? await this.administratorService.findOneByUserId(ctx, ctx.activeUserId) : undefined;
+            if (!actor || String(actor.id) !== String(profile.administrator.id)) throw new ForbiddenError();
         }
 
         if (input.business?.logoAssetId !== undefined) {
@@ -331,5 +361,53 @@ export class SellerProfileService {
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
         return profile;
+    }
+
+    // ---------- Billeteras digitales (QR estáticos) ----------
+
+    digitalWalletOptions() {
+        return DIGITAL_WALLETS.map(wallet => ({ code: wallet.code, name: wallet.name }));
+    }
+
+    /** Perfil del canal activo que el administrador del taller (UpdateSeller) o el superadministrador gestiona. */
+    private async walletOwner(ctx: RequestContext) {
+        if (!ctx.userHasAllPermissions([Permission.UpdateSeller]) && !ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
+        const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: ctx.channelId } }, relations: ['channel'] });
+        if (!profile) throw new UserInputError('Selecciona el canal de un taller para configurar sus cobros con QR.');
+        return profile;
+    }
+
+    /** Billeteras de un perfil con su imagen de QR; omite entradas cuyo asset ya no existe. */
+    async walletsView(ctx: RequestContext, profile: Pick<SellerProfile, 'digitalWallets'>) {
+        const entries = profile.digitalWallets ?? [];
+        if (!entries.length) return [];
+        const assets = await this.connection.getRepository(ctx, Asset).findByIds(entries.map(entry => entry.qrAssetId));
+        return entries.flatMap(entry => {
+            const qr = assets.find(asset => String(asset.id) === String(entry.qrAssetId));
+            const name = digitalWalletName(entry.wallet);
+            return qr && name ? [{ wallet: entry.wallet, name, qr }] : [];
+        });
+    }
+
+    async currentDigitalWallets(ctx: RequestContext) {
+        return this.walletsView(ctx, await this.walletOwner(ctx));
+    }
+
+    async setCurrentDigitalWallets(ctx: RequestContext, input: Array<{ wallet: string; qrAssetId: ID }>) {
+        const profile = await this.walletOwner(ctx);
+        if (input.length > DIGITAL_WALLETS.length) throw new UserInputError('Hay más QR que billeteras admitidas.');
+        const entries: DigitalWalletEntry[] = [];
+        for (const item of input) {
+            const wallet = DIGITAL_WALLETS.find(option => option.code === item.wallet);
+            if (!wallet) throw new UserInputError(`La billetera ${item.wallet} no está admitida.`);
+            if (entries.some(entry => entry.wallet === wallet.code)) throw new UserInputError(`Solo se admite un QR para ${wallet.name}.`);
+            const asset = await this.connection.getRepository(ctx, Asset).findOne({ where: { id: item.qrAssetId }, relations: ['channels'] });
+            if (!asset || asset.type !== AssetType.IMAGE) throw new UserInputError(`Selecciona una imagen válida para el QR de ${wallet.name}.`);
+            if (!asset.channels.some(channel => String(channel.id) === String(profile.channel.id))) throw new ForbiddenError();
+            entries.push({ wallet: wallet.code, qrAssetId: String(asset.id) });
+        }
+        profile.digitalWallets = entries;
+        await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        return this.walletsView(ctx, profile);
     }
 }

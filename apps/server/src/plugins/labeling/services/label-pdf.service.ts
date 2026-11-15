@@ -14,6 +14,17 @@ import { LabelCodeService } from './label-code.service';
 import { labelFields, labelSheetMetrics, renderLabel, LabelVariant } from '../shared/label-renderer';
 import { code128Options, QR_OPTIONS } from '../shared/label-symbols';
 
+/**
+ * `ProductVariantService.findOne` traduce la variante y su producto, pero no sus opciones: sin esto la talla,
+ * la capellada y la suela quedan vacías en el PDF generado en el Worker.
+ */
+export function translatedOptions<T extends { name?: string; translations?: Array<{ languageCode: string; name: string }> }>(options: T[] | undefined, languageCode: string) {
+    return (options ?? []).map(option => ({
+        ...option,
+        name: option.translations?.find(translation => translation.languageCode === languageCode)?.name ?? option.name ?? option.translations?.[0]?.name ?? '',
+    }));
+}
+
 @Injectable()
 export class LabelPdfService {
     constructor(private connection: TransactionalConnection, private variants: ProductVariantService, private labelCodes: LabelCodeService, @Inject(LABELING_OPTIONS) private options: LabelingOptions) {}
@@ -59,6 +70,13 @@ export class LabelPdfService {
         const target = path.join(this.options.privateFiles, name);
         const doc = new PDFDocument({ size: [mm(metrics.pageWidthMm), mm(metrics.pageHeightMm)], margin: 0 });
         const output = createWriteStream(target, { mode: 0o600 });
+        // Los errores de escritura se recogen desde que se abre el archivo: sin oyente, un 'error'
+        // emitido a mitad de la generación terminaría el Worker en lugar de fallar solo este trabajo.
+        let writeError: Error | undefined;
+        output.once('error', error => { writeError = error; });
+        const written = finished(output);
+        written.catch(() => {});
+        const assertWritable = () => { if (writeError) throw writeError; };
         doc.pipe(output);
         let index = 0;
         let pairIndex = 0;
@@ -77,7 +95,7 @@ export class LabelPdfService {
             for (const item of input.items) {
                 const raw = await this.variants.findOne(ctx, item.variantId, ['product', 'product.featuredAsset', 'featuredAsset', 'options.group', 'options.translations']);
                 if (!raw) throw new Error('La variante ya no pertenece al almacén.');
-                const variant = { ...raw, product: { ...raw.product, featuredAsset: await this.image(raw.product.featuredAsset) }, featuredAsset: await this.image(raw.featuredAsset), businessLogo: { status: seller?.logo ? 'AVAILABLE' : 'MISSING', logo: await this.image(seller?.logo), candidates: [] } } as unknown as LabelVariant;
+                const variant = { ...raw, options: translatedOptions(raw.options, ctx.languageCode), product: { ...raw.product, featuredAsset: await this.image(raw.product.featuredAsset) }, featuredAsset: await this.image(raw.featuredAsset), businessLogo: { status: seller?.logo ? 'AVAILABLE' : 'MISSING', logo: await this.image(seller?.logo), candidates: [] } } as unknown as LabelVariant;
                 const barcode = (await bwipjs.toBuffer(code128Options(labelFields(variant).codigoBarras || raw.sku))).toString('base64');
                 let rendered = '';
                 for (let copy = 0; copy < item.quantity; copy++) {
@@ -95,9 +113,11 @@ export class LabelPdfService {
                     if (JSON.parse(input.draft.design).cutMarks) for (const cx of [x, x + metrics.labelWidthMm]) for (const cy of [y, y + metrics.labelHeightMm]) { doc.lineWidth(0.4).moveTo(mm(cx - 1.5), mm(cy)).lineTo(mm(cx + 1.5), mm(cy)).stroke(); doc.moveTo(mm(cx), mm(cy - 1.5)).lineTo(mm(cx), mm(cy + 1.5)).stroke(); }
                     index++;
                     await new Promise<void>(resolve => setImmediate(resolve));
+                    assertWritable();
                 }
             }
-            doc.end(); await finished(output);
+            assertWritable();
+            doc.end(); await written;
             await this.labelCodes.complete(ctx, input.batchCode);
             return { name, labels: index, pages: Math.ceil(index / (input.layout.columns * input.layout.rows)), labelWidthMm: metrics.labelWidthMm, labelHeightMm: metrics.labelHeightMm };
         } catch (error) { doc.destroy(); output.destroy(); await unlink(target).catch(() => {}); throw error; }

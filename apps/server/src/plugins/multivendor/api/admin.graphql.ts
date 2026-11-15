@@ -121,10 +121,77 @@ export const adminApiExtensions = gql`
 
         """Returns whether an administrator email can be used for a new seller."""
         sellerEmailAvailable(email: String!): Boolean!
+
+        """Billeteras digitales admitidas para cobrar con QR."""
+        digitalWalletOptions: [DigitalWalletOption!]!
+
+        """QR de billeteras del taller del canal activo."""
+        currentSellerDigitalWallets: [SellerDigitalWallet!]!
+
+        "Fondos predefinidos para la página del taller."
+        workshopBackgroundPresets: [WorkshopBackgroundPreset!]!
+
+        "Personalización de la página en la tienda del almacén del canal activo."
+        currentWorkshopStorefront: CurrentWorkshopStorefront!
+    }
+
+    type WorkshopBackgroundPreset {
+        code: String!
+        name: String!
+        css: String!
+        tone: String!
+    }
+
+    type CurrentWorkshopStorefront {
+        sellerProfileId: ID!
+        slug: String!
+        businessName: String!
+        storefront: WorkshopStorefront!
+    }
+
+    input UpdateWorkshopStorefrontInput {
+        backgroundType: WorkshopBackgroundType
+        backgroundPreset: String
+        gradientFrom: String
+        gradientTo: String
+        gradientAngle: Int
+        solidColor: String
+        backgroundImageId: ID
+        overlayOpacity: Int
+        primaryColor: String
+        accentColor: String
+        tagline: String
+        about: String
+        schedule: String
+        showAddress: Boolean
+        showPhone: Boolean
+        showWhatsapp: Boolean
+        showSocial: Boolean
+        showWholesaleLink: Boolean
+    }
+
+    type DigitalWalletOption {
+        code: String!
+        name: String!
+    }
+
+    type SellerDigitalWallet {
+        wallet: String!
+        name: String!
+        qr: Asset!
+    }
+
+    input SellerDigitalWalletInput {
+        wallet: String!
+        qrAssetId: ID!
     }
 
     extend type Mutation {
+        """Sustituye los QR de billeteras del taller del canal activo."""
+        setCurrentSellerDigitalWallets(wallets: [SellerDigitalWalletInput!]!): [SellerDigitalWallet!]!
         setChannelCombinedShippingPreference(enabled: Boolean!): Boolean!
+        "Guarda la personalización de la página en la tienda del almacén del canal activo."
+        updateCurrentWorkshopStorefront(input: UpdateWorkshopStorefrontInput!): CurrentWorkshopStorefront!
         updateMyAdministratorPersonalData(input: UpdateMyPersonalDataInput!): AdministratorPersonalData!
         saveWarehouseUser(input: SaveWarehouseUserInput!): WarehouseUser!
         removeWarehouseUser(id: ID!): Boolean!

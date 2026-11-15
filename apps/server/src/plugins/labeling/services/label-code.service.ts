@@ -17,9 +17,20 @@ export class LabelCodeService {
     async complete(ctx: RequestContext, batchId: string) {
         await this.connection.getRepository(ctx, LabelCode).update({ batchId, channelId: Number(ctx.channelId) }, { ready: true });
     }
-    async resolve(ctx: RequestContext, value: string) {
+    /** Consulta de solo lectura (sin bloqueo): identifica la variante de una etiqueta emitida en el canal activo. */
+    async find(ctx: RequestContext, value: string) {
+        const code = LabelCodeService.normalize(value);
+        const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { code, channelId: Number(ctx.channelId), ready: true } });
+        if (!label) throw new UserInputError('La etiqueta no está emitida o no pertenece a este almacén.');
+        return label;
+    }
+    private static normalize(value: string) {
         const code = value.trim().toLowerCase().replace(/^sbx1:/, 'SBX1:');
         if (!/^SBX1:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(code)) throw new UserInputError('Usa una etiqueta QR emitida por el sistema. Las etiquetas anteriores deben regenerarse.');
+        return code;
+    }
+    async resolve(ctx: RequestContext, value: string) {
+        const code = LabelCodeService.normalize(value);
         const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { code, channelId: Number(ctx.channelId), ready: true }, lock: { mode: 'pessimistic_write' } });
         if (!label) throw new UserInputError('La etiqueta no está emitida o no pertenece a este almacén.');
         return label;

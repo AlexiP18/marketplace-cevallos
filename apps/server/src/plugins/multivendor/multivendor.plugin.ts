@@ -2,7 +2,8 @@ import { PluginCommonModule, Type, VendurePlugin } from '@vendure/core';
 import { adminApiExtensions } from './api/admin.graphql';
 import { AdminSellerProfileResolver } from './api/admin-seller-profile.resolver';
 import { shopApiExtensions } from './api/shop.graphql';
-import { ShopSellerRegistrationResolver } from './api/shop-seller-registration.resolver';
+import { ScopedChannelSellerResolver } from './api/scoped-channel-seller.resolver';
+import { ShopProductWorkshopResolver, ShopSellerRegistrationResolver } from './api/shop-seller-registration.resolver';
 import { MULTIVENDOR_PLUGIN_OPTIONS } from './constants';
 import { SellerProfile } from './entities/seller-profile.entity';
 import { FinancialInstitution } from './entities/financial-institution.entity';
@@ -12,30 +13,35 @@ import { SellerAdministratorPhotoResolver } from './api/seller-administrator-pho
 import { WarehouseUserResolver } from './api/warehouse-user.resolver';
 import { WarehouseUser } from './entities/warehouse-user.entity';
 import { WarehouseUserService } from './services/warehouse-user.service';
+import { WorkshopStorefront } from './entities/workshop-storefront.entity';
+import { WorkshopStorefrontService } from './services/workshop-storefront.service';
+import { AdminWorkshopStorefrontResolver, ShopWorkshopStorefrontResolver } from './api/workshop-storefront.resolver';
 import { SellerProfileService } from './services/seller-profile.service';
 import { SellerRegistrationService } from './services/seller-registration.service';
 import { MultivendorPluginOptions } from './types';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
-    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser],
+    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser, WorkshopStorefront],
     providers: [
         SellerRegistrationService,
         SellerProfileService,
         AdministratorPersonalProfileService,
         WarehouseUserService,
+        WorkshopStorefrontService,
         {
             provide: MULTIVENDOR_PLUGIN_OPTIONS,
             useFactory: () => MultivendorPlugin.options,
         },
     ],
+    exports: [SellerProfileService],
     shopApiExtensions: {
         schema: shopApiExtensions,
-        resolvers: [ShopSellerRegistrationResolver],
+        resolvers: [ShopSellerRegistrationResolver, ShopProductWorkshopResolver, ShopWorkshopStorefrontResolver],
     },
     adminApiExtensions: {
         schema: adminApiExtensions,
-        resolvers: [AdminSellerProfileResolver, SellerAdministratorPhotoResolver, WarehouseUserResolver],
+        resolvers: [AdminSellerProfileResolver, SellerAdministratorPhotoResolver, WarehouseUserResolver, ScopedChannelSellerResolver, AdminWorkshopStorefrontResolver],
     },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',

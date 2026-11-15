@@ -17,7 +17,6 @@ import { catalogCart, type CartOrder } from "./actions";
 import { useCatalogPreview } from "./purchase";
 import { reservationSecondsLeft } from "@/features/orders/reservation-clock.mjs";
 import { money } from "./model";
-import { ProofUpload } from "./proof-upload";
 function Clock({
   reservation,
 }: {
@@ -166,9 +165,6 @@ export function CartDrawer({
                 <span>{t("total")}</span>
                 <strong>{money(order.totalWithTax, order.currencyCode)}</strong>
               </div>
-              {order.lines.every(
-                (l) => l.marketplaceWorkshop?.acceptsManualPayment,
-              ) && <ProofUpload />}
               <Link
                 href="/checkout"
                 className="catalog-cta flex min-h-11 items-center justify-center"

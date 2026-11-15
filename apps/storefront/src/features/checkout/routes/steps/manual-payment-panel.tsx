@@ -1,0 +1,217 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { CheckCircle2, Clock3, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Price } from "@/features/pricing/price";
+import { ProofUpload } from "@/features/catalog/proof-upload";
+import type { ProofDraft } from "@/features/catalog/purchase";
+import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction } from "../actions";
+import { PayPalButton } from "./paypal-button";
+
+/**
+ * Pago a cada taller tras reservar: por cada taller muestra el importe exacto de su parte y sus formas
+ * de cobro. Con PayPal el pago queda confirmado al instante (el servidor lo verifica con PayPal); con QR
+ * o transferencia se adjunta un comprobante que el despachador del taller valida en Bodega.
+ */
+export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string; onReservationLost: () => void }) {
+  const t = useTranslations("Checkout");
+  const client = useQueryClient();
+  const instructions = useQuery({
+    queryKey: ["payment-instructions", jobId],
+    queryFn: async () => {
+      const result = await getPaymentInstructions(jobId);
+      if (result.error) throw new Error(result.error);
+      return result.instructions ?? [];
+    },
+  });
+
+  if (instructions.isLoading) {
+    return (
+      <p role="status" className="flex items-center gap-2 rounded-md border p-3 text-sm">
+        <Loader2 className="h-4 w-4 animate-spin" /> {t("loadingInstructions")}
+      </p>
+    );
+  }
+  if (instructions.error || !instructions.data) {
+    // Si la reserva venció o ya no está disponible, el comprador puede volver a reservar sin recargar la página.
+    return (
+      <div role="alert" className="space-y-3 rounded-md border border-destructive/40 p-3 text-sm">
+        <p className="text-destructive">{instructions.error instanceof Error ? instructions.error.message : t("unexpectedError")}</p>
+        <Button type="button" variant="outline" onClick={onReservationLost}>{t("reserveAgain")}</Button>
+      </div>
+    );
+  }
+  const done = instructions.data.every((item) => item.paid || item.proofStatus === "PENDING" || item.proofStatus === "APPROVED");
+  const allPaid = instructions.data.every((item) => item.paid);
+  return (
+    <section className="space-y-4" aria-label={t("manualInstructionsTitle")}>
+      <div>
+        <h3 className="font-semibold text-lg">{t("manualInstructionsTitle")}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{t("manualInstructionsHelp")}</p>
+      </div>
+      {instructions.data.map((item) => (
+        <WorkshopPayment
+          key={item.channelCode}
+          jobId={jobId}
+          instruction={item}
+          onSent={() => client.invalidateQueries({ queryKey: ["payment-instructions", jobId] })}
+        />
+      ))}
+      {done && (
+        <p role="status" className="border border-primary p-4 text-sm">
+          {allPaid ? t("allPaid") : t("allProofsSent")}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function WorkshopPayment({ jobId, instruction, onSent }: { jobId: string; instruction: PaymentInstruction; onSent: () => void }) {
+  const t = useTranslations("Checkout");
+  const [proof, setProof] = useState<ProofDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const status = instruction.proofStatus;
+  const paid = instruction.paid;
+  const canSend = !paid && (status === null || status === "REJECTED");
+
+  async function send() {
+    if (!proof || proof.reference.trim().length < 3 || proof.institution.trim().length < 3) {
+      setError(t("proofRequired"));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await submitBankProof(jobId, {
+        channelCode: instruction.channelCode,
+        reference: proof.reference,
+        institution: proof.institution,
+        amount: instruction.amount,
+        file: proof.file,
+      });
+      setProof(null);
+      onSent();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("unexpectedError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="space-y-4 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-semibold">{t("payTo", { workshop: instruction.workshop })}</p>
+        <p className="font-mono text-lg font-bold">
+          <Price value={instruction.amount} currencyCode={instruction.currencyCode} />
+        </p>
+      </div>
+      {!instruction.acceptsManualPayment && !instruction.paypal && !paid && <p role="alert" className="text-sm text-destructive">{t("workshopNoManualPayment")}</p>}
+
+      {paid && (
+        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> {t("workshopPaid")}</p>
+      )}
+
+      {!paid && instruction.paypal && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{t("payWithPayPal")}</p>
+          {instruction.paypal.environment === "sandbox" && <p className="text-xs text-muted-foreground">{t("paypalSandboxNotice")}</p>}
+          <PayPalButton
+            config={{ clientId: instruction.paypal.clientId, currencyCode: instruction.currencyCode }}
+            disabled={busy}
+            createOrder={() => createSellerPayPalOrder(jobId, instruction.channelCode)}
+            onApprove={async (paypalOrderId) => {
+              setBusy(true);
+              setError("");
+              try {
+                await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId);
+                onSent();
+              } catch (cause) {
+                setError(cause instanceof Error ? cause.message : t("paypalError"));
+              } finally {
+                setBusy(false);
+              }
+            }}
+            onError={setError}
+          />
+          {instruction.acceptsManualPayment && <p className="text-xs text-muted-foreground">{t("orPayManually")}</p>}
+        </div>
+      )}
+
+      {!paid && instruction.wallets.length > 0 && (
+        <div className="space-y-2">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <QrCode className="h-4 w-4" /> {t("scanQrTitle")}
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {instruction.wallets.map((wallet) => (
+              <figure key={wallet.wallet} className="space-y-1 text-center">
+                <img
+                  src={wallet.qr.preview}
+                  alt={t("qrAlt", { wallet: wallet.name, workshop: instruction.workshop })}
+                  className="h-48 w-48 border bg-white object-contain p-2"
+                />
+                <figcaption className="text-sm">{wallet.name}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!paid && instruction.bankAccount && (
+        <div className="space-y-1 text-sm">
+          <p className="flex items-center gap-2 font-medium">
+            <Landmark className="h-4 w-4" /> {t("bankTransferTitle")}
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-muted-foreground">
+            <dt>{t("bankName")}</dt>
+            <dd className="text-foreground">{instruction.bankAccount.bankName}</dd>
+            <dt>{t("accountType")}</dt>
+            <dd className="text-foreground">{t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")}</dd>
+            <dt>{t("accountNumber")}</dt>
+            <dd className="font-mono text-foreground">{instruction.bankAccount.accountNumber}</dd>
+            {instruction.bankAccount.accountHolderName && (
+              <>
+                <dt>{t("accountHolder")}</dt>
+                <dd className="text-foreground">{instruction.bankAccount.accountHolderName}</dd>
+              </>
+            )}
+            {instruction.bankAccount.accountHolderId && (
+              <>
+                <dt>{t("accountHolderId")}</dt>
+                <dd className="font-mono text-foreground">{instruction.bankAccount.accountHolderId}</dd>
+              </>
+            )}
+          </dl>
+        </div>
+      )}
+
+      {!paid && status === "PENDING" && (
+        <p role="status" className="flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4" /> {t("proofStatusPending")}</p>
+      )}
+      {status === "APPROVED" && (
+        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> {t("proofStatusApproved")}</p>
+      )}
+      {!paid && status === "REJECTED" && (
+        <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><XCircle className="h-4 w-4" /> {t("proofStatusRejected")}</p>
+      )}
+
+      {/* Errores de PayPal o del comprobante: se muestran siempre, también en talleres que solo cobran con PayPal. */}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {canSend && instruction.acceptsManualPayment && (
+        <div className="space-y-3">
+          <ProofUpload proof={proof} setProof={setProof} title={t("proofForWorkshop", { workshop: instruction.workshop })} />
+          <Button type="button" onClick={send} disabled={busy || !proof}>
+            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {t("proofSendWorkshop")}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}

@@ -47,8 +47,6 @@ export const sellerProfileDetailDocument = graphql(`
             adminEmail
             adminPhone
             paymentModalities {
-                payphone
-                deuna
                 paypal
                 transferenciaBancaria
                 pagoEnLocal
@@ -342,8 +340,6 @@ function SellerProfileDetailPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="flex flex-wrap gap-2">
-                            <PaymentBadge label="Payphone" enabled={profile.paymentModalities.payphone} />
-                            <PaymentBadge label="DeUna" enabled={profile.paymentModalities.deuna} />
                             <PaymentBadge label="PayPal" enabled={profile.paymentModalities.paypal} />
                             <PaymentBadge label="Transferencia Bancaria" enabled={profile.paymentModalities.transferenciaBancaria} />
                             <PaymentBadge label="Pago en Local" enabled={profile.paymentModalities.pagoEnLocal} />

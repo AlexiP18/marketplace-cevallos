@@ -5,13 +5,17 @@ import { query, mutate } from "@/platform/vendure/api";
 import { setAuthToken } from "@/platform/vendure/auth-token";
 import { updateTag } from "next/cache";
 import { loadCatalog } from "./data";
+import { getActiveCustomer } from "@/features/account/customer";
 import { readFilters } from "./model";
 export async function refreshCatalog(params: string) {
   return loadCatalog(readFilters(new URLSearchParams(params)));
 }
 export async function addCatalogItems(
   items: { productVariantId: string; quantity: number }[],
-) {
+): Promise<{ success: boolean; message: string; requiresLogin?: true }> {
+  // Solo los clientes registrados compran (ECOMM-69).
+  if (!(await getActiveCustomer()))
+    return { success: false, message: "", requiresLogin: true };
   if (
     !items.length ||
     items.length > 12 ||
@@ -78,6 +82,7 @@ export interface CartOrder {
       code: string;
       name: string;
       acceptsManualPayment: boolean;
+      acceptsPayPal?: boolean;
     } | null;
     productVariant: { id: string; name: string; sku: string };
   }[];

@@ -61,8 +61,6 @@ async function runTest() {
             contactPhone: '+593987654321',
         },
         paymentModalities: {
-            payphone: true,
-            deuna: true,
             paypal: false,
             transferenciaBancaria: true,
             pagoEnLocal: true,

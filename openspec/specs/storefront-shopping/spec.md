@@ -78,11 +78,15 @@ Las métricas, atributos y verificaciones SHALL reflejar datos publicados. La de
 - **THEN** se informa del fallo y se permite reintentar sin sustituir datos comerciales por inventario ficticio
 
 ### Requirement: Carrito multi taller y comprobante del comprador
-El carrito SHALL agrupar líneas por taller y mostrar vigencia de reservas usando vencimiento del servidor. El comprobante SHALL guardarse de forma privada solo para pedidos propios pendientes y nunca aprobar el pago por su carga.
+El carrito SHALL agrupar líneas por taller y mostrar vigencia de reservas usando vencimiento del servidor. Tras reservar, el checkout SHALL mostrar para cada taller su importe exacto, sus códigos QR de billeteras digitales y sus datos de transferencia. El comprador SHALL subir un comprobante por taller con el importe de ese taller. Cada comprobante SHALL guardarse de forma privada solo para pedidos propios pendientes y nunca aprobar el pago por su carga.
 
 #### Scenario: Comprobante ajeno o archivo inválido
 - **WHEN** se adjunta un archivo inválido o se intenta acceder al pedido de otra sesión
 - **THEN** el servidor rechaza la operación sin modificar el pago ni registrar el archivo
+
+#### Scenario: Carrito con dos talleres
+- **WHEN** el comprador reserva un carrito con productos de dos talleres y elige pagar por QR o transferencia
+- **THEN** ve el QR y el importe de cada taller y cada comprobante queda pendiente solo en el pedido de su taller
 
 ### Requirement: Vistas diferenciadas B2C y B2B
 El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C con hero, categorías, productos y talleres. El modo Mayorista B2B SHALL mostrar el catálogo técnico y curvas de 6/12 pares. El selector SHALL cambiar la vista completa conservando idioma, carrito y parámetros compatibles de URL mediante navegación sin recargar el documento.
@@ -94,3 +98,72 @@ El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C
 #### Scenario: Entrada directa
 - **WHEN** el comprador abre el inicio o catálogo sin modo explícito o con modo inválido
 - **THEN** obtiene la vista B2C editorial; con modo=b2b obtiene la vista mayorista técnica
+
+### Requirement: Talleres y sus productos
+La tienda SHALL ofrecer un listado de los talleres activos y una página por taller con su perfil público (logo, dirección, teléfono, WhatsApp, redes y sitio web) y sus productos publicados, con los filtros, el orden y la paginación de la búsqueda. La ficha de producto SHALL indicar el taller y enlazar a su página. Los enlaces de contacto SHALL construirse solo con teléfonos y URLs `https` válidos.
+
+#### Scenario: Conocer un taller
+- **GIVEN** un taller activo con productos publicados
+- **WHEN** el comprador abre su página desde el listado de talleres
+- **THEN** ve su perfil y únicamente los productos de ese taller, y puede filtrarlos y ordenarlos
+
+#### Scenario: Del producto al taller
+- **WHEN** el comprador abre la ficha de un producto
+- **THEN** ve el nombre del taller y un enlace a su página
+
+#### Scenario: Taller inexistente o inactivo
+- **WHEN** se abre la página de un slug inexistente o de un taller no activo
+- **THEN** la tienda responde «no encontrado»
+
+### Requirement: Página del taller personalizada
+La página de un taller SHALL aplicar el fondo, los colores y la información que el taller configuró, con texto de contraste suficiente sobre el fondo. SHALL mostrar solo los datos de contacto que el taller decidió publicar. El listado de talleres SHALL mostrar el fondo y el lema de cada uno. Un taller sin personalización SHALL verse con el diseño por defecto. La tienda SHALL descartar un fondo que no sea un degradado, un color o un patrón SVG en `data:`.
+
+#### Scenario: Taller personalizado
+- **GIVEN** un taller activo con fondo degradado, colores, lema, descripción y horario
+- **WHEN** el comprador abre su página
+- **THEN** la cabecera muestra ese fondo y los colores, junto con el lema, la descripción y el horario
+
+#### Scenario: Contactos ocultos
+- **GIVEN** un taller que ocultó sus redes sociales
+- **WHEN** el comprador abre su página
+- **THEN** ve el teléfono y WhatsApp, pero no los enlaces a redes ni al sitio web
+
+#### Scenario: Taller sin personalización
+- **GIVEN** un taller que nunca configuró su página
+- **WHEN** el comprador abre su página
+- **THEN** se muestra el diseño por defecto con todos sus datos de contacto válidos
+
+### Requirement: Compra solo para clientes registrados
+Solo un cliente con sesión iniciada SHALL poder agregar productos al carrito desde la tienda, completar el checkout y pagar. Vendure SHALL rechazar la compra como invitado. Sin sesión, la tienda SHALL mostrar un aviso para iniciar sesión o registrarse que regrese a la misma página, sin modificar el carrito.
+
+#### Scenario: Agregar al carrito sin sesión
+- **GIVEN** un visitante sin sesión en la ficha de un producto o en el catálogo mayorista
+- **WHEN** intenta agregar un producto al carrito
+- **THEN** ve el aviso para iniciar sesión o crear una cuenta y el carrito no cambia
+
+#### Scenario: Volver después de iniciar sesión
+- **GIVEN** un visitante que abrió el aviso desde la ficha de un producto
+- **WHEN** inicia sesión desde el aviso
+- **THEN** vuelve a esa ficha con las opciones elegidas y puede agregar el producto al carrito
+
+#### Scenario: Compra como invitado por API
+- **GIVEN** un carrito sin sesión
+- **WHEN** se intenta asignar un cliente con nombre y correo o pasar al pago
+- **THEN** Vendure rechaza la operación y el pedido no reserva stock
+
+### Requirement: Teléfono del cliente con formato de Ecuador
+El teléfono del cliente SHALL ser opcional. Si se indica al registrarse o al actualizar la cuenta, SHALL ser un celular de Ecuador de 10 dígitos que empiece con `09`, y el servidor SHALL guardarlo con el formato `09X XXX XXXX`. El formulario de registro SHALL formatear el número mientras se escribe.
+
+#### Scenario: Celular válido
+- **GIVEN** un visitante en el registro de clientes
+- **WHEN** escribe `0962646958` y crea la cuenta
+- **THEN** el campo muestra `096 264 6958` y el cliente queda guardado con ese teléfono
+
+#### Scenario: Número inválido
+- **GIVEN** un registro con el teléfono `+1 (555) 000-0000` o con menos de 10 dígitos
+- **WHEN** se envía desde la tienda o directamente a la API
+- **THEN** se rechaza con un mensaje que indica el formato `096 264 6958` y no se crea la cuenta
+
+#### Scenario: Sin teléfono
+- **WHEN** el visitante deja el teléfono vacío
+- **THEN** la cuenta se crea sin teléfono

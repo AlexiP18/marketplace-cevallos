@@ -16,6 +16,16 @@ export const shopApiExtensions = gql`
         activeSellerProfiles(options: SellerProfileListOptions): PublicSellerProfileList!
     }
 
+    extend type Product {
+        "Taller público dueño del producto; nulo si no tiene un único taller activo."
+        workshop: PublicSellerProfile
+    }
+
+    extend type PublicSellerProfile {
+        "Personalización de la página del taller; nula si no la configuró."
+        storefront: WorkshopStorefront
+    }
+
     extend type Mutation {
         """
         Public mutation for new vendors/almacenistas to register into the marketplace.

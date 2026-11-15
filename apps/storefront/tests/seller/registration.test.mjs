@@ -11,10 +11,11 @@ const cache = path.join(root, 'node_modules/.cache');
 mkdirSync(cache, {recursive: true});
 const output = mkdtempSync(path.join(cache, 'seller-registration-'));
 after(() => rmSync(output, {recursive: true, force: true}));
-for (const name of ['ruc', 'schema']) {
-    const source = readFileSync(path.join(registration, `${name}.ts`), 'utf8');
+// El formato de celular vive en `src/lib/ecuador-mobile.ts`, compartido con el registro de clientes (ECOMM-70).
+for (const [name, file] of [['ecuador-mobile', path.join(root, 'src/lib/ecuador-mobile.ts')], ['ruc', path.join(registration, 'ruc.ts')], ['schema', path.join(registration, 'schema.ts')]]) {
+    const source = readFileSync(file, 'utf8');
     const {outputText} = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022}});
-    writeFileSync(path.join(output, `${name}.mjs`), outputText.replace("'./ruc'", "'./ruc.mjs'"));
+    writeFileSync(path.join(output, `${name}.mjs`), outputText.replace("'./ruc'", "'./ruc.mjs'").replace("'@/lib/ecuador-mobile'", "'./ecuador-mobile.mjs'"));
 }
 const {validateEcuadorianRuc, formatEcuadorianMobile, slugify} = await import(path.join(output, 'ruc.mjs'));
 const {createSellerSchema} = await import(path.join(output, 'schema.mjs'));
@@ -81,7 +82,7 @@ const valid = {
     businessName: 'Calzados Andes', slug: 'calzados-andes', address: 'Av. Cevallos 12-45', businessContactPhone: '096 264 6958', socialWhatsapp: '',
     obligadoContabilidad: false, ruc: NATURAL, taxContactPhone: '096 264 6958', regimenSri: 'GENERAL',
     firstName: 'Ana', lastName: 'Lopez', emailAddress: 'ana@taller.ec', password: 'clave-segura', confirmPassword: 'clave-segura', adminContactPhone: '096 264 6958',
-    payphone: true, deuna: false, paypal: false, transferenciaBancaria: false, pagoEnLocal: false,
+    paypal: false, transferenciaBancaria: true, pagoEnLocal: false,
     primaryBankName: 'Banco Pichincha', primaryAccountType: 'AHORROS', primaryAccountNumber: '2201928374', primaryAccountHolderName: 'Ana Lopez', primaryAccountHolderId: NATURAL.slice(0, 10),
     hasSecondaryAccount: false,
 };
@@ -99,7 +100,7 @@ test('el esquema acepta un registro válido y devuelve las claves de traducción
     assert.deepEqual(issues({...valid, ruc: `171003406${(check10('171003406') + 1) % 10}001`}), ['vRucInvalid']);
     assert.deepEqual(issues({...valid, ruc: '123'}).slice(0, 1), ['vRucLength']);
     assert.deepEqual(issues({...valid, confirmPassword: 'otra-clave-1'}), ['vPasswordsMismatch']);
-    assert.deepEqual(issues({...valid, payphone: false}), ['vPaymentRequired']);
+    assert.deepEqual(issues({...valid, transferenciaBancaria: false}), ['vPaymentRequired']);
     assert.deepEqual(issues({...valid, emailAddress: 'sin-arroba'}), ['vEmail']);
 });
 

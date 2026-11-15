@@ -72,12 +72,17 @@ El alta iniciada por un superadministrador SHALL dejar el perfil activo; el regi
 - **THEN** su perfil queda pendiente de aprobación
 
 ### Requirement: Directorio público de vendedores activos
-La consulta pública del directorio SHALL listar únicamente perfiles con estado activo.
+La consulta pública del directorio SHALL listar únicamente perfiles con estado activo. La consulta pública por slug y el taller asociado a un producto SHALL responder solo con perfiles activos; un perfil pendiente, rechazado o suspendido no SHALL exponer su dirección ni su contacto.
 
 #### Scenario: Directorio con perfiles pendientes
 - **GIVEN** un perfil activo y otro pendiente
 - **WHEN** se consulta el directorio público
 - **THEN** solo aparece el perfil activo
+
+#### Scenario: Perfil suspendido por slug
+- **GIVEN** un taller suspendido
+- **WHEN** se consulta su perfil público por slug o el taller de uno de sus productos
+- **THEN** la respuesta es vacía y no incluye su dirección ni su teléfono
 
 ### Requirement: Alcance de datos del canal
 Los informes de estadísticas y las plantillas de etiquetas SHALL consultar los datos del canal activo, de manera que el canal creado para un vendedor sirva como ámbito de esas capacidades.
@@ -86,6 +91,24 @@ Los informes de estadísticas y las plantillas de etiquetas SHALL consultar los 
 - **GIVEN** dos canales con pedidos y variantes distintos
 - **WHEN** un administrador autorizado consulta estadísticas en el canal de un vendedor
 - **THEN** el informe no incorpora los pedidos ni el catálogo del otro canal
+
+### Requirement: Vendedores y canales visibles para un almacén
+Las consultas administrativas de canales y vendedores SHALL responder a un usuario que no es superadministrador solo con los canales en los que tiene permisos y los vendedores de esos canales, aunque envíe otros filtros. El dashboard del almacén no SHALL mostrar las secciones de configuración de vendedores ni de canales, ni siquiera al abrir sus rutas directamente. El superadministrador SHALL conservar la consulta completa.
+
+#### Scenario: Listado desde un almacén
+- **GIVEN** un administrador del almacén Nike y otros cinco canales con sus vendedores
+- **WHEN** consulta los canales o vendedores, incluso con un filtro `OR` por otro canal
+- **THEN** solo obtiene el canal y el vendedor de Nike
+
+#### Scenario: Detalle de otro almacén
+- **GIVEN** un administrador del almacén Nike
+- **WHEN** consulta el canal o el vendedor de otro almacén por su id
+- **THEN** la respuesta es vacía
+
+#### Scenario: Ruta de canales en el dashboard
+- **GIVEN** un administrador de almacén autenticado en el dashboard
+- **WHEN** abre la configuración de canales o vendedores
+- **THEN** el menú no muestra esas secciones y la ruta indica que no está disponible
 
 ## Known limitations
 

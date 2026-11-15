@@ -1,0 +1,79 @@
+import { Injectable } from '@nestjs/common';
+import { Asset, AssetType, ForbiddenError, ID, Permission, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
+import { SellerProfile } from '../entities/seller-profile.entity';
+import { WorkshopStorefront } from '../entities/workshop-storefront.entity';
+import {
+    DEFAULT_WORKSHOP_STOREFRONT,
+    mergeWorkshopStorefront,
+    resolveWorkshopTheme,
+    WORKSHOP_BACKGROUND_PRESETS,
+    type WorkshopStorefrontInput,
+    type WorkshopStorefrontSettings,
+} from '../workshop-theme';
+
+const SETTINGS_KEYS = Object.keys(DEFAULT_WORKSHOP_STOREFRONT).filter(key => key !== 'backgroundImageId') as Array<Exclude<keyof WorkshopStorefrontSettings, 'backgroundImageId'>>;
+
+/** Página pública del taller: configuración propia del almacén del canal activo y su vista en la tienda. */
+@Injectable()
+export class WorkshopStorefrontService {
+    constructor(private connection: TransactionalConnection) {}
+
+    backgroundPresets() {
+        return WORKSHOP_BACKGROUND_PRESETS;
+    }
+
+    /** Perfil del canal activo, solo para quien administra ese almacén (UpdateSeller en el canal). */
+    private async ownerProfile(ctx: RequestContext): Promise<SellerProfile> {
+        if (!ctx.userHasAllPermissions([Permission.UpdateSeller])) throw new ForbiddenError();
+        const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: ctx.channelId } }, relations: ['channel'] });
+        if (!profile) throw new UserInputError('Selecciona el canal de tu almacén para configurar su página.');
+        return profile;
+    }
+
+    private settingsOf(row: WorkshopStorefront | null): WorkshopStorefrontSettings {
+        if (!row) return { ...DEFAULT_WORKSHOP_STOREFRONT };
+        const settings = Object.fromEntries(SETTINGS_KEYS.map(key => [key, row[key]])) as Omit<WorkshopStorefrontSettings, 'backgroundImageId'>;
+        return { ...settings, backgroundImageId: row.backgroundImage ? String(row.backgroundImage.id) : null };
+    }
+
+    /** Vista común a la Admin y la Shop API: valores guardados más los colores y el fondo ya resueltos. */
+    private view(row: WorkshopStorefront | null) {
+        const settings = this.settingsOf(row);
+        // Si la imagen se eliminó, se vuelve al fondo predefinido para no dejar la cabecera sin fondo.
+        const effective = settings.backgroundType === 'IMAGE' && !row?.backgroundImage ? { ...settings, backgroundType: 'PRESET' as const } : settings;
+        return { ...effective, ...resolveWorkshopTheme(effective), backgroundImage: row?.backgroundImage ?? null, configured: !!row };
+    }
+
+    private findRow(ctx: RequestContext, profileId: ID) {
+        return this.connection.getRepository(ctx, WorkshopStorefront).findOne({ where: { sellerProfile: { id: profileId } } });
+    }
+
+    async current(ctx: RequestContext) {
+        const profile = await this.ownerProfile(ctx);
+        return { sellerProfileId: profile.id, slug: profile.slug, businessName: profile.businessName, storefront: this.view(await this.findRow(ctx, profile.id)) };
+    }
+
+    async update(ctx: RequestContext, input: WorkshopStorefrontInput) {
+        const profile = await this.ownerProfile(ctx);
+        const repo = this.connection.getRepository(ctx, WorkshopStorefront);
+        const row = await this.findRow(ctx, profile.id);
+        const merged = mergeWorkshopStorefront(this.settingsOf(row), input);
+        if ('error' in merged) throw new UserInputError(merged.error);
+        const { backgroundImageId, ...values } = merged.value;
+        let backgroundImage: Asset | null = null;
+        if (backgroundImageId) {
+            const asset = await this.connection.getRepository(ctx, Asset).findOne({ where: { id: backgroundImageId }, relations: ['channels'] });
+            if (!asset || asset.type !== AssetType.IMAGE) throw new UserInputError('Selecciona una imagen válida para el fondo.');
+            if (!asset.channels.some(channel => String(channel.id) === String(profile.channel.id))) throw new ForbiddenError();
+            backgroundImage = asset;
+        }
+        const saved = await repo.save(repo.create({ ...(row ?? {}), ...values, backgroundImage, sellerProfile: { id: profile.id } }));
+        return { sellerProfileId: profile.id, slug: profile.slug, businessName: profile.businessName, storefront: this.view(await this.findRow(ctx, saved.sellerProfile.id)) };
+    }
+
+    /** Página pública de un taller; nula si nunca se personalizó (la tienda usa su diseño por defecto). */
+    async publicView(ctx: RequestContext, profileId: ID) {
+        const row = await this.findRow(ctx, profileId);
+        return row ? this.view(row) : null;
+    }
+}

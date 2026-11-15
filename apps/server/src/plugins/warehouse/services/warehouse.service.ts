@@ -14,6 +14,7 @@ import { WarehousePickScan } from '../entities/warehouse-pick-scan.entity';
 import { WarehouseOrderOperation } from '../entities/warehouse-order-operation.entity';
 import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
+import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
 type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string };
@@ -33,6 +34,7 @@ export class WarehouseService {
         private fulfillments: FulfillmentService,
         private labelCodes: LabelCodeService,
         private reservations: WarehouseReservation,
+        private sellerProfiles: SellerProfileService,
     ) {}
 
     private async operationalOrder(ctx: RequestContext, orderId: ID, lock = false) {
@@ -84,36 +86,85 @@ export class WarehouseService {
         return true;
     }
 
-    async saveCustomerProof(ctx: RequestContext, input: {reference: string; institution: string; amount: number; file: string}, expiresAt: Date) {
+    /** Pedido activo del comprador, bloqueado, con sus pedidos hijo por taller (también bloqueados). */
+    private async customerOrderWithChildren(tx: RequestContext, ctx: RequestContext) {
         const id = ctx.session?.activeOrderId;
         if (!id) throw new ForbiddenError();
+        await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [id]);
+        const order = await this.connection.findOneInChannel(tx, Order, id, tx.channelId, {relations: ['customer.user']});
+        if (!order || order.state !== 'ArrangingPayment' || (order.customer?.user && String(order.customer.user.id) !== String(ctx.activeUserId))) throw new ForbiddenError();
+        const ids = await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE "aggregateOrderId"=$1 ORDER BY id', [order.id]);
+        for (const child of ids) {
+            await this.connection.getRepository(tx, Order).query('SELECT pg_advisory_xact_lock($1,$2)', [17917761, child.id]);
+            await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [child.id]);
+        }
+        const children = await this.connection.getRepository(tx, Order).find({where: {aggregateOrderId: order.id}, relations: ['lines', 'payments'], order: {id: 'ASC'}});
+        return {order, children};
+    }
+
+    private async childSeller(tx: RequestContext, child: Order) {
+        const channelId = Number(child.lines[0]?.sellerChannelId);
+        if (!channelId || child.lines.some(line => Number(line.sellerChannelId) !== channelId)) throw new ForbiddenError();
+        const seller = await this.connection.getRepository(tx, SellerProfile).findOne({where: {channel: {id: channelId}}, relations: ['channel']});
+        if (!seller) throw new ForbiddenError();
+        return seller;
+    }
+
+    private static acceptsManualPayment(seller: SellerProfile) {
+        return seller.status === 'ACTIVE' && (Boolean(seller.paymentModalities?.transferenciaBancaria) || (seller.digitalWallets ?? []).length > 0);
+    }
+
+    /**
+     * Comprobante del comprador para la parte de un taller (`channelCode`). El importe debe ser el del
+     * pedido de ese taller; solo se registra en su pedido hijo y queda pendiente de revisión en Bodega.
+     */
+    async saveCustomerProof(ctx: RequestContext, input: {channelCode: string; reference: string; institution: string; amount: number; file: string}, expiresAt: Date) {
         return this.connection.withTransaction(ctx, async tx => {
-            await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [id]);
-            const order = await this.connection.findOneInChannel(tx, Order, id, tx.channelId, {relations: ['lines', 'shippingLines', 'payments', 'customer.user']});
-            if (!order || order.state !== 'ArrangingPayment' || (order.customer?.user && String(order.customer.user.id) !== String(ctx.activeUserId))) throw new ForbiddenError();
+            const {children} = await this.customerOrderWithChildren(tx, ctx);
             if (expiresAt <= new Date()) throw new UserInputError('La reserva expiró.');
-            validatePaymentProof(input, order.totalWithTax);
-            const ids = await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE "aggregateOrderId"=$1 ORDER BY id', [order.id]);
-            for (const child of ids) {
-                await this.connection.getRepository(tx, Order).query('SELECT pg_advisory_xact_lock($1,$2)', [17917761, child.id]);
-                await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [child.id]);
-            }
-            const children = await this.connection.getRepository(tx, Order).find({where: {aggregateOrderId: order.id}, relations: ['lines', 'shippingLines', 'payments']});
-            if (!children.length || children.some(child => child.state !== 'ArrangingPayment' || child.payments.some(p => ['Settled','Authorized'].includes(p.state)))) throw new UserInputError('El pedido no admite comprobantes pendientes.');
-            if (expiresAt <= new Date()) throw new UserInputError('La reserva expiró.');
-            const repo = this.connection.getRepository(tx, WarehouseOrderOperation);
+            if (!children.length) throw new UserInputError('El pedido todavía no está preparado para recibir comprobantes.');
             for (const child of children) {
-                const channelId = Number(child.lines[0]?.sellerChannelId);
-                if (!channelId || child.lines.some(line => Number(line.sellerChannelId) !== channelId)) throw new ForbiddenError();
-                const seller = await this.connection.getRepository(tx, SellerProfile).findOne({where:{channel:{id:channelId}}});
-                if (seller?.status !== 'ACTIVE' || (!seller.paymentModalities?.transferenciaBancaria && !seller.paymentModalities?.deuna)) throw new UserInputError('Este taller no acepta transferencia ni Deuna.');
-                const record = await repo.findOneBy({orderId: Number(child.id), channelId}) || new WarehouseOrderOperation({orderId: Number(child.id), channelId});
+                const seller = await this.childSeller(tx, child);
+                if (seller.channel.code !== input.channelCode) continue;
+                if (child.state !== 'ArrangingPayment' || child.payments.some(p => ['Settled', 'Authorized'].includes(p.state))) throw new UserInputError('La parte de este taller no admite comprobantes pendientes.');
+                if (!WarehouseService.acceptsManualPayment(seller)) throw new UserInputError('Este taller no acepta transferencia ni billeteras digitales.');
+                validatePaymentProof(input, child.totalWithTax);
+                const repo = this.connection.getRepository(tx, WarehouseOrderOperation);
+                const record = await repo.findOneBy({orderId: Number(child.id), channelId: Number(seller.channel.id)}) || new WarehouseOrderOperation({orderId: Number(child.id), channelId: Number(seller.channel.id)});
                 if (record.details?.status === 'APPROVED') throw new UserInputError('El comprobante ya fue aprobado.');
-                record.details = {...record.details, reference: input.reference.trim(), institution: input.institution.trim(), amount: child.totalWithTax, aggregateAmount: input.amount, status: 'PENDING', uploadedBy: 'CUSTOMER', uploadedAt: new Date().toISOString()};
+                record.details = {...record.details, reference: input.reference.trim(), institution: input.institution.trim(), amount: child.totalWithTax, status: 'PENDING', uploadedBy: 'CUSTOMER', uploadedAt: new Date().toISOString()};
                 record.proof = input.file;
                 await repo.save(record);
+                return true;
             }
-            return true;
+            throw new UserInputError('El taller indicado no forma parte de este pedido.');
+        });
+    }
+
+    /** Qué pagar a cada taller del pedido activo: importe exacto, QR, cuenta de transferencia y estado del comprobante. */
+    async paymentInstructions(ctx: RequestContext) {
+        return this.connection.withTransaction(ctx, async tx => {
+            const {children} = await this.customerOrderWithChildren(tx, ctx);
+            const result = [];
+            for (const child of children) {
+                const seller = await this.childSeller(tx, child);
+                const record = await this.connection.getRepository(tx, WarehouseOrderOperation).findOneBy({orderId: Number(child.id), channelId: Number(seller.channel.id)});
+                const transfer = Boolean(seller.paymentModalities?.transferenciaBancaria);
+                const account = seller.primaryBankAccount;
+                result.push({
+                    channelId: Number(seller.channel.id),
+                    channelCode: seller.channel.code,
+                    workshop: seller.businessName,
+                    amount: child.totalWithTax,
+                    currencyCode: child.currencyCode,
+                    acceptsManualPayment: WarehouseService.acceptsManualPayment(seller),
+                    bankAccount: transfer && account ? {bankName: account.bankName, accountType: account.accountType, accountNumber: account.accountNumber, accountHolderName: account.accountHolderName ?? null, accountHolderId: account.accountHolderId ?? null} : null,
+                    wallets: await this.sellerProfiles.walletsView(tx, seller),
+                    proofStatus: record?.details?.status ?? null,
+                    paid: child.payments.some(payment => ['Settled', 'Authorized'].includes(payment.state)),
+                });
+            }
+            return result;
         });
     }
 
@@ -240,6 +291,27 @@ export class WarehouseService {
         }
         const shelf = await repo.save(new WarehouseShelf({ channel: profile.channel, stockLocation: location, code, description }));
         return { id: shelf.id, code, description, active: true, stockLocationId: location.id, pairs: 0 };
+    }
+
+    /**
+     * Traduce lo leído con la cámara o un lector a una variante del almacén activo: el QR individual `SBX1:`
+     * (solo lectura, no lo marca como usado) o el código de barras con el SKU. Sin escrituras.
+     */
+    async scanLookup(ctx: RequestContext, value: string) {
+        const profile = await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO', 'DESPACHADOR']);
+        const raw = (value || '').trim();
+        if (!raw || raw.length > 200) throw new UserInputError('Lee un código QR o de barras válido.');
+        const isLabel = /^sbx1:/i.test(raw);
+        const variantId = isLabel ? (await this.labelCodes.find(ctx, raw)).productVariantId : undefined;
+        const variant = await this.connection.getRepository(ctx, ProductVariant).createQueryBuilder('variant')
+            .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', { channelId: profile.channel.id })
+            .leftJoinAndSelect('variant.translations', 'translation')
+            .where('variant.deletedAt IS NULL')
+            .andWhere(isLabel ? 'variant.id = :variantId' : 'UPPER(variant.sku) = :sku', isLabel ? { variantId } : { sku: raw.toUpperCase() })
+            .getOne();
+        if (!variant) throw new UserInputError(isLabel ? 'La etiqueta no pertenece a una variante de este almacén.' : `No hay una variante con el código ${raw} en este almacén.`);
+        const name = variant.translations.find(t => t.languageCode === ctx.languageCode)?.name ?? variant.translations[0]?.name ?? variant.sku;
+        return { variantId: variant.id, sku: variant.sku, variantName: name, source: isLabel ? 'LABEL_QR' : 'BARCODE' };
     }
 
     async inventory(ctx: RequestContext, search = '') {

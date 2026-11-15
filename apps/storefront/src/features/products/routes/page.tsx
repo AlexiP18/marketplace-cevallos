@@ -1,9 +1,11 @@
+import {Suspense} from 'react';
 import type { Metadata } from 'next';
 import { Link } from '@/platform/i18n/navigation';
 import { query } from '@/platform/vendure/api';
 import {GetProductDetailQuery} from '@/features/products/graphql';
 import { ProductImageCarousel } from '@/features/products/components/product-image-carousel';
 import { ProductInfo } from '@/features/products/components/product-info';
+import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
 import {getDisplayOptionGroups} from '@/features/products/product-options';
 import { RelatedProducts } from '@/features/products/components/related-products';
 import {
@@ -154,6 +156,7 @@ export default async function ProductDetailPage({
 
                     {/* Right Column: Product Info */}
                     <div>
+                        <Suspense fallback={null}><ProductWorkshop productSlug={product.slug} /></Suspense>
                         <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} />
                     </div>
                 </div>

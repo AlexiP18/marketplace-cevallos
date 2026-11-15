@@ -18,3 +18,12 @@ test('combined attributes preserve text, facets, collection, sort and pagination
 test('empty, repeated and unknown attribute parameters are not sent as filters', () => {
     assert.deepEqual(buildSearchInput({searchParams: {talla:['38','39'],color:'',unexpected:'x'}}).footwear, {});
 });
+
+test('la página de un taller filtra la búsqueda por su código y conserva los demás filtros', () => {
+    const input = buildSearchInput({searchParams: {talla: '40', page: '2', sort: 'price-asc'}, workshop: 'nike'});
+    assert.equal(input.workshop, 'nike');
+    assert.deepEqual(input.footwear, {talla: '40'});
+    assert.equal(input.skip, 12);
+    assert.deepEqual(input.sort, {price: 'ASC'});
+    assert.equal('workshop' in buildSearchInput({searchParams: {}}), false);
+});

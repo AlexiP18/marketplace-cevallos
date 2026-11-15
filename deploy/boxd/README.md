@@ -23,7 +23,7 @@ boxd machine exec cevallos-marketplace -- 'cd /home/boxd/marketplace && docker c
 boxd machine backup now cevallos-marketplace --json
 ```
 
-Antes de actualizar, hacer una copia de seguridad. Compilar con Node 22; para el servidor cargar `server.env` y ejecutar `npx vendure build all` desde `apps/server`. Para la tienda cargar `storefront.env` en el entorno del shell y ejecutar `npm run build -w storefront`. Reiniciar los servicios después de verificar la compilación. La API aplica migraciones al arrancar; no habilitar `synchronize`.
+Antes de actualizar, hacer una copia de seguridad. Compilar con Node 22; para el servidor cargar `server.env` y ejecutar `npx vendure build all` desde `apps/server`. Para la tienda, una vez activa la API de la misma versión, cargar `storefront.env` en el entorno del shell y ejecutar `npm run build -w storefront`. Reiniciar los servicios después de verificar cada compilación. La API aplica migraciones al arrancar; no habilitar `synchronize`.
 
 ## Alcance de la copia inicial
 
@@ -37,9 +37,20 @@ El job `deploy-production` se ejecuta únicamente para `main` protegida, despué
 
 Requiere una variable GitLab `BOXD_TOKEN` enmascarada y protegida, con alcance de entorno `production`. Es una clave de boxd con acceso a la organización; la plataforma no ofrece aquí una clave restringida a esta única máquina. Debe renovarse antes de su vencimiento. No guardar esta clave ni los secretos de la aplicación en el código.
 
-El pipeline envía un archivo Git del commit, instala dependencias y compila en `/home/boxd/releases/<sha>-<pipeline>`. Los datos persistentes se comparten desde `/home/boxd/cevallos-shared`, y los secretos permanecen fuera de los releases. Solo tras compilar detiene API/Workers, guarda un dump privado de PostgreSQL y activa el release. Existe una breve interrupción de servicio durante la activación y migraciones. La tienda se compila contra la API actualmente activa: cambios incompatibles de esquema requieren coordinar el despliegue.
+El pipeline envía un archivo Git del commit, instala dependencias y compila el servidor en `/home/boxd/releases/<sha>-<pipeline>`. Los datos persistentes se comparten desde `/home/boxd/cevallos-shared`, y los secretos permanecen fuera de los releases. Solo tras compilar el servidor:
 
-Si falla la activación, el script intenta volver al código anterior y reiniciar servicios. No revierte migraciones de base de datos: si son incompatibles con el código anterior, se necesita recuperar el dump. Las copias SQL y releases quedan en disco para recuperación; revisar periódicamente su espacio y retención. El correo generado localmente sigue siendo un recurso de desarrollo, no un envío SMTP.
+1. detiene la API y los Workers;
+2. guarda un dump privado de PostgreSQL;
+3. activa el release y arranca la API, que aplica las migraciones;
+4. reinicia los Workers;
+5. compila la tienda;
+6. reinicia la tienda.
+
+La API tiene una breve interrupción durante la activación y las migraciones.
+
+La tienda se compila contra la API nueva ya activa, porque su prerenderizado consulta la Shop API (ECOMM-71). Mientras compila, unos minutos, la tienda anterior sigue sirviendo desde su release y habla con la API nueva; puede mostrar errores en funciones cuyo contrato cambió.
+
+Si falla la activación o el build de la tienda, el script intenta volver al código anterior y reiniciar servicios. No revierte migraciones de base de datos: si son incompatibles con el código anterior, se necesita recuperar el dump. Las copias SQL y releases quedan en disco para recuperación; revisar periódicamente su espacio y retención. El correo generado localmente sigue siendo un recurso de desarrollo, no un envío SMTP.
 
 La automatización original se verificó en [ECOMM-47](https://linear.app/joel-penaloza/issue/ECOMM-47).
 La ampliación de verificación y evidencia de ECOMM-50 requiere combinar su MR para

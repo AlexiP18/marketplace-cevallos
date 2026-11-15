@@ -2,7 +2,15 @@ const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { landingPath } = require('../src/plugins/multivendor/dashboard/superadmin-scope');
+const { landingPath, landingAfterAccountSwitch } = require('../src/plugins/multivendor/dashboard/superadmin-scope');
+
+test('al cambiar de cuenta no se reutiliza el redirect de la sesión anterior', () => {
+    const seller = [{ permissions: ['UpdateSeller', 'ReadProduct', 'ReadOrder'] }];
+    assert.equal(landingAfterAccountSwitch('1', '4', seller), '/products');
+    assert.equal(landingAfterAccountSwitch('4', '1', [{ permissions: ['SuperAdmin'] }]), '/seller-profiles');
+    assert.equal(landingAfterAccountSwitch('4', '4', seller), null, 'la misma cuenta conserva su enlace');
+    assert.equal(landingAfterAccountSwitch(null, '4', seller), null, 'sin cuenta previa se respeta el enlace');
+});
 
 test('envía cada perfil a su área inicial según los permisos', () => {
     const channels = permissions => [{ permissions }];

@@ -7,6 +7,7 @@ import { ArrowUpRight, Footprints, ShieldCheck, Store, ChevronRight, Minus, Plus
 import { Link } from "@/platform/i18n/navigation";
 import { playFeedback } from "@/features/shopping/preferences";
 import { addCatalogItems } from "../actions";
+import { useLoginRequired } from "@/features/authentication/login-required";
 import { stockState, curveValid, money, type CatalogVariant } from "../model";
 
 export function ProductCard({
@@ -26,6 +27,7 @@ export function ProductCard({
   const [target, setTarget] = useState(6);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { requireLogin, dialog: loginDialog } = useLoginRequired();
   const [message, setMessage] = useState("");
   const [shake, setShake] = useState(false);
   const client = useQueryClient();
@@ -64,6 +66,10 @@ export function ProductCard({
               .map((v) => ({ productVariantId: v.id, quantity: counts[v.id] }))
           : [{ productVariantId: variant.id, quantity: 1 }];
       const result = await addCatalogItems(lines);
+      if (result.requiresLogin) {
+        requireLogin();
+        return;
+      }
       playFeedback(result.success ? "success" : "error");
       if (result.success) window.dispatchEvent(new Event("calzarte:cart-open"));
       setMessage(
@@ -315,6 +321,7 @@ export function ProductCard({
           </Link>
         )}
       </div>
+      {loginDialog}
     </article>
   );
 }

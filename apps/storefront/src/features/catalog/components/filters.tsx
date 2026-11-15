@@ -77,10 +77,11 @@ export function Filters({
                   )
                 }
               >
+                {/* El valor viaja al backend sin traducir; solo la etiqueta de TR y PU se traduce. */}
                 {value === "tr"
-                  ? "Termoplástico (TR)"
+                  ? t("soleTr")
                   : value === "pu"
-                    ? "Poliuretano (PU)"
+                    ? t("solePu")
                     : value}
               </button>
             ))}

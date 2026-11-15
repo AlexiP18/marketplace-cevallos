@@ -2,10 +2,19 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { UploadCloud, FileCheck2, X } from "lucide-react";
-import { useProofDraft } from "./purchase";
-export function ProofUpload() {
+import type { ProofDraft } from "./purchase";
+
+/** Comprobante controlado por quien lo usa: el checkout mantiene uno por taller. */
+export function ProofUpload({
+  proof,
+  setProof,
+  title,
+}: {
+  proof: ProofDraft | null;
+  setProof: (proof: ProofDraft | null) => void;
+  title?: string;
+}) {
   const t = useTranslations("Catalog");
-  const { proof, setProof } = useProofDraft();
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   function read(file?: File) {
@@ -32,7 +41,7 @@ export function ProofUpload() {
   }
   return (
     <section className="proof-upload space-y-3" aria-label={t("proofLabel")}>
-      <h3 className="font-display font-bold">{t("proofTitle")}</h3>
+      <h3 className="font-display font-bold">{title ?? t("proofTitle")}</h3>
       <p className="text-sm text-muted-foreground">{t("proofHelp")}</p>
       <div
         className="border border-dashed p-5 text-center"

@@ -7,7 +7,7 @@ const { QR_OPTIONS, code128Options } = require('../src/plugins/labeling/shared/l
 const { barcodeImage } = require('../src/plugins/labeling/shared/label-renderer');
 const bwip = require('bwip-js');
 const sharp = require('sharp');
-const jsqr = require('jsqr');
+const { createLuminanceDecoder, toLuminance } = require('../src/plugins/shared/dashboard/code-scan');
 const { MarketplaceFileService } = require('../src/plugins/marketplace/marketplace-file.service');
 const { LabelPdfService } = require('../src/plugins/labeling/services/label-pdf.service');
 const { Permission } = require('@vendure/core');
@@ -39,9 +39,10 @@ test('el lector gratuito decodifica el QR emitido con nivel M y sin claves inter
     assert.ok(QR_OPTIONS.paddingwidth >= 4 && QR_OPTIONS.paddingheight >= 4);
     const png = await bwip.toBuffer({ ...QR_OPTIONS, text: code });
     const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const decoded = jsqr(new Uint8ClampedArray(data), info.width, info.height);
-    assert.equal(decoded?.data, code);
-    assert.match(decoded.data, /^SBX1:[a-f0-9-]{36}$/);
+    // Mismo decodificador que usa el escáner del dashboard en el celular.
+    const decoded = (await createLuminanceDecoder(['qr']))(toLuminance(new Uint8ClampedArray(data), info.width, info.height), info.width, info.height);
+    assert.equal(decoded, code);
+    assert.match(decoded, /^SBX1:[a-f0-9-]{36}$/);
 });
 
 test('la vista previa usa el mismo Code128 que el Worker y no imprime texto inferior', () => {
@@ -73,4 +74,31 @@ test('los campos del catálogo conservan su contrato y sus editores registrados'
     const ids = new Set([...source.matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]));
     for (const fields of Object.values(footwearCustomFields)) for (const field of fields) if (field.ui?.component) assert.ok(ids.has(field.ui.component), field.ui.component);
     assert.ok(footwearCustomFields.ProductVariant.filter(field => ['codigo', 'codigoBarras'].includes(field.name)).every(field => field.readonly));
+});
+
+test('el PDF del Worker usa los nombres traducidos de talla, capellada y suela', () => {
+    const { translatedOptions } = require('../src/plugins/labeling/services/label-pdf.service');
+    const { labelFields } = require('../src/plugins/labeling/shared/label-renderer');
+    const raw = [
+        { group: { code: 'calzado-talla-88' }, translations: [{ languageCode: 'en', name: '40' }, { languageCode: 'es', name: '40' }] },
+        { group: { code: 'calzado-capellada-88' }, translations: [{ languageCode: 'en', name: 'Synthetic' }, { languageCode: 'es', name: 'Sintetico' }] },
+        { group: { code: 'calzado-suela-88' }, translations: [{ languageCode: 'es', name: 'EVA' }] },
+    ];
+    const fields = labelFields({ sku: 'PV-1', priceWithTax: 100, currencyCode: 'USD', product: { name: 'Zapatilla' }, options: translatedOptions(raw, 'es') });
+    assert.equal(fields.talla, '40');
+    assert.equal(fields.capellada, 'Sintetico');
+    assert.equal(fields.suela, 'EVA');
+    assert.deepEqual(translatedOptions(undefined, 'es'), []);
+});
+
+test('la consulta de etiqueta es de solo lectura y se limita al canal activo', async () => {
+    const { LabelCodeService } = require('../src/plugins/labeling/services/label-code.service');
+    const code = 'SBX1:3f6c2a1e-8b7d-4c2a-9e1f-0a1b2c3d4e5f';
+    const queries = [];
+    const service = new LabelCodeService({ getRepository: () => ({ findOne: async options => { queries.push(options); return options.where.channelId === 6 && options.where.code === code ? { code, productVariantId: 301, channelId: 6 } : null; } }) });
+    assert.equal((await service.find({ channelId: 6 }, ' sbx1:3F6C2A1E-8B7D-4C2A-9E1F-0A1B2C3D4E5F ')).productVariantId, 301);
+    assert.equal(queries[0].lock, undefined, 'no bloquea ni consume la etiqueta');
+    assert.equal(queries[0].where.ready, true);
+    await assert.rejects(service.find({ channelId: 7 }, code), /no pertenece a este almacén/);
+    await assert.rejects(service.find({ channelId: 6 }, 'PV-123'), /etiqueta QR emitida/);
 });

@@ -28,8 +28,6 @@ export interface SocialLinks {
 }
 
 export interface PaymentModalities {
-    payphone: boolean;
-    deuna: boolean;
     paypal: boolean;
     transferenciaBancaria: boolean;
     pagoEnLocal: boolean;
