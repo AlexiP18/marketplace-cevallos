@@ -1,15 +1,7 @@
 {
   "Catalog": {
     "measure": "Measure my foot",
-    "measureTitle": "Find your starting point",
-    "measureHelp": "Stand on paper and measure from your heel to your longest toe. This is an estimate: confirm the last and the workshop’s size chart.",
-    "footLength": "Foot length",
-    "footLengthLabel": "Foot length in millimetres",
-    "recommended": "Estimated recommended size",
-    "consult": "Ask the workshop",
-    "measureDisclaimer": "This is not an exact manufacturer measurement.",
-    "measureReference": "According to the reference chart, it fits a foot up to {length}. Check the workshop's chart on the product page.",
-    "applySize": "Apply size to catalogue",
+    "applySizeNumber": "Apply size {size} to the catalogue",
     "filterTitle": "Your search, tailored",
     "clear": "Clear",
     "sizeHeading": "01 / European size",

@@ -1,15 +1,7 @@
 {
   "Catalog": {
     "measure": "Meinen Fuß messen",
-    "measureTitle": "Finde deine Ausgangsgröße",
-    "measureHelp": "Miss im Stehen auf Papier von der Ferse bis zum längsten Zeh. Dies ist eine Schätzung: Prüfe Leistenform und Größentabelle der Werkstatt.",
-    "footLength": "Fußlänge",
-    "footLengthLabel": "Fußlänge in Millimetern",
-    "recommended": "Geschätzte Größenempfehlung",
-    "consult": "Werkstatt fragen",
-    "measureDisclaimer": "Dies ist kein exaktes Herstellermaß.",
-    "measureReference": "Laut Referenztabelle passt sie für Füße bis {length}. Prüfe die Tabelle der Werkstatt auf der Produktseite.",
-    "applySize": "Größe im Katalog anwenden",
+    "applySizeNumber": "Größe {size} auf den Katalog anwenden",
     "filterTitle": "Deine Suche nach Maß",
     "clear": "Zurücksetzen",
     "sizeHeading": "01 / Europäische Größe",

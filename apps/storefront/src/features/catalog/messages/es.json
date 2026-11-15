@@ -1,15 +1,7 @@
 {
   "Catalog": {
     "measure": "Medir mi pie",
-    "measureTitle": "Encuentra tu punto de partida",
-    "measureHelp": "Mide del talón al dedo más largo, de pie y sobre papel. La recomendación es orientativa: confirma la horma y la tabla del taller.",
-    "footLength": "Longitud del pie",
-    "footLengthLabel": "Longitud del pie en milímetros",
-    "recommended": "Talla recomendada aproximada",
-    "consult": "Consultar",
-    "measureDisclaimer": "No equivale a una medida exacta del fabricante.",
-    "measureReference": "Según la tabla de referencia, calza un pie de hasta {length}. Confirma con la tabla del taller en la ficha del producto.",
-    "applySize": "Aplicar talla al catálogo",
+    "applySizeNumber": "Aplicar el número {size} al catálogo",
     "filterTitle": "Tu búsqueda, a medida",
     "clear": "Limpiar",
     "sizeHeading": "01 / Talla europea",

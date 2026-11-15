@@ -8,7 +8,8 @@
 - [x] 1.7 Tabla de referencia por defecto (del 20 al 45), restablecimiento y rótulo de referencia en la tienda.
 - [x] 1.8 Corregir `api.mutate` sin variables en «Desconectar PayPal» (ECOMM-60) y agregar una prueba para los dashboards.
 - [x] 1.9 «Medir mi pie» del catálogo usa la tabla de referencia del 20 al 45 (`referenceSizeChart`).
-- [ ] 1.10 Publicar MR y registrar evidencia en ECOMM-73.
+- [x] 1.10 Un solo modal «Medir mi pie» para la ficha y el catálogo: tres pasos para medir, deslizador limitado a la tabla (del 20 al 45 con la de referencia), tablas de niños y adultos con el número resaltado, y aviso si el producto no tiene ese número.
+- [ ] 1.11 Publicar MR y registrar evidencia en ECOMM-73.
 
 ## Evidence
 - 1.1: `test/workshop-size-chart.test.cjs` (6 pruebas):
@@ -44,4 +45,12 @@
     - el catálogo muestra «EU 38 · ≈ 24,0 cm (240 mm) · medida de referencia».
 - 1.8: `test/dashboard-api-mutate.test.cjs` falla con el código anterior y pasa con la corrección. En el navegador, «Volver a la tabla de referencia» envía la mutación (antes no salía ninguna petición).
 - 1.9: antes, la ayuda del catálogo tenía un deslizador de 22 a 29,5 cm y una fórmula limitada a EU 35–44. Ahora va de 10 a 32 cm y recomienda con la tabla de referencia. En el navegador, 12,3 cm → EU 20, 13,5 → 22, 17,5 → 28, 20,5 → 33, 24 → 38, 28,5 → 45; 30 cm → «Consultar». «Aplicar talla» filtra el catálogo (`talla=23`).
+- 1.10: navegador a 1366 y 390 px, en la ficha de Nike (números 38 a 43) y el catálogo:
+  - el deslizador va de 123 a 285 mm («N.º 20 · 12,3 cm … N.º 45 · 28,5 cm»);
+  - se muestran 3 pasos, la tabla de niños (14 números) y la de adultos (12);
+  - con 13,5 cm recomienda el 22 y avisa «Este producto viene del 38 al 43: tu número (22) no está disponible»;
+  - con 24,0 cm recomienda el 38 y lo resalta en la tabla;
+  - tocar la fila 42 lleva a 26,5 cm, y «Elegir el número 42» lo selecciona;
+  - en el catálogo, 16,5 cm → 27 y se aplica el filtro `talla=27`;
+  - sin desplazamiento horizontal.
 - No verificado: dispositivo físico, ni «Desconectar PayPal» en el navegador (requiere una cuenta PayPal conectada). Producción sin desplegar.

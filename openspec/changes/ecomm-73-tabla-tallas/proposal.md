@@ -16,6 +16,7 @@ Cada taller trabaja con su propia horma: el mismo número (por ejemplo, 38) pued
   - «Medir mi pie» recomienda el número según esa tabla y permite elegirlo.
 
   Sin tabla, se muestra el recordatorio y se sugiere consultar al taller.
+- **Modal «Medir mi pie» (ficha y catálogo):** tres pasos para medir el pie, deslizador limitado a la tabla (del N.º 20, 12,3 cm, al N.º 45, 28,5 cm, con la de referencia) y tablas de niños (20–33) y adultos (34–45) con el número recomendado resaltado. En la ficha avisa si el producto no tiene ese número.
 - **Catálogo mayorista, «Medir mi pie»:** usa la tabla de referencia (Shop `referenceSizeChart`) y cubre del 20 al 45, incluidos los números de niños. Antes estaba limitado a EU 35–44.
 - **Catálogo mayorista:** la talla muestra «EU 38 · 24,3 cm (243 mm)», y la elección de talla o curva recuerda medir el pie.
 - **API:**

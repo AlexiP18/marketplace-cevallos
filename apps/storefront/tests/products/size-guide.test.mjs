@@ -39,17 +39,25 @@ test('la ficha y el catálogo usan la tabla del taller y recuerdan medir el pie'
 test('las medidas de la tabla de referencia se rotulan como tales', () => {
     assert.match(read('features/products/components/product-info.tsx'), /sizeChart\?\.isReference \? 'sizeLengthApprox' : 'sizeLength'/);
     const panel = read('features/products/size-guide-panel.tsx');
-    for (const key of ['sizeChartReferenceShow', 'sizeChartReferenceTitle', 'sizeChartReferenceNote', 'recommendedFromReference']) assert.match(panel, new RegExp(`t\\('${key}'`), key);
+    for (const key of ['sizeChartReferenceShow', 'sizeChartReferenceTitle', 'sizeChartReferenceNote']) assert.match(panel, new RegExp(`t\\('${key}'`), key);
+    assert.match(panel, /source=\{chart && !chart\.isReference \? \{kind: 'workshop'/);
+    assert.match(read('features/products/foot-measure-dialog.tsx'), /source\.kind === 'reference' \? t\('recommendedFromReference'\)/);
     assert.match(read('features/catalog/components/product-card.tsx'), /variant\.lengthReference \? ` · \$\{t\("lengthReference"\)\}`/);
 });
 
-test('«Medir mi pie» del catálogo usa la tabla de referencia del 20 al 45, también para niños', () => {
-    const measurement = read('features/catalog/components/measurement.tsx');
-    assert.match(measurement, /recommendSizeFromChart\(/);
-    assert.match(measurement, /min=\{chart\.length \? 100 : 220\}/);
+test('«Medir mi pie» (ficha y catálogo) usa un solo modal limitado a la tabla: del 20 al 45 con la de referencia', () => {
+    const dialog = read('features/products/foot-measure-dialog.tsx');
+    assert.match(dialog, /const min = hasChart \? chart\[0\]\.lengthMm : 220;/);
+    assert.match(dialog, /const max = hasChart \? chart\[chart\.length - 1\]\.lengthMm : 295;/);
+    assert.match(dialog, /<input type="range" min=\{min\} max=\{max\}/);
+    assert.match(dialog, /Number\(entry\.size\) < ADULT_FROM/, 'columnas de niños y adultos');
+    for (const key of ['measureStep1', 'measureStep2', 'measureStep3']) assert.match(dialog, new RegExp(`t\\('${key}'\\)`), key);
+    assert.match(read('features/catalog/components/measurement.tsx'), /<FootMeasureDialog[\s\S]*sizes=\{chart\}[\s\S]*source=\{\{ kind: "reference" \}\}/);
+    assert.match(read('features/products/size-guide-panel.tsx'), /<FootMeasureDialog/);
     assert.match(read('features/catalog/components/filters.tsx'), /chart=\{data\.referenceSizes\}/);
     assert.match(read('features/catalog/data.ts'), /getReferenceSizeChart\(\)/);
     const reference = [{size: '20', lengthMm: 123}, {size: '23', lengthMm: 140}, {size: '45', lengthMm: 285}];
+    assert.equal(recommendSizeFromChart({workshopName: '', isReference: true, sizes: reference}, 123).size, '20');
     assert.equal(recommendSizeFromChart({workshopName: '', isReference: true, sizes: reference}, 135).size, '23');
     assert.equal(recommendSizeFromChart({workshopName: '', isReference: true, sizes: reference}, 285).size, '45');
 });
