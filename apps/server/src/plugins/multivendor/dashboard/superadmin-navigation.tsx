@@ -2,7 +2,7 @@ import { useAuth, useChannel } from '@vendure/dashboard';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
-import { isSuperadmin, landingAfterAccountSwitch, landingPath, superadminCanVisit, superadminVisibleSections, warehouseCanVisit } from './superadmin-scope';
+import { isSuperadmin, landingAfterAccountSwitch, landingPath, shouldRedirectToLanding, superadminCanVisit, superadminVisibleSections, warehouseCanVisit } from './superadmin-scope';
 
 export function superadminSectionIcon(id: string, Icon?: LucideIcon): LucideIcon | undefined {
     if (superadminVisibleSections.has(id)) return Icon;
@@ -15,6 +15,16 @@ export function superadminSectionIcon(id: string, Icon?: LucideIcon): LucideIcon
 }
 
 const LAST_ADMINISTRATOR_KEY = 'calzarte-dashboard-last-administrator';
+const LANDED_KEY = 'calzarte-dashboard-landed';
+
+/** Administrador que ya pasó por la página de bienvenida en esta pestaña (sessionStorage). */
+function readLanded() {
+    try { return sessionStorage.getItem(LANDED_KEY); } catch { return null; }
+}
+
+function writeLanded(id: string) {
+    try { sessionStorage.setItem(LANDED_KEY, id); } catch { /* sin almacenamiento: se redirige como antes */ }
+}
 
 function readLastAdministrator() {
     try { return localStorage.getItem(LAST_ADMINISTRATOR_KEY); } catch { return null; }
@@ -56,9 +66,14 @@ export function SuperadminDashboardScope({ children }: { children: ReactNode }) 
         window.location.replace(`${base}${destination}`);
     }, [user?.id]);
     useEffect(() => {
+        // Solo al entrar: luego «Perspectivas» (/) se abre normalmente (ECOMM-75).
+        if (!user?.id || !channels || relativePath === '/login') return;
+        // Se marca como hecha cuando ya está en otra página: el login de Vendure puede volver a navegar a `/`
+        // después de nuestra redirección, y entonces hay que repetirla.
+        if (relativePath !== '/') { writeLanded(user.id); return; }
         const destination = landingPath(channels);
-        if (relativePath === '/' && destination) void router.navigate({ to: destination });
-    }, [channels, relativePath, router]);
+        if (destination && shouldRedirectToLanding(relativePath, user.id, readLanded())) void router.navigate({ to: destination });
+    }, [user?.id, channels, relativePath, router]);
     if (switchingAccount) return null;
     if (superadmin && !superadminCanVisit(relativePath)) return <UnavailableSection reason="La gestión de esta sección corresponde a los almacenes." />;
     if (warehouse && !warehouseCanVisit(relativePath)) return <UnavailableSection reason="Esta sección corresponde a la administración de la plataforma. Los datos de tu almacén están en Multivendedor › Mi almacén." />;

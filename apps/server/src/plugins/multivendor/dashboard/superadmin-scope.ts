@@ -28,6 +28,14 @@ export function landingAfterAccountSwitch(
 
 const matches = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
+/**
+ * La página de bienvenida (Vendedores, Productos…) se abre una sola vez por sesión de cada administrador en la pestaña,
+ * al entrar. Después, `/` es «Perspectivas» y debe abrirse normalmente (ECOMM-75).
+ */
+export function shouldRedirectToLanding(path: string, userId: string | undefined, landedUserId: string | null) {
+    return !!userId && path === '/' && landedUserId !== userId;
+}
+
 export function superadminCanVisit(path: string) {
     return path === '/' || allowedPaths.some(allowed => matches(path, allowed));
 }

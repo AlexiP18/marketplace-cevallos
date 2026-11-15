@@ -5,6 +5,7 @@
     display: none;
 }
 [data-superadmin-dashboard] a[href$="/warehouse-users"],
+[data-superadmin-dashboard] a[href$="/digital-wallets"],
 [data-superadmin-dashboard] a[href$="/my-warehouse"],
 [data-superadmin-dashboard] a[href$="/my-storefront"],
 [data-superadmin-dashboard] a[href$="/my-size-chart"] {
