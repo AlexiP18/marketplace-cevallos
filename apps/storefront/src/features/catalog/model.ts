@@ -31,6 +31,8 @@ export interface CatalogData {
   elapsedMs: number;
   demo: boolean;
   error?: string;
+  /** Tabla de referencia general para «Medir mi pie» (ECOMM-73). */
+  referenceSizes?: { size: string; lengthMm: number }[];
 }
 export type CatalogFilters = {
   talla: string;

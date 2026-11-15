@@ -132,3 +132,18 @@ export async function getProductSizeCharts(productIds: string[]): Promise<Record
         return {};
     }
 }
+
+const ReferenceSizeChartQuery = parse(`query StorefrontReferenceSizeChart { referenceSizeChart { size lengthMm } }`) as TadaDocumentNode<{referenceSizeChart: Array<{size: string; lengthMm: number}>}, Record<string, never>>;
+
+/** Tabla de referencia general (20 al 45) para «Medir mi pie» del catálogo (ECOMM-73); vacía si la API falla. */
+export async function getReferenceSizeChart(): Promise<Array<{size: string; lengthMm: number}>> {
+    'use cache';
+    cacheLife('hours');
+    cacheTag('seller-profiles');
+    try {
+        return (await query(ReferenceSizeChartQuery, {})).data.referenceSizeChart;
+    } catch (error) {
+        console.error('Tabla de referencia no disponible:', error instanceof Error ? error.message : String(error));
+        return [];
+    }
+}

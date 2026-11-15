@@ -47,7 +47,10 @@ export function Filters({
           ))}
         </div>
         <div className="mt-3">
-          <Measurement apply={(size) => change("talla", size)} />
+          <Measurement
+            chart={data.referenceSizes}
+            apply={(size) => change("talla", size)}
+          />
         </div>
       </section>
       {[

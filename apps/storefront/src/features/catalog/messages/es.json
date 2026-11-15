@@ -8,6 +8,7 @@
     "recommended": "Talla recomendada aproximada",
     "consult": "Consultar",
     "measureDisclaimer": "No equivale a una medida exacta del fabricante.",
+    "measureReference": "Según la tabla de referencia, calza un pie de hasta {length}. Confirma con la tabla del taller en la ficha del producto.",
     "applySize": "Aplicar talla al catálogo",
     "filterTitle": "Tu búsqueda, a medida",
     "clear": "Limpiar",

@@ -20,6 +20,9 @@ export const shopApiExtensions = gql`
 
         "Tablas de tallas de los talleres dueños de hasta 100 productos; los talleres sin tabla propia reciben la de referencia."
         productSizeCharts(productIds: [ID!]!): [ProductSizeChart!]!
+
+        "Tabla de tallas de referencia general (medidas promedio del 20 al 45)."
+        referenceSizeChart: [WorkshopSize!]!
     }
 
     type ProductSizeChart {

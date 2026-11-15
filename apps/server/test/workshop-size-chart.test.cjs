@@ -87,4 +87,6 @@ test('la tienda recibe las tablas en una consulta; sin tabla propia, la de refer
 test('permisos: el almacén edita con UpdateSeller y la consulta de la tienda es pública', () => {
     for (const name of ['currentWorkshopSizeChart', 'updateCurrentWorkshopSizeChart', 'resetCurrentWorkshopSizeChart']) assert.deepEqual(Reflect.getMetadata('__permissions__', AdminWorkshopSizeChartResolver.prototype[name]), ['UpdateSeller'], name);
     assert.deepEqual(Reflect.getMetadata('__permissions__', ShopWorkshopSizeChartResolver.prototype.productSizeCharts), ['Public']);
+    assert.deepEqual(Reflect.getMetadata('__permissions__', ShopWorkshopSizeChartResolver.prototype.referenceSizeChart), ['Public']);
+    assert.equal(new ShopWorkshopSizeChartResolver({}).referenceSizeChart(), REFERENCE_SIZE_CHART);
 });

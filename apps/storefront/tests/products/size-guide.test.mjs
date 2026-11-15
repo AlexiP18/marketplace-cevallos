@@ -42,3 +42,14 @@ test('las medidas de la tabla de referencia se rotulan como tales', () => {
     for (const key of ['sizeChartReferenceShow', 'sizeChartReferenceTitle', 'sizeChartReferenceNote', 'recommendedFromReference']) assert.match(panel, new RegExp(`t\\('${key}'`), key);
     assert.match(read('features/catalog/components/product-card.tsx'), /variant\.lengthReference \? ` · \$\{t\("lengthReference"\)\}`/);
 });
+
+test('«Medir mi pie» del catálogo usa la tabla de referencia del 20 al 45, también para niños', () => {
+    const measurement = read('features/catalog/components/measurement.tsx');
+    assert.match(measurement, /recommendSizeFromChart\(/);
+    assert.match(measurement, /min=\{chart\.length \? 100 : 220\}/);
+    assert.match(read('features/catalog/components/filters.tsx'), /chart=\{data\.referenceSizes\}/);
+    assert.match(read('features/catalog/data.ts'), /getReferenceSizeChart\(\)/);
+    const reference = [{size: '20', lengthMm: 123}, {size: '23', lengthMm: 140}, {size: '45', lengthMm: 285}];
+    assert.equal(recommendSizeFromChart({workshopName: '', isReference: true, sizes: reference}, 135).size, '23');
+    assert.equal(recommendSizeFromChart({workshopName: '', isReference: true, sizes: reference}, 285).size, '45');
+});

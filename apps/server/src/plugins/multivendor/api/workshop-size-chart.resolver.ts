@@ -1,6 +1,7 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, Permission, RequestContext, Transaction } from '@vendure/core';
 import { WorkshopSizeChartService } from '../services/workshop-size-chart.service';
+import { REFERENCE_SIZE_CHART } from '../size-chart';
 
 /** Tabla de tallas del almacén del canal activo (dashboard). El servicio limita al almacén propio. */
 @Resolver()
@@ -37,5 +38,12 @@ export class ShopWorkshopSizeChartResolver {
     @Query()
     productSizeCharts(@Ctx() ctx: RequestContext, @Args('productIds') productIds: string[]) {
         return this.sizeCharts.forProducts(ctx, productIds);
+    }
+
+    /** Tabla de referencia general (20 al 45), para la ayuda «Medir mi pie» del catálogo. */
+    @Allow(Permission.Public)
+    @Query()
+    referenceSizeChart() {
+        return REFERENCE_SIZE_CHART;
     }
 }

@@ -7,6 +7,7 @@ import type { CatalogData, CatalogFilters } from "./model";
 import {
   getProductSizeCharts,
   getProductWhatsappContacts,
+  getReferenceSizeChart,
 } from "@/features/seller/workshops/data";
 import { lengthForSize } from "@/features/products/size-guide";
 const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
@@ -44,12 +45,14 @@ export async function loadCatalog(
       demo: false,
     };
     const productIds = data.items.map((v) => v.productId);
-    const [whatsapp, sizeCharts] = await Promise.all([
+    const [whatsapp, sizeCharts, referenceSizes] = await Promise.all([
       getProductWhatsappContacts(productIds),
       getProductSizeCharts(productIds),
+      getReferenceSizeChart(),
     ]);
     return {
       ...data,
+      referenceSizes,
       items: data.items.map((v) => ({
         ...v,
         whatsapp: whatsapp[v.productId] ?? null,

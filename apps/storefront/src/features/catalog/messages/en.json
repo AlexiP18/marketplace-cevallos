@@ -8,6 +8,7 @@
     "recommended": "Estimated recommended size",
     "consult": "Ask the workshop",
     "measureDisclaimer": "This is not an exact manufacturer measurement.",
+    "measureReference": "According to the reference chart, it fits a foot up to {length}. Check the workshop's chart on the product page.",
     "applySize": "Apply size to catalogue",
     "filterTitle": "Your search, tailored",
     "clear": "Clear",

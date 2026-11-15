@@ -8,6 +8,7 @@
     "recommended": "Geschätzte Größenempfehlung",
     "consult": "Werkstatt fragen",
     "measureDisclaimer": "Dies ist kein exaktes Herstellermaß.",
+    "measureReference": "Laut Referenztabelle passt sie für Füße bis {length}. Prüfe die Tabelle der Werkstatt auf der Produktseite.",
     "applySize": "Größe im Katalog anwenden",
     "filterTitle": "Deine Suche nach Maß",
     "clear": "Zurücksetzen",
