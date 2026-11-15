@@ -50,7 +50,7 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
         try {
             await api.mutate(updateProfile, { input: {
                 id: profile.id,
-                business: { name: value('businessName'), address: value('address'), contactPhone: value('businessPhone'), logoAssetId: logo?.id ?? null, socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website') } },
+                business: { name: value('businessName'), address: value('address'), contactPhone: value('businessPhone'), logoAssetId: logo?.id ?? null, socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website'), googleMaps: value('googleMaps') } },
                 tax: { ruc: value('ruc'), contactPhone: value('taxPhone'), regimenSri: value('regimenSri'), obligadoContabilidad: data.has('obligadoContabilidad'), calificacionArtesanalJnda: value('calificacionArtesanalJnda') },
                 ...(editAdministrator ? { administrator: { firstName: value('firstName'), lastName: value('lastName'), emailAddress: value('emailAddress'), contactPhone: value('adminPhone'), photoAssetId: profilePhoto?.id ?? null } } : {}),
                 paymentModalities: Object.fromEntries(paymentLabels.map(([name]) => [name, data.has(name)])),
@@ -88,6 +88,10 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
                 <TextField label="Facebook" name="facebook" value={profile.socialLinks?.facebook} type="url" />
                 <TextField label="TikTok" name="tiktok" value={profile.socialLinks?.tiktok} type="url" />
                 <TextField label="Sitio web" name="website" value={profile.socialLinks?.website} type="url" />
+                <div className="sm:col-span-2">
+                    <TextField label="Ubicación en Google Maps (enlace)" name="googleMaps" value={profile.socialLinks?.googleMaps} type="url" />
+                    <p className="mt-1 text-xs text-muted-foreground">En Google Maps, busca tu local, pulsa «Compartir» y copia el enlace (por ejemplo, https://maps.app.goo.gl/…). Los compradores lo verán junto a tu dirección.</p>
+                </div>
             </div>
         </CardContent></Card>
         <Card><CardHeader><CardTitle>Tributación SRI</CardTitle></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2">

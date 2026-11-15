@@ -45,7 +45,7 @@ const WorkshopListQuery = parse(`query StorefrontWorkshopList($skip: Int!, $take
 const WorkshopProfileQuery = parse(`query StorefrontWorkshopProfile($slug: String!) {
     sellerProfileBySlug(slug: $slug) {
         id slug businessName address contactPhone logo { preview }
-        socialLinks { facebook instagram tiktok whatsapp website }
+        socialLinks { facebook instagram tiktok whatsapp website googleMaps }
         ${STOREFRONT_FIELDS}
     }
 }`) as TadaDocumentNode<{sellerProfileBySlug: WorkshopProfile | null}, {slug: string}>;

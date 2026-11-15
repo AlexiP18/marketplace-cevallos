@@ -28,6 +28,8 @@
     "metaDescription": "Conoce {name}, taller de calzado de Cevallos, y compra sus productos en CalzArte.",
     "productWorkshop": "Taller",
     "productWorkshopLink": "Ver taller",
+    "viewOnMaps": "Ver en Google Maps",
+    "opensInNewTab": "se abre en otra pestaña",
     "askWhatsapp": "Consultar por WhatsApp",
     "askWhatsappLabel": "Consultar por WhatsApp a {workshop} sobre {product}",
     "whatsappProductMessage": "Hola, {workshop}. Quiero información sobre el producto «{product}»: {url}",

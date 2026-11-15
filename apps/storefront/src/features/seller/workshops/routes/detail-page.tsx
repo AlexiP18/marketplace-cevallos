@@ -4,7 +4,7 @@ import Image from 'next/image';
 import {Suspense} from 'react';
 import {notFound} from 'next/navigation';
 import {cacheLife, cacheTag} from 'next/cache';
-import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock} from 'lucide-react';
+import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock, Navigation} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
 import {Link} from '@/platform/i18n/navigation';
 import {routing} from '@/platform/i18n/routing';
@@ -22,7 +22,7 @@ import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
 import {ProductGrid} from '@/features/products/product-grid';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
 import {getWorkshop} from '../data';
-import {workshopContactLinks, type WorkshopContactKind} from '../contact';
+import {safeGoogleMapsUrl, workshopContactLinks, type WorkshopContactKind} from '../contact';
 import {visibleContactLinks, workshopHeaderTheme} from '../theme';
 
 type SearchParams = {[key: string]: string | string[] | undefined};
@@ -76,6 +76,8 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
     const contacts = visibleContactLinks(workshopContactLinks(workshop.contactPhone, workshop.socialLinks), storefront);
     const showAddress = !!workshop.address && (storefront?.showAddress ?? true);
     const showWholesale = storefront?.showWholesaleLink ?? true;
+    // Ubicación en Google Maps (ECOMM-76): acompaña a la dirección y respeta si el taller la oculta.
+    const mapsUrl = (storefront?.showAddress ?? true) ? safeGoogleMapsUrl(workshop.socialLinks?.googleMaps) : null;
     const about = storefront?.about ?? '';
     const schedule = storefront?.schedule ?? '';
 
@@ -107,7 +109,12 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                         <h1 className="mt-1 text-3xl font-bold tracking-tight">{workshop.businessName}</h1>
                         {storefront?.tagline && <p className={`mt-2 text-lg ${theme ? 'opacity-90' : 'text-muted-foreground'}`}>{storefront.tagline}</p>}
                     </div>
-                    {showAddress && <p className={`flex items-start gap-2 text-sm ${theme ? 'opacity-90' : 'text-muted-foreground'}`}><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true"/><span><span className="sr-only">{t('address')}: </span>{workshop.address}</span></p>}
+                    {(showAddress || mapsUrl) && <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${theme ? 'opacity-90' : 'text-muted-foreground'}`}>
+                        {showAddress && <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true"/><span><span className="sr-only">{t('address')}: </span>{workshop.address}</span></p>}
+                        {mapsUrl && <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 hover:no-underline">
+                            <Navigation className="size-4" aria-hidden="true"/>{t('viewOnMaps')}<span className="sr-only"> ({t('opensInNewTab')})</span>
+                        </a>}
+                    </div>}
                     {contacts.length > 0 && <ul className="flex flex-wrap gap-2" aria-label={t('contactTitle')}>
                         {contacts.map(contact => {
                             const Icon = CONTACT_ICONS[contact.kind];

@@ -5,6 +5,8 @@ export interface WorkshopSocialLinks {
     tiktok?: string | null;
     whatsapp?: string | null;
     website?: string | null;
+    /** Enlace de Google Maps del local (ECOMM-76). */
+    googleMaps?: string | null;
 }
 
 export type WorkshopContactKind = 'phone' | 'whatsapp' | 'facebook' | 'instagram' | 'tiktok' | 'website';
@@ -60,4 +62,24 @@ export interface ProductWhatsappContact {
 export function productWhatsappHref(whatsapp: string | null | undefined, message: string): string | null {
     if (!whatsapp || !/^5939\d{8}$/.test(whatsapp)) return null;
     return `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`;
+}
+
+const MAPS_HOSTS = new Set(['maps.google.com', 'maps.google.com.ec', 'maps.app.goo.gl']);
+const GOOGLE_HOSTS = new Set(['google.com', 'www.google.com', 'google.com.ec', 'www.google.com.ec']);
+
+/** Enlace de Google Maps del taller (ECOMM-76): solo https y dominios de Google Maps, igual que valida el servidor. */
+export function safeGoogleMapsUrl(value: string | null | undefined): string | null {
+    const raw = (value ?? '').trim();
+    if (!raw || raw.length > 500) return null;
+    try {
+        const url = new URL(raw);
+        if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+        const host = url.hostname.toLowerCase();
+        const ok = MAPS_HOSTS.has(host)
+            || (GOOGLE_HOSTS.has(host) && (url.pathname === '/maps' || url.pathname.startsWith('/maps/')))
+            || (host === 'goo.gl' && url.pathname.startsWith('/maps'));
+        return ok ? url.toString() : null;
+    } catch {
+        return null;
+    }
 }

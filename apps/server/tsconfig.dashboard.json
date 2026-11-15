@@ -28,6 +28,7 @@
     "src/plugins/labeling/shared/**/*",
     "src/plugins/multivendor/workshop-theme.ts",
     "src/plugins/multivendor/size-chart.ts",
+    "src/plugins/shared/google-maps.ts",
     "src/gql/**/*.ts",
     "vite.*.*ts"
   ]

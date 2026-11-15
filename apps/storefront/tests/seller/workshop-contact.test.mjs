@@ -55,3 +55,13 @@ test('las tarjetas reciben el WhatsApp en lote, sin una consulta por producto', 
     assert.match(read('features/products/components/product-card.tsx'), /<ProductWhatsappButton contact=\{whatsapp\}/);
     assert.match(read('features/catalog/components/product-card.tsx'), /<ProductWhatsappButton\s+contact=\{variant\.whatsapp\}/);
 });
+
+const {safeGoogleMapsUrl} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+
+test('la tienda solo enlaza a Google Maps con https y dominios de Google (ECOMM-76)', () => {
+    assert.equal(safeGoogleMapsUrl('https://maps.app.goo.gl/AbC123'), 'https://maps.app.goo.gl/AbC123');
+    assert.equal(safeGoogleMapsUrl(' https://www.google.com/maps/place/Cevallos '), 'https://www.google.com/maps/place/Cevallos');
+    for (const value of ['http://maps.app.goo.gl/x', 'https://evil.com/maps', 'https://www.google.com/search', 'javascript:alert(1)', '', null]) assert.equal(safeGoogleMapsUrl(value), null, String(value));
+    const page = readFileSync(new URL('../../src/features/seller/workshops/routes/detail-page.tsx', import.meta.url), 'utf8');
+    assert.match(page, /const mapsUrl = \(storefront\?\.showAddress \?\? true\) \? safeGoogleMapsUrl\(workshop\.socialLinks\?\.googleMaps\) : null;/);
+});

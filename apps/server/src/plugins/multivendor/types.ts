@@ -25,6 +25,8 @@ export interface SocialLinks {
     tiktok?: string;
     whatsapp?: string;
     website?: string;
+    /** Enlace de Google Maps del local (ECOMM-76). */
+    googleMaps?: string;
 }
 
 export interface PaymentModalities {

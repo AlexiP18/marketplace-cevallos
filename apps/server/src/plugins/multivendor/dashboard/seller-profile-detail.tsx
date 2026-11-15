@@ -36,6 +36,7 @@ export const sellerProfileDetailDocument = graphql(`
                 tiktok
                 whatsapp
                 website
+                googleMaps
             }
             obligadoContabilidad
             ruc
@@ -292,6 +293,7 @@ function SellerProfileDetailPage() {
                                     <LabeledField label="TikTok" value={profile.socialLinks.tiktok} />
                                     <LabeledField label="WhatsApp" value={profile.socialLinks.whatsapp} />
                                     <LabeledField label="Sitio Web" value={profile.socialLinks.website} />
+                                    <LabeledField label="Google Maps" value={profile.socialLinks.googleMaps} />
                                 </>
                             )}
                         </dl>

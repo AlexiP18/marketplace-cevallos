@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { isGoogleMapsUrl } from '../../shared/google-maps';
 import { Institution, institutionsQuery } from './financial-institutions';
 import { segmentOneCooperativeRucs } from './segment-one-cooperatives';
 import { FormEvent, InputHTMLAttributes, useRef, useState } from 'react';
@@ -179,6 +180,10 @@ function SellerProfileCreatePage() {
                     return false;
                 }
             }
+            if (value('googleMaps') && !isGoogleMapsUrl(value('googleMaps'))) {
+                setError('El enlace de Google Maps debe iniciar con https:// y ser de google.com/maps, maps.google.com o maps.app.goo.gl.');
+                return false;
+            }
         }
         if (step === 1) {
             if (!isEcuadorianRuc(value('ruc'))) {
@@ -253,7 +258,7 @@ function SellerProfileCreatePage() {
                         logoAssetId: logo?.id,
                         name: value('businessName'), slug: slugify(value('businessName')), address: value('address'),
                         contactPhone: value('businessPhone'),
-                        socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website') },
+                        socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website'), googleMaps: value('googleMaps') },
                     },
                     tax: {
                         obligadoContabilidad: checked('obligadoContabilidad'), ruc: value('ruc'), contactPhone: value('taxPhone'),
@@ -301,7 +306,7 @@ function SellerProfileCreatePage() {
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="Nombre del negocio" name="businessName" required minLength={3} value={businessName} onChange={event => setBusinessName(event.currentTarget.value)} /><TextField label="Slug de la tienda" name="slug" disabled value={slugify(businessName)} placeholder="Se genera con el nombre del negocio" /></div>
                             <TextField label="Dirección" name="address" required minLength={5} />
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="Celular del negocio" name="businessPhone" required type="tel" inputMode="numeric" placeholder="096 264 6958" onInput={event => { event.currentTarget.value = formatEcuadorianMobile(event.currentTarget.value); }} /><TextField label="WhatsApp" name="whatsapp" type="tel" inputMode="numeric" placeholder="096 264 6958" onInput={event => { event.currentTarget.value = formatEcuadorianMobile(event.currentTarget.value); }} /></div>
-                            <div className="grid gap-4 sm:grid-cols-2"><TextField label="Instagram" name="instagram" type="url" placeholder="https://instagram.com/tu-negocio" /><TextField label="Facebook" name="facebook" type="url" placeholder="https://facebook.com/tu-negocio" /><TextField label="TikTok" name="tiktok" type="url" placeholder="https://tiktok.com/@tu-negocio" /><TextField label="Sitio web" name="website" type="url" placeholder="https://tu-negocio.ec" /></div>
+                            <div className="grid gap-4 sm:grid-cols-2"><TextField label="Instagram" name="instagram" type="url" placeholder="https://instagram.com/tu-negocio" /><TextField label="Facebook" name="facebook" type="url" placeholder="https://facebook.com/tu-negocio" /><TextField label="TikTok" name="tiktok" type="url" placeholder="https://tiktok.com/@tu-negocio" /><TextField label="Sitio web" name="website" type="url" placeholder="https://tu-negocio.ec" /><div className="sm:col-span-2"><TextField label="Ubicación en Google Maps (enlace)" name="googleMaps" type="url" placeholder="https://maps.app.goo.gl/…" /></div></div>
                         </fieldset>
                         <fieldset data-step="1" hidden={step !== 1} className="space-y-4">
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="RUC" name="ruc" required inputMode="numeric" pattern="[0-9]{13}" maxLength={13} /><TextField label="Celular tributario" name="taxPhone" required type="tel" inputMode="numeric" placeholder="096 264 6958" onInput={event => { event.currentTarget.value = formatEcuadorianMobile(event.currentTarget.value); }} /></div>

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { isGoogleMapsUrl } from '../../shared/google-maps';
 import {
     Administrator,
     AdministratorService,
@@ -330,6 +331,10 @@ export class SellerRegistrationService {
     validateSocialLinks(links?: SocialLinks): void {
         for (const [network, link] of Object.entries(links || {})) {
             if (network === 'whatsapp' || !link?.trim()) continue;
+            if (network === 'googleMaps') {
+                if (!isGoogleMapsUrl(link)) throw new UserInputError('El enlace de Google Maps debe iniciar con https:// y ser de google.com/maps, maps.google.com o maps.app.goo.gl.');
+                continue;
+            }
             try {
                 const url = new URL(link);
                 if (!['http:', 'https:'].includes(url.protocol)) throw new Error();

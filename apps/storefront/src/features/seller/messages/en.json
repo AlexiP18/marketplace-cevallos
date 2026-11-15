@@ -28,6 +28,8 @@
     "metaDescription": "Get to know {name}, a footwear workshop from Cevallos, and buy its products on CalzArte.",
     "productWorkshop": "Workshop",
     "productWorkshopLink": "View workshop",
+    "viewOnMaps": "View on Google Maps",
+    "opensInNewTab": "opens in a new tab",
     "askWhatsapp": "Ask on WhatsApp",
     "askWhatsappLabel": "Ask {workshop} on WhatsApp about {product}",
     "whatsappProductMessage": "Hello, {workshop}. I would like information about the product “{product}”: {url}",

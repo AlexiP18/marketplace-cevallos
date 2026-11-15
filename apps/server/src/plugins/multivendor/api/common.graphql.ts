@@ -26,6 +26,8 @@ export const commonApiExtensions = gql`
         tiktok: String
         whatsapp: String
         website: String
+        "Enlace de Google Maps del local (https)."
+        googleMaps: String
     }
 
     input SocialLinksInput {
@@ -34,6 +36,7 @@ export const commonApiExtensions = gql`
         tiktok: String
         whatsapp: String
         website: String
+        googleMaps: String
     }
 
     type PaymentModalities {
