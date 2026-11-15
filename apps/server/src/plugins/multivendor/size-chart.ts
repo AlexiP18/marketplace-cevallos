@@ -8,6 +8,17 @@ export interface WorkshopSize {
 }
 
 export const SIZE_CHART_LIMITS = { maxEntries: 40, minMm: 80, maxMm: 350 } as const;
+
+/**
+ * Tabla de referencia general (medidas promedio del mercado ecuatoriano, del 20 al 45). La usan los talleres que aún
+ * no guardaron la suya: el dashboard la muestra para editarla y la tienda la presenta como referencia, no como la
+ * medida de la horma del taller.
+ */
+export const REFERENCE_SIZE_CHART: readonly WorkshopSize[] = ([
+    ['20', 123], ['21', 130], ['22', 135], ['23', 140], ['24', 150], ['25', 155], ['26', 160], ['27', 165], ['28', 175],
+    ['29', 180], ['30', 185], ['31', 190], ['32', 200], ['33', 205], ['34', 215], ['35', 220], ['36', 225], ['37', 235],
+    ['38', 240], ['39', 245], ['40', 255], ['41', 260], ['42', 265], ['43', 275], ['44', 280], ['45', 285],
+] as const).map(([size, lengthMm]) => ({ size, lengthMm }));
 /** Números enteros o medios (por ejemplo, 38 o 38.5), entre 10 y 59. */
 export const SIZE_PATTERN = /^[1-5]\d(\.5)?$/;
 
@@ -17,6 +28,7 @@ export function normalizeSize(value: string) {
 
 /** Ordena por número y valida la tabla. Devuelve la tabla normalizada o el primer error, en español. */
 export function validateSizeChart(entries: ReadonlyArray<{ size: string; lengthMm: number }>): { value: WorkshopSize[] } | { error: string } {
+    if (!entries.length) return { error: 'Agrega al menos un número. Para usar la tabla de referencia, restablécela.' };
     if (entries.length > SIZE_CHART_LIMITS.maxEntries) return { error: `La tabla admite hasta ${SIZE_CHART_LIMITS.maxEntries} números.` };
     const seen = new Set<string>();
     const value: WorkshopSize[] = [];

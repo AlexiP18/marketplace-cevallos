@@ -142,6 +142,7 @@ export const adminApiExtensions = gql`
         sizes: [WorkshopSize!]!
         "Números de talla de los productos del almacén."
         productSizes: [String!]!
+        "Falso mientras el almacén use la tabla de referencia (sizes trae esa tabla)."
         configured: Boolean!
     }
 
@@ -209,6 +210,8 @@ export const adminApiExtensions = gql`
         updateCurrentWorkshopStorefront(input: UpdateWorkshopStorefrontInput!): CurrentWorkshopStorefront!
         "Sustituye la tabla de tallas del almacén del canal activo."
         updateCurrentWorkshopSizeChart(sizes: [WorkshopSizeInput!]!): CurrentWorkshopSizeChart!
+        "Borra la tabla propia del almacén: vuelve a la tabla de referencia."
+        resetCurrentWorkshopSizeChart: CurrentWorkshopSizeChart!
         updateMyAdministratorPersonalData(input: UpdateMyPersonalDataInput!): AdministratorPersonalData!
         saveWarehouseUser(input: SaveWarehouseUserInput!): WarehouseUser!
         removeWarehouseUser(id: ID!): Boolean!

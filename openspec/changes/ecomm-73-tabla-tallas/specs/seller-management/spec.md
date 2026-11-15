@@ -17,3 +17,16 @@ El administrador del almacén del canal activo SHALL poder registrar, para cada 
 - **GIVEN** un bodeguero del almacén
 - **WHEN** intenta consultar o guardar la tabla de tallas
 - **THEN** la operación se rechaza
+
+### Requirement: Tabla de tallas de referencia por defecto
+Un almacén sin tabla propia SHALL usar una tabla de referencia general, con medidas promedio del 20 al 45, que puede editar y guardar como propia. SHALL poder volver a la tabla de referencia, lo que borra su tabla propia.
+
+#### Scenario: Almacén nuevo
+- **GIVEN** un almacén que nunca guardó su tabla de tallas
+- **WHEN** abre «Tabla de tallas»
+- **THEN** ve la tabla de referencia con el aviso de que son medidas promedio y puede editarla y guardarla
+
+#### Scenario: Volver a la referencia
+- **GIVEN** un almacén con tabla propia
+- **WHEN** elige volver a la tabla de referencia
+- **THEN** su tabla propia se borra y la tienda vuelve a mostrar la referencia para sus productos

@@ -80,6 +80,11 @@
     "genericRecommendation": "Ungefähre Größe: EU {size}. Nur ein Richtwert, da diese Werkstatt keine Tabelle veröffentlicht hat.",
     "measureDisclaimer": "Die Empfehlung ist ein Richtwert und ersetzt keine Anprobe.",
     "pickSize": "Größe {size} wählen",
+    "sizeChartReferenceShow": "Referenz-Größentabelle ansehen",
+    "sizeChartReferenceTitle": "Referenz-Größentabelle (Durchschnittswerte)",
+    "sizeChartReferenceNote": "{workshop} hat die Maße seines Leistens noch nicht veröffentlicht: Es werden durchschnittliche Referenzmaße angezeigt. Frag im Zweifel vor dem Kauf nach.",
+    "recommendedFromReference": "Empfohlene Größe laut Referenztabelle",
+    "sizeLengthApprox": "≈ {length} Fuß",
     "sizeLength": "{length} Fuß"
   }
 }

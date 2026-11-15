@@ -55,6 +55,10 @@ export async function loadCatalog(
         whatsapp: whatsapp[v.productId] ?? null,
         // Largo del pie según la tabla de tallas del taller (ECOMM-73).
         lengthMm: lengthForSize(sizeCharts[v.productId], v.size) ?? v.lengthMm,
+        lengthReference: Boolean(
+          sizeCharts[v.productId]?.isReference &&
+            lengthForSize(sizeCharts[v.productId], v.size),
+        ),
         image:
           v.image && !/^https?:\/\//.test(v.image)
             ? new URL(

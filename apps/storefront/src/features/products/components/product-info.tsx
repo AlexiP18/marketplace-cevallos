@@ -213,7 +213,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                                     const length = isSizeOptionGroup(group.code) ? lengthForSize(sizeChart, option.name) : null;
                                                     return length ? <span className="flex flex-col items-center leading-tight">
                                                         <span>{option.name}</span>
-                                                        <span className="text-[11px] font-normal text-muted-foreground">{t('sizeLength', {length: formatCm(length, locale)})}</span>
+                                                        <span className="text-[11px] font-normal text-muted-foreground">{t(sizeChart?.isReference ? 'sizeLengthApprox' : 'sizeLength', {length: formatCm(length, locale)})}</span>
                                                     </span> : option.name;
                                                 })()}
                                             </Label>

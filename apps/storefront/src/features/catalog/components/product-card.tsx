@@ -139,7 +139,7 @@ export function ProductCard({
             <dd className="mt-1 font-mono">
               EU {variant.size || "—"} ·{" "}
               {variant.lengthMm
-                ? `${formatCm(variant.lengthMm, locale)} (${variant.lengthMm} mm)`
+                ? `${variant.lengthReference ? "≈ " : ""}${formatCm(variant.lengthMm, locale)} (${variant.lengthMm} mm)${variant.lengthReference ? ` · ${t("lengthReference")}` : ""}`
                 : t("noMm")}
             </dd>
           </div>
@@ -266,7 +266,7 @@ export function ProductCard({
                           size: v.size || "—",
                           count: v.stockAvailable ?? "—",
                         })}
-                        {v.lengthMm ? ` · ${formatCm(v.lengthMm, locale)}` : ""}
+                        {v.lengthMm ? ` · ${v.lengthReference ? "≈ " : ""}${formatCm(v.lengthMm, locale)}` : ""}
                       </p>
                       <div className="flex items-center border">
                         <button

@@ -4,10 +4,11 @@ ECOMM-73: https://linear.app/joel-penaloza/issue/ECOMM-73
 Cada taller trabaja con su propia horma: el mismo número (por ejemplo, 38) puede medir distinto en dos talleres. La tienda no publicaba esas medidas (el catálogo mostraba «mm no publicados»), y el comprador elegía el número sin una referencia del fabricante.
 
 ## What Changes
+- **Tabla de referencia por defecto:** medidas promedio del 20 al 45, basadas en la guía de equivalencias que entregó el proyecto (por ejemplo, 38 = 24 cm). Cada almacén parte de ella, puede editarla y guardarla como tabla propia, o volver a la referencia. En la tienda, los talleres sin tabla propia muestran la referencia, rotulada como «medidas promedio».
 - **Dashboard, Multivendedor › «Tabla de tallas»:** el almacén registra, para cada número, el largo del pie que calza con su horma.
   - Se escribe en cm o mm y se ven ambas unidades.
   - Se pueden agregar de una vez los números de sus productos.
-  - El servidor valida: números válidos sin repetir, largo entre 8 y 35 cm, y el largo debe crecer con el número.
+  - El servidor valida: al menos un número, números válidos sin repetir, largo entre 8 y 35 cm, y el largo debe crecer con el número.
 - **Tienda, ficha de producto:** junto a la elección del número:
   - se recuerda medir el pie, porque cada taller usa su propia horma;
   - cada número muestra su largo en cm;
@@ -16,7 +17,10 @@ Cada taller trabaja con su propia horma: el mismo número (por ejemplo, 38) pued
 
   Sin tabla, se muestra el recordatorio y se sugiere consultar al taller.
 - **Catálogo mayorista:** la talla muestra «EU 38 · 24,3 cm (243 mm)», y la elección de talla o curva recuerda medir el pie.
-- **API:** Admin `currentWorkshopSizeChart` y `updateCurrentWorkshopSizeChart` (`UpdateSeller`, canal activo); Shop `productSizeCharts(productIds)`, en lote.
+- **API:**
+  - Admin: `currentWorkshopSizeChart`, `updateCurrentWorkshopSizeChart` y `resetCurrentWorkshopSizeChart` (`UpdateSeller`, canal activo).
+  - Shop: `productSizeCharts(productIds)`, en lote, con `isReference`.
+- **Corrección relacionada (ECOMM-60):** «Desconectar PayPal» llamaba a `api.mutate(documento)` sin variables. En el SDK eso devuelve una función y no envía nada, así que mostraba «PayPal desconectado» sin desconectarlo. Una prueba evita que vuelva a ocurrir en los dashboards.
 
 ## Capabilities
 ### New Capabilities

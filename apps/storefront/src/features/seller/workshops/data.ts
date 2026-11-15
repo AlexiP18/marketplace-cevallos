@@ -110,14 +110,14 @@ export async function getProductWhatsappContacts(productIds: string[]): Promise<
 }
 
 const ProductSizeChartsQuery = parse(`query StorefrontProductSizeCharts($ids: [ID!]!) {
-    productSizeCharts(productIds: $ids) { productId workshopName sizes { size lengthMm } }
-}`) as TadaDocumentNode<{productSizeCharts: Array<{productId: string; workshopName: string; sizes: Array<{size: string; lengthMm: number}>}>}, {ids: string[]}>;
+    productSizeCharts(productIds: $ids) { productId workshopName isReference sizes { size lengthMm } }
+}`) as TadaDocumentNode<{productSizeCharts: Array<{productId: string; workshopName: string; isReference: boolean; sizes: Array<{size: string; lengthMm: number}>}>}, {ids: string[]}>;
 
 /**
  * Tabla de tallas del taller de cada producto (ECOMM-73), en una sola consulta. Si la API no responde, la tienda
  * muestra igual el recordatorio de medir el pie, sin medidas del taller.
  */
-export async function getProductSizeCharts(productIds: string[]): Promise<Record<string, {workshopName: string; sizes: Array<{size: string; lengthMm: number}>}>> {
+export async function getProductSizeCharts(productIds: string[]): Promise<Record<string, {workshopName: string; isReference: boolean; sizes: Array<{size: string; lengthMm: number}>}>> {
     'use cache';
     cacheLife('minutes');
     cacheTag('seller-profiles');

@@ -18,7 +18,7 @@ export const shopApiExtensions = gql`
         "WhatsApp de los talleres dueños de hasta 100 productos; omite los que no tienen un número para mostrar."
         productWorkshopContacts(productIds: [ID!]!): [ProductWorkshopContact!]!
 
-        "Tablas de tallas de los talleres dueños de hasta 100 productos; omite los talleres sin tabla."
+        "Tablas de tallas de los talleres dueños de hasta 100 productos; los talleres sin tabla propia reciben la de referencia."
         productSizeCharts(productIds: [ID!]!): [ProductSizeChart!]!
     }
 
@@ -26,6 +26,8 @@ export const shopApiExtensions = gql`
         productId: ID!
         workshopName: String!
         sizes: [WorkshopSize!]!
+        "Verdadero si el taller no publicó su tabla y se usa la tabla de referencia general."
+        isReference: Boolean!
     }
 
     "WhatsApp del taller dueño de un producto, para pedir información (ECOMM-72)."

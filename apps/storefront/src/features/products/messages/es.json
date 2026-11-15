@@ -80,6 +80,11 @@
     "genericRecommendation": "Talla aproximada: EU {size}. Es orientativa, porque este taller no publicó su tabla.",
     "measureDisclaimer": "La recomendación es orientativa y no reemplaza probarte el calzado.",
     "pickSize": "Elegir el número {size}",
+    "sizeChartReferenceShow": "Ver tabla de tallas de referencia",
+    "sizeChartReferenceTitle": "Tabla de tallas de referencia (medidas promedio)",
+    "sizeChartReferenceNote": "{workshop} aún no publicó las medidas de su horma: se muestran medidas promedio de referencia. Si dudas, consúltale antes de comprar.",
+    "recommendedFromReference": "Número recomendado según la tabla de referencia",
+    "sizeLengthApprox": "≈ {length} de pie",
     "sizeLength": "{length} de pie"
   }
 }

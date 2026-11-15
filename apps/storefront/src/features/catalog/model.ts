@@ -14,6 +14,8 @@ export interface CatalogVariant {
   municipalVerified: boolean;
   size: string | null;
   lengthMm: number | null;
+  /** El largo viene de la tabla de referencia general, no de la del taller (ECOMM-73). */
+  lengthReference?: boolean;
   color: string | null;
   material: string | null;
   sole: string | null;

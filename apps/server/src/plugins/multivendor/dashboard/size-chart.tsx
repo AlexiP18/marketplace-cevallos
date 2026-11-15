@@ -9,6 +9,7 @@ type Row = { key: number; size: string; length: string };
 
 const chartQuery = `query CurrentWorkshopSizeChart { currentWorkshopSizeChart { sizes { size lengthMm } productSizes configured } }`;
 const saveMutation = `mutation UpdateWorkshopSizeChart($sizes: [WorkshopSizeInput!]!) { updateCurrentWorkshopSizeChart(sizes: $sizes) { configured } }`;
+const resetMutation = `mutation ResetWorkshopSizeChart { resetCurrentWorkshopSizeChart { configured } }`;
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
 const cell = 'h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm sm:px-3';
 
@@ -53,7 +54,23 @@ function SizeChartForm({ chart }: { chart: Chart }) {
         finally { setBusy(false); }
     }
 
+    async function reset() {
+        if (!window.confirm('¿Volver a la tabla de referencia? Se borrarán las medidas que guardaste para tu horma.')) return;
+        setBusy(true); setError(''); setMessage('');
+        try {
+            await api.mutate(resetMutation, {});
+            await client.invalidateQueries({ queryKey: ['workshop-size-chart'] });
+        } catch (cause) { setError(reason(cause, 'No se pudo restablecer la tabla.')); }
+        finally { setBusy(false); }
+    }
+
     return <form onSubmit={event => void save(event)} className="space-y-5">
+        {chart.configured
+            ? <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">La tienda muestra tu tabla propia a los compradores.</p>
+            : <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                Estás usando la <strong>tabla de referencia general</strong>, con medidas promedio del 20 al 45. La tienda la muestra como referencia.
+                Ajusta las medidas a tu horma y guarda para publicar tu tabla propia.
+            </p>}
         <Card>
             <CardHeader>
                 <CardTitle>Medidas por número</CardTitle>
@@ -93,15 +110,19 @@ function SizeChartForm({ chart }: { chart: Chart }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" disabled={rows.length >= SIZE_CHART_LIMITS.maxEntries} onClick={() => setRows(current => [...current, { key: nextKey++, size: '', length: '' }])}><Plus className="mr-2 size-4" />Agregar número</Button>
-                    {missing.length > 0 && <Button type="button" variant="outline" onClick={() => setRows(current => [...current, ...missing.map(size => ({ key: nextKey++, size, length: '' }))])}>
-                        Agregar los números de mis productos ({missing.join(', ')})
+                    {missing.length > 0 && <Button type="button" variant="outline" title={missing.join(', ')}
+                        onClick={() => setRows(current => [...current, ...missing.map(size => ({ key: nextKey++, size, length: '' }))])}>
+                        {missing.length === 1 ? `Agregar el número ${missing[0]} de mis productos` : `Agregar ${missing.length} números de mis productos`}
                     </Button>}
                 </div>
             </CardContent>
         </Card>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
-        <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar tabla'}</Button>
+        <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : chart.configured ? 'Guardar tabla' : 'Guardar como mi tabla'}</Button>
+            {chart.configured && <Button type="button" variant="outline" disabled={busy} onClick={() => void reset()}>Volver a la tabla de referencia</Button>}
+        </div>
     </form>;
 }
 

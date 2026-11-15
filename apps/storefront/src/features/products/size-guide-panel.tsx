@@ -35,12 +35,13 @@ export function SizeGuidePanel({chart, availableSizes, onPick}: {
         <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}><Ruler className="size-4" aria-hidden="true"/>{t('measureFoot')}</Button>
             {chart && <Button type="button" variant="ghost" size="sm" aria-expanded={showTable} onClick={() => setShowTable(value => !value)}>
-                {showTable ? t('sizeChartHide') : t('sizeChartShow', {workshop: chart.workshopName})}
+                {showTable ? t('sizeChartHide') : chart.isReference ? t('sizeChartReferenceShow') : t('sizeChartShow', {workshop: chart.workshopName})}
             </Button>}
         </div>
         {!chart && <p className="text-xs">{t('sizeChartMissing')}</p>}
+        {chart?.isReference && <p className="text-xs">{t('sizeChartReferenceNote', {workshop: chart.workshopName})}</p>}
         {chart && showTable && <table className="w-full max-w-sm text-xs">
-            <caption className="mb-1 text-left font-semibold">{t('sizeChartTitle', {workshop: chart.workshopName})}</caption>
+            <caption className="mb-1 text-left font-semibold">{chart.isReference ? t('sizeChartReferenceTitle') : t('sizeChartTitle', {workshop: chart.workshopName})}</caption>
             <thead><tr className="text-left"><th className="py-1 font-medium">{t('sizeColumn')}</th><th className="py-1 font-medium">{t('footLengthColumn')}</th></tr></thead>
             <tbody>{chart.sizes.map(entry => <tr key={entry.size} className="border-t border-amber-300/50">
                 <td className="py-1 font-mono">{entry.size}</td>
@@ -64,7 +65,7 @@ export function SizeGuidePanel({chart, availableSizes, onPick}: {
                 </label>
                 <div className="rounded-lg border p-4" role="status">
                     {fromChart ? <>
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground">{t('recommendedFromChart', {workshop: chart!.workshopName})}</p>
+                        <p className="text-xs uppercase tracking-widest text-muted-foreground">{chart!.isReference ? t('recommendedFromReference') : t('recommendedFromChart', {workshop: chart!.workshopName})}</p>
                         <p className="mt-1 text-3xl font-bold">{fromChart.size}</p>
                         <p className="mt-1 text-sm text-muted-foreground">{t('recommendedLength', {length: formatCm(fromChart.lengthMm, locale)})}</p>
                     </> : chart ? <p>{t('noSizeFits')}</p>

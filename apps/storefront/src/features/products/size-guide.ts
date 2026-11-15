@@ -10,6 +10,8 @@ export interface WorkshopSize {
 export interface ProductSizeChart {
     workshopName: string;
     sizes: WorkshopSize[];
+    /** Verdadero si el taller no publicó su tabla y se muestra la tabla de referencia general. */
+    isReference: boolean;
 }
 
 /** Grupo de opciones de talla de un producto (`calzado-talla-<id>`). */

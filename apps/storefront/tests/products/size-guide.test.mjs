@@ -35,3 +35,10 @@ test('la ficha y el catálogo usan la tabla del taller y recuerdan medir el pie'
     assert.match(read('features/catalog/data.ts'), /lengthForSize\(sizeCharts\[v\.productId\], v\.size\)/);
     assert.equal((read('features/catalog/components/product-card.tsx').match(/t\("measureReminder"\)/g) ?? []).length, 2);
 });
+
+test('las medidas de la tabla de referencia se rotulan como tales', () => {
+    assert.match(read('features/products/components/product-info.tsx'), /sizeChart\?\.isReference \? 'sizeLengthApprox' : 'sizeLength'/);
+    const panel = read('features/products/size-guide-panel.tsx');
+    for (const key of ['sizeChartReferenceShow', 'sizeChartReferenceTitle', 'sizeChartReferenceNote', 'recommendedFromReference']) assert.match(panel, new RegExp(`t\\('${key}'`), key);
+    assert.match(read('features/catalog/components/product-card.tsx'), /variant\.lengthReference \? ` · \$\{t\("lengthReference"\)\}`/);
+});

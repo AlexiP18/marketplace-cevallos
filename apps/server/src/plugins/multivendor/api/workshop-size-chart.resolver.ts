@@ -19,6 +19,13 @@ export class AdminWorkshopSizeChartResolver {
     updateCurrentWorkshopSizeChart(@Ctx() ctx: RequestContext, @Args('sizes') sizes: Array<{ size: string; lengthMm: number }>) {
         return this.sizeCharts.update(ctx, sizes);
     }
+
+    @Allow(Permission.UpdateSeller)
+    @Transaction()
+    @Mutation()
+    resetCurrentWorkshopSizeChart(@Ctx() ctx: RequestContext) {
+        return this.sizeCharts.reset(ctx);
+    }
 }
 
 /** Tablas de tallas públicas de los talleres de varios productos (tienda). */
