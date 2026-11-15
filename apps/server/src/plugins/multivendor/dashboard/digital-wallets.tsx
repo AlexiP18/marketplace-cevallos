@@ -47,7 +47,7 @@ function SellerPayPalCard() {
     async function disconnect() {
         if (!window.confirm('¿Desconectar PayPal? Tus compradores dejarán de ver PayPal como forma de pago.')) return;
         setBusy(true); setMessage(''); setFailure('');
-        try { await api.mutate(removePayPal); await client.invalidateQueries({ queryKey: key }); setMessage('PayPal desconectado.'); }
+        try { await api.mutate(removePayPal, {}); await client.invalidateQueries({ queryKey: key }); setMessage('PayPal desconectado.'); }
         catch (cause) { setFailure(reason(cause, 'No se pudo desconectar PayPal.')); }
         finally { setBusy(false); }
     }
