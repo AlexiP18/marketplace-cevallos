@@ -45,6 +45,14 @@ test('otro administrador del almacén no cambia la cuenta de acceso del dueño, 
     assert.equal(superadmin.administratorUpdates[0].firstName, 'Ana');
 });
 
+test('reenviar el logo actual no lo vuelve a validar, aunque no esté en el canal del almacén', async () => {
+    const state = setup({ assetType: AssetType.BINARY });
+    state.profile.logo = { id: '9', preview: '/logo' };
+    await state.service.update(state.ctx, { id: '1', business: { logoAssetId: '9', name: 'Taller' } });
+    assert.equal(state.saved[0].logo.id, '9');
+    await assert.rejects(state.service.update(state.ctx, { id: '1', business: { logoAssetId: '10' } }), /imagen válida/);
+});
+
 test('permite quitar el logo y rechaza archivos que no son imágenes', async () => {
     const state = setup();
     await state.service.update(state.ctx, { id: '1', business: { logoAssetId: null } });

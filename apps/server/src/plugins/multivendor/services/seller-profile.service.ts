@@ -230,7 +230,9 @@ export class SellerProfileService {
         if (input.business?.logoAssetId !== undefined) {
             if (input.business.logoAssetId === null) {
                 profile.logo = null;
-            } else {
+            } else if (String(input.business.logoAssetId) !== String(profile.logo?.id)) {
+                // Solo se valida un logo nuevo: el actual pudo subirse desde otro canal (p. ej. el registro) y el
+                // almacén no lo ve en el suyo; reenviarlo sin cambios no debe impedir guardar «Mi almacén».
                 const logo = await this.assetService.findOne(ctx, input.business.logoAssetId);
                 if (!logo || logo.type !== AssetType.IMAGE) throw new UserInputError('Selecciona una imagen válida para el logo.');
                 profile.logo = logo;
