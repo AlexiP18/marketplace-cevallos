@@ -47,8 +47,6 @@ export function createSellerSchema(t: Translate) {
             adminContactPhone: z.string().regex(MOBILE, t('vAdminPhone')),
 
             // 4. Modalidades de pago
-            payphone: z.boolean(),
-            deuna: z.boolean(),
             paypal: z.boolean(),
             transferenciaBancaria: z.boolean(),
             pagoEnLocal: z.boolean(),
@@ -71,7 +69,7 @@ export function createSellerSchema(t: Translate) {
             message: t('vPasswordsMismatch'),
             path: ['confirmPassword'],
         })
-        .refine((data) => data.payphone || data.deuna || data.paypal || data.transferenciaBancaria || data.pagoEnLocal, {
+        .refine((data) => data.paypal || data.transferenciaBancaria || data.pagoEnLocal, {
             message: t('vPaymentRequired'),
             path: ['transferenciaBancaria'],
         });

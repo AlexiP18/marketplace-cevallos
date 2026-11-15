@@ -4,6 +4,14 @@
 [data-superadmin-dashboard] [data-sidebar="header"] {
     display: none;
 }
-[data-superadmin-dashboard] a[href$="/warehouse-users"] {
+[data-superadmin-dashboard] a[href$="/warehouse-users"],
+[data-superadmin-dashboard] a[href$="/my-warehouse"],
+[data-superadmin-dashboard] a[href$="/my-storefront"] {
+    display: none;
+}
+[data-warehouse-dashboard] [data-sidebar="menu-sub-item"]:has(> a[href$="/sellers"]),
+[data-warehouse-dashboard] [data-sidebar="menu-sub-item"]:has(> a[href$="/channels"]),
+[data-warehouse-dashboard] [data-sidebar="menu-sub-item"]:has(> a[href$="/seller-profiles"]),
+[data-warehouse-dashboard] [data-sidebar="menu-sub-item"]:has(> a[href$="/financial-institutions"]) {
     display: none;
 }

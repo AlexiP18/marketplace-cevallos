@@ -11,6 +11,7 @@ import { WarehouseReservation } from '../warehouse/services/warehouse-reservatio
 import { LessThanOrEqual } from 'typeorm';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
+import { jobContext } from './job-context';
 const stockTiming=channel('marketplace.stock-admission');
 export function checkoutStockDecision(job:Pick<Job,'data'|'progress'>):StockDecision|undefined {
     return (typeof job.progress==='object' ? (job.progress as {stockDecision?:StockDecision})?.stockDecision : undefined) || job.data.stockDecision;
@@ -32,13 +33,15 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     private scheduling:Promise<void>=Promise.resolve();
     constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation) {}
     async onModuleInit() {
+        // Productores con fallo rápido; QueueEvents necesita la conexión bloqueante (maxRetriesPerRequest: null).
         const connection = this.options.redis;
+        const producer = this.options.redisProducer ?? connection;
         const prefix = this.options.queuePrefix;
-        this.checkout = new Queue('marketplace-checkout', { connection, prefix, defaultJobOptions: { removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } } });
+        this.checkout = new Queue('marketplace-checkout', { connection: producer, prefix, defaultJobOptions: { removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } } });
         this.checkoutProducer=new FlowProducer({connection:await this.checkout.client,prefix});
         this.checkoutProducer.on('error',error=>console.error('Checkout producer:',error.message));
-        this.expiration = new Queue('marketplace-expiration', { connection, prefix, defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true } });
-        this.preparation = new Queue('marketplace-preparation', { connection, prefix, defaultJobOptions: { attempts: 3, backoff: {type: 'exponential', delay: 1000}, removeOnComplete: true } });
+        this.expiration = new Queue('marketplace-expiration', { connection: producer, prefix, defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true } });
+        this.preparation = new Queue('marketplace-preparation', { connection: producer, prefix, defaultJobOptions: { attempts: 3, backoff: {type: 'exponential', delay: 1000}, removeOnComplete: true } });
         this.preparationEvents = new QueueEvents('marketplace-preparation', {connection,prefix});
         this.preparationEvents.on('error',error=>console.error('Preparation events:',error.message));
         this.checkoutEvents = new QueueEvents('marketplace-checkout', { connection, prefix });
@@ -155,9 +158,8 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     async enqueue(ctx: RequestContext) {
         const orderId=ctx.session?.activeOrderId || (await this.activeOrders.getActiveOrder(ctx,undefined))?.id;
         if (!orderId) throw new UserInputError('El carrito está vacío.');
-        const serialized=ctx.serialize();
         // Workers use order data and channel/session context, never the HTTP request or bearer headers.
-        delete serialized._req;
+        const serialized=jobContext(ctx);
         const id=randomUUID(),committed=this.waitForStock({id},1000,false);
         const job=await new Promise<Job>((resolve,reject)=>{
             this.pendingCheckout.push({id,data:{ctx:serialized,orderId,sessionId:String(ctx.session?.id)},resolve,reject});
@@ -206,9 +208,13 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         if (!line.sellerChannelId) return null;
         const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT c.code,sp."businessName" AS name,
             (sp.status='ACTIVE' AND (coalesce((sp."paymentModalities"::jsonb->>'transferenciaBancaria')::boolean,false)
-                OR coalesce((sp."paymentModalities"::jsonb->>'deuna')::boolean,false))) AS "acceptsManualPayment"
+                OR jsonb_array_length(coalesce(sp."digitalWallets",'[]')::jsonb) > 0)) AS "acceptsManualPayment",
+            (sp.status='ACTIVE' AND EXISTS(SELECT 1 FROM seller_paypal_account pa WHERE pa."channelId"=c.id)) AS "acceptsPayPal"
             FROM seller_profile sp JOIN channel c ON c.id=sp."channelId" WHERE c.id=$1`, [line.sellerChannelId]);
-        return row || null;
+        if (!row) return null;
+        // Sin PAYMENT_CREDENTIALS_KEY no se puede mostrar el botón de PayPal (publicConfig devuelve null): el taller no
+        // debe contar como «acepta PayPal», o el comprador reservaría stock sin ninguna forma de pago disponible.
+        return { ...row, acceptsPayPal: !!row.acceptsPayPal && !!this.options.paymentCredentials };
     }
     async forOrder(ctx: RequestContext, orderId: ID) {
         const order = await this.connection.findOneInChannel(ctx, Order, orderId, ctx.channelId, { relations: ['customer.user'] });

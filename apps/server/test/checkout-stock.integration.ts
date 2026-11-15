@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {mkdtemp,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {bootstrap,runMigrations,ChannelService,OrderService,ProductService,ProductVariantService,RequestContextService,ShippingMethod,StockLevel,TransactionalConnection,User} from '@vendure/core';
+import {bootstrap,runMigrations,ChannelService,CustomerService,OrderService,ProductService,ProductVariantService,RequestContextService,ShippingMethod,StockLevel,TransactionalConnection,User} from '@vendure/core';
 import {GlobalFlag} from '@vendure/common/lib/generated-types';
 import {Queue} from 'bullmq';
 import {config} from '../src/vendure-config';
@@ -60,12 +60,23 @@ async function main(){
                 return body;
             };
         }
+        // ECOMM-69: sin sesión no se compra; el comprador es un cliente registrado y verificado.
+        const guest=buyer();
+        await guest(`mutation {addItemToOrder(productVariantId:"${variant.id}",quantity:1){__typename}}`);
+        const guestCustomer=await guest('mutation {setCustomerForOrder(input:{firstName:"Invitado",lastName:"Web",emailAddress:"invitado-'+stamp+'@example.invalid"}){__typename ...on ErrorResult{errorCode}}}');
+        assert.equal(guestCustomer.data.setCustomerForOrder.errorCode,'GUEST_CHECKOUT_ERROR',JSON.stringify(guestCustomer));
+        const guestReserve=await guest('mutation {reserveMarketplaceCheckout{id errorCode}}',true);
+        assert.ok(guestReserve.errors?.length||guestReserve.data?.reserveMarketplaceCheckout?.errorCode,'Un invitado no debe reservar stock');
         async function cart(quantity:number,name:string){
             const request=buyer();
+            const email=`web-${name}-${stamp}@example.invalid`;
+            const created=await app.get(CustomerService).create(ctx,{firstName:'Prueba',lastName:'Web',emailAddress:email},'Prueba-2026');
+            assert.equal((created as any).errorCode,undefined,JSON.stringify(created));
+            const login=await request(`mutation {login(username:"${email}",password:"Prueba-2026"){__typename}}`);
+            assert.equal(login.data.login.__typename,'CurrentUser',JSON.stringify(login));
             const added=await request(`mutation {addItemToOrder(productVariantId:"${variant.id}",quantity:${quantity}){__typename ...on Order{id code lines{id}}}}`);
             assert.equal(added.data.addItemToOrder.__typename,'Order',JSON.stringify(added));
             const order=added.data.addItemToOrder;
-            await request(`mutation {setCustomerForOrder(input:{firstName:"Prueba",lastName:"Web",emailAddress:"web-${name}-${stamp}@example.invalid"}){__typename}}`);
             await request('mutation {setOrderShippingAddress(input:{fullName:"Prueba web",streetLine1:"Dirección de prueba",city:"Quito",province:"Pichincha",postalCode:"170150",countryCode:"EC"}){__typename}}');
             await request(`mutation {setOrderShippingMethod(shippingMethodId:["${shipping!.id}"]){__typename}}`);
             return {request,order};
@@ -107,13 +118,22 @@ async function main(){
         assert.equal(children.length,1);assert.equal(children[0].totalWithTax,parent.totalWithTax);
         assert.equal((await connection.getRepository(ctx,MarketplaceCheckoutHold).findOneByOrFail({orderId:Number(c.order.id)})).context,null);
         const customerFile = 'data:application/pdf;base64,'+Buffer.concat([Buffer.from('%PDF-1.7\n'),Buffer.alloc(200000,32)]).toString('base64');
-        const proofMutation=(amount:number,file:string)=>`mutation {submitActiveOrderPaymentProof(reference:"WEB-${stamp}",institution:"Banco de prueba",amount:${amount},file:${JSON.stringify(file)})}`;
+        const instructionsQuery='{activeOrderPaymentInstructions{channelCode workshop amount acceptsManualPayment bankAccount{accountNumber} wallets{wallet} proofStatus}}';
+        const instructions=(await c.request(instructionsQuery)).data.activeOrderPaymentInstructions;
+        assert.equal(instructions.length,1,'Una instrucción por taller');
+        assert.equal(instructions[0].amount,children[0].totalWithTax,'Importe del pedido del taller');
+        assert.equal(instructions[0].acceptsManualPayment,true);assert.ok(instructions[0].bankAccount?.accountNumber,'Datos de transferencia del taller');
+        assert.equal(instructions[0].proofStatus,null);
+        assert.ok((await b.request(instructionsQuery,true)).errors?.length,'Sin reserva vigente no hay instrucciones de pago');
+        const proofMutation=(amount:number,file:string,channelCode=instructions[0].channelCode)=>`mutation {submitActiveOrderPaymentProof(channelCode:${JSON.stringify(channelCode)},reference:"WEB-${stamp}",institution:"Banco de prueba",amount:${amount},file:${JSON.stringify(file)})}`;
+        assert.ok((await c.request(proofMutation(parent.totalWithTax,customerFile,'taller-inexistente'),true)).errors?.length,'Taller ajeno al pedido');
         const ownerWorkshop=(await c.request('{activeOrder{lines{marketplaceWorkshop}}}')).data.activeOrder.lines[0].marketplaceWorkshop;
         assert.equal(ownerWorkshop.acceptsManualPayment,true);
         assert.ok((await b.request(proofMutation(parent.totalWithTax,customerFile),true)).errors?.length,'Una sesión sin reserva no puede registrar comprobantes');
         assert.ok((await c.request(proofMutation(parent.totalWithTax-1,customerFile),true)).errors?.length,'Importe inválido');
         assert.ok((await c.request(proofMutation(parent.totalWithTax,'data:image/png;base64,ZmFrZQ=='),true)).errors?.length,'Firma inválida');
         assert.equal((await c.request(proofMutation(parent.totalWithTax,customerFile))).data.submitActiveOrderPaymentProof,true);
+        assert.equal((await c.request(instructionsQuery)).data.activeOrderPaymentInstructions[0].proofStatus,'PENDING');
         const operation=await connection.getRepository(ctx,WarehouseOrderOperation).createQueryBuilder('op').addSelect('op.proof').where('op.orderId=:id',{id:children[0].id}).getOneOrFail();
         assert.equal(operation.details.status,'PENDING');assert.equal(operation.proof,customerFile);
         assert.equal((await app.get(OrderService).findOne(ctx,children[0].id))!.state,'ArrangingPayment','El comprobante nunca aprueba el pago');

@@ -45,6 +45,10 @@ export class WarehouseResolver {
     @Query()
     warehouseInventory(@Ctx() ctx: RequestContext, @Args('search') search?: string) { return this.warehouse.inventory(ctx, search); }
 
+    @Allow(ANY_STAFF)
+    @Query()
+    warehouseScanLookup(@Ctx() ctx: RequestContext, @Args('code') code: string) { return this.warehouse.scanLookup(ctx, code); }
+
     @Allow(ADMIN_OR_STOCK)
     @Query()
     warehouseUnlocatedStock(@Ctx() ctx: RequestContext) { return this.warehouse.unlocated(ctx); }

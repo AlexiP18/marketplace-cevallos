@@ -2,8 +2,34 @@
   "Workshops": {
     "title": "Lerne die Werkstätten kennen",
     "description": "Betriebe aus Cevallos, die zum Marktplatz gehören.",
-    "contact": "Kontaktdaten anzeigen",
-    "phone": "Werkstatt anrufen"
+    "viewAll": "{count, plural, one {# Werkstatt} other {Alle # Werkstätten}} ansehen",
+    "viewWorkshop": "Werkstatt und Produkte ansehen",
+    "home": "Startseite",
+    "breadcrumb": "Werkstätten",
+    "listMetaTitle": "Schuhwerkstätten",
+    "listTitle": "Werkstätten aus Cevallos",
+    "listDescription": "Lerne die Werkstätten des Marktplatzes kennen und entdecke ihre Produkte.",
+    "count": "{count, plural, =0 {Keine Werkstätten veröffentlicht} one {# Werkstatt} other {# Werkstätten}}",
+    "empty": "Es wurden noch keine Werkstätten veröffentlicht.",
+    "notFound": "Werkstatt nicht gefunden",
+    "eyebrow": "Schuhwerkstatt",
+    "address": "Adresse",
+    "contactTitle": "Kontakt der Werkstatt",
+    "contactLinks": {
+      "phone": "Anrufen",
+      "whatsapp": "WhatsApp",
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "website": "Website"
+    },
+    "wholesaleCatalog": "Im Großhandelskatalog ansehen",
+    "productsTitle": "Produkte von {name}",
+    "metaDescription": "Lerne {name} kennen, eine Schuhwerkstatt aus Cevallos, und kaufe ihre Produkte bei CalzArte.",
+    "productWorkshop": "Werkstatt",
+    "productWorkshopLink": "Werkstatt ansehen",
+    "aboutTitle": "Über die Werkstatt",
+    "scheduleTitle": "Öffnungszeiten"
   },
   "SellerRegistration": {
     "metaTitle": "Registrierung als Verkäufer / Lagerhalter | Schuh-Marktplatz",
@@ -87,8 +113,6 @@
     "step4Subtitle": "Wähle, wie du deine Kunden bezahlen lässt, und das Bankkonto für deine Abrechnungen.",
     "paymentModalitiesLabel": "In deinem Shop akzeptierte Zahlungsarten *",
     "paymentTransfer": "Direkte Banküberweisung",
-    "paymentPayphone": "Payphone (Visa-/Mastercard-Karten)",
-    "paymentDeuna": "DeUna (Banco Pichincha QR / Debit)",
     "paymentInStore": "Zahlung vor Ort / in der Werkstatt",
     "paymentPaypal": "PayPal (Internationale Zahlungen)",
     "primaryAccountTitle": "Hauptbankkonto *",
@@ -161,6 +185,7 @@
     "doneHome": "Zur Startseite",
     "doneCatalog": "Katalog erkunden",
     "doneMethodTransfer": "Banküberweisung",
-    "doneMethodInStore": "Zahlung vor Ort"
+    "doneMethodInStore": "Zahlung vor Ort",
+    "walletsAfterApproval": "Sobald deine Werkstatt freigegeben ist, kannst du im Verwaltungspanel unter „Cobros“ dein PayPal verbinden und die QR-Codes deiner digitalen Geldbörsen (DeUna oder Peigo) hochladen."
   }
 }

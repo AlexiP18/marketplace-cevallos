@@ -73,7 +73,7 @@ test('un ajuste nativo no puede saltarse la percha una vez activada la bodega', 
     let inserted = false;
     const plugin = new WarehouseStockSubscriber({ registerBlockingEventHandler: options => { handler = options.handler; } }, {
         getRepository: (_ctx, type) => type.name === 'WarehouseShelf'
-            ? { createQueryBuilder: () => ({ innerJoin() { return this; }, where() { return this; }, getExists: async () => true }) }
+            ? { query: async (sql, [ids]) => { assert.match(sql, /seller_profile/); assert.doesNotMatch(sql, /warehouse_shelf/); return ids.includes(5) ? [{ '?column?': 1 }] : []; } }
             : { createQueryBuilder: () => ({ insert() { return this; }, values() { return this; }, orIgnore() { return this; }, execute: async () => { inserted = true; } }) },
     });
     plugin.onApplicationBootstrap();
@@ -183,4 +183,21 @@ test('vincular una ubicación anterior conserva su stock y rechaza stock de otro
     location.channels = [{ id: '8' }];
     await assert.rejects(service.createShelf({}, input), /exclusiva/);
     assert.equal(created, 1);
+});
+
+test('el ajuste nativo se rechaza para cualquier variante de un taller, aunque no tenga perchas', async () => {
+    let handler, inserted = 0;
+    const queries = [];
+    const plugin = new WarehouseStockSubscriber({ registerBlockingEventHandler: options => { handler = options.handler; } }, {
+        getRepository: (_ctx, type) => type.name === 'WarehouseShelf'
+            // La variante 7 es de un taller sin perchas; la 9 solo está en el canal por defecto.
+            ? { query: async (sql, [ids]) => { queries.push(sql); return ids.includes(7) ? [{ '?column?': 1 }] : []; } }
+            : { createQueryBuilder: () => ({ insert() { return this; }, values() { return this; }, orIgnore() { return this; }, execute: async () => { inserted++; } }) },
+    });
+    plugin.onApplicationBootstrap();
+    await assert.rejects(handler({ ctx: { activeUserId: '1' }, stockMovements: [{ id: '81', type: 'ADJUSTMENT', productVariant: { id: '7' } }] }), /Bodega → Recepción y perchas/);
+    assert.equal(inserted, 0);
+    await handler({ ctx: { activeUserId: '1' }, stockMovements: [{ id: '82', type: 'ADJUSTMENT', productVariant: { id: '9' } }] });
+    assert.equal(inserted, 1, 'una variante sin taller conserva el ajuste nativo');
+    assert.ok(queries.every(sql => /seller_profile/.test(sql) && !/warehouse_shelf/.test(sql)), 'el criterio es pertenecer a un taller, no tener perchas');
 });

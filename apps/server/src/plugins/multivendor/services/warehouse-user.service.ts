@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
     Administrator, AdministratorService, ForbiddenError, ID, Permission, RequestContext,
-    Role, RoleService, TransactionalConnection, UserInputError,
+    Role, TransactionalConnection, UserInputError,
 } from '@vendure/core';
 import { IsNull } from 'typeorm';
 import { SellerProfile } from '../entities/seller-profile.entity';
@@ -19,7 +19,6 @@ export class WarehouseUserService {
     constructor(
         private connection: TransactionalConnection,
         private administrators: AdministratorService,
-        private roles: RoleService,
     ) {}
 
     private async managerProfile(ctx: RequestContext): Promise<SellerProfile> {
@@ -65,12 +64,15 @@ export class WarehouseUserService {
             return existing;
         }
         if (role === 'ADMINISTRADOR') throw new UserInputError('No se encontró el rol administrador de este almacén.');
-        return this.roles.create(ctx, {
+        // RoleService.create exige CreateAdministrator en el canal, que el administrador del almacén no tiene.
+        // managerProfile() ya comprobó que administra este almacén, y el rol solo lleva permisos fijos de consulta
+        // o despacho en su propio canal, por lo que se guarda directamente.
+        return repo.save(new Role({
             code,
             description: `${role === 'BODEGUERO' ? 'Bodeguero' : 'Despachador'} - ${profile.businessName}`,
             permissions: rolePermissions[role],
-            channelIds: [profile.channel.id],
-        });
+            channels: [profile.channel],
+        }));
     }
 
     private validate(input: WarehouseUserInput, creating: boolean) {

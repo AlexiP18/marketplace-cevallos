@@ -54,41 +54,7 @@ export function PaymentsStep({ form }: { form: UseFormReturn<SellerFormData> }) 
                             )}
                         />
 
-                        <FormField
-                            control={form.control}
-                            name="payphone"
-                            render={({ field }) => (
-                                <FormItem className="flex items-center space-x-3 space-y-0 rounded-md border p-3 bg-muted/20">
-                                    <FormControl>
-                                        <Checkbox
-                                            checked={field.value}
-                                            onCheckedChange={(c) => field.onChange(!!c)}
-                                        />
-                                    </FormControl>
-                                    <FormLabel className="text-sm cursor-pointer font-normal">
-                                        {t("paymentPayphone")}
-                                    </FormLabel>
-                                </FormItem>
-                            )}
-                        />
 
-                        <FormField
-                            control={form.control}
-                            name="deuna"
-                            render={({ field }) => (
-                                <FormItem className="flex items-center space-x-3 space-y-0 rounded-md border p-3 bg-muted/20">
-                                    <FormControl>
-                                        <Checkbox
-                                            checked={field.value}
-                                            onCheckedChange={(c) => field.onChange(!!c)}
-                                        />
-                                    </FormControl>
-                                    <FormLabel className="text-sm cursor-pointer font-normal">
-                                        {t("paymentDeuna")}
-                                    </FormLabel>
-                                </FormItem>
-                            )}
-                        />
 
                         <FormField
                             control={form.control}
@@ -129,6 +95,7 @@ export function PaymentsStep({ form }: { form: UseFormReturn<SellerFormData> }) 
                     <FormMessage />
                 </div>
 
+                <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">{t("walletsAfterApproval")}</p>
                 {/* Cuenta Bancaria Principal */}
                 <div className="rounded-xl border p-4 bg-muted/10 space-y-4">
                     <div className="flex items-center gap-2 border-b pb-2">

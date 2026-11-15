@@ -1,0 +1,11 @@
+/* La vista previa de «Página en la tienda»: arriba en pantallas angostas, fija junto al formulario en las anchas. */
+.my-warehouse-preview {
+    order: -1;
+}
+@media (min-width: 1024px) {
+    .my-warehouse-preview {
+        order: 0;
+        position: sticky;
+        top: 1rem;
+    }
+}

@@ -1,0 +1,38 @@
+## Implementation
+- [x] 1.1 Entidad, migración, servicio y API de la página del taller, con validación compartida y pruebas.
+- [x] 1.2 «Mi almacén» con el formulario del perfil y protección de la cuenta del dueño.
+- [x] 1.3 «Página en la tienda» con galería, degradado, color sólido, imagen, colores, información y vista previa.
+- [x] 1.4 Tienda: cabecera y listado personalizados, con validación del lado de la tienda y mensajes es/en/de.
+- [x] 1.5 Menú del almacén sin «Vendedores» ni «Instituciones financieras».
+- [x] 1.6 Pruebas, tipos, lint, builds y validación de OpenSpec.
+- [x] 1.7 Verificación en el navegador (dashboard y tienda, escritorio y móvil).
+- [x] 1.8 Publicar MR y registrar evidencia en ECOMM-68.
+
+## Evidence
+- 1.1:
+  - `test/workshop-storefront.test.cjs` (10 pruebas): contraste, galería, armado del CSS, rechazos de valores fuera de rango, normalización de textos, valores por defecto, guardado con imagen del canal, rechazo de imágenes ajenas o no imagen y de usuarios sin `UpdateSeller`, imagen eliminada y permisos.
+  - Admin API local (Nike):
+    - la galería devuelve 8 fondos;
+    - sin configuración, `configured: false` y la tienda recibe `storefront: null`;
+    - un color inválido se rechaza;
+    - el bodeguero no tiene permiso;
+    - el superadministrador recibe «Selecciona el canal de tu almacén».
+- 1.2:
+  - `test/seller-profile-update.test.cjs`: un coadministrador no cambia la cuenta del dueño, pero sí los datos del negocio; el superadministrador sí puede cambiarla.
+  - En vivo, `administracion.nike` recibe «not authorized» al tocar `administrator` y puede actualizar el negocio.
+- 1.6:
+  - servidor: 141 pruebas, `tsc` y `npm run build -w server`;
+  - storefront: 52 pruebas (incluye `workshop-theme`), `check-types`, `lint` y `npm run build -w storefront`;
+  - `npm run spec:validate`.
+- 1.7: navegador por CDP.
+  - Dashboard como jorgito:
+    - Multivendedor muestra «Cobros | Mi almacén | Página en la tienda | Usuarios del almacén»;
+    - «Mi almacén» carga el formulario con las instituciones;
+    - en «Página en la tienda» se eligió «Andes», se escribieron lema, descripción y horario, se cambió el acento a `#facc15` y se guardó;
+    - la vista previa queda fija a 1366 px y arriba a 390 px, sin desplazamiento horizontal.
+  - Tienda:
+    - `/es/workshops/nike` muestra el degradado, el lema, los contactos en el color principal, el botón mayorista en el acento, «Sobre el taller» y el horario, a 1366 y 390 px;
+    - con imagen propia (55 %) y redes ocultas, se ve la foto oscurecida y desaparecen Facebook, Instagram, TikTok y el sitio web;
+    - el listado muestra la franja y el lema de Nike, y el diseño neutro en los demás talleres.
+- No verificado: dispositivo físico. Producción sin desplegar.
+- 1.8: MR !21 (https://gitlab.com/developer_joelpp/marketplace-cevallos/-/merge_requests/21) y evidencia registrada en Linear. Archivar no equivale a desplegar: la entrega se comprueba en el job de producción.

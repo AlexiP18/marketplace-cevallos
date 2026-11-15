@@ -25,7 +25,7 @@ const variantMatrixDocument = graphql(`
                     group { id code name }
                     customFields { colores { nombre codigo } }
                 }
-                stockLevels { stockOnHand stockAllocated }
+                stockLevels { stockOnHand stockAllocated stockLocationId }
             }
         }
     }
@@ -95,6 +95,54 @@ const deleteFootwearVariantsDocument = graphql(`
 
 type Variant = ResultOf<typeof variantMatrixDocument>['productVariants']['items'][number];
 type VariantOptionKind = 'color' | 'size' | 'capellada' | 'suela';
+
+const shelvesQuery = `query FootwearShelfLocations { warehouseShelves { stockLocationId active } }`;
+
+/**
+ * Ubicaciones de las perchas activas del canal. Solo el stock en percha se vende; si la consulta
+ * no está disponible (por ejemplo, un rol sin acceso a Bodega) se devuelve null y se muestra el total.
+ */
+function useShelfLocations() {
+    const { data } = useQuery({
+        queryKey: ['footwear-shelf-locations'],
+        queryFn: async () => {
+            try {
+                const result = await api.query(shelvesQuery) as { warehouseShelves: Array<{ stockLocationId: string; active: boolean }> };
+                return new Set(result.warehouseShelves.filter(shelf => shelf.active).map(shelf => String(shelf.stockLocationId)));
+            } catch {
+                return null;
+            }
+        },
+    });
+    return data ?? null;
+}
+
+type StockSplit = { sellable: number; unlocated: number; total: number };
+
+/** Pares libres en percha (se venden) frente a pares fuera de percha (no se venden). */
+function stockSplit(levels: Array<{ stockOnHand: number; stockAllocated: number; stockLocationId: string }>, shelves: Set<string> | null): StockSplit {
+    const total = levels.reduce((sum, level) => sum + level.stockOnHand, 0);
+    if (!shelves) return { sellable: total, unlocated: 0, total };
+    let sellable = 0, unlocated = 0;
+    for (const level of levels) {
+        if (shelves.has(String(level.stockLocationId))) sellable += Math.max(0, level.stockOnHand - level.stockAllocated);
+        else unlocated += level.stockOnHand;
+    }
+    return { sellable, unlocated, total };
+}
+
+function StockCell({ split }: { split: StockSplit }) {
+    return <span className="inline-flex flex-col items-center leading-tight">
+        <span>{split.sellable}</span>
+        {split.unlocated > 0 && <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400">+{split.unlocated} sin ubicar</span>}
+    </span>;
+}
+
+function stockTitle(sku: string, split: StockSplit) {
+    return split.unlocated > 0
+        ? `${sku}: ${split.sellable} pares en percha se venden; ${split.unlocated} sin ubicar no se venden hasta ubicarlos en Bodega → Recepción y perchas.`
+        : `${sku}: ${split.sellable} pares en percha`;
+}
 
 function optionGroupMatches(code: string, kind: VariantOptionKind) {
     const normalized = code.toLowerCase();
@@ -455,6 +503,7 @@ function CreateFootwearVariant({ pendingVariants, setPendingVariants, saving }: 
 }
 
 function VariantMatrixTable({ variants, showProduct = false }: { variants: Variant[]; showProduct?: boolean }) {
+    const shelves = useShelfLocations();
     const sizes = [...new Set(variants.map(variant => optionOf(variant, 'size')?.name ?? 'Única'))]
         .sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
     const groups = new Map<string, Variant[]>();
@@ -512,7 +561,7 @@ function VariantMatrixTable({ variants, showProduct = false }: { variants: Varia
                                 <td className="px-3 py-3 whitespace-nowrap">{priceLabel(colorVariants)}</td>
                                 {sizes.map(size => {
                                     const variant = colorVariants.find(item => (optionOf(item, 'size')?.name ?? 'Única') === size);
-                                    const stock = variant?.stockLevels.reduce((total, level) => total + level.stockOnHand, 0);
+                                    const split = variant ? stockSplit(variant.stockLevels, shelves) : null;
                                     return (
                                         <td key={size} className="px-2 py-2 text-center">
                                             {variant ? (
@@ -520,10 +569,10 @@ function VariantMatrixTable({ variants, showProduct = false }: { variants: Varia
                                                     to="/product-variants/$id"
                                                     params={routeParams({ id: String(variant.id) })}
                                                     search={routeParams({ from: 'product' })}
-                                                    title={`${variant.sku}: ${stock} unidades`}
-                                                    className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-md px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary ${stock === 0 ? 'bg-muted/70 text-destructive' : ''}`}
+                                                    title={stockTitle(variant.sku, split!)}
+                                                    className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-md px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary ${split!.sellable === 0 ? 'bg-muted/70 text-destructive' : ''}`}
                                                 >
-                                                    {stock}
+                                                    <StockCell split={split!} />
                                                 </Link>
                                             ) : <span className="text-muted-foreground">—</span>}
                                         </td>
@@ -620,6 +669,7 @@ function EditableFootwearVariantMatrix({ pendingVariants, setPendingVariants, cr
 }) {
     const { id: productId } = useParams({ strict: false });
     const queryClient = useQueryClient();
+    const shelves = useShelfLocations();
     const { data, isLoading, error, refetch } = useQuery({
         queryKey: ['footwear-variant-matrix', productId],
         queryFn: () => fetchVariants(productId),
@@ -726,9 +776,9 @@ function EditableFootwearVariantMatrix({ pendingVariants, setPendingVariants, cr
                                     <button type="button" onClick={() => setPendingVariants(current => current.filter(item => item.id !== pending.id))} disabled={saving || deleting || creatingVariants} className="mt-1 block w-full text-center text-xs text-destructive hover:underline">Quitar</button>
                                 </td>;
                                 if (!variant) return <td key={size} className="px-2 py-2 text-center text-muted-foreground">—</td>;
-                                const stock = variant.stockLevels.reduce((total, level) => total + level.stockOnHand, 0);
+                                const split = stockSplit(variant.stockLevels, shelves);
                                 return <td key={size} className="p-2">
-                                    <span className="block py-2 text-center text-sm" aria-label={`Stock de ${color}, ${upper ?? 'sin capellada'}, ${sole ?? 'sin suela'}, talla ${size}`}>{stock}</span>
+                                    <span className="block py-2 text-center text-sm" title={stockTitle(variant.sku, split)} aria-label={`Stock de ${color}, ${upper ?? 'sin capellada'}, ${sole ?? 'sin suela'}, talla ${size}: ${split.sellable} en percha${split.unlocated ? `, ${split.unlocated} sin ubicar` : ''}`}><StockCell split={split} /></span>
                                 </td>;
                             })}
                         </tr>;

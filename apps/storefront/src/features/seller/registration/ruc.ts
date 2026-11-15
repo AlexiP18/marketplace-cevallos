@@ -60,13 +60,7 @@ export function validateEcuadorianRuc(ruc: string): RucValidation {
 }
 
 /** Formatea un celular ecuatoriano como "096 264 6958" con un máximo de 10 dígitos. */
-export function formatEcuadorianMobile(value: string): string {
-    if (!value) return '';
-    const digits = value.replace(/\D/g, '').slice(0, 10);
-    if (digits.length <= 3) return digits;
-    if (digits.length <= 6) return `${digits.slice(0, 3)} ${digits.slice(3)}`;
-    return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
-}
+export {formatEcuadorianMobile} from '@/lib/ecuador-mobile';
 
 export function slugify(text: string) {
     return text

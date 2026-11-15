@@ -9,6 +9,7 @@ import {
     configureDefaultOrderProcess,
     defaultPaymentProcess,
     DefaultProductVariantPriceUpdateStrategy,
+    DefaultGuestCheckoutStrategy,
 } from '@vendure/core';
 import { defaultEmailHandlers, EmailPlugin, FileBasedTemplateLoader } from '@vendure/email-plugin';
 import { AssetServerPlugin } from '@vendure/asset-server-plugin';
@@ -26,7 +27,7 @@ import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { MarketplaceAllocationStrategy, MarketplaceSellerStrategy, marketplaceOrderProcess, marketplacePaymentProcess } from './plugins/marketplace/marketplace-strategies';
 import { warehouseFulfillmentProcess } from './plugins/warehouse/warehouse-fulfillment-process';
 import { WarehouseStockLocationStrategy } from './plugins/warehouse/warehouse-stock-location-strategy';
-import { payphonePaymentHandler, paypalPaymentHandler } from './plugins/payments';
+import { createPayPalPaymentHandler, CredentialsCipher } from './plugins/payments';
 import 'dotenv/config';
 import path from 'path';
 
@@ -38,10 +39,18 @@ if (!IS_DEV && (!process.env.SUPERADMIN_PASSWORD || process.env.SUPERADMIN_PASSW
 // must take precedence over any value baked into the .env file at scaffold time.
 const serverPort = +process.env.PORT || +process.env.VENDURE_SERVER_PORT || 3000;
 const redis = { host: process.env.REDIS_HOST || '127.0.0.1', port: Number(process.env.REDIS_PORT || 6479), password: process.env.REDIS_PASSWORD || undefined, maxRetriesPerRequest: null, enableAutoPipelining: true };
+// Los productores de la API (colas y FlowProducer) fallan en un tiempo acotado si Redis no responde,
+// en lugar de esperar indefinidamente con transacciones de PostgreSQL abiertas. Los Workers conservan `redis`.
+const redisCommandTimeoutMs = Number(process.env.REDIS_COMMAND_TIMEOUT_MS || 5000);
+if (!Number.isInteger(redisCommandTimeoutMs) || redisCommandTimeoutMs < 500 || redisCommandTimeoutMs > 60000) throw new Error('REDIS_COMMAND_TIMEOUT_MS debe ser un entero entre 500 y 60000.');
+const redisProducer = { ...redis, maxRetriesPerRequest: 1, enableOfflineQueue: false, commandTimeout: redisCommandTimeoutMs };
 const queuePrefix = process.env.REDIS_PREFIX || 'vendure-prueba';
 export const marketplaceWorkerRole = (process.env.MARKETPLACE_WORKER_ROLE || 'all') as 'all'|'admission'|'general';
 const privateFiles = process.env.PRIVATE_JOB_FILES_PATH || path.join(__dirname, '../static/private-jobs');
 if (!IS_DEV && !redis.password) throw new Error('Configura REDIS_PASSWORD en producción.');
+// Cifra el secreto de PayPal de cada taller. En producción, sin PAYMENT_CREDENTIALS_KEY el PayPal por taller
+// queda deshabilitado (no se puede configurar ni ofrecer); en desarrollo se usa una clave fija local.
+const paymentCredentials = process.env.PAYMENT_CREDENTIALS_KEY ? CredentialsCipher.fromSetting(process.env.PAYMENT_CREDENTIALS_KEY) : IS_DEV ? CredentialsCipher.forDevelopment() : undefined;
 
 export const config: VendureConfig = {
     defaultLanguageCode: LanguageCode.es,
@@ -94,7 +103,7 @@ export const config: VendureConfig = {
         password: process.env.DB_PASSWORD,
     },
     paymentOptions: {
-        paymentMethodHandlers: [...(IS_DEV ? [dummyPaymentHandler] : []), payphonePaymentHandler, paypalPaymentHandler],
+        paymentMethodHandlers: [...(IS_DEV ? [dummyPaymentHandler] : []), createPayPalPaymentHandler({ allowSimulation: IS_DEV })],
         process: [defaultPaymentProcess, marketplacePaymentProcess],
     },
     catalogOptions: {
@@ -105,6 +114,9 @@ export const config: VendureConfig = {
         orderSellerStrategy: new MarketplaceSellerStrategy(),
         stockAllocationStrategy: new MarketplaceAllocationStrategy(),
         process: [configureDefaultOrderProcess({ arrangingPaymentRequiresStock: false }), marketplaceOrderProcess],
+        // ECOMM-69: solo compran clientes registrados. Sin sesión, setCustomerForOrder devuelve GuestCheckoutError y
+        // el pedido no tiene cliente, que es requisito para reservar stock (CheckoutStockService) y para pagar.
+        guestCheckoutStrategy: new DefaultGuestCheckoutStrategy({ allowGuestCheckouts: false, allowGuestCheckoutForRegisteredCustomers: false }),
     },
     shippingOptions: {
         customFulfillmentProcess: [warehouseFulfillmentProcess],
@@ -152,6 +164,6 @@ export const config: VendureConfig = {
         LabelingPlugin.init({ privateFiles, assets: path.join(__dirname, '../static/assets') }),
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,
-        MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, privateFiles, apiOrigin: IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45) }),
+        MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),
     ],
 };

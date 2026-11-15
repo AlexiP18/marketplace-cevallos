@@ -60,6 +60,11 @@ La etiqueta SHALL admitir producto, código, SKU, talla, color, capellada, suela
 - **WHEN** se intenta abrir la vista previa del PDF
 - **THEN** se informa la causa y se evita generar etiquetas con el logo equivocado o ausente
 
+#### Scenario: Talla y materiales en el PDF
+- **GIVEN** una plantilla con talla, capellada y suela
+- **WHEN** se genera el PDF de etiquetas
+- **THEN** cada etiqueta muestra la talla, la capellada y la suela de su variante en el idioma de la petición
+
 ### Requirement: Presentación de color y barras
 El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la imagen del código de barras SHALL mostrarse sin una línea de texto debajo.
 

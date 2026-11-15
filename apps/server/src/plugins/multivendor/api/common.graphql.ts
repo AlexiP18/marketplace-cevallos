@@ -37,16 +37,12 @@ export const commonApiExtensions = gql`
     }
 
     type PaymentModalities {
-        payphone: Boolean!
-        deuna: Boolean!
         paypal: Boolean!
         transferenciaBancaria: Boolean!
         pagoEnLocal: Boolean!
     }
 
     input PaymentModalitiesInput {
-        payphone: Boolean!
-        deuna: Boolean!
         paypal: Boolean!
         transferenciaBancaria: Boolean!
         pagoEnLocal: Boolean!
@@ -80,6 +76,44 @@ export const commonApiExtensions = gql`
         paymentModalities: PaymentModalities!
         logo: Asset
         status: SellerProfileStatus!
+    }
+
+    enum WorkshopBackgroundType {
+        PRESET
+        GRADIENT
+        SOLID
+        IMAGE
+    }
+
+    "Página pública del taller (ECOMM-68): valores guardados y colores ya resueltos."
+    type WorkshopStorefront {
+        backgroundType: WorkshopBackgroundType!
+        backgroundPreset: String!
+        gradientFrom: String!
+        gradientTo: String!
+        gradientAngle: Int!
+        solidColor: String!
+        backgroundImage: Asset
+        "Oscurecimiento sobre la imagen de fondo, en porcentaje."
+        overlayOpacity: Int!
+        "CSS del fondo; nulo cuando el fondo es una imagen."
+        backgroundCss: String
+        "Color del texto sobre el fondo, con contraste suficiente."
+        textColor: String!
+        primaryColor: String!
+        primaryForeground: String!
+        accentColor: String!
+        accentForeground: String!
+        tagline: String!
+        about: String!
+        schedule: String!
+        showAddress: Boolean!
+        showPhone: Boolean!
+        showWhatsapp: Boolean!
+        showSocial: Boolean!
+        showWholesaleLink: Boolean!
+        "Falso mientras el taller no haya guardado su personalización."
+        configured: Boolean!
     }
 
     type PublicSellerProfileList implements PaginatedList {

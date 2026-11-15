@@ -11,8 +11,6 @@ export const REGISTER_SELLER_MUTATION = `
         contactPhone
         status
         paymentModalities {
-          payphone
-          deuna
           paypal
           transferenciaBancaria
           pagoEnLocal

@@ -16,6 +16,11 @@
     "firstNameLabel": "First Name",
     "lastNameLabel": "Last Name",
     "phoneNumberLabel": "Phone Number (Optional)",
+    "phoneNumberHint": "Ecuadorian mobile: 10 digits starting with 09.",
+    "phoneNumberValidation": "Enter a 10-digit Ecuadorian mobile number starting with 09, e.g. 096 264 6958.",
+    "emailPlaceholder": "you@example.com",
+    "firstNamePlaceholder": "Jane",
+    "lastNamePlaceholder": "Smith",
     "passwordLabel": "Password",
     "confirmPasswordLabel": "Confirm Password",
     "passwordMinLength": "Password must be at least 8 characters",
@@ -68,5 +73,11 @@
     "loading": "Loading...",
     "loadingTitle": "Verifying Your Account",
     "loadingMessage": "Please wait while we verify your email address..."
+  },
+  "LoginRequired": {
+    "title": "Sign in to buy",
+    "description": "You need an account to buy on CalzArte. Sign in or create one; you will come back to this page to continue.",
+    "signIn": "Sign in",
+    "register": "Create account"
   }
 }

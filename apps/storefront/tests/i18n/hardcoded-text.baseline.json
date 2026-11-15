@@ -2,11 +2,8 @@
   "src/features/account/routes/profile/edit-email-form.tsx": 1,
   "src/features/account/routes/profile/edit-profile-form.tsx": 2,
   "src/features/authentication/routes/forgot-password/forgot-password-form.tsx": 1,
-  "src/features/authentication/routes/register/registration-form.tsx": 3,
   "src/features/authentication/routes/sign-in/login-form.tsx": 1,
   "src/features/catalog/store.tsx": 1,
-  "src/features/checkout/routes/steps/payment-step.tsx": 5,
-  "src/features/checkout/routes/steps/review-step.tsx": 1,
   "src/features/seller/registration/steps/business-step.tsx": 5,
   "src/site/footer.tsx": 2,
   "src/site/navigation/navbar.tsx": 4

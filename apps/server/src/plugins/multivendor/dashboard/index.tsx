@@ -9,6 +9,8 @@ import { sellerProfileEdit } from './seller-profile-edit';
 import { AdministratorPersonalProfileBlock } from './administrator-personal-profile';
 import { CombinedShippingPreference } from './combined-shipping-preference';
 import { warehouseUsersRoute } from './warehouse-users';
+import { digitalWalletsRoute } from './digital-wallets';
+import { myWarehouseRoute, myWarehouseStorefrontRoute } from './my-warehouse';
 import { SuperadminDashboardScope, superadminSectionIcon } from './superadmin-navigation';
 import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
 import './navigation-scope.css';
@@ -25,7 +27,7 @@ defineDashboardExtension({
             order: 50,
         },
     ],
-    routes: [sellerProfileList, sellerProfileCreate, sellerProfileDetail, sellerProfileEdit, financialInstitutionsRoute, warehouseUsersRoute],
+    routes: [myWarehouseRoute, myWarehouseStorefrontRoute, sellerProfileList, sellerProfileCreate, sellerProfileDetail, sellerProfileEdit, financialInstitutionsRoute, warehouseUsersRoute, digitalWalletsRoute],
     pageBlocks: [
         {
             id: 'combined-shipping-preference',

@@ -3,6 +3,7 @@ import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
 import { createRequire } from 'node:module';
 import { defineConfig } from 'vite';
+import { dashboardSessionGuardScript } from './src/plugins/security/dashboard/session-guard';
 
 export default defineConfig({
     base: '/dashboard',
@@ -87,7 +88,8 @@ export default defineConfig({
                     '<link rel="icon" type="image/x-icon" href="/favicon.ico" /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />',
                 ).replace(
                     /<script\s+type="module"\s+src="[^"]*src\/app\/main\.jsx"\s*><\/script>/,
-                    '<script type="module">import "/dist/bundle/dashboard.css"; import "/src/app/styles.css"; import "/dist/bundle/main.js";</script>',
+                    // El guardián de sesión va antes del bundle para cubrir su primera consulta.
+                    `${dashboardSessionGuardScript()}<script type="module">import "/dist/bundle/dashboard.css"; import "/src/app/styles.css"; import "/dist/bundle/main.js";</script>`,
                 ),
             },
         },

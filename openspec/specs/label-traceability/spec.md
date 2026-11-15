@@ -35,7 +35,7 @@ El Worker SHALL establecer explícitamente nivel M para QR, fondo blanco y zona 
 
 #### Scenario: Dispositivos de lectura compatibles
 - **WHEN** el usuario abre el lector de etiquetas del dashboard
-- **THEN** El dashboard SHALL ofrecer cámara con detector nativo cuando esté disponible y un decodificador JavaScript gratuito como alternativa. La cámara SHALL utilizar HTTPS o localhost y detenerse al cerrar el lector. Un lector físico SHALL poder ingresar el código por el mismo formulario.
+- **THEN** El dashboard SHALL ofrecer cámara con detector nativo cuando admita los formatos pedidos y un decodificador JavaScript gratuito como alternativa, ambos para QR y Code 128. La cámara SHALL utilizar HTTPS o localhost y detenerse al cerrar el lector. Un lector físico SHALL poder ingresar el código por el mismo formulario.
 
 #### Scenario: Lectura con cámara sin detector nativo
 - **GIVEN** un dispositivo sin detector nativo en HTTPS o localhost

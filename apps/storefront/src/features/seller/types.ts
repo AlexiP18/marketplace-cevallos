@@ -37,8 +37,6 @@ export interface AdministratorDataInput {
 }
 
 export interface PaymentModalitiesInput {
-    payphone: boolean;
-    deuna: boolean;
     paypal: boolean;
     transferenciaBancaria: boolean;
     pagoEnLocal: boolean;
@@ -69,8 +67,6 @@ export interface RegisteredSellerProfile {
     contactPhone: string;
     status: SellerProfileStatus;
     paymentModalities: {
-        payphone: boolean;
-        deuna: boolean;
         paypal: boolean;
         transferenciaBancaria: boolean;
         pagoEnLocal: boolean;
