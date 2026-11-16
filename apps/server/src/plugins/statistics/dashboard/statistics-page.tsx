@@ -2,9 +2,10 @@ import { generateWorkerFile } from '../../shared/dashboard/file-jobs';
 import { api, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useAuth, useChannel, useQuery } from '@vendure/dashboard';
 import { Banknote, ShoppingBag, Footprints, ChartNoAxesCombined, FileDown, Sheet } from 'lucide-react';
 import { isSuperadmin } from '../../shared/dashboard/permissions';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { buildStatisticsReportPdf, type StatisticsReportDocument } from '../../shared/dashboard/statistics-report-pdf';
+import { StatisticsReportPdf, type StatisticsReportDocument } from '../../shared/dashboard/statistics-report-pdf';
+import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 
 type Summary = {
     currencyCode: string; orderCount: number; pairCount: number; refundedPairs: number;
@@ -121,7 +122,10 @@ export function StatisticsPage() {
     const [inventorySearch, setInventorySearch] = useState('');
     const [inventoryFilter, setInventoryFilter] = useState<'all' | 'reorder' | 'zero'>('all');
     const [activeTab, setActiveTab] = useState<ReportTab>('resumen');
-    const [pdfPreview, setPdfPreview] = useState<{ pdf: ReturnType<typeof buildStatisticsReportPdf>; url: string; filename: string; title: string } | null>(null);
+    // Informe con pdfcn sobre Forme (ECOMM-86): el PDF se genera en el navegador y se previsualiza antes de descargarlo.
+    const [pdfPreview, setPdfPreview] = useState<{ blob: Blob; url: string; filename: string; title: string } | null>(null);
+    const [pdfBusy, setPdfBusy] = useState(false);
+    const previewFrame = useRef<HTMLIFrameElement>(null);
     const [pdfError, setPdfError] = useState('');
     const [excelBusy, setExcelBusy] = useState(false);
     useEffect(() => () => { if (pdfPreview) URL.revokeObjectURL(pdfPreview.url); }, [pdfPreview]);
@@ -206,7 +210,7 @@ export function StatisticsPage() {
     const catalogRows = [...catalog.values()].sort((a, b) => a.sold - b.sold || b.stock - a.stock);
     const catalogStatus = (sold: number, stock: number, tracked: number) => tracked === 0 ? 'Inventario no controlado' : sold === 0 ? (stock > 0 ? 'Sin ventas; stock inmóvil' : 'Sin ventas ni stock') : stock === 0 ? 'Sin stock' : coverage(stock, sold, periodDays)! >= periodDays * 2 ? 'Rotación lenta' : 'Con ventas';
 
-    function generateReport() {
+    async function generateReport() {
         if (!report || !valid || statistics.isFetching) return;
         try {
             const document: StatisticsReportDocument = {
@@ -261,11 +265,14 @@ export function StatisticsPage() {
                 }
                 document.note = 'La rotación se estima con las ventas del período y las existencias actuales.';
             }
-            const pdf = buildStatisticsReportPdf(document);
-            setPdfPreview({ pdf, url: URL.createObjectURL(pdf.output('blob')), filename: `estadisticas-${activeTab}-${start}-${end}.pdf`, title: document.title });
+            setPdfBusy(true);
+            const blob = await renderPdfBlob(<StatisticsReportPdf report={document} />);
+            setPdfPreview({ blob, url: URL.createObjectURL(blob), filename: `estadisticas-${activeTab}-${start}-${end}.pdf`, title: document.title });
             setPdfError('');
         } catch (error) {
             setPdfError(`No se pudo generar el informe: ${error instanceof Error ? error.message : String(error)}`);
+        } finally {
+            setPdfBusy(false);
         }
     }
 
@@ -280,14 +287,18 @@ export function StatisticsPage() {
         finally { setExcelBusy(false); }
     }
 
+    /** Imprime desde la vista previa; si el navegador no lo permite, abre el PDF en otra pestaña para imprimirlo. */
     function printReport() {
         if (!pdfPreview) return;
-        const tab = window.open('about:blank', '_blank');
-        if (!tab) { setPdfError('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para imprimir.'); return; }
-        pdfPreview.pdf.autoPrint();
-        const url = URL.createObjectURL(pdfPreview.pdf.output('blob'));
-        tab.location.href = url;
-        window.setTimeout(() => URL.revokeObjectURL(url), 300_000);
+        try {
+            const frame = previewFrame.current?.contentWindow;
+            if (!frame) throw new Error('Sin vista previa');
+            frame.focus();
+            frame.print();
+        } catch {
+            const tab = window.open(pdfPreview.url, '_blank');
+            if (!tab) setPdfError('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para imprimir.');
+        }
     }
 
     return <div className="cevallos-statistics space-y-6 p-4 md:p-6">
@@ -302,7 +313,7 @@ export function StatisticsPage() {
         {statistics.error && <p className="text-sm text-destructive">No se pudieron cargar las estadísticas: {String(statistics.error)}</p>}
         {report && valid && <Tabs value={activeTab} onValueChange={value => setActiveTab(value as ReportTab)} className="space-y-4">
             <TabsList className="h-auto flex-wrap"><TabsTrigger value="resumen">Resumen</TabsTrigger><TabsTrigger value="productos">Productos y variantes</TabsTrigger><TabsTrigger value="matriz">Tallas y colores</TabsTrigger><TabsTrigger value="inventario">Inventario y reposición</TabsTrigger><TabsTrigger value="catalogo">Catálogo y rotación</TabsTrigger></TabsList>
-            <div className="calzarte-report-actions flex flex-wrap items-center gap-3"><Button type="button" onClick={generateReport} disabled={statistics.isFetching}><FileDown className="size-4" aria-hidden="true" />Generar informe PDF</Button><span className="text-xs text-muted-foreground">El PDF incluye la pestaña y filtros actuales.</span><Button type="button" variant="outline" onClick={() => void exportExcel()} disabled={excelBusy || statistics.isFetching}><Sheet className="size-4" aria-hidden="true" />{excelBusy ? 'Generando Excel en el Worker…' : 'Descargar Excel del período'}</Button></div>
+            <div className="calzarte-report-actions flex flex-wrap items-center gap-3"><Button type="button" onClick={() => void generateReport()} disabled={statistics.isFetching || pdfBusy}><FileDown className="size-4" aria-hidden="true" />{pdfBusy ? 'Generando informe…' : 'Generar informe PDF'}</Button><span className="text-xs text-muted-foreground">El PDF incluye la pestaña y filtros actuales.</span><Button type="button" variant="outline" onClick={() => void exportExcel()} disabled={excelBusy || statistics.isFetching}><Sheet className="size-4" aria-hidden="true" />{excelBusy ? 'Generando Excel en el Worker…' : 'Descargar Excel del período'}</Button></div>
             {pdfError && <p className="text-sm text-destructive" role="alert">{pdfError}</p>}
             <TabsContent value="resumen" className="space-y-4">
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -406,8 +417,8 @@ export function StatisticsPage() {
         <Dialog open={Boolean(pdfPreview)} onOpenChange={open => { if (!open) setPdfPreview(null); }}>
             <DialogContent className="flex h-[90vh] w-[95vw] max-w-6xl flex-col">
                 <DialogHeader><DialogTitle>{pdfPreview?.title}</DialogTitle><DialogDescription>Vista previa del informe generado. Puedes descargarlo o enviarlo a impresión.</DialogDescription></DialogHeader>
-                {pdfPreview && <iframe className="min-h-0 w-full flex-1 rounded-md border" src={pdfPreview.url} title={`Vista previa: ${pdfPreview.title}`} />}
-                <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => pdfPreview?.pdf.save(pdfPreview.filename)} disabled={!pdfPreview}>Descargar PDF</Button><Button type="button" onClick={printReport} disabled={!pdfPreview}>Imprimir</Button></div>
+                {pdfPreview && <iframe ref={previewFrame} className="min-h-0 w-full flex-1 rounded-md border" src={pdfPreview.url} title={`Vista previa: ${pdfPreview.title}`} />}
+                <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => pdfPreview && downloadPdf(pdfPreview.blob, pdfPreview.filename)} disabled={!pdfPreview}>Descargar PDF</Button><Button type="button" onClick={printReport} disabled={!pdfPreview}>Imprimir</Button></div>
             </DialogContent>
         </Dialog>
     </div>;
