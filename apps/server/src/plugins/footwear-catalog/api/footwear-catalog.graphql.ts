@@ -4,7 +4,9 @@ import gql from 'graphql-tag';
 export const footwearFiltersSchema = gql`
     input FootwearAttributeFilterInput { talla: String color: String capellada: String suela: String horma: String }
     extend input SearchInput { footwear: FootwearAttributeFilterInput workshop: String }
-    type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! }
+    "Color que registraron los talleres (ECOMM-80): value es el que filtra, name el nombre más usado y hex el código más usado."
+    type FootwearColorSwatch { value: String! name: String! hex: String }
+    type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! colors: [FootwearColorSwatch!]! }
 `;
 
 /** Catálogo público de calzado: el contrato es tipado y sustituye al antiguo escalar JSON. */
@@ -38,7 +40,8 @@ export const footwearShopSchema = gql`
         elapsedMs: Int!
     }
     extend type Query {
-        footwearFilterValues: FootwearFilterValues!
+        "Valores de los filtros de calzado; con collectionSlug o workshop, solo los de esa categoría o taller."
+        footwearFilterValues(collectionSlug: String, workshop: String): FootwearFilterValues!
         calzarteCatalog(input: SearchInput!): CalzarteCatalog!
     }
 `;

@@ -17,7 +17,6 @@ import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {SearchProductsQuery} from '@/features/search/graphql';
 import {buildSearchInput, getCurrentPage} from '@/features/search/search-helpers';
 import {FilterPanel} from '@/features/search/filter-panel';
-import {FacetFilters} from '@/features/search/facet-filters';
 import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
 import {ProductGrid} from '@/features/products/product-grid';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
@@ -157,8 +156,8 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
             <h2 id="workshop-products" className="mb-6 text-2xl font-semibold tracking-tight">{t('productsTitle', {name: workshop.businessName})}</h2>
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
                 <FilterPanel>
-                    <Suspense fallback={<div className="h-32 animate-pulse rounded-lg bg-muted"/>}><FootwearFiltersData/></Suspense>
-                    <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-muted"/>}><FacetFilters productDataPromise={productDataPromise}/></Suspense>
+                    {/* Colores y materiales que este taller tiene publicados (ECOMM-80). */}
+                    <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-muted"/>}><FootwearFiltersData workshop={workshop.slug}/></Suspense>
                 </FilterPanel>
                 <div className="lg:col-span-3">
                     <Suspense fallback={<ProductGridSkeleton/>}><ProductGrid productDataPromise={productDataPromise} currentPage={page} take={12}/></Suspense>

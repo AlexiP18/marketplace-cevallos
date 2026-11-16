@@ -6,11 +6,6 @@
     "priceDesc": "Preis: Hoch bis Niedrig",
     "placeholder": "Sortieren nach"
   },
-  "Filters": {
-    "title": "Filter",
-    "clearAll": "Alle löschen",
-    "filtersButton": "Filter"
-  },
   "Search": {
     "title": "Suche",
     "pageTitle": "Produkte suchen",
@@ -25,8 +20,17 @@
     "talla": "Größe",
     "color": "Farbe",
     "capellada": "Obermaterial",
-    "suela": "Sohlenmaterial",
-    "horma": "Leistenform",
-    "any": "Alle"
+    "suela": "Sohle",
+    "any": "Alle",
+    "clear": "Filter zurücksetzen",
+    "materials": {
+      "cuero": "Leder",
+      "sintetico": "Synthetik",
+      "otro": "Andere",
+      "pvc": "PVC",
+      "tr": "TR (thermoplastischer Kautschuk)",
+      "caucho": "Gummi",
+      "eva": "EVA"
+    }
   }
 }

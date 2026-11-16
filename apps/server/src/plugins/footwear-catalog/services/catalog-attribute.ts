@@ -7,6 +7,13 @@ import { SearchIndexItem } from '@vendure/core/dist/plugin/default-search-plugin
 export const footwearKeys = ['talla', 'color', 'capellada', 'suela', 'horma'] as const;
 export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>>;
 export type FootwearSearchInput = SearchInput & { footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean };
+export type FootwearFilterScope = { collectionSlug?: string | null; workshop?: string | null };
+export type FootwearColorSwatch = { value: string; name: string; hex: string | null };
+function scopeValue(value: string | null | undefined, message: string) {
+    if (value == null || value.trim() === '') return null;
+    if (typeof value !== 'string' || value.trim().length > 200) throw new UserInputError(message);
+    return value.trim();
+}
 export function normalizedFootwearFilters(input?: FootwearFilters) {
     const result: Record<string, string[]> = {};
     for (const key of footwearKeys) {
@@ -119,13 +126,62 @@ export class CatalogAttribute {
         if (!this.filtered(input)) return this.native.getCollectionIds(ctx, input, enabled);
         return createCollectionIdCountMap((await this.search(ctx, input, enabled)).groups);
     }
-    async filterValues(ctx: RequestContext) {
-        const rows = await this.connection.getRepository(ctx, ProductVariant).query(`SELECT entry.key,array_agg(DISTINCT item.value ORDER BY item.value) AS values
-            FROM footwear_catalog_attribute fa JOIN product_variant v ON v.id=fa."variantId" JOIN product p ON p.id=v."productId"
-            CROSS JOIN LATERAL jsonb_each(fa.attributes) entry CROSS JOIN LATERAL jsonb_array_elements_text(entry.value) item(value)
+    /**
+     * Valores de los filtros de calzado de las variantes activas del canal. Con `collectionSlug` o `workshop` se limitan
+     * a la categoría o al taller que se está viendo (ECOMM-80). `colors` resume los colores que registraron los talleres:
+     * el valor es el que filtra (`footwear.color`), el nombre el más usado y `hex` el código más usado, si es válido.
+     */
+    async filterValues(ctx: RequestContext, scope: FootwearFilterScope = {}) {
+        const collectionSlug = scopeValue(scope.collectionSlug, 'Categoría inválida.');
+        const workshop = scopeValue(scope.workshop, 'Taller inválido.');
+        const params = [ctx.channelId, collectionSlug, workshop];
+        const variants = `SELECT v.id, v."productId" FROM product_variant v JOIN product p ON p.id=v."productId"
             WHERE v.enabled AND p.enabled AND v."deletedAt" IS NULL AND p."deletedAt" IS NULL
             AND EXISTS(SELECT 1 FROM product_variant_channels_channel vc WHERE vc."productVariantId"=v.id AND vc."channelId"=$1)
-            GROUP BY entry.key`, [ctx.channelId]);
-        return Object.fromEntries(footwearKeys.map(key => [key, rows.find((row: any) => row.key === key)?.values || []]));
+            AND ($2::varchar IS NULL OR EXISTS(SELECT 1 FROM collection_product_variants_product_variant cv
+                JOIN collection_channels_channel cc ON cc."collectionId"=cv."collectionId" AND cc."channelId"=$1
+                JOIN collection_translation ct ON ct."baseId"=cv."collectionId" AND ct.slug=$2
+                WHERE cv."productVariantId"=v.id))
+            AND ($3::varchar IS NULL OR EXISTS(SELECT 1 FROM product_variant_channels_channel own
+                JOIN channel workshop ON workshop.id=own."channelId" AND workshop.code=$3
+                JOIN seller_profile sp ON sp."channelId"=workshop.id AND sp.status='ACTIVE'
+                WHERE own."productVariantId"=v.id))`;
+        const repository = this.connection.getRepository(ctx, ProductVariant);
+        const [rows, colors] = await Promise.all([
+            repository.query(`WITH scope AS MATERIALIZED (${variants})
+                SELECT entry.key,array_agg(DISTINCT item.value ORDER BY item.value) AS values
+                FROM scope JOIN footwear_catalog_attribute fa ON fa."variantId"=scope.id
+                CROSS JOIN LATERAL jsonb_each(fa.attributes) entry CROSS JOIN LATERAL jsonb_array_elements_text(entry.value) item(value)
+                GROUP BY entry.key`, params),
+            repository.query(`WITH scope AS MATERIALIZED (${variants}),
+                registered AS (SELECT scope.id FROM scope JOIN product_variant v ON v.id=scope.id
+                    WHERE jsonb_typeof(v."customFieldsColores")='array' AND jsonb_array_length(v."customFieldsColores")>0),
+                options AS (
+                    SELECT scope.id AS variant, scope."productId" AS product, o."customFieldsColores" AS colours,
+                        coalesce((SELECT t.name FROM product_option_translation t WHERE t."baseId"=o.id ORDER BY t."languageCode"=$4 DESC, t.id LIMIT 1), o.code) AS name
+                    FROM scope JOIN product_variant_options_product_option link ON link."productVariantId"=scope.id
+                    JOIN product_option o ON o.id=link."productOptionId" AND o."deletedAt" IS NULL
+                    JOIN product_option_group g ON g.id=o."groupId" AND g."deletedAt" IS NULL
+                    WHERE g.code ~ '^(calzado-color($|-)|color$|colour$)'),
+                named AS (
+                    SELECT scope."productId" AS product, c->>'nombre' AS name, c->>'codigo' AS code
+                    FROM scope JOIN registered USING (id) JOIN product_variant v ON v.id=scope.id
+                    CROSS JOIN LATERAL jsonb_array_elements(v."customFieldsColores") c
+                    UNION ALL
+                    SELECT options.product, c->>'nombre', c->>'codigo' FROM options
+                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(options.colours)='array' THEN options.colours ELSE '[]' END) c
+                    WHERE options.variant NOT IN (SELECT id FROM registered)
+                    UNION ALL
+                    SELECT options.product, options.name, NULL FROM options
+                    WHERE options.variant NOT IN (SELECT id FROM registered)
+                    AND NOT (jsonb_typeof(options.colours)='array' AND jsonb_array_length(options.colours)>0))
+                SELECT footwear_normalize(name) AS value, mode() WITHIN GROUP (ORDER BY btrim(name)) AS name,
+                    mode() WITHIN GROUP (ORDER BY lower(btrim(code))) FILTER (WHERE btrim(code) ~* '^#([0-9a-f]{3}|[0-9a-f]{6})$') AS hex
+                FROM named WHERE footwear_normalize(name)<>'' GROUP BY 1 ORDER BY 1`, [...params, ctx.languageCode]),
+        ]);
+        return {
+            ...Object.fromEntries(footwearKeys.map(key => [key, rows.find((row: any) => row.key === key)?.values || []])),
+            colors: colors.map((row: any) => ({ value: row.value, name: row.name, hex: row.hex ?? null })),
+        } as Record<typeof footwearKeys[number], string[]> & { colors: FootwearColorSwatch[] };
     }
 }

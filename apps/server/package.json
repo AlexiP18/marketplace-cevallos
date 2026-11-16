@@ -31,7 +31,8 @@
     "test:permissions": "node --test test/warehouse-permissions.test.cjs test/multivendor-permissions.test.cjs test/scoped-channel-seller.test.cjs",
     "test:seller-registration": "node --test test/seller-registration.test.cjs",
     "test:payments": "node --test test/paypal-payment.test.cjs test/customer-payment-proof.test.cjs test/seller-paypal.test.cjs",
-    "test:reviews": "node --test test/reviews.test.cjs"
+    "test:reviews": "node --test test/reviews.test.cjs",
+    "test:footwear-categories": "node --test test/footwear-categories.test.cjs"
   },
   "dependencies": {
     "@vendure/asset-server-plugin": "3.7.3",

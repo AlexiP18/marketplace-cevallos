@@ -1,7 +1,6 @@
 import {Suspense} from "react";
 import {getRouteLocale} from "@/platform/i18n/server";
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
-import {FacetFilters} from '@/features/search/facet-filters';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
 import {ProductGrid} from '@/features/products/product-grid';
 import {buildSearchInput, getCurrentPage} from "@/features/search/search-helpers";
@@ -31,10 +30,7 @@ export async function SearchResults({searchParams}: SearchResultsProps) {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
             {/* Filters Sidebar */}
             <FilterPanel>
-                <Suspense fallback={<div className="h-32 animate-pulse bg-muted rounded-lg"/>}><FootwearFiltersData /></Suspense>
-                <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg"/>}>
-                    <FacetFilters productDataPromise={productDataPromise}/>
-                </Suspense>
+                <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg"/>}><FootwearFiltersData /></Suspense>
             </FilterPanel>
 
             {/* Product Grid */}

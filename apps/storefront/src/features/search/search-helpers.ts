@@ -1,5 +1,6 @@
 export interface SearchInputParams {
-    footwear?: Partial<Record<'talla' | 'color' | 'capellada' | 'suela' | 'horma', string>>;
+    /** Compra al detal: talla, color, capellada y suela (ECOMM-80). */
+    footwear?: Partial<Record<'talla' | 'color' | 'capellada' | 'suela', string>>;
     term?: string;
     collectionSlug?: string;
     /** Código del canal del taller (igual a su slug); filtro propio de la búsqueda de calzado. */
@@ -40,7 +41,7 @@ export function buildSearchInput({ searchParams, collectionSlug, workshop }: Bui
     };
 
     return {
-        footwear: Object.fromEntries(['talla', 'color', 'capellada', 'suela', 'horma'].flatMap(key => typeof searchParams[key] === 'string' && searchParams[key] ? [[key, searchParams[key]]] : [])),
+        footwear: Object.fromEntries(['talla', 'color', 'capellada', 'suela'].flatMap(key => typeof searchParams[key] === 'string' && searchParams[key] ? [[key, searchParams[key]]] : [])),
         ...(searchTerm && { term: searchTerm }),
         ...(collectionSlug && { collectionSlug }),
         ...(workshop && { workshop }),

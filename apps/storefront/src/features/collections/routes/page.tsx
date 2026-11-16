@@ -5,7 +5,6 @@ import { query } from '@/platform/vendure/api';
 import {SearchProductsQuery} from '@/features/search/graphql';
 import {GetCollectionProductsQuery} from '@/features/collections/graphql';
 import {ProductGrid} from '@/features/products/product-grid';
-import {FacetFilters} from '@/features/search/facet-filters';
 import {FilterPanel} from '@/features/search/filter-panel';
 import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
@@ -144,11 +143,9 @@ export default async function CollectionPage({params, searchParams}: PageProps<'
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
                 {/* Filters Sidebar */}
+                {/* Compra al detal: solo talla, color, capellada y suela de esta categoría (ECOMM-80). */}
                 <FilterPanel>
-                    <Suspense fallback={<div className="h-32 animate-pulse bg-muted rounded-lg" />}><FootwearFiltersData /></Suspense>
-                    <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg" />}>
-                        <FacetFilters productDataPromise={productDataPromise} />
-                    </Suspense>
+                    <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg" />}><FootwearFiltersData collectionSlug={slug} /></Suspense>
                 </FilterPanel>
 
                 {/* Product Grid */}

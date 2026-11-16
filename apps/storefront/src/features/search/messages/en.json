@@ -6,11 +6,6 @@
     "priceDesc": "Price: High to Low",
     "placeholder": "Sort by"
   },
-  "Filters": {
-    "title": "Filters",
-    "clearAll": "Clear all",
-    "filtersButton": "Filters"
-  },
   "Search": {
     "title": "Search",
     "pageTitle": "Search Products",
@@ -24,9 +19,18 @@
     "title": "Footwear attributes",
     "talla": "Size",
     "color": "Color",
-    "capellada": "Upper material",
-    "suela": "Sole material",
-    "horma": "Shoe last",
-    "any": "Any"
+    "capellada": "Upper",
+    "suela": "Sole",
+    "any": "Any",
+    "clear": "Clear filters",
+    "materials": {
+      "cuero": "Leather",
+      "sintetico": "Synthetic",
+      "otro": "Other",
+      "pvc": "PVC",
+      "tr": "TR (thermoplastic rubber)",
+      "caucho": "Rubber",
+      "eva": "EVA"
+    }
   }
 }
