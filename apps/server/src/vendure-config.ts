@@ -25,6 +25,7 @@ import { SecurityPlugin } from './plugins/security/security.plugin';
 import { BullMQJobQueuePlugin } from '@vendure/job-queue-plugin/package/bullmq';
 import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';
+import { SupportPlugin } from './plugins/support/support.plugin';
 import { MarketplaceAllocationStrategy, MarketplaceSellerStrategy, marketplaceOrderProcess, marketplacePaymentProcess } from './plugins/marketplace/marketplace-strategies';
 import { warehouseFulfillmentProcess } from './plugins/warehouse/warehouse-fulfillment-process';
 import { WarehouseStockLocationStrategy } from './plugins/warehouse/warehouse-stock-location-strategy';
@@ -166,6 +167,7 @@ export const config: VendureConfig = {
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,
         ReviewsPlugin,
+        SupportPlugin,
         MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),
     ],
 };

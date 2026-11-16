@@ -15,6 +15,7 @@ const featureNames = [
   "search",
   "seller",
   "shopping",
+  "support",
 ];
 
 function privateFeatureImportPattern(owner) {

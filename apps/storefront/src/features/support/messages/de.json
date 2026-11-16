@@ -1,0 +1,17 @@
+{
+  "Support": {
+    "pageTitle": "Hilfe und Support",
+    "metaDescription": "Häufige Fragen und technischer Support von {siteName}.",
+    "title": "Hilfe und Support",
+    "subtitle": "Antworten auf die häufigsten Fragen zum Kaufen oder Verkaufen auf dem Marktplatz und wie du den technischen Support erreichst.",
+    "buyers": "Für Käufer",
+    "sellers": "Für Werkstätten und Lager",
+    "contactTitle": "Technischer Support",
+    "contactBody": "Funktioniert etwas nicht oder fehlt deine Antwort? Schreib uns.",
+    "email": "E-Mail",
+    "phone": "Telefon",
+    "whatsapp": "WhatsApp",
+    "hours": "Servicezeiten",
+    "empty": "Noch keine Fragen veröffentlicht."
+  }
+}

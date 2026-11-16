@@ -228,6 +228,8 @@ export default async function ProductDetailPage({
                             </AccordionContent>
                         </AccordionItem>
                     </Accordion>
+                    {/* Todas las preguntas y los contactos de soporte (ECOMM-85). */}
+                    <p className="mt-6 text-center"><Link href="/help" className="text-sm font-medium underline underline-offset-4">{t('faq.more')}</Link></p>
                 </div>
             </section>
 

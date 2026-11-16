@@ -44,7 +44,8 @@
       "international": {
         "question": "¿A dónde pueden enviar mi pedido?",
         "answer": "Revisa los países y métodos de envío disponibles antes de confirmar tu pedido."
-      }
+      },
+      "more": "Más preguntas y soporte técnico"
     },
     "gallery": {
       "enlarge": "Ampliar {name}, foto {index}",

@@ -16,6 +16,7 @@ El proyecto conserva un monorepo y un backend modular. Un módulo independiente 
 | `statistics` | Consultas estadísticas y ejecución de Excel según el alcance autorizado. |
 | `security` | Sesiones, JWT y protección del transporte de las API. |
 | `reviews` | Reseñas y calificaciones de productos y talleres: compra acreditada, una reseña por cliente, respuesta del taller y moderación (ECOMM-78). |
+| `support` | Ayuda y soporte (ECOMM-85): preguntas frecuentes de compradores y talleres, y contactos de soporte técnico. Lectura pública en la tienda y para administradores en el dashboard; solo el superadministrador modifica. |
 | `payments` | Adaptador de PayPal (creación, captura y verificación de importe, moneda y referencia del pedido) y cifrado de credenciales de pago. La cuenta PayPal de cada taller y su cobro pertenecen a `marketplace`, las billeteras digitales (QR y enlace de pago, ECOMM-84) a `multivendor` y los comprobantes a `warehouse`. |
 | Storefront | Funcionalidades de compra organizadas en `features`, con transporte e infraestructura en `platform`. |
 

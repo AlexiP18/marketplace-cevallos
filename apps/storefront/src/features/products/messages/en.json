@@ -44,7 +44,8 @@
       "international": {
         "question": "Where can my order be delivered?",
         "answer": "Check the available countries and delivery methods during checkout before placing your order."
-      }
+      },
+      "more": "More questions and technical support"
     },
     "gallery": {
       "enlarge": "Enlarge {name}, photo {index}",

@@ -44,7 +44,8 @@
       "international": {
         "question": "Wohin kann geliefert werden?",
         "answer": "Prüfe die verfügbaren Länder und Versandarten im Checkout, bevor du bestellst."
-      }
+      },
+      "more": "Weitere Fragen und technischer Support"
     },
     "gallery": {
       "enlarge": "{name}, Foto {index} vergrößern",
