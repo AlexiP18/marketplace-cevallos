@@ -2,12 +2,15 @@ import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
 import { type FormEvent, useEffect, useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
+import { PAYMENT_URL_MAX_LENGTH, safePaymentUrl } from '../digital-wallets';
 
 type Option = { code: string; name: string };
-type Wallet = { wallet: string; name: string; qr: SellerLogo };
+type Wallet = { wallet: string; name: string; qr: SellerLogo | null; paymentUrl: string | null };
 type Data = { digitalWalletOptions: Option[]; currentSellerDigitalWallets: Wallet[] };
+/** Lo que el taller configura de cada billetera: QR, enlace de pago o ambos (ECOMM-84). */
+type WalletDraft = { qr: SellerLogo | null; url: string };
 
-const query = `query SellerDigitalWallets { digitalWalletOptions { code name } currentSellerDigitalWallets { wallet name qr { id preview } } }`;
+const query = `query SellerDigitalWallets { digitalWalletOptions { code name } currentSellerDigitalWallets { wallet name qr { id preview } paymentUrl } }`;
 const saveMutation = `mutation SetSellerDigitalWallets($wallets: [SellerDigitalWalletInput!]!) { setCurrentSellerDigitalWallets(wallets: $wallets) { wallet } }`;
 
 type PayPalStatus = { available: boolean; configured: boolean; clientId: string | null; environment: 'sandbox' | 'live' | null; verifiedAt: string | null };
@@ -91,45 +94,75 @@ function DigitalWalletsPage() {
     const { activeChannel } = useChannel();
     const client = useQueryClient();
     const { data, error, isLoading } = useQuery({ queryKey: ['seller-digital-wallets', activeChannel?.id], queryFn: () => api.query(query) as Promise<Data> });
-    const [selected, setSelected] = useState<Record<string, SellerLogo | null>>({});
+    const [drafts, setDrafts] = useState<Record<string, WalletDraft>>({});
+    const [urlErrors, setUrlErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
 
     useEffect(() => {
-        if (data) setSelected(Object.fromEntries(data.currentSellerDigitalWallets.map(wallet => [wallet.wallet, wallet.qr])));
+        if (data) setDrafts(Object.fromEntries(data.currentSellerDigitalWallets.map(wallet => [wallet.wallet, { qr: wallet.qr, url: wallet.paymentUrl ?? '' }])));
     }, [data]);
 
+    const draftOf = (code: string): WalletDraft => drafts[code] ?? { qr: null, url: '' };
+    const update = (code: string, patch: Partial<WalletDraft>) => setDrafts(current => ({ ...current, [code]: { ...draftOf(code), ...current[code], ...patch } }));
+
     async function save() {
-        setBusy(true); setMessage(''); setFailure('');
+        setMessage(''); setFailure('');
+        // El servidor repite esta validación; aquí se marca el campo antes de enviar.
+        const invalid = Object.fromEntries(Object.entries(drafts).flatMap(([code, draft]) => (draft.url.trim() && !safePaymentUrl(draft.url)
+            ? [[code, `Pega un enlace que empiece con https:// (hasta ${PAYMENT_URL_MAX_LENGTH} caracteres).`]] : [])));
+        setUrlErrors(invalid);
+        if (Object.keys(invalid).length) return;
+        setBusy(true);
         try {
-            const wallets = Object.entries(selected).flatMap(([wallet, qr]) => (qr ? [{ wallet, qrAssetId: qr.id }] : []));
+            const wallets = Object.entries(drafts).flatMap(([wallet, draft]) => (draft.qr || draft.url.trim()
+                ? [{ wallet, qrAssetId: draft.qr?.id ?? null, paymentUrl: draft.url.trim() || null }] : []));
             await api.mutate(saveMutation, { wallets });
             await client.invalidateQueries({ queryKey: ['seller-digital-wallets', activeChannel?.id] });
-            setMessage('QR guardados.');
+            setMessage('Billeteras guardadas.');
         } catch (cause) {
-            setFailure(reason(cause, 'No se pudieron guardar los QR.'));
+            setFailure(reason(cause, 'No se pudieron guardar las billeteras.'));
         } finally {
             setBusy(false);
         }
     }
 
     if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
-    if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{error instanceof Error ? error.message : 'No se pudieron cargar los cobros con QR.'}</p>;
+    if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{error instanceof Error ? error.message : 'No se pudieron cargar las billeteras digitales.'}</p>;
     return <div className="mx-auto max-w-3xl space-y-4 p-4">
         <SellerPayPalCard />
         <Card>
             <CardHeader>
-                <CardTitle>Billeteras digitales (QR)</CardTitle>
+                <CardTitle>Billeteras digitales</CardTitle>
                 <CardDescription>
-                    Sube el código QR estático de cada billetera digital con la que cobras. El comprador verá el QR y el importe de tu parte del pedido,
-                    pagará desde su billetera y adjuntará el comprobante, que validas en Bodega → Pagos y despacho. El QR no confirma el pago por sí solo.
+                    Para cada billetera con la que cobras, sube su código QR, pega su enlace de pago o ambos. El comprador verá el QR o el botón
+                    «Pagar con …» y el importe de tu parte del pedido, pagará desde su billetera y adjuntará el comprobante, que validas en
+                    Bodega → Pagos y despacho. Ni el QR ni el enlace confirman el pago por sí solos.
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-                {data.digitalWalletOptions.map(option => (
-                    <SellerLogoPicker key={option.code} label={`QR de ${option.name}`} value={selected[option.code] ?? null} onChange={qr => setSelected(current => ({ ...current, [option.code]: qr }))} />
-                ))}
+            <CardContent className="space-y-4">
+                {data.digitalWalletOptions.map(option => {
+                    const draft = draftOf(option.code);
+                    const urlId = `wallet-url-${option.code}`;
+                    const valid = safePaymentUrl(draft.url);
+                    return <fieldset key={option.code} className="space-y-3 rounded-md border p-4">
+                        <legend className="px-1 text-sm font-semibold">{option.name}</legend>
+                        <SellerLogoPicker label={`QR de ${option.name}`} value={draft.qr} onChange={qr => update(option.code, { qr })} />
+                        <div className="space-y-1 text-sm">
+                            <label htmlFor={urlId} className="font-medium">Enlace de pago de {option.name}</label>
+                            <input id={urlId} type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://…" maxLength={PAYMENT_URL_MAX_LENGTH}
+                                   value={draft.url} onChange={event => { update(option.code, { url: event.target.value }); setUrlErrors(current => ({ ...current, [option.code]: '' })); }}
+                                   aria-invalid={urlErrors[option.code] ? true : undefined} aria-describedby={`${urlId}-hint${urlErrors[option.code] ? ` ${urlId}-error` : ''}`}
+                                   className={`${inputClass} font-mono`} />
+                            <p id={`${urlId}-hint`} className="text-xs text-muted-foreground">
+                                Copia el enlace de cobro que te da la app de {option.name}. En el celular abre la app para pagar. Es opcional si subiste el QR.
+                            </p>
+                            {urlErrors[option.code] && <p id={`${urlId}-error`} role="alert" className="text-xs text-destructive">{urlErrors[option.code]}</p>}
+                            {valid && <a href={valid} target="_blank" rel="noopener noreferrer" className="text-xs underline">Probar enlace ({new URL(valid).hostname})</a>}
+                        </div>
+                    </fieldset>;
+                })}
                 <div className="flex flex-wrap items-center gap-3">
                     <Button type="button" onClick={save} disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
                     {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}

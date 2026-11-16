@@ -99,11 +99,11 @@
     "manualMethodDescription": "Tras reservar verás el importe de cada taller y sus formas de cobro: su PayPal, el QR de su billetera (DeUna o Peigo) o su cuenta para transferir. Con QR o transferencia adjuntas un comprobante, que el taller valida.",
     "manualReserve": "Reservar y pagar a cada taller",
     "manualInstructionsTitle": "Paga a cada taller",
-    "manualInstructionsHelp": "Tu stock está reservado. Paga el importe exacto de cada taller antes de que venza la reserva: con PayPal queda confirmado al instante; con QR o transferencia adjunta el comprobante.",
+    "manualInstructionsHelp": "Tu stock está reservado. Paga el importe exacto de cada taller antes de que venza la reserva: con PayPal queda confirmado al instante; con billetera digital (QR o enlace) o transferencia, adjunta el comprobante.",
     "loadingInstructions": "Preparando las instrucciones de pago…",
     "payTo": "Paga a {workshop}",
     "workshopNoManualPayment": "Este taller ya no ofrece formas de pago. Vuelve al paso de pago y elige otro método.",
-    "scanQrTitle": "Escanea con tu billetera",
+    "scanQrTitle": "Paga con tu billetera digital",
     "qrAlt": "Código QR de {wallet} de {workshop}",
     "bankTransferTitle": "O transfiere a esta cuenta",
     "bankName": "Banco",
@@ -125,7 +125,9 @@
     "workshopPaid": "Pagado con PayPal y confirmado.",
     "payWithPayPal": "Paga con PayPal",
     "paypalSandboxNotice": "Este taller usa PayPal en modo de pruebas (sandbox).",
-    "orPayManually": "O paga con QR o transferencia y adjunta el comprobante:",
-    "allPaid": "Pagaste a todos los talleres. Tu pedido está confirmado y los talleres prepararán el envío."
+    "orPayManually": "O paga con billetera digital (QR o enlace) o transferencia y adjunta el comprobante:",
+    "allPaid": "Pagaste a todos los talleres. Tu pedido está confirmado y los talleres prepararán el envío.",
+    "payWithWallet": "Pagar con {wallet}",
+    "walletLinkHost": "Abre {host}. Después adjunta el comprobante."
   }
 }

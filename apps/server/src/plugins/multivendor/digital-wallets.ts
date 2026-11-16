@@ -1,6 +1,7 @@
 /**
- * Billeteras digitales de Ecuador que un taller puede ofrecer mediante su código QR estático.
- * Lista cerrada: añadir una billetera es añadir una entrada aquí (y sus textos, si la tienda los traduce).
+ * Billeteras digitales de Ecuador con las que un taller cobra: QR estático, enlace de pago que abre la app, o ambos
+ * (ECOMM-84). Lista cerrada: añadir una billetera es añadir una entrada aquí (y sus textos, si la tienda los traduce).
+ * Módulo puro: lo usan el servicio (autoridad) y el dashboard (validación previa).
  */
 export const DIGITAL_WALLETS = [
     { code: 'DEUNA', name: 'DeUna' },
@@ -8,8 +9,28 @@ export const DIGITAL_WALLETS = [
 ] as const;
 
 export type DigitalWalletCode = (typeof DIGITAL_WALLETS)[number]['code'];
-export interface DigitalWalletEntry { wallet: DigitalWalletCode; qrAssetId: string }
+/** Cada entrada tiene QR, enlace de pago o los dos. Las entradas anteriores a ECOMM-84 solo tienen QR. */
+export interface DigitalWalletEntry { wallet: DigitalWalletCode; qrAssetId?: string | null; paymentUrl?: string | null }
+
+export const PAYMENT_URL_MAX_LENGTH = 500;
 
 export function digitalWalletName(code: string) {
     return DIGITAL_WALLETS.find(wallet => wallet.code === code)?.name ?? null;
+}
+
+/**
+ * Enlace de pago seguro para mostrar al comprador: `https`, con dominio, sin usuario ni contraseña y de hasta 500
+ * caracteres. Devuelve la URL normalizada, o null si no cumple. Los enlaces de DeUna y Peigo abren su app desde https.
+ */
+export function safePaymentUrl(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const raw = value.trim();
+    if (!raw || raw.length > PAYMENT_URL_MAX_LENGTH) return null;
+    try {
+        const url = new URL(raw);
+        if (url.protocol !== 'https:' || url.username || url.password || !url.hostname.includes('.')) return null;
+        return url.toString();
+    } catch {
+        return null;
+    }
 }

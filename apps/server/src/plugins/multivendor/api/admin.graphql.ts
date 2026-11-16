@@ -191,19 +191,23 @@ export const adminApiExtensions = gql`
         name: String!
     }
 
+    "Billetera digital del taller: QR estático, enlace de pago que abre la app, o ambos (ECOMM-84)."
     type SellerDigitalWallet {
         wallet: String!
         name: String!
-        qr: Asset!
+        qr: Asset
+        paymentUrl: String
     }
 
     input SellerDigitalWalletInput {
         wallet: String!
-        qrAssetId: ID!
+        qrAssetId: ID
+        "Enlace https de la billetera (DeUna, Peigo) que abre su app para pagar."
+        paymentUrl: String
     }
 
     extend type Mutation {
-        """Sustituye los QR de billeteras del taller del canal activo."""
+        """Sustituye las billeteras digitales (QR y enlace de pago) del taller del canal activo."""
         setCurrentSellerDigitalWallets(wallets: [SellerDigitalWalletInput!]!): [SellerDigitalWallet!]!
         setChannelCombinedShippingPreference(enabled: Boolean!): Boolean!
         "Guarda la personalización de la página en la tienda del almacén del canal activo."

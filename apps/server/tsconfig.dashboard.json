@@ -28,6 +28,7 @@
     "src/plugins/labeling/shared/**/*",
     "src/plugins/multivendor/workshop-theme.ts",
     "src/plugins/multivendor/size-chart.ts",
+    "src/plugins/multivendor/digital-wallets.ts",
     "src/plugins/shared/google-maps.ts",
     "src/plugins/reviews/review-rules.ts",
     "src/gql/**/*.ts",

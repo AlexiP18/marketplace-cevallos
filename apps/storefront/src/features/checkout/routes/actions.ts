@@ -207,7 +207,8 @@ export interface PaymentInstruction {
     currencyCode: string;
     acceptsManualPayment: boolean;
     bankAccount: {bankName: string; accountType: string; accountNumber: string; accountHolderName: string | null; accountHolderId: string | null} | null;
-    wallets: {wallet: string; name: string; qr: {preview: string}}[];
+    /** QR, enlace de pago o ambos (ECOMM-84). */
+    wallets: {wallet: string; name: string; qr: {preview: string} | null; paymentUrl: string | null}[];
     proofStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
     paid: boolean;
     paypal: {clientId: string; environment: string} | null;
@@ -217,7 +218,7 @@ export interface PaymentInstruction {
 export async function getPaymentInstructions(jobId: string): Promise<{instructions?: PaymentInstruction[]; error?: string}> {
     const error = await waitForCheckoutPreparation(jobId);
     if (error) return {error};
-    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview}} proofStatus paid paypal{clientId environment}}}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]}, Record<string, never>>;
+    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment}}}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]}, Record<string, never>>;
     const result = await query(document, {}, {useAuthToken: true, fetch: {cache: 'no-store'}});
     return {instructions: result.data.activeOrderPaymentInstructions};
 }

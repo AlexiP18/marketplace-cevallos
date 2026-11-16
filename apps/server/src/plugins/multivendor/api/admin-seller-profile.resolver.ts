@@ -51,7 +51,7 @@ export class AdminSellerProfileResolver {
     @Allow(Permission.UpdateSeller)
     @Transaction()
     @Mutation()
-    setCurrentSellerDigitalWallets(@Ctx() ctx: RequestContext, @Args('wallets') wallets: Array<{ wallet: string; qrAssetId: ID }>) {
+    setCurrentSellerDigitalWallets(@Ctx() ctx: RequestContext, @Args('wallets') wallets: Array<{ wallet: string; qrAssetId?: ID | null; paymentUrl?: string | null }>) {
         return this.sellerProfileService.setCurrentDigitalWallets(ctx, wallets);
     }
 

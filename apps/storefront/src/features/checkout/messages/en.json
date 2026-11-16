@@ -99,11 +99,11 @@
     "manualMethodDescription": "After reserving you will see each workshop's amount and how it accepts payment: its PayPal, its wallet QR code (DeUna or Peigo) or its bank account. With QR or transfer you attach a receipt, which the workshop verifies.",
     "manualReserve": "Reserve and pay each workshop",
     "manualInstructionsTitle": "Pay each workshop",
-    "manualInstructionsHelp": "Your stock is reserved. Pay each workshop the exact amount before the reservation expires: PayPal is confirmed instantly; with QR or transfer attach the receipt.",
+    "manualInstructionsHelp": "Your stock is reserved. Pay each workshop the exact amount before the reservation expires: PayPal is confirmed instantly; with a digital wallet (QR or link) or transfer, attach the receipt.",
     "loadingInstructions": "Preparing payment instructions…",
     "payTo": "Pay {workshop}",
     "workshopNoManualPayment": "This workshop no longer offers payment methods. Go back to the payment step and choose another method.",
-    "scanQrTitle": "Scan with your wallet",
+    "scanQrTitle": "Pay with your digital wallet",
     "qrAlt": "{wallet} QR code for {workshop}",
     "bankTransferTitle": "Or transfer to this account",
     "bankName": "Bank",
@@ -125,7 +125,9 @@
     "workshopPaid": "Paid with PayPal and confirmed.",
     "payWithPayPal": "Pay with PayPal",
     "paypalSandboxNotice": "This workshop uses PayPal in test mode (sandbox).",
-    "orPayManually": "Or pay by QR or transfer and attach the receipt:",
-    "allPaid": "You paid every workshop. Your order is confirmed and the workshops will prepare the shipment."
+    "orPayManually": "Or pay with a digital wallet (QR or link) or transfer and attach the receipt:",
+    "allPaid": "You paid every workshop. Your order is confirmed and the workshops will prepare the shipment.",
+    "payWithWallet": "Pay with {wallet}",
+    "walletLinkHost": "Opens {host}. Then attach the receipt."
   }
 }

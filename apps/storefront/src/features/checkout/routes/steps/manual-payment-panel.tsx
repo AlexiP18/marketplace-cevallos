@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Clock3, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, ExternalLink, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
+import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Price } from "@/features/pricing/price";
@@ -149,16 +150,34 @@ function WorkshopPayment({ jobId, instruction, onSent }: { jobId: string; instru
             <QrCode className="h-4 w-4" /> {t("scanQrTitle")}
           </p>
           <div className="flex flex-wrap gap-4">
-            {instruction.wallets.map((wallet) => (
-              <figure key={wallet.wallet} className="space-y-1 text-center">
-                <img
-                  src={wallet.qr.preview}
-                  alt={t("qrAlt", { wallet: wallet.name, workshop: instruction.workshop })}
-                  className="h-48 w-48 border bg-white object-contain p-2"
-                />
-                <figcaption className="text-sm">{wallet.name}</figcaption>
-              </figure>
-            ))}
+            {instruction.wallets.map((wallet) => {
+              // ECOMM-84: QR, enlace de pago que abre la app de la billetera, o ambos. El enlace se vuelve a validar aquí.
+              const link = safeHttpsUrl(wallet.paymentUrl);
+              return (
+                <div key={wallet.wallet} className="flex w-48 flex-col items-center gap-2 text-center">
+                  {wallet.qr && (
+                    <img
+                      src={wallet.qr.preview}
+                      alt={t("qrAlt", { wallet: wallet.name, workshop: instruction.workshop })}
+                      className="h-48 w-48 border bg-white object-contain p-2"
+                    />
+                  )}
+                  <p className="text-sm font-medium">{wallet.name}</p>
+                  {link && (
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {t("payWithWallet", { wallet: wallet.name })}
+                    </a>
+                  )}
+                  {link && <p className="break-all text-xs text-muted-foreground">{t("walletLinkHost", { host: new URL(link).hostname })}</p>}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

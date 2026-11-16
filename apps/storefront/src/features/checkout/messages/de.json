@@ -99,11 +99,11 @@
     "manualMethodDescription": "Nach der Reservierung siehst du den Betrag jeder Werkstatt und ihre Zahlungswege: ihr PayPal, den QR-Code ihrer Geldbörse (DeUna oder Peigo) oder ihr Bankkonto. Bei QR oder Überweisung lädst du einen Beleg hoch, den die Werkstatt prüft.",
     "manualReserve": "Reservieren und jede Werkstatt bezahlen",
     "manualInstructionsTitle": "Bezahle jede Werkstatt",
-    "manualInstructionsHelp": "Dein Bestand ist reserviert. Bezahle jeder Werkstatt den genauen Betrag, bevor die Reservierung abläuft: PayPal wird sofort bestätigt; bei QR oder Überweisung lade den Beleg hoch.",
+    "manualInstructionsHelp": "Dein Bestand ist reserviert. Bezahle jeder Werkstatt den genauen Betrag, bevor die Reservierung abläuft: PayPal wird sofort bestätigt; bei digitaler Geldbörse (QR oder Link) oder Überweisung lade den Beleg hoch.",
     "loadingInstructions": "Zahlungsanweisungen werden vorbereitet …",
     "payTo": "Bezahle {workshop}",
     "workshopNoManualPayment": "Diese Werkstatt bietet keine Zahlungswege mehr an. Kehre zum Zahlungsschritt zurück und wähle eine andere Methode.",
-    "scanQrTitle": "Mit deiner Geldbörse scannen",
+    "scanQrTitle": "Mit deiner digitalen Geldbörse bezahlen",
     "qrAlt": "{wallet}-QR-Code von {workshop}",
     "bankTransferTitle": "Oder überweise auf dieses Konto",
     "bankName": "Bank",
@@ -125,7 +125,9 @@
     "workshopPaid": "Mit PayPal bezahlt und bestätigt.",
     "payWithPayPal": "Mit PayPal bezahlen",
     "paypalSandboxNotice": "Diese Werkstatt nutzt PayPal im Testmodus (Sandbox).",
-    "orPayManually": "Oder zahle per QR oder Überweisung und lade den Beleg hoch:",
-    "allPaid": "Du hast alle Werkstätten bezahlt. Deine Bestellung ist bestätigt und die Werkstätten bereiten den Versand vor."
+    "orPayManually": "Oder zahle mit digitaler Geldbörse (QR oder Link) oder Überweisung und lade den Beleg hoch:",
+    "allPaid": "Du hast alle Werkstätten bezahlt. Deine Bestellung ist bestätigt und die Werkstätten bereiten den Versand vor.",
+    "payWithWallet": "Mit {wallet} bezahlen",
+    "walletLinkHost": "Öffnet {host}. Danach den Beleg anhängen."
   }
 }

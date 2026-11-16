@@ -20,7 +20,7 @@ import { Asset } from '@vendure/core';
 import { In } from 'typeorm';
 import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
-import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName } from '../digital-wallets';
+import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, PAYMENT_URL_MAX_LENGTH, safePaymentUrl } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
 import {
     SellerProfileStatus,
@@ -403,7 +403,7 @@ export class SellerProfileService {
         return profile;
     }
 
-    // ---------- Billeteras digitales (QR estáticos) ----------
+    // ---------- Billeteras digitales (QR estático y enlace de pago, ECOMM-84) ----------
 
     digitalWalletOptions() {
         return DIGITAL_WALLETS.map(wallet => ({ code: wallet.code, name: wallet.name }));
@@ -417,15 +417,17 @@ export class SellerProfileService {
         return profile;
     }
 
-    /** Billeteras de un perfil con su imagen de QR; omite entradas cuyo asset ya no existe. */
+    /** Billeteras de un perfil con su QR y su enlace de pago; omite las que ya no tienen ninguno (QR borrado, sin enlace). */
     async walletsView(ctx: RequestContext, profile: Pick<SellerProfile, 'digitalWallets'>) {
         const entries = profile.digitalWallets ?? [];
         if (!entries.length) return [];
-        const assets = await this.connection.getRepository(ctx, Asset).findByIds(entries.map(entry => entry.qrAssetId));
+        const assetIds = entries.flatMap(entry => (entry.qrAssetId ? [entry.qrAssetId] : []));
+        const assets = assetIds.length ? await this.connection.getRepository(ctx, Asset).findByIds(assetIds) : [];
         return entries.flatMap(entry => {
-            const qr = assets.find(asset => String(asset.id) === String(entry.qrAssetId));
+            const qr = entry.qrAssetId ? assets.find(asset => String(asset.id) === String(entry.qrAssetId)) ?? null : null;
+            const paymentUrl = safePaymentUrl(entry.paymentUrl);
             const name = digitalWalletName(entry.wallet);
-            return qr && name ? [{ wallet: entry.wallet, name, qr }] : [];
+            return name && (qr || paymentUrl) ? [{ wallet: entry.wallet, name, qr, paymentUrl }] : [];
         });
     }
 
@@ -433,18 +435,27 @@ export class SellerProfileService {
         return this.walletsView(ctx, await this.walletOwner(ctx));
     }
 
-    async setCurrentDigitalWallets(ctx: RequestContext, input: Array<{ wallet: string; qrAssetId: ID }>) {
+    /** Sustituye las billeteras del taller. Cada una lleva QR, enlace de pago o ambos (ECOMM-84). */
+    async setCurrentDigitalWallets(ctx: RequestContext, input: Array<{ wallet: string; qrAssetId?: ID | null; paymentUrl?: string | null }>) {
         const profile = await this.walletOwner(ctx);
-        if (input.length > DIGITAL_WALLETS.length) throw new UserInputError('Hay más QR que billeteras admitidas.');
+        if (input.length > DIGITAL_WALLETS.length) throw new UserInputError('Hay más billeteras que las admitidas.');
         const entries: DigitalWalletEntry[] = [];
         for (const item of input) {
             const wallet = DIGITAL_WALLETS.find(option => option.code === item.wallet);
             if (!wallet) throw new UserInputError(`La billetera ${item.wallet} no está admitida.`);
-            if (entries.some(entry => entry.wallet === wallet.code)) throw new UserInputError(`Solo se admite un QR para ${wallet.name}.`);
-            const asset = await this.connection.getRepository(ctx, Asset).findOne({ where: { id: item.qrAssetId }, relations: ['channels'] });
-            if (!asset || asset.type !== AssetType.IMAGE) throw new UserInputError(`Selecciona una imagen válida para el QR de ${wallet.name}.`);
-            if (!asset.channels.some(channel => String(channel.id) === String(profile.channel.id))) throw new ForbiddenError();
-            entries.push({ wallet: wallet.code, qrAssetId: String(asset.id) });
+            if (entries.some(entry => entry.wallet === wallet.code)) throw new UserInputError(`Solo se admite una configuración para ${wallet.name}.`);
+            let qrAssetId: string | null = null;
+            if (item.qrAssetId != null && String(item.qrAssetId) !== '') {
+                const asset = await this.connection.getRepository(ctx, Asset).findOne({ where: { id: item.qrAssetId }, relations: ['channels'] });
+                if (!asset || asset.type !== AssetType.IMAGE) throw new UserInputError(`Selecciona una imagen válida para el QR de ${wallet.name}.`);
+                if (!asset.channels.some(channel => String(channel.id) === String(profile.channel.id))) throw new ForbiddenError();
+                qrAssetId = String(asset.id);
+            }
+            const rawUrl = typeof item.paymentUrl === 'string' ? item.paymentUrl.trim() : '';
+            const paymentUrl = rawUrl ? safePaymentUrl(rawUrl) : null;
+            if (rawUrl && !paymentUrl) throw new UserInputError(`El enlace de pago de ${wallet.name} debe empezar con https://, sin usuario ni contraseña y con hasta ${PAYMENT_URL_MAX_LENGTH} caracteres.`);
+            if (!qrAssetId && !paymentUrl) throw new UserInputError(`Agrega el QR o el enlace de pago de ${wallet.name}.`);
+            entries.push({ wallet: wallet.code, qrAssetId, paymentUrl });
         }
         profile.digitalWallets = entries;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
