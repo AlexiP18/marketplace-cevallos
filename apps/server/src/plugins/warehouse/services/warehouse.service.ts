@@ -1,7 +1,7 @@
 import { validatePaymentProof } from './payment-proof';
 import { Injectable } from '@nestjs/common';
 import {
-    Allocation, Channel, ChannelService, ForbiddenError, ID, Order, OrderLine, Permission,
+    Allocation, Channel, ChannelService, EventBus, ForbiddenError, ID, Order, OrderLine, Permission,
     ProductVariant, RequestContext, StockLevel, StockLocation, StockLocationService,
     StockMovementService, TransactionalConnection, UserInputError, OrderService, FulfillmentService, isGraphQlErrorResult,
 } from '@vendure/core';
@@ -15,6 +15,7 @@ import { WarehouseOrderOperation } from '../entities/warehouse-order-operation.e
 import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
+import { PaymentProofSubmittedEvent } from '../events/payment-proof-submitted.event';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
 type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string };
@@ -35,6 +36,7 @@ export class WarehouseService {
         private labelCodes: LabelCodeService,
         private reservations: WarehouseReservation,
         private sellerProfiles: SellerProfileService,
+        private events: EventBus,
     ) {}
 
     private async operationalOrder(ctx: RequestContext, orderId: ID, lock = false) {
@@ -135,6 +137,8 @@ export class WarehouseService {
                 record.details = {...record.details, reference: input.reference.trim(), institution: input.institution.trim(), amount: child.totalWithTax, status: 'PENDING', uploadedBy: 'CUSTOMER', uploadedAt: new Date().toISOString()};
                 record.proof = input.file;
                 await repo.save(record);
+                // Aviso al taller (ECOMM-87); se entrega cuando la transacción confirma.
+                await this.events.publish(new PaymentProofSubmittedEvent(tx, {orderId: child.id, channelId: seller.channel.id, amount: child.totalWithTax, currencyCode: child.currencyCode, reference: record.details.reference, institution: record.details.institution, expiresAt}));
                 return true;
             }
             throw new UserInputError('El taller indicado no forma parte de este pedido.');

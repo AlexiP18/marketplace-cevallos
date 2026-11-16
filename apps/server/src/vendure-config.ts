@@ -11,7 +11,7 @@ import {
     DefaultProductVariantPriceUpdateStrategy,
     DefaultGuestCheckoutStrategy,
 } from '@vendure/core';
-import { defaultEmailHandlers, EmailPlugin, FileBasedTemplateLoader } from '@vendure/email-plugin';
+import { EmailPlugin, FileBasedTemplateLoader } from '@vendure/email-plugin';
 import { AssetServerPlugin } from '@vendure/asset-server-plugin';
 import { DashboardPlugin } from '@vendure/dashboard/plugin';
 import { GraphiqlPlugin } from '@vendure/graphiql-plugin';
@@ -26,6 +26,10 @@ import { BullMQJobQueuePlugin } from '@vendure/job-queue-plugin/package/bullmq';
 import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';
 import { SupportPlugin } from './plugins/support/support.plugin';
+import { NotificationsPlugin } from './plugins/notifications/notifications.plugin';
+import { calzarteEmailHandlers } from './plugins/notifications/email-handlers';
+import { emailGlobals } from './plugins/notifications/email-format';
+import { RgeEmailGenerator } from './plugins/notifications/rge-email-generator';
 import { MarketplaceAllocationStrategy, MarketplaceSellerStrategy, marketplaceOrderProcess, marketplacePaymentProcess } from './plugins/marketplace/marketplace-strategies';
 import { warehouseFulfillmentProcess } from './plugins/warehouse/warehouse-fulfillment-process';
 import { WarehouseStockLocationStrategy } from './plugins/warehouse/warehouse-stock-location-strategy';
@@ -53,6 +57,22 @@ if (!IS_DEV && !redis.password) throw new Error('Configura REDIS_PASSWORD en pro
 // Cifra el secreto de PayPal de cada taller. En producción, sin PAYMENT_CREDENTIALS_KEY el PayPal por taller
 // queda deshabilitado (no se puede configurar ni ofrecer); en desarrollo se usa una clave fija local.
 const paymentCredentials = process.env.PAYMENT_CREDENTIALS_KEY ? CredentialsCipher.fromSetting(process.env.PAYMENT_CREDENTIALS_KEY) : IS_DEV ? CredentialsCipher.forDevelopment() : undefined;
+
+// Correos transaccionales (ECOMM-87). Con SMTP_HOST se envían por SMTP; sin él se guardan como archivos y se ven en
+// /mailbox (solo desarrollo: nginx lo bloquea en producción). Los enlaces apuntan a la tienda y al dashboard públicos.
+const smtpHost = process.env.SMTP_HOST?.trim();
+if (smtpHost && !process.env.EMAIL_FROM?.trim()) throw new Error('Configura EMAIL_FROM (remitente verificado) para enviar correos por SMTP.');
+const emailDelivery = smtpHost
+    ? { transport: { type: 'smtp' as const, host: smtpHost, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true',
+        auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD || '' } : undefined } }
+    : { devMode: true as const, outputPath: path.join(__dirname, '../static/email/test-emails'), route: 'mailbox' };
+const publicApiOrigin = IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!;
+const emailTemplateVars = emailGlobals({
+    fromAddress: process.env.EMAIL_FROM?.trim() || '"CalzArte" <no-reply@calzarte.local>',
+    // En producción la tienda y la API comparten origen (deploy/boxd/nginx.conf).
+    storefrontUrl: process.env.STOREFRONT_URL || (IS_DEV ? 'http://localhost:3001' : publicApiOrigin),
+    dashboardUrl: process.env.DASHBOARD_URL || `${publicApiOrigin}/dashboard`,
+});
 
 export const config: VendureConfig = {
     defaultLanguageCode: LanguageCode.es,
@@ -139,19 +159,11 @@ export const config: VendureConfig = {
         BullMQJobQueuePlugin.init({ connection: redis, concurrency: 1, queueOptions: { prefix: queuePrefix }, workerOptions: { prefix: queuePrefix } }),
         DefaultSearchPlugin.init({ bufferUpdates: false, indexStockStatus: true, searchStrategy: new FootwearSearchStrategy() }),
         EmailPlugin.init({
-            devMode: true,
-            outputPath: path.join(__dirname, '../static/email/test-emails'),
-            route: 'mailbox',
-            handlers: defaultEmailHandlers,
+            ...emailDelivery,
+            handlers: calzarteEmailHandlers,
+            emailGenerator: new RgeEmailGenerator(),
             templateLoader: new FileBasedTemplateLoader(path.join(__dirname, '../static/email/templates')),
-            globalTemplateVars: {
-                // The following variables will change depending on your storefront implementation.
-                // Here we are assuming a storefront running at http://localhost:8080.
-                fromAddress: '"example" <noreply@example.com>',
-                verifyEmailAddressUrl: 'http://localhost:8080/verify',
-                passwordResetUrl: 'http://localhost:8080/password-reset',
-                changeEmailAddressUrl: 'http://localhost:8080/verify-email-address-change'
-            },
+            globalTemplateVars: emailTemplateVars,
         }),
         DashboardPlugin.init({
             route: 'dashboard',
@@ -168,6 +180,7 @@ export const config: VendureConfig = {
         WarehousePlugin,
         ReviewsPlugin,
         SupportPlugin,
-        MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),
+        NotificationsPlugin,
+        MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: publicApiOrigin, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),
     ],
 };

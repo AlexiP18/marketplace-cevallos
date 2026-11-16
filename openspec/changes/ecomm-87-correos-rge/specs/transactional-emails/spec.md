@@ -1,0 +1,59 @@
+## ADDED Requirements
+
+### Requirement: Correos de cuenta
+El servidor SHALL enviar, en español y con el diseño de CalzArte guardado en RGE Studio, un correo por cada evento de cuenta:
+- confirmación al registrarse;
+- bienvenida al confirmar la cuenta;
+- enlace para restablecer la contraseña;
+- aviso de seguridad cuando la contraseña cambia, sea por el enlace o desde «Mi cuenta»;
+- confirmación del nuevo correo, enviada a la dirección nueva.
+
+Los enlaces SHALL llevar a las páginas de la tienda en español con el token de Vendure.
+
+#### Scenario: Registro y bienvenida
+- **GIVEN** una persona que crea su cuenta con correo, celular y contraseña
+- **WHEN** se registra y luego abre el enlace del correo
+- **THEN** recibe «Confirma tu correo en CalzArte» con el enlace a `/es/verify?token=` y, al confirmar, «Bienvenido a CalzArte»
+
+#### Scenario: Cambio de contraseña desde Mi cuenta
+- **GIVEN** un cliente con sesión iniciada
+- **WHEN** cambia su contraseña
+- **THEN** recibe «Tu contraseña de CalzArte cambió» con la fecha y un enlace para restablecerla si no fue él
+
+### Requirement: Correos de compra sin duplicados por taller
+El cliente SHALL recibir una notificación de compra por pedido principal, al quedar reservado, con el importe y los pares de cada taller, el total, el plazo y el enlace para pagar. Por cada pedido de taller SHALL recibir:
+- el recibo cuando se confirma el pago, con método, referencia, pares y totales;
+- el aviso de envío con transportista, guía y dirección;
+- el aviso de cancelación con el motivo.
+
+El pedido principal MUST NOT enviar recibo, envío ni cancelación.
+
+#### Scenario: Pedido con dos talleres
+- **GIVEN** un carrito con pares de dos talleres
+- **WHEN** se reserva, un taller aprueba el comprobante y lo despacha, y el otro lo rechaza indicando el motivo
+- **THEN** el cliente recibe una notificación de compra con ambos talleres, un recibo y un aviso de envío del primero, y un aviso de cancelación del segundo con el motivo, sin correos repetidos
+
+#### Scenario: Reserva vencida
+- **GIVEN** un pedido de taller sin pagar cuyo plazo vence
+- **WHEN** el worker lo cancela
+- **THEN** el cliente recibe la cancelación con el motivo «La reserva venció antes de que se confirmara el pago.»
+
+### Requirement: Avisos al taller
+El taller SHALL recibir en el correo de administración de su perfil:
+- un aviso cuando el comprador adjunta un comprobante, con importe, institución, referencia y vencimiento;
+- un aviso cuando se confirma el pago de su pedido, con los pares por SKU, el cliente, la dirección y el envío elegido.
+
+Ambos SHALL enlazar a «Pagos y despacho» del dashboard.
+
+#### Scenario: Comprobante del comprador
+- **GIVEN** un pedido reservado con un taller que acepta transferencia o billetera digital
+- **WHEN** el comprador adjunta el comprobante de ese taller
+- **THEN** el taller recibe «Comprobante por revisar» con el código de su pedido
+
+### Requirement: Entrega configurable
+Con `SMTP_HOST` configurado, el servidor SHALL enviar por SMTP y SHALL exigir `EMAIL_FROM` al arrancar. Sin `SMTP_HOST`, SHALL guardar los correos como archivos del buzón de desarrollo. Los textos de pedidos escritos por el taller (por ejemplo, el motivo de un rechazo) SHALL escaparse como HTML.
+
+#### Scenario: Producción sin proveedor de correo
+- **GIVEN** un servidor sin `SMTP_HOST`
+- **WHEN** ocurre un evento con correo
+- **THEN** el correo se genera como archivo y no se envía fuera del servidor

@@ -12,7 +12,7 @@ function fixture({owner=7,state='ArrangingPayment',childState='ArrangingPayment'
     const parent={id:10,state,totalWithTax:1500,customer:{user:{id:owner}}};
     // Dos talleres: el taller-dos cobra 1000 y el taller-tres 500.
     const children=[
-        {id:11,state:childState,totalWithTax:1000,payments:[],lines:[{sellerChannelId:2}]},
+        {id:11,state:childState,totalWithTax:1000,currencyCode:'USD',payments:[],lines:[{sellerChannelId:2}]},
         {id:12,state:'ArrangingPayment',totalWithTax:500,payments:[],lines:[{sellerChannelId:3}]},
     ];
     const sellers={2:{status:active?'ACTIVE':'SUSPENDED',channel:{id:2,code:'taller-dos'},paymentModalities:{transferenciaBancaria:enabled},digitalWallets:wallets},3:{status:'ACTIVE',channel:{id:3,code:'taller-tres'},paymentModalities:{transferenciaBancaria:true},digitalWallets:[]}};
@@ -23,13 +23,14 @@ function fixture({owner=7,state='ArrangingPayment',childState='ArrangingPayment'
         if(type.name==='WarehouseOrderOperation')return {findOneBy:async()=>approved?{details:{status:'APPROVED'}}:null,save:async value=>saved.push(value)};
         throw Error(type.name);
     }};
-    return {service:new WarehouseService(connection),ctx:{channelId:1,activeUserId:7,session:{activeOrderId:10}},saved,locks};
+    const events=[];
+    return {service:new WarehouseService(connection,{},{},{},{},{},{},{},{},{publish:async event=>{events.push(event);}}),ctx:{channelId:1,activeUserId:7,session:{activeOrderId:10}},saved,locks,events};
 }
 const own={...proof,channelCode:'taller-dos'};
 test('only the owner of an active unpaid order can submit a receipt',async()=>{
     const future=new Date(Date.now()+60000);
     for(const options of [{owner:99},{state:'PaymentSettled'},{childState:'Cancelled'},{approved:true},{enabled:false},{active:false}]){
-        const f=fixture(options);await assert.rejects(f.service.saveCustomerProof(f.ctx,own,future));assert.equal(f.saved.length,0);
+        const f=fixture(options);await assert.rejects(f.service.saveCustomerProof(f.ctx,own,future));assert.equal(f.saved.length,0);assert.equal(f.events.length,0);
     }
     const f=fixture();await assert.rejects(f.service.saveCustomerProof({...f.ctx,session:{}},own,future));
     await assert.rejects(f.service.saveCustomerProof(f.ctx,own,new Date(0)));assert.equal(f.saved.length,0);
@@ -39,6 +40,10 @@ test('a valid own receipt stays pending only in its workshop order and locks chi
     assert.equal(f.saved.length,1);assert.equal(f.saved[0].orderId,11);assert.equal(f.saved[0].channelId,2);
     assert.equal(f.saved[0].details.status,'PENDING');assert.equal(f.saved[0].details.amount,1000);assert.equal(f.saved[0].proof,proof.file);
     assert.ok(f.locks.some(([sql])=>sql.includes('FOR UPDATE')));assert.ok(f.locks.some(([sql])=>sql.includes('pg_advisory_xact_lock')));
+    // ECOMM-87: el taller recibe el aviso por correo con el importe de su parte y el vencimiento de la reserva.
+    assert.equal(f.events.length,1);assert.equal(f.events[0].constructor.name,'PaymentProofSubmittedEvent');
+    const {ctx:eventCtx,proof:published}=f.events[0];assert.equal(eventCtx.channelId,1,'se publica con el contexto de la transacción');
+    assert.deepEqual({...published,expiresAt:undefined},{orderId:11,channelId:2,amount:1000,currencyCode:'USD',reference:'REF-123',institution:'Banco de prueba',expiresAt:undefined});
 });
 test('each workshop receipt must carry that workshop amount, not the cart total',async()=>{
     const future=new Date(Date.now()+60000);

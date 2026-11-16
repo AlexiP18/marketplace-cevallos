@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { ActiveOrderService, ChannelService, ConfigService, ForbiddenError, GlobalSettingsService, ID, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
+import { ActiveOrderService, ChannelService, ConfigService, EventBus, ForbiddenError, GlobalSettingsService, ID, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
 // shortcut: Vendure 3.7.3 exposes no public early split method; rerun integration tests before upgrading.
 import { OrderSplitter } from '@vendure/core/dist/service/helpers/order-splitter/order-splitter';
 import { FlowProducer, Job, Queue, QueueEvents, Worker } from 'bullmq';
@@ -12,6 +12,8 @@ import { LessThanOrEqual } from 'typeorm';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { jobContext } from './job-context';
+import { MarketplaceOrderReservedEvent } from './events/order-reserved.event';
+import { AGGREGATE_CANCELLED_REASON, RESERVATION_EXPIRED_REASON } from './order-cancellation';
 const stockTiming=channel('marketplace.stock-admission');
 export function checkoutStockDecision(job:Pick<Job,'data'|'progress'>):StockDecision|undefined {
     return (typeof job.progress==='object' ? (job.progress as {stockDecision?:StockDecision})?.stockDecision : undefined) || job.data.stockDecision;
@@ -31,7 +33,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     private pendingCheckout:Array<{id:string;data:{ctx:ReturnType<RequestContext['serialize']>;orderId:ID;sessionId:string};resolve:(job:Job)=>void;reject:(error:unknown)=>void}>=[];
     private flushingCheckout=false;
     private scheduling:Promise<void>=Promise.resolve();
-    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation) {}
+    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation, private events: EventBus) {}
     async onModuleInit() {
         // Productores con fallo rápido; QueueEvents necesita la conexión bloqueante (maxRetriesPerRequest: null).
         const connection = this.options.redis;
@@ -295,6 +297,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
                 await this.connection.getRepository(tx,MarketplaceReservation).insert(children.map(child=>new MarketplaceReservation({orderId:Number(child.id),aggregateOrderId:Number(orderId),channelId:Number(child.lines[0].sellerChannelId),expiresAt,status:'PENDING'})));
                 await this.expiration.addBulk(children.map(child=>({name:'expire',data:{orderId:child.id},opts:{jobId:`reservation-${child.id}`,delay:Math.max(0,expiresAt.getTime()-Date.now())}})));
                 await this.connection.getRepository(tx,MarketplaceCheckoutHold).update(expectedHold.id,{status:'READY',context:null});
+                await this.events.publish(new MarketplaceOrderReservedEvent(tx,orderId,expiresAt));
                 return {orderId,expiresAt:expiresAt.toISOString()};
             }
             // Existing holds only change order-line ownership under the order lock; their stock counters never change.
@@ -323,6 +326,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
                 // A rollback can leave an orphan Redis job; it checks the committed row before doing anything.
                 await this.expiration.add('expire', { orderId: child.id }, { jobId: `reservation-${child.id}`, delay: expectedHold ? Math.max(0,expiresAt.getTime()-Date.now()) : ttl });
             }
+            await this.events.publish(new MarketplaceOrderReservedEvent(tx, orderId, expiresAt));
             return { orderId, expiresAt: expiresAt.toISOString() };
         });
     }
@@ -370,7 +374,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
                 const current=await repo.findOneByOrFail({id:row.id});
                 if(current.status!=='PENDING') continue;
                 await this.inventory.release(ctx,row.orderId);
-                const result = await this.orders.cancelOrder(ctx, { orderId: row.orderId, reason: 'Cancelación de la orden principal', cancelShipping: true });
+                const result = await this.orders.cancelOrder(ctx, { orderId: row.orderId, reason: AGGREGATE_CANCELLED_REASON, cancelShipping: true });
                 if (isGraphQlErrorResult(result)) throw new UserInputError(result.message);
             }
             row.status = row.expiresAt <= new Date() ? 'EXPIRED' : 'CANCELLED'; await repo.save(row); await this.expiration.remove(`reservation-${row.orderId}`).catch(() => {});
@@ -389,7 +393,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             const order = await this.orders.findOne(tx, orderId);
             if (current.status !== 'PENDING' || !order || order.state === 'PaymentSettled') return;
             await this.inventory.release(tx,orderId);
-            const result = await this.orders.cancelOrder(tx, { orderId, reason: 'Reserva expirada automáticamente al cumplirse su plazo', cancelShipping: true });
+            const result = await this.orders.cancelOrder(tx, { orderId, reason: RESERVATION_EXPIRED_REASON, cancelShipping: true });
             if (isGraphQlErrorResult(result)) throw new Error(result.message);
             current.status = 'EXPIRED'; await this.connection.getRepository(tx, MarketplaceReservation).save(current);
         });
