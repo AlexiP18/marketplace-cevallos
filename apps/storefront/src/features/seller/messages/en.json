@@ -34,7 +34,16 @@
     "askWhatsappLabel": "Ask {workshop} on WhatsApp about {product}",
     "whatsappProductMessage": "Hello, {workshop}. I would like information about the product “{product}”: {url}",
     "aboutTitle": "About the workshop",
-    "scheduleTitle": "Opening hours"
+    "scheduleTitle": "Opening hours",
+    "whatsappWholesaleIntro": "Hello, {workshop}. I want to buy “{product}” wholesale.",
+    "whatsappColor": "Color: {value}",
+    "whatsappUpper": "Upper: {value}",
+    "whatsappSole": "Sole: {value}",
+    "whatsappWholesaleImage": "Image: {url}",
+    "whatsappWholesaleCurve": "Curve of {count} pairs:",
+    "whatsappWholesaleLine": "• Size {size}: {count, plural, one {# pair} other {# pairs}}",
+    "whatsappWholesaleTotal": "Total: {count} pairs · {total}",
+    "whatsappWholesaleLink": "Product page: {url}"
   },
   "SellerRegistration": {
     "metaTitle": "Seller / Warehouse Registration | Footwear Marketplace",

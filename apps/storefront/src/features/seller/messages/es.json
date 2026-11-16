@@ -34,7 +34,16 @@
     "askWhatsappLabel": "Consultar por WhatsApp a {workshop} sobre {product}",
     "whatsappProductMessage": "Hola, {workshop}. Quiero información sobre el producto «{product}»: {url}",
     "aboutTitle": "Sobre el taller",
-    "scheduleTitle": "Horario de atención"
+    "scheduleTitle": "Horario de atención",
+    "whatsappWholesaleIntro": "Hola, {workshop}. Quiero comprar al por mayor «{product}».",
+    "whatsappColor": "Color: {value}",
+    "whatsappUpper": "Capellada: {value}",
+    "whatsappSole": "Suela: {value}",
+    "whatsappWholesaleImage": "Imagen: {url}",
+    "whatsappWholesaleCurve": "Curva de {count} pares:",
+    "whatsappWholesaleLine": "• Talla {size}: {count, plural, one {# par} other {# pares}}",
+    "whatsappWholesaleTotal": "Total: {count} pares · {total}",
+    "whatsappWholesaleLink": "Ficha del producto: {url}"
   },
   "SellerRegistration": {
     "metaTitle": "Registro de Vendedor / Almacenista | Marketplace de Calzado",

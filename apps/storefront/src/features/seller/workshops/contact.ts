@@ -83,3 +83,29 @@ export function safeGoogleMapsUrl(value: string | null | undefined): string | nu
         return null;
     }
 }
+
+/** Talla y pares de una curva mayorista (ECOMM-83). */
+export interface CurvePair {
+    size: string;
+    quantity: number;
+}
+
+/** Tallas de la curva con pares, en orden de talla. */
+export function curveLines(lines: readonly CurvePair[]): CurvePair[] {
+    return lines.filter(line => Number.isInteger(line.quantity) && line.quantity > 0)
+        .sort((a, b) => a.size.localeCompare(b.size, 'es', {numeric: true}));
+}
+
+/** Imagen que se puede enlazar en el mensaje: https o, en desarrollo, el servidor local. */
+export function messageImageUrl(value: string | null | undefined): string | null {
+    const raw = (value ?? '').trim();
+    if (!raw || raw.length > 500) return null;
+    try {
+        const url = new URL(raw);
+        if (url.username || url.password) return null;
+        const local = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+        return url.protocol === 'https:' || local ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}

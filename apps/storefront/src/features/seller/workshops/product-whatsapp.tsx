@@ -1,26 +1,61 @@
 import {MessageCircle} from 'lucide-react';
 import {useLocale, useTranslations} from 'next-intl';
 import {buildCanonicalUrl} from '@/config/metadata';
-import {productWhatsappHref, type ProductWhatsappContact} from './contact';
+import {curveLines, messageImageUrl, productWhatsappHref, type CurvePair, type ProductWhatsappContact} from './contact';
+
+/** Curva armada en el catálogo Mayorista B2B (ECOMM-83): tallas con pares, total con precio, imagen y detalles. */
+export interface WholesaleWhatsappCurve {
+    lines: readonly CurvePair[];
+    /** Precio total ya formateado, por ejemplo «$336,60». */
+    total: string;
+    image?: string | null;
+    color?: string | null;
+    material?: string | null;
+    sole?: string | null;
+}
+
+/** «cuero» → «Cuero»; siglas de materiales («tr», «pu», «eva») en mayúsculas. */
+const label = (value: string) => value.length <= 3 ? value.toLocaleUpperCase('es') : value.charAt(0).toLocaleUpperCase('es') + value.slice(1);
 
 /**
  * Botón para pedir información de un producto al taller por WhatsApp (ECOMM-72). Sirve en componentes de servidor
- * y de cliente; va fuera del enlace de la tarjeta para no anidar enlaces.
+ * y de cliente; va fuera del enlace de la tarjeta para no anidar enlaces. Con una curva mayorista armada, el mensaje
+ * lleva la imagen, cada talla con sus pares y el total (ECOMM-83).
  */
-export function ProductWhatsappButton({contact, productName, productSlug, className = ''}: {
+export function ProductWhatsappButton({contact, productName, productSlug, wholesale, className = ''}: {
     contact?: ProductWhatsappContact | null;
     productName: string;
     productSlug: string;
+    wholesale?: WholesaleWhatsappCurve | null;
     className?: string;
 }) {
     const t = useTranslations('Workshops');
     const locale = useLocale();
     if (!contact) return null;
-    const message = t('whatsappProductMessage', {
-        workshop: contact.workshopName,
-        product: productName,
-        url: buildCanonicalUrl(`/${locale}/product/${encodeURIComponent(productSlug)}`),
-    });
+    const url = buildCanonicalUrl(`/${locale}/product/${encodeURIComponent(productSlug)}`);
+    const lines = wholesale ? curveLines(wholesale.lines) : [];
+    let message: string;
+    if (wholesale && lines.length) {
+        const pairs = lines.reduce((sum, line) => sum + line.quantity, 0);
+        const details = [
+            wholesale.color && t('whatsappColor', {value: wholesale.color}),
+            wholesale.material && t('whatsappUpper', {value: label(wholesale.material)}),
+            wholesale.sole && t('whatsappSole', {value: label(wholesale.sole)}),
+        ].filter(Boolean).join(' · ');
+        const image = messageImageUrl(wholesale.image);
+        // WhatsApp muestra la vista previa del primer enlace: la imagen va antes que la ficha.
+        message = [
+            t('whatsappWholesaleIntro', {workshop: contact.workshopName, product: productName}),
+            details,
+            image && t('whatsappWholesaleImage', {url: image}),
+            t('whatsappWholesaleCurve', {count: pairs}),
+            ...lines.map(line => t('whatsappWholesaleLine', {size: line.size, count: line.quantity})),
+            t('whatsappWholesaleTotal', {count: pairs, total: wholesale.total}),
+            t('whatsappWholesaleLink', {url}),
+        ].filter(Boolean).join('\n');
+    } else {
+        message = t('whatsappProductMessage', {workshop: contact.workshopName, product: productName, url});
+    }
     const href = productWhatsappHref(contact.whatsapp, message);
     if (!href) return null;
     return <a href={href} target="_blank" rel="noopener noreferrer"

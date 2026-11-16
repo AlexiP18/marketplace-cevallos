@@ -34,7 +34,16 @@
     "askWhatsappLabel": "{workshop} per WhatsApp zu {product} anfragen",
     "whatsappProductMessage": "Hallo, {workshop}. Ich hätte gern Informationen zum Produkt „{product}“: {url}",
     "aboutTitle": "Über die Werkstatt",
-    "scheduleTitle": "Öffnungszeiten"
+    "scheduleTitle": "Öffnungszeiten",
+    "whatsappWholesaleIntro": "Hallo, {workshop}. Ich möchte „{product}“ im Großhandel kaufen.",
+    "whatsappColor": "Farbe: {value}",
+    "whatsappUpper": "Obermaterial: {value}",
+    "whatsappSole": "Sohle: {value}",
+    "whatsappWholesaleImage": "Bild: {url}",
+    "whatsappWholesaleCurve": "Kurve mit {count} Paaren:",
+    "whatsappWholesaleLine": "• Größe {size}: {count, plural, one {# Paar} other {# Paare}}",
+    "whatsappWholesaleTotal": "Gesamt: {count} Paare · {total}",
+    "whatsappWholesaleLink": "Produktseite: {url}"
   },
   "SellerRegistration": {
     "metaTitle": "Registrierung als Verkäufer / Lagerhalter | Schuh-Marktplatz",

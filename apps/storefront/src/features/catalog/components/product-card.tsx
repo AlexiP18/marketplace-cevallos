@@ -343,6 +343,15 @@ export function ProductCard({
             contact={variant.whatsapp}
             productName={variant.name}
             productSlug={variant.slug}
+            wholesale={mode === "b2b" && total > 0 ? {
+              // ECOMM-83: la curva armada (tallas con pares), el total, la imagen y los detalles del modelo.
+              lines: variants.map((v) => ({ size: v.size || "—", quantity: counts[v.id] || 0 })),
+              total: money(variants.reduce((n, v) => n + (counts[v.id] || 0) * v.priceWithTax, 0), variant.currency),
+              image: variant.image,
+              color: variant.color,
+              material: variant.material,
+              sole: variant.sole,
+            } : null}
           />
         )}
         {!demo && (
