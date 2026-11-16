@@ -8,6 +8,7 @@ import { ArrowUpRight, Footprints, ShieldCheck, Store, ChevronRight, Minus, Plus
 import { Link } from "@/platform/i18n/navigation";
 import { playFeedback } from "@/features/shopping/preferences";
 import { addCatalogItems } from "../actions";
+import { IdentificationPrompt } from "./identification-prompt";
 import { useLoginRequired } from "@/features/authentication/login-required";
 import { ProductWhatsappButton } from "@/features/seller/workshops/product-whatsapp";
 import { stockState, curveValid, money, type CatalogVariant } from "../model";
@@ -32,6 +33,7 @@ export function ProductCard({
   const [busy, setBusy] = useState(false);
   const { requireLogin, dialog: loginDialog } = useLoginRequired();
   const [message, setMessage] = useState("");
+  const [askIdentification, setAskIdentification] = useState(false);
   const [shake, setShake] = useState(false);
   const client = useQueryClient();
   const variant = variants.find((v) => v.id === selected) || variants[0];
@@ -68,9 +70,13 @@ export function ProductCard({
               .filter((v) => counts[v.id] > 0)
               .map((v) => ({ productVariantId: v.id, quantity: counts[v.id] }))
           : [{ productVariantId: variant.id, quantity: 1 }];
-      const result = await addCatalogItems(lines);
+      const result = await addCatalogItems(lines, mode === "b2b" ? "b2b" : "b2c");
       if (result.requiresLogin) {
         requireLogin();
+        return;
+      }
+      if (result.requiresIdentification) {
+        setAskIdentification(true);
         return;
       }
       playFeedback(result.success ? "success" : "error");
@@ -311,6 +317,14 @@ export function ProductCard({
                 >
                   {busy ? t("adding") : t("addCurve")}
                 </button>
+                {askIdentification && (
+                  <IdentificationPrompt
+                    onSaved={() => {
+                      setAskIdentification(false);
+                      void add();
+                    }}
+                  />
+                )}
                 <p className="text-xs text-muted-foreground">
                   {t("wholesalePrice")}
                 </p>

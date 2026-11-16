@@ -27,21 +27,6 @@ export const LogoutMutation = graphql(`
     }
 `);
 
-export const RegisterCustomerAccountMutation = graphql(`
-    mutation RegisterCustomerAccount($input: RegisterCustomerInput!) {
-        registerCustomerAccount(input: $input) {
-            __typename
-            ... on Success {
-                success
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
 export const VerifyCustomerAccountMutation = graphql(`
     mutation VerifyCustomerAccount($token: String!, $password: String) {
         verifyCustomerAccount(token: $token, password: $password) {

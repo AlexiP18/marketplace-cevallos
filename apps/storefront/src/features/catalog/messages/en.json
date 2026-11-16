@@ -125,6 +125,11 @@
     "workshop": "Workshop {id}",
     "reservation": "Reservation {id}",
     "expired": "Reservation expired; waiting for a server update.",
-    "downloadPreview": "Download PDF to review it"
+    "downloadPreview": "Download PDF to review it",
+    "identificationTitle": "Add your ID or RUC",
+    "identificationBody": "Wholesale purchases need your Ecuadorian ID (10 digits) or RUC (13). It is saved to your account and your curve is added to the cart.",
+    "identificationLabel": "ID or RUC",
+    "identificationSave": "Save and add the curve",
+    "identificationSaving": "Saving…"
   }
 }

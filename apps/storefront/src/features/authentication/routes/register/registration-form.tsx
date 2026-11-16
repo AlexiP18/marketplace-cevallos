@@ -21,13 +21,19 @@ import {
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
 import {ECUADOR_MOBILE, formatEcuadorianMobile} from '@/lib/ecuador-mobile';
+import {ecuadorIdErrorCode, formatEcuadorId} from '@/lib/ecuador-id';
 
-function createRegistrationSchema(t: ReturnType<typeof useTranslations<'Auth'>>) {
+function createRegistrationSchema(t: ReturnType<typeof useTranslations<'Auth'>>, errors: ReturnType<typeof useTranslations<'Errors'>>) {
     return z.object({
         emailAddress: z.string().email(t('emailValidation')),
         firstName: z.string().optional(),
         lastName: z.string().optional(),
-        phoneNumber: z.string().optional().refine(value => !value || ECUADOR_MOBILE.test(value), t('phoneNumberValidation')),
+        // ECOMM-82: el celular es obligatorio; la cédula o el RUC, opcional (solo se exige al comprar al por mayor).
+        phoneNumber: z.string().min(1, errors('phoneRequired')).refine(value => ECUADOR_MOBILE.test(value), t('phoneNumberValidation')),
+        identificacion: z.string().superRefine((value, issue) => {
+            const code = ecuadorIdErrorCode(value);
+            if (code) issue.addIssue({code: 'custom', message: errors(`ecuadorId.${code}`)});
+        }),
         password: z.string().min(8, t('passwordMinLength')),
         confirmPassword: z.string(),
     }).refine((data) => data.password === data.confirmPassword, {
@@ -44,10 +50,12 @@ interface RegistrationFormProps {
 
 export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
     const t = useTranslations('Auth');
+    const errors = useTranslations('Errors');
+    const common = useTranslations('Common');
     const [isPending, startTransition] = useTransition();
     const [serverError, setServerError] = useState<string | null>(null);
 
-    const registrationSchema = createRegistrationSchema(t);
+    const registrationSchema = createRegistrationSchema(t, errors);
     const form = useForm<RegistrationFormData>({
         resolver: zodResolver(registrationSchema),
         defaultValues: {
@@ -55,6 +63,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
             firstName: '',
             lastName: '',
             phoneNumber: '',
+            identificacion: '',
             password: '',
             confirmPassword: '',
         },
@@ -68,7 +77,8 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
             formData.append('emailAddress', data.emailAddress);
             if (data.firstName) formData.append('firstName', data.firstName);
             if (data.lastName) formData.append('lastName', data.lastName);
-            if (data.phoneNumber) formData.append('phoneNumber', data.phoneNumber);
+            formData.append('phoneNumber', data.phoneNumber);
+            if (data.identificacion) formData.append('identificacion', data.identificacion);
             formData.append('password', data.password);
             if (redirectTo) {
                 formData.append('redirectTo', redirectTo);
@@ -167,6 +177,28 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                         />
                                     </FormControl>
                                     <FormDescription>{t('phoneNumberHint')}</FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="identificacion"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>{t('identificationLabel')}</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            inputMode="numeric"
+                                            autoComplete="off"
+                                            placeholder={common('ecuadorIdPlaceholder')}
+                                            disabled={isPending}
+                                            {...field}
+                                            onChange={event => field.onChange(formatEcuadorId(event.target.value))}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>{t('identificationHint')}</FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}

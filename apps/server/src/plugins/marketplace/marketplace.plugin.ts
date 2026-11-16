@@ -15,6 +15,8 @@ import { WarehousePlugin } from '../warehouse/warehouse.plugin';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CheckoutHoldInterceptor } from './checkout-hold.interceptor';
 import { CustomerPhoneInterceptor } from './customer-phone.interceptor';
+import { customerIdentityFields } from './customer-identity';
+import { WholesalePurchaseService } from './wholesale-purchase.service';
 
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
@@ -25,11 +27,15 @@ const reservationSchema = gql`
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin],
     entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
-    providers: [ReservationService, MarketplaceFileService, SellerPayPalService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
+    providers: [ReservationService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
     controllers: [MarketplaceFilesController],
     shopApiExtensions: { schema: gql`
         ${reservationSchema}
         type MarketplaceCheckoutJob { id: String! state: String! result: JSON errorCode: String message: String }
+        extend type Mutation {
+            "Agrega una curva del catálogo Mayorista B2B (6 o 12 pares); exige cédula o RUC válidos (ECOMM-82)."
+            addWholesaleItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
+        }
         extend type Mutation { createSellerPayPalOrder(channelCode: String!): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
         type SellerPaymentBankAccount { bankName: String! accountType: String! accountNumber: String! accountHolderName: String accountHolderId: String }
         type SellerPaymentWallet { wallet: String! name: String! qr: Asset! }
@@ -49,6 +55,13 @@ const reservationSchema = gql`
         input SellerPayPalInput { clientId: String! clientSecret: String! environment: String! }
         extend type Mutation { setCurrentSellerPayPal(input: SellerPayPalInput!): SellerPayPalStatus! removeCurrentSellerPayPal: SellerPayPalStatus! }
     `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver] },
+    configuration: config => {
+        // ECOMM-82: cédula o RUC del cliente y marca de las líneas que vienen de una curva mayorista.
+        for (const entity of ['Customer', 'OrderLine'] as const) {
+            config.customFields[entity] = [...(config.customFields[entity] || []), ...(customerIdentityFields[entity] || [])];
+        }
+        return config;
+    },
     compatibility: '^3.7.0',
 })
 export class MarketplacePlugin {

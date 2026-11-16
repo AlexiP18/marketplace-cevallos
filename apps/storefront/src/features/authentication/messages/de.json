@@ -15,7 +15,7 @@
     "emailAddressLabel": "E-Mail-Adresse",
     "firstNameLabel": "Vorname",
     "lastNameLabel": "Nachname",
-    "phoneNumberLabel": "Telefonnummer (Optional)",
+    "phoneNumberLabel": "Mobiltelefon",
     "phoneNumberHint": "Ecuadorianische Mobilnummer: 10 Ziffern, beginnend mit 09.",
     "phoneNumberValidation": "Gib eine 10-stellige ecuadorianische Mobilnummer ein, die mit 09 beginnt, z. B. 096 264 6958.",
     "emailPlaceholder": "du@beispiel.de",
@@ -53,7 +53,9 @@
     "newPassword": "Neues Passwort",
     "confirmPassword": "Passwort bestätigen",
     "resetPassword": "Passwort zurücksetzen",
-    "resettingPassword": "Wird zurückgesetzt..."
+    "resettingPassword": "Wird zurückgesetzt...",
+    "identificationLabel": "Ausweisnummer oder RUC (optional)",
+    "identificationHint": "Nur für Großhandelskäufe (B2B) erforderlich. Ausweisnummer mit 10 Ziffern oder RUC mit 13."
   },
   "Verify": {
     "invalidLink": "Ungültiger Bestätigungslink",

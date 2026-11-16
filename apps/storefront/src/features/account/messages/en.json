@@ -109,6 +109,11 @@
       "verifying": "Verifying Email...",
       "verifyingDesc": "Please wait while we verify your email address."
     },
-    "addressActions": "Address actions"
+    "addressActions": "Address actions",
+    "phoneNumber": "Mobile phone",
+    "phoneNumberHint": "Ecuadorian mobile: 10 digits starting with 09.",
+    "phoneNumberValidation": "Enter a 10-digit Ecuadorian mobile number starting with 09, for example 096 264 6958.",
+    "identification": "ID or RUC (optional)",
+    "identificationHint": "Only required for wholesale purchases (B2B)."
   }
 }

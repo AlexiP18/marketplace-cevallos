@@ -1,0 +1,35 @@
+## Implementation
+- [x] 1.1 Validación de cédula y RUC en servidor y tienda, y campo `Customer.identificacion`.
+- [x] 1.2 Celular obligatorio y validación en `updateCustomer` (Vendure 3.7) solo en la Shop API.
+- [x] 1.3 Curvas mayoristas con identificación: mutación, marca de línea, comprobación al confirmar y aviso en la tarjeta.
+- [x] 1.4 Registro y «Mi cuenta» con celular y cédula o RUC.
+- [x] 1.5 Pruebas, tipos, build y validación de OpenSpec.
+- [ ] 1.6 Publicar MR y registrar evidencia en ECOMM-82.
+
+## Evidence
+- 1.1–1.3: `test/customer-identity.test.cjs` (6) y `test/customer-phone.test.cjs` (5). API local:
+  - registro sin celular o con cédula `1710034064`: rechazado;
+  - borrar el celular: rechazado;
+  - curva sin identificación: rechazada; curva de 5 pares: rechazada;
+  - `17-1003406-5` se guarda como `1710034065`;
+  - la curva de 6 pares se agrega y la línea queda con `curvaMayorista = true`;
+  - un par al detal de la misma variante queda en otra línea;
+  - borrar la identificación con curvas en el carrito y confirmar: rechazado;
+  - el RUC `1710034065001` se guarda.
+- 1.3: navegador (Paola, catálogo Mayorista):
+  - sin cédula, «Añadir curva» muestra «Registra tu cédula o RUC» en la tarjeta;
+  - `1710034064` muestra «El dígito verificador no coincide»;
+  - `1710034065` se guarda y la curva se agrega («Añadido al carrito»): línea de 6 pares marcada como mayorista.
+- 1.4:
+  - «Mi cuenta» muestra Celular (`097 654 3210`) y «Cédula o RUC (opcional)». Guardar una cédula con guiones se guarda sin ellos; sin celular, el navegador no envía el formulario.
+  - Registro a 390 px: sin celular, «Ingresa tu celular: es obligatorio.»; con cédula inválida, el motivo. Con celular y RUC `1790011674001` se crea la cuenta (`099 123 4567`, `1790011674001`).
+  - Se borraron los datos de prueba: dos cuentas de prueba, el carrito y la cédula de Paola.
+- 1.5:
+  - servidor: 191 pruebas, `check-types` y `npm run build -w server`;
+  - storefront: 88 pruebas, `check-types` y `eslint`;
+  - `npm run spec:validate`.
+- **No verificado:**
+  - dispositivo físico;
+  - confirmar y pagar un carrito mayorista completo (la reserva bloquea stock real);
+  - la migración sobre una copia de la base de producción.
+- Producción sin desplegar.

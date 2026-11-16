@@ -125,6 +125,11 @@
     "workshop": "Werkstatt {id}",
     "reservation": "Reservierung {id}",
     "expired": "Reservierung abgelaufen; Serveraktualisierung ausstehend.",
-    "downloadPreview": "PDF zur Prüfung herunterladen"
+    "downloadPreview": "PDF zur Prüfung herunterladen",
+    "identificationTitle": "Ausweisnummer oder RUC angeben",
+    "identificationBody": "Für Großhandelskäufe brauchen wir deine Ausweisnummer (10 Ziffern) oder RUC (13). Sie wird in deinem Konto gespeichert und deine Kurve in den Warenkorb gelegt.",
+    "identificationLabel": "Ausweisnummer oder RUC",
+    "identificationSave": "Speichern und Kurve hinzufügen",
+    "identificationSaving": "Wird gespeichert…"
   }
 }

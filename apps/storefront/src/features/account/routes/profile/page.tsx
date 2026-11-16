@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import {getActiveCustomer} from '@/features/account/customer';
+import {getCustomerContact} from '@/features/account/identity';
 import { ChangePasswordForm } from './change-password-form';
 import { EditProfileForm } from './edit-profile-form';
 import { EditEmailForm } from './edit-email-form';
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProfilePage() {
-    const customer = await getActiveCustomer();
+    const [customer, contact] = await Promise.all([getActiveCustomer(), getCustomerContact()]);
     const locale = await getRouteLocale();
     const t = await getTranslations({locale, namespace: 'Account'});
 
@@ -28,7 +29,7 @@ export default async function ProfilePage() {
                 </p>
             </div>
 
-            <EditProfileForm customer={customer} />
+            <EditProfileForm customer={customer} contact={contact} />
 
             <EditEmailForm currentEmail={customer?.emailAddress || ''} />
 

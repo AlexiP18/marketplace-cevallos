@@ -24,5 +24,5 @@ test('el registro de clientes usa el formato de Ecuador en el campo y en el serv
     assert.match(form, /onChange=\{event => field\.onChange\(formatEcuadorianMobile\(event\.target\.value\)\)\}/);
     assert.match(form, /ECUADOR_MOBILE\.test\(value\)/);
     const action = read('features/authentication/routes/register/actions.ts');
-    assert.match(action, /phoneNumber && !ECUADOR_MOBILE\.test\(phoneNumber\)/);
+    assert.match(action, /if \(!ECUADOR_MOBILE\.test\(phoneNumber\)\)/);
 });

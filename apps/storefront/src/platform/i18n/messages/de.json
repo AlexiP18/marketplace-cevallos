@@ -5,7 +5,8 @@
     "sku": "Art.-Nr.",
     "siteDescription": "Entdecke Schuhe aus den Werkstätten von Cevallos bei {siteName}. Finde Modelle, Größen und Farben.",
     "skipToContent": "Zum Inhalt springen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "ecuadorIdPlaceholder": "10 oder 13 Ziffern"
   },
   "Errors": {
     "fieldsRequired": "Alle Felder sind erforderlich",
@@ -22,6 +23,14 @@
     "newPasswordMustDiffer": "Das neue Passwort muss sich vom aktuellen Passwort unterscheiden",
     "failedPasswordReset": "Passwort-Zurücksetzung konnte nicht angefordert werden",
     "verificationTokenRequired": "Bestätigungs-Token ist erforderlich",
-    "failedAddToCart": "Artikel konnte nicht zum Warenkorb hinzugefügt werden"
+    "failedAddToCart": "Artikel konnte nicht zum Warenkorb hinzugefügt werden",
+    "phoneRequired": "Gib deine Mobilnummer ein: Sie ist erforderlich.",
+    "ecuadorId": {
+      "format": "Die Ausweisnummer hat 10 Ziffern, die RUC 13.",
+      "province": "Die ersten beiden Ziffern müssen eine Provinz Ecuadors sein (01 bis 24 oder 30).",
+      "thirdDigit": "Die dritte Ziffer passt zu keiner gültigen Ausweisnummer oder RUC.",
+      "verifier": "Die Prüfziffer stimmt nicht: Bitte prüfe die Nummer.",
+      "establishment": "Die RUC muss mit der Betriebsstättennummer enden (zum Beispiel 001)."
+    }
   }
 }

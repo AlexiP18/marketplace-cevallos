@@ -236,18 +236,6 @@ export const UpdateCustomerPasswordMutation = graphql(`
     }
 `);
 
-export const UpdateCustomerMutation = graphql(`
-    mutation UpdateCustomer($input: UpdateCustomerInput!) {
-        updateCustomer(input: $input) {
-            __typename
-            id
-            firstName
-            lastName
-            emailAddress
-        }
-    }
-`);
-
 export const RequestUpdateCustomerEmailAddressMutation = graphql(`
     mutation RequestUpdateCustomerEmailAddress($password: String!, $newEmailAddress: String!) {
         requestUpdateCustomerEmailAddress(password: $password, newEmailAddress: $newEmailAddress) {

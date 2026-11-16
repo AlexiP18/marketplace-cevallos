@@ -15,7 +15,7 @@
     "emailAddressLabel": "Correo electrónico",
     "firstNameLabel": "Nombre",
     "lastNameLabel": "Apellido",
-    "phoneNumberLabel": "Teléfono (opcional)",
+    "phoneNumberLabel": "Celular",
     "phoneNumberHint": "Celular de Ecuador: 10 dígitos que empiezan con 09.",
     "phoneNumberValidation": "Ingresa un celular de Ecuador de 10 dígitos que empiece con 09, por ejemplo 096 264 6958.",
     "emailPlaceholder": "tu@correo.com",
@@ -53,7 +53,9 @@
     "newPassword": "Nueva contraseña",
     "confirmPassword": "Confirmar contraseña",
     "resetPassword": "Restablecer contraseña",
-    "resettingPassword": "Restableciendo…"
+    "resettingPassword": "Restableciendo…",
+    "identificationLabel": "Cédula o RUC (opcional)",
+    "identificationHint": "Solo es obligatoria para comprar al por mayor (Mayorista B2B). Cédula de 10 dígitos o RUC de 13."
   },
   "Verify": {
     "invalidLink": "Enlace de verificación inválido",

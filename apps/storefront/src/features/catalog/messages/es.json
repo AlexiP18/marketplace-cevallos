@@ -125,6 +125,11 @@
     "workshop": "Taller {id}",
     "reservation": "Reserva {id}",
     "expired": "Reserva vencida; esperando actualización del servidor.",
-    "downloadPreview": "Descargar PDF para revisarlo"
+    "downloadPreview": "Descargar PDF para revisarlo",
+    "identificationTitle": "Registra tu cédula o RUC",
+    "identificationBody": "Para comprar al por mayor necesitamos tu cédula (10 dígitos) o tu RUC (13). Se guarda en tu cuenta y tu curva se agrega al carrito.",
+    "identificationLabel": "Cédula o RUC",
+    "identificationSave": "Guardar y agregar la curva",
+    "identificationSaving": "Guardando…"
   }
 }

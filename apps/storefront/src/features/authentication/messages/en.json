@@ -15,7 +15,7 @@
     "emailAddressLabel": "Email Address",
     "firstNameLabel": "First Name",
     "lastNameLabel": "Last Name",
-    "phoneNumberLabel": "Phone Number (Optional)",
+    "phoneNumberLabel": "Mobile phone",
     "phoneNumberHint": "Ecuadorian mobile: 10 digits starting with 09.",
     "phoneNumberValidation": "Enter a 10-digit Ecuadorian mobile number starting with 09, e.g. 096 264 6958.",
     "emailPlaceholder": "you@example.com",
@@ -53,7 +53,9 @@
     "newPassword": "New Password",
     "confirmPassword": "Confirm Password",
     "resetPassword": "Reset password",
-    "resettingPassword": "Resetting password..."
+    "resettingPassword": "Resetting password...",
+    "identificationLabel": "ID or RUC (optional)",
+    "identificationHint": "Only required for wholesale purchases (B2B). Ecuadorian ID with 10 digits or RUC with 13."
   },
   "Verify": {
     "invalidLink": "Invalid Verification Link",

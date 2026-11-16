@@ -7,6 +7,8 @@ import { createReadStream } from 'node:fs';
 import { ReservationService } from './reservation.service';
 import { MarketplaceFileService } from './marketplace-file.service';
 import { SellerPayPalService } from './seller-paypal.service';
+import { WholesalePurchaseService } from './wholesale-purchase.service';
+import type { CurveLine } from './wholesale-rules';
 
 @Resolver('Order')
 export class MarketplaceOrderResolver {
@@ -17,7 +19,10 @@ export class MarketplaceOrderResolver {
 
 @Resolver()
 export class MarketplaceCheckoutResolver {
-    constructor(private reservations: ReservationService, private warehouse: WarehouseService, private paypal: SellerPayPalService) {}
+    constructor(private reservations: ReservationService, private warehouse: WarehouseService, private paypal: SellerPayPalService, private wholesale: WholesalePurchaseService) {}
+    /** Curva del catálogo Mayorista B2B (ECOMM-82): solo con cédula o RUC válidos. */
+    @Transaction() @Allow(Permission.UpdateOrder, Permission.Owner) @Mutation()
+    addWholesaleItemsToOrder(@Ctx() ctx: RequestContext, @Args('inputs') inputs: CurveLine[]) { return this.wholesale.addCurve(ctx, inputs); }
     @Allow(Permission.Owner) @Mutation()
     async createSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string) {
         await this.activeReservationDeadline(ctx);
@@ -48,7 +53,10 @@ export class MarketplaceCheckoutResolver {
         return new Date(Math.min(...reservations.map(r => new Date(r.expiresAt).getTime())));
     }
     @Allow(Permission.Owner) @Mutation()
-    reserveMarketplaceCheckout(@Ctx() ctx: RequestContext) { return this.reservations.enqueue(ctx); }
+    async reserveMarketplaceCheckout(@Ctx() ctx: RequestContext) {
+        await this.wholesale.assertCheckoutAllowed(ctx);
+        return this.reservations.enqueue(ctx);
+    }
     @Allow(Permission.Owner) @Query()
     marketplaceCheckoutJob(@Ctx() ctx: RequestContext, @Args('id') id: string, @Args('wait') wait: boolean) { return this.reservations.status(ctx, id, wait); }
 }
