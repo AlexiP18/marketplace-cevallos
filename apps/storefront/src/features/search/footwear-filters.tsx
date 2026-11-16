@@ -1,7 +1,7 @@
 'use client';
 
-import {useId} from 'react';
-import {Check} from 'lucide-react';
+import {useId, type ReactNode} from 'react';
+import {Check, Footprints, Layers, Palette, Ruler, type LucideIcon} from 'lucide-react';
 import {usePathname, useRouter} from '@/platform/i18n/navigation';
 import {useSearchParams} from 'next/navigation';
 import {useTranslations} from 'next-intl';
@@ -9,22 +9,31 @@ import {Button} from '@/components/ui/button';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import {swatchBackground, swatchColors} from '@/features/products/option-visuals';
 import {
-    capitalize, CLEARED_PARAMS, colorOptions, filterOptions, FOOTWEAR_FILTER_KEYS, materialLabelKey,
+    capitalize, CLEARED_PARAMS, colorOptions, filterOptions, FOOTWEAR_FILTER_KEYS, materialLabelKey, toggleSize,
     type FootwearColor, type FootwearFilterValues,
 } from './footwear-filter-options';
 
 /**
  * «Características del calzado» en compra al detal (ECOMM-80): talla, color, capellada y suela, con los valores del
- * calzado que se está viendo. Los colores se muestran con su círculo, tal como los registró cada taller.
+ * calzado que se está viendo. Las tallas se eligen en bloques, varias a la vez (ECOMM-81); los colores, con su círculo.
  */
 export function FootwearFilters({values}: {values: FootwearFilterValues}) {
     const search = useSearchParams(), router = useRouter(), pathname = usePathname();
     const t = useTranslations('FootwearFilters');
-    const navigate = (params: URLSearchParams) => router.push(params.size ? `${pathname}?${params}` : pathname, {scroll: false});
+    const sizes = search.getAll('talla').filter(Boolean);
+    const navigate = (params: URLSearchParams) => {
+        params.delete('page');
+        router.push(params.size ? `${pathname}?${params}` : pathname, {scroll: false});
+    };
     const update = (key: string, value: string) => {
         const params = new URLSearchParams(search);
         if (value) params.set(key, value); else params.delete(key);
-        params.delete('page');
+        navigate(params);
+    };
+    const updateSizes = (next: string[]) => {
+        const params = new URLSearchParams(search);
+        params.delete('talla');
+        for (const size of next) params.append('talla', size);
         navigate(params);
     };
     const clear = () => {
@@ -39,24 +48,44 @@ export function FootwearFilters({values}: {values: FootwearFilterValues}) {
     const active = FOOTWEAR_FILTER_KEYS.some(key => search.get(key));
 
     return <div className="space-y-5">
-        <SelectFilter id="talla" title={t('talla')} anyLabel={t('any')} values={filterOptions(values.talla, search.get('talla'))}
-                      selected={search.get('talla') || ''} labelOf={value => value} onChange={value => update('talla', value)}/>
+        <SizeFilter title={t('talla')} sizes={filterOptions(values.talla, sizes)} selected={sizes}
+                    onToggle={size => updateSizes(toggleSize(sizes, size))}/>
         <ColorFilter title={t('color')} anyLabel={t('any')} colors={colorOptions(values.colors, search.get('color'))}
                      selected={search.get('color') || ''} onChange={value => update('color', value)}/>
-        <SelectFilter id="capellada" title={t('capellada')} anyLabel={t('any')} values={filterOptions(values.capellada, search.get('capellada'))}
+        <SelectFilter id="capellada" icon={Layers} title={t('capellada')} anyLabel={t('any')} values={filterOptions(values.capellada, search.get('capellada'))}
                       selected={search.get('capellada') || ''} labelOf={value => label('capellada', value)} onChange={value => update('capellada', value)}/>
-        <SelectFilter id="suela" title={t('suela')} anyLabel={t('any')} values={filterOptions(values.suela, search.get('suela'))}
+        <SelectFilter id="suela" icon={Footprints} title={t('suela')} anyLabel={t('any')} values={filterOptions(values.suela, search.get('suela'))}
                       selected={search.get('suela') || ''} labelOf={value => label('suela', value)} onChange={value => update('suela', value)}/>
         {active && <Button type="button" variant="outline" size="sm" className="w-full" onClick={clear}>{t('clear')}</Button>}
     </div>;
 }
 
-function SelectFilter({id, title, anyLabel, values, selected, labelOf, onChange}: {
-    id: string; title: string; anyLabel: string; values: string[]; selected: string; labelOf: (value: string) => string; onChange: (value: string) => void;
+/** Título de cada característica con su ícono (decorativo: el lector de pantalla lee solo el texto). */
+function FilterTitle({icon: Icon, children, id, htmlFor}: {icon: LucideIcon; children: ReactNode; id?: string; htmlFor?: string}) {
+    const content = <><Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>{children}</>;
+    const className = 'flex items-center gap-2 text-sm font-medium';
+    return htmlFor ? <label htmlFor={htmlFor} className={className}>{content}</label> : <p id={id} className={className}>{content}</p>;
+}
+
+const chip = 'border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:font-semibold';
+
+function SizeFilter({title, sizes, selected, onToggle}: {title: string; sizes: string[]; selected: string[]; onToggle: (size: string) => void}) {
+    const titleId = useId();
+    return <div>
+        <FilterTitle icon={Ruler} id={titleId}>{title}</FilterTitle>
+        <div className="mt-2 grid grid-cols-5 gap-1.5" role="group" aria-labelledby={titleId}>
+            {sizes.map(size => <button key={size} type="button" aria-pressed={selected.includes(size)} onClick={() => onToggle(size)}
+                                       className={`${chip} min-h-10 rounded-md px-1 text-sm tabular-nums hover:bg-accent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90`}>{size}</button>)}
+        </div>
+    </div>;
+}
+
+function SelectFilter({id, icon, title, anyLabel, values, selected, labelOf, onChange}: {
+    id: string; icon: LucideIcon; title: string; anyLabel: string; values: string[]; selected: string; labelOf: (value: string) => string; onChange: (value: string) => void;
 }) {
     const items = [{value: '', label: anyLabel}, ...values.map(value => ({value, label: labelOf(value)}))];
-    return <div className="text-sm">
-        <label htmlFor={`footwear-${id}`} className="font-medium">{title}</label>
+    return <div>
+        <FilterTitle icon={icon} htmlFor={`footwear-${id}`}>{title}</FilterTitle>
         <Select items={items} value={selected} onValueChange={value => onChange(value || '')}>
             <SelectTrigger id={`footwear-${id}`} className="mt-1.5 w-full"><SelectValue/></SelectTrigger>
             <SelectContent>{items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
@@ -64,20 +93,19 @@ function SelectFilter({id, title, anyLabel, values, selected, labelOf, onChange}
     </div>;
 }
 
-const chip = 'inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1 text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:font-medium';
-
 function ColorFilter({title, anyLabel, colors, selected, onChange}: {
     title: string; anyLabel: string; colors: FootwearColor[]; selected: string; onChange: (value: string) => void;
 }) {
     const titleId = useId();
-    return <div className="text-sm">
-        <p id={titleId} className="font-medium">{title}</p>
+    const pill = `${chip} inline-flex min-h-9 items-center gap-2 rounded-full px-3 py-1 text-xs hover:bg-accent aria-pressed:bg-primary/10`;
+    return <div>
+        <FilterTitle icon={Palette} id={titleId}>{title}</FilterTitle>
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby={titleId}>
-            <button type="button" className={chip} aria-pressed={!selected} onClick={() => onChange('')}>{anyLabel}</button>
+            <button type="button" className={pill} aria-pressed={!selected} onClick={() => onChange('')}>{anyLabel}</button>
             {colors.map(color => {
                 const pressed = selected === color.value;
                 const background = swatchBackground(swatchColors(color.name, color.hex ? [{codigo: color.hex}] : null));
-                return <button key={color.value} type="button" className={chip} aria-pressed={pressed} onClick={() => onChange(pressed ? '' : color.value)}>
+                return <button key={color.value} type="button" className={pill} aria-pressed={pressed} onClick={() => onChange(pressed ? '' : color.value)}>
                     {background && <span aria-hidden="true" className="size-5 shrink-0 rounded-full border border-foreground/25 shadow-inner" style={{background}}/>}
                     <span>{color.name}</span>
                     {pressed && <Check className="size-3.5 shrink-0" aria-hidden="true"/>}

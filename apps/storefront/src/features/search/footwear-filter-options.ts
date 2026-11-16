@@ -1,6 +1,6 @@
 /**
- * Filtros de «Características del calzado» en compra al detal (ECOMM-80): talla, color, capellada y suela.
- * Módulo puro (probado en tests/search).
+ * Filtros de «Características del calzado» en compra al detal (ECOMM-80): talla (varias a la vez, ECOMM-81), color,
+ * capellada y suela. Módulo puro (probado en tests/search).
  */
 export const FOOTWEAR_FILTER_KEYS = ['talla', 'color', 'capellada', 'suela'] as const;
 export type FootwearFilterKey = typeof FOOTWEAR_FILTER_KEYS[number];
@@ -22,11 +22,17 @@ export interface FootwearFilterValues {
 /** Parámetros de la URL que quita «Limpiar filtros», incluidos los de versiones anteriores del bloque. */
 export const CLEARED_PARAMS = [...FOOTWEAR_FILTER_KEYS, 'horma', 'facets', 'page'] as const;
 
-/** Valores sin repetir y ordenados (las tallas como números), con el seleccionado aunque ya no esté disponible. */
-export function filterOptions(values: readonly string[], selected: string | null): string[] {
+/** Valores sin repetir y ordenados (las tallas como números), con los elegidos aunque ya no estén disponibles. */
+export function filterOptions(values: readonly string[], selected: string | readonly string[] | null): string[] {
     const all = new Set(values.filter(Boolean));
-    if (selected) all.add(selected);
+    for (const value of typeof selected === 'string' ? [selected] : selected ?? []) if (value) all.add(value);
     return [...all].sort((a, b) => a.localeCompare(b, 'es', {numeric: true}));
+}
+
+/** Marca o desmarca una talla en la lista elegida, que se guarda en orden numérico. */
+export function toggleSize(selected: readonly string[], size: string): string[] {
+    const next = selected.includes(size) ? selected.filter(item => item !== size) : [...selected, size];
+    return filterOptions(next, null);
 }
 
 /** Colores ordenados por nombre, con el seleccionado aunque ya no esté disponible. */

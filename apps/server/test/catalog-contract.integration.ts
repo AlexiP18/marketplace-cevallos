@@ -52,6 +52,14 @@ async function main() {
         assert.deepEqual(await categoryIds([{name: 'tipos', value: '["Nino"]'}, {name: 'estilos', value: '["Escolares"]'}]),
             await expectedIds(`${tipo} = 'Nino' AND p."customFieldsEstilo" = 'Escolares'`));
         assert.deepEqual(await categoryIds([]), await expectedIds('TRUE'));
+        // ECOMM-81: varias tallas a la vez devuelven la unión de cada talla, sin errores de SQL.
+        const sizeCount = async (footwear: object) => {
+            const found = await call('query($input:SearchInput!){search(input:$input){totalItems}}', {input: {collectionSlug: 'calzado', groupByProduct: true, take: 1, footwear}});
+            assert.equal(found.errors, undefined, JSON.stringify(found.errors));
+            return found.data.search.totalItems as number;
+        };
+        const [small, large, both] = [await sizeCount({talla: '24'}), await sizeCount({talla: '40'}), await sizeCount({tallas: ['24', '40']})];
+        assert.ok(both >= Math.max(small, large) && both <= small + large, `${small} + ${large} → ${both}`);
         console.log(`calzarteCatalog tipado correcto: ${catalog.items.length} variantes de ${catalog.totalItems}.`);
     } finally { await app.close(); }
 }

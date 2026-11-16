@@ -5,7 +5,9 @@ import type { DefaultSearchPluginInitOptions } from '@vendure/core/dist/plugin/d
 import { SearchIndexItem } from '@vendure/core/dist/plugin/default-search-plugin/entities/search-index-item.entity';
 
 export const footwearKeys = ['talla', 'color', 'capellada', 'suela', 'horma'] as const;
-export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>>;
+/** `tallas` (ECOMM-81) acepta varias tallas: basta con que la variante tenga una de ellas. */
+export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null };
+export const MAX_FOOTWEAR_SIZES = 30;
 export type FootwearSearchInput = SearchInput & { footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean };
 export type FootwearFilterScope = { collectionSlug?: string | null; workshop?: string | null };
 export type FootwearColorSwatch = { value: string; name: string; hex: string | null };
@@ -14,17 +16,32 @@ function scopeValue(value: string | null | undefined, message: string) {
     if (typeof value !== 'string' || value.trim().length > 200) throw new UserInputError(message);
     return value.trim();
 }
+function normalizedFootwearValue(value: unknown) {
+    if (typeof value !== 'string' || value.trim().length > 100) throw new UserInputError('Cada filtro de calzado admite hasta 100 caracteres.');
+    const accents = 'ÁÉÍÓÚÜÑáéíóúüñ', plain = 'AEIOUUNaeiouun';
+    return value.trim().normalize('NFC').replace(/[ÁÉÍÓÚÜÑáéíóúüñ]/g, letter => plain[accents.indexOf(letter)]).toLowerCase();
+}
 export function normalizedFootwearFilters(input?: FootwearFilters) {
     const result: Record<string, string[]> = {};
     for (const key of footwearKeys) {
         const value = input?.[key];
         if (value == null || value === '') continue;
-        if (typeof value !== 'string' || value.trim().length > 100) throw new UserInputError('Cada filtro de calzado admite hasta 100 caracteres.');
-        const accents = 'ÁÉÍÓÚÜÑáéíóúüñ', plain = 'AEIOUUNaeiouun';
-        const normalized = value.trim().normalize('NFC').replace(/[ÁÉÍÓÚÜÑáéíóúüñ]/g, letter => plain[accents.indexOf(letter)]).toLowerCase();
+        const normalized = normalizedFootwearValue(value);
         if (normalized) result[key] = [normalized];
     }
     return result;
+}
+/**
+ * Contenciones JSONB de la búsqueda: una por talla elegida (`talla` más `tallas`), unidas con OR, y los demás atributos
+ * en cada una. Así todos los atributos siguen coincidiendo en una misma variante y cada condición usa el índice GIN.
+ */
+export function footwearContainments(input?: FootwearFilters): Array<Record<string, string[]>> {
+    const { talla, ...base } = normalizedFootwearFilters(input);
+    const requested = input?.tallas == null ? [] : input.tallas;
+    if (!Array.isArray(requested)) throw new UserInputError('Las tallas deben ser una lista.');
+    if (requested.length > MAX_FOOTWEAR_SIZES) throw new UserInputError(`Elige hasta ${MAX_FOOTWEAR_SIZES} tallas.`);
+    const sizes = [...new Set([...(talla ?? []), ...requested.map(normalizedFootwearValue)].filter(Boolean))];
+    return sizes.length ? sizes.map(size => ({ ...base, talla: [size] })) : [base];
 }
 
 @Injectable()
@@ -33,13 +50,15 @@ export class CatalogAttribute {
     private options: DefaultSearchPluginInitOptions;
     constructor(private connection: TransactionalConnection, private cache: RequestContextCacheService) {}
     async init(injector: Injector) { this.options = injector.get(PLUGIN_INIT_OPTIONS); await this.native.init(injector); }
-    private filtered(input: FootwearSearchInput) { return Object.keys(normalizedFootwearFilters(input.footwear)).length > 0 || Boolean(input.workshop) || Boolean(input.publicCatalog); }
+    private filtered(input: FootwearSearchInput) { return footwearContainments(input.footwear).some(item => Object.keys(item).length > 0) || Boolean(input.workshop) || Boolean(input.publicCatalog); }
     private query(ctx: RequestContext, input: FootwearSearchInput, enabledOnly: boolean) {
+        const containments = footwearContainments(input.footwear);
         const qb = this.connection.getRepository(ctx, SearchIndexItem).createQueryBuilder('si')
             .innerJoin('footwear_catalog_attribute', 'fa', 'fa."variantId"=si.productVariantId')
             .innerJoin('product_variant', 'variant', 'variant.id=si.productVariantId AND variant."deletedAt" IS NULL')
             .innerJoin('product', 'product', 'product.id=variant."productId" AND product."deletedAt" IS NULL')
-            .where('fa.attributes @> CAST(:footwear AS jsonb)', { footwear: JSON.stringify(normalizedFootwearFilters(input.footwear)) })
+            .where(`(${containments.map((_, index) => `fa.attributes @> CAST(:footwear${index} AS jsonb)`).join(' OR ')})`,
+                Object.fromEntries(containments.map((item, index) => [`footwear${index}`, JSON.stringify(item)])))
             .andWhere('si.channelId=:channelId', { channelId: ctx.channelId })
             .andWhere('EXISTS(SELECT 1 FROM product_variant_channels_channel vc WHERE vc."productVariantId"=variant.id AND vc."channelId"=:channelId)');
         if (input.publicCatalog) qb.andWhere(`

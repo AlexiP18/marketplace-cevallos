@@ -11,7 +11,7 @@ import {SearchInput} from '@/features/search/search-input';
 import {SavedProducts, SoundToggle} from '@/features/shopping/widgets';
 import {NavbarUserSkeleton} from '@/site/navigation/skeletons/navbar-user-skeleton';
 import {SearchInputSkeleton} from '@/site/navigation/skeletons/search-input-skeleton';
-import {MapPin, Store, Package} from 'lucide-react';
+import {LayoutGrid, MapPin, Store, Package} from 'lucide-react';
 import Image from 'next/image';
 import {getTranslations} from 'next-intl/server';
 import {getRouteLocale} from '@/platform/i18n/server';
@@ -43,9 +43,9 @@ export async function Navbar() {
         <div className="border-t border-white/10 bg-white/5">
             <div className="container mx-auto flex min-w-0 items-center justify-between gap-2 px-4 py-1">
                 <div className="flex min-w-0 items-center gap-5 text-sm">
-                    <NavigationLink href="/search" className="shrink-0 py-2 font-semibold text-amber-200 hover:underline underline-offset-4">{t('catalog')}</NavigationLink>
+                    <NavigationLink href="/search" className="inline-flex shrink-0 items-center gap-1.5 py-2 font-semibold text-amber-200 hover:underline underline-offset-4"><LayoutGrid className="size-4 shrink-0" aria-hidden="true"/>{t('catalog')}</NavigationLink>
                     <div className="hidden min-w-0 md:block"><Suspense><NavbarCollections/></Suspense></div>
-                    <NavigationLink href="/workshops" className="hidden shrink-0 py-2 hover:underline underline-offset-4 min-[380px]:inline-flex">{t('workshops')}</NavigationLink>
+                    <NavigationLink href="/workshops" className="hidden shrink-0 items-center gap-1.5 py-2 hover:underline underline-offset-4 min-[380px]:inline-flex"><Store className="size-4 shrink-0" aria-hidden="true"/>{t('workshops')}</NavigationLink>
                     <NavigationLink href="/account/orders" className="hidden shrink-0 items-center gap-1.5 xl:inline-flex"><Package className="size-4" aria-hidden="true"/>{t('orders')}</NavigationLink>
                 </div>
                 <div className="header-preferences flex shrink-0 items-center">
