@@ -31,6 +31,20 @@
       "tr": "TR (termoplástico)",
       "caucho": "Caucho",
       "eva": "EVA"
+    },
+    "estilo": "Estilo",
+    "styles": {
+      "Zapatillas": "Zapatillas",
+      "Casual": "Casual",
+      "Urbano": "Urbano",
+      "Botas": "Botas",
+      "Sandalias": "Sandalias",
+      "Tacones": "Tacones",
+      "Flats": "Flats",
+      "Botas_Botines": "Botas / Botines",
+      "Escolares": "Escolares",
+      "Bebes": "Bebés",
+      "Primeros_Pasos": "Primeros pasos"
     }
   }
 }

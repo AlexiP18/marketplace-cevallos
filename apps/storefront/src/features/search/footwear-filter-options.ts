@@ -1,8 +1,8 @@
 /**
  * Filtros de «Características del calzado» en compra al detal (ECOMM-80): talla (varias a la vez, ECOMM-81), color,
- * capellada y suela. Módulo puro (probado en tests/search).
+ * estilo (ECOMM-90), capellada y suela. Módulo puro (probado en tests/search).
  */
-export const FOOTWEAR_FILTER_KEYS = ['talla', 'color', 'capellada', 'suela'] as const;
+export const FOOTWEAR_FILTER_KEYS = ['talla', 'color', 'estilo', 'capellada', 'suela'] as const;
 export type FootwearFilterKey = typeof FOOTWEAR_FILTER_KEYS[number];
 
 /** Color que registraron los talleres: `value` es el que filtra; `hex`, el código más usado, si lo hay. */
@@ -17,6 +17,8 @@ export interface FootwearFilterValues {
     capellada: string[];
     suela: string[];
     colors: FootwearColor[];
+    /** Estilos del producto con modelos en lo que se está viendo (ECOMM-90), en el orden del catálogo. */
+    estilos?: string[];
 }
 
 /** Parámetros de la URL que quita «Limpiar filtros», incluidos los de versiones anteriores del bloque. */
@@ -52,4 +54,21 @@ export function materialLabelKey(value: string): typeof MATERIAL_LABELS[number] 
 /** Nombre de un valor sin traducción: con la primera letra en mayúscula. */
 export function capitalize(value: string): string {
     return value ? value.charAt(0).toLocaleUpperCase('es') + value.slice(1) : value;
+}
+
+/** Estilos que eligen los talleres en la ficha del producto (ECOMM-90); los mensajes los traducen. */
+export const STYLE_LABELS = ['Zapatillas', 'Casual', 'Urbano', 'Botas', 'Sandalias', 'Tacones', 'Flats', 'Botas_Botines', 'Escolares', 'Bebes', 'Primeros_Pasos'] as const;
+
+export function styleLabelKey(value: string): typeof STYLE_LABELS[number] | null {
+    return (STYLE_LABELS as readonly string[]).includes(value) ? value as typeof STYLE_LABELS[number] : null;
+}
+
+/** Estilos disponibles en el orden del catálogo, con el elegido aunque ya no tenga modelos. */
+export function styleOptions(values: readonly string[] | undefined, selected: string | null): string[] {
+    const all = [...new Set([...(values ?? []), ...(selected ? [selected] : [])].filter(Boolean))];
+    const order = (value: string) => {
+        const index = (STYLE_LABELS as readonly string[]).indexOf(value);
+        return index < 0 ? STYLE_LABELS.length : index;
+    };
+    return all.sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'es'));
 }

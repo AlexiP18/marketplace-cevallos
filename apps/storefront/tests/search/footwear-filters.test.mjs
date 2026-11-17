@@ -69,9 +69,9 @@ test('la página de un taller filtra la búsqueda por su código y conserva los 
     assert.equal('workshop' in buildSearchInput({searchParams: {}}), false);
 });
 
-test('en compra al detal el bloque ofrece solo talla, color, capellada y suela (ECOMM-80)', () => {
-    assert.deepEqual(options.FOOTWEAR_FILTER_KEYS, ['talla', 'color', 'capellada', 'suela']);
-    assert.deepEqual(options.CLEARED_PARAMS, ['talla', 'color', 'capellada', 'suela', 'horma', 'facets', 'page']);
+test('en compra al detal el bloque ofrece talla, color, estilo (ECOMM-90), capellada y suela (ECOMM-80)', () => {
+    assert.deepEqual(options.FOOTWEAR_FILTER_KEYS, ['talla', 'color', 'estilo', 'capellada', 'suela']);
+    assert.deepEqual(options.CLEARED_PARAMS, ['talla', 'color', 'estilo', 'capellada', 'suela', 'horma', 'facets', 'page']);
     assert.deepEqual(options.filterOptions(['40', '38', '9', '38', ''], null), ['9', '38', '40']);
     assert.deepEqual(options.filterOptions(['38'], '41'), ['38', '41'], 'el valor elegido sigue visible aunque ya no haya stock');
     assert.equal(options.materialLabelKey('sintetico'), 'sintetico');
@@ -90,7 +90,7 @@ test('los colores son los que registraron los talleres, ordenados por nombre y c
     assert.deepEqual(options.colorOptions(colors, 'verde').map(color => color.value), ['azul', 'negro', 'verde']);
     assert.deepEqual(options.colorOptions(colors, 'negro').length, 2);
     const data = read('features/search/footwear-filters-data.tsx');
-    assert.match(data, /footwearFilterValues\(collectionSlug: \$collectionSlug, workshop: \$workshop\) \{ talla capellada suela colors \{ value name hex \} \}/);
+    assert.match(data, /footwearFilterValues\(collectionSlug: \$collectionSlug, workshop: \$workshop\) \{ talla capellada suela estilos colors \{ value name hex \} \}/);
 });
 
 test('categoría, búsqueda y taller usan el mismo bloque, sin las facetas genéricas', () => {
@@ -110,4 +110,30 @@ test('los mensajes del bloque existen en los tres idiomas y ya no incluyen la ho
     assert.equal('horma' in messages.es, false);
     assert.deepEqual(Object.keys(messages.es.materials), [...options.MATERIAL_LABELS]);
     assert.equal(messages.es.materials.sintetico, 'Sintético');
+});
+
+test('el estilo se elige en píldoras, va a la búsqueda y «Limpiar filtros» lo quita (ECOMM-90)', () => {
+    const input = buildSearchInput({searchParams: {estilo: 'Botas_Botines', talla: '38'}, collectionSlug: 'calzado-mujer'});
+    assert.deepEqual(input.footwear, {estilo: 'Botas_Botines', tallas: ['38']});
+    assert.deepEqual(buildSearchInput({searchParams: {estilo: ''}}).footwear, {}, 'vacío no filtra');
+    assert.ok(options.FOOTWEAR_FILTER_KEYS.includes('estilo'));
+    assert.ok(options.CLEARED_PARAMS.includes('estilo'));
+    assert.deepEqual(options.styleOptions(['Botas', 'Zapatillas', 'Desconocido', 'Casual'], null), ['Zapatillas', 'Casual', 'Botas', 'Desconocido']);
+    assert.deepEqual(options.styleOptions([], 'Flats'), ['Flats'], 'el elegido se mantiene aunque ya no tenga modelos');
+    assert.deepEqual(options.styleOptions(undefined, null), []);
+    assert.equal(options.styleLabelKey('Primeros_Pasos'), 'Primeros_Pasos');
+    assert.equal(options.styleLabelKey('Otro'), null);
+    const filters = read('features/search/footwear-filters.tsx');
+    assert.match(filters, /<PillFilter icon=\{Shapes\} title=\{t\('estilo'\)\}/);
+    assert.match(filters, /if \(!values\.length\) return null;/, 'sin estilos no se muestra el filtro');
+    assert.match(read('features/search/footwear-filters-data.tsx'), /talla capellada suela estilos colors/);
+    for (const lang of ['es', 'en', 'de']) {
+        const messages = JSON.parse(read(`features/search/messages/${lang}.json`)).FootwearFilters;
+        assert.ok(messages.estilo, lang);
+        for (const key of options.STYLE_LABELS) assert.ok(messages.styles[key], `${lang} ${key}`);
+    }
+});
+
+test('el título «Características del calzado» lleva ícono también en escritorio (ECOMM-90)', () => {
+    assert.match(read('features/search/filter-panel.tsx'), /<h2 className="mb-4 hidden items-center gap-2 font-semibold lg:flex"><SlidersHorizontal className="size-4 shrink-0 text-primary" aria-hidden="true"\/>\{title\}<\/h2>/);
 });

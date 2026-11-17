@@ -3,10 +3,11 @@ import { createCollectionIdCountMap, createFacetIdCountMap, getFieldsToSelect, I
 import type { FacetValueFilterInput, SearchInput, SearchResult } from '@vendure/common/lib/generated-types';
 import type { DefaultSearchPluginInitOptions } from '@vendure/core/dist/plugin/default-search-plugin/types';
 import { SearchIndexItem } from '@vendure/core/dist/plugin/default-search-plugin/entities/search-index-item.entity';
+import { FOOTWEAR_ESTILOS } from '../footwear-categories';
 
 export const footwearKeys = ['talla', 'color', 'capellada', 'suela', 'horma'] as const;
 /** `tallas` (ECOMM-81) acepta varias tallas: basta con que la variante tenga una de ellas. */
-export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null };
+export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null; estilo?: string | null };
 export const MAX_FOOTWEAR_SIZES = 30;
 export type FootwearSearchInput = SearchInput & { footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean };
 export type FootwearFilterScope = { collectionSlug?: string | null; workshop?: string | null };
@@ -35,6 +36,16 @@ export function normalizedFootwearFilters(input?: FootwearFilters) {
  * Contenciones JSONB de la búsqueda: una por talla elegida (`talla` más `tallas`), unidas con OR, y los demás atributos
  * en cada una. Así todos los atributos siguen coincidiendo en una misma variante y cada condición usa el índice GIN.
  */
+/**
+ * Estilo del producto (ECOMM-90): el campo `estilo` que elige el taller (Zapatillas, Casual…). No está en los atributos
+ * de la variante: se compara con el producto. Un valor desconocido no da resultados, sin error.
+ */
+export function footwearStyle(input?: FootwearFilters): string | null {
+    const value = input?.estilo;
+    if (value == null || value === '') return null;
+    if (typeof value !== 'string' || value.trim().length > 100) throw new UserInputError('Cada filtro de calzado admite hasta 100 caracteres.');
+    return value.trim() || null;
+}
 export function footwearContainments(input?: FootwearFilters): Array<Record<string, string[]>> {
     const { talla, ...base } = normalizedFootwearFilters(input);
     const requested = input?.tallas == null ? [] : input.tallas;
@@ -50,7 +61,7 @@ export class CatalogAttribute {
     private options: DefaultSearchPluginInitOptions;
     constructor(private connection: TransactionalConnection, private cache: RequestContextCacheService) {}
     async init(injector: Injector) { this.options = injector.get(PLUGIN_INIT_OPTIONS); await this.native.init(injector); }
-    private filtered(input: FootwearSearchInput) { return footwearContainments(input.footwear).some(item => Object.keys(item).length > 0) || Boolean(input.workshop) || Boolean(input.publicCatalog); }
+    private filtered(input: FootwearSearchInput) { return footwearContainments(input.footwear).some(item => Object.keys(item).length > 0) || Boolean(footwearStyle(input.footwear)) || Boolean(input.workshop) || Boolean(input.publicCatalog); }
     private query(ctx: RequestContext, input: FootwearSearchInput, enabledOnly: boolean) {
         const containments = footwearContainments(input.footwear);
         const qb = this.connection.getRepository(ctx, SearchIndexItem).createQueryBuilder('si')
@@ -64,6 +75,8 @@ export class CatalogAttribute {
         if (input.publicCatalog) qb.andWhere(`
             (SELECT count(*) FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" WHERE own."productVariantId"=variant.id)=1
             AND EXISTS(SELECT 1 FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" AND owner.status='ACTIVE' WHERE own."productVariantId"=variant.id)`);
+        const style = footwearStyle(input.footwear);
+        if (style) qb.andWhere('product."customFieldsEstilo" = :footwearStyle', { footwearStyle: style });
         if (input.workshop) {
             if (input.workshop.length > 100) throw new UserInputError('Taller inválido.');
             qb.andWhere(`EXISTS(SELECT 1 FROM product_variant_channels_channel own JOIN channel workshop ON workshop.id=own."channelId" JOIN seller_profile sp ON sp."channelId"=workshop.id AND sp.status='ACTIVE' WHERE own."productVariantId"=variant.id AND workshop.code=:workshop)`, {workshop: input.workshop});
@@ -166,7 +179,7 @@ export class CatalogAttribute {
                 JOIN seller_profile sp ON sp."channelId"=workshop.id AND sp.status='ACTIVE'
                 WHERE own."productVariantId"=v.id))`;
         const repository = this.connection.getRepository(ctx, ProductVariant);
-        const [rows, colors] = await Promise.all([
+        const [rows, colors, styles] = await Promise.all([
             repository.query(`WITH scope AS MATERIALIZED (${variants})
                 SELECT entry.key,array_agg(DISTINCT item.value ORDER BY item.value) AS values
                 FROM scope JOIN footwear_catalog_attribute fa ON fa."variantId"=scope.id
@@ -197,10 +210,15 @@ export class CatalogAttribute {
                 SELECT footwear_normalize(name) AS value, mode() WITHIN GROUP (ORDER BY btrim(name)) AS name,
                     mode() WITHIN GROUP (ORDER BY lower(btrim(code))) FILTER (WHERE btrim(code) ~* '^#([0-9a-f]{3}|[0-9a-f]{6})$') AS hex
                 FROM named WHERE footwear_normalize(name)<>'' GROUP BY 1 ORDER BY 1`, [...params, ctx.languageCode]),
+            repository.query(`WITH scope AS MATERIALIZED (${variants})
+                SELECT DISTINCT p."customFieldsEstilo" AS value FROM scope JOIN product p ON p.id=scope."productId"
+                WHERE p."customFieldsEstilo" IS NOT NULL AND btrim(p."customFieldsEstilo")<>''`, params),
         ]);
+        const styleOrder = (value: string) => { const index = FOOTWEAR_ESTILOS.findIndex(item => item.value === value); return index < 0 ? FOOTWEAR_ESTILOS.length : index; };
         return {
             ...Object.fromEntries(footwearKeys.map(key => [key, rows.find((row: any) => row.key === key)?.values || []])),
             colors: colors.map((row: any) => ({ value: row.value, name: row.name, hex: row.hex ?? null })),
-        } as Record<typeof footwearKeys[number], string[]> & { colors: FootwearColorSwatch[] };
+            estilos: styles.map((row: any) => String(row.value)).sort((a: string, b: string) => styleOrder(a) - styleOrder(b) || a.localeCompare(b, 'es')),
+        } as Record<typeof footwearKeys[number], string[]> & { colors: FootwearColorSwatch[]; estilos: string[] };
     }
 }

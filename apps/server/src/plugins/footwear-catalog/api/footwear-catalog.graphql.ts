@@ -3,11 +3,11 @@ import gql from 'graphql-tag';
 /** Filtros compartidos por las API de tienda y administración. */
 export const footwearFiltersSchema = gql`
     "tallas: varias tallas a la vez; basta con que la variante tenga una (ECOMM-81)."
-    input FootwearAttributeFilterInput { talla: String tallas: [String!] color: String capellada: String suela: String horma: String }
+    input FootwearAttributeFilterInput { talla: String tallas: [String!] color: String capellada: String suela: String horma: String estilo: String }
     extend input SearchInput { footwear: FootwearAttributeFilterInput workshop: String }
     "Color que registraron los talleres (ECOMM-80): value es el que filtra, name el nombre más usado y hex el código más usado."
     type FootwearColorSwatch { value: String! name: String! hex: String }
-    type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! colors: [FootwearColorSwatch!]! }
+    type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! colors: [FootwearColorSwatch!]! estilos: [String!]! }
 `;
 
 /** Catálogo público de calzado: el contrato es tipado y sustituye al antiguo escalar JSON. */

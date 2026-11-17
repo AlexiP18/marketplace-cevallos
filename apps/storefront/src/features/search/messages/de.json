@@ -31,6 +31,20 @@
       "tr": "TR (thermoplastischer Kautschuk)",
       "caucho": "Gummi",
       "eva": "EVA"
+    },
+    "estilo": "Stil",
+    "styles": {
+      "Zapatillas": "Sneaker",
+      "Casual": "Freizeit",
+      "Urbano": "Urban",
+      "Botas": "Stiefel",
+      "Sandalias": "Sandalen",
+      "Tacones": "Pumps",
+      "Flats": "Ballerinas",
+      "Botas_Botines": "Stiefel / Stiefeletten",
+      "Escolares": "Schulschuhe",
+      "Bebes": "Baby",
+      "Primeros_Pasos": "Lauflernschuhe"
     }
   }
 }

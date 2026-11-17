@@ -7,7 +7,7 @@ import type {FootwearFilterValues} from './footwear-filter-options';
 
 type Scope = {collectionSlug?: string; workshop?: string};
 const document = parse(`query FootwearFilters($collectionSlug: String, $workshop: String) {
-    footwearFilterValues(collectionSlug: $collectionSlug, workshop: $workshop) { talla capellada suela colors { value name hex } }
+    footwearFilterValues(collectionSlug: $collectionSlug, workshop: $workshop) { talla capellada suela estilos colors { value name hex } }
 }`) as unknown as TadaDocumentNode<{footwearFilterValues: FootwearFilterValues}, {collectionSlug: string | null; workshop: string | null}>;
 
 /** Valores del bloque para la categoría o el taller que se está viendo (ECOMM-80); sin ellos, los de toda la tienda. */

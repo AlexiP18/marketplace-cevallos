@@ -31,6 +31,20 @@
       "tr": "TR (thermoplastic rubber)",
       "caucho": "Rubber",
       "eva": "EVA"
+    },
+    "estilo": "Style",
+    "styles": {
+      "Zapatillas": "Sneakers",
+      "Casual": "Casual",
+      "Urbano": "Urban",
+      "Botas": "Boots",
+      "Sandalias": "Sandals",
+      "Tacones": "Heels",
+      "Flats": "Flats",
+      "Botas_Botines": "Boots / Ankle boots",
+      "Escolares": "School shoes",
+      "Bebes": "Baby",
+      "Primeros_Pasos": "First steps"
     }
   }
 }
