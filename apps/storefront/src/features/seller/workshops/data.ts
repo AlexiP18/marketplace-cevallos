@@ -163,3 +163,21 @@ export async function getPublishedModelCount(locale: string): Promise<number | n
         return null;
     }
 }
+
+const WorkshopProductCountsQuery = parse(`query StorefrontWorkshopProductCounts {
+    workshopProductCounts { workshopSlug products }
+}`) as unknown as TadaDocumentNode<{workshopProductCounts: Array<{workshopSlug: string; products: number}>}, Record<string, never>>;
+
+/** Productos publicados por taller (ECOMM-89); un taller que no aparece no tiene productos. */
+export async function getWorkshopProductCounts(locale: string): Promise<Record<string, number>> {
+    'use cache';
+    cacheLife('hours');
+    cacheTag('seller-profiles');
+    cacheTag('collection');
+    try {
+        const rows = (await query(WorkshopProductCountsQuery, {}, {languageCode: locale})).data.workshopProductCounts;
+        return Object.fromEntries(rows.map(row => [row.workshopSlug, row.products]));
+    } catch {
+        return {};
+    }
+}

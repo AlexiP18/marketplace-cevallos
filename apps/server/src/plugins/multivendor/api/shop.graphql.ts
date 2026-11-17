@@ -18,11 +18,19 @@ export const shopApiExtensions = gql`
         "WhatsApp de los talleres dueños de hasta 100 productos; omite los que no tienen un número para mostrar."
         productWorkshopContacts(productIds: [ID!]!): [ProductWorkshopContact!]!
 
+        "Productos publicados de cada taller activo; los talleres sin productos no aparecen."
+        workshopProductCounts: [WorkshopProductCount!]!
+
         "Tablas de tallas de los talleres dueños de hasta 100 productos; los talleres sin tabla propia reciben la de referencia."
         productSizeCharts(productIds: [ID!]!): [ProductSizeChart!]!
 
         "Tabla de tallas de referencia general (medidas promedio del 20 al 45)."
         referenceSizeChart: [WorkshopSize!]!
+    }
+
+    type WorkshopProductCount {
+        workshopSlug: String!
+        products: Int!
     }
 
     type ProductSizeChart {

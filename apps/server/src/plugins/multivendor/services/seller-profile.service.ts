@@ -178,6 +178,30 @@ export class SellerProfileService {
         });
     }
 
+    /**
+     * Productos publicados de cada taller activo (ECOMM-89), con las reglas de la tienda pública: producto activo,
+     * visible en el canal de la tienda, con alguna variante activa allí y de un único taller. Los talleres sin
+     * productos no aparecen; la tienda los muestra con cero.
+     */
+    async workshopProductCounts(ctx: RequestContext): Promise<Array<{ workshopSlug: string; products: number }>> {
+        const rows: Array<{ workshopSlug: string; products: number }> = await this.connection.getRepository(ctx, SellerProfile).query(
+            `SELECT sp.slug AS "workshopSlug", count(DISTINCT p.id)::int AS products
+               FROM seller_profile sp
+               JOIN product_channels_channel own ON own."channelId" = sp."channelId"
+               JOIN product p ON p.id = own."productId" AND p."deletedAt" IS NULL AND p.enabled
+              WHERE sp.status = 'ACTIVE'
+                AND EXISTS (SELECT 1 FROM product_channels_channel visible WHERE visible."productId" = p.id AND visible."channelId" = $1)
+                AND EXISTS (SELECT 1 FROM product_variant v
+                              JOIN product_variant_channels_channel vc ON vc."productVariantId" = v.id AND vc."channelId" = $1
+                             WHERE v."productId" = p.id AND v.enabled AND v."deletedAt" IS NULL)
+                AND (SELECT count(*) FROM product_channels_channel o JOIN seller_profile osp ON osp."channelId" = o."channelId" WHERE o."productId" = p.id) = 1
+              GROUP BY sp.slug
+              ORDER BY sp.slug`,
+            [ctx.channelId],
+        );
+        return rows.map(row => ({ workshopSlug: row.workshopSlug, products: Number(row.products) }));
+    }
+
     /** Perfil del almacén de un canal (o null), para otros dominios que trabajan con el canal activo. */
     async findByChannel(ctx: RequestContext, channelId: ID): Promise<SellerProfile | null> {
         return this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: channelId } }, relations: ['channel'] });

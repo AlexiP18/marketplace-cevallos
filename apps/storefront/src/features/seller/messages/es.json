@@ -58,6 +58,13 @@
       "sellTitle": "¿Tienes un taller de calzado?",
       "sellBody": "Publica tus modelos y recibe pedidos.",
       "sellCta": "Vende con nosotros"
+    },
+    "carousel": {
+      "region": "Talleres de Cevallos",
+      "roledescription": "carrusel",
+      "pause": "Pausar el carrusel de talleres",
+      "play": "Reanudar el carrusel de talleres",
+      "products": "{count, plural, =0 {Aún sin productos} one {# producto} other {# productos}}"
     }
   },
   "SellerRegistration": {

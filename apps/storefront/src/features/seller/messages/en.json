@@ -58,6 +58,13 @@
       "sellTitle": "Do you run a footwear workshop?",
       "sellBody": "Publish your models and receive orders.",
       "sellCta": "Sell with us"
+    },
+    "carousel": {
+      "region": "Workshops of Cevallos",
+      "roledescription": "carousel",
+      "pause": "Pause the workshop carousel",
+      "play": "Resume the workshop carousel",
+      "products": "{count, plural, =0 {No products yet} one {# product} other {# products}}"
     }
   },
   "SellerRegistration": {

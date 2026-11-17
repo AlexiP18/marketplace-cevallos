@@ -43,6 +43,12 @@ export class ShopSellerRegistrationResolver {
     productWorkshopContacts(@Ctx() ctx: RequestContext, @Args('productIds') productIds: string[]) {
         return this.sellerProfileService.productWorkshopContacts(ctx, productIds);
     }
+
+    @Allow(Permission.Public)
+    @Query()
+    workshopProductCounts(@Ctx() ctx: RequestContext) {
+        return this.sellerProfileService.workshopProductCounts(ctx);
+    }
 }
 
 /** Taller público dueño del producto en la Shop API (nulo si no hay un único taller activo). */
