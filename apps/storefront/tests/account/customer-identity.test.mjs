@@ -41,18 +41,17 @@ test('«Mi cuenta» edita el celular obligatorio y la cédula o el RUC', () => {
     assert.match(read('features/account/routes/profile/page.tsx'), /<EditProfileForm customer=\{customer\} contact=\{contact\} \/>/);
 });
 
-test('al por mayor se pide la cédula o el RUC en la tarjeta y se usa la mutación mayorista', () => {
+test('Mayorista B2B solo cotiza por WhatsApp: sin curvas al carrito ni cédula para comprar (ECOMM-91)', () => {
     const actions = read('features/catalog/actions.ts');
-    assert.match(actions, /addItemsToOrder:addWholesaleItemsToOrder\(inputs:\$inputs\)/);
-    assert.match(actions, /mode === "b2b" && !\(await getCustomerContact\(\)\)\?\.identificacion/);
+    assert.doesNotMatch(actions, /addWholesaleItemsToOrder|requiresIdentification|getCustomerContact/);
+    assert.match(actions, /mutation AddCatalogItems\(\$inputs:\[AddItemInput!\]!\)\{addItemsToOrder\(inputs:\$inputs\)/);
     const card = read('features/catalog/components/product-card.tsx');
-    assert.match(card, /addCatalogItems\(lines, mode === "b2b" \? "b2b" : "b2c"\)/);
-    assert.match(card, /if \(result\.requiresIdentification\) \{\s*setAskIdentification\(true\);/);
-    assert.match(card, /setAskIdentification\(false\);\s*void add\(\);/);
-    const prompt = read('features/catalog/components/identification-prompt.tsx');
-    assert.match(prompt, /saveCustomerIdentification\(value\)/);
-    assert.match(prompt, /role="alert"/);
-    assert.match(read('features/account/identity.ts'), /^'use server';/);
+    assert.match(card, /await addCatalogItems\(\[\{ productVariantId: variant\.id, quantity: 1 \}\]\)/, 'solo el par al detal');
+    assert.doesNotMatch(card, /IdentificationPrompt|addCurve|setAskIdentification/);
+    assert.match(card, /t\(mode === "b2b" \? "wholesaleQuoteOnly" : "reservationHelp"\)/);
+    assert.match(card, /t\(valid \? "curveReadyToQuote" : "curveQuoteHint"\)/);
+    assert.match(read('features/seller/workshops/product-whatsapp.tsx'), /t\(quoting \? 'quoteWhatsapp' : 'askWhatsapp'\)/);
+    assert.match(read('features/account/identity.ts'), /^'use server';/, 'la cédula sigue editable en Mi cuenta');
 });
 
 test('los mensajes nuevos existen en los tres idiomas', () => {
@@ -66,6 +65,10 @@ test('los mensajes nuevos existen en los tres idiomas', () => {
         const account = JSON.parse(read(`features/account/messages/${locale}.json`)).Account;
         assert.ok(account.phoneNumber && account.identification && account.identificationHint && account.phoneNumberValidation, locale);
         const catalog = JSON.parse(read(`features/catalog/messages/${locale}.json`)).Catalog;
-        for (const key of ['identificationTitle', 'identificationBody', 'identificationLabel', 'identificationSave', 'identificationSaving']) assert.ok(catalog[key], `${locale}.${key}`);
+        for (const key of ['wholesaleQuoteOnly', 'curveReadyToQuote', 'curveQuoteHint']) assert.ok(catalog[key], `${locale}.${key}`);
+        assert.equal(catalog.identificationTitle, undefined, `${locale}: sin el aviso de cédula para comprar al por mayor`);
+        assert.doesNotMatch(`${auth.identificationHint} ${account.identificationHint}`, /mayor|wholesale|Großhandel/i, `${locale}: la cédula ya no es obligatoria al por mayor`);
+        const workshops = JSON.parse(read(`features/seller/messages/${locale}.json`)).Workshops;
+        for (const key of ['quoteWhatsapp', 'quoteWhatsappLabel', 'productAskTitle', 'productAskBody']) assert.ok(workshops[key], `${locale}.${key}`);
     }
 });

@@ -39,7 +39,6 @@
     "adding": "Adding…",
     "reservePair": "Reserve a pair",
     "buildCurve": "Build a size run · 6 / 12 pairs",
-    "addCurve": "Add size run",
     "wholesalePrice": "Current price per pair. No assumed wholesale discounts.",
     "demoDisabled": "Demo: purchasing is disabled.",
     "reservationHelp": "Your reservation is confirmed after customer and delivery details.",
@@ -49,7 +48,7 @@
     "retail": "Retail purchase",
     "perPair": "per pair",
     "wholesale": "Wholesale B2B",
-    "curveDozen": "size run / dozen",
+    "curveDozen": "quote on WhatsApp",
     "heroEyebrow": "LOCAL CRAFT. PRECISION IN EVERY PAIR.",
     "heroTitle": "Made in Cevallos.",
     "heroAccent": "Chosen to fit you.",
@@ -108,7 +107,7 @@
     "loading": "Loading CalzArte catalogue…",
     "apiError": "Could not connect to shop-api. Please retry.",
     "metadataTitle": "Technical catalogue · CalzArte",
-    "metadataDescription": "Footwear from Cevallos workshops. Shop per pair or build size runs of six or twelve pairs.",
+    "metadataDescription": "Footwear from the workshops of Cevallos. Buy by the pair or quote size runs of six or twelve pairs on WhatsApp.",
     "partialAdd": "Some items could not be added. Check your cart: {message}",
     "lowStock": "Last {count} pairs",
     "availableStock": "Available · {count} pairs",
@@ -126,10 +125,8 @@
     "reservation": "Reservation {id}",
     "expired": "Reservation expired; waiting for a server update.",
     "downloadPreview": "Download PDF to review it",
-    "identificationTitle": "Add your ID or RUC",
-    "identificationBody": "Wholesale purchases need your Ecuadorian ID (10 digits) or RUC (13). It is saved to your account and your curve is added to the cart.",
-    "identificationLabel": "ID or RUC",
-    "identificationSave": "Save and add the curve",
-    "identificationSaving": "Saving…"
+    "curveReadyToQuote": "Size run ready: send it to the workshop with «Quote size run on WhatsApp».",
+    "curveQuoteHint": "Pick sizes until the pairs are complete, then quote the size run on WhatsApp.",
+    "wholesaleQuoteOnly": "Wholesale B2B is for quotes on WhatsApp with the workshop. To buy, switch to «Retail purchase»."
   }
 }

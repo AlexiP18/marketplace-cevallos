@@ -47,3 +47,11 @@ test('los mensajes de la curva existen en los tres idiomas y cuentan pares en si
         assert.match(new IntlMessageFormat(messages.whatsappWholesaleTotal, locale).format({count: 6, total: '$336,60'}), /6 .*\$336,60/);
     }
 });
+
+test('la ficha del producto ofrece consultar al taller por WhatsApp (ECOMM-91)', () => {
+    const page = readFileSync(new URL('../../src/features/products/routes/page.tsx', import.meta.url), 'utf8');
+    assert.match(page, /<Suspense fallback=\{null\}><ProductWhatsappContact productId=\{String\(product\.id\)\} productName=\{product\.name\} productSlug=\{product\.slug\} \/><\/Suspense>/);
+    const contact = readFileSync(new URL('../../src/features/seller/workshops/product-whatsapp-contact.tsx', import.meta.url), 'utf8');
+    assert.match(contact, /\(await getProductWhatsappContacts\(\[productId\]\)\)\[productId\]/, 'el mismo contacto que las tarjetas');
+    assert.match(contact, /if \(!contact\) return null;/, 'sin WhatsApp visible del taller no se muestra');
+});

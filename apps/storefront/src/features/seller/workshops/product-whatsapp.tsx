@@ -58,10 +58,12 @@ export function ProductWhatsappButton({contact, productName, productSlug, wholes
     }
     const href = productWhatsappHref(contact.whatsapp, message);
     if (!href) return null;
+    // Con una curva armada, Mayorista B2B cotiza (ECOMM-91): no hay compra al por mayor en la tienda.
+    const quoting = Boolean(wholesale && lines.length);
     return <a href={href} target="_blank" rel="noopener noreferrer"
-              aria-label={t('askWhatsappLabel', {product: productName, workshop: contact.workshopName})}
+              aria-label={t(quoting ? 'quoteWhatsappLabel' : 'askWhatsappLabel', {product: productName, workshop: contact.workshopName})}
               className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#128C4A] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0E6F3A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C4A] ${className}`}>
         <MessageCircle className="size-4 shrink-0" aria-hidden="true"/>
-        <span>{t('askWhatsapp')}</span>
+        <span>{t(quoting ? 'quoteWhatsapp' : 'askWhatsapp')}</span>
     </a>;
 }

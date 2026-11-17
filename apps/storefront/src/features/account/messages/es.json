@@ -114,6 +114,6 @@
     "phoneNumberHint": "Celular de Ecuador: 10 dígitos que empiezan con 09.",
     "phoneNumberValidation": "Ingresa un celular de Ecuador de 10 dígitos que empiece con 09, por ejemplo 096 264 6958.",
     "identification": "Cédula o RUC (opcional)",
-    "identificationHint": "Solo es obligatoria para comprar al por mayor (Mayorista B2B)."
+    "identificationHint": "Opcional."
   }
 }

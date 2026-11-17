@@ -39,7 +39,6 @@
     "adding": "Wird hinzugefügt…",
     "reservePair": "Paar reservieren",
     "buildCurve": "Größenlauf zusammenstellen · 6 / 12 Paare",
-    "addCurve": "Größenlauf hinzufügen",
     "wholesalePrice": "Aktueller Preis pro Paar. Keine angenommenen Großhandelsrabatte.",
     "demoDisabled": "Demo: Einkäufe sind deaktiviert.",
     "reservationHelp": "Die Reservierung wird nach Eingabe der Kunden- und Versanddaten bestätigt.",
@@ -49,7 +48,7 @@
     "retail": "Einzelkauf",
     "perPair": "pro Paar",
     "wholesale": "Großhandel B2B",
-    "curveDozen": "Größenlauf / Dutzend",
+    "curveDozen": "Angebot per WhatsApp",
     "heroEyebrow": "LOKALES HANDWERK. PRÄZISION IN JEDEM PAAR.",
     "heroTitle": "In Cevallos gefertigt.",
     "heroAccent": "Passend für dich gewählt.",
@@ -108,7 +107,7 @@
     "loading": "CalzArte-Katalog wird geladen…",
     "apiError": "Verbindung zur shop-api fehlgeschlagen. Bitte erneut versuchen.",
     "metadataTitle": "Technischer Katalog · CalzArte",
-    "metadataDescription": "Schuhe aus Cevallos. Kaufe einzelne Paare oder Größenläufe mit sechs oder zwölf Paaren.",
+    "metadataDescription": "Schuhe aus den Werkstätten von Cevallos. Kaufe paarweise oder frage Größenläufe zu sechs oder zwölf Paaren per WhatsApp an.",
     "partialAdd": "Nicht alle Artikel konnten hinzugefügt werden. Prüfe den Warenkorb: {message}",
     "lowStock": "Letzte {count} Paare",
     "availableStock": "Verfügbar · {count} Paare",
@@ -126,10 +125,8 @@
     "reservation": "Reservierung {id}",
     "expired": "Reservierung abgelaufen; Serveraktualisierung ausstehend.",
     "downloadPreview": "PDF zur Prüfung herunterladen",
-    "identificationTitle": "Ausweisnummer oder RUC angeben",
-    "identificationBody": "Für Großhandelskäufe brauchen wir deine Ausweisnummer (10 Ziffern) oder RUC (13). Sie wird in deinem Konto gespeichert und deine Kurve in den Warenkorb gelegt.",
-    "identificationLabel": "Ausweisnummer oder RUC",
-    "identificationSave": "Speichern und Kurve hinzufügen",
-    "identificationSaving": "Wird gespeichert…"
+    "curveReadyToQuote": "Größenlauf fertig: Sende ihn mit «Größenlauf per WhatsApp anfragen» an die Werkstatt.",
+    "curveQuoteHint": "Wähle die Größen, bis die Paare vollständig sind, und frage den Größenlauf dann per WhatsApp an.",
+    "wholesaleQuoteOnly": "Großhandel B2B dient für Angebote per WhatsApp mit der Werkstatt. Zum Kaufen wechsle zu «Einzelkauf»."
   }
 }

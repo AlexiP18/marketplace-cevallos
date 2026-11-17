@@ -38,7 +38,7 @@ test('valida cédulas de 10 dígitos y RUC de 13 con provincia y dígito verific
     assert.match(ecuadorIdError('1710034064'), /Cédula o RUC no válido\. El dígito verificador/);
 });
 
-test('el cliente tiene la cédula o el RUC y la línea mayorista solo la marca el servidor', () => {
+test('el cliente tiene la cédula o el RUC (opcional) y la marca de línea mayorista sigue en el esquema', () => {
     const [identity] = customerIdentityFields.Customer;
     assert.equal(identity.name, 'identificacion');
     assert.equal(identity.public, true);
@@ -52,60 +52,36 @@ test('el cliente tiene la cédula o el RUC y la línea mayorista solo la marca e
     assert.match(plugin, /addWholesaleItemsToOrder\(inputs: \[AddItemInput!\]!\): UpdateMultipleOrderItemsResult!/);
 });
 
-test('una curva tiene variantes distintas de 1 a 12 pares que suman 6 o 12', () => {
-    assert.equal(rules.curveError([{ productVariantId: '1', quantity: 3 }, { productVariantId: '2', quantity: 3 }]), null);
-    assert.equal(rules.curveError([{ productVariantId: '1', quantity: 12 }]), null);
-    assert.match(rules.curveError([{ productVariantId: '1', quantity: 5 }]), /6 o 12/);
-    assert.match(rules.curveError([{ productVariantId: '1', quantity: 3 }, { productVariantId: '1', quantity: 3 }]), /distinta/);
-    assert.match(rules.curveError([{ productVariantId: 'x', quantity: 6 }]), /distinta/);
-    assert.match(rules.curveError([{ productVariantId: '1', quantity: 13 }]), /1 a 12 pares/);
-    assert.match(rules.curveError([]), /1 a 12 tallas/);
-    assert.match(rules.curveError(Array.from({ length: 13 }, (_, index) => ({ productVariantId: String(index + 1), quantity: 1 }))), /1 a 12 tallas/);
+test('una línea mayorista es la marcada con curvaMayorista y al menos un par', () => {
     assert.equal(rules.hasWholesaleLines({ lines: [{ quantity: 1, customFields: { curvaMayorista: false } }] }), false);
     assert.equal(rules.hasWholesaleLines({ lines: [{ quantity: 0, customFields: { curvaMayorista: true } }] }), false);
     assert.equal(rules.hasWholesaleLines({ lines: [{ quantity: 6, customFields: { curvaMayorista: true } }] }), true);
+    assert.equal(rules.hasWholesaleLines(null), false);
 });
 
-function fakeService({ identificacion = null, lines = [] } = {}) {
-    const added = [];
-    const customer = { id: 5, customFields: { identificacion } };
-    const order = { id: 25, lines, customer };
+function fakeService({ lines = [] } = {}) {
+    const order = { id: 25, lines };
     const service = new WholesalePurchaseService(
-        { getRepository: () => ({ findOne: async ({ where, relations }) => (assert.deepEqual(relations, ['lines', 'customer']), String(where.id) === '25' ? order : null) }) },
-        { findOneByUserId: async (_ctx, userId) => (userId === 'u-paola' ? customer : null) },
-        { getActiveOrder: async (_ctx, _input, create) => (assert.equal(create, true), order) },
-        { addItemsToOrder: async (_ctx, orderId, items) => (added.push({ orderId, items }), { order, errorResults: [] }) },
+        { getRepository: () => ({ findOne: async ({ where, relations }) => (assert.deepEqual(relations, ['lines']), String(where.id) === '25' ? order : null) }) },
     );
-    return { service, added };
+    return { service };
 }
 const ctx = (userId = 'u-paola') => ({ activeUserId: userId ?? undefined, session: { activeOrderId: '25' } });
 const curve = [{ productVariantId: '41', quantity: 3 }, { productVariantId: '42', quantity: 3 }];
 
-test('solo con cédula o RUC válidos se agrega la curva, marcada como mayorista', async () => {
-    const withoutId = fakeService();
-    await assert.rejects(withoutId.service.addCurve(ctx(), curve), new RegExp(rules.WHOLESALE_ID_REQUIRED));
-    assert.equal(withoutId.added.length, 0);
-    await assert.rejects(fakeService({ identificacion: '1710034064' }).service.addCurve(ctx(), curve), /cédula o RUC/, 'una identificación guardada inválida tampoco sirve');
-    await assert.rejects(fakeService().service.addCurve(ctx(null), curve), /not currently authorized|Forbidden/i);
-    await assert.rejects(fakeService({ identificacion: '1710034065' }).service.addCurve(ctx(), [{ productVariantId: '41', quantity: 5 }]), /6 o 12/);
-
-    const { service, added } = fakeService({ identificacion: '1710034065' });
-    await service.addCurve(ctx(), [{ ...curve[0], customFields: { curvaMayorista: false } }, curve[1]]);
-    assert.deepEqual(added, [{ orderId: 25, items: [
-        { productVariantId: '41', quantity: 3, customFields: { curvaMayorista: true } },
-        { productVariantId: '42', quantity: 3, customFields: { curvaMayorista: true } },
-    ] }], 'el cliente no puede quitar la marca');
+test('Mayorista B2B solo cotiza: la API no agrega curvas al carrito (ECOMM-91)', async () => {
+    await assert.rejects(fakeService().service.addCurve(ctx(), curve), new RegExp(rules.WHOLESALE_QUOTE_ONLY));
+    await assert.rejects(fakeService().service.addCurve(ctx(null), curve), /WhatsApp/, 'tampoco sin sesión');
+    assert.match(rules.WHOLESALE_QUOTE_ONLY, /Compra al detal/);
 });
 
-test('un carrito con curvas no se confirma sin cédula o RUC; uno al detal sí', async () => {
+test('un carrito con curvas de antes no se reserva; uno al detal sí (ECOMM-91)', async () => {
     const wholesale = [{ quantity: 6, customFields: { curvaMayorista: true } }];
-    await assert.rejects(fakeService({ lines: wholesale }).service.assertCheckoutAllowed(ctx()), /cédula o RUC/);
-    await fakeService({ lines: wholesale, identificacion: '1790011674001' }).service.assertCheckoutAllowed(ctx());
+    await assert.rejects(fakeService({ lines: wholesale }).service.assertCheckoutAllowed(ctx()), /WhatsApp/);
     await fakeService({ lines: [{ quantity: 1, customFields: { curvaMayorista: false } }] }).service.assertCheckoutAllowed(ctx());
     await fakeService().service.assertCheckoutAllowed({ session: {} });
     const resolver = read('src/plugins/marketplace/marketplace.resolver.ts');
     assert.match(resolver, /await this\.wholesale\.assertCheckoutAllowed\(ctx\);\s*return this\.reservations\.enqueue\(ctx\);/);
-    assert.match(resolver, /@Transaction\(\) @Allow\(Permission\.UpdateOrder, Permission\.Owner\) @Mutation\(\)\s*addWholesaleItemsToOrder/);
     assert.match(read('src/plugins/marketplace/checkout-hold.interceptor.ts'), /'addItemToOrder','addItemsToOrder','addWholesaleItemsToOrder'/, 'el carrito reservado no admite curvas nuevas');
 });
 

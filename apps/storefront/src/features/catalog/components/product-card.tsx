@@ -8,7 +8,6 @@ import { ArrowUpRight, Footprints, ShieldCheck, Store, ChevronRight, Minus, Plus
 import { Link } from "@/platform/i18n/navigation";
 import { playFeedback } from "@/features/shopping/preferences";
 import { addCatalogItems } from "../actions";
-import { IdentificationPrompt } from "./identification-prompt";
 import { useLoginRequired } from "@/features/authentication/login-required";
 import { ProductWhatsappButton } from "@/features/seller/workshops/product-whatsapp";
 import { stockState, curveValid, money, type CatalogVariant } from "../model";
@@ -33,7 +32,6 @@ export function ProductCard({
   const [busy, setBusy] = useState(false);
   const { requireLogin, dialog: loginDialog } = useLoginRequired();
   const [message, setMessage] = useState("");
-  const [askIdentification, setAskIdentification] = useState(false);
   const [shake, setShake] = useState(false);
   const client = useQueryClient();
   const variant = variants.find((v) => v.id === selected) || variants[0];
@@ -64,19 +62,10 @@ export function ProductCard({
     setBusy(true);
     setMessage("");
     try {
-      const lines =
-        mode === "b2b"
-          ? variants
-              .filter((v) => counts[v.id] > 0)
-              .map((v) => ({ productVariantId: v.id, quantity: counts[v.id] }))
-          : [{ productVariantId: variant.id, quantity: 1 }];
-      const result = await addCatalogItems(lines, mode === "b2b" ? "b2b" : "b2c");
+      // Solo la compra al detal agrega al carrito; Mayorista B2B cotiza por WhatsApp (ECOMM-91).
+      const result = await addCatalogItems([{ productVariantId: variant.id, quantity: 1 }]);
       if (result.requiresLogin) {
         requireLogin();
-        return;
-      }
-      if (result.requiresIdentification) {
-        setAskIdentification(true);
         return;
       }
       playFeedback(result.success ? "success" : "error");
@@ -310,21 +299,9 @@ export function ProductCard({
                     variant.currency,
                   )}
                 </p>
-                <button
-                  className="catalog-cta w-full"
-                  disabled={demo || busy || !valid}
-                  onClick={add}
-                >
-                  {busy ? t("adding") : t("addCurve")}
-                </button>
-                {askIdentification && (
-                  <IdentificationPrompt
-                    onSaved={() => {
-                      setAskIdentification(false);
-                      void add();
-                    }}
-                  />
-                )}
+                <p className="text-xs text-muted-foreground">
+                  {t(valid ? "curveReadyToQuote" : "curveQuoteHint")}
+                </p>
                 <p className="text-xs text-muted-foreground">
                   {t("wholesalePrice")}
                 </p>
@@ -336,7 +313,7 @@ export function ProductCard({
           role="status"
           className="text-xs leading-relaxed text-muted-foreground"
         >
-          {message || (demo ? t("demoDisabled") : t("reservationHelp"))}
+          {message || (demo ? t("demoDisabled") : t(mode === "b2b" ? "wholesaleQuoteOnly" : "reservationHelp"))}
         </p>
         {!demo && (
           <ProductWhatsappButton

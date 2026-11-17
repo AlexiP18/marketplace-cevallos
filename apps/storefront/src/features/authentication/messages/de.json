@@ -55,7 +55,7 @@
     "resetPassword": "Passwort zurücksetzen",
     "resettingPassword": "Wird zurückgesetzt...",
     "identificationLabel": "Ausweisnummer oder RUC (optional)",
-    "identificationHint": "Nur für Großhandelskäufe (B2B) erforderlich. Ausweisnummer mit 10 Ziffern oder RUC mit 13."
+    "identificationHint": "Optional. Ausweisnummer mit 10 Ziffern oder RUC mit 13."
   },
   "Verify": {
     "invalidLink": "Ungültiger Bestätigungslink",
