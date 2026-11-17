@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/platform/i18n/navigation';
 import { RegisteredSellerProfile } from './types';
 import { Clock, CheckCircle2, Store, ArrowRight, ShieldAlert, Building2, User, Phone, MapPin, CreditCard } from 'lucide-react';
+import { DECLARABLE_WALLETS } from './registration/schema';
 
 interface PendingApprovalCardProps {
     profile: RegisteredSellerProfile;
@@ -22,6 +23,9 @@ export function PendingApprovalCard({ profile, adminEmail, ruc, regimenSri }: Pe
     if (profile.paymentModalities?.paypal) paymentMethods.push('PayPal');
     if (profile.paymentModalities?.transferenciaBancaria) paymentMethods.push(t('doneMethodTransfer'));
     if (profile.paymentModalities?.pagoEnLocal) paymentMethods.push(t('doneMethodInStore'));
+    for (const wallet of DECLARABLE_WALLETS) {
+        if (profile.paymentModalities?.billeterasDigitales?.includes(wallet.code)) paymentMethods.push(wallet.name);
+    }
 
     return (
         <Card className="w-full max-w-3xl mx-auto shadow-lg border-amber-200/80 dark:border-amber-900/50 bg-card overflow-hidden">

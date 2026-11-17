@@ -12,6 +12,20 @@ export type DigitalWalletCode = (typeof DIGITAL_WALLETS)[number]['code'];
 /** Cada entrada tiene QR, enlace de pago o los dos. Las entradas anteriores a ECOMM-84 solo tienen QR. */
 export interface DigitalWalletEntry { wallet: DigitalWalletCode; qrAssetId?: string | null; paymentUrl?: string | null }
 
+export function isDigitalWalletCode(value: unknown): value is DigitalWalletCode {
+    return DIGITAL_WALLETS.some(wallet => wallet.code === value);
+}
+
+/**
+ * Billeteras que el taller declara aceptar como modalidad de pago (ECOMM-95), en el orden de `DIGITAL_WALLETS` y sin
+ * repetidas. Los perfiles anteriores no tienen la clave y se leen como lista vacía. El QR o el enlace de pago se
+ * cargan aparte, en «Cobros» (`digitalWallets`); declarar una billetera no habilita el cobro por sí solo.
+ */
+export function declaredWallets(value: unknown): DigitalWalletCode[] {
+    const codes = Array.isArray(value) ? value : [];
+    return DIGITAL_WALLETS.map(wallet => wallet.code).filter(code => codes.includes(code));
+}
+
 export const PAYMENT_URL_MAX_LENGTH = 500;
 
 export function digitalWalletName(code: string) {

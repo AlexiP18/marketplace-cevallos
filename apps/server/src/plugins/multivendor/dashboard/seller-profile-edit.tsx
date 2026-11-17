@@ -1,3 +1,4 @@
+import { DIGITAL_WALLETS } from '../digital-wallets';
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ResultOf } from 'gql.tada';
@@ -45,7 +46,8 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
         if (!isEcuadorianRuc(value('ruc'))) { setError('Ingresa un RUC ecuatoriano válido.'); return; }
         if (!isEcuadorianIdentityDocument(primary.accountHolderId) || (secondary?.accountHolderId && !isEcuadorianIdentityDocument(secondary.accountHolderId))) { setError('La cédula o RUC del titular no es válido.'); return; }
         if (![primary, ...(secondary ? [secondary] : [])].every(item => availableInstitutions.some(institution => institution.name === item.bankName))) { setError('Selecciona una institución financiera de la lista.'); return; }
-        if (!paymentLabels.some(([name]) => data.has(name))) { setError('Selecciona al menos una modalidad de pago.'); return; }
+        const wallets = DIGITAL_WALLETS.filter(wallet => data.has(`wallet-${wallet.code}`)).map(wallet => wallet.code);
+        if (!paymentLabels.some(([name]) => data.has(name)) && !wallets.length) { setError('Selecciona al menos una modalidad de pago.'); return; }
         setBusy(true); setError('');
         try {
             await api.mutate(updateProfile, { input: {
@@ -53,7 +55,7 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
                 business: { name: value('businessName'), address: value('address'), contactPhone: value('businessPhone'), logoAssetId: logo?.id ?? null, socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website'), googleMaps: value('googleMaps') } },
                 tax: { ruc: value('ruc'), contactPhone: value('taxPhone'), regimenSri: value('regimenSri'), obligadoContabilidad: data.has('obligadoContabilidad'), calificacionArtesanalJnda: value('calificacionArtesanalJnda') },
                 ...(editAdministrator ? { administrator: { firstName: value('firstName'), lastName: value('lastName'), emailAddress: value('emailAddress'), contactPhone: value('adminPhone'), photoAssetId: profilePhoto?.id ?? null } } : {}),
-                paymentModalities: Object.fromEntries(paymentLabels.map(([name]) => [name, data.has(name)])),
+                paymentModalities: { ...Object.fromEntries(paymentLabels.map(([name]) => [name, data.has(name)])), billeterasDigitales: wallets },
                 primaryBankAccount: primary, hasSecondaryAccount: hasSecondary, secondaryBankAccount: secondary,
             } });
             await queryClient.invalidateQueries({ queryKey: ['sellerProfile', String(profile.id)] });
@@ -84,10 +86,10 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
                 <TextField label="Dirección" name="address" value={profile.address} required />
                 <TextField label="Celular del negocio" name="businessPhone" value={profile.contactPhone} required mobile />
                 <TextField label="WhatsApp" name="whatsapp" value={profile.socialLinks?.whatsapp} mobile />
-                <TextField label="Instagram" name="instagram" value={profile.socialLinks?.instagram} type="url" />
-                <TextField label="Facebook" name="facebook" value={profile.socialLinks?.facebook} type="url" />
-                <TextField label="TikTok" name="tiktok" value={profile.socialLinks?.tiktok} type="url" />
-                <TextField label="Sitio web" name="website" value={profile.socialLinks?.website} type="url" />
+                <TextField label="Instagram" name="instagram" value={profile.socialLinks?.instagram} />
+                <TextField label="Facebook" name="facebook" value={profile.socialLinks?.facebook} />
+                <TextField label="TikTok" name="tiktok" value={profile.socialLinks?.tiktok} />
+                <TextField label="Sitio web" name="website" value={profile.socialLinks?.website} />
                 <div className="sm:col-span-2">
                     <TextField label="Ubicación en Google Maps (enlace)" name="googleMaps" value={profile.socialLinks?.googleMaps} type="url" />
                     <p className="mt-1 text-xs text-muted-foreground">En Google Maps, busca tu local, pulsa «Compartir» y copia el enlace (por ejemplo, https://maps.app.goo.gl/…). Los compradores lo verán junto a tu dirección.</p>
@@ -109,7 +111,8 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
             <TextField label="Celular" name="adminPhone" value={profile.adminPhone} required mobile />
         </CardContent></Card>}
         <Card><CardHeader><CardTitle>Modalidades de pago y cuentas</CardTitle></CardHeader><CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-4">{paymentLabels.map(([name, label]) => <label key={name} className="flex items-center gap-2 text-sm"><input type="checkbox" name={name} defaultChecked={profile.paymentModalities[name]} />{label}</label>)}</div>
+            <div className="flex flex-wrap gap-4">{paymentLabels.map(([name, label]) => <label key={name} className="flex items-center gap-2 text-sm"><input type="checkbox" name={name} defaultChecked={profile.paymentModalities[name]} />{label}</label>)}
+                {DIGITAL_WALLETS.map(wallet => <label key={wallet.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name={`wallet-${wallet.code}`} defaultChecked={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />{wallet.name} (billetera digital)</label>)}</div>
             <h3 className="font-medium">Cuenta principal</h3>{bankFields('primary', profile.primaryBankAccount)}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasSecondary} onChange={event => setHasSecondary(event.target.checked)} />Cuenta secundaria</label>
             {hasSecondary && <><h3 className="font-medium">Cuenta secundaria</h3>{bankFields('secondary', profile.secondaryBankAccount)}</>}

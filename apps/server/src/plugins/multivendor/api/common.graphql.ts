@@ -43,12 +43,16 @@ export const commonApiExtensions = gql`
         paypal: Boolean!
         transferenciaBancaria: Boolean!
         pagoEnLocal: Boolean!
+        "Billeteras digitales que el taller declara aceptar (DEUNA, PEIGO). El QR o enlace se configura en «Cobros»."
+        billeterasDigitales: [String!]!
     }
 
     input PaymentModalitiesInput {
         paypal: Boolean!
         transferenciaBancaria: Boolean!
         pagoEnLocal: Boolean!
+        "Códigos de billetera (DEUNA, PEIGO). Si se omite al editar, se conservan las declaradas."
+        billeterasDigitales: [String!]
     }
 
     type BankAccount {

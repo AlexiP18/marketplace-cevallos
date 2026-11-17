@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { getRouteLocale } from '@/platform/i18n/server';
 import { Suspense } from 'react';
 import { SellerRegistrationForm } from '@/features/seller/seller-registration-form';
+import { getFinancialInstitutionNames } from '@/features/seller/registration/institutions';
 import { Store, ShieldCheck, Users } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,6 +32,11 @@ function FormSkeleton() {
             </CardContent>
         </Card>
     );
+}
+
+/** Las instituciones financieras del selector se cargan en el servidor (ECOMM-95). */
+async function RegistrationForm() {
+    return <SellerRegistrationForm institutions={await getFinancialInstitutionNames()} />;
 }
 
 export default async function SellerRegistrationPage() {
@@ -89,7 +95,7 @@ export default async function SellerRegistrationPage() {
 
                 {/* Main Form */}
                 <Suspense fallback={<FormSkeleton />}>
-                    <SellerRegistrationForm />
+                    <RegistrationForm />
                 </Suspense>
             </div>
         </div>

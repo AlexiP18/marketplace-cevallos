@@ -40,6 +40,8 @@ export interface PaymentModalitiesInput {
     paypal: boolean;
     transferenciaBancaria: boolean;
     pagoEnLocal: boolean;
+    /** Billeteras declaradas (ECOMM-95): DEUNA, PEIGO. */
+    billeterasDigitales: Array<'DEUNA' | 'PEIGO'>;
 }
 
 export interface BankAccountInput {
@@ -70,6 +72,7 @@ export interface RegisteredSellerProfile {
         paypal: boolean;
         transferenciaBancaria: boolean;
         pagoEnLocal: boolean;
+        billeterasDigitales: string[];
     };
 }
 

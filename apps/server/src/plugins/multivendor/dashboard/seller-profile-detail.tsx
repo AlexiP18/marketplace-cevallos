@@ -1,3 +1,4 @@
+import { DIGITAL_WALLETS } from '../digital-wallets';
 import {
     DashboardRouteDefinition,
     Badge,
@@ -51,6 +52,7 @@ export const sellerProfileDetailDocument = graphql(`
                 paypal
                 transferenciaBancaria
                 pagoEnLocal
+                billeterasDigitales
             }
             primaryBankAccount {
                 bankName
@@ -345,6 +347,7 @@ function SellerProfileDetailPage() {
                             <PaymentBadge label="PayPal" enabled={profile.paymentModalities.paypal} />
                             <PaymentBadge label="Transferencia Bancaria" enabled={profile.paymentModalities.transferenciaBancaria} />
                             <PaymentBadge label="Pago en Local" enabled={profile.paymentModalities.pagoEnLocal} />
+                            {DIGITAL_WALLETS.map(wallet => <PaymentBadge key={wallet.code} label={wallet.name} enabled={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />)}
                         </div>
                     </CardContent>
                 </Card>

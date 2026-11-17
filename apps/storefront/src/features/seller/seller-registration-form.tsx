@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState, useTransition, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,7 +31,14 @@ import {
     ArrowLeft,
 } from 'lucide-react';
 
-export function SellerRegistrationForm() {
+/** Campos que valida cada paso antes de avanzar; el paso 4 se valida al enviar. */
+const STEP_FIELDS: Record<number, Array<keyof SellerFormData>> = {
+    1: ['businessName', 'slug', 'address', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'],
+    2: ['ruc', 'taxContactPhone', 'regimenSri'],
+    3: ['firstName', 'lastName', 'emailAddress', 'password', 'confirmPassword', 'adminContactPhone'],
+};
+
+export function SellerRegistrationForm({ institutions }: { institutions: string[] }) {
     const t = useTranslations('SellerRegistration');
     const schema = useMemo(() => createSellerSchema(t), [t]);
     const [isPending, startTransition] = useTransition();
@@ -75,8 +82,9 @@ export function SellerRegistrationForm() {
             paypal: false,
             transferenciaBancaria: true,
             pagoEnLocal: true,
+            billeterasDigitales: [],
 
-            primaryBankName: 'Banco Pichincha',
+            primaryBankName: '',
             primaryAccountType: 'AHORROS',
             primaryAccountNumber: '',
             primaryAccountHolderName: '',
@@ -101,17 +109,15 @@ export function SellerRegistrationForm() {
         }
     };
 
-    const validateStep = async (step: number) => {
-        let fieldsToValidate: Array<keyof SellerFormData> = [];
-        if (step === 1) {
-            fieldsToValidate = ['businessName', 'slug', 'address', 'businessContactPhone'];
-        } else if (step === 2) {
-            fieldsToValidate = ['ruc', 'taxContactPhone', 'regimenSri'];
-        } else if (step === 3) {
-            fieldsToValidate = ['firstName', 'lastName', 'emailAddress', 'password', 'confirmPassword', 'adminContactPhone'];
+    const validateStep = async (step: number) => form.trigger(STEP_FIELDS[step] ?? []);
+
+    /** Al enviar con errores en un paso anterior, vuelve a ese paso para que el mensaje se vea (ECOMM-95). */
+    const onInvalid = (errors: FieldErrors<SellerFormData>) => {
+        const step = [1, 2, 3].find(index => STEP_FIELDS[index]!.some(name => name in errors));
+        if (step) {
+            setCurrentStep(step);
+            window.scrollTo({ top: 150, behavior: 'smooth' });
         }
-        const isValid = await form.trigger(fieldsToValidate);
-        return isValid;
     };
 
     const nextStep = async () => {
@@ -120,6 +126,16 @@ export function SellerRegistrationForm() {
             setCurrentStep((prev) => Math.min(prev + 1, 4));
             window.scrollTo({ top: 150, behavior: 'smooth' });
         }
+    };
+
+    /** Antes del paso 4, enviar (por ejemplo con Enter en un campo) avanza de paso en lugar de registrar. */
+    const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+        if (currentStep < 4) {
+            event.preventDefault();
+            void nextStep();
+            return;
+        }
+        return form.handleSubmit(onSubmit, onInvalid)(event);
     };
 
     const prevStep = () => {
@@ -164,6 +180,7 @@ export function SellerRegistrationForm() {
                     paypal: data.paypal,
                     transferenciaBancaria: data.transferenciaBancaria,
                     pagoEnLocal: data.pagoEnLocal,
+                    billeterasDigitales: data.billeterasDigitales,
                 },
                 primaryBankAccount: {
                     bankName: data.primaryBankName.trim(),
@@ -172,11 +189,11 @@ export function SellerRegistrationForm() {
                     accountHolderName: data.primaryAccountHolderName.trim() || `${data.firstName} ${data.lastName}`,
                     accountHolderId: data.primaryAccountHolderId.trim() || data.ruc.slice(0, 10),
                 },
-                secondaryBankAccount: data.hasSecondaryAccount && data.secondaryBankName && data.secondaryAccountNumber
+                secondaryBankAccount: data.hasSecondaryAccount
                     ? {
-                        bankName: data.secondaryBankName.trim(),
+                        bankName: (data.secondaryBankName ?? '').trim(),
                         accountType: data.secondaryAccountType || 'CORRIENTE',
-                        accountNumber: data.secondaryAccountNumber.trim(),
+                        accountNumber: (data.secondaryAccountNumber ?? '').trim(),
                         accountHolderName: data.secondaryAccountHolderName?.trim() || undefined,
                         accountHolderId: data.secondaryAccountHolderId?.trim() || undefined,
                     }
@@ -271,7 +288,7 @@ export function SellerRegistrationForm() {
             </CardHeader>
 
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)}>
+                <form onSubmit={handleFormSubmit}>
                     <CardContent className="p-6 sm:p-8 space-y-6">
                         {serverError && (
                             <Alert variant="destructive">
@@ -284,7 +301,7 @@ export function SellerRegistrationForm() {
                         {currentStep === 1 && <BusinessStep form={form} onBusinessNameChange={handleBusinessNameChange} />}
                         {currentStep === 2 && <TaxStep form={form} />}
                         {currentStep === 3 && <AdminStep form={form} />}
-                        {currentStep === 4 && <PaymentsStep form={form} />}
+                        {currentStep === 4 && <PaymentsStep form={form} institutions={institutions} />}
                     </CardContent>
 
                     <CardFooter className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 sm:p-8 border-t bg-muted/15">
@@ -304,8 +321,12 @@ export function SellerRegistrationForm() {
                         </div>
 
                         <div className="flex items-center gap-3 w-full sm:w-auto">
+                            {/* Claves distintas: React no reutiliza el botón «Siguiente» como «Completar» (ECOMM-95). Al
+                                reutilizarlo, su tipo cambiaba a submit antes de terminar el clic y el formulario se enviaba
+                                al llegar al paso 4, mostrando todos los errores. */}
                             {currentStep < 4 ? (
                                 <Button
+                                    key="next"
                                     type="button"
                                     onClick={nextStep}
                                     className="w-full sm:w-auto"
@@ -315,6 +336,7 @@ export function SellerRegistrationForm() {
                                 </Button>
                             ) : (
                                 <Button
+                                    key="submit"
                                     type="submit"
                                     disabled={isPending}
                                     className="w-full sm:w-auto bg-primary text-primary-foreground font-semibold px-6"

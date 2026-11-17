@@ -16,7 +16,7 @@ test('solo acepta enlaces https de Google Maps (ECOMM-76)', () => {
 
 test('el registro y la edición del vendedor validan el enlace de Google Maps', () => {
     const service = Object.create(SellerRegistrationService.prototype);
-    assert.doesNotThrow(() => service.validateSocialLinks({ googleMaps: 'https://maps.app.goo.gl/AbC123', website: 'https://taller.ec' }));
-    assert.doesNotThrow(() => service.validateSocialLinks({ googleMaps: '' }));
-    assert.throws(() => service.validateSocialLinks({ googleMaps: 'https://evil.com/maps' }), /Google Maps/);
+    assert.doesNotThrow(() => service.normalizeSocialLinks({ googleMaps: 'https://maps.app.goo.gl/AbC123', website: 'https://taller.ec' }));
+    assert.doesNotThrow(() => service.normalizeSocialLinks({ googleMaps: '' }));
+    assert.throws(() => service.normalizeSocialLinks({ googleMaps: 'https://evil.com/maps' }), /Google Maps/);
 });

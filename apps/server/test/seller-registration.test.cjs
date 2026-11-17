@@ -17,6 +17,8 @@ function setup({ options = {}, takenEmail = false, takenSlug = false, takenChann
         Administrator: { findOne: async () => null },
         SellerProfile: { findOne: async () => takenSlug ? { id: 1 } : null, save: async value => { calls.saved.push(value); return value; } },
         Channel: { findOne: async () => takenChannel ? { id: 1 } : null },
+        // ECOMM-95: el registro exige una institución activa del catálogo.
+        FinancialInstitution: { find: async () => [{ id: 1, name: 'Banco' }, { id: 2, name: 'B' }] },
     };
     const getRepo = (_ctx, type) => repos[type.name];
     const connection = { rawConnection: { getRepository: type => repos[type.name] }, getRepository: getRepo };
@@ -64,11 +66,14 @@ test('valida cédula y RUC ecuatorianos con el dígito verificador oficial', () 
     rejects(() => service.validateEcuadorianRuc('1770034065001'), /tercer dígito/);
 });
 
-test('rechaza enlaces sociales que no son http o https', () => {
+test('rechaza enlaces sociales que no son http o https y completa los que no tienen https (ECOMM-95)', () => {
     const { service } = setup();
-    assert.doesNotThrow(() => service.validateSocialLinks({ facebook: 'https://facebook.com/x', whatsapp: 'no se valida aquí' }));
-    rejects(() => service.validateSocialLinks({ instagram: 'javascript:alert(1)' }), /instagram/);
-    rejects(() => service.validateSocialLinks({ tiktok: 'tiktok.com/x' }), /tiktok/);
+    assert.doesNotThrow(() => service.normalizeSocialLinks({ facebook: 'https://facebook.com/x', whatsapp: 'no se valida aquí' }));
+    rejects(() => service.normalizeSocialLinks({ instagram: 'javascript:alert(1)' }), /Instagram/);
+    rejects(() => service.normalizeSocialLinks({ website: 'javascript:alert(1)' }), /sitio web/);
+    const links = { tiktok: 'tiktok.com/@x' };
+    service.normalizeSocialLinks(links);
+    assert.equal(links.tiktok, 'https://tiktok.com/@x');
 });
 
 test('no crea nada si falla la validación de contraseña, correo, slug o duplicados', async () => {

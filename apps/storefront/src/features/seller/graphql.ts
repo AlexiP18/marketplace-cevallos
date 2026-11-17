@@ -14,6 +14,7 @@ export const REGISTER_SELLER_MUTATION = `
           paypal
           transferenciaBancaria
           pagoEnLocal
+          billeterasDigitales
         }
       }
     }

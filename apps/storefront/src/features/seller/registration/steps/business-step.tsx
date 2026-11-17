@@ -138,6 +138,7 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                     <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {t("socialTitle")}
                     </p>
+                    <p className="text-xs text-muted-foreground">{t("socialHint")}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <FormField
                             control={form.control}
@@ -146,8 +147,9 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormItem>
                                     <FormLabel className="text-xs">Instagram</FormLabel>
                                     <FormControl>
-                                        <Input placeholder={t("socialHandlePlaceholder")} {...field} />
+                                        <Input placeholder={t("socialInstagramPlaceholder")} autoCapitalize="none" spellCheck={false} {...field} value={field.value ?? ""} />
                                     </FormControl>
+                                    <FormMessage />
                                 </FormItem>
                             )}
                         />
@@ -158,8 +160,9 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormItem>
                                     <FormLabel className="text-xs">Facebook</FormLabel>
                                     <FormControl>
-                                        <Input placeholder={t("socialFacebookPlaceholder")} {...field} />
+                                        <Input placeholder={t("socialFacebookPlaceholder")} autoCapitalize="none" spellCheck={false} {...field} value={field.value ?? ""} />
                                     </FormControl>
+                                    <FormMessage />
                                 </FormItem>
                             )}
                         />
@@ -170,8 +173,9 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormItem>
                                     <FormLabel className="text-xs">TikTok</FormLabel>
                                     <FormControl>
-                                        <Input placeholder={t("socialHandlePlaceholder")} {...field} />
+                                        <Input placeholder={t("socialTiktokPlaceholder")} autoCapitalize="none" spellCheck={false} {...field} value={field.value ?? ""} />
                                     </FormControl>
+                                    <FormMessage />
                                 </FormItem>
                             )}
                         />

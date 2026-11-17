@@ -1,3 +1,4 @@
+import { PaymentModalitiesResolver } from './api/payment-modalities.resolver';
 import { PluginCommonModule, Type, VendurePlugin } from '@vendure/core';
 import { adminApiExtensions } from './api/admin.graphql';
 import { AdminSellerProfileResolver } from './api/admin-seller-profile.resolver';
@@ -41,11 +42,11 @@ import { MultivendorPluginOptions } from './types';
     exports: [SellerProfileService],
     shopApiExtensions: {
         schema: shopApiExtensions,
-        resolvers: [ShopSellerRegistrationResolver, ShopProductWorkshopResolver, ShopWorkshopStorefrontResolver, ShopWorkshopSizeChartResolver],
+        resolvers: [PaymentModalitiesResolver, ShopSellerRegistrationResolver, ShopProductWorkshopResolver, ShopWorkshopStorefrontResolver, ShopWorkshopSizeChartResolver],
     },
     adminApiExtensions: {
         schema: adminApiExtensions,
-        resolvers: [AdminSellerProfileResolver, SellerAdministratorPhotoResolver, WarehouseUserResolver, ScopedChannelSellerResolver, AdminWorkshopStorefrontResolver, AdminWorkshopSizeChartResolver],
+        resolvers: [PaymentModalitiesResolver, AdminSellerProfileResolver, SellerAdministratorPhotoResolver, WarehouseUserResolver, ScopedChannelSellerResolver, AdminWorkshopStorefrontResolver, AdminWorkshopSizeChartResolver],
     },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',

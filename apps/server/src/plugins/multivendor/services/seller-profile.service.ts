@@ -22,7 +22,9 @@ import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, PAYMENT_URL_MAX_LENGTH, safePaymentUrl } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
+import { segmentOneCooperativeRucs } from '../segment-one-cooperatives';
 import {
+    PaymentModalities,
     SellerProfileStatus,
     UpdateSellerProfileInput,
 } from '../types';
@@ -64,9 +66,12 @@ export class SellerProfileService {
     }
     /** Nombres de las instituciones activas, sin otros datos, para el comprobante del comprador (ECOMM-92). */
     async activeFinancialInstitutionNames(ctx: RequestContext): Promise<string[]> {
-        const rows = await this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, order: { name: 'ASC' }, select: { id: true, name: true } });
+        const rows = await this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, order: { name: 'ASC' }, select: { id: true, name: true, kind: true, ruc: true } });
+        // ECOMM-95: bancos, luego cooperativas del segmento 1 y después el resto, como en el alta del dashboard.
+        const rank = (row: FinancialInstitution) => row.kind?.startsWith('BANCO_') ? 0 : row.kind === 'COOPERATIVA' && segmentOneCooperativeRucs.has(row.ruc || '') ? 1 : 2;
+        const ordered = [...rows].sort((a, b) => rank(a) - rank(b));
         // El catálogo de origen trae espacios de relleno dentro de algunos nombres.
-        return [...new Set(rows.map(row => row.name.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+        return [...new Set(ordered.map(row => row.name.replace(/\s+/g, ' ').trim()).filter(Boolean))];
     }
     async saveFinancialInstitution(ctx: RequestContext, input: { id?: ID; name: string; kind: string; ruc?: string; active: boolean }) {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
@@ -277,7 +282,7 @@ export class SellerProfileService {
         if (input.business?.address !== undefined && input.business.address.trim().length < 5) throw new UserInputError('Indica una dirección válida.');
         if (input.business?.contactPhone !== undefined) input.business.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.business.contactPhone, 'del negocio');
         if (input.business?.socialLinks) {
-            this.registration.validateSocialLinks(input.business.socialLinks);
+            this.registration.normalizeSocialLinks(input.business.socialLinks);
             if (input.business.socialLinks.whatsapp) input.business.socialLinks.whatsapp = this.registration.validateAndFormatEcuadorianMobile(input.business.socialLinks.whatsapp, 'de WhatsApp');
         }
         if (input.tax?.ruc !== undefined) this.registration.validateEcuadorianRuc(input.tax.ruc);
@@ -290,12 +295,10 @@ export class SellerProfileService {
         for (const [account, previous] of [[input.primaryBankAccount, profile.primaryBankAccount], [input.secondaryBankAccount, profile.secondaryBankAccount]] as const) {
             if (account && (!account.bankName?.trim() || !account.accountNumber?.trim() || !account.accountType)) throw new UserInputError('Completa los datos de la cuenta bancaria.');
             if (account?.accountHolderId?.trim()) this.registration.validateEcuadorianIdentityDocument(account.accountHolderId);
-            if (account?.bankName && account.bankName !== previous?.bankName) {
-                const institution = await this.connection.getRepository(ctx, FinancialInstitution).findOne({ where: { name: account.bankName, active: true } });
-                if (!institution) throw new UserInputError('Selecciona una institución financiera activa de la lista.');
-            }
+            if (account?.bankName && account.bankName !== previous?.bankName) account.bankName = await this.registration.resolveActiveInstitutionName(ctx, account.bankName);
         }
-        if (input.paymentModalities && !Object.values(input.paymentModalities).some(Boolean)) throw new UserInputError('Selecciona al menos una modalidad de pago.');
+        // ECOMM-95: las billeteras declaradas cuentan como modalidad; sin la clave se conservan las anteriores.
+        if (input.paymentModalities) input.paymentModalities = this.registration.normalizePaymentModalities({ ...profile.paymentModalities, ...input.paymentModalities } as PaymentModalities);
 
         // Update business details
         if (input.business) {
