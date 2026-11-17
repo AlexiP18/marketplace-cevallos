@@ -11,7 +11,7 @@ import { Link } from "@/platform/i18n/navigation";
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { playFeedback } from "@/features/shopping/preferences";
 import { refreshCatalog } from "./actions";
-import { readFilters, type CatalogData, type CatalogVariant, type CatalogFilters } from "./model";
+import { CATALOG_MODELS_PER_PAGE, readFilters, type CatalogData, type CatalogVariant, type CatalogFilters } from "./model";
 import { Filters } from "./components/filters";
 import { ProductCard } from "./components/product-card";
 
@@ -79,13 +79,18 @@ export function Catalog({
     );
     playFeedback("click");
   }
+  // Mayorista B2B: una tarjeta por modelo y la combinación se elige en ella (ECOMM-98). Al detal: una por combinación.
   const groups = new Map<string, CatalogVariant[]>();
   for (const v of data.items) {
-    const k = [v.channelCode, v.productId, v.material, v.color, v.sole].join(
-      "|",
-    );
+    const k = (
+      filters.modo === "b2b"
+        ? [v.channelCode, v.productId]
+        : [v.channelCode, v.productId, v.material, v.color, v.sole]
+    ).join("|");
     groups.set(k, [...(groups.get(k) || []), v]);
   }
+  const modelsOnPage = new Set(data.items.map((v) => `${v.channelCode}|${v.productId}`)).size;
+  const totalPages = Math.max(1, Math.ceil(data.totalModels / CATALOG_MODELS_PER_PAGE));
   return (
     <div className="catalog-shell">
       <div className="catalog-topbar">
@@ -198,7 +203,7 @@ export function Catalog({
           </SheetContent>
         </Sheet>
         <span className="hidden text-sm text-muted-foreground sm:inline">
-          {t("modelsOnPage", { count: groups.size })}
+          {t("modelsOnPage", { count: modelsOnPage })}
         </span>
       </div>
       <div className="catalog-layout" id="talleres">
@@ -230,7 +235,7 @@ export function Catalog({
               {[...groups].map(([id, variants]) => (
                 <ProductCard
                   key={id}
-                  variants={variants}
+                  modelVariants={variants}
                   mode={filters.modo}
                   demo={data.demo}
                 />
@@ -263,11 +268,11 @@ export function Catalog({
               {t("previous")}
             </button>
             <span className="font-mono text-sm">
-              {filters.page} / {Math.max(1, Math.ceil(data.totalItems / 60))}
+              {filters.page} / {totalPages}
             </span>
             <button
               className="catalog-chip"
-              disabled={filters.page * 60 >= data.totalItems}
+              disabled={filters.page >= totalPages}
               onClick={() => change("page", String(filters.page + 1))}
             >
               {t("next")}

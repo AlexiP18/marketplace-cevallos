@@ -9,6 +9,10 @@ import {
 import { In } from "typeorm";
 import { CatalogAttribute, FootwearSearchInput } from "./catalog-attribute";
 
+/** Modelos por página del catálogo público (ECOMM-98). */
+export const DEFAULT_MODELS_PER_PAGE = 12;
+export const MAX_MODELS_PER_PAGE = 24;
+
 @Injectable()
 export class PublicCatalogService {
   constructor(
@@ -20,15 +24,27 @@ export class PublicCatalogService {
     const started = Date.now();
     if ((input.term?.length || 0) > 100 || (input.workshop?.length || 0) > 100)
       throw new UserInputError("Filtro demasiado largo.");
-    const filter = {
-      ...input,
-      groupByProduct: false,
-      publicCatalog: true,
-      take: Math.min(60, Math.max(1, input.take || 60)),
+    // ECOMM-98: se pagina por modelo (`take` y `skip` cuentan modelos) y se devuelven todas las variantes de los
+    // modelos de la página que cumplen los filtros. Así ningún modelo queda partido entre páginas.
+    const base = { ...input, publicCatalog: true, productIds: undefined };
+    const models = {
+      ...base,
+      groupByProduct: true,
+      take: Math.min(MAX_MODELS_PER_PAGE, Math.max(1, input.take || DEFAULT_MODELS_PER_PAGE)),
       skip: Math.min(10000, Math.max(0, input.skip || 0)),
     };
-    const hits = await this.catalog.getSearchResults(ctx, filter, true);
-    const totalItems = await this.catalog.getTotalCount(ctx, filter, true);
+    const modelHits = await this.catalog.getSearchResults(ctx, models, true);
+    const totalModels = await this.catalog.getTotalCount(ctx, models, true);
+    const productIds = modelHits.map((hit) => String(hit.productId));
+    const variantFilter = { ...base, groupByProduct: false, productIds, take: 2000, skip: 0 };
+    const order = new Map(productIds.map((id, index) => [id, index]));
+    const hits = productIds.length
+      ? (await this.catalog.getSearchResults(ctx, variantFilter, true)).sort(
+          (a, b) => (order.get(String(a.productId)) ?? 0) - (order.get(String(b.productId)) ?? 0),
+        )
+      : [];
+    // Variantes de todos los modelos que cumplen los filtros (métrica del encabezado del catálogo).
+    const totalItems = await this.catalog.getTotalCount(ctx, { ...base, groupByProduct: false, take: 1, skip: 0 }, true);
     const ids = hits.map((hit) => Number(hit.productVariantId));
     const rows = ids.length
       ? await this.connection.getRepository(ctx, ProductVariant).query(
@@ -105,6 +121,7 @@ export class PublicCatalogService {
     return {
       items,
       totalItems: Number(totalItems),
+      totalModels: Number(totalModels),
       workshops,
       filters: await this.catalog.filterValues(ctx),
       elapsedMs: Date.now() - started,

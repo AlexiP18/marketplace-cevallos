@@ -141,6 +141,9 @@
     "identificationSave": "Save and continue",
     "identificationSaving": "Saving…",
     "quoteCurveWhatsapp": "Quote size run on WhatsApp",
-    "quoteAskWhatsapp": "Ask on WhatsApp"
+    "quoteAskWhatsapp": "Ask on WhatsApp",
+    "chooseCombination": "Choose the combination ({count, plural, one {# available} other {# available}})",
+    "combinationChangesOthers": "This option also changes another property of the model",
+    "sizesLabel": "Sizes"
   }
 }

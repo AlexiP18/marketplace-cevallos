@@ -34,8 +34,12 @@ export const footwearShopSchema = gql`
     }
     type CalzarteWorkshop { code: String! name: String! }
     type CalzarteCatalog {
+        "Todas las variantes de los modelos de la página (ECOMM-98: take y skip cuentan modelos)."
         items: [CalzarteCatalogItem!]!
+        "Variantes de todos los modelos que cumplen los filtros."
         totalItems: Int!
+        "Modelos que cumplen los filtros; la paginación se calcula con este total."
+        totalModels: Int!
         workshops: [CalzarteWorkshop!]!
         filters: FootwearFilterValues!
         elapsedMs: Int!

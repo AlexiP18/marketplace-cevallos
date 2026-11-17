@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { parse } from "graphql";
 import type { TadaDocumentNode } from "gql.tada";
 import { query } from "@/platform/vendure/api";
-import type { CatalogData, CatalogFilters } from "./model";
+import { CATALOG_MODELS_PER_PAGE, type CatalogData, type CatalogFilters } from "./model";
 import {
   getProductSizeCharts,
   getProductWhatsappContacts,
@@ -12,7 +12,7 @@ import {
 import { lengthForSize } from "@/features/products/size-guide";
 const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
   items{id productId sku name slug image priceWithTax currency stockAvailable channelCode workshop municipalVerified size lengthMm color material sole shelves}
-  totalItems workshops{code name} filters{talla color capellada suela horma} elapsedMs}}`) as unknown as TadaDocumentNode<
+  totalItems totalModels workshops{code name} filters{talla color capellada suela horma} elapsedMs}}`) as unknown as TadaDocumentNode<
   { calzarteCatalog: Omit<CatalogData, "demo"> },
   { input: Record<string, unknown> }
 >;
@@ -26,8 +26,9 @@ export async function loadCatalog(
           doc,
           {
             input: {
-              take: 60,
-              skip: (filters.page - 1) * 60,
+              // ECOMM-98: la página cuenta modelos; llegan todas sus variantes.
+              take: CATALOG_MODELS_PER_PAGE,
+              skip: (filters.page - 1) * CATALOG_MODELS_PER_PAGE,
               groupByProduct: false,
               term: filters.q || undefined,
               inStock: filters.stock ? true : undefined,
@@ -116,6 +117,7 @@ export async function loadCatalog(
       return {
         items: selected,
         totalItems: selected.length,
+        totalModels: new Set(selected.map((v) => v.productId)).size,
         workshops: [
           { code: "DEMO-TALLER-01", name: "Taller ilustrativo Andino" },
           { code: "DEMO-TALLER-02", name: "Taller ilustrativo Cevallos" },
@@ -131,6 +133,7 @@ export async function loadCatalog(
     return {
       items: [],
       totalItems: 0,
+      totalModels: 0,
       workshops: [],
       filters: {},
       elapsedMs: 0,

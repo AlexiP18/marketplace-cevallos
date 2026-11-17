@@ -141,6 +141,9 @@
     "identificationSave": "Guardar y continuar",
     "identificationSaving": "Guardando…",
     "quoteCurveWhatsapp": "Cotizar curva por WhatsApp",
-    "quoteAskWhatsapp": "Consultar por WhatsApp"
+    "quoteAskWhatsapp": "Consultar por WhatsApp",
+    "chooseCombination": "Elige la combinación ({count, plural, one {# disponible} other {# disponibles}})",
+    "combinationChangesOthers": "Esta opción también cambia otra propiedad del modelo",
+    "sizesLabel": "Tallas"
   }
 }

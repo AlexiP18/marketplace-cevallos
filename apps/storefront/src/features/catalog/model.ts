@@ -23,9 +23,14 @@ export interface CatalogVariant {
   /** WhatsApp del taller para pedir información (ECOMM-72); se agrega al cargar el catálogo. */
   whatsapp?: ProductWhatsappContact | null;
 }
+/** Modelos por página del catálogo (ECOMM-98); el servidor devuelve todas sus variantes. */
+export const CATALOG_MODELS_PER_PAGE = 12;
 export interface CatalogData {
   items: CatalogVariant[];
+  /** Variantes de todos los modelos que cumplen los filtros. */
   totalItems: number;
+  /** Modelos que cumplen los filtros; con él se pagina. */
+  totalModels: number;
   workshops: { code: string; name: string }[];
   filters: Record<string, string[]>;
   elapsedMs: number;

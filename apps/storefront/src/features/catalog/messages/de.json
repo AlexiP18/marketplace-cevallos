@@ -141,6 +141,9 @@
     "identificationSave": "Speichern und fortfahren",
     "identificationSaving": "Wird gespeichert…",
     "quoteCurveWhatsapp": "Größenlauf per WhatsApp anfragen",
-    "quoteAskWhatsapp": "Per WhatsApp fragen"
+    "quoteAskWhatsapp": "Per WhatsApp fragen",
+    "chooseCombination": "Kombination wählen ({count, plural, one {# verfügbar} other {# verfügbar}})",
+    "combinationChangesOthers": "Diese Option ändert auch eine andere Eigenschaft des Modells",
+    "sizesLabel": "Größen"
   }
 }

@@ -10,7 +10,11 @@ export const footwearKeys = ['talla', 'color', 'capellada', 'suela', 'horma'] as
 /** `tallas` (ECOMM-81) acepta varias tallas: basta con que la variante tenga una de ellas. */
 export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null; estilo?: string | null };
 export const MAX_FOOTWEAR_SIZES = 30;
-export type FootwearSearchInput = SearchInput & { footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean };
+export type FootwearSearchInput = SearchInput & {
+    footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean;
+    /** Uso interno (ECOMM-98): limita a estos modelos; el catálogo público pide así todas sus variantes. */
+    productIds?: string[];
+};
 export type FootwearFilterScope = { collectionSlug?: string | null; workshop?: string | null };
 export type FootwearColorSwatch = { value: string; name: string; hex: string | null };
 function scopeValue(value: string | null | undefined, message: string) {
@@ -97,6 +101,7 @@ export class CatalogAttribute {
                     > CASE WHEN variant."useGlobalOutOfStockThreshold" THEN coalesce((SELECT gs."outOfStockThreshold" FROM global_settings gs ORDER BY gs.id LIMIT 1),0) ELSE variant."outOfStockThreshold" END)`;
             qb.andWhere(input.inStock ? available : `NOT ${available}`);
         } else if (input.inStock != null) qb.andWhere(input.groupByProduct ? 'si.productInStock=:inStock' : 'si.inStock=:inStock', { inStock: input.inStock });
+        if (input.productIds) qb.andWhere(input.productIds.length ? 'si.productId IN (:...catalogProductIds)' : '1=0', { catalogProductIds: input.productIds.map(Number) });
         // ECOMM-94: nombre, variante, SKU, código del modelo, estilo, tipo, género y descripción, sin tildes ni mayúsculas.
         const words = searchWords(input.term);
         if (words.length) {
@@ -141,7 +146,7 @@ export class CatalogAttribute {
             qb.addSelect(words.map((_, index) => `CASE WHEN footwear_normalize(${name}) LIKE :searchWord${index} ESCAPE '\\' THEN 1 ELSE 0 END`).join('+'), 'score');
             page.addOrderBy('m.score','DESC');
         }
-        page.addOrderBy('m."si_productVariantId"', 'ASC').limit(Math.min(100, Math.max(1, input.take ?? 12))).offset(Math.max(0, input.skip ?? 0));
+        page.addOrderBy('m."si_productVariantId"', 'ASC').limit(Math.min(input.productIds ? 2000 : 100, Math.max(1, input.take ?? 12))).offset(Math.max(0, input.skip ?? 0));
         const [sql, parameters] = qb.getQueryAndParameters();
         const [result] = await this.connection.getRepository(ctx, ProductVariant).query(`WITH matched AS MATERIALIZED (${sql}), page AS (${page.getQuery()})
             SELECT (SELECT coalesce(jsonb_agg(page),'[]') FROM page) AS items, count(*) AS total,
