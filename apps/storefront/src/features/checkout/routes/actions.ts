@@ -214,13 +214,39 @@ export interface PaymentInstruction {
     paypal: {clientId: string; environment: string} | null;
 }
 
-/** QR, cuenta, importe y estado del comprobante de cada taller del pedido reservado. */
-export async function getPaymentInstructions(jobId: string): Promise<{instructions?: PaymentInstruction[]; error?: string}> {
+export interface PaymentInstructionsResult {
+    instructions?: PaymentInstruction[];
+    /** Código del pedido, para la referencia de la transferencia (ECOMM-92). */
+    orderCode?: string | null;
+    /** Vencimiento de la reserva (ISO), hasta cuando se debe adjuntar el comprobante. */
+    expiresAt?: string | null;
+    /** Instituciones financieras activas, como sugerencias del comprobante. */
+    institutions?: string[];
+    error?: string;
+}
+
+/** QR, cuenta, importe y estado del comprobante de cada taller del pedido reservado, con su código y su plazo. */
+export async function getPaymentInstructions(jobId: string): Promise<PaymentInstructionsResult> {
     const error = await waitForCheckoutPreparation(jobId);
     if (error) return {error};
-    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment}}}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]}, Record<string, never>>;
+    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment}} activeOrder{code} financialInstitutionNames}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]; activeOrder: {code: string} | null; financialInstitutionNames: string[]}, Record<string, never>>;
     const result = await query(document, {}, {useAuthToken: true, fetch: {cache: 'no-store'}});
-    return {instructions: result.data.activeOrderPaymentInstructions};
+    // El plazo sale del resultado de la reserva; si el trabajo ya no está, el panel no muestra la fecha.
+    const jobDocument = parse('query ReservationDeadline($id:String!){marketplaceCheckoutJob(id:$id){result}}') as unknown as TadaDocumentNode<{marketplaceCheckoutJob: {result: {expiresAt?: unknown} | null}}, {id: string}>;
+    let expiresAt: string | null = null;
+    try {
+        const job = await query(jobDocument, {id: jobId}, {useAuthToken: true, fetch: {cache: 'no-store'}});
+        const value = job.data.marketplaceCheckoutJob.result?.expiresAt;
+        expiresAt = typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+    } catch {
+        expiresAt = null;
+    }
+    return {
+        instructions: result.data.activeOrderPaymentInstructions,
+        orderCode: result.data.activeOrder?.code ?? null,
+        expiresAt,
+        institutions: result.data.financialInstitutionNames,
+    };
 }
 
 /** Comprobante de la parte de un taller: el importe es el de ese taller, no el total del carrito. */

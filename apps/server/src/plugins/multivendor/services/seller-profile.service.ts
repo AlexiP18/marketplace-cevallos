@@ -62,6 +62,12 @@ export class SellerProfileService {
         if (!ctx.userHasAllPermissions([Permission.UpdateSeller])) throw new ForbiddenError();
         return this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, order: { name: 'ASC' } });
     }
+    /** Nombres de las instituciones activas, sin otros datos, para el comprobante del comprador (ECOMM-92). */
+    async activeFinancialInstitutionNames(ctx: RequestContext): Promise<string[]> {
+        const rows = await this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, order: { name: 'ASC' }, select: { id: true, name: true } });
+        // El catálogo de origen trae espacios de relleno dentro de algunos nombres.
+        return [...new Set(rows.map(row => row.name.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+    }
     async saveFinancialInstitution(ctx: RequestContext, input: { id?: ID; name: string; kind: string; ruc?: string; active: boolean }) {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
         const name = input.name.trim().replace(/\s+/g, ' ');

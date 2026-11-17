@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { CreditCard, Globe, QrCode, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { CreditCard, Globe, Landmark, QrCode, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { useCheckout } from "../checkout-provider";
 import { useTranslations } from "next-intl";
 
@@ -58,7 +58,7 @@ export default function PaymentStep({ onComplete }: PaymentStepProps) {
                   <RadioGroupItem value={MANUAL_PAYMENT_CODE} id={MANUAL_PAYMENT_CODE} />
                 </div>
                 <div className="p-2 rounded-lg bg-background border flex items-center justify-center shrink-0">
-                  <QrCode className="h-6 w-6 text-emerald-600" />
+                  <Landmark className="h-6 w-6 text-emerald-600" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -68,6 +68,14 @@ export default function PaymentStep({ onComplete }: PaymentStepProps) {
                     </span>
                   </div>
                   <p className="text-sm text-muted-foreground mt-1.5">{t("manualMethodDescription")}</p>
+                  {/* Los tres medios de cada taller, con la transferencia bancaria primero (ECOMM-92). */}
+                  <ul className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {[{ icon: Landmark, key: "methodTransfer" }, { icon: QrCode, key: "methodWallet" }, { icon: Globe, key: "methodPayPal" }].map(({ icon: Icon, key }) => (
+                      <li key={key} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5">
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />{t(key as "methodTransfer" | "methodWallet" | "methodPayPal")}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             </Card>

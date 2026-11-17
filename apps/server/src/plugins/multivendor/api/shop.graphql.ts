@@ -21,6 +21,9 @@ export const shopApiExtensions = gql`
         "Productos publicados de cada taller activo; los talleres sin productos no aparecen."
         workshopProductCounts: [WorkshopProductCount!]!
 
+        "Nombres de las instituciones financieras activas, para sugerirlas en el comprobante de transferencia."
+        financialInstitutionNames: [String!]!
+
         "Tablas de tallas de los talleres dueños de hasta 100 productos; los talleres sin tabla propia reciben la de referencia."
         productSizeCharts(productIds: [ID!]!): [ProductSizeChart!]!
 

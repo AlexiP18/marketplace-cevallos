@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { CheckCircle2, Clock3, ExternalLink, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
 import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Price } from "@/features/pricing/price";
+import { toIntlLocale } from "@/platform/i18n/locale-utils";
+import { CopyButton } from "../../copy-button";
 import { ProofUpload } from "@/features/catalog/proof-upload";
 import type { ProofDraft } from "@/features/catalog/purchase";
-import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction } from "../actions";
+import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
 import { PayPalButton } from "./paypal-button";
 
 /**
@@ -26,7 +28,7 @@ export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string
     queryFn: async () => {
       const result = await getPaymentInstructions(jobId);
       if (result.error) throw new Error(result.error);
-      return result.instructions ?? [];
+      return result;
     },
   });
 
@@ -37,7 +39,7 @@ export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string
       </p>
     );
   }
-  if (instructions.error || !instructions.data) {
+  if (instructions.error || !instructions.data?.instructions) {
     // Si la reserva venció o ya no está disponible, el comprador puede volver a reservar sin recargar la página.
     return (
       <div role="alert" className="space-y-3 rounded-md border border-destructive/40 p-3 text-sm">
@@ -46,19 +48,21 @@ export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string
       </div>
     );
   }
-  const done = instructions.data.every((item) => item.paid || item.proofStatus === "PENDING" || item.proofStatus === "APPROVED");
-  const allPaid = instructions.data.every((item) => item.paid);
+  const { instructions: items = [], ...details } = instructions.data;
+  const done = items.every((item) => item.paid || item.proofStatus === "PENDING" || item.proofStatus === "APPROVED");
+  const allPaid = items.every((item) => item.paid);
   return (
     <section className="space-y-4" aria-label={t("manualInstructionsTitle")}>
       <div>
         <h3 className="font-semibold text-lg">{t("manualInstructionsTitle")}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{t("manualInstructionsHelp")}</p>
       </div>
-      {instructions.data.map((item) => (
+      {items.map((item) => (
         <WorkshopPayment
           key={item.channelCode}
           jobId={jobId}
           instruction={item}
+          details={details}
           onSent={() => client.invalidateQueries({ queryKey: ["payment-instructions", jobId] })}
         />
       ))}
@@ -71,8 +75,26 @@ export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string
   );
 }
 
-function WorkshopPayment({ jobId, instruction, onSent }: { jobId: string; instruction: PaymentInstruction; onSent: () => void }) {
+type PaymentDetails = Omit<PaymentInstructionsResult, "instructions" | "error">;
+
+/** Un dato de la cuenta, con botón para copiarlo si sirve para pegarlo en la app del banco. */
+function TransferRow({ label, value, copy, mono }: { label: string; value: ReactNode; copy?: string; mono?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={`flex min-w-0 items-center gap-2 text-right text-foreground ${mono ? "font-mono" : ""}`}>
+        <span className="break-all">{value}</span>
+        {copy && <CopyButton value={copy} label={label} />}
+      </dd>
+    </div>
+  );
+}
+
+function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: string; instruction: PaymentInstruction; details: PaymentDetails; onSent: () => void }) {
   const t = useTranslations("Checkout");
+  const intlLocale = toIntlLocale(useLocale());
+  const amountText = new Intl.NumberFormat(intlLocale, { style: "currency", currency: instruction.currencyCode }).format(instruction.amount / 100);
+  const deadline = details.expiresAt ? new Intl.DateTimeFormat(intlLocale, { dateStyle: "long", timeStyle: "short", hourCycle: "h23" }).format(new Date(details.expiresAt)) : null;
   const [proof, setProof] = useState<ProofDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -146,8 +168,8 @@ function WorkshopPayment({ jobId, instruction, onSent }: { jobId: string; instru
 
       {!paid && instruction.wallets.length > 0 && (
         <div className="space-y-2">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <QrCode className="h-4 w-4" /> {t("scanQrTitle")}
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <QrCode className="h-4 w-4" aria-hidden="true" /> {t("scanQrTitle")}
           </p>
           <div className="flex flex-wrap gap-4">
             {instruction.wallets.map((wallet) => {
@@ -182,32 +204,29 @@ function WorkshopPayment({ jobId, instruction, onSent }: { jobId: string; instru
         </div>
       )}
 
+      {/* Transferencia bancaria (ECOMM-92): pasos, datos completos de la cuenta y botones para copiarlos. */}
       {!paid && instruction.bankAccount && (
-        <div className="space-y-1 text-sm">
-          <p className="flex items-center gap-2 font-medium">
-            <Landmark className="h-4 w-4" /> {t("bankTransferTitle")}
-          </p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-muted-foreground">
-            <dt>{t("bankName")}</dt>
-            <dd className="text-foreground">{instruction.bankAccount.bankName}</dd>
-            <dt>{t("accountType")}</dt>
-            <dd className="text-foreground">{t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")}</dd>
-            <dt>{t("accountNumber")}</dt>
-            <dd className="font-mono text-foreground">{instruction.bankAccount.accountNumber}</dd>
-            {instruction.bankAccount.accountHolderName && (
-              <>
-                <dt>{t("accountHolder")}</dt>
-                <dd className="text-foreground">{instruction.bankAccount.accountHolderName}</dd>
-              </>
-            )}
+        <section className="space-y-3 rounded-lg border bg-muted/30 p-3" aria-labelledby={`transfer-${instruction.channelCode}`}>
+          <h4 id={`transfer-${instruction.channelCode}`} className="flex items-center gap-2 text-sm font-semibold">
+            <Landmark className="h-4 w-4" aria-hidden="true" /> {t("bankTransferTitle")}
+          </h4>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <li>{t("transferStepAmount", { amount: amountText, workshop: instruction.workshop })}</li>
+            {details.orderCode && <li>{t("transferStepReference", { code: details.orderCode })}</li>}
+            <li>{deadline ? t("transferStepProofBy", { deadline }) : t("transferStepProof")}</li>
+          </ol>
+          <dl className="divide-y rounded-md border bg-background text-sm">
+            <TransferRow label={t("bankName")} value={instruction.bankAccount.bankName} />
+            <TransferRow label={t("accountType")} value={t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")} />
+            <TransferRow label={t("accountNumber")} value={instruction.bankAccount.accountNumber} copy={instruction.bankAccount.accountNumber} mono />
+            {instruction.bankAccount.accountHolderName && <TransferRow label={t("accountHolder")} value={instruction.bankAccount.accountHolderName} />}
             {instruction.bankAccount.accountHolderId && (
-              <>
-                <dt>{t("accountHolderId")}</dt>
-                <dd className="font-mono text-foreground">{instruction.bankAccount.accountHolderId}</dd>
-              </>
+              <TransferRow label={t("accountHolderId")} value={instruction.bankAccount.accountHolderId} copy={instruction.bankAccount.accountHolderId} mono />
             )}
+            <TransferRow label={t("transferAmount")} value={amountText} copy={(instruction.amount / 100).toFixed(2)} mono />
+            {details.orderCode && <TransferRow label={t("transferReference")} value={details.orderCode} copy={details.orderCode} mono />}
           </dl>
-        </div>
+        </section>
       )}
 
       {!paid && status === "PENDING" && (
@@ -224,7 +243,7 @@ function WorkshopPayment({ jobId, instruction, onSent }: { jobId: string; instru
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {canSend && instruction.acceptsManualPayment && (
         <div className="space-y-3">
-          <ProofUpload proof={proof} setProof={setProof} title={t("proofForWorkshop", { workshop: instruction.workshop })} />
+          <ProofUpload proof={proof} setProof={setProof} title={t("proofForWorkshop", { workshop: instruction.workshop })} institutions={details.institutions} />
           <Button type="button" onClick={send} disabled={busy || !proof}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t("proofSendWorkshop")}
