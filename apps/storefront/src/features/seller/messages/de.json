@@ -35,14 +35,14 @@
     "whatsappProductMessage": "Hallo, {workshop}. Ich hätte gern Informationen zum Produkt „{product}“: {url}",
     "aboutTitle": "Über die Werkstatt",
     "scheduleTitle": "Öffnungszeiten",
-    "whatsappWholesaleIntro": "Hallo, {workshop}. Ich möchte „{product}“ im Großhandel kaufen.",
+    "whatsappWholesaleIntro": "Hallo, {workshop}. Ich möchte ein Großhandelsangebot für «{product}».",
     "whatsappColor": "Farbe: {value}",
     "whatsappUpper": "Obermaterial: {value}",
     "whatsappSole": "Sohle: {value}",
     "whatsappWholesaleImage": "Bild: {url}",
     "whatsappWholesaleCurve": "Kurve mit {count} Paaren:",
     "whatsappWholesaleLine": "• Größe {size}: {count, plural, one {# Paar} other {# Paare}}",
-    "whatsappWholesaleTotal": "Gesamt: {count} Paare · {total}",
+    "whatsappWholesaleTotal": "Gesamt: {count, plural, one {# Paar} other {# Paare}}",
     "whatsappWholesaleLink": "Produktseite: {url}",
     "hero": {
       "eyebrow": "Cevallos · Tungurahua · Ecuador",
@@ -69,7 +69,8 @@
     "quoteWhatsapp": "Größenlauf per WhatsApp anfragen",
     "quoteWhatsappLabel": "Größenlauf von {product} bei {workshop} per WhatsApp anfragen",
     "productAskTitle": "Fragen zu diesem Modell? Frag {workshop}",
-    "productAskBody": "Frage direkt bei der Werkstatt nach Größen, Farben oder Verfügbarkeit."
+    "productAskBody": "Frage direkt bei der Werkstatt nach Größen, Farben oder Verfügbarkeit.",
+    "whatsappWholesaleAskPrice": "Wie ist Ihr Großhandelspreis für diesen Größenlauf?"
   },
   "SellerRegistration": {
     "metaTitle": "Registrierung als Verkäufer / Lagerhalter | Schuh-Marktplatz",

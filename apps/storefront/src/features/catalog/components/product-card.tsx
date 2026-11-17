@@ -10,6 +10,7 @@ import { playFeedback } from "@/features/shopping/preferences";
 import { addCatalogItems } from "../actions";
 import { useLoginRequired } from "@/features/authentication/login-required";
 import { ProductWhatsappButton } from "@/features/seller/workshops/product-whatsapp";
+import { WholesaleQuote } from "./wholesale-quote";
 import { stockState, curveValid, money, type CatalogVariant } from "../model";
 
 export function ProductCard({
@@ -174,9 +175,14 @@ export function ProductCard({
                   ? t("lowStock", { count: variant.stockAvailable ?? 0 })
                   : t("availableStock", { count: variant.stockAvailable ?? 0 })}
           </span>
-          <strong className="font-mono text-xl tabular-nums">
-            {money(variant.priceWithTax, variant.currency)}
-          </strong>
+          {/* Mayorista B2B no muestra precios: se negocian con el taller (ECOMM-93). */}
+          {mode === "b2b" ? (
+            <span className="text-right text-xs font-semibold">{t("wholesalePriceNegotiable")}</span>
+          ) : (
+            <strong className="font-mono text-xl tabular-nums">
+              {money(variant.priceWithTax, variant.currency)}
+            </strong>
+          )}
         </div>
         {mode === "b2c" ? (
           <>
@@ -290,20 +296,13 @@ export function ProductCard({
                   ))}
                 </div>
                 <p className="font-mono text-sm">
-                  {total} / {t("pairs", { count: target })} ·{" "}
-                  {money(
-                    variants.reduce(
-                      (n, v) => n + (counts[v.id] || 0) * v.priceWithTax,
-                      0,
-                    ),
-                    variant.currency,
-                  )}
+                  {total} / {t("pairs", { count: target })}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {t(valid ? "curveReadyToQuote" : "curveQuoteHint")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {t("wholesalePrice")}
+                  {t("wholesaleNegotiateHint")}
                 </p>
               </section>
             )}
@@ -315,21 +314,24 @@ export function ProductCard({
         >
           {message || (demo ? t("demoDisabled") : t(mode === "b2b" ? "wholesaleQuoteOnly" : "reservationHelp"))}
         </p>
-        {!demo && (
-          <ProductWhatsappButton
+        {!demo && mode === "b2b" && (
+          // ECOMM-93: cotizar exige sesión y cédula o RUC; la curva va sin precios.
+          <WholesaleQuote
             contact={variant.whatsapp}
             productName={variant.name}
             productSlug={variant.slug}
-            wholesale={mode === "b2b" && total > 0 ? {
-              // ECOMM-83: la curva armada (tallas con pares), el total, la imagen y los detalles del modelo.
+            requireLogin={requireLogin}
+            curve={total > 0 ? {
               lines: variants.map((v) => ({ size: v.size || "—", quantity: counts[v.id] || 0 })),
-              total: money(variants.reduce((n, v) => n + (counts[v.id] || 0) * v.priceWithTax, 0), variant.currency),
               image: variant.image,
               color: variant.color,
               material: variant.material,
               sole: variant.sole,
             } : null}
           />
+        )}
+        {!demo && mode !== "b2b" && (
+          <ProductWhatsappButton contact={variant.whatsapp} productName={variant.name} productSlug={variant.slug} />
         )}
         {!demo && (
           <Link

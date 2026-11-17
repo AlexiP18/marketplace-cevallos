@@ -3,11 +3,12 @@ import {useLocale, useTranslations} from 'next-intl';
 import {buildCanonicalUrl} from '@/config/metadata';
 import {curveLines, messageImageUrl, productWhatsappHref, type CurvePair, type ProductWhatsappContact} from './contact';
 
-/** Curva armada en el catálogo Mayorista B2B (ECOMM-83): tallas con pares, total con precio, imagen y detalles. */
+/**
+ * Curva armada en el catálogo Mayorista B2B (ECOMM-83): tallas con pares, imagen y detalles. Sin precios: el precio
+ * mayorista se negocia con el taller (ECOMM-93).
+ */
 export interface WholesaleWhatsappCurve {
     lines: readonly CurvePair[];
-    /** Precio total ya formateado, por ejemplo «$336,60». */
-    total: string;
     image?: string | null;
     color?: string | null;
     material?: string | null;
@@ -20,7 +21,7 @@ const label = (value: string) => value.length <= 3 ? value.toLocaleUpperCase('es
 /**
  * Botón para pedir información de un producto al taller por WhatsApp (ECOMM-72). Sirve en componentes de servidor
  * y de cliente; va fuera del enlace de la tarjeta para no anidar enlaces. Con una curva mayorista armada, el mensaje
- * lleva la imagen, cada talla con sus pares y el total (ECOMM-83).
+ * lleva la imagen, cada talla con sus pares y el total de pares, y pide el precio mayorista (ECOMM-83, ECOMM-93).
  */
 export function ProductWhatsappButton({contact, productName, productSlug, wholesale, className = ''}: {
     contact?: ProductWhatsappContact | null;
@@ -50,7 +51,8 @@ export function ProductWhatsappButton({contact, productName, productSlug, wholes
             image && t('whatsappWholesaleImage', {url: image}),
             t('whatsappWholesaleCurve', {count: pairs}),
             ...lines.map(line => t('whatsappWholesaleLine', {size: line.size, count: line.quantity})),
-            t('whatsappWholesaleTotal', {count: pairs, total: wholesale.total}),
+            t('whatsappWholesaleTotal', {count: pairs}),
+            t('whatsappWholesaleAskPrice'),
             t('whatsappWholesaleLink', {url}),
         ].filter(Boolean).join('\n');
     } else {

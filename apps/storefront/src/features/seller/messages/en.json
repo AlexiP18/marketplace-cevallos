@@ -35,14 +35,14 @@
     "whatsappProductMessage": "Hello, {workshop}. I would like information about the product “{product}”: {url}",
     "aboutTitle": "About the workshop",
     "scheduleTitle": "Opening hours",
-    "whatsappWholesaleIntro": "Hello, {workshop}. I want to buy “{product}” wholesale.",
+    "whatsappWholesaleIntro": "Hello, {workshop}. I'd like a wholesale quote for «{product}».",
     "whatsappColor": "Color: {value}",
     "whatsappUpper": "Upper: {value}",
     "whatsappSole": "Sole: {value}",
     "whatsappWholesaleImage": "Image: {url}",
     "whatsappWholesaleCurve": "Curve of {count} pairs:",
     "whatsappWholesaleLine": "• Size {size}: {count, plural, one {# pair} other {# pairs}}",
-    "whatsappWholesaleTotal": "Total: {count} pairs · {total}",
+    "whatsappWholesaleTotal": "Total: {count, plural, one {# pair} other {# pairs}}",
     "whatsappWholesaleLink": "Product page: {url}",
     "hero": {
       "eyebrow": "Cevallos · Tungurahua · Ecuador",
@@ -69,7 +69,8 @@
     "quoteWhatsapp": "Quote size run on WhatsApp",
     "quoteWhatsappLabel": "Quote the {product} size run with {workshop} on WhatsApp",
     "productAskTitle": "Questions about this model? Ask {workshop}",
-    "productAskBody": "Ask about sizes, colors or availability directly with the workshop."
+    "productAskBody": "Ask about sizes, colors or availability directly with the workshop.",
+    "whatsappWholesaleAskPrice": "What is your wholesale price for this size run?"
   },
   "SellerRegistration": {
     "metaTitle": "Seller / Warehouse Registration | Footwear Marketplace",

@@ -43,7 +43,7 @@ test('«Mi cuenta» edita el celular obligatorio y la cédula o el RUC', () => {
 
 test('Mayorista B2B solo cotiza por WhatsApp: sin curvas al carrito ni cédula para comprar (ECOMM-91)', () => {
     const actions = read('features/catalog/actions.ts');
-    assert.doesNotMatch(actions, /addWholesaleItemsToOrder|requiresIdentification|getCustomerContact/);
+    assert.doesNotMatch(actions, /addWholesaleItemsToOrder|requiresIdentification/);
     assert.match(actions, /mutation AddCatalogItems\(\$inputs:\[AddItemInput!\]!\)\{addItemsToOrder\(inputs:\$inputs\)/);
     const card = read('features/catalog/components/product-card.tsx');
     assert.match(card, /await addCatalogItems\(\[\{ productVariantId: variant\.id, quantity: 1 \}\]\)/, 'solo el par al detal');
@@ -66,8 +66,8 @@ test('los mensajes nuevos existen en los tres idiomas', () => {
         assert.ok(account.phoneNumber && account.identification && account.identificationHint && account.phoneNumberValidation, locale);
         const catalog = JSON.parse(read(`features/catalog/messages/${locale}.json`)).Catalog;
         for (const key of ['wholesaleQuoteOnly', 'curveReadyToQuote', 'curveQuoteHint']) assert.ok(catalog[key], `${locale}.${key}`);
-        assert.equal(catalog.identificationTitle, undefined, `${locale}: sin el aviso de cédula para comprar al por mayor`);
-        assert.doesNotMatch(`${auth.identificationHint} ${account.identificationHint}`, /mayor|wholesale|Großhandel/i, `${locale}: la cédula ya no es obligatoria al por mayor`);
+        for (const key of ['identificationTitle', 'identificationBody', 'identificationLabel', 'identificationSave', 'identificationSaving']) assert.ok(catalog[key], `${locale}.${key} (ECOMM-93: para cotizar)`);
+        assert.match(`${auth.identificationHint} ${account.identificationHint}`, /cotizar|quote|Anfrage/i, `${locale}: la cédula es necesaria para cotizar al por mayor (ECOMM-93)`);
         const workshops = JSON.parse(read(`features/seller/messages/${locale}.json`)).Workshops;
         for (const key of ['quoteWhatsapp', 'quoteWhatsappLabel', 'productAskTitle', 'productAskBody']) assert.ok(workshops[key], `${locale}.${key}`);
     }

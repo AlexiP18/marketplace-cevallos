@@ -23,28 +23,33 @@ test('la imagen solo se enlaza si es https o el servidor local de desarrollo', (
     }
 });
 
-test('la tarjeta mayorista envía la curva armada y el botón arma el mensaje con imagen, tallas y total', () => {
+test('la tarjeta mayorista envía la curva armada y el botón arma el mensaje con imagen, tallas y pares, sin precios (ECOMM-93)', () => {
     const card = read('features/catalog/components/product-card.tsx');
-    assert.match(card, /wholesale=\{mode === "b2b" && total > 0 \? \{/);
+    assert.match(card, /curve=\{total > 0 \? \{/);
+    assert.doesNotMatch(card.slice(card.indexOf('<WholesaleQuote')), /total: money/, 'la curva no lleva precio');
     assert.match(card, /lines: variants\.map\(\(v\) => \(\{ size: v\.size \|\| "—", quantity: counts\[v\.id\] \|\| 0 \}\)\)/);
     assert.match(card, /image: variant\.image/);
     const button = read('features/seller/workshops/product-whatsapp.tsx');
     assert.match(button, /if \(wholesale && lines\.length\)/);
-    const order = ['whatsappWholesaleIntro', 'whatsappWholesaleImage', 'whatsappWholesaleCurve', 'whatsappWholesaleLine', 'whatsappWholesaleTotal', 'whatsappWholesaleLink'].map(key => button.indexOf(`t('${key}'`));
+    const order = ['whatsappWholesaleIntro', 'whatsappWholesaleImage', 'whatsappWholesaleCurve', 'whatsappWholesaleLine', 'whatsappWholesaleTotal', 'whatsappWholesaleAskPrice', 'whatsappWholesaleLink'].map(key => button.indexOf(`t('${key}'`));
+    assert.match(button, /t\('whatsappWholesaleTotal', \{count: pairs\}\)/, 'el total son pares, no dinero');
     assert.deepEqual([...order].sort((a, b) => a - b), order, 'la imagen va antes que la ficha: WhatsApp muestra la vista previa del primer enlace');
     assert.ok(order.every(index => index > 0));
     assert.match(button, /\.filter\(Boolean\)\.join\('\\n'\)/);
 });
 
 test('los mensajes de la curva existen en los tres idiomas y cuentan pares en singular y plural', () => {
-    const keys = ['whatsappWholesaleIntro', 'whatsappColor', 'whatsappUpper', 'whatsappSole', 'whatsappWholesaleImage', 'whatsappWholesaleCurve', 'whatsappWholesaleLine', 'whatsappWholesaleTotal', 'whatsappWholesaleLink'];
+    const keys = ['whatsappWholesaleIntro', 'whatsappColor', 'whatsappUpper', 'whatsappSole', 'whatsappWholesaleImage', 'whatsappWholesaleCurve', 'whatsappWholesaleLine', 'whatsappWholesaleTotal', 'whatsappWholesaleAskPrice', 'whatsappWholesaleLink'];
     const expected = {es: ['• Talla 38: 1 par', '• Talla 39: 3 pares'], en: ['• Size 38: 1 pair', '• Size 39: 3 pairs'], de: ['• Größe 38: 1 Paar', '• Größe 39: 3 Paare']};
     for (const locale of ['es', 'en', 'de']) {
         const messages = JSON.parse(read(`features/seller/messages/${locale}.json`)).Workshops;
         for (const key of keys) assert.ok(messages[key], `${locale}.${key}`);
         const line = new IntlMessageFormat(messages.whatsappWholesaleLine, locale);
         assert.deepEqual([line.format({size: '38', count: 1}), line.format({size: '39', count: 3})], expected[locale]);
-        assert.match(new IntlMessageFormat(messages.whatsappWholesaleTotal, locale).format({count: 6, total: '$336,60'}), /6 .*\$336,60/);
+        const total = new IntlMessageFormat(messages.whatsappWholesaleTotal, locale);
+        assert.match(total.format({count: 6}), /6 /);
+        assert.doesNotMatch(`${messages.whatsappWholesaleTotal} ${messages.whatsappWholesaleIntro} ${messages.whatsappWholesaleAskPrice}`, /\{total\}|\$/, `${locale}: sin precios en la cotización (ECOMM-93)`);
+        assert.equal(total.format({count: 1}), expected[locale][0].replace(/• \S+ 38: /, `${messages.whatsappWholesaleTotal.split('{')[0]}`), `${locale}: singular`);
     }
 });
 

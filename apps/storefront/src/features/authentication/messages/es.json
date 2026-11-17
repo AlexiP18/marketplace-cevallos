@@ -55,7 +55,7 @@
     "resetPassword": "Restablecer contraseña",
     "resettingPassword": "Restableciendo…",
     "identificationLabel": "Cédula o RUC (opcional)",
-    "identificationHint": "Opcional. Cédula de 10 dígitos o RUC de 13."
+    "identificationHint": "Opcional para comprar al detal; necesaria para cotizar al por mayor (Mayorista B2B). Cédula de 10 dígitos o RUC de 13."
   },
   "Verify": {
     "invalidLink": "Enlace de verificación inválido",

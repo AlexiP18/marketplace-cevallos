@@ -6,6 +6,8 @@ import { setAuthToken } from "@/platform/vendure/auth-token";
 import { updateTag } from "next/cache";
 import { loadCatalog } from "./data";
 import { getActiveCustomer } from "@/features/account/customer";
+import { getCustomerContact } from "@/features/account/identity";
+import { validateEcuadorId } from "@/lib/ecuador-id";
 import { readFilters } from "./model";
 export async function refreshCatalog(params: string) {
   return loadCatalog(readFilters(new URLSearchParams(params)));
@@ -94,4 +96,14 @@ export interface CartOrder {
     } | null;
     productVariant: { id: string; name: string; sku: string };
   }[];
+}
+
+/**
+ * Cotizar al por mayor por WhatsApp exige sesión y una cédula o RUC válida en la cuenta (ECOMM-93). Se lee del
+ * cliente en el servidor de Vendure; la tienda no muestra el WhatsApp del taller hasta cumplirlo.
+ */
+export async function wholesaleQuoteEligibility(): Promise<{ loggedIn: boolean; hasIdentification: boolean }> {
+  if (!(await getActiveCustomer())) return { loggedIn: false, hasIdentification: false };
+  const identification = (await getCustomerContact())?.identificacion ?? "";
+  return { loggedIn: true, hasIdentification: Boolean(identification) && validateEcuadorId(identification).valid };
 }

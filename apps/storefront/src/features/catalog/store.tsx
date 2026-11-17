@@ -5,8 +5,9 @@ import { useCatalogPreview } from "./purchase";
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Search, SlidersHorizontal, Footprints, RefreshCw } from "lucide-react";
+import { Search, SlidersHorizontal, Footprints, RefreshCw, Handshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/platform/i18n/navigation";
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { playFeedback } from "@/features/shopping/preferences";
 import { refreshCatalog } from "./actions";
@@ -137,6 +138,20 @@ export function Catalog({
         <p className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-sm text-amber-900">
           {t("demoNotice")}
         </p>
+      )}
+      {/* ECOMM-93: en Mayorista B2B no hay precios; se negocian con cada taller y cotizar exige cédula o RUC. */}
+      {filters.modo === "b2b" && (
+        <aside className="wholesale-notice" aria-labelledby="wholesale-notice-title">
+          <Handshake className="size-6 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 space-y-1">
+            <h2 id="wholesale-notice-title" className="font-display text-base font-bold">{t("wholesaleNoticeTitle")}</h2>
+            <p className="text-sm">{t("wholesaleNoticeBody")}</p>
+            <p className="text-sm">
+              {t("wholesaleNoticeIdentification")}{" "}
+              <Link href="/account/profile" className="font-semibold underline underline-offset-4">{t("wholesaleNoticeAccount")}</Link>
+            </p>
+          </div>
+        </aside>
       )}
       <div className="catalog-toolbar">
         <form

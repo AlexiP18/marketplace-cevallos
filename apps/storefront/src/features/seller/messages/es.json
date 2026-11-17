@@ -35,14 +35,14 @@
     "whatsappProductMessage": "Hola, {workshop}. Quiero información sobre el producto «{product}»: {url}",
     "aboutTitle": "Sobre el taller",
     "scheduleTitle": "Horario de atención",
-    "whatsappWholesaleIntro": "Hola, {workshop}. Quiero comprar al por mayor «{product}».",
+    "whatsappWholesaleIntro": "Hola, {workshop}. Quiero cotizar al por mayor «{product}».",
     "whatsappColor": "Color: {value}",
     "whatsappUpper": "Capellada: {value}",
     "whatsappSole": "Suela: {value}",
     "whatsappWholesaleImage": "Imagen: {url}",
     "whatsappWholesaleCurve": "Curva de {count} pares:",
     "whatsappWholesaleLine": "• Talla {size}: {count, plural, one {# par} other {# pares}}",
-    "whatsappWholesaleTotal": "Total: {count} pares · {total}",
+    "whatsappWholesaleTotal": "Total: {count, plural, one {# par} other {# pares}}",
     "whatsappWholesaleLink": "Ficha del producto: {url}",
     "hero": {
       "eyebrow": "Cevallos · Tungurahua · Ecuador",
@@ -69,7 +69,8 @@
     "quoteWhatsapp": "Cotizar curva por WhatsApp",
     "quoteWhatsappLabel": "Cotizar la curva de {product} con {workshop} por WhatsApp",
     "productAskTitle": "¿Dudas sobre este modelo? Pregunta a {workshop}",
-    "productAskBody": "Consulta tallas, colores o disponibilidad directamente con el taller."
+    "productAskBody": "Consulta tallas, colores o disponibilidad directamente con el taller.",
+    "whatsappWholesaleAskPrice": "¿Cuál es su precio mayorista para esta curva?"
   },
   "SellerRegistration": {
     "metaTitle": "Registro de Vendedor / Almacenista | Marketplace de Calzado",

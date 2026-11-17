@@ -39,7 +39,6 @@
     "adding": "Añadiendo…",
     "reservePair": "Reservar par",
     "buildCurve": "Armar curva · 6 / 12 pares",
-    "wholesalePrice": "Precio por par vigente. Sin descuentos mayoristas supuestos.",
     "demoDisabled": "Demo: las operaciones de compra están desactivadas.",
     "reservationHelp": "La reserva se confirma al completar cliente y envío.",
     "viewModel": "Ver modelo",
@@ -127,6 +126,21 @@
     "downloadPreview": "Descargar PDF para revisarlo",
     "curveReadyToQuote": "Curva lista: envíala al taller con «Cotizar curva por WhatsApp».",
     "curveQuoteHint": "Elige las tallas hasta completar los pares; luego cotiza la curva por WhatsApp.",
-    "wholesaleQuoteOnly": "Mayorista B2B es para cotizar por WhatsApp con el taller. Para comprar, cambia a «Compra al detal»."
+    "wholesaleQuoteOnly": "Mayorista B2B es para cotizar por WhatsApp con el taller. Para comprar, cambia a «Compra al detal».",
+    "wholesalePriceNegotiable": "Precio mayorista: se negocia con el taller",
+    "wholesaleNegotiateHint": "Los precios mayoristas no se publican: el taller te los da al cotizar por WhatsApp.",
+    "wholesaleNoticeTitle": "Precios mayoristas: se negocian con cada taller",
+    "wholesaleNoticeBody": "En Mayorista B2B no mostramos precios. Arma la curva y cotízala por WhatsApp: el taller te da su precio mayorista por contacto directo. Las compras se hacen en «Compra al detal».",
+    "wholesaleNoticeIdentification": "Para cotizar necesitas iniciar sesión y tener tu cédula o RUC registrada en tu cuenta.",
+    "wholesaleNoticeAccount": "Registrar mi cédula o RUC",
+    "quoteNeedsLogin": "Para cotizar, ingresa a tu cuenta.",
+    "quoteNeedsIdentification": "Para cotizar, registra tu cédula o RUC.",
+    "identificationTitle": "Registra tu cédula o RUC para cotizar",
+    "identificationBody": "Los talleres cotizan al por mayor a clientes identificados: cédula de 10 dígitos o RUC de 13. Se guarda en tu cuenta.",
+    "identificationLabel": "Cédula o RUC",
+    "identificationSave": "Guardar y continuar",
+    "identificationSaving": "Guardando…",
+    "quoteCurveWhatsapp": "Cotizar curva por WhatsApp",
+    "quoteAskWhatsapp": "Consultar por WhatsApp"
   }
 }

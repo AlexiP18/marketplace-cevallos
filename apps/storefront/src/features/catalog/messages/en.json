@@ -39,7 +39,6 @@
     "adding": "Adding…",
     "reservePair": "Reserve a pair",
     "buildCurve": "Build a size run · 6 / 12 pairs",
-    "wholesalePrice": "Current price per pair. No assumed wholesale discounts.",
     "demoDisabled": "Demo: purchasing is disabled.",
     "reservationHelp": "Your reservation is confirmed after customer and delivery details.",
     "viewModel": "View model",
@@ -127,6 +126,21 @@
     "downloadPreview": "Download PDF to review it",
     "curveReadyToQuote": "Size run ready: send it to the workshop with «Quote size run on WhatsApp».",
     "curveQuoteHint": "Pick sizes until the pairs are complete, then quote the size run on WhatsApp.",
-    "wholesaleQuoteOnly": "Wholesale B2B is for quotes on WhatsApp with the workshop. To buy, switch to «Retail purchase»."
+    "wholesaleQuoteOnly": "Wholesale B2B is for quotes on WhatsApp with the workshop. To buy, switch to «Retail purchase».",
+    "wholesalePriceNegotiable": "Wholesale price: negotiated with the workshop",
+    "wholesaleNegotiateHint": "Wholesale prices are not published: the workshop gives them to you when you request a quote on WhatsApp.",
+    "wholesaleNoticeTitle": "Wholesale prices are negotiated with each workshop",
+    "wholesaleNoticeBody": "Wholesale B2B shows no prices. Build your size run and request a quote on WhatsApp: the workshop gives you its wholesale price through direct contact. Purchases are made in «Retail purchase».",
+    "wholesaleNoticeIdentification": "To request a quote you need to sign in and have your Ecuadorian ID or RUC on your account.",
+    "wholesaleNoticeAccount": "Add my ID or RUC",
+    "quoteNeedsLogin": "Sign in to request a quote.",
+    "quoteNeedsIdentification": "Add your ID or RUC to request a quote.",
+    "identificationTitle": "Add your ID or RUC to request a quote",
+    "identificationBody": "Workshops quote wholesale prices to identified customers: a 10-digit ID or a 13-digit RUC. It is saved to your account.",
+    "identificationLabel": "ID or RUC",
+    "identificationSave": "Save and continue",
+    "identificationSaving": "Saving…",
+    "quoteCurveWhatsapp": "Quote size run on WhatsApp",
+    "quoteAskWhatsapp": "Ask on WhatsApp"
   }
 }

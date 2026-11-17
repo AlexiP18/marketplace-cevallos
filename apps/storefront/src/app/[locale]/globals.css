@@ -114,6 +114,11 @@
   .workshop-viewport [data-copy] { display: none; }
   .workshop-pause { display: none; }
 }
+/* Aviso de Mayorista B2B (ECOMM-93): precios a negociar con el taller y cédula o RUC para cotizar. */
+.wholesale-notice { display: flex; gap: .875rem; align-items: flex-start; margin: 1rem 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid #C86428; border-left-width: 4px; border-radius: .5rem; background: #FBF1EA; color: #3A1D0C; }
+.dark .wholesale-notice { background: #3A2418; color: #F6E3D6; border-color: #E49A70; }
+.wholesale-notice svg { color: #A04018; }
+.dark .wholesale-notice svg { color: #E49A70; }
 .product-spotlight { display: block; border-radius: 1rem; background: white; color: #142b39; overflow: hidden; }
 .product-card { border: 1px solid var(--border); border-radius: .75rem; background: var(--card); transition: border-color .18s, box-shadow .18s; }
 .product-card:hover { border-color: #859fae; box-shadow: 0 5px 18px #142f400c; }

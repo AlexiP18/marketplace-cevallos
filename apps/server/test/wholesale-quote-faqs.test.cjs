@@ -25,3 +25,21 @@ test('las preguntas frecuentes de compra al por mayor pasan a cotización, sin p
     assert.match(queries[0].sql, /SET "answer" = \$2[\s\S]*"answer" = \$3/, 'al revertir, solo las que siguen con el texto nuevo');
     assert.equal(fs.readFileSync(path.join(__dirname, '../src/migrations/1791777600000-wholesale-quote-faqs.ts'), 'utf8').match(/^export /gm).length, 1, 'TypeORM instancia cada exportación');
 });
+
+test('ECOMM-93 encadena las respuestas de ECOMM-91: sin precios y con cédula o RUC para cotizar', async () => {
+    const { WholesaleQuoteIdentificationFaqs1791777700000 } = require('../src/migrations/1791777700000-wholesale-quote-identification-faqs');
+    const previous = [];
+    await new WholesaleQuoteFaqs1791777600000().up({ query: async (sql, params) => { previous.push(params); } });
+    const queries = [];
+    await new WholesaleQuoteIdentificationFaqs1791777700000().up({ query: async (sql, params) => { queries.push({ sql, params }); } });
+    assert.equal(queries.length, 2);
+    for (const [index, { sql, params: [question, before, after] }] of queries.entries()) {
+        assert.equal(question, previous[index][0]);
+        assert.equal(before, previous[index][2], 'parte del texto que dejó ECOMM-91');
+        assert.match(sql, /"answer" = \$2/, 'no pisa respuestas editadas');
+        assert.equal(validateFaqInput({ audience: 'BUYER', category: 'General', question, answer: after }).error, undefined, question);
+        assert.match(after, /cédula o RUC|cédula o el RUC|necesaria para cotizar/);
+    }
+    assert.match(queries[1].params[2], /no se muestran precios[\s\S]*precio mayorista por contacto directo/);
+    assert.equal(fs.readFileSync(path.join(__dirname, '../src/migrations/1791777700000-wholesale-quote-identification-faqs.ts'), 'utf8').match(/^export /gm).length, 1);
+});

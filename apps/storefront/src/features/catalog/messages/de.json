@@ -39,7 +39,6 @@
     "adding": "Wird hinzugefügt…",
     "reservePair": "Paar reservieren",
     "buildCurve": "Größenlauf zusammenstellen · 6 / 12 Paare",
-    "wholesalePrice": "Aktueller Preis pro Paar. Keine angenommenen Großhandelsrabatte.",
     "demoDisabled": "Demo: Einkäufe sind deaktiviert.",
     "reservationHelp": "Die Reservierung wird nach Eingabe der Kunden- und Versanddaten bestätigt.",
     "viewModel": "Modell ansehen",
@@ -127,6 +126,21 @@
     "downloadPreview": "PDF zur Prüfung herunterladen",
     "curveReadyToQuote": "Größenlauf fertig: Sende ihn mit «Größenlauf per WhatsApp anfragen» an die Werkstatt.",
     "curveQuoteHint": "Wähle die Größen, bis die Paare vollständig sind, und frage den Größenlauf dann per WhatsApp an.",
-    "wholesaleQuoteOnly": "Großhandel B2B dient für Angebote per WhatsApp mit der Werkstatt. Zum Kaufen wechsle zu «Einzelkauf»."
+    "wholesaleQuoteOnly": "Großhandel B2B dient für Angebote per WhatsApp mit der Werkstatt. Zum Kaufen wechsle zu «Einzelkauf».",
+    "wholesalePriceNegotiable": "Großhandelspreis: wird mit der Werkstatt verhandelt",
+    "wholesaleNegotiateHint": "Großhandelspreise werden nicht veröffentlicht: Die Werkstatt nennt sie dir bei der Anfrage per WhatsApp.",
+    "wholesaleNoticeTitle": "Großhandelspreise werden mit jeder Werkstatt verhandelt",
+    "wholesaleNoticeBody": "Im Großhandel B2B zeigen wir keine Preise. Stelle den Größenlauf zusammen und frage ihn per WhatsApp an: Die Werkstatt nennt dir ihren Großhandelspreis im direkten Kontakt. Gekauft wird im «Einzelkauf».",
+    "wholesaleNoticeIdentification": "Für eine Anfrage musst du angemeldet sein und deine Ausweisnummer oder RUC im Konto hinterlegt haben.",
+    "wholesaleNoticeAccount": "Ausweisnummer oder RUC hinterlegen",
+    "quoteNeedsLogin": "Melde dich für eine Anfrage an.",
+    "quoteNeedsIdentification": "Hinterlege deine Ausweisnummer oder RUC für eine Anfrage.",
+    "identificationTitle": "Ausweisnummer oder RUC für die Anfrage hinterlegen",
+    "identificationBody": "Werkstätten nennen Großhandelspreise nur identifizierten Kunden: Ausweisnummer mit 10 oder RUC mit 13 Ziffern. Sie wird in deinem Konto gespeichert.",
+    "identificationLabel": "Ausweisnummer oder RUC",
+    "identificationSave": "Speichern und fortfahren",
+    "identificationSaving": "Wird gespeichert…",
+    "quoteCurveWhatsapp": "Größenlauf per WhatsApp anfragen",
+    "quoteAskWhatsapp": "Per WhatsApp fragen"
   }
 }
