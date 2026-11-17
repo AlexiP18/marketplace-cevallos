@@ -1,0 +1,33 @@
+# support-center Specification
+
+## Purpose
+Centro de «Ayuda y soporte»: preguntas frecuentes para compradores y talleres, y contactos de soporte técnico, publicados en la tienda y el dashboard y administrados por el superadministrador.
+
+## Requirements
+
+### Requirement: Preguntas frecuentes por público
+La plataforma SHALL guardar preguntas frecuentes para compradores o para talleres, con tema, orden y estado publicada u oculta. La tienda SHALL mostrar las preguntas publicadas de compradores y de talleres, agrupadas por tema y en el orden definido. El dashboard SHALL mostrar a los almacenes las preguntas publicadas para talleres. Las preguntas ocultas no SHALL mostrarse fuera del editor.
+
+#### Scenario: Pregunta oculta
+- **GIVEN** una pregunta para compradores marcada como oculta
+- **WHEN** un visitante abre «Ayuda y soporte» en la tienda
+- **THEN** no la ve, y sí ve las demás publicadas agrupadas por tema
+
+### Requirement: Contactos de soporte técnico
+La plataforma SHALL guardar un correo, un teléfono de Ecuador (celular o fijo), un WhatsApp (celular de Ecuador) y un horario de soporte técnico. La tienda y el dashboard de los almacenes SHALL mostrarlos con enlaces de correo, llamada y WhatsApp. Sin correo, teléfono ni WhatsApp, la tienda no SHALL mostrar la sección de soporte.
+
+#### Scenario: Contactos configurados
+- **GIVEN** el correo `soporte@calzarte.ec`, el teléfono `03 274 1234` y el WhatsApp `096 264 6958`
+- **WHEN** un visitante abre «Ayuda y soporte»
+- **THEN** ve los enlaces `mailto:`, `tel:+59332741234` y `https://wa.me/593962646958`
+
+#### Scenario: Datos inválidos
+- **WHEN** el superadministrador guarda un correo sin dominio o un teléfono que no es de Ecuador
+- **THEN** el servidor rechaza el cambio con el motivo
+
+### Requirement: Edición reservada al superadministrador
+Solo el superadministrador SHALL crear, editar, ocultar, ordenar y borrar preguntas, y guardar los contactos. El servidor SHALL comprobarlo aunque se llame a la API directamente.
+
+#### Scenario: Almacén intenta editar
+- **WHEN** el administrador de un almacén intenta crear una pregunta o guardar los contactos por la API
+- **THEN** la API responde que no está autorizado

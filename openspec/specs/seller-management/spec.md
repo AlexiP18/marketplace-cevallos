@@ -22,7 +22,7 @@ El formulario SHALL generar el slug desde el nombre del negocio y SHALL mostrarl
 - **THEN** el slug visible se actualiza automáticamente
 
 ### Requirement: Validación de contacto y enlaces
-El formulario SHALL validar correo, números móviles ecuatorianos y enlaces de redes sociales antes del envío; los campos de celular SHALL limitarse a diez dígitos.
+El formulario SHALL validar correo, números móviles ecuatorianos y redes sociales en el paso donde se escriben; los campos de celular SHALL limitarse a diez dígitos. Instagram, Facebook y TikTok SHALL aceptar el usuario (@tutienda) o el enlace con o sin https de su propia red, y el servidor SHALL guardar el enlace completo. Llegar al último paso MUST NOT enviar el formulario.
 
 #### Scenario: Celular excesivo
 - **GIVEN** un campo de celular del formulario
@@ -31,8 +31,16 @@ El formulario SHALL validar correo, números móviles ecuatorianos y enlaces de 
 
 #### Scenario: Enlace de red social inválido
 - **GIVEN** un enlace de red social informado
-- **WHEN** no es una URL HTTP o HTTPS válida
-- **THEN** se indica el error antes de crear al vendedor
+- **WHEN** no es un usuario válido ni una URL HTTP o HTTPS de su red
+- **THEN** se indica el error en su campo antes de crear al vendedor
+
+#### Scenario: Usuario con arroba
+- **WHEN** el taller escribe «@calzados.andes» en Instagram y registra
+- **THEN** se guarda `https://www.instagram.com/calzados.andes`
+
+#### Scenario: Llegar al paso de pagos
+- **WHEN** el taller pulsa «Siguiente» en el paso 3
+- **THEN** ve el paso de pagos sin mensajes de error
 
 ### Requirement: Identidad y correo únicos
 El alta SHALL validar la cédula o RUC según el campo fiscal correspondiente y SHALL rechazar un correo de acceso ya registrado.
@@ -128,11 +136,27 @@ Un administrador del almacén SHALL poder crear, editar y desactivar usuarios as
 - **THEN** la cuenta se elimina lógicamente y deja de aparecer entre los usuarios activos
 
 ### Requirement: Billeteras digitales del taller
-El administrador del taller o el superadministrador SHALL registrar códigos QR de billeteras digitales elegidas de una lista fija, como máximo uno por billetera, usando imágenes del canal del taller. La lista fija SHALL incluir DeUna y Peigo. El registro de vendedores SHALL dejar de ofrecer Payphone y DeUna como modalidades; aceptar billetera digital SHALL deducirse de tener al menos un QR.
+El administrador del taller o el superadministrador SHALL configurar billeteras de una lista fija que incluye DeUna y Peigo, una configuración por billetera, con un QR del canal del taller, un enlace de pago `https`, o ambos. El registro de vendedores SHALL permitir declarar DeUna y Peigo como modalidades; declararlas no habilita el cobro: aceptar billetera digital SHALL deducirse de tener al menos una billetera configurada.
 
 #### Scenario: QR de una billetera no admitida
 - **WHEN** se intenta registrar un QR para una billetera fuera de la lista o con un archivo que no es imagen
 - **THEN** el servidor rechaza el cambio sin modificar las billeteras existentes
+
+#### Scenario: Solo enlace de pago
+- **WHEN** el taller guarda DeUna con el enlace `https://pagar.deuna.app/cobro/123` y sin QR
+- **THEN** la billetera queda configurada y se ofrece al comprador con ese enlace
+
+#### Scenario: Enlace inseguro
+- **WHEN** el enlace usa `http`, otro esquema, o incluye usuario y contraseña
+- **THEN** el servidor rechaza el cambio sin modificar las billeteras existentes
+
+#### Scenario: Billetera vacía
+- **WHEN** se envía una billetera sin QR ni enlace
+- **THEN** el servidor rechaza el cambio con el motivo
+
+#### Scenario: Declarar billeteras en el registro
+- **WHEN** el taller elige solo DeUna y Peigo como modalidades y registra
+- **THEN** el registro se acepta, el resumen y el dashboard muestran DeUna y Peigo, y el comprador no las ve hasta que se configuren en «Cobros»
 
 ### Requirement: Página del taller configurable por el almacén
 El administrador del almacén del canal activo SHALL poder configurar el fondo, los colores principal y de acento, el lema, la descripción, el horario y los datos de contacto visibles de la página de su taller. El servidor SHALL validar estos valores y SHALL aceptar como fondo solo imágenes del canal del almacén.
@@ -151,3 +175,63 @@ El administrador del almacén del canal activo SHALL poder configurar el fondo, 
 - **GIVEN** un bodeguero del almacén
 - **WHEN** intenta consultar o guardar la página del taller
 - **THEN** la operación se rechaza
+
+### Requirement: Tabla de tallas del taller
+El administrador del almacén del canal activo SHALL poder registrar, para cada número de calzado, el largo del pie que calza con su horma, en centímetros o milímetros. El sistema SHALL guardar la medida en milímetros y SHALL rechazar números inválidos o repetidos, largos fuera de 8 a 35 cm y largos que no crezcan con el número.
+
+#### Scenario: Registro en centímetros
+- **GIVEN** el administrador del almacén en su canal
+- **WHEN** registra el número 38 con 24,3 cm y el 39 con 25,0 cm, y guarda
+- **THEN** la tabla queda guardada como 243 mm y 250 mm, asociada a su almacén
+
+#### Scenario: Largo que no crece con el número
+- **GIVEN** una tabla con el 38 en 24,3 cm
+- **WHEN** el administrador registra el 39 con 20 cm
+- **THEN** la tabla se rechaza indicando que el 39 debe medir más que el 38
+
+#### Scenario: Usuario sin permiso
+- **GIVEN** un bodeguero del almacén
+- **WHEN** intenta consultar o guardar la tabla de tallas
+- **THEN** la operación se rechaza
+
+### Requirement: Tabla de tallas de referencia por defecto
+Un almacén sin tabla propia SHALL usar una tabla de referencia general, con medidas promedio del 20 al 45, que puede editar y guardar como propia. SHALL poder volver a la tabla de referencia, lo que borra su tabla propia.
+
+#### Scenario: Almacén nuevo
+- **GIVEN** un almacén que nunca guardó su tabla de tallas
+- **WHEN** abre «Tabla de tallas»
+- **THEN** ve la tabla de referencia con el aviso de que son medidas promedio y puede editarla y guardarla
+
+#### Scenario: Volver a la referencia
+- **GIVEN** un almacén con tabla propia
+- **WHEN** elige volver a la tabla de referencia
+- **THEN** su tabla propia se borra y la tienda vuelve a mostrar la referencia para sus productos
+
+### Requirement: Ubicación del local en Google Maps
+El almacén SHALL poder registrar un enlace opcional a la ubicación de su local en Google Maps. El servidor SHALL aceptar solo enlaces `https` de dominios de Google Maps. Guardar los datos del almacén no SHALL fallar por un logo que no cambió.
+
+#### Scenario: Enlace válido
+- **GIVEN** el administrador de un almacén en «Mi almacén»
+- **WHEN** guarda un enlace de `maps.app.goo.gl` o `google.com/maps`
+- **THEN** el enlace queda guardado en su perfil
+
+#### Scenario: Enlace de otro sitio
+- **GIVEN** el administrador de un almacén
+- **WHEN** intenta guardar un enlace que no es de Google Maps
+- **THEN** se rechaza indicando los dominios permitidos
+
+### Requirement: Productos publicados por taller
+La Shop API SHALL informar, sin sesión, cuántos productos publicados tiene cada taller activo. SHALL contar productos activos, visibles en el canal de la tienda, con alguna variante activa allí y de un único taller, igual que el catálogo público. Los talleres sin productos MUST NOT aparecer.
+
+#### Scenario: Conteo coincidente con la página del taller
+- **GIVEN** el taller Nike con cinco productos publicados
+- **WHEN** la tienda consulta `workshopProductCounts`
+- **THEN** recibe `{workshopSlug: "nike", products: 5}`, el mismo total que lista la página del taller
+
+### Requirement: Cuenta secundaria completa
+Si el taller agrega una cuenta bancaria secundaria en el registro público, la tienda SHALL exigir institución de la lista, número, nombre del titular y una cédula o RUC válida, y SHALL enviarla con el registro. La tienda MUST NOT descartarla en silencio.
+
+#### Scenario: Cuenta secundaria incompleta
+- **GIVEN** la cuenta secundaria marcada y vacía
+- **WHEN** el taller pulsa «Completar registro»
+- **THEN** ve el error de cada campo de la cuenta secundaria y no se registra
