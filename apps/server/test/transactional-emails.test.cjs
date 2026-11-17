@@ -222,12 +222,12 @@ test('los dominios publican sus eventos y la configuración usa RGE con SMTP opc
     assert.doesNotMatch(reservation, /'Reserva expirada automáticamente|'Cancelación de la orden principal'/, 'los motivos son constantes compartidas');
     const config = read('src/vendure-config.ts');
     assert.doesNotMatch(config, /defaultEmailHandlers|localhost:8080|noreply@example\.com/);
-    assert.match(config, /handlers: createCalzarteEmailHandlers\(\{ adminNotificationEmail: marketplaceAdminEmail \}\),\n\s+emailGenerator: new RgeEmailGenerator\(\)/);
-    assert.match(config, /const marketplaceAdminEmail = process\.env\.MARKETPLACE_ADMIN_EMAIL\?\.trim\(\) \|\| null;/, 'variable leída en vendure-config');
+    assert.match(config, /handlers: calzarteEmailHandlers,\n\s+emailGenerator: new RgeEmailGenerator\(\)/);
+    assert.doesNotMatch(config, /MARKETPLACE_ADMIN_EMAIL/, 'ECOMM-100: el aviso usa el correo de soporte, no una variable');
     assert.match(config, /NotificationsPlugin,/);
     assert.match(config, /if \(smtpHost && !process\.env\.EMAIL_FROM\?\.trim\(\)\) throw/);
     const env = read('.env.example');
-    for (const name of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'STOREFRONT_URL', 'DASHBOARD_URL', 'MARKETPLACE_ADMIN_EMAIL']) assert.match(env, new RegExp(`^${name}=`, 'm'), name);
+    for (const name of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'STOREFRONT_URL', 'DASHBOARD_URL']) assert.match(env, new RegExp(`^${name}=`, 'm'), name);
     assert.equal(JSON.parse(read('package.json')).dependencies.handlebars, '4.7.9', 'la misma versión que usa @vendure/email-plugin');
 });
 
@@ -241,10 +241,26 @@ test('registro y estado de talleres: correo al taller y aviso al administrador d
     assert.deepEqual([job.recipient, job.subject, job.templateVars.paymentMethods, job.templateVars.actionUrl], ['ana@taller.test', 'Recibimos la solicitud de {{ workshop }}', 'Transferencia bancaria · DeUna · Peigo', links.help]);
     assert.equal(await handle('seller-registration-received', registered('ACTIVE')), undefined, 'un alta ya activa (dashboard) no es una solicitud');
 
-    assert.equal(await handle('seller-registration-admin', registered('PENDING_APPROVAL')), undefined, 'sin MARKETPLACE_ADMIN_EMAIL no hay aviso');
-    job = await handlers.sellerRegistrationAdminHandler(' admin@calzarte.test ').handle(registered('PENDING_APPROVAL'), globals, injector);
-    assert.deepEqual([job.recipient, job.subject, job.templateVars.actionUrl, job.templateVars.phone, job.templateVars.responsible], ['admin@calzarte.test', 'Nueva solicitud de taller: {{ workshop }}', links.sellerReview(4), '096 264 6958', 'Ana Pérez']);
-    assert.equal(await handlers.sellerRegistrationAdminHandler('admin@calzarte.test').handle(registered('ACTIVE'), globals, injector), undefined);
+    // ECOMM-100: el aviso al administrador va al correo de soporte; el notificador publica el evento solo si existe.
+    const { SellerRegistrationAdminNoticeEvent } = require('../src/plugins/notifications/events/seller-registration-admin-notice.event');
+    job = await handle('seller-registration-admin', new SellerRegistrationAdminNoticeEvent(ctx, profile('PENDING_APPROVAL'), 'soporte@calzarte.test'));
+    assert.deepEqual([job.recipient, job.subject, job.templateVars.actionUrl, job.templateVars.phone, job.templateVars.responsible], ['soporte@calzarte.test', 'Nueva solicitud de taller: {{ workshop }}', links.sellerReview(4), '096 264 6958', 'Ana Pérez']);
+
+    const { SellerRegistrationNotifier } = require('../src/plugins/notifications/services/seller-registration-notifier.service');
+    const published = [];
+    const bus = { publish: async event => { published.push(event); } };
+    const notifier = email => new SellerRegistrationNotifier(bus, { contact: async () => (email === undefined ? null : { email }) });
+    await notifier(' soporte@calzarte.test ').notify(registered('PENDING_APPROVAL'));
+    assert.equal(published.length, 1);
+    assert.ok(published[0] instanceof SellerRegistrationAdminNoticeEvent);
+    assert.deepEqual([published[0].recipient, published[0].profile.businessName], ['soporte@calzarte.test', 'Taller Uno']);
+    for (const email of [undefined, null, '', '   ']) await notifier(email).notify(registered('PENDING_APPROVAL'));
+    assert.equal(published.length, 1, 'sin correo de soporte no hay aviso');
+    await new SellerRegistrationNotifier(bus, { contact: async () => { throw new Error('sin base'); } }).notify(registered('PENDING_APPROVAL'));
+    assert.equal(published.length, 1, 'un fallo al leer el contacto no rompe el registro');
+    const notifierSource = read('src/plugins/notifications/services/seller-registration-notifier.service.ts');
+    assert.match(notifierSource, /filter\(event => event\.profile\.status === SellerProfileStatus\.PENDING_APPROVAL\)/, 'solo solicitudes pendientes');
+    assert.match(read('src/plugins/support/support.plugin.ts'), /exports: \[SupportService\]/, 'el correo de soporte se lee por el servicio exportado');
 
     const changed = (status, reason) => new SellerProfileStatusChangedEvent(ctx, profile(status, { rejectionReason: reason }));
     job = await handle('seller-approved', changed('ACTIVE'));

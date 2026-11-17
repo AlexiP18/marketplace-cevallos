@@ -35,7 +35,8 @@ con el `<title>`.
 
 Las cinco plantillas de talleres (ECOMM-99) usan los bloques de `seller-proof-review`: encabezado con logo, título,
 texto, tabla de datos, botón, notas y pie. Conservan su diseño y su marcado; aún no están guardadas en RGE Studio. El
-aviso al administrador va a `MARKETPLACE_ADMIN_EMAIL` y no se envía si esa variable está vacía.
+aviso al administrador va al correo de soporte técnico de Dashboard → Ayuda y soporte (ECOMM-100) y no se envía si ese
+correo está vacío.
 
 «Pendiente de reexportar»: el plan gratuito de RGE Studio permitió 6 exportaciones. Esos archivos se generaron con
 los mismos bloques del diseño guardado y el mismo marcado que RGE produjo para 02–05 (comparado byte a byte); al
