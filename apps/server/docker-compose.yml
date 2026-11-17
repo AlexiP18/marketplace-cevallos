@@ -133,6 +133,25 @@ services:
         labels:
             - "io.vendure.create.name=vendure-prueba"
 
+    # Correo local (solo desarrollo): recibe por SMTP todo lo que envía el servidor y lo muestra en
+    # http://localhost:8025. Con SMTP_HOST=127.0.0.1 y SMTP_PORT=1025 en .env, ver apps/server/README.md.
+    # Para iniciarlo: docker compose up -d mailpit
+    mailpit:
+        image: axllent/mailpit:v1.32.0
+        environment:
+            MP_DATABASE: /data/mailpit.db
+            MP_MAX_MESSAGES: 1000
+            MP_SMTP_AUTH_ACCEPT_ANY: 1
+            MP_SMTP_AUTH_ALLOW_INSECURE: 1
+        ports:
+            - "127.0.0.1:1025:1025"
+            - "127.0.0.1:8025:8025"
+        volumes:
+            - mailpit_data:/data
+        restart: unless-stopped
+        labels:
+            - "io.vendure.create.name=vendure-prueba"
+
     # RECOMMENDED
     # Want to use Typesense instead of our default search engine?
     # Checkout our advanced search plugin: https://vendure.io/hub/vendure-plus-advanced-search-plugin
@@ -197,6 +216,10 @@ volumes:
         labels:
             - "io.vendure.create.name=vendure-prueba"
     redis_data:
+        driver: local
+        labels:
+            - "io.vendure.create.name=vendure-prueba"
+    mailpit_data:
         driver: local
         labels:
             - "io.vendure.create.name=vendure-prueba"

@@ -107,6 +107,34 @@ docker-compose up postgres_db
 docker-compose up redis
 ```
 
+### Correo local con Mailpit
+
+Para probar los correos transaccionales (registro, contraseña, recibos, pedidos, envíos) sin enviarlos a nadie, usa
+[Mailpit](https://mailpit.axllent.org/). Recibe por SMTP todo lo que envía el servidor y lo muestra en una bandeja web.
+
+1. Inicia el contenedor:
+
+   ```shell
+   docker compose up -d mailpit
+   ```
+
+2. Añade en `apps/server/.env`:
+
+   ```dotenv
+   EMAIL_FROM="CalzArte" <no-reply@calzarte.local>
+   SMTP_HOST=127.0.0.1
+   SMTP_PORT=1025
+   SMTP_SECURE=false
+   ```
+
+3. Reinicia `npm run dev` y abre la bandeja en <http://localhost:8025>.
+
+Notas:
+- **Puertos:** escuchan solo en `127.0.0.1`: SMTP en `1025` y la bandeja web en `8025`. Los mensajes se guardan en el volumen `mailpit_data`, con un máximo de 1000.
+- **Comprobación de enlaces:** la de Mailpit corre dentro del contenedor, así que marca como inaccesibles los enlaces a `localhost:3001`. Ábrelos desde tu navegador.
+- **Volver a archivos:** sin `SMTP_HOST`, los correos se guardan como archivos en `static/email/test-emails` y se ven en `/mailbox`.
+- **Producción:** usa el SMTP del proveedor (Mailgun) con sus propias credenciales en `server.env`. Mailpit es solo para desarrollo.
+
 ## Plugins
 
 In Vendure, your custom functionality will live in [plugins](https://www.vendure.io/docs/plugins/).
