@@ -383,3 +383,10 @@ El catálogo mayorista SHALL mostrar cada modelo en una sola tarjeta y en una so
 #### Scenario: Sin ubicación
 - **WHEN** el comprador ve una tarjeta mayorista
 - **THEN** no aparece «Ubicación de almacenamiento»
+
+### Requirement: Aviso de sesión para cotizar
+En Mayorista B2B, el aviso que pide iniciar sesión SHALL hablar de cotizar al por mayor y de la cédula o el RUC, no de comprar. La compra al detal SHALL conservar el aviso para comprar.
+
+#### Scenario: Cotizar sin sesión
+- **WHEN** un visitante sin sesión pulsa «Consultar por WhatsApp» en el catálogo mayorista
+- **THEN** ve «Inicia sesión para cotizar» con las opciones de registrarse o iniciar sesión
