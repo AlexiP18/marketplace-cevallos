@@ -43,7 +43,22 @@
     "whatsappWholesaleCurve": "Kurve mit {count} Paaren:",
     "whatsappWholesaleLine": "• Größe {size}: {count, plural, one {# Paar} other {# Paare}}",
     "whatsappWholesaleTotal": "Gesamt: {count} Paare · {total}",
-    "whatsappWholesaleLink": "Produktseite: {url}"
+    "whatsappWholesaleLink": "Produktseite: {url}",
+    "hero": {
+      "eyebrow": "Cevallos · Tungurahua · Ecuador",
+      "description": "Kaufe direkt bei den Schuhwerkstätten aus Cevallos: Jede veröffentlicht ihre Modelle, Größen und Zahlungsarten.",
+      "workshops": "{count, plural, one {Aktive Werkstatt} other {Aktive Werkstätten}}",
+      "models": "{count, plural, one {Veröffentlichtes Modell} other {Veröffentlichte Modelle}}",
+      "benefits": {
+        "direct": "Deine Bestellung geht direkt an die Werkstatt, die sie fertigt",
+        "wholesale": "Einzeln oder im Großhandel, in Größenläufen zu 6 oder 12 Paar",
+        "payments": "PayPal, DeUna, Peigo oder Überweisung, je nach Werkstatt"
+      },
+      "logos": "Werkstätten des Marktplatzes",
+      "sellTitle": "Hast du eine Schuhwerkstatt?",
+      "sellBody": "Veröffentliche deine Modelle und erhalte Bestellungen.",
+      "sellCta": "Bei uns verkaufen"
+    }
   },
   "SellerRegistration": {
     "metaTitle": "Registrierung als Verkäufer / Lagerhalter | Schuh-Marktplatz",

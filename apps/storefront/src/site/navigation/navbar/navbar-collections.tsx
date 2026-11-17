@@ -7,7 +7,7 @@ import {
     NavigationMenuItem,
 } from '@/components/ui/navigation-menu';
 import {NavbarLink} from '@/site/navigation/navbar/navbar-link';
-import {CollectionIcon} from '@/site/navigation/collection-icon';
+import {CollectionIcon} from '@/features/collections/collection-icon';
 
 export async function NavbarCollections() {
     "use cache";

@@ -8,7 +8,8 @@ import {getRouteLocale} from '@/platform/i18n/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {SITE_NAME, buildCanonicalUrl} from '@/config/metadata';
 import {Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator} from '@/components/ui/breadcrumb';
-import {getWorkshops} from '../data';
+import {getPublishedModelCount, getWorkshops} from '../data';
+import {WorkshopsHero} from '../workshops-hero';
 import {workshopHeaderTheme} from '../theme';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function WorkshopListPage() {
     const locale = await getRouteLocale();
     const t = await getTranslations({locale, namespace: 'Workshops'});
-    const workshops = await getWorkshops(locale);
+    const [workshops, models] = await Promise.all([getWorkshops(locale), getPublishedModelCount(locale)]);
 
     return <div className="container mx-auto px-4 py-8">
         <Breadcrumb className="mb-6">
@@ -39,11 +40,7 @@ export default async function WorkshopListPage() {
                 <BreadcrumbItem><BreadcrumbPage>{t('breadcrumb')}</BreadcrumbPage></BreadcrumbItem>
             </BreadcrumbList>
         </Breadcrumb>
-        <header className="mb-8 max-w-2xl">
-            <h1 className="text-3xl font-bold tracking-tight">{t('listTitle')}</h1>
-            <p className="mt-2 text-muted-foreground">{t('listDescription')}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{t('count', {count: workshops.length})}</p>
-        </header>
+        <WorkshopsHero workshops={workshops} models={models} locale={locale}/>
         {workshops.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {workshops.map(workshop => {
                 const theme = workshopHeaderTheme(workshop.storefront);

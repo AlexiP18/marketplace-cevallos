@@ -43,7 +43,22 @@
     "whatsappWholesaleCurve": "Curve of {count} pairs:",
     "whatsappWholesaleLine": "• Size {size}: {count, plural, one {# pair} other {# pairs}}",
     "whatsappWholesaleTotal": "Total: {count} pairs · {total}",
-    "whatsappWholesaleLink": "Product page: {url}"
+    "whatsappWholesaleLink": "Product page: {url}",
+    "hero": {
+      "eyebrow": "Cevallos · Tungurahua · Ecuador",
+      "description": "Buy directly from the footwear workshops of Cevallos: each one publishes its models, sizes and payment options.",
+      "workshops": "{count, plural, one {Active workshop} other {Active workshops}}",
+      "models": "{count, plural, one {Published model} other {Published models}}",
+      "benefits": {
+        "direct": "Your order goes straight to the workshop that makes it",
+        "wholesale": "Retail or wholesale, in size runs of 6 or 12 pairs",
+        "payments": "PayPal, DeUna, Peigo or bank transfer, depending on the workshop"
+      },
+      "logos": "Marketplace workshops",
+      "sellTitle": "Do you run a footwear workshop?",
+      "sellBody": "Publish your models and receive orders.",
+      "sellCta": "Sell with us"
+    }
   },
   "SellerRegistration": {
     "metaTitle": "Seller / Warehouse Registration | Footwear Marketplace",

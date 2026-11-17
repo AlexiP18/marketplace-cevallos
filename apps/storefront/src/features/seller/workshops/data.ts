@@ -147,3 +147,19 @@ export async function getReferenceSizeChart(): Promise<Array<{size: string; leng
         return [];
     }
 }
+
+const PublishedModelsQuery = parse(`query StorefrontPublishedModels {
+    search(input: {take: 0, groupByProduct: true}) { totalItems }
+}`) as unknown as TadaDocumentNode<{search: {totalItems: number}}, Record<string, never>>;
+
+/** Modelos publicados en la tienda (productos agrupados), para el encabezado de Talleres (ECOMM-88). */
+export async function getPublishedModelCount(locale: string): Promise<number | null> {
+    'use cache';
+    cacheLife('hours');
+    cacheTag('collection');
+    try {
+        return (await query(PublishedModelsQuery, {}, {languageCode: locale})).data.search.totalItems;
+    } catch {
+        return null;
+    }
+}

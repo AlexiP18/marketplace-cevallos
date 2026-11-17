@@ -29,6 +29,8 @@ import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
+import {getCollectionHero} from '@/features/collections/data';
+import {CollectionHero} from '@/features/collections/collection-hero';
 
 async function getCollectionProducts(slug: string, searchParams: { [key: string]: string | string[] | undefined }, currencyCode: string) {
     'use cache';
@@ -118,7 +120,7 @@ export default async function CollectionPage({params, searchParams}: PageProps<'
     const page = getCurrentPage(searchParamsResolved);
 
     const productDataPromise = getCollectionProducts(slug, searchParamsResolved, currencyCode);
-    const collectionResult = await getCollectionMetadata(slug);
+    const [collectionResult, hero] = await Promise.all([getCollectionMetadata(slug), getCollectionHero(slug, locale, currencyCode)]);
     const collectionName = collectionResult.data.collection?.name ?? slug;
 
     return (
@@ -136,10 +138,10 @@ export default async function CollectionPage({params, searchParams}: PageProps<'
                 </BreadcrumbList>
             </Breadcrumb>
 
-            {/* Collection Header */}
-            <div className="mb-8">
+            {/* Encabezado de la categoría (ECOMM-88); sin datos de la categoría, solo su nombre. */}
+            {hero ? <CollectionHero slug={slug} hero={hero} locale={locale}/> : <div className="mb-8">
                 <h1 className="text-3xl font-bold tracking-tight">{collectionName}</h1>
-            </div>
+            </div>}
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
                 {/* Filters Sidebar */}

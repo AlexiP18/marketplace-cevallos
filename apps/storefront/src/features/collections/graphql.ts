@@ -38,3 +38,53 @@ export const GetCollectionProductsQuery = graphql(`
         }
     }
 `, [ProductCardFragment]);
+
+/** Encabezado de la categoría (ECOMM-88): subcategorías, conteo, fotos de muestra y el precio más bajo. */
+export const CollectionHeroQuery = graphql(`
+    query CollectionHero($slug: String!, $sample: SearchInput!, $cheapest: SearchInput!) {
+        collection(slug: $slug) {
+            id
+            name
+            slug
+            description
+            children {
+                id
+                name
+                slug
+            }
+        }
+        sample: search(input: $sample) {
+            totalItems
+            items {
+                productId
+                productName
+                slug
+                productAsset {
+                    id
+                    preview
+                }
+            }
+            collections {
+                collection {
+                    id
+                    slug
+                }
+                count
+            }
+        }
+        cheapest: search(input: $cheapest) {
+            items {
+                currencyCode
+                priceWithTax {
+                    __typename
+                    ... on PriceRange {
+                        min
+                    }
+                    ... on SinglePrice {
+                        value
+                    }
+                }
+            }
+        }
+    }
+`);

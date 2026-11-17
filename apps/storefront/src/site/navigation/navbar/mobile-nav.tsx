@@ -3,7 +3,7 @@
 import {useState} from 'react';
 import { Link, useRouter } from '@/platform/i18n/navigation';
 import {Menu, Search, LayoutGrid, LifeBuoy, User, Package, MapPin, Store} from 'lucide-react';
-import {CollectionIcon} from '@/site/navigation/collection-icon';
+import {CollectionIcon} from '@/features/collections/collection-icon';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {

@@ -47,7 +47,7 @@ test('cada característica lleva su ícono decorativo (ECOMM-81)', () => {
 });
 
 test('la navegación muestra íconos en Catálogo, las categorías y Talleres (ECOMM-81)', () => {
-    const icons = read('site/navigation/collection-icon.tsx');
+    const icons = read('features/collections/collection-icon.tsx');
     for (const [slug, icon] of [['calzado-hombre', 'Mars'], ['calzado-mujer', 'Venus'], ['calzado-ninos', 'Backpack'], ['calzado-infantil', 'Baby']]) {
         assert.match(icons, new RegExp(`'${slug}': ${icon}`));
     }

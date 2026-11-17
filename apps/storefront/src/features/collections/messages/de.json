@@ -2,6 +2,22 @@
   "Collection": {
     "home": "Startseite",
     "collectionNotFound": "Kategorie nicht gefunden",
-    "browseCollectionAt": "Entdecken Sie unsere {name}-Kollektion bei {siteName}"
+    "browseCollectionAt": "Entdecken Sie unsere {name}-Kollektion bei {siteName}",
+    "hero": {
+      "eyebrow": "Kategorie · Schuhe aus Cevallos",
+      "models": "{count, plural, one {Modell} other {Modelle}}",
+      "modelCount": "{count, plural, one {# Modell} other {# Modelle}}",
+      "sizes": "Größen",
+      "from": "Ab",
+      "explore": "Nach Stil entdecken",
+      "empty": "Die Werkstätten haben in dieser Kategorie noch keine Modelle veröffentlicht. Schau dir inzwischen den ganzen Katalog an.",
+      "emptyCta": "Ganzen Katalog ansehen",
+      "taglines": {
+        "men": "Sneaker, Freizeitschuhe, Stiefel und Sandalen für Herren, gefertigt von den Werkstätten aus Cevallos.",
+        "women": "Pumps, Ballerinas, Stiefeletten und Sneaker für Damen, mit dem Finish der Werkstätten aus Cevallos.",
+        "kids": "Schulschuhe und robuste Sneaker für jeden Tag.",
+        "baby": "Weiche Schuhe für Babys und die ersten Schritte."
+      }
+    }
   }
 }

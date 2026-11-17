@@ -43,7 +43,22 @@
     "whatsappWholesaleCurve": "Curva de {count} pares:",
     "whatsappWholesaleLine": "• Talla {size}: {count, plural, one {# par} other {# pares}}",
     "whatsappWholesaleTotal": "Total: {count} pares · {total}",
-    "whatsappWholesaleLink": "Ficha del producto: {url}"
+    "whatsappWholesaleLink": "Ficha del producto: {url}",
+    "hero": {
+      "eyebrow": "Cevallos · Tungurahua · Ecuador",
+      "description": "Compra directo a los talleres de calzado de Cevallos: cada uno publica sus modelos, tallas y formas de pago.",
+      "workshops": "{count, plural, one {Taller activo} other {Talleres activos}}",
+      "models": "{count, plural, one {Modelo publicado} other {Modelos publicados}}",
+      "benefits": {
+        "direct": "Tu pedido va directo al taller que lo fabrica",
+        "wholesale": "Al detal o por mayor, en curvas de 6 o 12 pares",
+        "payments": "PayPal, DeUna, Peigo o transferencia, según el taller"
+      },
+      "logos": "Talleres del marketplace",
+      "sellTitle": "¿Tienes un taller de calzado?",
+      "sellBody": "Publica tus modelos y recibe pedidos.",
+      "sellCta": "Vende con nosotros"
+    }
   },
   "SellerRegistration": {
     "metaTitle": "Registro de Vendedor / Almacenista | Marketplace de Calzado",
