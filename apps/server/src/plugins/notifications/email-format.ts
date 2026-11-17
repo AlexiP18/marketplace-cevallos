@@ -100,5 +100,12 @@ export function emailLinks({ storefrontUrl, dashboardUrl }: EmailUrls) {
 export function emailGlobals(urls: EmailUrls & { fromAddress: string }) {
     const clean = (url: string) => url.trim().replace(/\/+$/, '');
     const base = { storefrontUrl: clean(urls.storefrontUrl), dashboardUrl: clean(urls.dashboardUrl) };
-    return { fromAddress: urls.fromAddress, ...base, helpUrl: emailLinks(base).help };
+    return {
+        fromAddress: urls.fromAddress,
+        ...base,
+        helpUrl: emailLinks(base).help,
+        // ECOMM-97: logos de la tienda en PNG (los clientes de correo no muestran SVG); ver scripts/email-logos.mjs.
+        emailLogoUrl: `${base.storefrontUrl}/brand/email/calzarte-header.png`,
+        emailIconUrl: `${base.storefrontUrl}/brand/email/calzarte-icon.png`,
+    };
 }

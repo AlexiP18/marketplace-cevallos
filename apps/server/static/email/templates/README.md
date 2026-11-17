@@ -31,3 +31,12 @@ con el `<title>`.
 «Pendiente de reexportar»: el plan gratuito de RGE Studio permitió 6 exportaciones. Esos archivos se generaron con
 los mismos bloques del diseño guardado y el mismo marcado que RGE produjo para 02–05 (comparado byte a byte); al
 reexportarlos solo debería cambiar el orden de las reglas `@media`.
+
+## Logos (ECOMM-97)
+
+- **Dónde aparecen:** los 11 correos muestran en el encabezado el logo horizontal de la tienda, dentro de una caja blanca y con enlace a la tienda, y en el pie el isotipo sobre «¿Necesitas ayuda?».
+- **Imágenes:** PNG a doble resolución que la tienda publica en `/brand/email/`. Los clientes de correo no muestran SVG.
+  - Se generan desde `apps/storefront/public/brand/*.svg` con `node apps/server/scripts/email-logos.mjs`; vuelve a ejecutarlo si cambian los logos.
+  - Las plantillas las cargan con los marcadores `https://calzarte.invalid/var/emailLogoUrl` y `.../emailIconUrl`, que `emailGlobals` convierte en la URL pública de la tienda (`STOREFRONT_URL`).
+- **Texto alternativo:** con las imágenes bloqueadas, el encabezado muestra «CalzArte» en blanco.
+- **Pendiente en RGE Studio:** los diseños guardados aún muestran «CalzArte» como texto. Al reexportar un correo, sustituye el título por un bloque de imagen con esos marcadores (200 × 76 en el encabezado y 42 × 48 en el pie) o vuelve a aplicar este cambio. La prueba `test/transactional-emails.test.cjs` lo exige.

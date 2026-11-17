@@ -46,6 +46,24 @@ test('cada manejador tiene su plantilla de RGE y el asunto coincide con el títu
         assert.equal(handlerOf(type).defaultSubject.replace(/{{ (\w+) }}/g, '{{$1}}'), title, type);
         assert.equal(handlerOf(type).from, '{{ fromAddress }}');
         assert.match(html, /https:\/\/calzarte\.invalid\/var\/helpUrl/, `${type} enlaza a Ayuda y soporte`);
+        // ECOMM-97: logo de la tienda en el encabezado (con enlace y texto alternativo) e isotipo en el pie.
+        assert.match(html, /<a href="https:\/\/calzarte\.invalid\/var\/storefrontUrl"[^>]*><img src="https:\/\/calzarte\.invalid\/var\/emailLogoUrl"[^>]* width="200" height="76" alt="CalzArte"/, `${type} muestra el logo`);
+        assert.match(html, /<img src="https:\/\/calzarte\.invalid\/var\/emailIconUrl"[^>]* alt="CalzArte">/, `${type} muestra el isotipo`);
+        assert.doesNotMatch(html, />CalzArte<\/h1>|GAD CEVALLOS HUB · /, `${type} ya no repite la marca como texto`);
+        assert.ok(html.indexOf('emailIconUrl') < html.indexOf('¿Necesitas ayuda?'), `${type}: el isotipo va sobre la ayuda`);
+    }
+});
+
+test('los logos son PNG publicados por la tienda (los clientes de correo no muestran SVG)', () => {
+    assert.equal(globals.emailLogoUrl, 'https://tienda.calzarte.test/brand/email/calzarte-header.png');
+    assert.equal(globals.emailIconUrl, 'https://tienda.calzarte.test/brand/email/calzarte-icon.png');
+    const brand = path.join(__dirname, '../../storefront/public/brand/email');
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    for (const [file, width, height] of [['calzarte-header.png', 400, 152], ['calzarte-icon.png', 83, 96]]) {
+        const data = fs.readFileSync(path.join(brand, file));
+        assert.ok(data.subarray(0, 4).equals(png), `${file} es PNG`);
+        assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [width, height], `${file} a doble resolución`);
+        assert.ok(data.length < 20_000, `${file} pesa menos de 20 KB`);
     }
 });
 
