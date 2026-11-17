@@ -10,6 +10,7 @@ import { orderCancelledVars, orderPlacedVars, orderShippedVars, paymentReceiptVa
 import { SellerRegisteredEvent } from '../multivendor/events/seller-registered.event';
 import { SellerProfileStatusChangedEvent } from '../multivendor/events/seller-profile-status-changed.event';
 import { SellerProfileStatus } from '../multivendor/types';
+import { SellerRegistrationAdminNoticeEvent } from './events/seller-registration-admin-notice.event';
 import { emailLinks, firstName, formatDateTime } from './email-format';
 import { NotificationDataService } from './services/notification-data.service';
 
@@ -136,8 +137,8 @@ export const sellerNewSaleHandler = new EmailEventListener('seller-new-sale')
     .setSubject('Venta confirmada · pedido {{ orderCode }}')
     .setTemplateVars((event, globals) => sellerNewSaleVars(event.data, links(globals)));
 
-// ECOMM-99: registro y estado de talleres. Van al correo de administración del perfil; el aviso de solicitud nueva va
-// además al administrador del marketplace (MARKETPLACE_ADMIN_EMAIL), si está configurado.
+// ECOMM-99: registro y estado de talleres, al correo de administración del perfil. El aviso de solicitud nueva va al
+// correo de soporte técnico (ECOMM-100), que publica SellerRegistrationNotifier solo si está configurado.
 const pendingRegistration = (event: SellerRegisteredEvent) => event.profile.status === SellerProfileStatus.PENDING_APPROVAL && !!event.profile.adminEmail;
 const sellerReached = (status: SellerProfileStatus) => (event: SellerProfileStatusChangedEvent) => event.profile.status === status && !!event.profile.adminEmail;
 
@@ -149,17 +150,12 @@ export const sellerRegistrationReceivedHandler = new EmailEventListener('seller-
     .setSubject('Recibimos la solicitud de {{ workshop }}')
     .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).help }));
 
-/** Sin dirección configurada no se envía: el filtro descarta el evento. */
-export function sellerRegistrationAdminHandler(recipient?: string | null) {
-    const to = recipient?.trim() || '';
-    return new EmailEventListener('seller-registration-admin')
-        .on(SellerRegisteredEvent)
-        .filter(event => !!to && pendingRegistration(event))
-        .setRecipient(() => to)
-        .setFrom(FROM)
-        .setSubject('Nueva solicitud de taller: {{ workshop }}')
-        .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).sellerReview(event.profile.id) }));
-}
+export const sellerRegistrationAdminHandler = new EmailEventListener('seller-registration-admin')
+    .on(SellerRegistrationAdminNoticeEvent)
+    .setRecipient(event => event.recipient)
+    .setFrom(FROM)
+    .setSubject('Nueva solicitud de taller: {{ workshop }}')
+    .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).sellerReview(event.profile.id) }));
 
 /** También al reactivar un taller suspendido o rechazado: vuelve a estar activo. */
 export const sellerApprovedHandler = new EmailEventListener('seller-approved')
@@ -186,19 +182,8 @@ export const sellerSuspendedHandler = new EmailEventListener('seller-suspended')
     .setSubject('Suspendimos la cuenta de {{ workshop }}')
     .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).help }));
 
-export interface CalzarteEmailOptions {
-    /** Correo del administrador del marketplace para los avisos de solicitudes de talleres (ECOMM-99). */
-    adminNotificationEmail?: string | null;
-}
-
-export function createCalzarteEmailHandlers(options: CalzarteEmailOptions = {}) {
-    return [
-        emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler,
-        orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler,
-        sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler(options.adminNotificationEmail), sellerApprovedHandler,
-        sellerRejectedHandler, sellerSuspendedHandler,
-    ];
-}
-
-/** Todos los manejadores, sin aviso al administrador (pruebas y referencia). */
-export const calzarteEmailHandlers = createCalzarteEmailHandlers();
+export const calzarteEmailHandlers = [
+    emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler,
+    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler,
+    sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler,
+];

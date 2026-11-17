@@ -27,7 +27,7 @@ import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';
 import { SupportPlugin } from './plugins/support/support.plugin';
 import { NotificationsPlugin } from './plugins/notifications/notifications.plugin';
-import { createCalzarteEmailHandlers } from './plugins/notifications/email-handlers';
+import { calzarteEmailHandlers } from './plugins/notifications/email-handlers';
 import { emailGlobals } from './plugins/notifications/email-format';
 import { RgeEmailGenerator } from './plugins/notifications/rge-email-generator';
 import { MarketplaceAllocationStrategy, MarketplaceSellerStrategy, marketplaceOrderProcess, marketplacePaymentProcess } from './plugins/marketplace/marketplace-strategies';
@@ -61,9 +61,6 @@ const paymentCredentials = process.env.PAYMENT_CREDENTIALS_KEY ? CredentialsCiph
 // Correos transaccionales (ECOMM-87). Con SMTP_HOST se envían por SMTP; sin él se guardan como archivos y se ven en
 // /mailbox (solo desarrollo: nginx lo bloquea en producción). Los enlaces apuntan a la tienda y al dashboard públicos.
 const smtpHost = process.env.SMTP_HOST?.trim();
-// ECOMM-99: aviso de solicitudes de talleres al administrador del marketplace (opcional).
-const marketplaceAdminEmail = process.env.MARKETPLACE_ADMIN_EMAIL?.trim() || null;
-if (marketplaceAdminEmail && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(marketplaceAdminEmail)) throw new Error('MARKETPLACE_ADMIN_EMAIL debe ser un correo válido.');
 if (smtpHost && !process.env.EMAIL_FROM?.trim()) throw new Error('Configura EMAIL_FROM (remitente verificado) para enviar correos por SMTP.');
 const emailDelivery = smtpHost
     ? { transport: { type: 'smtp' as const, host: smtpHost, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true',
@@ -163,7 +160,7 @@ export const config: VendureConfig = {
         DefaultSearchPlugin.init({ bufferUpdates: false, indexStockStatus: true, searchStrategy: new FootwearSearchStrategy() }),
         EmailPlugin.init({
             ...emailDelivery,
-            handlers: createCalzarteEmailHandlers({ adminNotificationEmail: marketplaceAdminEmail }),
+            handlers: calzarteEmailHandlers,
             emailGenerator: new RgeEmailGenerator(),
             templateLoader: new FileBasedTemplateLoader(path.join(__dirname, '../static/email/templates')),
             globalTemplateVars: emailTemplateVars,

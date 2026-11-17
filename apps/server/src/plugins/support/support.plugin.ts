@@ -9,6 +9,8 @@ import { SupportService } from './services/support.service';
     imports: [PluginCommonModule],
     entities: [SupportFaq, SupportContact],
     providers: [SupportService],
+    // ECOMM-100: notificaciones lee el correo de soporte para el aviso de solicitudes de talleres.
+    exports: [SupportService],
     shopApiExtensions: { schema: supportShopApi, resolvers: [ShopSupportResolver] },
     adminApiExtensions: { schema: supportAdminApi, resolvers: [AdminSupportResolver] },
     dashboard: './dashboard/index.tsx',
