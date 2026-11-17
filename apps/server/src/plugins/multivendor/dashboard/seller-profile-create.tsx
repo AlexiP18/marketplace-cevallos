@@ -169,7 +169,8 @@ function SellerProfileCreatePage() {
             if (!mobileField('businessPhone', 'el negocio') || !mobileField('whatsapp', 'WhatsApp', true)) return false;
             for (const name of ['instagram', 'facebook', 'tiktok', 'website'] as const) {
                 const link = normalizeSocialLink(name, value(name));
-                if (!link.valid) {
+                // `'error' in` estrecha el tipo también sin strict (tsconfig.dashboard.json).
+                if ('error' in link) {
                     setError(link.error);
                     return false;
                 }
