@@ -27,6 +27,15 @@ con el `<title>`.
 | `seller-proof-review` | 09 Taller: comprobante por revisar | pendiente de reexportar |
 | `seller-new-sale` | 10 Taller: venta confirmada | pendiente de reexportar |
 | `account-welcome` | 11 Bienvenida (sin guardar: límite de 10 correos del plan) | pendiente de guardar y exportar |
+| `seller-registration-received` | Taller: recibimos tu solicitud (ECOMM-99) | generado desde `seller-proof-review` |
+| `seller-registration-admin` | Administrador: nueva solicitud de taller (ECOMM-99) | generado desde `seller-proof-review` |
+| `seller-approved` | Taller: aprobado o reactivado (ECOMM-99) | generado desde `seller-proof-review` |
+| `seller-rejected` | Taller: solicitud no aprobada, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
+| `seller-suspended` | Taller: cuenta suspendida, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
+
+Las cinco plantillas de talleres (ECOMM-99) usan los bloques de `seller-proof-review`: encabezado con logo, título,
+texto, tabla de datos, botón, notas y pie. Conservan su diseño y su marcado; aún no están guardadas en RGE Studio. El
+aviso al administrador va a `MARKETPLACE_ADMIN_EMAIL` y no se envía si esa variable está vacía.
 
 «Pendiente de reexportar»: el plan gratuito de RGE Studio permitió 6 exportaciones. Esos archivos se generaron con
 los mismos bloques del diseño guardado y el mismo marcado que RGE produjo para 02–05 (comparado byte a byte); al

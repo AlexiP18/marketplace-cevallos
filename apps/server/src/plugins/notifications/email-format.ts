@@ -93,6 +93,10 @@ export function emailLinks({ storefrontUrl, dashboardUrl }: EmailUrls) {
         help: shop('/help'),
         order: (code: string) => shop(`/account/orders/${encodeURIComponent(code)}`),
         dispatch: `${dashboardUrl}/warehouse/dispatch`,
+        // ECOMM-99: registro y estado de talleres.
+        workshop: (slug: string) => shop(`/workshops/${encodeURIComponent(slug)}`),
+        dashboardLogin: `${dashboardUrl}/login`,
+        sellerReview: (id: string | number) => `${dashboardUrl}/seller-profiles/${encodeURIComponent(String(id))}`,
     };
 }
 

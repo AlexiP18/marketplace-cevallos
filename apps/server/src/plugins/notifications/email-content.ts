@@ -1,3 +1,4 @@
+import { declaredWallets, digitalWalletName } from '../multivendor/digital-wallets';
 import { cancellationReason, emailLinks, firstName, formatAddress, formatDateTime, formatMoney, fullName, paymentMethodLabel } from './email-format';
 
 /**
@@ -133,5 +134,45 @@ export function sellerProofReviewVars(data: { workshop: EmailWorkshop; orderCode
         reference: proof.reference,
         deadline: formatDateTime(proof.expiresAt),
         actionUrl: links.dispatch,
+    };
+}
+
+/** Datos del perfil de taller que usan los correos de registro y de estado (ECOMM-99). */
+export interface EmailSellerProfile {
+    id: string | number;
+    businessName: string;
+    slug: string;
+    ruc: string;
+    adminEmail: string;
+    adminFirstName?: string | null;
+    adminLastName?: string | null;
+    adminPhone?: string | null;
+    paymentModalities?: { paypal?: boolean; transferenciaBancaria?: boolean; pagoEnLocal?: boolean; billeterasDigitales?: string[] } | null;
+    rejectionReason?: string | null;
+}
+
+/** Modalidades declaradas en el registro, en el orden del formulario. */
+export function sellerPaymentMethods(modalities: EmailSellerProfile['paymentModalities']) {
+    const wallets = declaredWallets(modalities?.billeterasDigitales).map(code => digitalWalletName(code) ?? code);
+    const methods = [
+        modalities?.transferenciaBancaria && 'Transferencia bancaria',
+        modalities?.pagoEnLocal && 'Pago en local',
+        modalities?.paypal && 'PayPal',
+        ...wallets,
+    ].filter(Boolean);
+    return methods.length ? methods.join(' · ') : 'Sin modalidades declaradas';
+}
+
+export function sellerProfileVars(profile: EmailSellerProfile, links: Links) {
+    return {
+        workshop: profile.businessName,
+        adminName: profile.adminFirstName?.trim() || profile.businessName,
+        responsible: [profile.adminFirstName, profile.adminLastName].map(part => part?.trim()).filter(Boolean).join(' ') || profile.businessName,
+        email: profile.adminEmail,
+        phone: profile.adminPhone?.trim() || '—',
+        ruc: profile.ruc,
+        paymentMethods: sellerPaymentMethods(profile.paymentModalities),
+        reason: profile.rejectionReason?.trim() || 'Sin motivo indicado.',
+        storefrontPage: links.workshop(profile.slug),
     };
 }
