@@ -2,8 +2,9 @@
 
 Máquina: `cevallos-marketplace`, región NYC, 2 vCPU y 8 GiB de RAM.
 
-- Tienda: https://cevallos-marketplace.nyc.boxd.sh/
-- Dashboard: https://cevallos-marketplace.nyc.boxd.sh/dashboard
+- Tienda: https://marketplace-cevallos.com/ (también `www.` y el alias de boxd `https://cevallos-marketplace.nyc.boxd.sh/`).
+- Dashboard: https://marketplace-cevallos.com/dashboard
+- Dominio en IONOS: registro A `@` → 206.223.233.65 y CNAME comodín `*` → `cevallos-marketplace.nyc.boxd.sh`, registrados en boxd con `boxd machine domain add`. El correo del dominio (MX) sigue en IONOS.
 - Código desplegado: `/home/boxd/marketplace`.
 - Node.js: 22, instalado en `/home/boxd/.nvm`.
 - Configuración privada: `/home/boxd/.config/cevallos/{server,database,redis,storefront}.env`, modo 600. No copiar estos archivos a Git.
@@ -29,7 +30,7 @@ Antes de actualizar, hacer una copia de seguridad. Compilar con Node 22; para el
 
 Se copiaron PostgreSQL e imágenes del equipo local. Se renovaron JWT, secretos de infraestructura y contraseña del superadministrador; las sesiones copiadas se invalidaron. Las credenciales de acceso se entregan en un archivo privado del equipo del propietario. El despliegue no sincroniza automáticamente nuevos cambios locales.
 
-No se copiaron las colas Redis locales; las reservas persistidas se recuperan mediante el reconciliador existente. No iniciar pedidos reales hasta revisar pagos, tarifas, datos publicados y comunicaciones. El correo del proyecto sigue en modo de archivos local: falta configurar un proveedor SMTP para entrega externa.
+No se copiaron las colas Redis locales; las reservas persistidas se recuperan mediante el reconciliador existente. No iniciar pedidos reales hasta revisar pagos, tarifas, datos publicados y comunicaciones. Los correos transaccionales salen por SMTP de Mailgun con el dominio raíz (SPF, DKIM `pic._domainkey` y CNAME de seguimiento `email` publicados en IONOS). `server.env` define `EMAIL_FROM`, `SMTP_HOST=smtp.mailgun.org`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER` y `SMTP_PASSWORD`; desactivar el seguimiento de clics en Mailgun para no reescribir los enlaces de contraseña. `server.env` no se carga con `source` en `sh` (el `<` de `EMAIL_FROM`): systemd y `dotenv` sí lo leen.
 
 ## Actualizaciones automáticas desde GitLab
 
@@ -50,7 +51,7 @@ La API tiene una breve interrupción durante la activación y las migraciones.
 
 La tienda se compila contra la API nueva ya activa, porque su prerenderizado consulta la Shop API (ECOMM-71). Mientras compila, unos minutos, la tienda anterior sigue sirviendo desde su release y habla con la API nueva; puede mostrar errores en funciones cuyo contrato cambió.
 
-Si falla la activación o el build de la tienda, el script intenta volver al código anterior y reiniciar servicios. No revierte migraciones de base de datos: si son incompatibles con el código anterior, se necesita recuperar el dump. Las copias SQL y releases quedan en disco para recuperación; revisar periódicamente su espacio y retención. El correo generado localmente sigue siendo un recurso de desarrollo, no un envío SMTP.
+Si falla la activación o el build de la tienda, el script intenta volver al código anterior y reiniciar servicios. No revierte migraciones de base de datos: si son incompatibles con el código anterior, se necesita recuperar el dump. Las copias SQL y releases quedan en disco para recuperación; revisar periódicamente su espacio y retención. El buzón `/mailbox` y Mailpit son recursos de desarrollo; producción envía por Mailgun.
 
 La automatización original se verificó en [ECOMM-47](https://linear.app/joel-penaloza/issue/ECOMM-47).
 La ampliación de verificación y evidencia de ECOMM-50 requiere combinar su MR para
@@ -95,3 +96,7 @@ job quedar fallido. No dispara por sí misma el rollback del script de activaci�
 ni revierte migraciones. Revisa SHA, servicios y respaldos antes de reintentar.
 La verificación es una comprobación de disponibilidad, no ejecuta compras ni valida
 pagos, stock, QR o rendimiento.
+
+## Nginx
+
+La configuración activa está en `/etc/nginx/sites-available/cevallos` (enlazada desde `sites-enabled`) y **no la instala el pipeline**: al cambiar `deploy/boxd/nginx.conf`, copiarla a mano, validar con `sudo nginx -t` y recargar con `sudo systemctl reload nginx`. Los búferes de cabeceras del proxy (`proxy_buffer_size 16k`) evitan el 502 «upstream sent too big header» en `/es`, donde Next envía cabeceras `Link` de más de 4 KB.
