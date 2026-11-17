@@ -121,10 +121,101 @@ export const adminApiExtensions = gql`
 
         """Returns whether an administrator email can be used for a new seller."""
         sellerEmailAvailable(email: String!): Boolean!
+
+        """Billeteras digitales admitidas para cobrar con QR."""
+        digitalWalletOptions: [DigitalWalletOption!]!
+
+        """QR de billeteras del taller del canal activo."""
+        currentSellerDigitalWallets: [SellerDigitalWallet!]!
+
+        "Fondos predefinidos para la página del taller."
+        workshopBackgroundPresets: [WorkshopBackgroundPreset!]!
+
+        "Personalización de la página en la tienda del almacén del canal activo."
+        currentWorkshopStorefront: CurrentWorkshopStorefront!
+
+        "Tabla de tallas del almacén del canal activo."
+        currentWorkshopSizeChart: CurrentWorkshopSizeChart!
+    }
+
+    type CurrentWorkshopSizeChart {
+        sizes: [WorkshopSize!]!
+        "Números de talla de los productos del almacén."
+        productSizes: [String!]!
+        "Falso mientras el almacén use la tabla de referencia (sizes trae esa tabla)."
+        configured: Boolean!
+    }
+
+    input WorkshopSizeInput {
+        size: String!
+        lengthMm: Int!
+    }
+
+    type WorkshopBackgroundPreset {
+        code: String!
+        name: String!
+        css: String!
+        tone: String!
+    }
+
+    type CurrentWorkshopStorefront {
+        sellerProfileId: ID!
+        slug: String!
+        businessName: String!
+        storefront: WorkshopStorefront!
+    }
+
+    input UpdateWorkshopStorefrontInput {
+        backgroundType: WorkshopBackgroundType
+        backgroundPreset: String
+        gradientFrom: String
+        gradientTo: String
+        gradientAngle: Int
+        solidColor: String
+        backgroundImageId: ID
+        overlayOpacity: Int
+        primaryColor: String
+        accentColor: String
+        tagline: String
+        about: String
+        schedule: String
+        showAddress: Boolean
+        showPhone: Boolean
+        showWhatsapp: Boolean
+        showSocial: Boolean
+        showWholesaleLink: Boolean
+    }
+
+    type DigitalWalletOption {
+        code: String!
+        name: String!
+    }
+
+    "Billetera digital del taller: QR estático, enlace de pago que abre la app, o ambos (ECOMM-84)."
+    type SellerDigitalWallet {
+        wallet: String!
+        name: String!
+        qr: Asset
+        paymentUrl: String
+    }
+
+    input SellerDigitalWalletInput {
+        wallet: String!
+        qrAssetId: ID
+        "Enlace https de la billetera (DeUna, Peigo) que abre su app para pagar."
+        paymentUrl: String
     }
 
     extend type Mutation {
+        """Sustituye las billeteras digitales (QR y enlace de pago) del taller del canal activo."""
+        setCurrentSellerDigitalWallets(wallets: [SellerDigitalWalletInput!]!): [SellerDigitalWallet!]!
         setChannelCombinedShippingPreference(enabled: Boolean!): Boolean!
+        "Guarda la personalización de la página en la tienda del almacén del canal activo."
+        updateCurrentWorkshopStorefront(input: UpdateWorkshopStorefrontInput!): CurrentWorkshopStorefront!
+        "Sustituye la tabla de tallas del almacén del canal activo."
+        updateCurrentWorkshopSizeChart(sizes: [WorkshopSizeInput!]!): CurrentWorkshopSizeChart!
+        "Borra la tabla propia del almacén: vuelve a la tabla de referencia."
+        resetCurrentWorkshopSizeChart: CurrentWorkshopSizeChart!
         updateMyAdministratorPersonalData(input: UpdateMyPersonalDataInput!): AdministratorPersonalData!
         saveWarehouseUser(input: SaveWarehouseUserInput!): WarehouseUser!
         removeWarehouseUser(id: ID!): Boolean!

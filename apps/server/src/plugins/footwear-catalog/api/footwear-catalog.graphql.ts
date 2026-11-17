@@ -1,0 +1,58 @@
+import gql from 'graphql-tag';
+
+/** Filtros compartidos por las API de tienda y administración. */
+export const footwearFiltersSchema = gql`
+    "tallas: varias tallas a la vez; basta con que la variante tenga una (ECOMM-81)."
+    input FootwearAttributeFilterInput { talla: String tallas: [String!] color: String capellada: String suela: String horma: String estilo: String }
+    extend input SearchInput { footwear: FootwearAttributeFilterInput workshop: String }
+    "Color que registraron los talleres (ECOMM-80): value es el que filtra, name el nombre más usado y hex el código más usado."
+    type FootwearColorSwatch { value: String! name: String! hex: String }
+    type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! colors: [FootwearColorSwatch!]! estilos: [String!]! }
+`;
+
+/** Catálogo público de calzado: el contrato es tipado y sustituye al antiguo escalar JSON. */
+export const footwearShopSchema = gql`
+    type CalzarteCatalogItem {
+        id: ID!
+        productId: ID!
+        sku: String!
+        name: String!
+        slug: String!
+        image: String
+        priceWithTax: Money!
+        currency: String!
+        stockAvailable: Int
+        channelCode: String!
+        workshop: String!
+        municipalVerified: Boolean!
+        size: String
+        lengthMm: Int
+        color: String
+        material: String
+        sole: String
+        shelves: [String!]!
+    }
+    type CalzarteWorkshop { code: String! name: String! }
+    type CalzarteCatalog {
+        "Todas las variantes de los modelos de la página (ECOMM-98: take y skip cuentan modelos)."
+        items: [CalzarteCatalogItem!]!
+        "Variantes de todos los modelos que cumplen los filtros."
+        totalItems: Int!
+        "Modelos que cumplen los filtros; la paginación se calcula con este total."
+        totalModels: Int!
+        workshops: [CalzarteWorkshop!]!
+        filters: FootwearFilterValues!
+        elapsedMs: Int!
+    }
+    extend type Query {
+        "Valores de los filtros de calzado; con collectionSlug o workshop, solo los de esa categoría o taller."
+        footwearFilterValues(collectionSlug: String, workshop: String): FootwearFilterValues!
+        calzarteCatalog(input: SearchInput!): CalzarteCatalog!
+    }
+`;
+
+/** Esquema completo de la API de tienda (Vendure admite un único documento por extensión). */
+export const footwearShopApiSchema = gql`
+    ${footwearFiltersSchema}
+    ${footwearShopSchema}
+`;

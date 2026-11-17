@@ -6,11 +6,6 @@
     "priceDesc": "Price: High to Low",
     "placeholder": "Sort by"
   },
-  "Filters": {
-    "title": "Filters",
-    "clearAll": "Clear all",
-    "filtersButton": "Filters"
-  },
   "Search": {
     "title": "Search",
     "pageTitle": "Search Products",
@@ -18,15 +13,38 @@
     "resultsTitle": "Search results for \"{query}\"",
     "metaDescription": "Find products matching \"{query}\" at {siteName}",
     "metaCatalogDescription": "Search our product catalog at {siteName}",
-    "placeholder": "Search shoes, models and more…"
+    "placeholder": "Search by name, code, style or type…"
   },
   "FootwearFilters": {
     "title": "Footwear attributes",
     "talla": "Size",
     "color": "Color",
-    "capellada": "Upper material",
-    "suela": "Sole material",
-    "horma": "Shoe last",
-    "any": "Any"
+    "capellada": "Upper",
+    "suela": "Sole",
+    "any": "Any",
+    "clear": "Clear filters",
+    "materials": {
+      "cuero": "Leather",
+      "sintetico": "Synthetic",
+      "otro": "Other",
+      "pvc": "PVC",
+      "tr": "TR (thermoplastic rubber)",
+      "caucho": "Rubber",
+      "eva": "EVA"
+    },
+    "estilo": "Style",
+    "styles": {
+      "Zapatillas": "Sneakers",
+      "Casual": "Casual",
+      "Urbano": "Urban",
+      "Botas": "Boots",
+      "Sandalias": "Sandals",
+      "Tacones": "Heels",
+      "Flats": "Flats",
+      "Botas_Botines": "Boots / Ankle boots",
+      "Escolares": "School shoes",
+      "Bebes": "Baby",
+      "Primeros_Pasos": "First steps"
+    }
   }
 }

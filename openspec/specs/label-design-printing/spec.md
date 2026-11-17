@@ -60,6 +60,11 @@ La etiqueta SHALL admitir producto, código, SKU, talla, color, capellada, suela
 - **WHEN** se intenta abrir la vista previa del PDF
 - **THEN** se informa la causa y se evita generar etiquetas con el logo equivocado o ausente
 
+#### Scenario: Talla y materiales en el PDF
+- **GIVEN** una plantilla con talla, capellada y suela
+- **WHEN** se genera el PDF de etiquetas
+- **THEN** cada etiqueta muestra la talla, la capellada y la suela de su variante en el idioma de la petición
+
 ### Requirement: Presentación de color y barras
 El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la imagen del código de barras SHALL mostrarse sin una línea de texto debajo.
 
@@ -83,3 +88,29 @@ La vista previa SHALL abrir un modal con el PDF, elección de tamaño y márgene
 - **GIVEN** una plantilla y cantidades seleccionadas
 - **WHEN** el administrador abre la vista previa y cambia el número de columnas
 - **THEN** se recalculan filas, medidas físicas y etiquetas por hoja y se actualiza el PDF
+
+### Requirement: Plantillas arriba del editor
+El editor de etiquetas SHALL mostrar las plantillas guardadas arriba del lienzo y de las propiedades del área, en una sola fila con desplazamiento horizontal y controles para avanzar y retroceder. La plantilla abierta SHALL quedar resaltada y visible en la fila.
+
+#### Scenario: Muchas plantillas
+- **GIVEN** un almacén con más plantillas de las que caben en el ancho de la pantalla
+- **WHEN** abre el editor de etiquetas
+- **THEN** ve las plantillas en una fila arriba del lienzo y puede recorrerlas horizontalmente con los controles o desplazando la fila
+
+#### Scenario: Abrir una plantilla
+- **GIVEN** la fila de plantillas desplazada
+- **WHEN** el almacén abre una plantilla
+- **THEN** esa plantilla queda resaltada y visible en la fila y se carga en el lienzo
+
+### Requirement: Propiedades de la etiqueta junto a las del área
+El editor de etiquetas SHALL mostrar «Propiedades de la etiqueta» (nombre, ancho, alto, margen y cruces de corte) en la columna derecha, encima de las propiedades del área o variable seleccionada. El lienzo SHALL quedar en la columna izquierda, debajo de «Variables y contenido». En pantallas angostas, el editor SHALL mostrarse en una columna con el lienzo antes de las propiedades.
+
+#### Scenario: Escritorio
+- **GIVEN** el almacén en el editor de etiquetas en una pantalla ancha
+- **WHEN** abre una plantilla y selecciona un área
+- **THEN** ve «Propiedades de la etiqueta» arriba de la columna derecha y, debajo, las propiedades del área seleccionada, con el lienzo a la izquierda
+
+#### Scenario: Cambiar el tamaño
+- **GIVEN** el bloque «Propiedades de la etiqueta» en la columna derecha
+- **WHEN** el almacén cambia el ancho o el alto
+- **THEN** el lienzo actualiza su proporción como antes

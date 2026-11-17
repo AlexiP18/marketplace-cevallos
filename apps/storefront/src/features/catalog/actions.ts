@@ -5,13 +5,29 @@ import { query, mutate } from "@/platform/vendure/api";
 import { setAuthToken } from "@/platform/vendure/auth-token";
 import { updateTag } from "next/cache";
 import { loadCatalog } from "./data";
+import { getActiveCustomer } from "@/features/account/customer";
+import { getCustomerContact } from "@/features/account/identity";
+import { validateEcuadorId } from "@/lib/ecuador-id";
 import { readFilters } from "./model";
 export async function refreshCatalog(params: string) {
   return loadCatalog(readFilters(new URLSearchParams(params)));
 }
+type AddResult = {
+  addItemsToOrder: {
+    order: { id: string; totalQuantity: number };
+    errorResults: { message: string }[];
+  };
+};
+/**
+ * Compra al detal desde el catálogo. Mayorista B2B no compra: solo cotiza por WhatsApp (ECOMM-91), y el servidor
+ * rechaza las curvas.
+ */
 export async function addCatalogItems(
   items: { productVariantId: string; quantity: number }[],
-) {
+): Promise<{ success: boolean; message: string; requiresLogin?: true }> {
+  // Solo los clientes registrados compran (ECOMM-69).
+  if (!(await getActiveCustomer()))
+    return { success: false, message: "", requiresLogin: true };
   if (
     !items.length ||
     items.length > 12 ||
@@ -25,17 +41,15 @@ export async function addCatalogItems(
   )
     throw Error("Selección inválida.");
   const doc = parse(
-    "mutation AddCurve($inputs:[AddItemInput!]!){addItemsToOrder(inputs:$inputs){order{id totalQuantity} errorResults{... on ErrorResult{errorCode message}}}}",
-  ) as unknown as TadaDocumentNode<
-    {
-      addItemsToOrder: {
-        order: { id: string; totalQuantity: number };
-        errorResults: { message: string }[];
-      };
-    },
-    { inputs: typeof items }
-  >;
-  const r = await mutate(doc, { inputs: items }, { useAuthToken: true });
+    "mutation AddCatalogItems($inputs:[AddItemInput!]!){addItemsToOrder(inputs:$inputs){order{id totalQuantity} errorResults{... on ErrorResult{errorCode message}}}}",
+  ) as unknown as TadaDocumentNode<AddResult, { inputs: typeof items }>;
+  let r;
+  try {
+    r = await mutate(doc, { inputs: items }, { useAuthToken: true });
+  } catch (error) {
+    // El servidor rechaza la selección (stock, cantidades) con un mensaje que ya explica el motivo.
+    return { success: false, message: error instanceof Error ? error.message : "" };
+  }
   if (r.token) await setAuthToken(r.token);
   updateTag("cart");
   updateTag("active-order");
@@ -78,7 +92,18 @@ export interface CartOrder {
       code: string;
       name: string;
       acceptsManualPayment: boolean;
+      acceptsPayPal?: boolean;
     } | null;
     productVariant: { id: string; name: string; sku: string };
   }[];
+}
+
+/**
+ * Cotizar al por mayor por WhatsApp exige sesión y una cédula o RUC válida en la cuenta (ECOMM-93). Se lee del
+ * cliente en el servidor de Vendure; la tienda no muestra el WhatsApp del taller hasta cumplirlo.
+ */
+export async function wholesaleQuoteEligibility(): Promise<{ loggedIn: boolean; hasIdentification: boolean }> {
+  if (!(await getActiveCustomer())) return { loggedIn: false, hasIdentification: false };
+  const identification = (await getCustomerContact())?.identificacion ?? "";
+  return { loggedIn: true, hasIdentification: Boolean(identification) && validateEcuadorId(identification).valid };
 }

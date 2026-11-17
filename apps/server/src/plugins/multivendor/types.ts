@@ -1,3 +1,4 @@
+import type { DigitalWalletCode } from './digital-wallets';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/core';
 
 export enum RegimenSri {
@@ -25,14 +26,21 @@ export interface SocialLinks {
     tiktok?: string;
     whatsapp?: string;
     website?: string;
+    /** Enlace de Google Maps del local (ECOMM-76). */
+    googleMaps?: string;
 }
 
 export interface PaymentModalities {
-    payphone: boolean;
-    deuna: boolean;
     paypal: boolean;
     transferenciaBancaria: boolean;
     pagoEnLocal: boolean;
+    /** Billeteras declaradas en el registro o la edición (ECOMM-95); ausente en perfiles anteriores. */
+    billeterasDigitales?: DigitalWalletCode[];
+}
+
+/** Al menos una modalidad: PayPal, transferencia, pago en local o una billetera declarada. */
+export function hasPaymentModality(modalities: Partial<PaymentModalities>): boolean {
+    return Boolean(modalities.paypal || modalities.transferenciaBancaria || modalities.pagoEnLocal || modalities.billeterasDigitales?.length);
 }
 
 export interface BankAccount {

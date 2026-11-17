@@ -44,7 +44,8 @@
       "international": {
         "question": "Where can my order be delivered?",
         "answer": "Check the available countries and delivery methods during checkout before placing your order."
-      }
+      },
+      "more": "More questions and technical support"
     },
     "gallery": {
       "enlarge": "Enlarge {name}, photo {index}",
@@ -61,6 +62,40 @@
     "priceHint": "The final price depends on your chosen variant.",
     "unavailableCombination": "This combination is unavailable. Try another size or color.",
     "previousProducts": "Previous products",
-    "nextProducts": "More products"
+    "nextProducts": "More products",
+    "sizeGuideReminder": "Before choosing your size, measure your foot with “Measure my foot”. Each workshop uses its own last, so the same size can measure differently between workshops.",
+    "measureFoot": "Measure my foot",
+    "sizeChartShow": "See {workshop}'s size chart",
+    "sizeChartHide": "Hide size chart",
+    "sizeChartTitle": "{workshop}'s size chart",
+    "sizeChartMissing": "This workshop has not published its size chart yet: ask for the measurements before buying.",
+    "sizeColumn": "Size",
+    "footLengthColumn": "Foot length",
+    "measureDialogTitle": "Measure your foot",
+    "footLength": "Your foot length",
+    "footLengthLabel": "Your foot length in millimetres",
+    "recommendedFromChart": "Recommended size according to {workshop}'s chart",
+    "recommendedLength": "Fits a foot up to {length}.",
+    "measureDisclaimer": "The recommendation is a guide and does not replace trying the shoes on.",
+    "pickSize": "Choose size {size}",
+    "measureDialogIntro": "Measure your foot and find your size in the chart. Each workshop uses its own last: check its chart.",
+    "measureStepLabel": "Step {step}",
+    "measureStep1": "Rest your heel against a wall, on a sheet of paper placed against the same wall.",
+    "measureStep2": "Mark the tip of your longest toe with a pencil. Do it with both feet and use the longer one.",
+    "measureStep3": "With a ruler, measure from the edge of the sheet to the mark and find your measurement in the chart.",
+    "sizeEdge": "Size {size} · {length}",
+    "measureConsult": "We could not find a size for that length: ask the workshop.",
+    "recommendedGeneric": "Approximate size",
+    "sizeNotAvailable": "This product comes in sizes {min} to {max}: your size ({size}) is not available. Ask the workshop or look for another model.",
+    "chartUnavailable": "We could not load the size chart: the recommendation is a general estimate.",
+    "kidsColumn": "Kids",
+    "adultsColumn": "Adults",
+    "selectSizeRow": "Show size {size} ({length})",
+    "sizeChartReferenceShow": "See reference size chart",
+    "sizeChartReferenceTitle": "Reference size chart (average measurements)",
+    "sizeChartReferenceNote": "{workshop} has not published its last's measurements yet: average reference measurements are shown. If in doubt, ask before buying.",
+    "recommendedFromReference": "Recommended size according to the reference chart",
+    "sizeLengthApprox": "≈ {length} foot",
+    "sizeLength": "{length} foot"
   }
 }

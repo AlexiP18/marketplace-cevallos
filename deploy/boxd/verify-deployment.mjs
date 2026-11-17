@@ -54,7 +54,7 @@ async function main() {
     const [revision, executionFile] = process.argv.slice(2);
     if (!executionFile) throw new Error('Uso: node verify-deployment.mjs <sha> <resultado-boxd.json>');
     const execution = JSON.parse(await readFile(executionFile, 'utf8'));
-    const environmentUrl = process.env.CI_ENVIRONMENT_URL || 'https://cevallos-marketplace.nyc.boxd.sh';
+    const environmentUrl = process.env.CI_ENVIRONMENT_URL || 'https://marketplace-cevallos.com';
     const checks = await verifyDeployment(revision, execution, environmentUrl);
     const projectUrl = process.env.CI_PROJECT_URL || 'https://gitlab.com/developer_joelpp/marketplace-cevallos';
     console.log(JSON.stringify({

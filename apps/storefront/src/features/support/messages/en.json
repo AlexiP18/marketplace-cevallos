@@ -1,0 +1,17 @@
+{
+  "Support": {
+    "pageTitle": "Help and support",
+    "metaDescription": "Frequently asked questions and technical support contacts for {siteName}.",
+    "title": "Help and support",
+    "subtitle": "Answers to the most common questions about buying or selling on the marketplace, and how to reach technical support.",
+    "buyers": "For buyers",
+    "sellers": "For workshops and warehouses",
+    "contactTitle": "Technical support",
+    "contactBody": "Something not working or no answer here? Write to us.",
+    "email": "Email",
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "hours": "Opening hours",
+    "empty": "No questions published yet."
+  }
+}

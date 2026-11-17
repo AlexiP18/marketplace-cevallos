@@ -29,6 +29,8 @@ test('dashboard y extensiones comparten el bundle y conservan la hoja de estilos
         const customized = result.indexOf('import "/src/app/styles.css"');
         const main = result.indexOf('import "/dist/bundle/main.js"');
         assert.ok(defaults >= 0 && defaults < customized && customized < main);
+        const guard = result.indexOf('vendure-session-token');
+        assert.ok(guard >= 0 && guard < defaults, 'el guardián de sesión debe cargarse antes del bundle');
         assert.ok(!result.includes('src/app/main.jsx'));
         assert.ok(result.includes('href="/favicon.svg"'));
         assert.ok(result.includes('href="/favicon.ico"'));

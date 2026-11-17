@@ -6,14 +6,18 @@ import {Suspense} from "react";
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
 import {SaveProductButton} from '@/features/shopping/widgets';
+import {ProductWhatsappButton} from '@/features/seller/workshops/product-whatsapp';
+import type {ProductWhatsappContact} from '@/features/seller/workshops/contact';
 
 interface ProductCardProps {
     product: FragmentOf<typeof ProductCardFragment>;
     preload?: boolean;
     horizontal?: boolean;
+    /** WhatsApp del taller dueño (ECOMM-72); sin él, la tarjeta no muestra el botón. */
+    whatsapp?: ProductWhatsappContact | null;
 }
 
-export function ProductCard({product: productProp, preload, horizontal = false}: ProductCardProps) {
+export function ProductCard({product: productProp, preload, horizontal = false, whatsapp}: ProductCardProps) {
     const t = useTranslations('Product');
     const product = readFragment(ProductCardFragment, productProp);
 
@@ -64,6 +68,9 @@ export function ProductCard({product: productProp, preload, horizontal = false}:
                 <p className="text-xs text-muted-foreground">{t('viewDetails')}</p>
             </div>
         </Link>
+        {whatsapp && <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+            <ProductWhatsappButton contact={whatsapp} productName={product.productName} productSlug={product.slug}/>
+        </div>}
         </article>
     );
 }

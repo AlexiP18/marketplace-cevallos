@@ -5,10 +5,8 @@ export default function AddressesLoading() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold">Addresses</h1>
-                <p className="text-muted-foreground mt-2">
-                    Manage your saved shipping and billing addresses
-                </p>
+                <Skeleton className="h-9 w-40" />
+                <Skeleton className="mt-3 h-4 w-80" />
             </div>
 
             <div className="flex justify-between items-center">

@@ -11,11 +11,30 @@
       "@/vdb/*": [
         "../.././node_modules/@vendure/dashboard/src/lib/*"
       ]
-    }
+    },
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.iterable"
+    ],
+    "skipLibCheck": true,
+    "customConditions": [
+      "browser"
+    ]
   },
   "include": [
     "src/plugins/**/dashboard/**/*",
     "src/plugins/labeling/shared/**/*",
+    "src/plugins/multivendor/workshop-theme.ts",
+    "src/plugins/multivendor/size-chart.ts",
+    "src/plugins/multivendor/digital-wallets.ts",
+    "src/plugins/multivendor/social-links.ts",
+    "src/plugins/multivendor/segment-one-cooperatives.ts",
+    "src/plugins/support/support-rules.ts",
+    "src/plugins/shared/ecuador-mobile.ts",
+    "src/plugins/shared/google-maps.ts",
+    "src/plugins/reviews/review-rules.ts",
     "src/gql/**/*.ts",
     "vite.*.*ts"
   ]

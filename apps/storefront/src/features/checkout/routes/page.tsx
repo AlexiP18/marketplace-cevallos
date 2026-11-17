@@ -26,7 +26,9 @@ export default async function CheckoutPage() {
     const currencyCode = await getActiveCurrencyCode();
     const t = await getTranslations({locale, namespace: 'Checkout'});
     const customer = await getActiveCustomer();
-    const isGuest = !customer;
+    // Solo los clientes registrados compran (ECOMM-69); Vendure también rechaza la compra como invitado.
+    if (!customer) return redirect({href: `/sign-in?redirectTo=${encodeURIComponent('/checkout')}`, locale});
+    const isGuest = false;
 
     const [orderRes, addressesRes, countries, shippingMethodsRes, paymentMethodsRes] =
         await Promise.all([

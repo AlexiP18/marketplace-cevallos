@@ -3,10 +3,16 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { parse } from "graphql";
 import type { TadaDocumentNode } from "gql.tada";
 import { query } from "@/platform/vendure/api";
-import type { CatalogData, CatalogFilters } from "./model";
-const doc = parse(
-  "query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input)}",
-) as unknown as TadaDocumentNode<
+import { CATALOG_MODELS_PER_PAGE, type CatalogData, type CatalogFilters } from "./model";
+import {
+  getProductSizeCharts,
+  getProductWhatsappContacts,
+  getReferenceSizeChart,
+} from "@/features/seller/workshops/data";
+import { lengthForSize } from "@/features/products/size-guide";
+const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
+  items{id productId sku name slug image priceWithTax currency stockAvailable channelCode workshop municipalVerified size lengthMm color material sole shelves}
+  totalItems totalModels workshops{code name} filters{talla color capellada suela horma} elapsedMs}}`) as unknown as TadaDocumentNode<
   { calzarteCatalog: Omit<CatalogData, "demo"> },
   { input: Record<string, unknown> }
 >;
@@ -20,8 +26,9 @@ export async function loadCatalog(
           doc,
           {
             input: {
-              take: 60,
-              skip: (filters.page - 1) * 60,
+              // ECOMM-98: la página cuenta modelos; llegan todas sus variantes.
+              take: CATALOG_MODELS_PER_PAGE,
+              skip: (filters.page - 1) * CATALOG_MODELS_PER_PAGE,
               groupByProduct: false,
               term: filters.q || undefined,
               inStock: filters.stock ? true : undefined,
@@ -38,10 +45,24 @@ export async function loadCatalog(
       ).data.calzarteCatalog,
       demo: false,
     };
+    const productIds = data.items.map((v) => v.productId);
+    const [whatsapp, sizeCharts, referenceSizes] = await Promise.all([
+      getProductWhatsappContacts(productIds),
+      getProductSizeCharts(productIds),
+      getReferenceSizeChart(),
+    ]);
     return {
       ...data,
+      referenceSizes,
       items: data.items.map((v) => ({
         ...v,
+        whatsapp: whatsapp[v.productId] ?? null,
+        // Largo del pie según la tabla de tallas del taller (ECOMM-73).
+        lengthMm: lengthForSize(sizeCharts[v.productId], v.size) ?? v.lengthMm,
+        lengthReference: Boolean(
+          sizeCharts[v.productId]?.isReference &&
+            lengthForSize(sizeCharts[v.productId], v.size),
+        ),
         image:
           v.image && !/^https?:\/\//.test(v.image)
             ? new URL(
@@ -53,7 +74,9 @@ export async function loadCatalog(
             : v.image,
       })),
     };
-  } catch {
+  } catch (error) {
+    // El mensaje de la API no contiene datos del comprador; sin este registro el fallo quedaría oculto tras el estado vacío o la demostración.
+    console.error("Catálogo: no se pudo cargar calzarteCatalog:", error instanceof Error ? error.message : String(error));
     if (
       process.env.NODE_ENV === "development" ||
       (process.env.CALZARTE_PREVIEW_DEMO === "true" &&
@@ -94,6 +117,7 @@ export async function loadCatalog(
       return {
         items: selected,
         totalItems: selected.length,
+        totalModels: new Set(selected.map((v) => v.productId)).size,
         workshops: [
           { code: "DEMO-TALLER-01", name: "Taller ilustrativo Andino" },
           { code: "DEMO-TALLER-02", name: "Taller ilustrativo Cevallos" },
@@ -109,6 +133,7 @@ export async function loadCatalog(
     return {
       items: [],
       totalItems: 0,
+      totalModels: 0,
       workshops: [],
       filters: {},
       elapsedMs: 0,

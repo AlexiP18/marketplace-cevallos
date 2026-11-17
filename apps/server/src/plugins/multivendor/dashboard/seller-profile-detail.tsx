@@ -1,3 +1,4 @@
+import { DIGITAL_WALLETS } from '../digital-wallets';
 import {
     DashboardRouteDefinition,
     Badge,
@@ -16,6 +17,7 @@ import {
 import { graphql } from '@/gql';
 import { Link, useParams } from '@tanstack/react-router';
 import { CheckCircle, XCircle, Ban } from 'lucide-react';
+import { routeParams } from '../../shared/dashboard/routes';
 
 export const sellerPhotoQuery = `query SellerAdministratorPhoto($id: ID!) { sellerProfile(id: $id) { administratorPhoto { id preview } } }`;
 
@@ -35,6 +37,7 @@ export const sellerProfileDetailDocument = graphql(`
                 tiktok
                 whatsapp
                 website
+                googleMaps
             }
             obligadoContabilidad
             ruc
@@ -46,11 +49,10 @@ export const sellerProfileDetailDocument = graphql(`
             adminEmail
             adminPhone
             paymentModalities {
-                payphone
-                deuna
                 paypal
                 transferenciaBancaria
                 pagoEnLocal
+                billeterasDigitales
             }
             primaryBankAccount {
                 bankName
@@ -231,7 +233,7 @@ function SellerProfileDetailPage() {
                     <StatusBadge status={profile.status} />
                 </div>
                 <div className="flex gap-2">
-                    <PermissionGuard requires="SuperAdmin"><Button variant="outline" render={<Link to="/seller-profiles/$id/edit" params={{ id }} />}>Editar datos</Button></PermissionGuard>
+                    <PermissionGuard requires="SuperAdmin"><Button variant="outline" render={<Link to="/seller-profiles/$id/edit" params={routeParams({ id: String(id) })} />}>Editar datos</Button></PermissionGuard>
                     {profile.status === 'PENDING_APPROVAL' && (
                         <>
                             <Button
@@ -293,6 +295,7 @@ function SellerProfileDetailPage() {
                                     <LabeledField label="TikTok" value={profile.socialLinks.tiktok} />
                                     <LabeledField label="WhatsApp" value={profile.socialLinks.whatsapp} />
                                     <LabeledField label="Sitio Web" value={profile.socialLinks.website} />
+                                    <LabeledField label="Google Maps" value={profile.socialLinks.googleMaps} />
                                 </>
                             )}
                         </dl>
@@ -341,11 +344,10 @@ function SellerProfileDetailPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="flex flex-wrap gap-2">
-                            <PaymentBadge label="Payphone" enabled={profile.paymentModalities.payphone} />
-                            <PaymentBadge label="DeUna" enabled={profile.paymentModalities.deuna} />
                             <PaymentBadge label="PayPal" enabled={profile.paymentModalities.paypal} />
                             <PaymentBadge label="Transferencia Bancaria" enabled={profile.paymentModalities.transferenciaBancaria} />
                             <PaymentBadge label="Pago en Local" enabled={profile.paymentModalities.pagoEnLocal} />
+                            {DIGITAL_WALLETS.map(wallet => <PaymentBadge key={wallet.code} label={wallet.name} enabled={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />)}
                         </div>
                     </CardContent>
                 </Card>

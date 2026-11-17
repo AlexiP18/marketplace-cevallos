@@ -2,6 +2,22 @@
   "Collection": {
     "home": "Home",
     "collectionNotFound": "Collection Not Found",
-    "browseCollectionAt": "Browse our {name} collection at {siteName}"
+    "browseCollectionAt": "Browse our {name} collection at {siteName}",
+    "hero": {
+      "eyebrow": "Category · Footwear from Cevallos",
+      "models": "{count, plural, one {Model} other {Models}}",
+      "modelCount": "{count, plural, one {# model} other {# models}}",
+      "sizes": "Sizes",
+      "from": "From",
+      "explore": "Browse by style",
+      "empty": "Workshops haven't published models in this category yet. In the meantime, browse the full catalog.",
+      "emptyCta": "Browse the full catalog",
+      "taglines": {
+        "men": "Sneakers, casual shoes, boots and sandals for men, made by the workshops of Cevallos.",
+        "women": "Heels, flats, ankle boots and sneakers for women, finished by the workshops of Cevallos.",
+        "kids": "School shoes and sturdy sneakers that keep up with every day.",
+        "baby": "Soft footwear for babies and first steps, made for feet that are just starting out."
+      }
+    }
   }
 }

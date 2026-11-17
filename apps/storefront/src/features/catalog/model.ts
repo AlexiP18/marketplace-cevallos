@@ -1,3 +1,4 @@
+import type { ProductWhatsappContact } from "@/features/seller/workshops/contact";
 export interface CatalogVariant {
   id: string;
   productId: string;
@@ -13,19 +14,30 @@ export interface CatalogVariant {
   municipalVerified: boolean;
   size: string | null;
   lengthMm: number | null;
+  /** El largo viene de la tabla de referencia general, no de la del taller (ECOMM-73). */
+  lengthReference?: boolean;
   color: string | null;
   material: string | null;
   sole: string | null;
   shelves: string[];
+  /** WhatsApp del taller para pedir información (ECOMM-72); se agrega al cargar el catálogo. */
+  whatsapp?: ProductWhatsappContact | null;
 }
+/** Modelos por página del catálogo (ECOMM-98); el servidor devuelve todas sus variantes. */
+export const CATALOG_MODELS_PER_PAGE = 12;
 export interface CatalogData {
   items: CatalogVariant[];
+  /** Variantes de todos los modelos que cumplen los filtros. */
   totalItems: number;
+  /** Modelos que cumplen los filtros; con él se pagina. */
+  totalModels: number;
   workshops: { code: string; name: string }[];
   filters: Record<string, string[]>;
   elapsedMs: number;
   demo: boolean;
   error?: string;
+  /** Tabla de referencia general para «Medir mi pie» (ECOMM-73). */
+  referenceSizes?: { size: string; lengthMm: number }[];
 }
 export type CatalogFilters = {
   talla: string;

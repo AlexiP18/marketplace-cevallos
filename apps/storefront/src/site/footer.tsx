@@ -91,6 +91,14 @@ export async function Footer() {
                             </li>
                             <li>
                                 <NavigationLink
+                                    href="/help"
+                                    className="hover:text-foreground transition-colors"
+                                >
+                                    {t('help')}
+                                </NavigationLink>
+                            </li>
+                            <li>
+                                <NavigationLink
                                     href="/seller-registration"
                                     className="hover:text-foreground transition-colors text-primary font-medium flex items-center gap-1.5"
                                 >

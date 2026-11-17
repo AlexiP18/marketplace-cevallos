@@ -1,11 +1,18 @@
+import {Suspense} from 'react';
 import type { Metadata } from 'next';
 import { Link } from '@/platform/i18n/navigation';
 import { query } from '@/platform/vendure/api';
 import {GetProductDetailQuery} from '@/features/products/graphql';
 import { ProductImageCarousel } from '@/features/products/components/product-image-carousel';
 import { ProductInfo } from '@/features/products/components/product-info';
+import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
+import {ProductWhatsappContact} from '@/features/seller/workshops/product-whatsapp-contact';
+import {getProductSizeCharts} from '@/features/seller/workshops/data';
+import {getProductOptionColors} from '@/features/products/option-colors';
 import {getDisplayOptionGroups} from '@/features/products/product-options';
 import { RelatedProducts } from '@/features/products/components/related-products';
+import {RatingBadge} from '@/features/reviews/rating-badge';
+import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
 import {
     Accordion,
     AccordionContent,
@@ -119,6 +126,8 @@ export default async function ProductDetailPage({
     // Hide options that belong to a shared option group but have no variant on
     // this product (Vendure 3.6 shared/global option groups).
     const productForDisplay = {...product, optionGroups: getDisplayOptionGroups(product)};
+    const [sizeCharts, optionColors] = await Promise.all([getProductSizeCharts([String(product.id)]), getProductOptionColors(product.slug)]);
+    const sizeChart = sizeCharts[String(product.id)] ?? null;
 
     return (
         <>
@@ -154,7 +163,11 @@ export default async function ProductDetailPage({
 
                     {/* Right Column: Product Info */}
                     <div>
-                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} />
+                        <Suspense fallback={null}><ProductWorkshop productSlug={product.slug} /></Suspense>
+                        <Suspense fallback={null}><RatingBadge kind="PRODUCT" reviewKey={String(product.id)} className="mb-3" /></Suspense>
+                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} optionColors={optionColors} />
+                        {/* Consultar al taller por WhatsApp desde la ficha (ECOMM-91). */}
+                        <Suspense fallback={null}><ProductWhatsappContact productId={String(product.id)} productName={product.name} productSlug={product.slug} /></Suspense>
                     </div>
                 </div>
             </div>
@@ -182,6 +195,11 @@ export default async function ProductDetailPage({
                     </div>
                 </div>
             </section>
+
+            {/* Opiniones de compradores verificados (ECOMM-78) */}
+            <div className="container mx-auto px-4 py-12">
+                <Suspense fallback={<ReviewSectionSkeleton />}><ReviewSection kind="PRODUCT" reviewKey={String(product.id)} /></Suspense>
+            </div>
 
             {/* Store FAQ Section */}
             <section className="py-16 bg-muted/30">
@@ -213,6 +231,8 @@ export default async function ProductDetailPage({
                             </AccordionContent>
                         </AccordionItem>
                     </Accordion>
+                    {/* Todas las preguntas y los contactos de soporte (ECOMM-85). */}
+                    <p className="mt-6 text-center"><Link href="/help" className="text-sm font-medium underline underline-offset-4">{t('faq.more')}</Link></p>
                 </div>
             </section>
 

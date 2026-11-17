@@ -17,7 +17,7 @@ export function NavbarLink({href, ...rest}: ComponentProps<typeof Link>) {
     return (
         <NavigationMenuLink render={<Link
                 aria-current={isActive ? 'page' : undefined}
-                className={cn(navigationMenuTriggerStyle(), 'bg-transparent')}
+                className={cn(navigationMenuTriggerStyle(), 'gap-1.5 bg-transparent')}
                 href={href}
                 {...rest}
             />} active={isActive} />

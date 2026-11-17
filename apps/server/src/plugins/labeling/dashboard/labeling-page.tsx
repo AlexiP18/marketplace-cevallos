@@ -1,10 +1,11 @@
-import { generateWorkerFile } from '../../marketplace/dashboard/file-jobs';
+import { generateWorkerFile } from '../../shared/dashboard/file-jobs';
 import { api, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
 import { fabric } from 'fabric';
 import { Barcode, CircleDollarSign, Footprints, Hash, ImageIcon, Layers, Package, Palette, Ruler, ScanLine, Store, Type, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
+import { TemplateStrip } from './template-strip';
 import { areaContentBox, barcodeImage, labelFields, labelColors, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
 
 type SavedTemplate = LabelTemplateDraft & { id: string };
@@ -585,20 +586,12 @@ export function LabelingPage() {
 
     return <div className="space-y-5 p-6">
         <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Selecciona un bloque de la cuadrícula y asígnale la información que se imprimirá en esa área.</p></div>
+        {/* Plantillas arriba, en una sola fila con desplazamiento horizontal; debajo, lienzo y propiedades (ECOMM-77). */}
+        <TemplateStrip templates={templates.data?.labelTemplates ?? []} selectedId={templateId} loading={templates.isLoading} failed={!!templates.error} onOpen={openTemplate} onNew={newTemplate} />
         <div className="@container">
-        <div className="grid min-w-0 items-start gap-5 @[900px]:grid-cols-[190px_minmax(0,1fr)_300px] @[1400px]:grid-cols-[220px_minmax(0,1fr)_330px]">
-            <aside className="min-w-0 rounded-md border p-4">
-                <div className="flex items-center justify-between gap-2"><h2 className="font-medium">Plantillas</h2><Button size="sm" variant="outline" onClick={newTemplate}>Nueva</Button></div>
-                {templates.isLoading && <p className="mt-3 text-sm">Cargando…</p>}
-                {templates.error && <p className="mt-3 text-sm text-destructive">No se pudieron cargar las plantillas.</p>}
-                <div className="mt-3 max-h-[70vh] space-y-2 overflow-y-auto pr-1">{templates.data?.labelTemplates.map(template => <button key={template.id} type="button" onClick={() => openTemplate(template)} className={`block w-full rounded-md border p-2 text-left text-sm ${template.id === templateId ? 'border-primary bg-muted' : ''}`}><span className="block font-medium">{template.name}</span><span className="text-xs text-muted-foreground">{template.widthMm} × {template.heightMm} unidades</span></button>)}</div>
-            </aside>
+        <div className="grid min-w-0 items-start gap-5 @[900px]:grid-cols-[minmax(0,1fr)_300px] @[1400px]:grid-cols-[minmax(0,1fr)_330px]">
 
             <section className="min-w-0 space-y-4 rounded-md border p-4">
-                <div className="space-y-3 rounded-md border p-3">
-                    <h2 className="font-medium">Propiedades de la etiqueta</h2>
-                    <div className="overflow-x-auto pb-1"><div className="flex min-w-max items-end gap-3"><label className="block w-48 text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="block w-24 text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" type="number" min="20" max="200" value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="block w-24 text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="block w-32 text-xs">Margen (unidades)<input type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label><label className="mb-2 flex items-center gap-2 whitespace-nowrap text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label></div></div>
-                </div>
                 <div className="space-y-2 rounded-md border p-3">
                     <h2 className="font-medium">Variables y contenido</h2>
                     <div className="flex flex-wrap gap-1">{fields.map(field => { const Icon = field.icon; return <span key={field.key} title={field.description}><Button size="sm" variant="secondary" type="button" disabled={!selectedRange} onClick={() => assign(field.key)}><Icon aria-hidden="true" className="mr-1 h-4 w-4" />{field.label}</Button></span>; })}
@@ -643,6 +636,17 @@ export function LabelingPage() {
             </section>
 
             <aside className="min-w-0 space-y-4">
+                {/* Propiedades de la etiqueta en la columna derecha, encima de las del área o variable (ECOMM-79). */}
+                <div className="space-y-3 rounded-md border p-4 text-sm">
+                    <h2 className="font-medium">Propiedades de la etiqueta</h2>
+                    <label className="block text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                    <div className="grid grid-cols-2 gap-2">
+                        <label className="block text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" type="number" min="20" max="200" value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                        <label className="block text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                    </div>
+                    <label className="block text-xs">Margen (unidades)<input type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                    <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label>
+                </div>
                 {!selectedArea && <div className="rounded-md border p-4 text-sm text-muted-foreground">Selecciona un área del lienzo para editarla.</div>}
                 {selectedArea && <div className="rounded-md border p-4 text-sm">
                     <div className="font-medium">{areaLabel(selectedArea)}</div>

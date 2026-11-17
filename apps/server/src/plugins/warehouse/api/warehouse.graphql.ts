@@ -14,6 +14,7 @@ export const warehouseAdminApi = gql`
         orderLineId: ID locationCode: String! actorUserId: ID actorName: String operation: String reason: String
         onHandAfter: Int! allocatedAfter: Int!
     }
+    type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! }
     type WarehouseKardex { totalItems: Int! items: [WarehouseKardexEntry!]! }
     type WarehouseKardexActor { id: ID! name: String! }
     input CreateWarehouseShelfInput { code: String! description: String sourceLocationId: ID }
@@ -27,6 +28,8 @@ export const warehouseAdminApi = gql`
         warehousePaymentProof(orderId: ID!): String!
         warehouseShelves: [WarehouseShelf!]!
         warehouseInventory(search: String): [WarehouseStock!]!
+        "Variante del almacén activo para un QR individual SBX1 o un código de barras con el SKU (solo lectura)."
+        warehouseScanLookup(code: String!): WarehouseScanLookup!
         warehouseUnlocatedStock: [WarehouseUnlocatedStock!]!
         warehousePickOrders: [WarehousePickOrder!]!
         warehouseKardex(filter: WarehouseKardexFilter): WarehouseKardex!

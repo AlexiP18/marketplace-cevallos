@@ -44,7 +44,8 @@
       "international": {
         "question": "¿A dónde pueden enviar mi pedido?",
         "answer": "Revisa los países y métodos de envío disponibles antes de confirmar tu pedido."
-      }
+      },
+      "more": "Más preguntas y soporte técnico"
     },
     "gallery": {
       "enlarge": "Ampliar {name}, foto {index}",
@@ -61,6 +62,40 @@
     "priceHint": "El precio final depende de la variante elegida.",
     "unavailableCombination": "Esta combinación no está disponible. Prueba otra talla o color.",
     "previousProducts": "Productos anteriores",
-    "nextProducts": "Más productos"
+    "nextProducts": "Más productos",
+    "sizeGuideReminder": "Antes de elegir tu número, mide tu pie con la ayuda «Medir mi pie». Cada taller fabrica con su propia horma: el mismo número puede medir distinto entre talleres.",
+    "measureFoot": "Medir mi pie",
+    "sizeChartShow": "Ver tabla de tallas de {workshop}",
+    "sizeChartHide": "Ocultar tabla de tallas",
+    "sizeChartTitle": "Tabla de tallas de {workshop}",
+    "sizeChartMissing": "Este taller aún no publicó su tabla de tallas: consúltale las medidas antes de comprar.",
+    "sizeColumn": "Número",
+    "footLengthColumn": "Largo del pie",
+    "measureDialogTitle": "Mide tu pie",
+    "footLength": "Largo de tu pie",
+    "footLengthLabel": "Largo de tu pie en milímetros",
+    "recommendedFromChart": "Número recomendado según la tabla de {workshop}",
+    "recommendedLength": "Calza un pie de hasta {length}.",
+    "measureDisclaimer": "La recomendación es orientativa y no reemplaza probarte el calzado.",
+    "pickSize": "Elegir el número {size}",
+    "measureDialogIntro": "Mide tu pie y busca tu número en la tabla. Cada taller fabrica con su propia horma: confirma con su tabla.",
+    "measureStepLabel": "Paso {step}",
+    "measureStep1": "Apoya el talón contra una pared, sobre una hoja pegada a la misma pared.",
+    "measureStep2": "Marca con un lápiz la punta del dedo más largo. Hazlo con los dos pies y usa la medida del más largo.",
+    "measureStep3": "Con una regla, mide desde el borde de la hoja hasta la marca y busca tu medida en la tabla.",
+    "sizeEdge": "N.º {size} · {length}",
+    "measureConsult": "No encontramos un número para esa medida: consulta al taller.",
+    "recommendedGeneric": "Talla aproximada",
+    "sizeNotAvailable": "Este producto viene del {min} al {max}: tu número ({size}) no está disponible. Consulta al taller o busca otro modelo.",
+    "chartUnavailable": "No pudimos cargar la tabla de tallas: la recomendación es una estimación general.",
+    "kidsColumn": "Niños",
+    "adultsColumn": "Adultos",
+    "selectSizeRow": "Ver el número {size} ({length})",
+    "sizeChartReferenceShow": "Ver tabla de tallas de referencia",
+    "sizeChartReferenceTitle": "Tabla de tallas de referencia (medidas promedio)",
+    "sizeChartReferenceNote": "{workshop} aún no publicó las medidas de su horma: se muestran medidas promedio de referencia. Si dudas, consúltale antes de comprar.",
+    "recommendedFromReference": "Número recomendado según la tabla de referencia",
+    "sizeLengthApprox": "≈ {length} de pie",
+    "sizeLength": "{length} de pie"
   }
 }

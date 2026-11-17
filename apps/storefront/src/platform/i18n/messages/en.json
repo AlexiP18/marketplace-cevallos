@@ -5,7 +5,8 @@
     "sku": "SKU",
     "siteDescription": "Discover footwear from the workshops of Cevallos at {siteName}. Explore models, sizes and colors.",
     "skipToContent": "Skip to content",
-    "close": "Close"
+    "close": "Close",
+    "ecuadorIdPlaceholder": "10 or 13 digits"
   },
   "Errors": {
     "fieldsRequired": "All fields are required",
@@ -22,6 +23,14 @@
     "newPasswordMustDiffer": "New password must be different from current password",
     "failedPasswordReset": "Failed to request password reset",
     "verificationTokenRequired": "Verification token is required",
-    "failedAddToCart": "Failed to add item to cart"
+    "failedAddToCart": "Failed to add item to cart",
+    "phoneRequired": "Enter your mobile phone: it is required.",
+    "ecuadorId": {
+      "format": "An ID has 10 digits and a RUC 13.",
+      "province": "The first two digits must be an Ecuadorian province (01 to 24, or 30).",
+      "thirdDigit": "The third digit does not match a valid ID or RUC.",
+      "verifier": "The check digit does not match: review the number.",
+      "establishment": "The RUC must end with the establishment number (for example 001)."
+    }
   }
 }

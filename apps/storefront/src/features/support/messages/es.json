@@ -1,0 +1,17 @@
+{
+  "Support": {
+    "pageTitle": "Ayuda y soporte",
+    "metaDescription": "Preguntas frecuentes y contactos de soporte técnico de {siteName}.",
+    "title": "Ayuda y soporte",
+    "subtitle": "Respuestas a las dudas más comunes al comprar o vender en el marketplace, y cómo contactar al soporte técnico.",
+    "buyers": "Para compradores",
+    "sellers": "Para talleres y almacenes",
+    "contactTitle": "Soporte técnico",
+    "contactBody": "¿Algo no funciona o no encuentras tu respuesta? Escríbenos.",
+    "email": "Correo",
+    "phone": "Teléfono",
+    "whatsapp": "WhatsApp",
+    "hours": "Horario de atención",
+    "empty": "Aún no hay preguntas publicadas."
+  }
+}

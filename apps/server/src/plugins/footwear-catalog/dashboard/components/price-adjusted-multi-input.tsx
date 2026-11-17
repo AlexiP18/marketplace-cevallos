@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 type PriceAdjustment = { ajuste: number } & Record<string, string | number>;
+// Solo se usan estos datos del campo; el formulario padre no necesita pasar `onBlur` ni `ref`.
+type PriceFieldProps = Pick<DashboardFormComponentProps, 'value' | 'onChange' | 'disabled'> & { name?: string };
 
-export function PriceAdjustedMultiInput({ value, onChange, disabled, name, options, adjustmentsField, optionField }: DashboardFormComponentProps & {
+export function PriceAdjustedMultiInput({ value, onChange, disabled, name, options, adjustmentsField, optionField }: PriceFieldProps & {
     options: Array<{ value: string; label: string }>;
     adjustmentsField: string;
     optionField: string;
@@ -59,7 +61,7 @@ export function HiddenDashboardField() {
     return <span ref={field} className="hidden-dashboard-field" />;
 }
 
-export function ProductBasePriceInput({ value, onChange, disabled }: DashboardFormComponentProps) {
+export function ProductBasePriceInput({ value, onChange, disabled }: PriceFieldProps) {
     const input = useRef<HTMLInputElement>(null);
     const [draft, setDraft] = useState('');
     useEffect(() => {

@@ -2,16 +2,21 @@ import { PluginCommonModule, VendurePlugin } from '@vendure/core';
 import gql from 'graphql-tag';
 import { ReservationService } from './reservation.service';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
-import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver } from './marketplace.resolver';
+import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver, SellerPaymentInstructionResolver } from './marketplace.resolver';
 import { MarketplaceFileService } from './marketplace-file.service';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
 import { StatisticsPlugin } from '../statistics/statistics.plugin';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { CheckoutStockService } from './checkout-stock.service';
+import { SellerPayPalService } from './seller-paypal.service';
+import { SellerPayPalAccount } from './seller-paypal-account.entity';
 import { MarketplaceCheckoutHold } from './marketplace-checkout-hold.entity';
 import { WarehousePlugin } from '../warehouse/warehouse.plugin';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CheckoutHoldInterceptor } from './checkout-hold.interceptor';
+import { CustomerPhoneInterceptor } from './customer-phone.interceptor';
+import { customerIdentityFields } from './customer-identity';
+import { WholesalePurchaseService } from './wholesale-purchase.service';
 
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
@@ -21,15 +26,23 @@ const reservationSchema = gql`
 `;
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin],
-    entities: [MarketplaceReservation, MarketplaceCheckoutHold],
-    providers: [ReservationService, MarketplaceFileService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}],
+    entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
+    providers: [ReservationService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
     controllers: [MarketplaceFilesController],
     shopApiExtensions: { schema: gql`
         ${reservationSchema}
         type MarketplaceCheckoutJob { id: String! state: String! result: JSON errorCode: String message: String }
-        extend type Mutation { submitActiveOrderPaymentProof(reference: String!, institution: String!, amount: Int!, file: String!): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
-        extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! }
-    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver] },
+        extend type Mutation {
+            "Agrega una curva del catálogo Mayorista B2B (6 o 12 pares); exige cédula o RUC válidos (ECOMM-82)."
+            addWholesaleItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
+        }
+        extend type Mutation { createSellerPayPalOrder(channelCode: String!): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
+        type SellerPaymentBankAccount { bankName: String! accountType: String! accountNumber: String! accountHolderName: String accountHolderId: String }
+        type SellerPaymentWallet { wallet: String! name: String! qr: Asset paymentUrl: String }
+        type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal }
+        type SellerPaymentPayPal { clientId: String! environment: String! }
+        extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions: [SellerPaymentInstruction!]! }
+    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
         type MarketplaceFileJob { id: ID! state: String! message: String result: JSON downloadUrl: String }
@@ -37,8 +50,18 @@ const reservationSchema = gql`
             generateMarketplaceLabels(input: JSON!): MarketplaceFileJob!
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!
         }
-        extend type Query { marketplaceFileJob(id: ID!): MarketplaceFileJob! }
+        extend type Query { marketplaceFileJob(id: ID!): MarketplaceFileJob! currentSellerPayPal: SellerPayPalStatus! }
+        type SellerPayPalStatus { available: Boolean! configured: Boolean! clientId: String environment: String verifiedAt: DateTime }
+        input SellerPayPalInput { clientId: String! clientSecret: String! environment: String! }
+        extend type Mutation { setCurrentSellerPayPal(input: SellerPayPalInput!): SellerPayPalStatus! removeCurrentSellerPayPal: SellerPayPalStatus! }
     `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver] },
+    configuration: config => {
+        // ECOMM-82: cédula o RUC del cliente y marca de las líneas que vienen de una curva mayorista.
+        for (const entity of ['Customer', 'OrderLine'] as const) {
+            config.customFields[entity] = [...(config.customFields[entity] || []), ...(customerIdentityFields[entity] || [])];
+        }
+        return config;
+    },
     compatibility: '^3.7.0',
 })
 export class MarketplacePlugin {

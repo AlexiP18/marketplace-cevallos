@@ -36,6 +36,25 @@ export class AdminSellerProfileResolver {
         return this.sellerProfileService.setChannelCombinedShippingPreference(ctx, enabled);
     }
 
+    @Allow(Permission.UpdateSeller)
+    @Query()
+    digitalWalletOptions() {
+        return this.sellerProfileService.digitalWalletOptions();
+    }
+
+    @Allow(Permission.UpdateSeller)
+    @Query()
+    currentSellerDigitalWallets(@Ctx() ctx: RequestContext) {
+        return this.sellerProfileService.currentDigitalWallets(ctx);
+    }
+
+    @Allow(Permission.UpdateSeller)
+    @Transaction()
+    @Mutation()
+    setCurrentSellerDigitalWallets(@Ctx() ctx: RequestContext, @Args('wallets') wallets: Array<{ wallet: string; qrAssetId?: ID | null; paymentUrl?: string | null }>) {
+        return this.sellerProfileService.setCurrentDigitalWallets(ctx, wallets);
+    }
+
     @Allow(Permission.Authenticated)
     @Query()
     async myAdministratorPersonalData(@Ctx() ctx: RequestContext) {
@@ -55,7 +74,7 @@ export class AdminSellerProfileResolver {
         return this.personalProfiles.save(ctx, administrator, input);
     }
 
-    @Allow(Permission.SuperAdmin)
+    @Allow(Permission.SuperAdmin, Permission.UpdateSeller)
     @Query()
     async financialInstitutions(@Ctx() ctx: RequestContext) {
         return this.sellerProfileService.financialInstitutions(ctx);

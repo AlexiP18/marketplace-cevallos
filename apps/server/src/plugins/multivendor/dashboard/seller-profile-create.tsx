@@ -1,11 +1,15 @@
+import { DIGITAL_WALLETS } from '../digital-wallets';
+import { normalizeSocialLink } from '../social-links';
 import { useQuery } from '@tanstack/react-query';
+import { isGoogleMapsUrl } from '../../shared/google-maps';
 import { Institution, institutionsQuery } from './financial-institutions';
-import { segmentOneCooperativeRucs } from './segment-one-cooperatives';
+import { segmentOneCooperativeRucs } from '../segment-one-cooperatives';
 import { FormEvent, InputHTMLAttributes, useRef, useState } from 'react';
 import { api, Button, Card, CardContent, CardHeader, CardTitle, DashboardRouteDefinition, PermissionGuard } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { SellerLogo, SellerLogoPicker } from './seller-logo-picker';
+import { routeParams } from '../../shared/dashboard/routes';
 
 const createSellerProfileMutation = graphql(`
     mutation CreateSellerProfile($input: RegisterSellerInput!) {
@@ -124,15 +128,6 @@ export function isEcuadorianIdentityDocument(value: string) {
     return (10 - sum % 10) % 10 === Number(document[9]);
 }
 
-function isValidUrl(value: string) {
-    try {
-        const url = new URL(value);
-        return url.protocol === 'https:' || url.protocol === 'http:';
-    } catch {
-        return false;
-    }
-}
-
 function friendlyError(cause: unknown) {
     const message = cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/i, '') : '';
     if (/correo.*(registrado|existe)|usuario.*correo/i.test(message)) return 'El correo ya está registrado. Usa otro correo para la cuenta administradora.';
@@ -172,11 +167,17 @@ function SellerProfileCreatePage() {
         };
         if (step === 0) {
             if (!mobileField('businessPhone', 'el negocio') || !mobileField('whatsapp', 'WhatsApp', true)) return false;
-            for (const [name, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['website', 'el sitio web']] as const) {
-                if (value(name) && !isValidUrl(value(name))) {
-                    setError(`Ingresa un enlace válido para ${label}; debe iniciar con http:// o https://.`);
+            for (const name of ['instagram', 'facebook', 'tiktok', 'website'] as const) {
+                const link = normalizeSocialLink(name, value(name));
+                // `'error' in` estrecha el tipo también sin strict (tsconfig.dashboard.json).
+                if ('error' in link) {
+                    setError(link.error);
                     return false;
                 }
+            }
+            if (value('googleMaps') && !isGoogleMapsUrl(value('googleMaps'))) {
+                setError('El enlace de Google Maps debe iniciar con https:// y ser de google.com/maps, maps.google.com o maps.app.goo.gl.');
+                return false;
             }
         }
         if (step === 1) {
@@ -215,7 +216,7 @@ function SellerProfileCreatePage() {
                     return false;
                 }
             }
-            if (!['payphone', 'deuna', 'paypal', 'transferenciaBancaria', 'pagoEnLocal'].some(name => form.has(name))) {
+            if (![...['paypal', 'transferenciaBancaria', 'pagoEnLocal'], ...DIGITAL_WALLETS.map(wallet => `wallet-${wallet.code}`)].some(name => form.has(name))) {
                 setError('Selecciona al menos una modalidad de pago.');
                 return false;
             }
@@ -252,7 +253,7 @@ function SellerProfileCreatePage() {
                         logoAssetId: logo?.id,
                         name: value('businessName'), slug: slugify(value('businessName')), address: value('address'),
                         contactPhone: value('businessPhone'),
-                        socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website') },
+                        socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website'), googleMaps: value('googleMaps') },
                     },
                     tax: {
                         obligadoContabilidad: checked('obligadoContabilidad'), ruc: value('ruc'), contactPhone: value('taxPhone'),
@@ -265,8 +266,9 @@ function SellerProfileCreatePage() {
                         contactPhone: value('adminPhone'), password: value('password'), confirmPassword: value('confirmPassword'),
                     },
                     paymentModalities: {
-                        payphone: checked('payphone'), deuna: checked('deuna'), paypal: checked('paypal'),
+                        paypal: checked('paypal'),
                         transferenciaBancaria: checked('transferenciaBancaria'), pagoEnLocal: checked('pagoEnLocal'),
+                        billeterasDigitales: DIGITAL_WALLETS.filter(wallet => checked(`wallet-${wallet.code}`)).map(wallet => wallet.code),
                     },
                     primaryBankAccount: {
                         bankName: value('primaryBankName'), accountType: value('primaryAccountType') as 'AHORROS' | 'CORRIENTE',
@@ -280,7 +282,7 @@ function SellerProfileCreatePage() {
                     } : undefined,
                 },
             });
-            await navigate({ to: '/seller-profiles/$id', params: { id: result.createSellerProfile.id } });
+            await navigate({ to: '/seller-profiles/$id', params: routeParams({ id: String(result.createSellerProfile.id) }) });
         } catch (cause) {
             setError(friendlyError(cause));
         } finally {
@@ -300,7 +302,7 @@ function SellerProfileCreatePage() {
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="Nombre del negocio" name="businessName" required minLength={3} value={businessName} onChange={event => setBusinessName(event.currentTarget.value)} /><TextField label="Slug de la tienda" name="slug" disabled value={slugify(businessName)} placeholder="Se genera con el nombre del negocio" /></div>
                             <TextField label="Dirección" name="address" required minLength={5} />
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="Celular del negocio" name="businessPhone" required type="tel" inputMode="numeric" placeholder="096 264 6958" onInput={event => { event.currentTarget.value = formatEcuadorianMobile(event.currentTarget.value); }} /><TextField label="WhatsApp" name="whatsapp" type="tel" inputMode="numeric" placeholder="096 264 6958" onInput={event => { event.currentTarget.value = formatEcuadorianMobile(event.currentTarget.value); }} /></div>
-                            <div className="grid gap-4 sm:grid-cols-2"><TextField label="Instagram" name="instagram" type="url" placeholder="https://instagram.com/tu-negocio" /><TextField label="Facebook" name="facebook" type="url" placeholder="https://facebook.com/tu-negocio" /><TextField label="TikTok" name="tiktok" type="url" placeholder="https://tiktok.com/@tu-negocio" /><TextField label="Sitio web" name="website" type="url" placeholder="https://tu-negocio.ec" /></div>
+                            <div className="grid gap-4 sm:grid-cols-2"><TextField label="Instagram" name="instagram" placeholder="@tu-negocio o instagram.com/tu-negocio" /><TextField label="Facebook" name="facebook" placeholder="tu-negocio o facebook.com/tu-negocio" /><TextField label="TikTok" name="tiktok" placeholder="@tu-negocio o tiktok.com/@tu-negocio" /><TextField label="Sitio web" name="website" placeholder="tu-negocio.ec" /><div className="sm:col-span-2"><TextField label="Ubicación en Google Maps (enlace)" name="googleMaps" type="url" placeholder="https://maps.app.goo.gl/…" /></div></div>
                         </fieldset>
                         <fieldset data-step="1" hidden={step !== 1} className="space-y-4">
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="RUC" name="ruc" required inputMode="numeric" pattern="[0-9]{13}" maxLength={13} /><TextField label="Celular tributario" name="taxPhone" required type="tel" inputMode="numeric" placeholder="096 264 6958" onInput={event => { event.currentTarget.value = formatEcuadorianMobile(event.currentTarget.value); }} /></div>
@@ -315,7 +317,7 @@ function SellerProfileCreatePage() {
                             <div className="grid gap-4 sm:grid-cols-2"><TextField label="Contraseña" name="password" required type="password" minLength={8} autoComplete="new-password" /><TextField label="Confirmar contraseña" name="confirmPassword" required type="password" minLength={8} autoComplete="new-password" /></div>
                         </fieldset>
                         <fieldset data-step="3" hidden={step !== 3} className="space-y-4">
-                            <div><p className="mb-2 text-sm font-medium">Modalidades de pago *</p><div className="flex flex-wrap gap-4 text-sm">{([['payphone', 'Payphone'], ['deuna', 'Deuna'], ['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const).map(([name, label]) => <label key={name} className="flex items-center gap-2"><input type="checkbox" name={name} defaultChecked={name === 'transferenciaBancaria'} />{label}</label>)}</div></div>
+                            <div><p className="mb-2 text-sm font-medium">Modalidades de pago *</p><div className="flex flex-wrap gap-4 text-sm">{([['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const).map(([name, label]) => <label key={name} className="flex items-center gap-2"><input type="checkbox" name={name} defaultChecked={name === 'transferenciaBancaria'} />{label}</label>)}{DIGITAL_WALLETS.map(wallet => <label key={wallet.code} className="flex items-center gap-2"><input type="checkbox" name={`wallet-${wallet.code}`} />{wallet.name} (billetera digital)</label>)}</div></div>
                             <h2 className="font-medium">Cuenta bancaria principal</h2>
                             <div className="grid gap-4 sm:grid-cols-2"><InstitutionPicker label="Institución financiera" name="primaryBankName" institutions={activeInstitutions} /><label className="block text-sm">Tipo de cuenta *<select name="primaryAccountType" className={inputClass}><option value="AHORROS">Ahorros</option><option value="CORRIENTE">Corriente</option></select></label><TextField label="Número de cuenta" name="primaryAccountNumber" required minLength={4} /><TextField label="Nombre del titular" name="primaryAccountHolderName" required /><TextField label="Cédula o RUC del titular" name="primaryAccountHolderId" required inputMode="numeric" minLength={10} maxLength={13} /></div>
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasSecondary} onChange={event => setHasSecondary(event.target.checked)} /> Agregar cuenta secundaria</label>

@@ -1,11 +1,14 @@
 import { WarehouseService } from '../warehouse/services/warehouse.service';
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Controller, Get, Param, Res } from '@nestjs/common';
-import { Allow, Ctx, Order, OrderLine, Permission, RequestContext, UserInputError } from '@vendure/core';
+import { Allow, Ctx, Order, OrderLine, Permission, RequestContext, Transaction, UserInputError } from '@vendure/core';
 import { Response } from 'express';
 import { createReadStream } from 'node:fs';
 import { ReservationService } from './reservation.service';
 import { MarketplaceFileService } from './marketplace-file.service';
+import { SellerPayPalService } from './seller-paypal.service';
+import { WholesalePurchaseService } from './wholesale-purchase.service';
+import type { CurveLine } from './wholesale-rules';
 
 @Resolver('Order')
 export class MarketplaceOrderResolver {
@@ -16,24 +19,56 @@ export class MarketplaceOrderResolver {
 
 @Resolver()
 export class MarketplaceCheckoutResolver {
-    constructor(private reservations: ReservationService, private warehouse: WarehouseService) {}
+    constructor(private reservations: ReservationService, private warehouse: WarehouseService, private paypal: SellerPayPalService, private wholesale: WholesalePurchaseService) {}
+    /** Curva del catálogo Mayorista B2B (ECOMM-82): solo con cédula o RUC válidos. */
+    @Transaction() @Allow(Permission.UpdateOrder, Permission.Owner) @Mutation()
+    addWholesaleItemsToOrder(@Ctx() ctx: RequestContext, @Args('inputs') inputs: CurveLine[]) { return this.wholesale.addCurve(ctx, inputs); }
     @Allow(Permission.Owner) @Mutation()
-    async submitActiveOrderPaymentProof(@Ctx() ctx: RequestContext, @Args('reference') reference: string, @Args('institution') institution: string, @Args('amount') amount: number, @Args('file') file: string) {
+    async createSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string) {
+        await this.activeReservationDeadline(ctx);
+        return this.paypal.createOrder(ctx, channelCode);
+    }
+    /** La reserva debe seguir vigente antes de capturar: así no se cobra un pedido ya liberado. */
+    @Allow(Permission.Owner) @Mutation()
+    async captureSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('paypalOrderId') paypalOrderId: string) {
+        await this.activeReservationDeadline(ctx);
+        return this.paypal.capture(ctx, channelCode, paypalOrderId);
+    }
+    @Allow(Permission.Owner) @Mutation()
+    async submitActiveOrderPaymentProof(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('reference') reference: string, @Args('institution') institution: string, @Args('amount') amount: number, @Args('file') file: string) {
+        const expiresAt = await this.activeReservationDeadline(ctx);
+        return this.warehouse.saveCustomerProof(ctx, {channelCode, reference, institution, amount, file}, expiresAt);
+    }
+    @Allow(Permission.Owner) @Query()
+    async activeOrderPaymentInstructions(@Ctx() ctx: RequestContext) {
+        await this.activeReservationDeadline(ctx);
+        return this.warehouse.paymentInstructions(ctx);
+    }
+    /** El pedido activo debe tener todas sus reservas pendientes y vigentes; devuelve el vencimiento más próximo. */
+    private async activeReservationDeadline(ctx: RequestContext) {
         const id = ctx.session?.activeOrderId;
         if (!id) throw new UserInputError('No existe carrito activo.');
         const reservations = await this.reservations.forOrder(ctx, id);
         if (!reservations.length || reservations.some(r => r.status !== 'PENDING' || new Date(r.expiresAt) <= new Date())) throw new UserInputError('La reserva no está vigente.');
-        const expiresAt = new Date(Math.min(...reservations.map(r => new Date(r.expiresAt).getTime())));
-        return this.warehouse.saveCustomerProof(ctx, {reference, institution, amount, file}, expiresAt);
+        return new Date(Math.min(...reservations.map(r => new Date(r.expiresAt).getTime())));
     }
     @Allow(Permission.Owner) @Mutation()
-    reserveMarketplaceCheckout(@Ctx() ctx: RequestContext) { return this.reservations.enqueue(ctx); }
+    async reserveMarketplaceCheckout(@Ctx() ctx: RequestContext) {
+        await this.wholesale.assertCheckoutAllowed(ctx);
+        return this.reservations.enqueue(ctx);
+    }
     @Allow(Permission.Owner) @Query()
     marketplaceCheckoutJob(@Ctx() ctx: RequestContext, @Args('id') id: string, @Args('wait') wait: boolean) { return this.reservations.status(ctx, id, wait); }
 }
 @Resolver()
 export class MarketplaceAdminResolver {
-    constructor(private files: MarketplaceFileService) {}
+    constructor(private files: MarketplaceFileService, private paypal: SellerPayPalService) {}
+    @Allow(Permission.UpdateSeller) @Query()
+    currentSellerPayPal(@Ctx() ctx: RequestContext) { return this.paypal.status(ctx); }
+    @Allow(Permission.UpdateSeller) @Transaction() @Mutation()
+    setCurrentSellerPayPal(@Ctx() ctx: RequestContext, @Args('input') input: { clientId: string; clientSecret: string; environment: string }) { return this.paypal.save(ctx, input); }
+    @Allow(Permission.UpdateSeller) @Transaction() @Mutation()
+    removeCurrentSellerPayPal(@Ctx() ctx: RequestContext) { return this.paypal.remove(ctx); }
     @Allow(Permission.ReadCatalog) @Mutation()
     generateMarketplaceLabels(@Ctx() ctx: RequestContext, @Args('input') input: any) { return this.files.labels(ctx, input); }
     @Allow(Permission.ReadOrder) @Mutation()
@@ -63,4 +98,11 @@ export class MarketplaceLineWorkshopResolver {
     constructor(private reservations: ReservationService) {}
     @ResolveField()
     marketplaceWorkshop(@Ctx() ctx: RequestContext, @Parent() line: OrderLine) { return this.reservations.workshopForLine(ctx, line); }
+}
+
+@Resolver('SellerPaymentInstruction')
+export class SellerPaymentInstructionResolver {
+    constructor(private sellerPayPal: SellerPayPalService) {}
+    @ResolveField()
+    paypal(@Ctx() ctx: RequestContext, @Parent() instruction: { channelId: number }) { return this.sellerPayPal.publicConfig(ctx, instruction.channelId); }
 }

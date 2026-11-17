@@ -6,11 +6,6 @@
     "priceDesc": "Precio: mayor a menor",
     "placeholder": "Ordenar por"
   },
-  "Filters": {
-    "title": "Filtros",
-    "clearAll": "Limpiar filtros",
-    "filtersButton": "Filtrar"
-  },
   "Search": {
     "title": "Buscar",
     "pageTitle": "Buscar calzado",
@@ -18,15 +13,38 @@
     "resultsTitle": "Resultados para «{query}»",
     "metaDescription": "Encuentra calzado que coincida con «{query}» en {siteName}",
     "metaCatalogDescription": "Busca en el catálogo de calzado de {siteName}",
-    "placeholder": "Buscar zapatos, modelos y más…"
+    "placeholder": "Busca por nombre, código, estilo o tipo…"
   },
   "FootwearFilters": {
     "title": "Características del calzado",
     "talla": "Talla",
     "color": "Color",
-    "capellada": "Material de capellada",
-    "suela": "Material de suela",
-    "horma": "Horma",
-    "any": "Cualquiera"
+    "capellada": "Capellada",
+    "suela": "Suela",
+    "any": "Cualquiera",
+    "clear": "Limpiar filtros",
+    "materials": {
+      "cuero": "Cuero",
+      "sintetico": "Sintético",
+      "otro": "Otro",
+      "pvc": "PVC",
+      "tr": "TR (termoplástico)",
+      "caucho": "Caucho",
+      "eva": "EVA"
+    },
+    "estilo": "Estilo",
+    "styles": {
+      "Zapatillas": "Zapatillas",
+      "Casual": "Casual",
+      "Urbano": "Urbano",
+      "Botas": "Botas",
+      "Sandalias": "Sandalias",
+      "Tacones": "Tacones",
+      "Flats": "Flats",
+      "Botas_Botines": "Botas / Botines",
+      "Escolares": "Escolares",
+      "Bebes": "Bebés",
+      "Primeros_Pasos": "Primeros pasos"
+    }
   }
 }

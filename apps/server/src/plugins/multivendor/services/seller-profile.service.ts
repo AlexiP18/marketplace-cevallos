@@ -9,15 +9,22 @@ import {
     ListQueryBuilder,
     ListQueryOptions,
     PaginatedList,
+    Product,
     RequestContext,
     Permission,
     SellerService,
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
+import { Asset } from '@vendure/core';
+import { In } from 'typeorm';
+import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
+import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, PAYMENT_URL_MAX_LENGTH, safePaymentUrl } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
+import { segmentOneCooperativeRucs } from '../segment-one-cooperatives';
 import {
+    PaymentModalities,
     SellerProfileStatus,
     UpdateSellerProfileInput,
 } from '../types';
@@ -51,9 +58,20 @@ export class SellerProfileService {
         await repo.save(profile);
         return profile.allowsCombinedShipping;
     }
+    /** Catálogo completo para el superadministrador; el almacén solo ve las activas, para elegir sus cuentas. */
     async financialInstitutions(ctx: RequestContext) {
-        if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
-        return this.connection.getRepository(ctx, FinancialInstitution).find({ order: { name: 'ASC' } });
+        if (ctx.userHasAllPermissions([Permission.SuperAdmin])) return this.connection.getRepository(ctx, FinancialInstitution).find({ order: { name: 'ASC' } });
+        if (!ctx.userHasAllPermissions([Permission.UpdateSeller])) throw new ForbiddenError();
+        return this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, order: { name: 'ASC' } });
+    }
+    /** Nombres de las instituciones activas, sin otros datos, para el comprobante del comprador (ECOMM-92). */
+    async activeFinancialInstitutionNames(ctx: RequestContext): Promise<string[]> {
+        const rows = await this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, order: { name: 'ASC' }, select: { id: true, name: true, kind: true, ruc: true } });
+        // ECOMM-95: bancos, luego cooperativas del segmento 1 y después el resto, como en el alta del dashboard.
+        const rank = (row: FinancialInstitution) => row.kind?.startsWith('BANCO_') ? 0 : row.kind === 'COOPERATIVA' && segmentOneCooperativeRucs.has(row.ruc || '') ? 1 : 2;
+        const ordered = [...rows].sort((a, b) => rank(a) - rank(b));
+        // El catálogo de origen trae espacios de relleno dentro de algunos nombres.
+        return [...new Set(ordered.map(row => row.name.replace(/\s+/g, ' ').trim()).filter(Boolean))];
     }
     async saveFinancialInstitution(ctx: RequestContext, input: { id?: ID; name: string; kind: string; ruc?: string; active: boolean }) {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
@@ -127,13 +145,92 @@ export class SellerProfileService {
     }
 
     /**
-     * Finds a single seller profile by unique slug.
+     * Perfil público por slug: solo talleres activos, para no exponer la dirección ni el contacto de un
+     * taller pendiente, rechazado o suspendido.
      */
-    async findOneBySlug(ctx: RequestContext, slug: string): Promise<SellerProfile | null> {
+    async findActiveBySlug(ctx: RequestContext, slug: string): Promise<SellerProfile | null> {
+        const value = (slug || '').trim().toLowerCase();
+        if (!value || value.length > 255) return null;
         return this.connection.getRepository(ctx, SellerProfile).findOne({
-            where: { slug: slug.toLowerCase() },
-            relations: ['seller', 'channel', 'administrator', 'logo'],
+            where: { slug: value, status: SellerProfileStatus.ACTIVE },
+            relations: ['channel', 'logo'],
         });
+    }
+
+    /**
+     * WhatsApp de los talleres dueños de varios productos, en una sola consulta, para los botones de las tarjetas
+     * (ECOMM-72). Mismas reglas que `findActiveOwnerOfProduct`: un único taller dueño y activo, y el producto visible en
+     * el canal de la tienda. Usa el WhatsApp del taller o, si no tiene, su celular de contacto; omite el producto si el
+     * taller ocultó su WhatsApp en «Página en la tienda» o si el número no es un celular de Ecuador.
+     */
+    async productWorkshopContacts(ctx: RequestContext, productIds: ID[]) {
+        const ids = [...new Set(productIds.map(String))].filter(id => /^\d{1,10}$/.test(id)).slice(0, 100).map(Number);
+        if (!ids.length) return [];
+        const rows: Array<{ productId: number; slug: string; name: string; socialLinks: string | null; contactPhone: string; showWhatsapp: boolean }> =
+            await this.connection.getRepository(ctx, SellerProfile).query(
+                `SELECT p.id AS "productId", sp.slug, sp."businessName" AS name, sp."socialLinks" AS "socialLinks",
+                        sp."contactPhone" AS "contactPhone", coalesce(ws."showWhatsapp", true) AS "showWhatsapp"
+                   FROM product p
+                   JOIN product_channels_channel own ON own."productId" = p.id
+                   JOIN seller_profile sp ON sp."channelId" = own."channelId" AND sp.status = 'ACTIVE'
+                   LEFT JOIN workshop_storefront ws ON ws."sellerProfileId" = sp.id
+                  WHERE p.id = ANY($1::int[]) AND p."deletedAt" IS NULL AND p.enabled
+                    AND EXISTS (SELECT 1 FROM product_channels_channel visible WHERE visible."productId" = p.id AND visible."channelId" = $2)
+                    AND (SELECT count(*) FROM product_channels_channel o JOIN seller_profile osp ON osp."channelId" = o."channelId" WHERE o."productId" = p.id) = 1`,
+                [ids, ctx.channelId],
+            );
+        return rows.flatMap(row => {
+            if (!row.showWhatsapp) return [];
+            let social: { whatsapp?: string | null } = {};
+            try { social = row.socialLinks ? JSON.parse(row.socialLinks) : {}; } catch { social = {}; }
+            const mobile = [social.whatsapp, row.contactPhone].map(value => (value ? formatEcuadorMobile(value) : null)).find(Boolean);
+            if (!mobile) return [];
+            return [{ productId: String(row.productId), workshopSlug: row.slug, workshopName: row.name, whatsapp: `593${mobile.replace(/\D/g, '').slice(1)}` }];
+        });
+    }
+
+    /**
+     * Productos publicados de cada taller activo (ECOMM-89), con las reglas de la tienda pública: producto activo,
+     * visible en el canal de la tienda, con alguna variante activa allí y de un único taller. Los talleres sin
+     * productos no aparecen; la tienda los muestra con cero.
+     */
+    async workshopProductCounts(ctx: RequestContext): Promise<Array<{ workshopSlug: string; products: number }>> {
+        const rows: Array<{ workshopSlug: string; products: number }> = await this.connection.getRepository(ctx, SellerProfile).query(
+            `SELECT sp.slug AS "workshopSlug", count(DISTINCT p.id)::int AS products
+               FROM seller_profile sp
+               JOIN product_channels_channel own ON own."channelId" = sp."channelId"
+               JOIN product p ON p.id = own."productId" AND p."deletedAt" IS NULL AND p.enabled
+              WHERE sp.status = 'ACTIVE'
+                AND EXISTS (SELECT 1 FROM product_channels_channel visible WHERE visible."productId" = p.id AND visible."channelId" = $1)
+                AND EXISTS (SELECT 1 FROM product_variant v
+                              JOIN product_variant_channels_channel vc ON vc."productVariantId" = v.id AND vc."channelId" = $1
+                             WHERE v."productId" = p.id AND v.enabled AND v."deletedAt" IS NULL)
+                AND (SELECT count(*) FROM product_channels_channel o JOIN seller_profile osp ON osp."channelId" = o."channelId" WHERE o."productId" = p.id) = 1
+              GROUP BY sp.slug
+              ORDER BY sp.slug`,
+            [ctx.channelId],
+        );
+        return rows.map(row => ({ workshopSlug: row.workshopSlug, products: Number(row.products) }));
+    }
+
+    /** Perfil del almacén de un canal (o null), para otros dominios que trabajan con el canal activo. */
+    async findByChannel(ctx: RequestContext, channelId: ID): Promise<SellerProfile | null> {
+        return this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: channelId } }, relations: ['channel'] });
+    }
+
+    /**
+     * Taller público dueño de un producto. Como el catálogo público, exige un único taller dueño y que esté
+     * activo; en otro caso devuelve null.
+     */
+    async findActiveOwnerOfProduct(ctx: RequestContext, productId: ID): Promise<SellerProfile | null> {
+        const product = await this.connection.getRepository(ctx, Product).findOne({ where: { id: productId }, relations: ['channels'] });
+        const channelIds = product?.channels?.map(channel => channel.id) ?? [];
+        if (!channelIds.length) return null;
+        const owners = await this.connection.getRepository(ctx, SellerProfile).find({
+            where: { channel: { id: In(channelIds) } },
+            relations: ['channel', 'logo'],
+        });
+        return owners.length === 1 && owners[0].status === SellerProfileStatus.ACTIVE ? owners[0] : null;
     }
 
     /**
@@ -163,11 +260,19 @@ export class SellerProfileService {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin]) && String(profile.channel.id) !== String(ctx.channelId)) {
             throw new ForbiddenError();
         }
+        // La cuenta de acceso del dueño (nombre, correo, foto) solo la cambia él mismo o el superadministrador,
+        // no otro administrador del almacén con el mismo rol.
+        if (input.administrator && profile.administrator && !ctx.userHasAllPermissions([Permission.SuperAdmin])) {
+            const actor = ctx.activeUserId ? await this.administratorService.findOneByUserId(ctx, ctx.activeUserId) : undefined;
+            if (!actor || String(actor.id) !== String(profile.administrator.id)) throw new ForbiddenError();
+        }
 
         if (input.business?.logoAssetId !== undefined) {
             if (input.business.logoAssetId === null) {
                 profile.logo = null;
-            } else {
+            } else if (String(input.business.logoAssetId) !== String(profile.logo?.id)) {
+                // Solo se valida un logo nuevo: el actual pudo subirse desde otro canal (p. ej. el registro) y el
+                // almacén no lo ve en el suyo; reenviarlo sin cambios no debe impedir guardar «Mi almacén».
                 const logo = await this.assetService.findOne(ctx, input.business.logoAssetId);
                 if (!logo || logo.type !== AssetType.IMAGE) throw new UserInputError('Selecciona una imagen válida para el logo.');
                 profile.logo = logo;
@@ -177,7 +282,7 @@ export class SellerProfileService {
         if (input.business?.address !== undefined && input.business.address.trim().length < 5) throw new UserInputError('Indica una dirección válida.');
         if (input.business?.contactPhone !== undefined) input.business.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.business.contactPhone, 'del negocio');
         if (input.business?.socialLinks) {
-            this.registration.validateSocialLinks(input.business.socialLinks);
+            this.registration.normalizeSocialLinks(input.business.socialLinks);
             if (input.business.socialLinks.whatsapp) input.business.socialLinks.whatsapp = this.registration.validateAndFormatEcuadorianMobile(input.business.socialLinks.whatsapp, 'de WhatsApp');
         }
         if (input.tax?.ruc !== undefined) this.registration.validateEcuadorianRuc(input.tax.ruc);
@@ -190,12 +295,10 @@ export class SellerProfileService {
         for (const [account, previous] of [[input.primaryBankAccount, profile.primaryBankAccount], [input.secondaryBankAccount, profile.secondaryBankAccount]] as const) {
             if (account && (!account.bankName?.trim() || !account.accountNumber?.trim() || !account.accountType)) throw new UserInputError('Completa los datos de la cuenta bancaria.');
             if (account?.accountHolderId?.trim()) this.registration.validateEcuadorianIdentityDocument(account.accountHolderId);
-            if (account?.bankName && account.bankName !== previous?.bankName) {
-                const institution = await this.connection.getRepository(ctx, FinancialInstitution).findOne({ where: { name: account.bankName, active: true } });
-                if (!institution) throw new UserInputError('Selecciona una institución financiera activa de la lista.');
-            }
+            if (account?.bankName && account.bankName !== previous?.bankName) account.bankName = await this.registration.resolveActiveInstitutionName(ctx, account.bankName);
         }
-        if (input.paymentModalities && !Object.values(input.paymentModalities).some(Boolean)) throw new UserInputError('Selecciona al menos una modalidad de pago.');
+        // ECOMM-95: las billeteras declaradas cuentan como modalidad; sin la clave se conservan las anteriores.
+        if (input.paymentModalities) input.paymentModalities = this.registration.normalizePaymentModalities({ ...profile.paymentModalities, ...input.paymentModalities } as PaymentModalities);
 
         // Update business details
         if (input.business) {
@@ -331,5 +434,64 @@ export class SellerProfileService {
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
         return profile;
+    }
+
+    // ---------- Billeteras digitales (QR estático y enlace de pago, ECOMM-84) ----------
+
+    digitalWalletOptions() {
+        return DIGITAL_WALLETS.map(wallet => ({ code: wallet.code, name: wallet.name }));
+    }
+
+    /** Perfil del canal activo que el administrador del taller (UpdateSeller) o el superadministrador gestiona. */
+    private async walletOwner(ctx: RequestContext) {
+        if (!ctx.userHasAllPermissions([Permission.UpdateSeller]) && !ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
+        const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: ctx.channelId } }, relations: ['channel'] });
+        if (!profile) throw new UserInputError('Selecciona el canal de un taller para configurar sus cobros con QR.');
+        return profile;
+    }
+
+    /** Billeteras de un perfil con su QR y su enlace de pago; omite las que ya no tienen ninguno (QR borrado, sin enlace). */
+    async walletsView(ctx: RequestContext, profile: Pick<SellerProfile, 'digitalWallets'>) {
+        const entries = profile.digitalWallets ?? [];
+        if (!entries.length) return [];
+        const assetIds = entries.flatMap(entry => (entry.qrAssetId ? [entry.qrAssetId] : []));
+        const assets = assetIds.length ? await this.connection.getRepository(ctx, Asset).findByIds(assetIds) : [];
+        return entries.flatMap(entry => {
+            const qr = entry.qrAssetId ? assets.find(asset => String(asset.id) === String(entry.qrAssetId)) ?? null : null;
+            const paymentUrl = safePaymentUrl(entry.paymentUrl);
+            const name = digitalWalletName(entry.wallet);
+            return name && (qr || paymentUrl) ? [{ wallet: entry.wallet, name, qr, paymentUrl }] : [];
+        });
+    }
+
+    async currentDigitalWallets(ctx: RequestContext) {
+        return this.walletsView(ctx, await this.walletOwner(ctx));
+    }
+
+    /** Sustituye las billeteras del taller. Cada una lleva QR, enlace de pago o ambos (ECOMM-84). */
+    async setCurrentDigitalWallets(ctx: RequestContext, input: Array<{ wallet: string; qrAssetId?: ID | null; paymentUrl?: string | null }>) {
+        const profile = await this.walletOwner(ctx);
+        if (input.length > DIGITAL_WALLETS.length) throw new UserInputError('Hay más billeteras que las admitidas.');
+        const entries: DigitalWalletEntry[] = [];
+        for (const item of input) {
+            const wallet = DIGITAL_WALLETS.find(option => option.code === item.wallet);
+            if (!wallet) throw new UserInputError(`La billetera ${item.wallet} no está admitida.`);
+            if (entries.some(entry => entry.wallet === wallet.code)) throw new UserInputError(`Solo se admite una configuración para ${wallet.name}.`);
+            let qrAssetId: string | null = null;
+            if (item.qrAssetId != null && String(item.qrAssetId) !== '') {
+                const asset = await this.connection.getRepository(ctx, Asset).findOne({ where: { id: item.qrAssetId }, relations: ['channels'] });
+                if (!asset || asset.type !== AssetType.IMAGE) throw new UserInputError(`Selecciona una imagen válida para el QR de ${wallet.name}.`);
+                if (!asset.channels.some(channel => String(channel.id) === String(profile.channel.id))) throw new ForbiddenError();
+                qrAssetId = String(asset.id);
+            }
+            const rawUrl = typeof item.paymentUrl === 'string' ? item.paymentUrl.trim() : '';
+            const paymentUrl = rawUrl ? safePaymentUrl(rawUrl) : null;
+            if (rawUrl && !paymentUrl) throw new UserInputError(`El enlace de pago de ${wallet.name} debe empezar con https://, sin usuario ni contraseña y con hasta ${PAYMENT_URL_MAX_LENGTH} caracteres.`);
+            if (!qrAssetId && !paymentUrl) throw new UserInputError(`Agrega el QR o el enlace de pago de ${wallet.name}.`);
+            entries.push({ wallet: wallet.code, qrAssetId, paymentUrl });
+        }
+        profile.digitalWallets = entries;
+        await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        return this.walletsView(ctx, profile);
     }
 }

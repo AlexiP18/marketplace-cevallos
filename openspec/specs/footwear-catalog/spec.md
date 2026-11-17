@@ -75,3 +75,80 @@ Los grupos de opciones de color, talla, capellada y suela SHALL derivarse de la 
 - **GIVEN** un producto con combinaciones, rangos y materiales configurados
 - **WHEN** el administrador abre la gestión de variantes
 - **THEN** dispone de opciones específicas de ese producto sin administrarlas desde el menú global de grupos de opciones
+
+### Requirement: Categorías por la clasificación del producto
+Las categorías de calzado SHALL armarse con el Género, Tipo y Estilo que el taller elige en la ficha del producto, sin asignar facetas a mano. Un producto sin tipo SHALL contar como Adulto y uno sin género como Unisex. Al cambiar la clasificación de un producto, SHALL cambiar sus categorías sin pasos manuales.
+
+#### Scenario: Reparto por categoría
+- **WHEN** el comprador abre una categoría
+- **THEN** Hombre y Mujer muestran el calzado de su género y el Unisex, de tipo Adulto o Teen
+- **AND** Niños muestra el tipo Niño, Infantil el tipo Infantil y cada subcategoría agrega su estilo
+
+#### Scenario: Calzado unisex de adulto
+- **GIVEN** un producto activo con género Unisex y tipo Adulto, estilo Zapatillas
+- **WHEN** el comprador abre Hombre, Mujer, «Hombre - Zapatillas» o Niños
+- **THEN** lo encuentra en las tres primeras y no en Niños
+
+#### Scenario: Clasificación incompleta
+- **GIVEN** un producto con género Hombre y sin tipo
+- **WHEN** el comprador abre Hombre
+- **THEN** lo encuentra, porque sin tipo cuenta como Adulto
+
+#### Scenario: Categorías sembradas con facetas
+- **GIVEN** una categoría sembrada que aún filtra por las facetas «Tipo de Calzado» o «Tipo de Estilo»
+- **WHEN** se despliega la versión y arranca el servidor
+- **THEN** la categoría pasa a filtrar por la clasificación del producto y su contenido se recalcula
+- **AND** las colecciones con otros filtros no cambian
+
+### Requirement: Valores de filtros por categoría o taller
+`footwearFilterValues` SHALL aceptar una categoría o un taller y devolver solo los valores de sus variantes activas en el canal. SHALL devolver los colores que registraron los talleres, con el valor que filtra, el nombre más usado y el código hexadecimal más usado, si es válido.
+
+#### Scenario: Colores de una categoría
+- **GIVEN** variantes de Niños registradas como Verde `#2e8b57` y Negro `#000000`
+- **WHEN** la tienda pide los valores de Niños
+- **THEN** recibe Verde y Negro con sus códigos, sin códigos sueltos ni colores de otras categorías
+
+#### Scenario: Categoría inválida
+- **WHEN** se pide una categoría o un taller de más de 200 caracteres
+- **THEN** la API responde con un error de entrada
+
+### Requirement: Búsqueda con varias tallas
+La búsqueda SHALL aceptar varias tallas en `SearchInput.footwear.tallas`, hasta 30, y devolver el calzado con una variante que tenga alguna de ellas y, a la vez, los demás atributos elegidos. Cada condición SHALL poder usar el índice GIN de la proyección.
+
+#### Scenario: Dos tallas
+- **GIVEN** un modelo con talla 38 de cuero y otro con talla 40 de cuero
+- **WHEN** el comprador busca las tallas 38 y 40 con capellada cuero
+- **THEN** obtiene los dos modelos
+
+#### Scenario: Atributos en variantes distintas
+- **GIVEN** un modelo con talla 38 sintética y talla 40 de cuero
+- **WHEN** el comprador busca la talla 38 con capellada cuero
+- **THEN** ese modelo no se devuelve
+
+### Requirement: Búsqueda por estilo del producto
+La búsqueda de calzado SHALL filtrar por el estilo que el taller eligió en el producto (`footwear.estilo`), combinado con los demás filtros. `footwearFilterValues` SHALL devolver los estilos con productos en el mismo alcance (canal, categoría o taller) en el orden del catálogo. Un estilo desconocido MUST NOT producir un error: no devuelve resultados.
+
+#### Scenario: Estilo y talla
+- **GIVEN** tres zapatillas en Hombre, una de ellas en talla 38
+- **WHEN** se busca en Hombre con estilo Zapatillas y talla 38
+- **THEN** el resultado tiene un único modelo
+
+#### Scenario: Estilo desconocido
+- **WHEN** se busca con un estilo que no existe
+- **THEN** la búsqueda devuelve cero resultados sin error
+
+### Requirement: Búsqueda por término
+La búsqueda de la tienda y la del catálogo Mayorista B2B SHALL usar la misma regla. Cada palabra del término SHALL aparecer en el nombre, la variante, el SKU, el código del modelo (con o sin guion), el estilo, el tipo, el género o la descripción del producto, sin distinguir mayúsculas ni tildes y aceptando plurales simples. Unisex SHALL contar para hombre y para mujer, y un producto sin tipo como Adulto. El término MUST NOT interpretarse como comodín ni como SQL.
+
+#### Scenario: Código y sin tildes
+- **WHEN** el comprador busca «ox10» o «clasico»
+- **THEN** encuentra «Oxford Clásico» (código OX-10)
+
+#### Scenario: Estilo, tipo y género combinados
+- **WHEN** el comprador busca «zapatilla niño» o «botas hombre»
+- **THEN** obtiene la Zapatilla Infantil Light (tipo Niño) o la Bota Trekking (Unisex, estilo Botas), respectivamente
+
+#### Scenario: Término con filtros
+- **GIVEN** el término «zapatilla» con la talla 38 o en la categoría Hombre
+- **WHEN** se busca
+- **THEN** se combinan el término y los filtros, y funcionan el orden y la paginación

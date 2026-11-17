@@ -7,6 +7,7 @@ import {GetCollectionProductsQuery} from '@/features/collections/graphql';
 import { readFragment } from "@/platform/vendure/graphql";
 import {ProductCardFragment} from '@/features/products/graphql';
 import {getTranslations} from 'next-intl/server';
+import {getProductWhatsappContacts} from '@/features/seller/workshops/data';
 
 interface RelatedProductsProps {
     collectionSlug: string;
@@ -54,6 +55,7 @@ export async function RelatedProducts({ collectionSlug, currentProductId }: Rela
         <ProductCarousel
             title={t('relatedProducts')}
             products={products}
+            whatsapp={await getProductWhatsappContacts(products.map(item => readFragment(ProductCardFragment, item).productId))}
         />
     );
 }

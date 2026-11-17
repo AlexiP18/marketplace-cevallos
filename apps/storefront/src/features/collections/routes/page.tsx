@@ -5,7 +5,6 @@ import { query } from '@/platform/vendure/api';
 import {SearchProductsQuery} from '@/features/search/graphql';
 import {GetCollectionProductsQuery} from '@/features/collections/graphql';
 import {ProductGrid} from '@/features/products/product-grid';
-import {FacetFilters} from '@/features/search/facet-filters';
 import {FilterPanel} from '@/features/search/filter-panel';
 import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
@@ -30,6 +29,8 @@ import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
+import {getCollectionHero} from '@/features/collections/data';
+import {CollectionHero} from '@/features/collections/collection-hero';
 
 async function getCollectionProducts(slug: string, searchParams: { [key: string]: string | string[] | undefined }, currencyCode: string) {
     'use cache';
@@ -119,7 +120,7 @@ export default async function CollectionPage({params, searchParams}: PageProps<'
     const page = getCurrentPage(searchParamsResolved);
 
     const productDataPromise = getCollectionProducts(slug, searchParamsResolved, currencyCode);
-    const collectionResult = await getCollectionMetadata(slug);
+    const [collectionResult, hero] = await Promise.all([getCollectionMetadata(slug), getCollectionHero(slug, locale, currencyCode)]);
     const collectionName = collectionResult.data.collection?.name ?? slug;
 
     return (
@@ -137,18 +138,16 @@ export default async function CollectionPage({params, searchParams}: PageProps<'
                 </BreadcrumbList>
             </Breadcrumb>
 
-            {/* Collection Header */}
-            <div className="mb-8">
+            {/* Encabezado de la categoría (ECOMM-88); sin datos de la categoría, solo su nombre. */}
+            {hero ? <CollectionHero slug={slug} hero={hero} locale={locale}/> : <div className="mb-8">
                 <h1 className="text-3xl font-bold tracking-tight">{collectionName}</h1>
-            </div>
+            </div>}
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
                 {/* Filters Sidebar */}
+                {/* Compra al detal: solo talla, color, capellada y suela de esta categoría (ECOMM-80). */}
                 <FilterPanel>
-                    <Suspense fallback={<div className="h-32 animate-pulse bg-muted rounded-lg" />}><FootwearFiltersData /></Suspense>
-                    <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg" />}>
-                        <FacetFilters productDataPromise={productDataPromise} />
-                    </Suspense>
+                    <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg" />}><FootwearFiltersData collectionSlug={slug} /></Suspense>
                 </FilterPanel>
 
                 {/* Product Grid */}

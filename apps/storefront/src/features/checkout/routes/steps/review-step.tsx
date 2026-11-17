@@ -1,11 +1,9 @@
 "use client";
 
-import { useProofDraft } from "@/features/catalog/purchase";
 import { useQueryClient } from "@tanstack/react-query";
-import { ProofUpload } from "@/features/catalog/proof-upload";
 import { safeHtml } from "@/lib/safe-html";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Loader2,
@@ -14,15 +12,16 @@ import {
   CreditCard,
   Edit,
   Mail,
-  Smartphone,
+  QrCode,
   Globe,
 } from "lucide-react";
 import { useCheckout } from "../checkout-provider";
 import {
   placeOrder as placeOrderAction,
   reserveCheckoutStock,
-  submitBankProof,
 } from "../actions";
+import { MANUAL_PAYMENT_CODE } from "./payment-step";
+import { ManualPaymentPanel } from "./manual-payment-panel";
 import { Price } from "@/features/pricing/price";
 import { useTranslations } from "next-intl";
 
@@ -34,83 +33,66 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
   const t = useTranslations("Checkout");
   const { order, paymentMethods, selectedPaymentMethodCode, isGuest } =
     useCheckout();
-  const { proof } = useProofDraft();
   const client = useQueryClient();
-  const [proofSent, setProofSent] = useState(false);
+  const [jobId, setJobId] = useState<string>();
+  const jobRef = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [stockConfirmed, setStockConfirmed] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
+  const isManual = selectedPaymentMethodCode === MANUAL_PAYMENT_CODE;
+  const isPayPal = selectedPaymentMethodCode === "paypal";
 
-  const selectedPaymentMethod =
-    selectedPaymentMethodCode === "bank-proof"
-      ? { name: t("proofTitle"), description: "" }
-      : paymentMethods.find(
-          (method) => method.code === selectedPaymentMethodCode,
-        );
+  const selectedPaymentMethod = isManual
+    ? { name: t("manualMethod"), description: "" }
+    : paymentMethods.find((method) => method.code === selectedPaymentMethodCode);
 
-  const handlePlaceOrder = async () => {
+  const ready = Boolean(order.shippingAddress && order.shippingLines?.length && selectedPaymentMethodCode);
+  const reserved = Boolean(jobId);
+
+  /** Reserva el stock una sola vez; el pedido queda listo para pagar hasta que venza la reserva. */
+  const reserve = async () => {
+    if (jobRef.current) return jobRef.current;
+    setStockConfirmed(false);
+    const stock = await reserveCheckoutStock();
+    if (stock.error) throw new Error(stock.error);
+    setStockConfirmed(stock.stockConfirmed);
+    jobRef.current = stock.id;
+    setJobId(stock.id);
+    return stock.id;
+  };
+
+  const fail = (error: unknown) => {
+    if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) throw error;
+    setErrorMessage(error instanceof Error ? error.message : t("unexpectedError"));
+    setLoading(false);
+  };
+
+  const handlePlaceOrder = async (metadata: Record<string, unknown> = {}) => {
     if (!selectedPaymentMethodCode) return;
-
-    if (proofSent) return;
-    if (
-      selectedPaymentMethodCode === "bank-proof" &&
-      (!proof || proof.reference.trim().length < 3 || proof.institution.trim().length < 3)
-    ) {
-      setErrorMessage(t("proofComplete"));
-      return;
-    }
     setLoading(true);
     setErrorMessage(undefined);
-    setStockConfirmed(false);
     try {
-      const stock = await reserveCheckoutStock();
-      if (stock.error) throw new Error(stock.error);
-      setStockConfirmed(stock.stockConfirmed);
-      if (selectedPaymentMethodCode === "bank-proof") {
-        if (
-          !proof ||
-          proof.reference.trim().length < 3 ||
-          proof.institution.trim().length < 3
-        )
-          throw new Error(t("proofRequired"));
-        await submitBankProof(stock.id, {
-          file: proof.file,
-          reference: proof.reference,
-          institution: proof.institution,
-          amount: order.totalWithTax,
-        });
-        setProofSent(true);
+      const id = await reserve();
+      if (isManual) {
         setLoading(false);
         await client.invalidateQueries({ queryKey: ["catalog-cart"] });
         return;
       }
-      const result = await placeOrderAction(
-        selectedPaymentMethodCode,
-        {},
-        stock.id,
-      );
+      const result = await placeOrderAction(selectedPaymentMethodCode, metadata, id);
       if (result?.error) throw new Error(result.error);
     } catch (error) {
-      if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) {
-        throw error;
-      }
-      setErrorMessage(
-        error instanceof Error ? error.message : t("unexpectedError"),
-      );
-      setLoading(false);
+      fail(error);
     }
   };
 
   return (
     <div className="space-y-6">
-      {proofSent && (
-        <p role="status" className="border border-primary p-4">
-          {t("proofPending")}
-        </p>
-      )}
-      {selectedPaymentMethodCode === "bank-proof" && !proofSent && (
-        <ProofUpload />
-      )}
+      {isManual && jobId && <ManualPaymentPanel jobId={jobId} onReservationLost={() => {
+        // La reserva venció o falló: se libera el estado para editar el pedido o reservar de nuevo.
+        jobRef.current = undefined;
+        setJobId(undefined);
+        setStockConfirmed(false);
+      }} />}
       {loading && (
         <p role="status" className="rounded-md border p-3 text-sm">
           {stockConfirmed ? t("stockReservedPreparing") : t("reservingStock")}
@@ -142,7 +124,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
                 </p>
               </div>
               <Button
-                disabled={loading || proofSent}
+                disabled={loading || reserved}
                 variant="outline"
                 size="sm"
                 onClick={() => onEditStep("contact")}
@@ -181,7 +163,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
                 </p>
               </div>
               <Button
-                disabled={loading || proofSent}
+                disabled={loading || reserved}
                 variant="outline"
                 size="sm"
                 onClick={() => onEditStep("shipping")}
@@ -221,7 +203,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
                 </p>
               </div>
               <Button
-                disabled={loading || proofSent}
+                disabled={loading || reserved}
                 variant="outline"
                 size="sm"
                 onClick={() => onEditStep("delivery")}
@@ -240,9 +222,9 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
         {/* Payment Method */}
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            {selectedPaymentMethodCode === "payphone" ? (
-              <Smartphone className="h-5 w-5 text-emerald-600" />
-            ) : selectedPaymentMethodCode === "paypal" ? (
+            {isManual ? (
+              <QrCode className="h-5 w-5 text-emerald-600" />
+            ) : isPayPal ? (
               <Globe className="h-5 w-5 text-blue-600" />
             ) : (
               <CreditCard className="h-5 w-5 text-muted-foreground" />
@@ -254,14 +236,9 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
               <div>
                 <div className="flex items-center gap-2">
                   <p className="font-medium">{selectedPaymentMethod.name}</p>
-                  {selectedPaymentMethodCode === "payphone" && (
-                    <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 rounded-full">
-                      Ecuador
-                    </span>
-                  )}
-                  {selectedPaymentMethodCode === "paypal" && (
+                  {isPayPal && (
                     <span className="text-[10px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 px-2 py-0.5 rounded-full">
-                      Internacional
+                      {t("paymentBadgeInternationalShort")}
                     </span>
                   )}
                 </div>
@@ -275,7 +252,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
                 )}
               </div>
               <Button
-                disabled={loading || proofSent}
+                disabled={loading || reserved}
                 variant="outline"
                 size="sm"
                 onClick={() => onEditStep("payment")}
@@ -292,25 +269,12 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
         </div>
       </div>
 
-      <Button
-        onClick={handlePlaceOrder}
-        disabled={
-          loading ||
-          proofSent ||
-          !order.shippingAddress ||
-          !order.shippingLines?.length ||
-          !selectedPaymentMethodCode
-        }
-        size="lg"
-        className="w-full"
-      >
-        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        {proofSent
-          ? t("proofSent")
-          : selectedPaymentMethodCode === "bank-proof"
-            ? t("proofSubmit")
-            : t("placeOrder")}
-      </Button>
+      {!(isManual && reserved) && (
+        <Button onClick={() => handlePlaceOrder()} disabled={loading || !ready} size="lg" className="w-full">
+          {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isManual ? t("manualReserve") : t("placeOrder")}
+        </Button>
+      )}
 
       {(!order.shippingAddress ||
         !order.shippingLines?.length ||

@@ -1,7 +1,10 @@
 export interface SearchInputParams {
-    footwear?: Partial<Record<'talla' | 'color' | 'capellada' | 'suela' | 'horma', string>>;
+    /** Compra al detal: talla, color, capellada y suela (ECOMM-80); varias tallas a la vez (ECOMM-81); estilo (ECOMM-90). */
+    footwear?: Partial<Record<'color' | 'capellada' | 'suela' | 'estilo', string>> & {tallas?: string[]};
     term?: string;
     collectionSlug?: string;
+    /** Código del canal del taller (igual a su slug); filtro propio de la búsqueda de calzado. */
+    workshop?: string;
     take: number;
     skip: number;
     groupByProduct: boolean;
@@ -12,14 +15,16 @@ export interface SearchInputParams {
 interface BuildSearchInputOptions {
     searchParams: { [key: string]: string | string[] | undefined };
     collectionSlug?: string;
+    workshop?: string;
 }
 
-export function buildSearchInput({ searchParams, collectionSlug }: BuildSearchInputOptions): SearchInputParams {
+export function buildSearchInput({ searchParams, collectionSlug, workshop }: BuildSearchInputOptions): SearchInputParams {
     const page = Number(searchParams.page) || 1;
     const take = 12;
     const skip = (page - 1) * take;
     const sort = (searchParams.sort as string) || 'name-asc';
     const searchTerm = searchParams.q as string;
+    const sizes = sizesFromParam(searchParams.talla);
 
     // Extract facet value IDs from search params
     const facetValueIds = searchParams.facets
@@ -37,9 +42,13 @@ export function buildSearchInput({ searchParams, collectionSlug }: BuildSearchIn
     };
 
     return {
-        footwear: Object.fromEntries(['talla', 'color', 'capellada', 'suela', 'horma'].flatMap(key => typeof searchParams[key] === 'string' && searchParams[key] ? [[key, searchParams[key]]] : [])),
+        footwear: {
+            ...Object.fromEntries(['color', 'capellada', 'suela', 'estilo'].flatMap(key => typeof searchParams[key] === 'string' && searchParams[key] ? [[key, searchParams[key]]] : [])),
+            ...(sizes.length ? {tallas: sizes} : {}),
+        },
         ...(searchTerm && { term: searchTerm }),
         ...(collectionSlug && { collectionSlug }),
+        ...(workshop && { workshop }),
         take,
         skip,
         groupByProduct: true,
@@ -48,6 +57,12 @@ export function buildSearchInput({ searchParams, collectionSlug }: BuildSearchIn
             facetValueFilters: facetValueIds.map(id => ({ and: id }))
         })
     };
+}
+
+/** Tallas elegidas: el parámetro `talla` puede repetirse (`talla=38&talla=40`). Sin vacíos ni repetidas, hasta 30. */
+export function sizesFromParam(value: string | string[] | undefined): string[] {
+    const list = Array.isArray(value) ? value : value ? [value] : [];
+    return [...new Set(list.map(size => size.trim()).filter(size => size && size.length <= 20))].slice(0, 30);
 }
 
 export function getCurrentPage(searchParams: { [key: string]: string | string[] | undefined }): number {

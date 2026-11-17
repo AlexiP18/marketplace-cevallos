@@ -2,83 +2,95 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, Permission, RequestContext, Transaction } from '@vendure/core';
 import { WarehouseService } from '../services/warehouse.service';
 
+// Capa de defensa en profundidad: WarehouseService.actor() sigue siendo la autoridad (rol y canal).
+// Cada constante refleja los roles que ese servicio acepta para la misma operación.
+const DISPATCH = 'ManageWarehouseDispatch' as Permission; // ADMINISTRADOR, DESPACHADOR
+const ANY_STAFF = Permission.ReadOrder; // ADMINISTRADOR, BODEGUERO, DESPACHADOR
+const ADMIN_OR_STOCK = Permission.ReadProduct; // ADMINISTRADOR, BODEGUERO
+const ADMIN_ONLY = Permission.UpdateSeller; // ADMINISTRADOR
+const ADMIN_OR_DISPATCH = DISPATCH;
+
 @Resolver()
 export class WarehouseResolver {
     constructor(private warehouse: WarehouseService) {}
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_DISPATCH)
     @Query()
     warehouseDispatchOrders(@Ctx() ctx: RequestContext) { return this.warehouse.dispatchOrders(ctx); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_DISPATCH)
     @Query()
     warehousePaymentProof(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string) { return this.warehouse.paymentProof(ctx, orderId); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_DISPATCH)
     @Transaction()
     @Mutation()
     saveWarehousePaymentProof(@Ctx() ctx: RequestContext, @Args() input: { orderId: string; reference: string; institution: string; amount: number; file: string }) { return this.warehouse.saveProof(ctx, input); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_DISPATCH)
     @Transaction()
     @Mutation()
     reviewWarehousePayment(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('approve') approve: boolean, @Args('reason') reason?: string) { return this.warehouse.reviewPayment(ctx, orderId, approve, reason); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_DISPATCH)
     @Transaction()
     @Mutation()
     dispatchWarehouseOrder(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('carrier') carrier: string, @Args('trackingCode') trackingCode: string) { return this.warehouse.dispatch(ctx, orderId, carrier, trackingCode); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ANY_STAFF)
     @Query()
     warehouseShelves(@Ctx() ctx: RequestContext) { return this.warehouse.shelves(ctx); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ANY_STAFF)
     @Query()
     warehouseInventory(@Ctx() ctx: RequestContext, @Args('search') search?: string) { return this.warehouse.inventory(ctx, search); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ANY_STAFF)
+    @Query()
+    warehouseScanLookup(@Ctx() ctx: RequestContext, @Args('code') code: string) { return this.warehouse.scanLookup(ctx, code); }
+
+    @Allow(ADMIN_OR_STOCK)
     @Query()
     warehouseUnlocatedStock(@Ctx() ctx: RequestContext) { return this.warehouse.unlocated(ctx); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ANY_STAFF)
     @Query()
     warehousePickOrders(@Ctx() ctx: RequestContext) { return this.warehouse.orders(ctx); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ANY_STAFF)
     @Query()
     warehouseKardex(@Ctx() ctx: RequestContext, @Args('filter') filter?: Record<string, unknown>) { return this.warehouse.kardex(ctx, filter || {}); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ANY_STAFF)
     @Query()
     warehouseKardexActors(@Ctx() ctx: RequestContext) { return this.warehouse.kardexActors(ctx); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
     createWarehouseShelf(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; description?: string; sourceLocationId?: string }) { return this.warehouse.createShelf(ctx, input); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
     receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string }) { return this.warehouse.receive(ctx, input); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
     placeWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; sourceLocationId: string; shelfId: string; quantity: number }) { return this.warehouse.place(ctx, input); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
     moveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; fromShelfId: string; toShelfId: string; quantity: number; reason: string }) { return this.warehouse.move(ctx, input); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
     adjustWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string }) { return this.warehouse.adjust(ctx, input); }
 
-    @Allow(Permission.Authenticated)
+    @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
     scanWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { orderLineId: string; shelfId: string; code: string }) { return this.warehouse.scan(ctx, input); }

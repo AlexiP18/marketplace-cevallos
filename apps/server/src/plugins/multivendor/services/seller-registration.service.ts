@@ -1,4 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { isGoogleMapsUrl } from '../../shared/google-maps';
+import { normalizeSocialLink } from '../social-links';
+import { declaredWallets, isDigitalWalletCode } from '../digital-wallets';
+import { FinancialInstitution } from '../entities/financial-institution.entity';
 import {
     Administrator,
     AdministratorService,
@@ -26,7 +30,9 @@ import { SellerProfile } from '../entities/seller-profile.entity';
 import { SellerRegisteredEvent } from '../events/seller-registered.event';
 import { AdministratorPersonalProfileService } from './administrator-personal-profile.service';
 import {
+    hasPaymentModality,
     MultivendorPluginOptions,
+    PaymentModalities,
     RegisterSellerInput,
     SellerProfileStatus,
     SocialLinks,
@@ -293,7 +299,10 @@ export class SellerRegistrationService {
                 'de WhatsApp',
             );
         }
-        this.validateSocialLinks(input.business.socialLinks);
+        this.normalizeSocialLinks(input.business.socialLinks);
+
+        // Modalidades de pago: al menos una; las billeteras deben ser de la lista (ECOMM-95).
+        input.paymentModalities = this.normalizePaymentModalities(input.paymentModalities);
 
         // Primary bank account validation
         if (
@@ -309,6 +318,7 @@ export class SellerRegistrationService {
         if (input.primaryBankAccount.accountHolderId?.trim()) {
             this.validateEcuadorianIdentityDocument(input.primaryBankAccount.accountHolderId);
         }
+        input.primaryBankAccount.bankName = await this.resolveActiveInstitutionName(ctx, input.primaryBankAccount.bankName);
 
         // Secondary bank account validation if provided
         if (input.secondaryBankAccount) {
@@ -324,18 +334,54 @@ export class SellerRegistrationService {
             if (input.secondaryBankAccount.accountHolderId?.trim()) {
                 this.validateEcuadorianIdentityDocument(input.secondaryBankAccount.accountHolderId);
             }
+            input.secondaryBankAccount.bankName = await this.resolveActiveInstitutionName(ctx, input.secondaryBankAccount.bankName);
         }
     }
 
-    validateSocialLinks(links?: SocialLinks): void {
-        for (const [network, link] of Object.entries(links || {})) {
-            if (network === 'whatsapp' || !link?.trim()) continue;
-            try {
-                const url = new URL(link);
-                if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
-            } catch {
-                throw new UserInputError(`El enlace de ${network} debe ser una URL válida que inicie con http:// o https://.`);
-            }
+    /**
+     * Nombre de catálogo de una institución financiera activa (ECOMM-95). Compara sin mayúsculas ni espacios de relleno,
+     * como la lista pública `financialInstitutionNames`, y devuelve el nombre tal como está en el catálogo para que el
+     * dashboard lo reconozca.
+     */
+    async resolveActiveInstitutionName(ctx: RequestContext, name: string): Promise<string> {
+        const key = (value: string) => value.replace(/\s+/g, ' ').trim().toLocaleLowerCase('es');
+        const wanted = key(name ?? '');
+        const institutions = wanted
+            ? await this.connection.getRepository(ctx, FinancialInstitution).find({ where: { active: true }, select: { id: true, name: true } })
+            : [];
+        const match = institutions.find(institution => key(institution.name) === wanted);
+        if (!match) throw new UserInputError('Selecciona una institución financiera activa de la lista.');
+        return match.name;
+    }
+
+    /** Modalidades con al menos una opción y solo billeteras conocidas, sin repetidas (ECOMM-95). */
+    normalizePaymentModalities(modalities: PaymentModalities): PaymentModalities {
+        const wallets = modalities?.billeterasDigitales ?? [];
+        if (!wallets.every(isDigitalWalletCode)) throw new UserInputError('Selecciona billeteras digitales de la lista (DeUna o Peigo).');
+        const normalized: PaymentModalities = {
+            paypal: Boolean(modalities?.paypal),
+            transferenciaBancaria: Boolean(modalities?.transferenciaBancaria),
+            pagoEnLocal: Boolean(modalities?.pagoEnLocal),
+            billeterasDigitales: declaredWallets(wallets),
+        };
+        if (!hasPaymentModality(normalized)) throw new UserInputError('Selecciona al menos una modalidad de pago.');
+        return normalized;
+    }
+
+    /**
+     * Valida las redes y guarda en `links` el enlace completo (ECOMM-95): acepta «@tutienda» o el enlace con o sin
+     * https. WhatsApp se valida aparte y Google Maps debe ser un enlace de Google Maps.
+     */
+    normalizeSocialLinks(links?: SocialLinks): void {
+        if (!links) return;
+        for (const network of ['instagram', 'facebook', 'tiktok', 'website'] as const) {
+            if (links[network] === undefined || links[network] === null) continue;
+            const result = normalizeSocialLink(network, links[network]);
+            if (!result.valid) throw new UserInputError(result.error);
+            links[network] = result.value;
+        }
+        if (links.googleMaps?.trim() && !isGoogleMapsUrl(links.googleMaps)) {
+            throw new UserInputError('El enlace de Google Maps debe iniciar con https:// y ser de google.com/maps, maps.google.com o maps.app.goo.gl.');
         }
     }
 

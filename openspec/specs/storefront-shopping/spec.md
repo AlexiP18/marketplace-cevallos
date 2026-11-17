@@ -13,11 +13,15 @@ El storefront SHALL ofrecer búsqueda y acceso a catálogo, categorías, favorit
 - **THEN** encuentra la búsqueda y el catálogo, puede abrir la navegación y no necesita desplazamiento horizontal para comprar
 
 ### Requirement: Español principal y continuidad de idiomas
-El storefront SHALL abrir por defecto en español y conservar las rutas y traducciones de inglés y alemán. Los formularios, errores y pasos de compra SHALL mantener claves equivalentes entre idiomas y formatos apropiados para la región.
+El storefront SHALL abrir por defecto en español y conservar las rutas y traducciones de inglés y alemán. Los formularios, errores y pasos de compra SHALL mantener claves equivalentes entre idiomas y formatos apropiados para la región. El registro de vendedores, sus validaciones, la tarjeta de solicitud registrada, los estados de carga y las etiquetas accesibles SHALL mostrarse en el idioma seleccionado, sin texto fijo en español o inglés.
 
 #### Scenario: Cambio de idioma
 - **WHEN** el comprador cambia entre español, inglés y alemán
 - **THEN** conserva una ruta válida y ve los controles y mensajes del idioma seleccionado
+
+#### Scenario: Registro de vendedor en otro idioma
+- **WHEN** un visitante abre el registro de vendedores en inglés o alemán, avanza por sus pasos y envía datos inválidos
+- **THEN** la página, los pasos, los mensajes de validación y el resultado de la solicitud aparecen en ese idioma, y la validación del RUC sigue las mismas reglas que en español
 
 ### Requirement: Favoritos locales sin información comercial obsoleta
 El comprador SHALL poder guardar y retirar productos y abrir su selección en este dispositivo. La persistencia SHALL validar sus datos y no conservar precios ni stock como información vigente. Si el almacenamiento se bloquea, la interacción SHALL seguir funcionando durante la sesión.
@@ -74,14 +78,18 @@ Las métricas, atributos y verificaciones SHALL reflejar datos publicados. La de
 - **THEN** se informa del fallo y se permite reintentar sin sustituir datos comerciales por inventario ficticio
 
 ### Requirement: Carrito multi taller y comprobante del comprador
-El carrito SHALL agrupar líneas por taller y mostrar vigencia de reservas usando vencimiento del servidor. El comprobante SHALL guardarse de forma privada solo para pedidos propios pendientes y nunca aprobar el pago por su carga.
+El carrito SHALL agrupar líneas por taller y mostrar vigencia de reservas usando vencimiento del servidor. Tras reservar, el checkout SHALL mostrar para cada taller su importe exacto, sus códigos QR de billeteras digitales y sus datos de transferencia. El comprador SHALL subir un comprobante por taller con el importe de ese taller. Cada comprobante SHALL guardarse de forma privada solo para pedidos propios pendientes y nunca aprobar el pago por su carga.
 
 #### Scenario: Comprobante ajeno o archivo inválido
 - **WHEN** se adjunta un archivo inválido o se intenta acceder al pedido de otra sesión
 - **THEN** el servidor rechaza la operación sin modificar el pago ni registrar el archivo
 
+#### Scenario: Carrito con dos talleres
+- **WHEN** el comprador reserva un carrito con productos de dos talleres y elige pagar por QR o transferencia
+- **THEN** ve el QR y el importe de cada taller y cada comprobante queda pendiente solo en el pedido de su taller
+
 ### Requirement: Vistas diferenciadas B2C y B2B
-El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C con hero, categorías, productos y talleres. El modo Mayorista B2B SHALL mostrar el catálogo técnico y curvas de 6/12 pares. El selector SHALL cambiar la vista completa conservando idioma, carrito y parámetros compatibles de URL mediante navegación sin recargar el documento.
+El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C. El modo Mayorista B2B SHALL mostrar el catálogo técnico y curvas de 6/12 pares solo para cotizar por WhatsApp con el taller. MUST NOT mostrar precios ni agregar curvas al carrito. SHALL avisar que los precios se negocian con cada taller por contacto directo. El selector SHALL cambiar la vista conservando idioma, carrito y parámetros compatibles de URL sin recargar el documento.
 
 #### Scenario: Cambio de modalidad
 - **WHEN** el comprador alterna B2C y Mayorista B2B o restaura la URL mediante historial
@@ -90,3 +98,288 @@ El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C
 #### Scenario: Entrada directa
 - **WHEN** el comprador abre el inicio o catálogo sin modo explícito o con modo inválido
 - **THEN** obtiene la vista B2C editorial; con modo=b2b obtiene la vista mayorista técnica
+
+#### Scenario: Cotizar una curva
+- **GIVEN** el modo Mayorista B2B, un cliente con sesión y cédula o RUC válida, y una curva de 6 pares armada
+- **WHEN** el comprador pulsa «Cotizar curva por WhatsApp»
+- **THEN** se abre WhatsApp con el taller y un mensaje con la imagen, las tallas con sus pares y el total de pares, sin precios, y no se agrega nada al carrito
+
+#### Scenario: Sin precios en Mayorista B2B
+- **WHEN** el comprador abre el catálogo mayorista
+- **THEN** ve el aviso de que los precios se negocian con cada taller, cada tarjeta dice «Precio mayorista: se negocia con el taller» y no aparece ningún importe
+
+#### Scenario: Compra mayorista por la API
+- **WHEN** un cliente llama a `addWholesaleItemsToOrder`
+- **THEN** el servidor la rechaza indicando que las compras al por mayor se cotizan por WhatsApp y que se compra en «Compra al detal»
+
+### Requirement: Talleres y sus productos
+La tienda SHALL ofrecer un listado de los talleres activos y una página por taller con su perfil público (logo, dirección, teléfono, WhatsApp, redes y sitio web) y sus productos publicados, con los filtros, el orden y la paginación de la búsqueda. La ficha de producto SHALL indicar el taller y enlazar a su página. Los enlaces de contacto SHALL construirse solo con teléfonos y URLs `https` válidos.
+
+#### Scenario: Conocer un taller
+- **GIVEN** un taller activo con productos publicados
+- **WHEN** el comprador abre su página desde el listado de talleres
+- **THEN** ve su perfil y únicamente los productos de ese taller, y puede filtrarlos y ordenarlos
+
+#### Scenario: Del producto al taller
+- **WHEN** el comprador abre la ficha de un producto
+- **THEN** ve el nombre del taller y un enlace a su página
+
+#### Scenario: Taller inexistente o inactivo
+- **WHEN** se abre la página de un slug inexistente o de un taller no activo
+- **THEN** la tienda responde «no encontrado»
+
+### Requirement: Página del taller personalizada
+La página de un taller SHALL aplicar el fondo, los colores y la información que el taller configuró, con texto de contraste suficiente sobre el fondo. SHALL mostrar solo los datos de contacto que el taller decidió publicar. El listado de talleres SHALL mostrar el fondo y el lema de cada uno. Un taller sin personalización SHALL verse con el diseño por defecto. La tienda SHALL descartar un fondo que no sea un degradado, un color o un patrón SVG en `data:`.
+
+#### Scenario: Taller personalizado
+- **GIVEN** un taller activo con fondo degradado, colores, lema, descripción y horario
+- **WHEN** el comprador abre su página
+- **THEN** la cabecera muestra ese fondo y los colores, junto con el lema, la descripción y el horario
+
+#### Scenario: Contactos ocultos
+- **GIVEN** un taller que ocultó sus redes sociales
+- **WHEN** el comprador abre su página
+- **THEN** ve el teléfono y WhatsApp, pero no los enlaces a redes ni al sitio web
+
+#### Scenario: Taller sin personalización
+- **GIVEN** un taller que nunca configuró su página
+- **WHEN** el comprador abre su página
+- **THEN** se muestra el diseño por defecto con todos sus datos de contacto válidos
+
+### Requirement: Compra solo para clientes registrados
+Solo un cliente con sesión iniciada SHALL poder agregar productos al carrito desde la tienda, completar el checkout y pagar. Vendure SHALL rechazar la compra como invitado. Sin sesión, la tienda SHALL mostrar un aviso para iniciar sesión o registrarse que regrese a la misma página, sin modificar el carrito.
+
+#### Scenario: Agregar al carrito sin sesión
+- **GIVEN** un visitante sin sesión en la ficha de un producto o en el catálogo mayorista
+- **WHEN** intenta agregar un producto al carrito
+- **THEN** ve el aviso para iniciar sesión o crear una cuenta y el carrito no cambia
+
+#### Scenario: Volver después de iniciar sesión
+- **GIVEN** un visitante que abrió el aviso desde la ficha de un producto
+- **WHEN** inicia sesión desde el aviso
+- **THEN** vuelve a esa ficha con las opciones elegidas y puede agregar el producto al carrito
+
+#### Scenario: Compra como invitado por API
+- **GIVEN** un carrito sin sesión
+- **WHEN** se intenta asignar un cliente con nombre y correo o pasar al pago
+- **THEN** Vendure rechaza la operación y el pedido no reserva stock
+
+### Requirement: Teléfono del cliente con formato de Ecuador
+El teléfono del cliente SHALL ser obligatorio al registrarse y no SHALL poder borrarse al actualizar la cuenta. SHALL ser un celular de Ecuador de 10 dígitos que empiece con `09`, y el servidor SHALL guardarlo con el formato `09X XXX XXXX`. El registro y «Mi cuenta» SHALL formatear el número mientras se escribe.
+
+#### Scenario: Celular válido
+- **GIVEN** un visitante en el registro de clientes
+- **WHEN** escribe `0962646958` y crea la cuenta
+- **THEN** el campo muestra `096 264 6958` y el cliente queda guardado con ese teléfono
+
+#### Scenario: Número inválido
+- **GIVEN** un registro con el teléfono `+1 (555) 000-0000` o con menos de 10 dígitos
+- **WHEN** se envía desde la tienda o directamente a la API
+- **THEN** se rechaza con un mensaje que indica el formato `096 264 6958` y no se crea la cuenta
+
+#### Scenario: Sin teléfono
+- **WHEN** el visitante deja el teléfono vacío al registrarse, o un cliente intenta borrarlo de su cuenta
+- **THEN** se rechaza con el mensaje de que el celular es obligatorio
+
+### Requirement: Consulta por WhatsApp desde las tarjetas de producto
+Las tarjetas de producto SHALL ofrecer consultar por WhatsApp al taller dueño, con un mensaje que nombre el producto e incluya su enlace. SHALL usarse el WhatsApp o el celular de Ecuador del taller, y no SHALL mostrarse el botón si el taller lo ocultó, si no tiene un número válido o si el producto no tiene un único taller activo.
+
+#### Scenario: Consulta desde el listado
+- **GIVEN** un producto de un taller activo con WhatsApp
+- **WHEN** el comprador pulsa «Consultar por WhatsApp» en su tarjeta
+- **THEN** se abre WhatsApp con ese taller y un mensaje con el nombre y el enlace del producto
+
+#### Scenario: WhatsApp oculto
+- **GIVEN** un taller que ocultó su WhatsApp en su página de la tienda
+- **WHEN** se muestran sus productos
+- **THEN** sus tarjetas no muestran el botón
+
+#### Scenario: Producto sin un único taller activo
+- **GIVEN** un producto cuyo taller está suspendido, o que pertenece a más de un taller
+- **WHEN** se muestra su tarjeta
+- **THEN** la tarjeta no muestra el botón de WhatsApp
+
+### Requirement: Recordatorio de medir el pie con la tabla del taller
+Al elegir el número de calzado, la tienda SHALL recordar medir el pie, porque cada taller usa su propia horma. SHALL mostrar el largo de cada número según la tabla del taller dueño y ofrecer una ayuda que recomiende el número a partir del pie medido. Si el taller no publicó su tabla, SHALL usar la tabla de referencia general y rotularla como medidas promedio.
+
+#### Scenario: Taller con tabla
+- **GIVEN** un producto de un taller con tabla de tallas
+- **WHEN** el comprador elige el número
+- **THEN** ve el recordatorio y el largo en cm de cada número, y la ayuda le recomienda el menor número que alcanza su pie
+
+#### Scenario: Taller sin tabla propia
+- **GIVEN** un producto de un taller que no publicó su tabla de tallas
+- **WHEN** el comprador elige el número
+- **THEN** ve el recordatorio y las medidas de la tabla de referencia, rotuladas como promedio y no como la horma del taller
+
+### Requirement: Opciones de la ficha con color e ícono
+En la ficha de producto, cada opción de color SHALL mostrar un círculo con su color: los colores registrados en la opción o, si no hay, los deducidos de su nombre. Una combinación de colores SHALL mostrarse dividida. Cada característica (rango de talla, color, capellada y suela) SHALL tener un ícono en su título.
+
+#### Scenario: Combinación sin colores registrados
+- **GIVEN** un producto con la opción de color «Negro / Blanco» sin códigos registrados
+- **WHEN** el comprador abre la ficha
+- **THEN** la opción muestra un círculo mitad negro y mitad blanco junto a su nombre
+
+#### Scenario: Color no reconocido
+- **GIVEN** una opción de color con un nombre que no está en la paleta y sin códigos registrados
+- **WHEN** el comprador abre la ficha
+- **THEN** la opción muestra solo su nombre
+
+### Requirement: Ubicación del taller en Google Maps
+La página del taller SHALL mostrar «Ver en Google Maps» junto a la dirección cuando el taller registró un enlace válido de Google Maps y muestra su dirección. El enlace SHALL abrirse en otra pestaña.
+
+#### Scenario: Taller con ubicación
+- **GIVEN** un taller con enlace de Google Maps y dirección visible
+- **WHEN** el comprador abre su página
+- **THEN** ve «Ver en Google Maps» junto a la dirección y el enlace abre Google Maps en otra pestaña
+
+#### Scenario: Dirección oculta
+- **GIVEN** un taller que ocultó su dirección
+- **WHEN** el comprador abre su página
+- **THEN** no se muestra el enlace a Google Maps
+
+### Requirement: Características del calzado en compra al detal
+En la categoría, la búsqueda y la página del taller, el bloque «Características del calzado», con ícono en el título, SHALL ofrecer Talla, Color, Estilo, Capellada y Suela con los valores del calzado mostrado. Color SHALL mostrar cada color con su círculo y el nombre del taller; Estilo, píldoras con los estilos que tienen productos. El bloque MUST NOT ofrecer Horma ni facetas genéricas, y `horma=` en un enlace MUST NOT filtrar.
+
+#### Scenario: Elegir un color
+- **WHEN** el comprador pulsa Negro en una categoría
+- **THEN** la lista se limita al calzado negro de esa categoría, el botón queda marcado y aparece «Limpiar filtros»
+- **AND** al pulsarlo otra vez o limpiar, vuelve todo el calzado de la categoría
+
+#### Scenario: Elegir un estilo
+- **GIVEN** la categoría Hombre con estilos Zapatillas, Casual, Urbano, Botas y Sandalias
+- **WHEN** el comprador pulsa Zapatillas
+- **THEN** la lista muestra solo las zapatillas de la categoría, combinadas con las tallas y los demás filtros elegidos
+
+#### Scenario: Valor que ya no existe
+- **GIVEN** un enlace con un color, una talla o un estilo que ya no está disponible
+- **WHEN** el comprador lo abre
+- **THEN** el valor sigue visible y marcado en el bloque, para poder quitarlo, y la página no falla
+
+#### Scenario: Celular
+- **WHEN** el comprador abre el bloque en una pantalla de 390 px
+- **THEN** los colores y los estilos pasan a varias filas sin desplazamiento horizontal
+
+### Requirement: Tallas de selección múltiple
+En «Características del calzado», la talla SHALL elegirse con bloques de números, y SHALL poder marcarse más de uno. Cada bloque marcado SHALL distinguirse a simple vista y quedar anunciado como presionado.
+
+#### Scenario: Marcar y desmarcar tallas
+- **WHEN** el comprador marca 38 y 40 y luego desmarca 38
+- **THEN** primero ve el calzado con talla 38 o 40 y después solo el de talla 40, sin perder los demás filtros
+
+### Requirement: Íconos en filtros y navegación
+Los títulos de Talla, Color, Capellada y Suela SHALL llevar su ícono. Catálogo, Hombre, Mujer, Niños, Infantil y Talleres SHALL llevar su ícono en la barra y en el menú del celular. Los íconos SHALL ser decorativos para el lector de pantalla.
+
+#### Scenario: Navegación en el celular
+- **WHEN** el comprador abre el menú en una pantalla de 390 px
+- **THEN** cada categoría aparece con su ícono y su nombre, sin desplazamiento horizontal
+
+### Requirement: Cédula o RUC del cliente
+El cliente SHALL poder indicar su cédula (10 dígitos) o RUC (13 dígitos) al registrarse y en «Mi cuenta». El campo SHALL ser opcional. Si se indica, la tienda y el servidor SHALL validar la provincia, el tercer dígito y el dígito verificador, y el servidor SHALL guardarlo sin espacios, puntos ni guiones.
+
+#### Scenario: Cédula válida con guiones
+- **WHEN** el cliente guarda `17-1003406-5`
+- **THEN** queda guardada como `1710034065`
+
+#### Scenario: Dígito verificador incorrecto
+- **WHEN** el cliente envía `1710034064` desde la tienda o directamente a la API
+- **THEN** se rechaza con el motivo y no se guarda
+
+### Requirement: Consulta por WhatsApp de una curva mayorista
+En el catálogo Mayorista B2B, con una curva de pares armada, «Consultar por WhatsApp» SHALL abrir un mensaje con el producto, sus detalles, el enlace de su imagen, cada talla con sus pares en orden de talla, el total de pares y su precio, y el enlace a la ficha. Sin curva, el mensaje SHALL ser la consulta general del producto.
+
+#### Scenario: Curva de tres tallas
+- **GIVEN** una curva de 2 pares de las tallas 21, 22 y 24 de un producto a $33,00 el par
+- **WHEN** el comprador pulsa «Consultar por WhatsApp»
+- **THEN** el mensaje lista «Talla 21: 2 pares», «Talla 22: 2 pares» y «Talla 24: 2 pares» y termina con «Total: 6 pares · $198,00» y el enlace a la ficha
+
+#### Scenario: Cambio de la curva
+- **WHEN** el comprador resta un par antes de pulsar el botón
+- **THEN** el mensaje refleja la nueva cantidad y el nuevo total
+
+### Requirement: Pago con el enlace de una billetera digital
+Al pagar a cada taller, la tienda SHALL mostrar el QR de cada billetera si existe y, si la billetera tiene enlace de pago, un botón «Pagar con …» que abra el enlace en otra pestaña, junto al dominio de destino. El pago con billetera SHALL seguir requiriendo el comprobante.
+
+#### Scenario: Billetera con QR y enlace
+- **GIVEN** un taller con DeUna (QR y enlace) y Peigo (solo QR)
+- **WHEN** el comprador llega al pago de ese taller
+- **THEN** ve los dos QR y un solo botón «Pagar con DeUna», con el dominio del enlace
+
+### Requirement: Encabezado de categoría
+Cada página de categoría SHALL abrir con un encabezado destacado y un único `h1`. El encabezado SHALL mostrar el ícono y el color de la categoría, un texto de presentación en es, en o de, y las cifras del catálogo: modelos, rango de tallas con existencias y precio desde. SHALL incluir accesos a las subcategorías con modelos y fotos que enlazan a cada ficha. Sin modelos, MUST NOT mostrar cifras vacías y SHALL llevar al catálogo completo.
+
+#### Scenario: Categoría con modelos
+- **GIVEN** la categoría Hombre con 9 modelos en tallas 21 a 43, el más barato a $23,60, y modelos en Zapatillas, Casual, Urbano, Botas y Sandalias
+- **WHEN** el comprador abre Hombre
+- **THEN** ve «9 Modelos», «21–43 Tallas», «$23,60 Desde» y un acceso a cada una de esas subcategorías con su cantidad
+
+#### Scenario: Categoría sin modelos
+- **GIVEN** la categoría Infantil sin modelos publicados
+- **WHEN** el comprador la abre
+- **THEN** el encabezado explica que aún no hay modelos y ofrece ver todo el catálogo, sin cifras ni subcategorías
+
+### Requirement: Encabezado de talleres
+El listado de talleres SHALL abrir con un encabezado destacado y un único `h1` que muestre:
+- la cantidad de talleres activos y de modelos publicados;
+- cómo se compra (directo al taller, al detal o por mayor, y formas de pago);
+- accesos a los talleres;
+- la invitación a vender en el marketplace.
+
+Los textos SHALL estar en es, en y de.
+
+#### Scenario: Listado de talleres
+- **WHEN** el comprador abre Talleres
+- **THEN** ve cuántos talleres activos y modelos publicados hay, cómo se compra, los logos que llevan a cada taller (en pantallas medianas o mayores) y el enlace «Vende con nosotros»
+
+### Requirement: Carrusel de talleres en el inicio
+El inicio SHALL mostrar los talleres activos en un carrusel que avanza solo en ciclo continuo. Cada tarjeta SHALL mostrar el logo (o las iniciales), el nombre, la cantidad de productos publicados y el enlace al taller. El carrusel SHALL pausarse con el mouse encima, al enfocar una tarjeta o con un botón, MUST NOT repetir tarjetas para el teclado ni los lectores de pantalla, y SHALL quedar sin animación cuando el usuario pide reducir el movimiento.
+
+#### Scenario: Recorrido continuo
+- **GIVEN** cinco talleres activos con productos
+- **WHEN** el comprador abre el inicio
+- **THEN** las tarjetas avanzan sin saltos ni huecos y cada una indica sus productos, por ejemplo «5 productos» para Nike
+
+#### Scenario: Pausa y teclado
+- **WHEN** el comprador pulsa el botón de pausa o enfoca una tarjeta con el teclado
+- **THEN** el carrusel se detiene y cada taller se recorre una sola vez con el tabulador
+
+#### Scenario: Movimiento reducido
+- **GIVEN** el sistema pide reducir el movimiento
+- **WHEN** el comprador abre el inicio
+- **THEN** los talleres aparecen en una fila desplazable a mano, sin animación ni copias
+
+### Requirement: Consulta por WhatsApp en la ficha del producto
+La ficha del producto SHALL ofrecer «Consultar por WhatsApp» al taller dueño del producto, con el mismo contacto y las mismas reglas que las tarjetas del listado. Si el taller oculta su WhatsApp o no tiene un celular válido, MUST NOT mostrarse.
+
+#### Scenario: Pedir información desde la ficha
+- **GIVEN** un producto de Wonderland, que muestra su WhatsApp
+- **WHEN** el comprador abre la ficha
+- **THEN** ve «¿Dudas sobre este modelo? Pregunta a Wonderland» con el botón, que abre WhatsApp con el nombre y el enlace del producto
+
+### Requirement: Cédula o RUC para cotizar al por mayor
+En Mayorista B2B, la tienda SHALL mostrar el enlace al WhatsApp del taller para cotizar solo a clientes con sesión y una cédula o RUC válida en su cuenta. Sin sesión SHALL pedir el ingreso; sin identificación SHALL pedirla en la misma tarjeta, guardarla en la cuenta (validada por el servidor) y luego mostrar el enlace. El mensaje de cotización MUST NOT incluir precios.
+
+#### Scenario: Cotizar sin cédula
+- **GIVEN** un cliente con sesión y sin cédula ni RUC
+- **WHEN** pulsa «Cotizar curva por WhatsApp»
+- **THEN** la tarjeta le pide la cédula o el RUC y, al guardar una válida, muestra el enlace a WhatsApp con la curva sin precios
+
+#### Scenario: Cotizar sin sesión
+- **WHEN** alguien sin sesión pulsa el botón de cotizar
+- **THEN** se le pide ingresar y no se muestra el número del taller
+
+### Requirement: Un modelo por tarjeta en Mayorista B2B
+El catálogo mayorista SHALL mostrar cada modelo en una sola tarjeta y en una sola página, con selectores de color, capellada y suela de las combinaciones existentes. Las tallas, el stock, la foto, la curva y la cotización SHALL corresponder a la combinación elegida. `calzarteCatalog` SHALL paginar por modelo y devolver todas sus variantes que cumplen los filtros. La tarjeta MUST NOT mostrar la ubicación de almacenamiento.
+
+#### Scenario: Modelo con varias combinaciones
+- **GIVEN** «Sandalia Confort» con cuatro combinaciones de color y capellada
+- **WHEN** el comprador abre el catálogo mayorista
+- **THEN** ve una sola tarjeta con los selectores de color y capellada, y al elegir otra combinación cambian la foto, el SKU y las tallas de la curva
+
+#### Scenario: Modelo sin partir entre páginas
+- **WHEN** el comprador recorre todas las páginas del catálogo mayorista
+- **THEN** cada modelo aparece en una sola página con todas sus tallas
+
+#### Scenario: Sin ubicación
+- **WHEN** el comprador ve una tarjeta mayorista
+- **THEN** no aparece «Ubicación de almacenamiento»

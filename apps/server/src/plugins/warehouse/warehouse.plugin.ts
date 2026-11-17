@@ -9,12 +9,13 @@ import { WarehouseStockSubscriber } from './services/warehouse-stock.subscriber'
 import { WarehouseService } from './services/warehouse.service';
 import { WarehouseOrderOperation } from './entities/warehouse-order-operation.entity';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
+import { MultivendorPlugin } from '../multivendor/multivendor.plugin';
 import { APP_GUARD } from '@nestjs/core';
 import { WarehouseManualPaymentGuard } from './api/warehouse-manual-payment.guard';
 import { WarehouseReservation } from './services/warehouse-reservation';
 
 @VendurePlugin({
-    imports: [PluginCommonModule, LabelingPlugin],
+    imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin],
     entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation],
     providers: [WarehouseService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],

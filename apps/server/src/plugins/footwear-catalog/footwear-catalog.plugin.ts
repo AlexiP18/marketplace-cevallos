@@ -4,26 +4,27 @@ import { MarketplaceHiddenProduct } from './entities/hidden-seller-product.entit
 import { CatalogPublicationService } from './services/catalog-publication.service';
 import { VariantSkuSubscriber } from './services/variant-sku.subscriber';
 import { CatalogAttribute } from './services/catalog-attribute';
-import gql from 'graphql-tag';
 import { PublicCatalogService } from './services/public-catalog.service';
 import { FootwearFiltersResolver } from './api/footwear-filters.resolver';
-
-const filtersSchema = gql`input FootwearAttributeFilterInput { talla: String color: String capellada: String suela: String horma: String }
-    extend input SearchInput { footwear: FootwearAttributeFilterInput workshop: String }
-    type FootwearFilterValues { talla: [String!]! color: [String!]! capellada: [String!]! suela: [String!]! horma: [String!]! }`;
+import { footwearFiltersSchema, footwearShopApiSchema } from './api/footwear-catalog.graphql';
+import { footwearCategoryFilter } from './footwear-category.filter';
+import { FootwearCategorySyncService } from './services/footwear-category-sync.service';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
     entities: [MarketplaceHiddenProduct],
-    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService],
+    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService],
     exports: [CatalogAttribute],
-    shopApiExtensions: { schema: gql`${filtersSchema} extend type Query { footwearFilterValues: FootwearFilterValues! calzarteCatalog(input: SearchInput!): JSON! }`, resolvers: [FootwearFiltersResolver] },
-    adminApiExtensions: { schema: filtersSchema },
+    shopApiExtensions: { schema: footwearShopApiSchema, resolvers: [FootwearFiltersResolver] },
+    adminApiExtensions: { schema: footwearFiltersSchema },
     dashboard: './dashboard/index.tsx',
     configuration: config => {
         for (const entity of ['Product', 'ProductVariant', 'ProductOption'] as const) {
             config.customFields[entity] = [...(config.customFields[entity] || []), ...(footwearCustomFields[entity] || [])];
         }
+        // Categorías por Género, Tipo y Estilo del producto (ECOMM-80).
+        const filters = config.catalogOptions.collectionFilters;
+        if (!filters.some(filter => filter.code === footwearCategoryFilter.code)) config.catalogOptions.collectionFilters = [...filters, footwearCategoryFilter];
         return config;
     },
     compatibility: '^3.0.0',

@@ -2,7 +2,8 @@
 
 import {useState} from 'react';
 import { Link, useRouter } from '@/platform/i18n/navigation';
-import {Menu, Search, ShoppingBag, User, Package, MapPin, Store} from 'lucide-react';
+import {Menu, Search, LayoutGrid, LifeBuoy, User, Package, MapPin, Store} from 'lucide-react';
+import {CollectionIcon} from '@/features/collections/collection-icon';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {
@@ -79,7 +80,7 @@ export function MobileNav({collections}: MobileNavProps) {
                             nativeButton={false}
                             onClick={handleLinkClick}
                         >
-                            <ShoppingBag className="h-5 w-5" />
+                            <LayoutGrid className="h-5 w-5" aria-hidden="true" />
                             {t('shopAll')}
                         </SheetClose>
                     </div>
@@ -103,6 +104,7 @@ export function MobileNav({collections}: MobileNavProps) {
                                         nativeButton={false}
                                         onClick={handleLinkClick}
                                     >
+                                        <CollectionIcon slug={collection.slug} className="h-5 w-5 shrink-0" />
                                         {collection.name}
                                     </SheetClose>
                                 ))}
@@ -154,6 +156,19 @@ export function MobileNav({collections}: MobileNavProps) {
                             >
                                 <MapPin className="h-5 w-5" />
                                 {t('addresses')}
+                            </SheetClose>
+                            <SheetClose
+                                render={
+                                    <Link
+                                        href="/help"
+                                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-md hover:bg-accent transition-colors"
+                                    />
+                                }
+                                nativeButton={false}
+                                onClick={handleLinkClick}
+                            >
+                                <LifeBuoy className="h-5 w-5" aria-hidden="true" />
+                                {t('help')}
                             </SheetClose>
                         </nav>
                     </div>

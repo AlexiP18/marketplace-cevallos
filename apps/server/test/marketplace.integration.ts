@@ -19,7 +19,7 @@ import { LabelCodeService } from '../src/plugins/labeling/services/label-code.se
 import { randomUUID } from 'node:crypto';
 import bwipjs from 'bwip-js';
 import sharp from 'sharp';
-import jsqr from 'jsqr';
+import { createLuminanceDecoder, toLuminance } from '../src/plugins/shared/dashboard/code-scan';
 import { Allocation, ProductVariant } from '@vendure/core';
 import { WarehouseService } from '../src/plugins/warehouse/services/warehouse.service';
 import { WarehouseShelf } from '../src/plugins/warehouse/entities/warehouse-shelf.entity';
@@ -170,9 +170,10 @@ async function main() {
             if (options.bcid === 'qrcode') {
                 assert.equal(options.eclevel, 'M');
                 const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-                const decoded = jsqr(new Uint8ClampedArray(data), info.width, info.height);
-                assert.equal(decoded?.data, options.text);
-                qrTexts.push(decoded!.data);
+                // Mismo decodificador que el escáner del dashboard en el celular.
+                const decoded = (await createLuminanceDecoder(['qr']))(toLuminance(new Uint8ClampedArray(data), info.width, info.height), info.width, info.height);
+                assert.equal(decoded, options.text);
+                qrTexts.push(decoded!);
             }
             return buffer;
         };

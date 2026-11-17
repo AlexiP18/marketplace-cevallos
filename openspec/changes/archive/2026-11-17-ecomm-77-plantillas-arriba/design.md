@@ -1,0 +1,4 @@
+- `TemplateStrip` es genérico sobre la plantilla, así que `onOpen` recibe el mismo tipo que maneja la página.
+- La fila usa `overflow-x: auto` con `scroll-snap`, y cada plantilla mide 13 rem. Los botones desplazan el 80 % del ancho visible; su estado se recalcula al desplazar y con `ResizeObserver`.
+- Al abrir una plantilla, `scrollIntoView({ inline: 'nearest' })` la mantiene visible.
+- El ancho y el `scroll-snap` van en `style`: las clases arbitrarias nuevas no siempre se generan en el Tailwind del dashboard (ver ECOMM-68).

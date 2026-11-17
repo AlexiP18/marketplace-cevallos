@@ -5,6 +5,7 @@ import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
+import { jobContext } from './job-context';
 import { LabelPdfService } from '../labeling/services/label-pdf.service';
 import { StatisticsExportService } from '../statistics/services/statistics-export.service';
 
@@ -16,7 +17,7 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
     constructor(private process: ProcessContext, private labelPdf: LabelPdfService, private reports: StatisticsExportService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions) {}
     async onModuleInit() {
         await mkdir(this.options.privateFiles, { recursive: true, mode: 0o700 });
-        this.queue = new Queue('marketplace-files', { connection: this.options.redis, prefix: this.options.queuePrefix, defaultJobOptions: { removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } } });
+        this.queue = new Queue('marketplace-files', { connection: this.options.redisProducer ?? this.options.redis, prefix: this.options.queuePrefix, defaultJobOptions: { removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } } });
         await this.queue.setGlobalConcurrency(1);
     }
     async onApplicationBootstrap() {
@@ -49,7 +50,7 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
         return this.add(ctx, 'report', await this.reports.validate(ctx, startDate, endDate));
     }
     private async add(ctx: RequestContext, kind: string, input: any) {
-        const job = await this.queue.add(kind, { ctx: ctx.serialize(), input, userId: String(ctx.activeUserId), channelId: String(ctx.channelId) });
+        const job = await this.queue.add(kind, { ctx: jobContext(ctx), input, userId: String(ctx.activeUserId), channelId: String(ctx.channelId) });
         return { id: job.id, state: 'waiting' };
     }
     private async ownedJob(ctx: RequestContext, id: string) {

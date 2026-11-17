@@ -1,11 +1,26 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { UploadCloud, FileCheck2, X } from "lucide-react";
-import { useProofDraft } from "./purchase";
-export function ProofUpload() {
+import type { ProofDraft } from "./purchase";
+
+/**
+ * Comprobante controlado por quien lo usa: el checkout mantiene uno por taller. La entidad financiera sugiere las
+ * instituciones activas del marketplace y admite otra escrita a mano (ECOMM-92).
+ */
+export function ProofUpload({
+  proof,
+  setProof,
+  title,
+  institutions = [],
+}: {
+  proof: ProofDraft | null;
+  setProof: (proof: ProofDraft | null) => void;
+  title?: string;
+  institutions?: string[];
+}) {
   const t = useTranslations("Catalog");
-  const { proof, setProof } = useProofDraft();
+  const institutionList = useId();
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   function read(file?: File) {
@@ -32,7 +47,7 @@ export function ProofUpload() {
   }
   return (
     <section className="proof-upload space-y-3" aria-label={t("proofLabel")}>
-      <h3 className="font-display font-bold">{t("proofTitle")}</h3>
+      <h3 className="font-display font-bold">{title ?? t("proofTitle")}</h3>
       <p className="text-sm text-muted-foreground">{t("proofHelp")}</p>
       <div
         className="border border-dashed p-5 text-center"
@@ -119,12 +134,19 @@ export function ProofUpload() {
             <input
               className="mt-1 min-h-11 w-full border bg-background p-2"
               maxLength={150}
+              list={institutions.length ? institutionList : undefined}
+              autoComplete="off"
               value={proof.institution}
               onChange={(e) =>
                 setProof({ ...proof, institution: e.target.value })
               }
             />
           </label>
+          {institutions.length > 0 && (
+            <datalist id={institutionList}>
+              {institutions.map((name) => <option key={name} value={name} />)}
+            </datalist>
+          )}
         </>
       )}
     </section>

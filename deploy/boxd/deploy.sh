@@ -49,12 +49,8 @@ set -a
 source "$config/server.env"
 set +a
 (cd apps/server && npx vendure build all)
-set -a
-source "$config/storefront.env"
-set +a
-npm run build -w storefront
 
-echo 'Compilación terminada. Guardando base de datos antes de activar.'
+echo 'Servidor compilado. Guardando base de datos antes de activar.'
 stopped=true
 sudo systemctl stop cevallos-worker cevallos-admission cevallos-api
 for dir in assets private-jobs; do
@@ -81,7 +77,17 @@ for attempt in {1..60}; do
     sleep 2
 done
 $ready || { echo 'API no disponible tras activar' >&2; exit 1; }
-sudo systemctl restart cevallos-worker cevallos-admission cevallos-storefront
+sudo systemctl restart cevallos-worker cevallos-admission
+
+# La tienda se compila contra la API nueva ya activa: su prerenderizado consulta la Shop API y puede usar campos
+# que la versión anterior no tiene (ECOMM-71). Mientras tanto, la tienda anterior sigue sirviendo desde su release,
+# porque el proceso conserva su directorio de trabajo. Si este build falla, el rollback vuelve al código anterior;
+# las migraciones ya aplicadas no se revierten.
+set -a
+source "$config/storefront.env"
+set +a
+npm run build -w storefront
+sudo systemctl restart cevallos-storefront
 ready=false
 for attempt in {1..30}; do
     if curl -fsSL http://127.0.0.1:8000/ -o /dev/null; then ready=true; break; fi

@@ -26,6 +26,8 @@ export const commonApiExtensions = gql`
         tiktok: String
         whatsapp: String
         website: String
+        "Enlace de Google Maps del local (https)."
+        googleMaps: String
     }
 
     input SocialLinksInput {
@@ -34,22 +36,23 @@ export const commonApiExtensions = gql`
         tiktok: String
         whatsapp: String
         website: String
+        googleMaps: String
     }
 
     type PaymentModalities {
-        payphone: Boolean!
-        deuna: Boolean!
         paypal: Boolean!
         transferenciaBancaria: Boolean!
         pagoEnLocal: Boolean!
+        "Billeteras digitales que el taller declara aceptar (DEUNA, PEIGO). El QR o enlace se configura en «Cobros»."
+        billeterasDigitales: [String!]!
     }
 
     input PaymentModalitiesInput {
-        payphone: Boolean!
-        deuna: Boolean!
         paypal: Boolean!
         transferenciaBancaria: Boolean!
         pagoEnLocal: Boolean!
+        "Códigos de billetera (DEUNA, PEIGO). Si se omite al editar, se conservan las declaradas."
+        billeterasDigitales: [String!]
     }
 
     type BankAccount {
@@ -80,6 +83,50 @@ export const commonApiExtensions = gql`
         paymentModalities: PaymentModalities!
         logo: Asset
         status: SellerProfileStatus!
+    }
+
+    "Largo del pie, en mm, que calza un número con la horma del taller (ECOMM-73)."
+    type WorkshopSize {
+        size: String!
+        lengthMm: Int!
+    }
+
+    enum WorkshopBackgroundType {
+        PRESET
+        GRADIENT
+        SOLID
+        IMAGE
+    }
+
+    "Página pública del taller (ECOMM-68): valores guardados y colores ya resueltos."
+    type WorkshopStorefront {
+        backgroundType: WorkshopBackgroundType!
+        backgroundPreset: String!
+        gradientFrom: String!
+        gradientTo: String!
+        gradientAngle: Int!
+        solidColor: String!
+        backgroundImage: Asset
+        "Oscurecimiento sobre la imagen de fondo, en porcentaje."
+        overlayOpacity: Int!
+        "CSS del fondo; nulo cuando el fondo es una imagen."
+        backgroundCss: String
+        "Color del texto sobre el fondo, con contraste suficiente."
+        textColor: String!
+        primaryColor: String!
+        primaryForeground: String!
+        accentColor: String!
+        accentForeground: String!
+        tagline: String!
+        about: String!
+        schedule: String!
+        showAddress: Boolean!
+        showPhone: Boolean!
+        showWhatsapp: Boolean!
+        showSocial: Boolean!
+        showWholesaleLink: Boolean!
+        "Falso mientras el taller no haya guardado su personalización."
+        configured: Boolean!
     }
 
     type PublicSellerProfileList implements PaginatedList {

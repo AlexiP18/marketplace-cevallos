@@ -95,6 +95,30 @@
 .marketplace-header :focus-visible { outline-color: #f2c46d; }
 .marketplace-header [data-slot="badge"] { background: #f2c46d; color: #142b39; }
 .marketplace-hero { background: #f7e8c8; color: #142b39; }
+/* Encabezado destacado de categorías y talleres (ECOMM-88): azul noche, brillo del acento y costura punteada. */
+.page-hero { --hero-accent: #A04018; color: #fff; background: radial-gradient(120% 150% at 100% 0%, color-mix(in oklab, var(--hero-accent) 48%, transparent) 0%, transparent 58%), radial-gradient(80% 120% at 0% 100%, rgb(243 180 140 / .12), transparent 62%), #0F172A; }
+.page-hero::before { content: ""; position: absolute; inset: 10px; border: 1.5px dashed rgb(255 255 255 / .16); border-radius: calc(1rem - 4px); pointer-events: none; }
+.page-hero-eyebrow { font-family: var(--font-jetbrains-mono), monospace; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #F3B48C; }
+.page-hero-badge { display: grid; place-items: center; flex: none; width: 3.5rem; height: 3.5rem; border-radius: 1rem; background: var(--hero-accent); color: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .1), 0 10px 24px rgb(0 0 0 / .25); }
+.page-hero a:focus-visible { outline: 2px solid #F3B48C; outline-offset: 2px; }
+.dark .page-hero { box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+/* Carrusel de talleres del inicio (ECOMM-89): dos copias idénticas recorren la mitad del ancho y el ciclo no salta. */
+@keyframes workshop-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.workshop-track { animation: workshop-marquee var(--marquee-duration, 40s) linear infinite; }
+.workshop-carousel:hover .workshop-track, .workshop-carousel:focus-within .workshop-track, .workshop-carousel[data-paused="true"] .workshop-track { animation-play-state: paused; }
+.workshop-viewport { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .workshop-track { animation: none; }
+  .workshop-viewport { overflow-x: auto; mask-image: none; scroll-snap-type: x mandatory; }
+  .workshop-viewport li { scroll-snap-align: start; }
+  .workshop-viewport [data-copy] { display: none; }
+  .workshop-pause { display: none; }
+}
+/* Aviso de Mayorista B2B (ECOMM-93): precios a negociar con el taller y cédula o RUC para cotizar. */
+.wholesale-notice { display: flex; gap: .875rem; align-items: flex-start; margin: 1rem 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid #C86428; border-left-width: 4px; border-radius: .5rem; background: #FBF1EA; color: #3A1D0C; }
+.dark .wholesale-notice { background: #3A2418; color: #F6E3D6; border-color: #E49A70; }
+.wholesale-notice svg { color: #A04018; }
+.dark .wholesale-notice svg { color: #E49A70; }
 .product-spotlight { display: block; border-radius: 1rem; background: white; color: #142b39; overflow: hidden; }
 .product-card { border: 1px solid var(--border); border-radius: .75rem; background: var(--card); transition: border-color .18s, box-shadow .18s; }
 .product-card:hover { border-color: #859fae; box-shadow: 0 5px 18px #142f400c; }

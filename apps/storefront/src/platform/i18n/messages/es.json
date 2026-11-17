@@ -5,7 +5,8 @@
     "sku": "SKU",
     "siteDescription": "Descubre el calzado de los talleres de Cevallos en {siteName}. Explora modelos, tallas y colores.",
     "skipToContent": "Saltar al contenido",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "ecuadorIdPlaceholder": "10 o 13 dígitos"
   },
   "Errors": {
     "fieldsRequired": "Todos los campos son obligatorios",
@@ -22,6 +23,14 @@
     "newPasswordMustDiffer": "La nueva contraseña debe ser diferente a la actual",
     "failedPasswordReset": "No se pudo solicitar el restablecimiento de contraseña",
     "verificationTokenRequired": "Se necesita el código de verificación",
-    "failedAddToCart": "No se pudo agregar el producto al carrito"
+    "failedAddToCart": "No se pudo agregar el producto al carrito",
+    "phoneRequired": "Ingresa tu celular: es obligatorio.",
+    "ecuadorId": {
+      "format": "La cédula tiene 10 dígitos y el RUC 13.",
+      "province": "Los dos primeros dígitos deben ser una provincia del Ecuador (01 a 24, o 30).",
+      "thirdDigit": "El tercer dígito no corresponde a una cédula o un RUC válidos.",
+      "verifier": "El dígito verificador no coincide: revisa el número.",
+      "establishment": "El RUC debe terminar en el número de establecimiento (por ejemplo 001)."
+    }
   }
 }

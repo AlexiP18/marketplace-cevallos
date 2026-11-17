@@ -126,15 +126,8 @@ export async function placeOrder(paymentMethodCode: string, customMetadata: Reco
         metadata.shouldErrorOnSettle = false;
     }
 
-    // For Payphone: allow simulation if no live transactionId is provided
-    if (paymentMethodCode === 'payphone' && !metadata.transactionId) {
-        metadata.simulated = true;
-    }
-
-    // For PayPal: allow simulation if no live paypalOrderId is provided
-    if (paymentMethodCode === 'paypal' && !metadata.paypalOrderId) {
-        metadata.simulated = true;
-    }
+    // PayPal exige el pedido aprobado en PayPal (paypalOrderId); el servidor lo captura y verifica.
+    // La simulación solo la acepta el backend en desarrollo y debe pedirse de forma explícita.
 
     // Add payment to the order
     const result = await mutate(
@@ -207,11 +200,77 @@ export async function setCustomerForOrder(
     }
 }
 
-export async function submitBankProof(jobId: string, input: {reference:string;institution:string;amount:number;file:string}) {
+export interface PaymentInstruction {
+    channelCode: string;
+    workshop: string;
+    amount: number;
+    currencyCode: string;
+    acceptsManualPayment: boolean;
+    bankAccount: {bankName: string; accountType: string; accountNumber: string; accountHolderName: string | null; accountHolderId: string | null} | null;
+    /** QR, enlace de pago o ambos (ECOMM-84). */
+    wallets: {wallet: string; name: string; qr: {preview: string} | null; paymentUrl: string | null}[];
+    proofStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+    paid: boolean;
+    paypal: {clientId: string; environment: string} | null;
+}
+
+export interface PaymentInstructionsResult {
+    instructions?: PaymentInstruction[];
+    /** Código del pedido, para la referencia de la transferencia (ECOMM-92). */
+    orderCode?: string | null;
+    /** Vencimiento de la reserva (ISO), hasta cuando se debe adjuntar el comprobante. */
+    expiresAt?: string | null;
+    /** Instituciones financieras activas, como sugerencias del comprobante. */
+    institutions?: string[];
+    error?: string;
+}
+
+/** QR, cuenta, importe y estado del comprobante de cada taller del pedido reservado, con su código y su plazo. */
+export async function getPaymentInstructions(jobId: string): Promise<PaymentInstructionsResult> {
+    const error = await waitForCheckoutPreparation(jobId);
+    if (error) return {error};
+    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment}} activeOrder{code} financialInstitutionNames}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]; activeOrder: {code: string} | null; financialInstitutionNames: string[]}, Record<string, never>>;
+    const result = await query(document, {}, {useAuthToken: true, fetch: {cache: 'no-store'}});
+    // El plazo sale del resultado de la reserva; si el trabajo ya no está, el panel no muestra la fecha.
+    const jobDocument = parse('query ReservationDeadline($id:String!){marketplaceCheckoutJob(id:$id){result}}') as unknown as TadaDocumentNode<{marketplaceCheckoutJob: {result: {expiresAt?: unknown} | null}}, {id: string}>;
+    let expiresAt: string | null = null;
+    try {
+        const job = await query(jobDocument, {id: jobId}, {useAuthToken: true, fetch: {cache: 'no-store'}});
+        const value = job.data.marketplaceCheckoutJob.result?.expiresAt;
+        expiresAt = typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+    } catch {
+        expiresAt = null;
+    }
+    return {
+        instructions: result.data.activeOrderPaymentInstructions,
+        orderCode: result.data.activeOrder?.code ?? null,
+        expiresAt,
+        institutions: result.data.financialInstitutionNames,
+    };
+}
+
+/** Comprobante de la parte de un taller: el importe es el de ese taller, no el total del carrito. */
+export async function submitBankProof(jobId: string, input: {channelCode: string; reference: string; institution: string; amount: number; file: string}) {
     const error = await waitForCheckoutPreparation(jobId);
     if (error) throw new Error(error);
-    const document = parse('mutation Proof($reference:String!,$institution:String!,$amount:Int!,$file:String!){submitActiveOrderPaymentProof(reference:$reference,institution:$institution,amount:$amount,file:$file)}') as unknown as TadaDocumentNode<{submitActiveOrderPaymentProof:boolean},typeof input>;
-    const result = await mutate(document,input,{useAuthToken:true});
+    const document = parse('mutation Proof($channelCode:String!,$reference:String!,$institution:String!,$amount:Int!,$file:String!){submitActiveOrderPaymentProof(channelCode:$channelCode,reference:$reference,institution:$institution,amount:$amount,file:$file)}') as unknown as TadaDocumentNode<{submitActiveOrderPaymentProof: boolean}, typeof input>;
+    const result = await mutate(document, input, {useAuthToken: true});
     updateTag('cart'); updateTag('active-order');
     return result.data.submitActiveOrderPaymentProof;
+}
+
+/** Crea en el servidor el pedido de PayPal por la parte de un taller, con la cuenta PayPal de ese taller. */
+export async function createSellerPayPalOrder(jobId: string, channelCode: string) {
+    const error = await waitForCheckoutPreparation(jobId);
+    if (error) throw new Error(error);
+    const document = parse('mutation($channelCode:String!){createSellerPayPalOrder(channelCode:$channelCode)}') as unknown as TadaDocumentNode<{createSellerPayPalOrder: string}, {channelCode: string}>;
+    return (await mutate(document, {channelCode}, {useAuthToken: true})).data.createSellerPayPalOrder;
+}
+
+/** Captura el pago aprobado en PayPal; el servidor lo verifica y lo registra en el pedido del taller. */
+export async function captureSellerPayPalOrder(channelCode: string, paypalOrderId: string) {
+    const document = parse('mutation($channelCode:String!,$paypalOrderId:String!){captureSellerPayPalOrder(channelCode:$channelCode,paypalOrderId:$paypalOrderId)}') as unknown as TadaDocumentNode<{captureSellerPayPalOrder: boolean}, {channelCode: string; paypalOrderId: string}>;
+    const result = await mutate(document, {channelCode, paypalOrderId}, {useAuthToken: true});
+    updateTag('cart'); updateTag('active-order');
+    return result.data.captureSellerPayPalOrder;
 }

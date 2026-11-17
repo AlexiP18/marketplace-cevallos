@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { ActiveOrderService, ChannelService, ConfigService, ForbiddenError, GlobalSettingsService, ID, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
+import { ActiveOrderService, ChannelService, ConfigService, EventBus, ForbiddenError, GlobalSettingsService, ID, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
 // shortcut: Vendure 3.7.3 exposes no public early split method; rerun integration tests before upgrading.
 import { OrderSplitter } from '@vendure/core/dist/service/helpers/order-splitter/order-splitter';
 import { FlowProducer, Job, Queue, QueueEvents, Worker } from 'bullmq';
@@ -11,6 +11,9 @@ import { WarehouseReservation } from '../warehouse/services/warehouse-reservatio
 import { LessThanOrEqual } from 'typeorm';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
+import { jobContext } from './job-context';
+import { MarketplaceOrderReservedEvent } from './events/order-reserved.event';
+import { AGGREGATE_CANCELLED_REASON, RESERVATION_EXPIRED_REASON } from './order-cancellation';
 const stockTiming=channel('marketplace.stock-admission');
 export function checkoutStockDecision(job:Pick<Job,'data'|'progress'>):StockDecision|undefined {
     return (typeof job.progress==='object' ? (job.progress as {stockDecision?:StockDecision})?.stockDecision : undefined) || job.data.stockDecision;
@@ -30,15 +33,17 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     private pendingCheckout:Array<{id:string;data:{ctx:ReturnType<RequestContext['serialize']>;orderId:ID;sessionId:string};resolve:(job:Job)=>void;reject:(error:unknown)=>void}>=[];
     private flushingCheckout=false;
     private scheduling:Promise<void>=Promise.resolve();
-    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation) {}
+    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation, private events: EventBus) {}
     async onModuleInit() {
+        // Productores con fallo rápido; QueueEvents necesita la conexión bloqueante (maxRetriesPerRequest: null).
         const connection = this.options.redis;
+        const producer = this.options.redisProducer ?? connection;
         const prefix = this.options.queuePrefix;
-        this.checkout = new Queue('marketplace-checkout', { connection, prefix, defaultJobOptions: { removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } } });
+        this.checkout = new Queue('marketplace-checkout', { connection: producer, prefix, defaultJobOptions: { removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } } });
         this.checkoutProducer=new FlowProducer({connection:await this.checkout.client,prefix});
         this.checkoutProducer.on('error',error=>console.error('Checkout producer:',error.message));
-        this.expiration = new Queue('marketplace-expiration', { connection, prefix, defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true } });
-        this.preparation = new Queue('marketplace-preparation', { connection, prefix, defaultJobOptions: { attempts: 3, backoff: {type: 'exponential', delay: 1000}, removeOnComplete: true } });
+        this.expiration = new Queue('marketplace-expiration', { connection: producer, prefix, defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true } });
+        this.preparation = new Queue('marketplace-preparation', { connection: producer, prefix, defaultJobOptions: { attempts: 3, backoff: {type: 'exponential', delay: 1000}, removeOnComplete: true } });
         this.preparationEvents = new QueueEvents('marketplace-preparation', {connection,prefix});
         this.preparationEvents.on('error',error=>console.error('Preparation events:',error.message));
         this.checkoutEvents = new QueueEvents('marketplace-checkout', { connection, prefix });
@@ -155,9 +160,8 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     async enqueue(ctx: RequestContext) {
         const orderId=ctx.session?.activeOrderId || (await this.activeOrders.getActiveOrder(ctx,undefined))?.id;
         if (!orderId) throw new UserInputError('El carrito está vacío.');
-        const serialized=ctx.serialize();
         // Workers use order data and channel/session context, never the HTTP request or bearer headers.
-        delete serialized._req;
+        const serialized=jobContext(ctx);
         const id=randomUUID(),committed=this.waitForStock({id},1000,false);
         const job=await new Promise<Job>((resolve,reject)=>{
             this.pendingCheckout.push({id,data:{ctx:serialized,orderId,sessionId:String(ctx.session?.id)},resolve,reject});
@@ -206,9 +210,13 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         if (!line.sellerChannelId) return null;
         const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT c.code,sp."businessName" AS name,
             (sp.status='ACTIVE' AND (coalesce((sp."paymentModalities"::jsonb->>'transferenciaBancaria')::boolean,false)
-                OR coalesce((sp."paymentModalities"::jsonb->>'deuna')::boolean,false))) AS "acceptsManualPayment"
+                OR jsonb_array_length(coalesce(sp."digitalWallets",'[]')::jsonb) > 0)) AS "acceptsManualPayment",
+            (sp.status='ACTIVE' AND EXISTS(SELECT 1 FROM seller_paypal_account pa WHERE pa."channelId"=c.id)) AS "acceptsPayPal"
             FROM seller_profile sp JOIN channel c ON c.id=sp."channelId" WHERE c.id=$1`, [line.sellerChannelId]);
-        return row || null;
+        if (!row) return null;
+        // Sin PAYMENT_CREDENTIALS_KEY no se puede mostrar el botón de PayPal (publicConfig devuelve null): el taller no
+        // debe contar como «acepta PayPal», o el comprador reservaría stock sin ninguna forma de pago disponible.
+        return { ...row, acceptsPayPal: !!row.acceptsPayPal && !!this.options.paymentCredentials };
     }
     async forOrder(ctx: RequestContext, orderId: ID) {
         const order = await this.connection.findOneInChannel(ctx, Order, orderId, ctx.channelId, { relations: ['customer.user'] });
@@ -289,6 +297,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
                 await this.connection.getRepository(tx,MarketplaceReservation).insert(children.map(child=>new MarketplaceReservation({orderId:Number(child.id),aggregateOrderId:Number(orderId),channelId:Number(child.lines[0].sellerChannelId),expiresAt,status:'PENDING'})));
                 await this.expiration.addBulk(children.map(child=>({name:'expire',data:{orderId:child.id},opts:{jobId:`reservation-${child.id}`,delay:Math.max(0,expiresAt.getTime()-Date.now())}})));
                 await this.connection.getRepository(tx,MarketplaceCheckoutHold).update(expectedHold.id,{status:'READY',context:null});
+                await this.events.publish(new MarketplaceOrderReservedEvent(tx,orderId,expiresAt));
                 return {orderId,expiresAt:expiresAt.toISOString()};
             }
             // Existing holds only change order-line ownership under the order lock; their stock counters never change.
@@ -317,6 +326,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
                 // A rollback can leave an orphan Redis job; it checks the committed row before doing anything.
                 await this.expiration.add('expire', { orderId: child.id }, { jobId: `reservation-${child.id}`, delay: expectedHold ? Math.max(0,expiresAt.getTime()-Date.now()) : ttl });
             }
+            await this.events.publish(new MarketplaceOrderReservedEvent(tx, orderId, expiresAt));
             return { orderId, expiresAt: expiresAt.toISOString() };
         });
     }
@@ -364,7 +374,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
                 const current=await repo.findOneByOrFail({id:row.id});
                 if(current.status!=='PENDING') continue;
                 await this.inventory.release(ctx,row.orderId);
-                const result = await this.orders.cancelOrder(ctx, { orderId: row.orderId, reason: 'Cancelación de la orden principal', cancelShipping: true });
+                const result = await this.orders.cancelOrder(ctx, { orderId: row.orderId, reason: AGGREGATE_CANCELLED_REASON, cancelShipping: true });
                 if (isGraphQlErrorResult(result)) throw new UserInputError(result.message);
             }
             row.status = row.expiresAt <= new Date() ? 'EXPIRED' : 'CANCELLED'; await repo.save(row); await this.expiration.remove(`reservation-${row.orderId}`).catch(() => {});
@@ -383,7 +393,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             const order = await this.orders.findOne(tx, orderId);
             if (current.status !== 'PENDING' || !order || order.state === 'PaymentSettled') return;
             await this.inventory.release(tx,orderId);
-            const result = await this.orders.cancelOrder(tx, { orderId, reason: 'Reserva expirada automáticamente al cumplirse su plazo', cancelShipping: true });
+            const result = await this.orders.cancelOrder(tx, { orderId, reason: RESERVATION_EXPIRED_REASON, cancelShipping: true });
             if (isGraphQlErrorResult(result)) throw new Error(result.message);
             current.status = 'EXPIRED'; await this.connection.getRepository(tx, MarketplaceReservation).save(current);
         });

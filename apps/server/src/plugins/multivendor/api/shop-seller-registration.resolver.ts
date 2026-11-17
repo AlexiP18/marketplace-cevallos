@@ -1,5 +1,5 @@
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { Allow, Ctx, Permission, RequestContext } from '@vendure/core';
+import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
+import { Allow, Ctx, Permission, Product, RequestContext } from '@vendure/core';
 import { SellerProfileService } from '../services/seller-profile.service';
 import { SellerRegistrationService } from '../services/seller-registration.service';
 import { RegisterSellerInput } from '../types';
@@ -26,7 +26,7 @@ export class ShopSellerRegistrationResolver {
         @Ctx() ctx: RequestContext,
         @Args('slug') slug: string,
     ) {
-        return this.sellerProfileService.findOneBySlug(ctx, slug);
+        return this.sellerProfileService.findActiveBySlug(ctx, slug);
     }
 
     @Allow(Permission.Public)
@@ -36,5 +36,34 @@ export class ShopSellerRegistrationResolver {
         @Args() args: { options?: any },
     ) {
         return this.sellerProfileService.findActive(ctx, args.options);
+    }
+
+    @Allow(Permission.Public)
+    @Query()
+    productWorkshopContacts(@Ctx() ctx: RequestContext, @Args('productIds') productIds: string[]) {
+        return this.sellerProfileService.productWorkshopContacts(ctx, productIds);
+    }
+
+    @Allow(Permission.Public)
+    @Query()
+    workshopProductCounts(@Ctx() ctx: RequestContext) {
+        return this.sellerProfileService.workshopProductCounts(ctx);
+    }
+
+    @Allow(Permission.Public)
+    @Query()
+    financialInstitutionNames(@Ctx() ctx: RequestContext) {
+        return this.sellerProfileService.activeFinancialInstitutionNames(ctx);
+    }
+}
+
+/** Taller público dueño del producto en la Shop API (nulo si no hay un único taller activo). */
+@Resolver('Product')
+export class ShopProductWorkshopResolver {
+    constructor(private sellerProfileService: SellerProfileService) {}
+
+    @ResolveField()
+    workshop(@Ctx() ctx: RequestContext, @Parent() product: Product) {
+        return this.sellerProfileService.findActiveOwnerOfProduct(ctx, product.id);
     }
 }

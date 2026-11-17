@@ -1,0 +1,173 @@
+import type {Metadata} from 'next';
+import type {LucideIcon} from 'lucide-react';
+import Image from 'next/image';
+import {Suspense} from 'react';
+import {notFound} from 'next/navigation';
+import {cacheLife, cacheTag} from 'next/cache';
+import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock, Navigation} from 'lucide-react';
+import {getTranslations} from 'next-intl/server';
+import {Link} from '@/platform/i18n/navigation';
+import {routing} from '@/platform/i18n/routing';
+import {getRouteLocale} from '@/platform/i18n/server';
+import {toOgLocale} from '@/platform/i18n/locale-utils';
+import {query} from '@/platform/vendure/api';
+import {SITE_NAME, buildCanonicalUrl, buildOgImages} from '@/config/metadata';
+import {Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator} from '@/components/ui/breadcrumb';
+import {getActiveCurrencyCode} from '@/features/currency/currency-server';
+import {SearchProductsQuery} from '@/features/search/graphql';
+import {buildSearchInput, getCurrentPage} from '@/features/search/search-helpers';
+import {FilterPanel} from '@/features/search/filter-panel';
+import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
+import {ProductGrid} from '@/features/products/product-grid';
+import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
+import {RatingBadge} from '@/features/reviews/rating-badge';
+import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
+import {getWorkshop} from '../data';
+import {safeGoogleMapsUrl, workshopContactLinks, type WorkshopContactKind} from '../contact';
+import {visibleContactLinks, workshopHeaderTheme} from '../theme';
+
+type SearchParams = {[key: string]: string | string[] | undefined};
+
+const CONTACT_ICONS: Record<WorkshopContactKind, LucideIcon> = {
+    phone: Phone, whatsapp: MessageCircle, facebook: Users, instagram: Camera, tiktok: Music2, website: Globe,
+};
+
+async function getWorkshopProducts(slug: string, searchParams: SearchParams, currencyCode: string, locale: string) {
+    'use cache';
+    cacheLife('minutes');
+    cacheTag('products');
+    cacheTag(`workshop-${slug}`);
+    return query(SearchProductsQuery, {input: buildSearchInput({searchParams, workshop: slug})}, {languageCode: locale, currencyCode});
+}
+
+export async function generateMetadata({params}: PageProps<'/[locale]/workshops/[slug]'>): Promise<Metadata> {
+    const {slug} = await params;
+    const locale = await getRouteLocale();
+    const t = await getTranslations({locale, namespace: 'Workshops'});
+    const workshop = await getWorkshop(slug, locale);
+    if (!workshop) return {title: t('notFound')};
+    const path = `/workshops/${workshop.slug}`;
+    const description = workshop.storefront?.tagline || t('metaDescription', {name: workshop.businessName});
+    return {
+        title: workshop.businessName,
+        description,
+        alternates: {
+            canonical: buildCanonicalUrl(`/${locale}${path}`),
+            languages: Object.fromEntries(routing.locales.map(l => [l, buildCanonicalUrl(`/${l}${path}`)])),
+        },
+        openGraph: {
+            title: `${workshop.businessName} | ${SITE_NAME}`, description, type: 'website', locale: toOgLocale(locale),
+            url: buildCanonicalUrl(`/${locale}${path}`), images: buildOgImages(workshop.logo?.preview, workshop.businessName),
+        },
+    };
+}
+
+export default async function WorkshopDetailPage({params, searchParams}: PageProps<'/[locale]/workshops/[slug]'>) {
+    const {slug} = await params;
+    const locale = await getRouteLocale();
+    const workshop = await getWorkshop(slug, locale);
+    if (!workshop) notFound();
+
+    const t = await getTranslations({locale, namespace: 'Workshops'});
+    const searchParamsResolved = await searchParams as SearchParams;
+    const page = getCurrentPage(searchParamsResolved);
+    const productDataPromise = getWorkshopProducts(workshop.slug, searchParamsResolved, await getActiveCurrencyCode(), locale);
+    const storefront = workshop.storefront;
+    const theme = workshopHeaderTheme(storefront);
+    const contacts = visibleContactLinks(workshopContactLinks(workshop.contactPhone, workshop.socialLinks), storefront);
+    const showAddress = !!workshop.address && (storefront?.showAddress ?? true);
+    const showWholesale = storefront?.showWholesaleLink ?? true;
+    // Ubicación en Google Maps (ECOMM-76): acompaña a la dirección y respeta si el taller la oculta.
+    const mapsUrl = (storefront?.showAddress ?? true) ? safeGoogleMapsUrl(workshop.socialLinks?.googleMaps) : null;
+    const about = storefront?.about ?? '';
+    const schedule = storefront?.schedule ?? '';
+
+    return <div className="container mx-auto px-4 py-8">
+        <Breadcrumb className="mb-6">
+            <BreadcrumbList>
+                <BreadcrumbItem><BreadcrumbLink render={<Link href="/"/>}>{t('home')}</BreadcrumbLink></BreadcrumbItem>
+                <BreadcrumbSeparator/>
+                <BreadcrumbItem><BreadcrumbLink render={<Link href="/workshops"/>}>{t('breadcrumb')}</BreadcrumbLink></BreadcrumbItem>
+                <BreadcrumbSeparator/>
+                <BreadcrumbItem><BreadcrumbPage>{workshop.businessName}</BreadcrumbPage></BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+
+        {/* Con personalización (ECOMM-68), la cabecera usa el fondo y los colores del taller; si no, el diseño por defecto. */}
+        <header className={`relative isolate mb-10 overflow-hidden rounded-2xl border ${theme ? '' : 'bg-card'}`}
+                style={theme ? {color: theme.text, ...(theme.backgroundCss ? {background: theme.backgroundCss} : {})} : undefined}>
+            {theme?.image && <>
+                <Image src={theme.image} alt="" fill sizes="(min-width: 1280px) 1200px, 100vw" className="-z-20 object-cover" priority/>
+                <div className="absolute inset-0 -z-10 bg-black" style={{opacity: theme.overlay}} aria-hidden="true"/>
+            </>}
+            <div className="grid gap-6 p-5 md:grid-cols-[auto_1fr] md:items-center md:p-8">
+                <div className="relative grid size-24 place-items-center overflow-hidden rounded-xl border bg-white md:size-32">
+                    {workshop.logo ? <Image src={workshop.logo.preview} alt="" fill sizes="128px" className="object-contain p-2" priority/> : <Store className="size-10 text-slate-600" aria-hidden="true"/>}
+                </div>
+                <div className="min-w-0 space-y-4">
+                    <div>
+                        <p className={`text-xs font-semibold uppercase tracking-[0.14em] ${theme ? 'opacity-80' : 'text-primary'}`}>{t('eyebrow')}</p>
+                        <h1 className="mt-1 text-3xl font-bold tracking-tight">{workshop.businessName}</h1>
+                        {storefront?.tagline && <p className={`mt-2 text-lg ${theme ? 'opacity-90' : 'text-muted-foreground'}`}>{storefront.tagline}</p>}
+                        <Suspense fallback={null}><RatingBadge kind="WORKSHOP" reviewKey={workshop.slug} className="mt-2"/></Suspense>
+                    </div>
+                    {(showAddress || mapsUrl) && <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${theme ? 'opacity-90' : 'text-muted-foreground'}`}>
+                        {showAddress && <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true"/><span><span className="sr-only">{t('address')}: </span>{workshop.address}</span></p>}
+                        {mapsUrl && <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 hover:no-underline">
+                            <Navigation className="size-4" aria-hidden="true"/>{t('viewOnMaps')}<span className="sr-only"> ({t('opensInNewTab')})</span>
+                        </a>}
+                    </div>}
+                    {contacts.length > 0 && <ul className="flex flex-wrap gap-2" aria-label={t('contactTitle')}>
+                        {contacts.map(contact => {
+                            const Icon = CONTACT_ICONS[contact.kind];
+                            const external = contact.kind !== 'phone';
+                            return <li key={contact.kind}>
+                                <a href={contact.href} {...(external ? {target: '_blank', rel: 'noopener noreferrer'} : {})}
+                                   style={theme ? {backgroundColor: theme.primary, color: theme.primaryForeground, borderColor: theme.primary} : undefined}
+                                   className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${theme ? 'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2' : 'hover:border-primary hover:text-primary'}`}>
+                                    <Icon className="size-4" aria-hidden="true"/>
+                                    <span>{t(`contactLinks.${contact.kind}`)}</span>
+                                    <span className="sr-only">: {contact.label}</span>
+                                </a>
+                            </li>;
+                        })}
+                    </ul>}
+                    {showWholesale && <Link href={`/storefront/catalogo?taller=${encodeURIComponent(workshop.slug)}`}
+                        style={theme ? {backgroundColor: theme.accent, color: theme.accentForeground} : undefined}
+                        className={theme ? 'inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90' : 'inline-flex items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline'}>
+                        <LayoutGrid className="size-4" aria-hidden="true"/>{t('wholesaleCatalog')}
+                    </Link>}
+                </div>
+            </div>
+        </header>
+
+        {(about || schedule) && <section className="mb-10 grid gap-4 md:grid-cols-3" aria-label={t('aboutTitle')}>
+            {about && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${schedule ? 'md:col-span-2' : 'md:col-span-3'}`} style={theme ? {borderTopColor: theme.primary, borderTopWidth: 4} : undefined}>
+                <h2 className="text-lg font-semibold">{t('aboutTitle')}</h2>
+                <p className="mt-3 whitespace-pre-line leading-relaxed text-muted-foreground">{about}</p>
+            </div>}
+            {schedule && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${about ? '' : 'md:col-span-3'}`} style={theme ? {borderTopColor: theme.accent, borderTopWidth: 4} : undefined}>
+                <h2 className="flex items-center gap-2 text-lg font-semibold"><Clock className="size-5" aria-hidden="true"/>{t('scheduleTitle')}</h2>
+                <p className="mt-3 text-muted-foreground">{schedule}</p>
+            </div>}
+        </section>}
+
+        <section aria-labelledby="workshop-products">
+            <h2 id="workshop-products" className="mb-6 text-2xl font-semibold tracking-tight">{t('productsTitle', {name: workshop.businessName})}</h2>
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
+                <FilterPanel>
+                    {/* Colores y materiales que este taller tiene publicados (ECOMM-80). */}
+                    <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-muted"/>}><FootwearFiltersData workshop={workshop.slug}/></Suspense>
+                </FilterPanel>
+                <div className="lg:col-span-3">
+                    <Suspense fallback={<ProductGridSkeleton/>}><ProductGrid productDataPromise={productDataPromise} currentPage={page} take={12}/></Suspense>
+                </div>
+            </div>
+        </section>
+
+        {/* Opiniones de compradores verificados sobre el taller (ECOMM-78) */}
+        <div className="mt-16 border-t pt-12">
+            <Suspense fallback={<ReviewSectionSkeleton/>}><ReviewSection kind="WORKSHOP" reviewKey={workshop.slug}/></Suspense>
+        </div>
+    </div>;
+}

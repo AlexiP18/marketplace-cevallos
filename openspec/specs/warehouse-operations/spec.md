@@ -24,12 +24,17 @@ Un administrador o bodeguero SHALL recibir pares seleccionando una variante exac
 
 ### Requirement: Ubicación del stock anterior
 El administrador SHALL poder trasladar pares libres desde una ubicación anterior sin percha a una percha propia, sin aumentar el stock total y sin mover unidades reservadas.
-Una vez exista una percha en algún canal de la variante, los ajustes directos por la mutación nativa de variantes SHALL rechazarse; los movimientos físicos SHALL pasar por Bodega.
+Los ajustes directos por la mutación nativa de variantes SHALL rechazarse para toda variante que pertenezca a un taller, tenga o no perchas; los movimientos físicos SHALL pasar por Bodega. El dashboard SHALL distinguir el stock en percha, que se vende, del stock sin ubicar, que no se vende.
 
 #### Scenario: Traslado de existencias
 - **GIVEN** tres pares libres en una ubicación anterior
 - **WHEN** se ubican dos en `P-A01`
 - **THEN** se descuentan dos del origen, se añaden dos al destino y ambos asientos quedan en el kardex
+
+#### Scenario: Taller sin perchas
+- **GIVEN** un taller que todavía no tiene perchas
+- **WHEN** su administrador intenta cambiar el stock desde el detalle de la variante
+- **THEN** el servidor rechaza el ajuste e indica registrar el stock en Bodega con una percha
 
 ### Requirement: Traslado entre perchas
 El bodeguero o administrador SHALL poder mover pares libres entre dos perchas de su canal con un motivo; el total del inventario SHALL permanecer igual y ambas ubicaciones SHALL quedar asentadas en el kardex.
@@ -88,12 +93,17 @@ El despachador o administrador del almacén SHALL adjuntar un comprobante JPG, P
 - **THEN** el pedido se cancela, se libera la reserva mediante Vendure y se conserva el comprobante y la decisión
 
 ### Requirement: Despacho y nota de entrega RF-09
-El despachador SHALL registrar transportista y guía. El servidor SHALL exigir pago confirmado completo y todos los pares escaneados antes de crear el fulfillment y pasarlo a Shipped. Vendure SHALL registrar la salida de existencias en el kardex. El dashboard SHALL generar una nota PDF con cliente, dirección, pedido, variantes, cantidades, transportista y guía.
+El despachador SHALL registrar transportista y guía. El servidor SHALL exigir pago confirmado completo y todos los pares escaneados antes de crear el fulfillment y pasarlo a Shipped. Vendure SHALL registrar la salida de existencias en el kardex. El dashboard SHALL generar una nota PDF con cliente, dirección, pedido, variantes, cantidades, importes con su total, transportista, guía y espacio para la firma de recepción.
 
 #### Scenario: Despacho incompleto
 - **GIVEN** un pedido pagado con pares sin validar
 - **WHEN** se intenta confirmar el despacho
 - **THEN** se rechaza la operación sin crear un fulfillment
+
+#### Scenario: Nota de entrega de un pedido despachado
+- **GIVEN** un pedido en Shipped con transportista y guía
+- **WHEN** el despachador descarga la nota de entrega
+- **THEN** el PDF muestra el cliente, la dirección, el pedido, la tabla de pares con el total, el transportista, la guía y las líneas «Entregado por» y «Recibí conforme (nombre y cédula)»
 
 ### Requirement: Etiquetas individuales
 Cada etiqueta QR generada SHALL tener un identificador individual. Una etiqueta ya escaneada SHALL rechazarse en lecturas posteriores, incluso para otro pedido. Las etiquetas antiguas sin identificador individual SHALL requerir reimpresión para nuevas validaciones.
@@ -110,3 +120,21 @@ El administrador SHALL poder vincular una ubicación anterior exclusiva del alma
 - **GIVEN** una ubicación del almacén con pares físicos y reservados, sin percha
 - **WHEN** el administrador la vincula a una nueva percha
 - **THEN** conserva stock, reserva y referencias de ubicación, y el pedido puede alistarse con las mismas asignaciones y controles QR
+
+### Requirement: Lectura con la cámara del dispositivo
+Los apartados de Bodega SHALL permitir leer con la cámara del celular o de la computadora el QR individual `SBX1:` o el código de barras con el SKU. Esto aplica a recepción y ajuste, ubicación del stock anterior, traslado entre perchas, consulta de existencias, kardex y alistamiento. La lectura SHALL resolverse en el servidor solo con variantes y etiquetas emitidas del canal activo y no SHALL consumir la etiqueta. Solo la validación del alistamiento SHALL registrarla.
+
+#### Scenario: Ubicar un par escaneando su etiqueta
+- **GIVEN** un bodeguero en Existencias con su celular
+- **WHEN** escanea el QR de una caja de su almacén
+- **THEN** la tabla se filtra por la variante e indica sus perchas y pares libres, sin marcar la etiqueta como usada
+
+#### Scenario: Alistamiento continuo
+- **GIVEN** un pedido pagado con una línea pendiente en `P-A02` y ninguna línea elegida
+- **WHEN** el bodeguero escanea con la cámara el QR de una caja de esa variante
+- **THEN** se selecciona la línea y la percha, se valida el par y la cámara sigue abierta para la siguiente caja
+
+#### Scenario: Código de otro almacén
+- **GIVEN** un usuario del almacén A
+- **WHEN** escanea el SKU o el QR de una variante del almacén B
+- **THEN** se informa que no pertenece a su almacén y no se selecciona nada

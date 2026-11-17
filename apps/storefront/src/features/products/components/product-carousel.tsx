@@ -5,11 +5,14 @@ import {ProductCard} from './product-card';
 import {Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, useCarousel} from '@/components/ui/carousel';
 import {FragmentOf, readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
+import type {ProductWhatsappContact} from '@/features/seller/workshops/contact';
 
 interface ProductCarouselClientProps {
     title: string;
     products: Array<FragmentOf<typeof ProductCardFragment>>;
     preloadFirstProduct?: boolean;
+    /** WhatsApp del taller por id de producto (ECOMM-72). */
+    whatsapp?: Record<string, ProductWhatsappContact>;
 }
 
 function ProductCarouselControls() {
@@ -22,18 +25,19 @@ function ProductCarouselControls() {
     </>;
 }
 
-export function ProductCarousel({title, products, preloadFirstProduct}: ProductCarouselClientProps) {
+export function ProductCarousel({title, products, preloadFirstProduct, whatsapp = {}}: ProductCarouselClientProps) {
+    const contact = (product: FragmentOf<typeof ProductCardFragment>) => whatsapp[readFragment(ProductCardFragment, product).productId];
     return <section className="py-8 md:py-10">
         <div className="container mx-auto px-4">
             <h2 className="text-xl md:text-2xl font-semibold mb-5">{title}</h2>
             {products.length <= 2 ? <div className="grid grid-cols-2 gap-3 md:gap-5">
                 {products.map((product, index) => <ProductCard key={readFragment(ProductCardFragment, product).productId}
-                    product={product} horizontal preload={preloadFirstProduct && index === 0}/>)}
+                    product={product} horizontal preload={preloadFirstProduct && index === 0} whatsapp={contact(product)}/>)}
             </div> : <Carousel opts={{align: 'start', loop: false}} className="w-full">
                 <CarouselContent className="-ml-2 md:-ml-4">
                     {products.map((product, index) => <CarouselItem key={readFragment(ProductCardFragment, product).productId}
                         className="pl-2 md:pl-4 basis-1/2 md:basis-1/3 xl:basis-1/4">
-                        <ProductCard product={product} preload={preloadFirstProduct && index === 0}/>
+                        <ProductCard product={product} preload={preloadFirstProduct && index === 0} whatsapp={contact(product)}/>
                     </CarouselItem>)}
                 </CarouselContent>
                 <ProductCarouselControls/>

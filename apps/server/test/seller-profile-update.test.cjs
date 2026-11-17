@@ -6,7 +6,7 @@ const { AssetType } = require('@vendure/core');
 const { SellerProfileService } = require('../src/plugins/multivendor/services/seller-profile.service');
 const { SellerRegistrationService } = require('../src/plugins/multivendor/services/seller-registration.service');
 
-function setup({ sameChannel = true, superAdmin = false, assetType = AssetType.IMAGE } = {}) {
+function setup({ sameChannel = true, superAdmin = false, assetType = AssetType.IMAGE, actorId = '4' } = {}) {
     const profile = { id: '1', seller: { id: '2' }, channel: { id: '3' }, administrator: { id: '4' }, businessName: 'Taller', primaryBankAccount: { bankName: 'Banco', accountNumber: '1234', accountType: 'AHORROS' } };
     const saved = [];
     const administratorUpdates = [];
@@ -16,11 +16,11 @@ function setup({ sameChannel = true, superAdmin = false, assetType = AssetType.I
     const registration = Object.create(SellerRegistrationService.prototype);
     registration.isEmailAvailable = async () => true;
     const service = new SellerProfileService(connection, {}, registration,
-        { update: async (_ctx, input) => administratorUpdates.push(input) },
+        { update: async (_ctx, input) => administratorUpdates.push(input), findOneByUserId: async (_ctx, userId) => userId === 'u1' ? { id: actorId } : undefined },
         { update: async (_ctx, input) => sellerUpdates.push(input) },
         { findOne: async () => ({ id: '9', type: assetType, preview: '/logo' }) },
         { save: async (_ctx, _administrator, input) => personalUpdates.push(input) });
-    const ctx = { channelId: sameChannel ? '3' : '5', userHasAllPermissions: () => superAdmin };
+    const ctx = { channelId: sameChannel ? '3' : '5', activeUserId: 'u1', userHasAllPermissions: () => superAdmin };
     return { service, profile, ctx, saved, administratorUpdates, sellerUpdates, personalUpdates };
 }
 
@@ -32,6 +32,25 @@ test('actualiza perfil, cuenta de acceso y logo en el canal autorizado', async (
     assert.equal(state.saved[0].adminPhone, '099 123 4567');
     assert.equal(state.administratorUpdates[0].emailAddress, 'ana@example.com');
     assert.equal(state.sellerUpdates[0].name, 'Taller Nuevo');
+});
+
+test('otro administrador del almacén no cambia la cuenta de acceso del dueño, pero sí los datos del negocio', async () => {
+    const staff = setup({ actorId: '7' });
+    await assert.rejects(staff.service.update(staff.ctx, { id: '1', administrator: { emailAddress: 'intruso@example.com' } }), /not currently authorized|ForbiddenError|forbidden/i);
+    assert.equal(staff.administratorUpdates.length, 0);
+    await staff.service.update(staff.ctx, { id: '1', business: { name: 'Taller Renovado' } });
+    assert.equal(staff.sellerUpdates[0].name, 'Taller Renovado');
+    const superadmin = setup({ superAdmin: true, actorId: '7' });
+    await superadmin.service.update(superadmin.ctx, { id: '1', administrator: { firstName: 'Ana' } });
+    assert.equal(superadmin.administratorUpdates[0].firstName, 'Ana');
+});
+
+test('reenviar el logo actual no lo vuelve a validar, aunque no esté en el canal del almacén', async () => {
+    const state = setup({ assetType: AssetType.BINARY });
+    state.profile.logo = { id: '9', preview: '/logo' };
+    await state.service.update(state.ctx, { id: '1', business: { logoAssetId: '9', name: 'Taller' } });
+    assert.equal(state.saved[0].logo.id, '9');
+    await assert.rejects(state.service.update(state.ctx, { id: '1', business: { logoAssetId: '10' } }), /imagen válida/);
 });
 
 test('permite quitar el logo y rechaza archivos que no son imágenes', async () => {

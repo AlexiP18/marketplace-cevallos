@@ -6,11 +6,6 @@
     "priceDesc": "Preis: Hoch bis Niedrig",
     "placeholder": "Sortieren nach"
   },
-  "Filters": {
-    "title": "Filter",
-    "clearAll": "Alle löschen",
-    "filtersButton": "Filter"
-  },
   "Search": {
     "title": "Suche",
     "pageTitle": "Produkte suchen",
@@ -18,15 +13,38 @@
     "resultsTitle": "Suchergebnisse für \"{query}\"",
     "metaDescription": "Produkte für \"{query}\" bei {siteName} finden",
     "metaCatalogDescription": "Durchsuchen Sie unseren Produktkatalog bei {siteName}",
-    "placeholder": "Schuhe, Modelle und mehr suchen…"
+    "placeholder": "Nach Name, Code, Stil oder Typ suchen…"
   },
   "FootwearFilters": {
     "title": "Schuhmerkmale",
     "talla": "Größe",
     "color": "Farbe",
     "capellada": "Obermaterial",
-    "suela": "Sohlenmaterial",
-    "horma": "Leistenform",
-    "any": "Alle"
+    "suela": "Sohle",
+    "any": "Alle",
+    "clear": "Filter zurücksetzen",
+    "materials": {
+      "cuero": "Leder",
+      "sintetico": "Synthetik",
+      "otro": "Andere",
+      "pvc": "PVC",
+      "tr": "TR (thermoplastischer Kautschuk)",
+      "caucho": "Gummi",
+      "eva": "EVA"
+    },
+    "estilo": "Stil",
+    "styles": {
+      "Zapatillas": "Sneaker",
+      "Casual": "Freizeit",
+      "Urbano": "Urban",
+      "Botas": "Stiefel",
+      "Sandalias": "Sandalen",
+      "Tacones": "Pumps",
+      "Flats": "Ballerinas",
+      "Botas_Botines": "Stiefel / Stiefeletten",
+      "Escolares": "Schulschuhe",
+      "Bebes": "Baby",
+      "Primeros_Pasos": "Lauflernschuhe"
+    }
   }
 }

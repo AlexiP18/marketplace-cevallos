@@ -1,0 +1,28 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
+require('reflect-metadata');
+const { WarehouseResolver } = require('../src/plugins/warehouse/api/warehouse.resolver');
+
+const KEY = '__permissions__';
+const expected = {
+    ManageWarehouseDispatch: ['warehouseDispatchOrders', 'warehousePaymentProof', 'saveWarehousePaymentProof', 'reviewWarehousePayment', 'dispatchWarehouseOrder'],
+    ReadOrder: ['warehouseShelves', 'warehouseInventory', 'warehouseScanLookup', 'warehousePickOrders', 'warehouseKardex', 'warehouseKardexActors'],
+    ReadProduct: ['warehouseUnlocatedStock', 'receiveWarehouseStock', 'moveWarehouseStock', 'scanWarehousePair'],
+    UpdateSeller: ['createWarehouseShelf', 'placeWarehouseStock', 'adjustWarehouseStock'],
+};
+
+test('cada operación de bodega exige el permiso de su rol y no solo Authenticated', () => {
+    const proto = WarehouseResolver.prototype;
+    const methods = Object.getOwnPropertyNames(proto).filter(name => name !== 'constructor');
+    const seen = new Set();
+    for (const [permission, names] of Object.entries(expected)) {
+        for (const name of names) {
+            const granted = Reflect.getMetadata(KEY, proto[name]);
+            assert.deepEqual(granted, [permission], `${name} debe exigir ${permission}`);
+            seen.add(name);
+        }
+    }
+    assert.deepEqual(methods.filter(name => !seen.has(name)), [], 'toda operación nueva debe declarar su permiso en este mapa');
+});

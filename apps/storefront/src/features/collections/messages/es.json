@@ -2,6 +2,22 @@
   "Collection": {
     "home": "Inicio",
     "collectionNotFound": "Categoría no encontrada",
-    "browseCollectionAt": "Explora la categoría {name} en {siteName}"
+    "browseCollectionAt": "Explora la categoría {name} en {siteName}",
+    "hero": {
+      "eyebrow": "Categoría · Calzado de Cevallos",
+      "models": "{count, plural, one {Modelo} other {Modelos}}",
+      "modelCount": "{count, plural, one {# modelo} other {# modelos}}",
+      "sizes": "Tallas",
+      "from": "Desde",
+      "explore": "Explora por estilo",
+      "empty": "Los talleres aún no publican modelos en esta categoría. Mientras tanto, mira todo el catálogo.",
+      "emptyCta": "Ver todo el catálogo",
+      "taglines": {
+        "men": "Zapatillas, casuales, botas y sandalias para caballero, hechos por los talleres de Cevallos.",
+        "women": "Tacones, flats, botines y zapatillas para dama, con el acabado de los talleres de Cevallos.",
+        "kids": "Zapatos escolares y zapatillas resistentes para el ritmo de cada día.",
+        "baby": "Calzado suave para bebés y primeros pasos, pensado para pies que recién empiezan."
+      }
+    }
   }
 }

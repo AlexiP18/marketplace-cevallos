@@ -15,7 +15,12 @@
     "emailAddressLabel": "Correo electrónico",
     "firstNameLabel": "Nombre",
     "lastNameLabel": "Apellido",
-    "phoneNumberLabel": "Teléfono (opcional)",
+    "phoneNumberLabel": "Celular",
+    "phoneNumberHint": "Celular de Ecuador: 10 dígitos que empiezan con 09.",
+    "phoneNumberValidation": "Ingresa un celular de Ecuador de 10 dígitos que empiece con 09, por ejemplo 096 264 6958.",
+    "emailPlaceholder": "tu@correo.com",
+    "firstNamePlaceholder": "María",
+    "lastNamePlaceholder": "Sánchez",
     "passwordLabel": "Contraseña",
     "confirmPasswordLabel": "Confirmar contraseña",
     "passwordMinLength": "La contraseña debe tener al menos 8 caracteres",
@@ -48,7 +53,9 @@
     "newPassword": "Nueva contraseña",
     "confirmPassword": "Confirmar contraseña",
     "resetPassword": "Restablecer contraseña",
-    "resettingPassword": "Restableciendo…"
+    "resettingPassword": "Restableciendo…",
+    "identificationLabel": "Cédula o RUC (opcional)",
+    "identificationHint": "Opcional para comprar al detal; necesaria para cotizar al por mayor (Mayorista B2B). Cédula de 10 dígitos o RUC de 13."
   },
   "Verify": {
     "invalidLink": "Enlace de verificación inválido",
@@ -65,6 +72,14 @@
       "spamNote": "Si no encuentras el correo, revisa la carpeta de spam o solicita otro enlace.",
       "goToSignIn": "Ir a ingresar"
     },
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "loadingTitle": "Verificando tu cuenta",
+    "loadingMessage": "Espera mientras verificamos tu correo electrónico..."
+  },
+  "LoginRequired": {
+    "title": "Inicia sesión para comprar",
+    "description": "Para comprar en CalzArte necesitas una cuenta. Inicia sesión o regístrate; después volverás a esta página para continuar.",
+    "signIn": "Iniciar sesión",
+    "register": "Crear cuenta"
   }
 }

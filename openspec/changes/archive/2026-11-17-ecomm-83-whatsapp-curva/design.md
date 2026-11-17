@@ -1,0 +1,13 @@
+## Mensaje
+- `ProductWhatsappButton` recibe opcionalmente `wholesale`: tallas con pares, total formateado, imagen, color, capellada y suela.
+  - La tarjeta mayorista lo arma con su estado (`counts`) solo en modo B2B y con al menos un par.
+  - Como la tarjeta es un componente de cliente, el enlace se recalcula al sumar o restar pares.
+- **Armado del mensaje:**
+  - una línea por parte, unidas con salto de línea (`%0A` en el enlace);
+  - las partes vacías (sin detalles o sin imagen) se omiten;
+  - cada talla usa `plural` de ICU («1 par», «3 pares»);
+  - capellada y suela llevan mayúscula inicial, y las siglas («TR», «PU», «EVA», «PVC») van en mayúsculas.
+- **Imagen:**
+  - el catálogo ya la entrega como URL absoluta del servidor de recursos (`VENDURE_SHOP_API_URL`, público en producción según `deploy/SECURITY.md`);
+  - `messageImageUrl` solo la acepta si es `https` o, en desarrollo, `http://localhost`, y sin credenciales en la URL.
+- El total es el mismo que muestra la tarjeta: suma de pares por precio con impuestos de cada variante, con el formato `money`.
