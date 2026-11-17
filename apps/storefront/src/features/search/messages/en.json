@@ -13,7 +13,7 @@
     "resultsTitle": "Search results for \"{query}\"",
     "metaDescription": "Find products matching \"{query}\" at {siteName}",
     "metaCatalogDescription": "Search our product catalog at {siteName}",
-    "placeholder": "Search shoes, models and more…"
+    "placeholder": "Search by name, code, style or type…"
   },
   "FootwearFilters": {
     "title": "Footwear attributes",

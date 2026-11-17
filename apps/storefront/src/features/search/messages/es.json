@@ -13,7 +13,7 @@
     "resultsTitle": "Resultados para «{query}»",
     "metaDescription": "Encuentra calzado que coincida con «{query}» en {siteName}",
     "metaCatalogDescription": "Busca en el catálogo de calzado de {siteName}",
-    "placeholder": "Buscar zapatos, modelos y más…"
+    "placeholder": "Busca por nombre, código, estilo o tipo…"
   },
   "FootwearFilters": {
     "title": "Características del calzado",

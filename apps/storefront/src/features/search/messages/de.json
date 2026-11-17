@@ -13,7 +13,7 @@
     "resultsTitle": "Suchergebnisse für \"{query}\"",
     "metaDescription": "Produkte für \"{query}\" bei {siteName} finden",
     "metaCatalogDescription": "Durchsuchen Sie unseren Produktkatalog bei {siteName}",
-    "placeholder": "Schuhe, Modelle und mehr suchen…"
+    "placeholder": "Nach Name, Code, Stil oder Typ suchen…"
   },
   "FootwearFilters": {
     "title": "Schuhmerkmale",

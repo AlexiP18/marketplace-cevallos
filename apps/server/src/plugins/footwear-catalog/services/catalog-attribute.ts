@@ -4,6 +4,7 @@ import type { FacetValueFilterInput, SearchInput, SearchResult } from '@vendure/
 import type { DefaultSearchPluginInitOptions } from '@vendure/core/dist/plugin/default-search-plugin/types';
 import { SearchIndexItem } from '@vendure/core/dist/plugin/default-search-plugin/entities/search-index-item.entity';
 import { FOOTWEAR_ESTILOS } from '../footwear-categories';
+import { searchCondition, searchWords } from '../footwear-search-terms';
 
 export const footwearKeys = ['talla', 'color', 'capellada', 'suela', 'horma'] as const;
 /** `tallas` (ECOMM-81) acepta varias tallas: basta con que la variante tenga una de ellas. */
@@ -61,7 +62,8 @@ export class CatalogAttribute {
     private options: DefaultSearchPluginInitOptions;
     constructor(private connection: TransactionalConnection, private cache: RequestContextCacheService) {}
     async init(injector: Injector) { this.options = injector.get(PLUGIN_INIT_OPTIONS); await this.native.init(injector); }
-    private filtered(input: FootwearSearchInput) { return footwearContainments(input.footwear).some(item => Object.keys(item).length > 0) || Boolean(footwearStyle(input.footwear)) || Boolean(input.workshop) || Boolean(input.publicCatalog); }
+    /** Con término también se usa esta búsqueda (ECOMM-94): así /search y Mayorista B2B buscan con la misma regla. */
+    private filtered(input: FootwearSearchInput) { return footwearContainments(input.footwear).some(item => Object.keys(item).length > 0) || Boolean(footwearStyle(input.footwear)) || searchWords(input.term).length > 0 || Boolean(input.workshop) || Boolean(input.publicCatalog); }
     private query(ctx: RequestContext, input: FootwearSearchInput, enabledOnly: boolean) {
         const containments = footwearContainments(input.footwear);
         const qb = this.connection.getRepository(ctx, SearchIndexItem).createQueryBuilder('si')
@@ -95,8 +97,12 @@ export class CatalogAttribute {
                     > CASE WHEN variant."useGlobalOutOfStockThreshold" THEN coalesce((SELECT gs."outOfStockThreshold" FROM global_settings gs ORDER BY gs.id LIMIT 1),0) ELSE variant."outOfStockThreshold" END)`;
             qb.andWhere(input.inStock ? available : `NOT ${available}`);
         } else if (input.inStock != null) qb.andWhere(input.groupByProduct ? 'si.productInStock=:inStock' : 'si.inStock=:inStock', { inStock: input.inStock });
-        const term = input.term?.trim().replace(/['":\\!|&()]/g, ' ').split(/\s+/).filter(Boolean).map(word => `'${word}':*`).join(' & ');
-        if (term && input.term!.length > 2) qb.andWhere('(to_tsvector(si.productName) @@ to_tsquery(:term) OR to_tsvector(si.productVariantName) @@ to_tsquery(:term) OR to_tsvector(si.sku) @@ to_tsquery(:term) OR to_tsvector(si.description) @@ to_tsquery(:term))', { term });
+        // ECOMM-94: nombre, variante, SKU, código del modelo, estilo, tipo, género y descripción, sin tildes ni mayúsculas.
+        const words = searchWords(input.term);
+        if (words.length) {
+            const condition = searchCondition(words);
+            qb.andWhere(`(${condition.sql})`, condition.params);
+        }
         const legacy: FacetValueFilterInput[] = input.facetValueIds?.length
             ? input.facetValueOperator === 'AND' ? input.facetValueIds.map(id => ({ and: String(id) })) : [{ or: input.facetValueIds.map(String) }] : [];
         const filters: FacetValueFilterInput[] = [...legacy, ...(input.facetValueFilters || [])];
@@ -128,9 +134,11 @@ export class CatalogAttribute {
         const page = this.connection.rawConnection.createQueryBuilder().select('m.*').from('matched', 'm');
         if (input.sort?.name) page.addOrderBy('m."si_productName"', input.sort.name);
         if (input.sort?.price) page.addOrderBy('m."si_price"', input.sort.price);
-        if (!input.sort && qb.getParameters().term) {
-            const rank = (field: string, weight: number) => `ts_rank_cd(to_tsvector(${grouped ? `MIN(si.${field})` : `si.${field}`}),to_tsquery(:term))*${weight}`;
-            qb.addSelect([rank('sku',10),rank('productName',2),rank('productVariantName',1.5),rank('description',1)].join('+'), 'score');
+        const words = searchWords(input.term);
+        if (!input.sort && words.length) {
+            // Sin orden pedido, primero los productos cuyo nombre contiene más palabras del término.
+            const name = grouped ? 'MIN(si.productName)' : 'si.productName';
+            qb.addSelect(words.map((_, index) => `CASE WHEN footwear_normalize(${name}) LIKE :searchWord${index} ESCAPE '\\' THEN 1 ELSE 0 END`).join('+'), 'score');
             page.addOrderBy('m.score','DESC');
         }
         page.addOrderBy('m."si_productVariantId"', 'ASC').limit(Math.min(100, Math.max(1, input.take ?? 12))).offset(Math.max(0, input.skip ?? 0));
