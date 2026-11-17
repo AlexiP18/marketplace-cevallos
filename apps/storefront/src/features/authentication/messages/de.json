@@ -80,6 +80,8 @@
     "title": "Zum Kaufen anmelden",
     "description": "Für Einkäufe bei CalzArte brauchst du ein Konto. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück.",
     "signIn": "Anmelden",
-    "register": "Konto erstellen"
+    "register": "Konto erstellen",
+    "quoteTitle": "Anmelden, um ein Angebot anzufragen",
+    "quoteDescription": "Für ein Großhandelsangebot der Werkstatt brauchst du ein Konto mit deiner Cédula oder RUC. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück."
   }
 }

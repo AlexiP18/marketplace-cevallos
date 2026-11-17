@@ -80,6 +80,8 @@
     "title": "Inicia sesión para comprar",
     "description": "Para comprar en CalzArte necesitas una cuenta. Inicia sesión o regístrate; después volverás a esta página para continuar.",
     "signIn": "Iniciar sesión",
-    "register": "Crear cuenta"
+    "register": "Crear cuenta",
+    "quoteTitle": "Inicia sesión para cotizar",
+    "quoteDescription": "Para cotizar al por mayor con el taller necesitas una cuenta con tu cédula o RUC. Inicia sesión o regístrate; después volverás a esta página para continuar."
   }
 }

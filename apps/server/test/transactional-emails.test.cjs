@@ -36,7 +36,7 @@ test('convierte los marcadores de RGE Studio en Handlebars y falla si queda algu
 
 test('cada manejador tiene su plantilla de RGE y el asunto coincide con el título del correo', () => {
     const types = handlers.calzarteEmailHandlers.map(handler => handler.type);
-    assert.equal(new Set(types).size, 11);
+    assert.equal(new Set(types).size, 16);
     assert.deepEqual(fs.readdirSync(templatesDir).filter(name => !name.includes('.')).sort(), [...types].sort(), 'sin plantillas huérfanas (MJML de Vendure eliminado)');
     for (const type of types) {
         const html = template(type);
@@ -78,10 +78,15 @@ const SAMPLES = {
     'order-shipped': { customerName: 'María', workshop: 'Nike Cevallos', orderCode: 'AGG-1', carrier: 'Servientrega', trackingCode: 'SV-1', address: 'Av. 1, Cevallos', lines: [{ name: 'Zapatilla 38', quantity: 1 }], actionUrl: links.order('AGG-1') },
     'order-cancelled': { customerName: 'María', workshop: 'Nike Cevallos', orderCode: 'AGG-1', reason: 'El monto no coincide', actionUrl: links.catalog },
     'seller-proof-review': { workshop: 'Nike Cevallos', customer: 'María Sánchez', orderCode: 'CH-1', amount: '$80,00', institution: 'Banco Pichincha', reference: 'REF-1', deadline: 'hoy', actionUrl: links.dispatch },
+    'seller-registration-received': { workshop: 'Taller Uno', adminName: 'Ana', email: 'ana@taller.test', ruc: '1710034065001', paymentMethods: 'Transferencia bancaria · DeUna', actionUrl: links.help },
+    'seller-registration-admin': { workshop: 'Taller Uno', responsible: 'Ana Pérez', email: 'ana@taller.test', phone: '096 264 6958', ruc: '1710034065001', paymentMethods: 'Transferencia bancaria · DeUna', actionUrl: links.sellerReview(4) },
+    'seller-approved': { workshop: 'Taller Uno', adminName: 'Ana', email: 'ana@taller.test', storefrontPage: links.workshop('taller-uno'), actionUrl: links.dashboardLogin },
+    'seller-rejected': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'El RUC no coincide', actionUrl: links.help },
+    'seller-suspended': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'Incumplimiento de normas', actionUrl: links.help },
     'seller-new-sale': { workshop: 'Nike Cevallos', orderCode: 'CH-1', customer: 'María Sánchez', total: '$80,00', paymentMethod: 'PayPal', lines: [{ sku: 'NK-38', name: 'Zapatilla 38', quantity: 1 }, { sku: 'NK-39', name: 'Zapatilla 39', quantity: 1 }], totalPairs: 2, address: 'Av. 1, Cevallos', shippingMethod: 'Servientrega', actionUrl: links.dispatch },
 };
 
-test('las 11 plantillas se rellenan sin marcadores pendientes y repiten las filas de cada lista', () => {
+test('las 16 plantillas se rellenan sin marcadores pendientes y repiten las filas de cada lista', () => {
     for (const [type, vars] of Object.entries(SAMPLES)) {
         const { body, subject, from } = render(type, vars);
         assert.equal(from, '"CalzArte" <no-reply@calzarte.test>', 'el remitente no se escapa');
@@ -217,10 +222,41 @@ test('los dominios publican sus eventos y la configuración usa RGE con SMTP opc
     assert.doesNotMatch(reservation, /'Reserva expirada automáticamente|'Cancelación de la orden principal'/, 'los motivos son constantes compartidas');
     const config = read('src/vendure-config.ts');
     assert.doesNotMatch(config, /defaultEmailHandlers|localhost:8080|noreply@example\.com/);
-    assert.match(config, /handlers: calzarteEmailHandlers,\n\s+emailGenerator: new RgeEmailGenerator\(\)/);
+    assert.match(config, /handlers: createCalzarteEmailHandlers\(\{ adminNotificationEmail: marketplaceAdminEmail \}\),\n\s+emailGenerator: new RgeEmailGenerator\(\)/);
+    assert.match(config, /const marketplaceAdminEmail = process\.env\.MARKETPLACE_ADMIN_EMAIL\?\.trim\(\) \|\| null;/, 'variable leída en vendure-config');
     assert.match(config, /NotificationsPlugin,/);
     assert.match(config, /if \(smtpHost && !process\.env\.EMAIL_FROM\?\.trim\(\)\) throw/);
     const env = read('.env.example');
-    for (const name of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'STOREFRONT_URL', 'DASHBOARD_URL']) assert.match(env, new RegExp(`^${name}=`, 'm'), name);
+    for (const name of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'STOREFRONT_URL', 'DASHBOARD_URL', 'MARKETPLACE_ADMIN_EMAIL']) assert.match(env, new RegExp(`^${name}=`, 'm'), name);
     assert.equal(JSON.parse(read('package.json')).dependencies.handlebars, '4.7.9', 'la misma versión que usa @vendure/email-plugin');
+});
+
+test('registro y estado de talleres: correo al taller y aviso al administrador del marketplace (ECOMM-99)', async () => {
+    const { SellerRegisteredEvent } = require('../src/plugins/multivendor/events/seller-registered.event');
+    const { SellerProfileStatusChangedEvent } = require('../src/plugins/multivendor/events/seller-profile-status-changed.event');
+    const profile = (status, extra = {}) => ({ id: 4, businessName: 'Taller Uno', slug: 'taller-uno', ruc: '1710034065001', adminEmail: 'ana@taller.test', adminFirstName: 'Ana', adminLastName: 'Pérez', adminPhone: '096 264 6958', paymentModalities: { transferenciaBancaria: true, pagoEnLocal: false, paypal: false, billeterasDigitales: ['PEIGO', 'DEUNA'] }, status, rejectionReason: null, ...extra });
+    const registered = status => new SellerRegisteredEvent(ctx, profile(status), {}, {}, {}, {});
+
+    let job = await handle('seller-registration-received', registered('PENDING_APPROVAL'));
+    assert.deepEqual([job.recipient, job.subject, job.templateVars.paymentMethods, job.templateVars.actionUrl], ['ana@taller.test', 'Recibimos la solicitud de {{ workshop }}', 'Transferencia bancaria · DeUna · Peigo', links.help]);
+    assert.equal(await handle('seller-registration-received', registered('ACTIVE')), undefined, 'un alta ya activa (dashboard) no es una solicitud');
+
+    assert.equal(await handle('seller-registration-admin', registered('PENDING_APPROVAL')), undefined, 'sin MARKETPLACE_ADMIN_EMAIL no hay aviso');
+    job = await handlers.sellerRegistrationAdminHandler(' admin@calzarte.test ').handle(registered('PENDING_APPROVAL'), globals, injector);
+    assert.deepEqual([job.recipient, job.subject, job.templateVars.actionUrl, job.templateVars.phone, job.templateVars.responsible], ['admin@calzarte.test', 'Nueva solicitud de taller: {{ workshop }}', links.sellerReview(4), '096 264 6958', 'Ana Pérez']);
+    assert.equal(await handlers.sellerRegistrationAdminHandler('admin@calzarte.test').handle(registered('ACTIVE'), globals, injector), undefined);
+
+    const changed = (status, reason) => new SellerProfileStatusChangedEvent(ctx, profile(status, { rejectionReason: reason }));
+    job = await handle('seller-approved', changed('ACTIVE'));
+    assert.deepEqual([job.recipient, job.subject, job.templateVars.actionUrl, job.templateVars.storefrontPage], ['ana@taller.test', '{{ workshop }} ya vende en CalzArte', links.dashboardLogin, links.workshop('taller-uno')]);
+    job = await handle('seller-rejected', changed('REJECTED', 'El RUC no coincide'));
+    assert.deepEqual([job.subject, job.templateVars.reason], ['Tu solicitud de {{ workshop }} no fue aprobada', 'El RUC no coincide']);
+    job = await handle('seller-suspended', changed('SUSPENDED', ''));
+    assert.deepEqual([job.subject, job.templateVars.reason], ['Suspendimos la cuenta de {{ workshop }}', 'Sin motivo indicado.']);
+    for (const [type, status] of [['seller-approved', 'REJECTED'], ['seller-rejected', 'ACTIVE'], ['seller-suspended', 'PENDING_APPROVAL']]) {
+        assert.equal(await handle(type, changed(status)), undefined, `${type} no se envía con ${status}`);
+    }
+    assert.equal(render('seller-approved', SAMPLES['seller-approved']).subject, 'Taller Uno ya vende en CalzArte');
+    assert.equal(content.sellerPaymentMethods(null), 'Sin modalidades declaradas');
+    assert.match(read('src/plugins/multivendor/services/seller-profile.service.ts'), /publish\(new SellerProfileStatusChangedEvent\(ctx, profile\)\)/, 'aprobar, rechazar y suspender publican el evento');
 });

@@ -18,7 +18,7 @@ test('las acciones de compra comprueban la sesión antes de modificar el carrito
 test('los botones de compra abren el aviso de inicio de sesión', () => {
     for (const path of ['features/products/components/product-info.tsx', 'features/catalog/components/product-card.tsx']) {
         const source = read(path);
-        assert.match(source, /useLoginRequired\(\)/, path);
+        assert.match(source, /useLoginRequired\((mode === "b2b" \? "quote" : "buy")?\)/, path);
         assert.match(source, /requiresLogin\)\s*\{\s*requireLogin\(\);/, path);
         assert.match(source, /\{loginDialog\}/, path);
     }
@@ -33,4 +33,17 @@ test('el aviso regresa a la página actual sin prefijo de idioma', () => {
     assert.match(source, /usePathname\(\)/);
     assert.match(source, /`\/sign-in\?redirectTo=\$\{back\}`/);
     assert.match(source, /`\/register\?redirectTo=\$\{back\}`/);
+});
+
+test('en Mayorista B2B el aviso pide la sesión para cotizar, no para comprar (ECOMM-99)', () => {
+    const dialog = read('features/authentication/login-required.tsx');
+    assert.match(dialog, /export function useLoginRequired\(purpose: LoginPurpose = 'buy'\)/);
+    assert.match(dialog, /t\(purpose === 'quote' \? 'quoteTitle' : 'title'\)/);
+    assert.match(dialog, /t\(purpose === 'quote' \? 'quoteDescription' : 'description'\)/);
+    assert.match(read('features/catalog/components/product-card.tsx'), /useLoginRequired\(mode === "b2b" \? "quote" : "buy"\)/);
+    for (const lang of ['es', 'en', 'de']) {
+        const messages = JSON.parse(read(`features/authentication/messages/${lang}.json`)).LoginRequired;
+        assert.ok(messages.quoteTitle && messages.quoteDescription, lang);
+        assert.doesNotMatch(messages.quoteTitle, /comprar|buy|kaufen/i, `${lang}: el título habla de cotizar`);
+    }
 });

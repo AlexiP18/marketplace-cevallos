@@ -51,7 +51,8 @@ export function ProductCard({
   const [target, setTarget] = useState(6);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { requireLogin, dialog: loginDialog } = useLoginRequired();
+  // Mayorista B2B pide la sesión para cotizar, no para comprar (ECOMM-99).
+  const { requireLogin, dialog: loginDialog } = useLoginRequired(mode === "b2b" ? "quote" : "buy");
   const [message, setMessage] = useState("");
   const [shake, setShake] = useState(false);
   const client = useQueryClient();

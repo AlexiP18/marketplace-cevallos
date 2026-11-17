@@ -80,6 +80,8 @@
     "title": "Sign in to buy",
     "description": "You need an account to buy on CalzArte. Sign in or create one; you will come back to this page to continue.",
     "signIn": "Sign in",
-    "register": "Create account"
+    "register": "Create account",
+    "quoteTitle": "Sign in to request a quote",
+    "quoteDescription": "To request a wholesale quote from the workshop you need an account with your ID or RUC. Sign in or register; you will then return to this page to continue."
   }
 }
