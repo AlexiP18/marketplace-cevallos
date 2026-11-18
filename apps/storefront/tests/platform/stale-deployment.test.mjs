@@ -42,6 +42,22 @@ test('una acción de un build anterior recarga la página una sola vez y avisa (
     assert.equal(calls.reloads, 1);
 });
 
+test('sin sessionStorage tampoco recarga en bucle: la marca queda en window.name', async () => {
+    const helper = await loadHelper();
+    const calls = {reloads: 0};
+    const blocked = () => { throw new Error('SecurityError: storage bloqueado'); };
+    globalThis.window = {
+        name: 'otro-dato',
+        sessionStorage: {getItem: blocked, setItem: blocked},
+        alert: () => {},
+        location: {reload: () => { calls.reloads++; }},
+    };
+    assert.equal(helper.reloadForNewVersion('aviso'), true);
+    assert.match(window.name, /^otro-dato calzarte-version-reload:\d+$/, 'conserva el resto de window.name');
+    assert.equal(helper.reloadForNewVersion('aviso'), false, 'tras la recarga, el mismo error no vuelve a recargar');
+    assert.equal(calls.reloads, 1);
+});
+
 test('direcciones, checkout y la red de seguridad usan el manejo de versión nueva', () => {
     const addresses = read('features/account/routes/addresses/addresses-client.tsx');
     assert.equal((addresses.match(/if \(handleStale\(error\)\) return;/g) || []).length, 4);

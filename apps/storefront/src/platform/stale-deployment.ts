@@ -17,15 +17,32 @@ export function isStaleDeploymentError(error: unknown): boolean {
     return unstable_isUnrecognizedActionError(error);
 }
 
+/** Marca en `window.name` cuando no hay sessionStorage: también sobrevive a la recarga de la misma pestaña. */
+const NAME_MARK = /calzarte-version-reload:(\d+)/;
+
+function lastReload(): number {
+    try {
+        return Number(window.sessionStorage.getItem(RELOAD_KEY) || 0);
+    } catch {
+        return Number(NAME_MARK.exec(window.name || '')?.[1] || 0);
+    }
+}
+
+function markReload(now: number) {
+    try {
+        window.sessionStorage.setItem(RELOAD_KEY, String(now));
+    } catch {
+        // Sin sessionStorage (modo privado estricto): se conserva el resto de window.name y se reemplaza la marca.
+        const rest = (window.name || '').replace(NAME_MARK, '').trim();
+        window.name = `${rest} calzarte-version-reload:${now}`.trim();
+    }
+}
+
 /** Recarga la página una sola vez en la ventana de tiempo; devuelve false si no recargó. */
 export function reloadForNewVersion(notice?: string): boolean {
-    try {
-        const last = Number(window.sessionStorage.getItem(RELOAD_KEY) || 0);
-        if (Date.now() - last < RELOAD_WINDOW_MS) return false;
-        window.sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-    } catch {
-        // Sin sessionStorage (modo privado estricto): se recarga igualmente.
-    }
+    const now = Date.now();
+    if (now - lastReload() < RELOAD_WINDOW_MS) return false;
+    markReload(now);
     if (notice) window.alert(notice);
     window.location.reload();
     return true;
