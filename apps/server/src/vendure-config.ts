@@ -67,6 +67,9 @@ const emailDelivery = smtpHost
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD || '' } : undefined } }
     : { devMode: true as const, outputPath: path.join(__dirname, '../static/email/test-emails'), route: 'mailbox' };
 const publicApiOrigin = IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!;
+/** Lado mayor de las vistas previas de imágenes (ECOMM-101). */
+export const PREVIEW_MAX_SIZE = 1600;
+
 const emailTemplateVars = emailGlobals({
     fromAddress: process.env.EMAIL_FROM?.trim() || '"CalzArte" <no-reply@calzarte.local>',
     // En producción la tienda y la API comparten origen (deploy/boxd/nginx.conf).
@@ -154,6 +157,10 @@ export const config: VendureConfig = {
             // be guessed correctly, but for production it will usually need
             // to be set manually to match your production url.
             assetUrlPrefix: process.env.ASSET_URL_PREFIX || `${IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN}/assets/`,
+            // ECOMM-101: sin estos valores el plugin pasa `undefined` a SharpAssetPreviewStrategy y anula su límite de
+            // 1600 px; las vistas previas quedaban del tamaño del original (una foto de celular: 4160×3120 y 2 MB).
+            previewMaxWidth: PREVIEW_MAX_SIZE,
+            previewMaxHeight: PREVIEW_MAX_SIZE,
         }),
         DefaultSchedulerPlugin.init(),
         BullMQJobQueuePlugin.init({ connection: redis, concurrency: 1, queueOptions: { prefix: queuePrefix }, workerOptions: { prefix: queuePrefix } }),

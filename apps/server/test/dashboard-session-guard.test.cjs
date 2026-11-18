@@ -48,3 +48,46 @@ test('no afecta a otras URL y el script inyectado es autocontenido', async () =>
     await injected.fetch('http://localhost:3000/admin-api', { body: logoutBody });
     assert.equal(injected.localStorage.getItem('vendure-session-token'), null);
 });
+
+// ECOMM-101: el canal guardado de otro usuario dejaba el dashboard en FORBIDDEN (403) al entrar.
+const query = text => JSON.stringify({ query: text, variables: {} });
+const loginBody = JSON.stringify({ query: 'mutation Login($username: String!, $password: String!) {\n  login(username: $username, password: $password) { __typename }\n}', variables: { username: 'taller', password: 'x' } });
+function windowWith(status, items = {}) {
+    const win = fakeWindow(status);
+    for (const [key, value] of Object.entries(items)) win.localStorage.setItem(key, value);
+    return win;
+}
+
+test('al iniciar sesión se olvida el canal del usuario anterior (Vendure guarda después el del nuevo)', async () => {
+    const win = windowWith(200, { 'vendure-selected-channel-token': '__default_channel__' });
+    installDashboardSessionGuard(win);
+    await win.fetch('https://marketplace-cevallos.com/admin-api?languageCode=es', { body: loginBody });
+    assert.equal(win.localStorage.getItem('vendure-selected-channel-token'), null);
+    assert.equal(win.localStorage.getItem('vendure-session-token'), 'jwt', 'la sesión nueva la guarda el dashboard');
+    assert.equal(win.reloads, 0);
+});
+
+test('cerrar sesión también olvida el canal', async () => {
+    const win = windowWith(200, { 'vendure-selected-channel-token': 'nike' });
+    installDashboardSessionGuard(win);
+    await win.fetch('https://marketplace-cevallos.com/admin-api', { body: logoutBody });
+    assert.deepEqual([win.localStorage.getItem('vendure-session-token'), win.localStorage.getItem('vendure-selected-channel-token')], [null, null]);
+});
+
+test('un 403 en las consultas de arranque limpia la sesión y el canal y recarga una sola vez', async () => {
+    for (const name of ['CurrentUserInformation', 'ChannelInformation']) {
+        const win = windowWith(403, { 'vendure-selected-channel-token': 'nike' });
+        installDashboardSessionGuard(win);
+        await win.fetch('https://marketplace-cevallos.com/admin-api?languageCode=es', { body: query(`query ${name} {\n  activeChannel { id }\n}`) });
+        await win.fetch('https://marketplace-cevallos.com/admin-api?languageCode=es', { body: query(`query ${name} {\n  activeChannel { id }\n}`) });
+        assert.deepEqual([win.localStorage.getItem('vendure-session-token'), win.localStorage.getItem('vendure-selected-channel-token'), win.reloads], [null, null, 1], name);
+    }
+});
+
+test('un 403 de otra pantalla (permiso que el usuario no tiene) no cierra la sesión', async () => {
+    const win = windowWith(403, { 'vendure-selected-channel-token': 'nike' });
+    installDashboardSessionGuard(win);
+    await win.fetch('https://marketplace-cevallos.com/admin-api', { body: query('query SellerProfileDetail($id: ID!) {\n  sellerProfile(id: $id) { id }\n}') });
+    await win.fetch('https://marketplace-cevallos.com/admin-api', { body: 'multipart' });
+    assert.deepEqual([win.localStorage.getItem('vendure-session-token'), win.localStorage.getItem('vendure-selected-channel-token'), win.reloads], ['jwt', 'nike', 0]);
+});

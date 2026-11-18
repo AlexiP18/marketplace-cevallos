@@ -89,3 +89,10 @@ La administración SHALL emplear superficies cálidas, acentos de marca terracot
 #### Scenario: Cambio de tema
 - **WHEN** el usuario cambia entre claro y oscuro en la administración
 - **THEN** tarjetas, cabecera, controles y gráficos usan el tema seleccionado, conservando textos, foco y estados legibles
+
+### Requirement: Vistas previas de imágenes limitadas
+Las vistas previas de las imágenes subidas SHALL tener como máximo 1600 px en su lado mayor, aunque el original sea más grande.
+
+#### Scenario: Foto de celular
+- **WHEN** un taller sube una foto de 4160×3120
+- **THEN** se guarda el original y su vista previa mide 1600×1200
