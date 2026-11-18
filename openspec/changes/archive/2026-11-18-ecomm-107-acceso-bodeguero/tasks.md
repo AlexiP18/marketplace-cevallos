@@ -19,3 +19,4 @@
   - build;
   - `deployment-checks`;
   - `spec:validate`.
+- **Revisión de GitLab Duo en !62:** la migración calcula los permisos en JavaScript (`withReadChannel` y `withoutReadChannel`), sin coma sobrante cuando la lista está vacía. Hay una prueba de `up()` y `down()` con una tabla `role` simulada, y se ejecutó contra el Postgres local dentro de una transacción revertida: añade, no duplica y `down()` lo quita.
