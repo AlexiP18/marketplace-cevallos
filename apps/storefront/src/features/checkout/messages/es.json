@@ -139,6 +139,7 @@
     "transferAmount": "Importe",
     "transferReference": "Código del pedido",
     "copy": "Copiar",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "addressCreateError": "No se pudo crear la dirección"
   }
 }

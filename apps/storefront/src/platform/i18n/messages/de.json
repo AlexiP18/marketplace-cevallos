@@ -31,6 +31,9 @@
       "thirdDigit": "Die dritte Ziffer passt zu keiner gültigen Ausweisnummer oder RUC.",
       "verifier": "Die Prüfziffer stimmt nicht: Bitte prüfe die Nummer.",
       "establishment": "Die RUC muss mit der Betriebsstättennummer enden (zum Beispiel 001)."
-    }
+    },
+    "newVersion": "Der Shop wurde auf eine neue Version aktualisiert. Wir laden die Seite neu: Bitte versuche es erneut.",
+    "pageError": "Diese Seite konnte nicht angezeigt werden.",
+    "retry": "Erneut versuchen"
   }
 }

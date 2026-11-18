@@ -114,6 +114,9 @@
     "phoneNumberHint": "Ecuadorian mobile: 10 digits starting with 09.",
     "phoneNumberValidation": "Enter a 10-digit Ecuadorian mobile number starting with 09, for example 096 264 6958.",
     "identification": "ID or RUC (optional)",
-    "identificationHint": "Optional for retail purchases; required for wholesale quotes (B2B)."
+    "identificationHint": "Optional for retail purchases; required for wholesale quotes (B2B).",
+    "addressSaveError": "Could not save the address",
+    "addressDeleteError": "Could not delete the address",
+    "addressDefaultError": "Could not set the default address"
   }
 }

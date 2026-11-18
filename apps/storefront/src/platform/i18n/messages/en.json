@@ -31,6 +31,9 @@
       "thirdDigit": "The third digit does not match a valid ID or RUC.",
       "verifier": "The check digit does not match: review the number.",
       "establishment": "The RUC must end with the establishment number (for example 001)."
-    }
+    },
+    "newVersion": "The store was updated to a new version. We will reload the page: please try again.",
+    "pageError": "We could not display this page.",
+    "retry": "Try again"
   }
 }

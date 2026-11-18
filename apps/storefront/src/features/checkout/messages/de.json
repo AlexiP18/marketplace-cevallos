@@ -139,6 +139,7 @@
     "transferAmount": "Betrag",
     "transferReference": "Bestellcode",
     "copy": "Kopieren",
-    "copied": "Kopiert"
+    "copied": "Kopiert",
+    "addressCreateError": "Die Adresse konnte nicht erstellt werden"
   }
 }

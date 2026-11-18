@@ -8,6 +8,7 @@ import {routing} from "@/platform/i18n/routing";
 import {toOgLocale} from "@/platform/i18n/locale-utils";
 import {getRouteLocale} from "@/platform/i18n/server";
 import {Toaster} from "@/components/ui/sonner";
+import {StaleDeploymentGuard} from "@/platform/stale-deployment-guard";
 import {Navbar} from '@/site/navigation/navbar';
 import {Footer} from "@/site/footer";
 import {ThemeProvider} from "@/site/providers/theme-provider";
@@ -95,6 +96,7 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
                 className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} antialiased flex flex-col min-h-screen`}
             >
                 <NextIntlClientProvider locale={locale} messages={messages}>
+                    <StaleDeploymentGuard />
                     <ThemeProvider>
                       <ShoppingExperience>
                         <a href="#main-content" className="skip-link">{common('skipToContent')}</a>
