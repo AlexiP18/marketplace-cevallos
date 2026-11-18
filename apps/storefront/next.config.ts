@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
             ...(process.env.VENDURE_SHOP_API_URL
                 ? [new URL('/assets/**', process.env.VENDURE_SHOP_API_URL)]
                 : []),
+            // Imágenes de productos y logos en el CDN de Cloudinary (ECOMM-102). Con CLOUDINARY_CLOUD_NAME
+            // solo se aceptan las de la cuenta del marketplace.
+            {
+                protocol: 'https',
+                hostname: 'res.cloudinary.com',
+                pathname: process.env.CLOUDINARY_CLOUD_NAME ? `/${process.env.CLOUDINARY_CLOUD_NAME}/**` : '/**',
+            },
             {
                 hostname: 'readonlydemo.vendure.io',
             },

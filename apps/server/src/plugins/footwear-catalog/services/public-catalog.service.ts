@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  ConfigService,
   ProductVariant,
   ProductVariantService,
   RequestContext,
@@ -19,7 +20,17 @@ export class PublicCatalogService {
     private catalog: CatalogAttribute,
     private connection: TransactionalConnection,
     private variants: ProductVariantService,
+    private config: ConfigService,
   ) {}
+
+  /** URL pública de la imagen según el almacenamiento configurado: disco (`/assets/…`) o CDN de Cloudinary (ECOMM-102). */
+  private assetUrl(ctx: RequestContext, identifier?: string | null) {
+    if (!identifier) return null;
+    const { assetStorageStrategy } = this.config.assetOptions;
+    return assetStorageStrategy.toAbsoluteUrl
+      ? assetStorageStrategy.toAbsoluteUrl(ctx.req as never, identifier)
+      : identifier;
+  }
   async list(ctx: RequestContext, input: FootwearSearchInput) {
     const started = Date.now();
     if ((input.term?.length || 0) > 100 || (input.workshop?.length || 0) > 100)
@@ -87,8 +98,10 @@ export class PublicCatalogService {
         sku: hit.sku,
         name: hit.productName,
         slug: hit.slug,
-        image:
-          hit.productVariantAsset?.preview || hit.productAsset?.preview || null,
+        image: this.assetUrl(
+          ctx,
+          hit.productVariantAsset?.preview || hit.productAsset?.preview,
+        ),
         priceWithTax:
           "value" in hit.priceWithTax
             ? hit.priceWithTax.value

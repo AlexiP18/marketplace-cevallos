@@ -57,7 +57,8 @@ test('un error a mitad de la escritura del PDF falla solo el trabajo, sin derrib
         const service = new LabelPdfService(
             { getRepository: () => ({ findOne: () => new Promise(resolve => setTimeout(() => resolve(null), 50)) }) },
             {}, { complete: async () => {} },
-            { privateFiles: os.tmpdir(), assets: os.tmpdir() },
+            { assetOptions: { assetStorageStrategy: { readFileToBuffer: async () => { throw new Error('sin imágenes'); } } } },
+            { privateFiles: os.tmpdir() },
         );
         const input = {
             draft: { widthMm: 50, heightMm: 30, design: JSON.stringify({ objects: [] }) },

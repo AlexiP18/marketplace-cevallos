@@ -32,6 +32,33 @@ Se copiaron PostgreSQL e imágenes del equipo local. Se renovaron JWT, secretos 
 
 No se copiaron las colas Redis locales; las reservas persistidas se recuperan mediante el reconciliador existente. No iniciar pedidos reales hasta revisar pagos, tarifas, datos publicados y comunicaciones. Los correos transaccionales salen por SMTP de Mailgun con el dominio raíz (SPF, DKIM `pic._domainkey` y CNAME de seguimiento `email` publicados en IONOS). `server.env` define `EMAIL_FROM`, `SMTP_HOST=smtp.mailgun.org`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER` y `SMTP_PASSWORD`; desactivar el seguimiento de clics en Mailgun para no reescribir los enlaces de contraseña. `deploy.sh` carga `server.env` con `source` de bash, además de systemd y `dotenv`: los valores con espacios, `<`, `>`, `$` o comillas van entre comillas simples, por ejemplo `EMAIL_FROM='"CalzArte" <no-reply@marketplace-cevallos.com>'`. Sin ellas el despliegue falla antes de compilar («syntax error near unexpected token»), sin tocar el release activo. El aviso de cada solicitud de taller nueva va al correo de soporte técnico de Dashboard → Ayuda y soporte (ECOMM-100), sin variables de servidor.
 
+## Imágenes en Cloudinary (ECOMM-102)
+
+**Configuración** (`server.env`):
+- `CLOUDINARY_URL='cloudinary://<api_key>:<api_secret>@<cloud_name>'`, copiada de Cloudinary → Settings → API Keys;
+- `CLOUDINARY_FOLDER=calzarte`. En desarrollo se usa `calzarte-dev`, para no mezclar pruebas con imágenes reales.
+
+**Cómo se guardan:**
+- Con `CLOUDINARY_URL`, los originales y vistas previas se guardan en Cloudinary y las URLs públicas salen de su CDN con `f_auto,q_auto`. Sin esa variable se usa el disco (`/home/boxd/cevallos-shared/assets`), como antes.
+- Las imágenes nuevas van a `talleres/<código del canal>/…`, o a `marketplace/…` si las sube el superadministrador.
+- Antes de guardar un original se gira según su EXIF, se reduce a 2000 px y se le quitan los metadatos (GPS incluido).
+- La caché de transformaciones de las URLs antiguas (`/assets/…?preset=`) sigue en disco.
+
+**Opcional:** `CLOUDINARY_CLOUD_NAME=<cloud_name>` en `storefront.env` limita el optimizador de imágenes de la tienda a esa cuenta. Sin ella acepta cualquier ruta de `res.cloudinary.com`.
+
+**Migración de las imágenes existentes:** copia los archivos del disco con las mismas rutas, así que la base de datos no cambia. Se ejecuta en el release activo, después del despliegue que activa Cloudinary:
+
+```bash
+boxd machine exec cevallos-marketplace -- 'cd /home/boxd/marketplace/apps/server && set -a && . ~/.config/cevallos/server.env && set +a && node dist/migrate-assets-to-cloudinary.js'          # simulación
+boxd machine exec cevallos-marketplace -- 'cd /home/boxd/marketplace/apps/server && set -a && . ~/.config/cevallos/server.env && set +a && node dist/migrate-assets-to-cloudinary.js --apply'
+```
+
+- **Hasta migrar**, las URLs nuevas de imágenes antiguas apuntan al CDN y no cargan. Por eso se migra justo después del despliegue. Las URLs antiguas en caché (`/assets/…`) siguen leyendo del disco.
+- **Se puede repetir:** omite lo que ya está en Cloudinary y comprueba cada archivo en el CDN.
+- **No borra el disco.** Conserva la copia local hasta confirmar la tienda y el dashboard.
+
+**Volver al disco:** quitar `CLOUDINARY_URL` y reiniciar `cevallos-api`, `cevallos-worker` y `cevallos-admission`. Las imágenes subidas mientras estaba activo Cloudinary solo existen allí: habría que descargarlas antes.
+
 ## Actualizaciones automáticas desde GitLab
 
 El job `deploy-production` se ejecuta únicamente para `main` protegida, después de validar OpenSpec, tipos y las pruebas del verificador de entrega, en pipelines de push o lanzados desde la interfaz. Los merge requests no despliegan. `resource_group` y un bloqueo en la máquina evitan despliegues simultáneos. El job fija la región NYC.

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Asset, ForbiddenError, Permission, ProductVariantService, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
+import { Asset, ConfigService, ForbiddenError, Permission, ProductVariantService, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import { createWriteStream } from 'node:fs';
-import { readFile, stat, unlink } from 'node:fs/promises';
+import { unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { finished } from 'node:stream/promises';
 import path from 'node:path';
@@ -27,7 +27,7 @@ export function translatedOptions<T extends { name?: string; translations?: Arra
 
 @Injectable()
 export class LabelPdfService {
-    constructor(private connection: TransactionalConnection, private variants: ProductVariantService, private labelCodes: LabelCodeService, @Inject(LABELING_OPTIONS) private options: LabelingOptions) {}
+    constructor(private connection: TransactionalConnection, private variants: ProductVariantService, private labelCodes: LabelCodeService, private config: ConfigService, @Inject(LABELING_OPTIONS) private options: LabelingOptions) {}
     async validate(ctx: RequestContext, input: any) {
         if (!ctx.userHasAllPermissions([Permission.ReadCatalog]) || ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
         if (!input?.draft || typeof input.draft.design !== 'string' || input.draft.design.length > 1_000_000 || ![input.draft.widthMm, input.draft.heightMm].every(value => Number.isFinite(value) && value > 0 && value <= 500)) throw new UserInputError('El diseño de la etiqueta no es válido.');
@@ -55,12 +55,11 @@ export class LabelPdfService {
     }
     private async image(asset?: Asset | null) {
         if (!asset) return null;
-        const root = path.resolve(this.options.assets);
-        const file = path.resolve(root, asset.preview);
-        if (!file.startsWith(`${root}${path.sep}`) || !/\.(png|jpe?g|webp)$/i.test(file)) return null;
-        const info = await stat(file);
-        if (info.size > 5_000_000) throw new Error('La imagen supera 5 MB.');
-        const value = await sharp(await readFile(file), { limitInputPixels: 20000000 }).png().toBuffer();
+        // ECOMM-102: se lee del almacenamiento de imágenes configurado (disco o Cloudinary), no de una carpeta local.
+        if (!/\.(png|jpe?g|webp)$/i.test(asset.preview) || asset.preview.split(/[\\/]/).includes('..')) return null;
+        const data = await this.config.assetOptions.assetStorageStrategy.readFileToBuffer(asset.preview);
+        if (data.byteLength > 5_000_000) throw new Error('La imagen supera 5 MB.');
+        const value = await sharp(data, { limitInputPixels: 20000000 }).png().toBuffer();
         return { preview: `data:image/png;base64,${value.toString('base64')}` };
     }
     async build(ctx: RequestContext, input: any) {
