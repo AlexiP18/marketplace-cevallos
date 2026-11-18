@@ -44,6 +44,55 @@ test('crea un bodeguero solo con permisos de consulta del canal propio', async (
     assert.equal(state.roles[1].code, 'warehouse-bodeguero-2');
     assert.ok(!state.roles[1].permissions.includes('UpdateProduct'));
     assert.ok(!state.roles[1].permissions.includes('UpdateOrder'));
+    assert.ok(state.roles[1].permissions.includes('ReadChannel'), 'el dashboard lista los canales del usuario al arrancar (ECOMM-107)');
+});
+
+test('la migración añade ReadChannel a los roles de bodega antiguos, sin duplicarlo, y down() lo quita', async () => {
+    const { rolePermissions } = require('../src/plugins/multivendor/services/warehouse-user.service');
+    assert.ok(rolePermissions.BODEGUERO.includes('ReadChannel') && rolePermissions.DESPACHADOR.includes('ReadChannel'));
+    const { WarehouseRolesReadChannel1791777900000, withReadChannel, withoutReadChannel } = require('../src/migrations/1791777900000-warehouse-roles-read-channel');
+    assert.equal(withReadChannel(''), 'ReadChannel', 'sin coma sobrante con permisos vacíos');
+    assert.equal(withReadChannel(null), 'ReadChannel');
+    assert.equal(withReadChannel('Authenticated,ReadChannel'), 'Authenticated,ReadChannel');
+    assert.equal(withoutReadChannel('ReadChannel'), '');
+
+    // queryRunner simulado con la tabla role: ejecuta el SELECT y los UPDATE de la migración.
+    const roles = [
+        { id: 1, code: 'warehouse-bodeguero-2', permissions: 'Authenticated,ReadCatalog,ReadProduct,ReadAsset,ReadOrder' },
+        { id: 2, code: 'warehouse-despachador-2', permissions: 'Authenticated,ReadOrder,ManageWarehouseDispatch' },
+        { id: 3, code: 'warehouse-bodeguero-3', permissions: '' },
+        { id: 4, code: 'seller-admin-nike', permissions: 'Authenticated,UpdateSeller' },
+    ];
+    const updates = [];
+    const queryRunner = {
+        query: async (sql, params) => {
+            if (/^SELECT/.test(sql)) {
+                assert.match(sql, /"code" LIKE 'warehouse-bodeguero-%' OR "code" LIKE 'warehouse-despachador-%'/);
+                return roles.filter(role => /^warehouse-(bodeguero|despachador)-/.test(role.code)).map(({ id, permissions }) => ({ id, permissions }));
+            }
+            assert.match(sql, /^UPDATE "role" SET "permissions" = \$1 WHERE "id" = \$2$/);
+            updates.push(params);
+            roles.find(role => role.id === params[1]).permissions = params[0];
+        },
+    };
+    const migration = new WarehouseRolesReadChannel1791777900000();
+    await migration.up(queryRunner);
+    assert.deepEqual(roles.map(role => role.permissions), [
+        'Authenticated,ReadCatalog,ReadProduct,ReadAsset,ReadOrder,ReadChannel',
+        'Authenticated,ReadOrder,ManageWarehouseDispatch,ReadChannel',
+        'ReadChannel',
+        'Authenticated,UpdateSeller',
+    ], 'solo los roles de bodega; el administrador del almacén no cambia');
+    updates.length = 0;
+    await migration.up(queryRunner);
+    assert.deepEqual(updates, [], 'repetirla no cambia nada');
+    await migration.down(queryRunner);
+    assert.deepEqual(roles.map(role => role.permissions), [
+        'Authenticated,ReadCatalog,ReadProduct,ReadAsset,ReadOrder',
+        'Authenticated,ReadOrder,ManageWarehouseDispatch',
+        '',
+        'Authenticated,UpdateSeller',
+    ]);
 });
 
 test('impide gestionar usuarios de otro canal o sin rol administrador', async () => {
