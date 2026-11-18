@@ -34,6 +34,8 @@ import { MarketplaceAllocationStrategy, MarketplaceSellerStrategy, marketplaceOr
 import { warehouseFulfillmentProcess } from './plugins/warehouse/warehouse-fulfillment-process';
 import { WarehouseStockLocationStrategy } from './plugins/warehouse/warehouse-stock-location-strategy';
 import { createPayPalPaymentHandler, CredentialsCipher } from './plugins/payments';
+import { ChannelAssetNamingStrategy } from './plugins/media/channel-asset-naming-strategy';
+import { mediaStorageFactory } from './plugins/media/asset-storage';
 import 'dotenv/config';
 import path from 'path';
 
@@ -161,6 +163,12 @@ export const config: VendureConfig = {
             // 1600 px; las vistas previas quedaban del tamaño del original (una foto de celular: 4160×3120 y 2 MB).
             previewMaxWidth: PREVIEW_MAX_SIZE,
             previewMaxHeight: PREVIEW_MAX_SIZE,
+            // ECOMM-102: carpeta por taller; originales reducidos y sin metadatos; Cloudinary si hay CLOUDINARY_URL.
+            namingStrategy: new ChannelAssetNamingStrategy(),
+            storageStrategyFactory: mediaStorageFactory({
+                cloudinaryUrl: process.env.CLOUDINARY_URL,
+                cloudinaryFolder: process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte'),
+            }),
         }),
         DefaultSchedulerPlugin.init(),
         BullMQJobQueuePlugin.init({ connection: redis, concurrency: 1, queueOptions: { prefix: queuePrefix }, workerOptions: { prefix: queuePrefix } }),
@@ -182,7 +190,7 @@ export const config: VendureConfig = {
         MultivendorPlugin.init({
             autoApproveSellers: false,
         }),
-        LabelingPlugin.init({ privateFiles, assets: path.join(__dirname, '../static/assets') }),
+        LabelingPlugin.init({ privateFiles }),
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,
         ReviewsPlugin,

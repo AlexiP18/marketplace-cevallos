@@ -7,7 +7,7 @@ const { PublicCatalogService, DEFAULT_MODELS_PER_PAGE, MAX_MODELS_PER_PAGE } = r
 
 test('el catálogo público pagina por modelo y devuelve todas las variantes de esos modelos (ECOMM-98)', async () => {
     const calls = [];
-    const hit = (variantId, productId) => ({ productVariantId: variantId, productId, sku: `S${variantId}`, productName: `M${productId}`, slug: 'm', priceWithTax: { value: 100 } });
+    const hit = (variantId, productId) => ({ productVariantId: variantId, productId, sku: `S${variantId}`, productName: `M${productId}`, slug: 'm', priceWithTax: { value: 100 }, productAsset: variantId === 7 ? { preview: 'talleres/nike/preview/3f/m__preview.jpg' } : undefined });
     const catalog = {
         getSearchResults: async (_ctx, input) => {
             calls.push(input);
@@ -19,13 +19,16 @@ test('el catálogo público pagina por modelo y devuelve todas las variantes de 
     };
     const rows = [1, 2, 7, 8, 9].map(id => ({ id, code: 'nike', workshop: 'Nike', shelves: [], attributes: { talla: ['38'] } }));
     const repository = { query: async sql => (sql.includes('SELECT DISTINCT c.code') ? [] : rows), find: async () => [1, 2, 7, 8, 9].map(id => ({ id, customFields: {} })) };
-    const service = new PublicCatalogService(catalog, { getRepository: () => repository }, { getSaleableStockLevel: async () => 5 });
+    // La URL de la imagen la decide el almacenamiento configurado (disco o Cloudinary, ECOMM-102).
+    const config = { assetOptions: { assetStorageStrategy: { toAbsoluteUrl: (_req, id) => `https://cdn.example/${id}` } } };
+    const service = new PublicCatalogService(catalog, { getRepository: () => repository }, { getSaleableStockLevel: async () => 5 }, config);
     const result = await service.list({ channelId: 1, currencyCode: 'USD' }, { take: 50, skip: 12, term: 'zapatilla', footwear: { talla: '38' } });
     const [models, variants] = calls;
     assert.deepEqual([models.groupByProduct, models.take, models.skip, models.publicCatalog], [true, MAX_MODELS_PER_PAGE, 12, true], 'página de modelos, con tope');
     assert.deepEqual([variants.groupByProduct, variants.productIds, variants.term, variants.footwear], [false, ['20', '10'], 'zapatilla', { talla: '38' }], 'variantes de esos modelos con los mismos filtros');
     assert.deepEqual(result.items.map(item => item.id), ['7', '8', '9', '1', '2'], 'en el orden de los modelos');
     assert.deepEqual([result.totalModels, result.totalItems], [15, 142]);
+    assert.deepEqual(result.items.map(item => item.image), ['https://cdn.example/talleres/nike/preview/3f/m__preview.jpg', null, null, null, null], 'URL absoluta de la imagen');
     assert.equal(DEFAULT_MODELS_PER_PAGE, 12);
 });
 

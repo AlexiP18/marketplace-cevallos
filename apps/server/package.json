@@ -20,6 +20,7 @@
     "build:worker": "vendure build worker",
     "build:dashboard": "vendure build dashboard",
     "reset:superadmin": "ts-node src/reset-superadmin-password.ts",
+    "assets:cloudinary": "ts-node -T src/migrate-assets-to-cloudinary.ts",
     "start:server": "node ./dist/index.js",
     "start:worker": "node ./dist/index-worker.js",
     "start:general-worker": "MARKETPLACE_WORKER_ROLE=general node ./dist/index-worker.js",
