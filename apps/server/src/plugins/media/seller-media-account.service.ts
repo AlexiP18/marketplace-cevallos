@@ -204,37 +204,42 @@ export class SellerMediaAccountService implements OnModuleInit {
         if (!candidates.size) return { moved: 0 };
 
         const storage = this.config.assetOptions.assetStorageStrategy;
+        const target = new CloudinaryAssetStorageStrategy(this.credentialsOf(account), this.options.folder, noLocalCopy, this.options.fetch);
         let moved = 0;
-        try {
-            const target = new CloudinaryAssetStorageStrategy(this.credentialsOf(account), this.options.folder, noLocalCopy, this.options.fetch);
-            for (const asset of candidates.values()) {
-                if (await this.isProtected(asset.id, channelId)) continue;
-                const sourcePath = target.fullPath(asset.source);
-                const previewPath = target.fullPath(asset.preview);
+        for (const asset of candidates.values()) {
+            if (await this.isProtected(asset.id, channelId)) continue;
+            const sourcePath = target.fullPath(asset.source);
+            const previewPath = target.fullPath(asset.preview);
+            // Los fallos del sistema (leer el archivo, la base de datos) hacen fallar el trabajo y quedan en el registro
+            // del Worker: no son un problema de la cuenta del taller y no deben mostrársele como tal.
+            const sourceData = await storage.readFileToBuffer(asset.source);
+            const previewData = await storage.readFileToBuffer(asset.preview);
+            try {
                 // Con reintentos (otro trabajo del mismo producto o un fallo a medias), el archivo puede existir ya.
-                await target.upload(sourcePath, await storage.readFileToBuffer(asset.source), true);
-                await target.upload(previewPath, await storage.readFileToBuffer(asset.preview), true);
-                const source = accountIdentifier(account.cloudName, sourcePath);
-                const preview = accountIdentifier(account.cloudName, previewPath);
-                // Solo si nadie la cambió entretanto; Vendure no tiene un servicio para cambiar la ubicación de un archivo.
-                const result = await this.connection.rawConnection.createQueryBuilder().update(Asset)
-                    .set({ source, preview }).where('id = :id AND source = :old', { id: asset.id, old: asset.source }).execute();
-                if (!result.affected) continue;
-                const deleteAfter = new Date(Date.now() + MOVED_COPY_RETENTION_DAYS * 86_400_000);
-                await this.connection.rawConnection.getRepository(MediaPendingDeletion).save([
-                    new MediaPendingDeletion({ identifier: asset.source, deleteAfter }),
-                    new MediaPendingDeletion({ identifier: asset.preview, deleteAfter }),
-                ]);
-                // Actualiza el índice de búsqueda (vistas previas del catálogo).
-                await this.eventBus.publish(new AssetEvent(ctx, Object.assign(asset, { source, preview }), 'updated'));
-                moved++;
+                await target.upload(sourcePath, sourceData, true);
+                await target.upload(previewPath, previewData, true);
+            } catch (error) {
+                // Solo los fallos de la subida a Cloudinary se registran como problema de la cuenta del taller.
+                const message = (error instanceof Error ? error.message : String(error)).slice(0, 480);
+                Logger.warn(`Fotos del producto ${productId} sin trasladar a la cuenta de Cloudinary del taller ${channelId}: ${message}`, loggerCtx);
+                const lastError = friendlyCloudinaryError(message);
+                await this.connection.rawConnection.getRepository(SellerMediaAccount).update({ id: account.id }, { lastError, lastErrorAt: new Date() });
+                return { moved, error: lastError };
             }
-        } catch (error) {
-            const message = (error instanceof Error ? error.message : String(error)).slice(0, 480);
-            Logger.warn(`Fotos del producto ${productId} sin trasladar a la cuenta de Cloudinary del taller ${channelId}: ${message}`, loggerCtx);
-            const lastError = friendlyCloudinaryError(message);
-            await this.connection.rawConnection.getRepository(SellerMediaAccount).update({ id: account.id }, { lastError, lastErrorAt: new Date() });
-            return { moved, error: lastError };
+            const source = accountIdentifier(account.cloudName, sourcePath);
+            const preview = accountIdentifier(account.cloudName, previewPath);
+            // Solo si nadie la cambió entretanto; Vendure no tiene un servicio para cambiar la ubicación de un archivo.
+            const result = await this.connection.rawConnection.createQueryBuilder().update(Asset)
+                .set({ source, preview }).where('id = :id AND source = :old', { id: asset.id, old: asset.source }).execute();
+            if (!result.affected) continue;
+            const deleteAfter = new Date(Date.now() + MOVED_COPY_RETENTION_DAYS * 86_400_000);
+            await this.connection.rawConnection.getRepository(MediaPendingDeletion).save([
+                new MediaPendingDeletion({ identifier: asset.source, deleteAfter }),
+                new MediaPendingDeletion({ identifier: asset.preview, deleteAfter }),
+            ]);
+            // Actualiza el índice de búsqueda (vistas previas del catálogo).
+            await this.eventBus.publish(new AssetEvent(ctx, Object.assign(asset, { source, preview }), 'updated'));
+            moved++;
         }
         if (account.lastError) await this.connection.rawConnection.getRepository(SellerMediaAccount).update({ id: account.id }, { lastError: null, lastErrorAt: null });
         return { moved };

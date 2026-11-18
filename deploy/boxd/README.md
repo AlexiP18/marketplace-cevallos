@@ -44,7 +44,7 @@ No se copiaron las colas Redis locales; las reservas persistidas se recuperan me
 - Antes de guardar un original se gira según su EXIF, se reduce a 2000 px y se le quitan los metadatos (GPS incluido).
 - La caché de transformaciones de las URLs antiguas (`/assets/…?preset=`) sigue en disco.
 
-**Opcional:** `CLOUDINARY_CLOUD_NAME=<cloud_name>` en `storefront.env` limita el optimizador de imágenes de la tienda a esa cuenta. Sin ella acepta cualquier ruta de `res.cloudinary.com`.
+**Optimizador de la tienda:** acepta imágenes de cualquier cuenta de `res.cloudinary.com`, porque cada taller puede usar la suya, pero solo la ruta de entrega de imágenes (`/<cuenta>/image/upload/…`). No hay variable para restringirlo a una cuenta: rompería las fotos de las cuentas de los talleres.
 
 **Migración de las imágenes existentes:** copia los archivos del disco con las mismas rutas, así que la base de datos no cambia. Se ejecuta en el release activo, después del despliegue que activa Cloudinary:
 

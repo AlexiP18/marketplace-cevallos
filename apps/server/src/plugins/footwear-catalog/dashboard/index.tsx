@@ -93,4 +93,7 @@ defineDashboardExtension({
         ],
     },
     navSections: config => ({ sections: config.sections.map(section => section.id === 'catalog' && 'items' in section ? { ...section, items: section.items?.filter(item => item.id !== 'option-groups') } : section) }),
+    // ECOMM-104: en el celular solo caben 2 o 3 columnas; el nombre va justo después de la foto. Solo es el orden
+    // inicial: cada usuario puede cambiarlo y su preferencia se respeta.
+    dataTables: [{ pageId: 'product-list', viewOptionDefaults: { columnOrder: ['featuredAsset', 'name', 'codigo', 'rangoTallas', 'enabled', 'slug'] } }],
 });
