@@ -1,0 +1,39 @@
+/*
+ * ECOMM-104: formularios propios del dashboard en cualquier tamaño y en el celular (menos de 768 px).
+ * Va junto a navigation-scope.css porque afecta al diseño general del dashboard, no a una pantalla concreta.
+ */
+
+/*
+ * Selectores nativos: el dashboard usa `appearance: base-select` (Chrome 135 o posterior, también en Android), que
+ * dibuja su propia flecha; con `display: block` la flecha baja a otra línea. En flex queda a la derecha y el texto
+ * centrado (el mismo arreglo que reviews-page.tsx).
+ */
+main select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+@media (max-width: 767px) {
+    /* Safari en iPhone amplía la pantalla al enfocar un campo con letra de menos de 16 px. */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+    select,
+    textarea,
+    [contenteditable="true"] {
+        font-size: 16px !important;
+    }
+
+    /* Casillas nativas de los formularios propios: 13 px es demasiado pequeño para el dedo. */
+    input[type="checkbox"],
+    input[type="radio"] {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* Botón del menú lateral: 44 px, el mínimo recomendado para tocar. */
+    [data-sidebar="trigger"] {
+        width: 44px !important;
+        height: 44px !important;
+    }
+}

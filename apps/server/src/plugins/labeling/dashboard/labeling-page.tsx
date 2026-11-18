@@ -585,7 +585,7 @@ export function LabelingPage() {
     }
 
     return <div className="space-y-5 p-6">
-        <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Selecciona un bloque de la cuadrícula y asígnale la información que se imprimirá en esa área.</p></div>
+        <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Selecciona un bloque de la cuadrícula y asígnale la información que se imprimirá en esa área.</p></div><p role="note" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm md:hidden">En el celular puedes imprimir con tus plantillas guardadas. Para <strong>diseñar o editar</strong> una plantilla usa una computadora o tableta: las áreas se eligen arrastrando sobre la cuadrícula.</p>
         {/* Plantillas arriba, en una sola fila con desplazamiento horizontal; debajo, lienzo y propiedades (ECOMM-77). */}
         <TemplateStrip templates={templates.data?.labelTemplates ?? []} selectedId={templateId} loading={templates.isLoading} failed={!!templates.error} onOpen={openTemplate} onNew={newTemplate} />
         <div className="@container">

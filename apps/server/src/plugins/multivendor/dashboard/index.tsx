@@ -15,6 +15,7 @@ import { sizeChartRoute } from './size-chart';
 import { SuperadminDashboardScope, superadminSectionIcon } from './superadmin-navigation';
 import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
 import './navigation-scope.css';
+import './responsive.css';
 
 defineDashboardExtension({
     login: { logo: { component: MarketplaceLoginBrand }, beforeForm: { component: WarehouseLoginIntro } },

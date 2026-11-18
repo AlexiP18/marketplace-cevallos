@@ -13,4 +13,13 @@ defineDashboardExtension({
         { path: '/warehouse/picking', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-picking', title: 'Alistamiento', icon: ClipboardCheck, requiresPermission: 'ReadOrder' }, loader: () => ({ breadcrumb: 'Alistamiento' }), component: () => <WarehousePage tab="picking" /> },
         { path: '/warehouse/kardex', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-kardex', title: 'Kardex', icon: History, requiresPermission: 'ReadOrder' }, loader: () => ({ breadcrumb: 'Kardex' }), component: () => <WarehousePage tab="kardex" /> },
     ],
+    // ECOMM-104: en el celular solo caben 2 o 3 columnas; primero lo que el taller necesita para despachar. «Actualizado
+    // en» (fijada al inicio por Vendure) se oculta y se muestra la fecha del pedido. Cada usuario puede cambiarlo.
+    dataTables: [{
+        pageId: 'order-list',
+        viewOptionDefaults: {
+            columnVisibility: { updatedAt: false, orderPlacedAt: true },
+            columnOrder: ['code', 'customer', 'state', 'totalWithTax', 'orderPlacedAt', 'total'],
+        },
+    }],
 });
