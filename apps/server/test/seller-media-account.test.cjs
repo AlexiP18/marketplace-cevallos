@@ -61,7 +61,8 @@ function service(db, request, extra = {}) {
     const events = [];
     const deleted = [];
     const storage = { readFileToBuffer: async id => Buffer.from(`bytes:${id}`), deleteFile: async id => { deleted.push(id); } };
-    const instance = new SellerMediaAccountService(db.connection, { publish: async event => { events.push(event); } }, {}, { assetOptions: { assetStorageStrategy: storage } },
+    const quota = { usedBytes: async () => 1234, quotaBytes: 5 * 1024 ** 3 };
+    const instance = new SellerMediaAccountService(db.connection, { publish: async event => { events.push(event); } }, {}, { assetOptions: { assetStorageStrategy: storage } }, quota,
         { folder: 'calzarte', credentials: cipher, fetch: request, systemCloudName: 'marketplace-cloud', ...extra });
     return { instance, events, deleted };
 }
@@ -131,7 +132,7 @@ test('sin cuenta conectada, o con un producto de varios talleres, no se traslada
 test('conectar verifica con Cloudinary, cifra el secreto y rechaza la cuenta del marketplace', async () => {
     const ok = fakeCloudinary({ '/ping': { body: { status: 'ok' } } });
     const db = fakeDb({});
-    const { instance } = service(db, ok.request);
+    const { instance, events } = service(db, ok.request);
     await assert.rejects(instance.save(ctx, { cloudName: 'Marketplace-Cloud', apiKey: '123456789012345', apiSecret: 'abcdefghijklmnop' }), /cuenta de Cloudinary del marketplace/);
     await assert.rejects(instance.save(ctx, { cloudName: 'taller nike', apiKey: '123456789012345', apiSecret: 'abcdefghijklmnop' }), /cloud name/);
     await assert.rejects(instance.save(ctx, { cloudName: 'taller-nike', apiKey: 'abc', apiSecret: 'abcdefghijklmnop' }), /API key/);
@@ -140,10 +141,13 @@ test('conectar verifica con Cloudinary, cifra el secreto y rechaza la cuenta del
 
     const status = await instance.save(ctx, { cloudName: ' taller-nike ', apiKey: '123456789012345', apiSecret: 'abcdefghijklmnop' });
     assert.deepEqual([status.connected, status.cloudName, status.apiKey, status.lastError], [true, 'taller-nike', '123456789012345', null]);
+    assert.deepEqual([status.storageUsedBytes, status.storageQuotaBytes], [1234, 5 * 1024 ** 3], 'el estado incluye el espacio usado (ECOMM-105)');
     assert.ok(!('apiSecret' in status) && !Object.values(status).includes('abcdefghijklmnop'), 'el secreto no vuelve por la API');
     assert.notEqual(db.state.saved.secretCiphertext, 'abcdefghijklmnop');
     assert.equal(cipher.decrypt(db.state.saved.secretCiphertext), 'abcdefghijklmnop');
     assert.equal(ok.calls.at(-1).url, 'https://api.cloudinary.com/v1_1/taller-nike/ping');
+    assert.equal(events.at(-1).constructor.name, 'SellerMediaAccountConnectedEvent', 'al conectar se trasladan las fotos existentes');
+    assert.equal(events.at(-1).channelId, 2);
 
     const notWorkshop = service(fakeDb({ profile: false }), ok.request).instance;
     assert.equal((await notWorkshop.status(ctx)).workshop, false, 'el superadmin ve el estado sin error');

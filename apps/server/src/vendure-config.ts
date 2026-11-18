@@ -74,6 +74,11 @@ const publicApiOrigin = IS_DEV ? `http://localhost:${serverPort}` : process.env.
 /** Carpeta raíz de las imágenes en Cloudinary, en la cuenta del sistema y en las de los talleres (ECOMM-102/103). */
 const cloudinaryFolder = process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte');
 
+/** Cupo de imágenes de cada taller en el sistema (ECOMM-105): `WORKSHOP_IMAGE_QUOTA_GB`, por defecto 5 GB. */
+const workshopImageQuotaGb = Number(process.env.WORKSHOP_IMAGE_QUOTA_GB || 5);
+if (!Number.isFinite(workshopImageQuotaGb) || workshopImageQuotaGb <= 0) throw new Error('WORKSHOP_IMAGE_QUOTA_GB debe ser un número mayor que 0.');
+const workshopImageQuotaBytes = Math.round(workshopImageQuotaGb * 1024 ** 3);
+
 /** Lado mayor de las vistas previas de imágenes (ECOMM-101). */
 export const PREVIEW_MAX_SIZE = 1600;
 
@@ -196,7 +201,7 @@ export const config: VendureConfig = {
             autoApproveSellers: false,
         }),
         LabelingPlugin.init({ privateFiles }),
-        MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl(process.env.CLOUDINARY_URL)?.cloudName }),
+        MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl(process.env.CLOUDINARY_URL)?.cloudName, workshopQuotaBytes: workshopImageQuotaBytes }),
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,
         ReviewsPlugin,

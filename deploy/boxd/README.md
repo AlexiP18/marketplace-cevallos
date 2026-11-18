@@ -32,39 +32,30 @@ Se copiaron PostgreSQL e imágenes del equipo local. Se renovaron JWT, secretos 
 
 No se copiaron las colas Redis locales; las reservas persistidas se recuperan mediante el reconciliador existente. No iniciar pedidos reales hasta revisar pagos, tarifas, datos publicados y comunicaciones. Los correos transaccionales salen por SMTP de Mailgun con el dominio raíz (SPF, DKIM `pic._domainkey` y CNAME de seguimiento `email` publicados en IONOS). `server.env` define `EMAIL_FROM`, `SMTP_HOST=smtp.mailgun.org`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER` y `SMTP_PASSWORD`; desactivar el seguimiento de clics en Mailgun para no reescribir los enlaces de contraseña. `deploy.sh` carga `server.env` con `source` de bash, además de systemd y `dotenv`: los valores con espacios, `<`, `>`, `$` o comillas van entre comillas simples, por ejemplo `EMAIL_FROM='"CalzArte" <no-reply@marketplace-cevallos.com>'`. Sin ellas el despliegue falla antes de compilar («syntax error near unexpected token»), sin tocar el release activo. El aviso de cada solicitud de taller nueva va al correo de soporte técnico de Dashboard → Ayuda y soporte (ECOMM-100), sin variables de servidor.
 
-## Imágenes en Cloudinary (ECOMM-102)
+## Imágenes (ECOMM-102, 103 y 105)
 
-**Configuración** (`server.env`):
-- `CLOUDINARY_URL='cloudinary://<api_key>:<api_secret>@<cloud_name>'`, copiada de Cloudinary → Settings → API Keys;
-- `CLOUDINARY_FOLDER=calzarte`. En desarrollo se usa `calzarte-dev`, para no mezclar pruebas con imágenes reales.
+**Almacenamiento del sistema: el disco del servidor** (`/home/boxd/cevallos-shared/assets`). Decisión del 18/11: en producción **no se define `CLOUDINARY_URL`**, porque la cuenta de Cloudinary del marketplace no se usa como almacenamiento general.
 
-**Cómo se guardan:**
-- Con `CLOUDINARY_URL`, los originales y vistas previas se guardan en Cloudinary y las URLs públicas salen de su CDN con `f_auto,q_auto`. Sin esa variable se usa el disco (`/home/boxd/cevallos-shared/assets`), como antes.
-- Las imágenes nuevas van a `talleres/<código del canal>/…`, o a `marketplace/…` si las sube el superadministrador.
-- Antes de guardar un original se gira según su EXIF, se reduce a 2000 px y se le quitan los metadatos (GPS incluido).
-- La caché de transformaciones de las URLs antiguas (`/assets/…?preset=`) sigue en disco.
+**Al guardar:**
+- las imágenes nuevas van a `talleres/<código del canal>/…`, o a `marketplace/…` si las sube el superadministrador;
+- antes de guardar un original se gira según su EXIF, se reduce a 2000 px y se le quitan los metadatos (GPS incluido).
 
-**Opcional:** `CLOUDINARY_CLOUD_NAME=<cloud_name>` en `storefront.env` limita el optimizador de imágenes de la tienda a esa cuenta. Sin ella acepta cualquier ruta de `res.cloudinary.com`.
+**Cupo por taller (ECOMM-105):** cada taller tiene **5 GB** de imágenes en el sistema (`WORKSHOP_IMAGE_QUOTA_GB` en `server.env`; por defecto 5).
+- **Cálculo:** suma el tamaño de los originales asignados a su canal. No cuentan las fotos trasladadas a su Cloudinary.
+- **Desde el 80 %:** el taller ve un aviso en Multivendedor → Imágenes y en la campana del dashboard, que le sugiere conectar su Cloudinary.
+- **Al 100 %:** se rechazan sus subidas nuevas, salvo que tenga Cloudinary conectado.
 
-**Migración de las imágenes existentes:** copia los archivos del disco con las mismas rutas, así que la base de datos no cambia. Se ejecuta en el release activo, después del despliegue que activa Cloudinary:
+**Cuenta de Cloudinary propia de cada taller (ECOMM-103):** se conecta desde Multivendedor → Imágenes. El secreto se cifra con `PAYMENT_CREDENTIALS_KEY`, la misma clave que PayPal.
+- **Al conectarla:** se trasladan las fotos de productos existentes, lo que libera el cupo.
+- **Después:** cada foto pasa a la cuenta del taller cuando se asigna a un producto, con el trabajo del Worker `media-move-product-images`.
+- **Lo que no se traslada:** el logo, los QR de cobro, el fondo de la tienda ni las fotos del personal.
+- **Si la cuenta falla:** la foto se queda en el sistema y el taller ve una alerta.
+- **Copias del sistema:** la tarea `media-delete-moved-copies` las borra a los 8 días.
+- **Carpeta en la cuenta del taller:** `CLOUDINARY_FOLDER` (en producción `calzarte`, el valor por defecto si no se define; en desarrollo `calzarte-dev`).
 
-```bash
-boxd machine exec cevallos-marketplace -- 'cd /home/boxd/marketplace/apps/server && set -a && . ~/.config/cevallos/server.env && set +a && node dist/migrate-assets-to-cloudinary.js'          # simulación
-boxd machine exec cevallos-marketplace -- 'cd /home/boxd/marketplace/apps/server && set -a && . ~/.config/cevallos/server.env && set +a && node dist/migrate-assets-to-cloudinary.js --apply'
-```
+**Opcional:** `CLOUDINARY_CLOUD_NAME` en `storefront.env` restringe el optimizador de la tienda a una cuenta. Con cuentas de varios talleres no conviene definirla: el optimizador debe aceptar cualquier ruta de `res.cloudinary.com`.
 
-- **Hasta migrar**, las URLs nuevas de imágenes antiguas apuntan al CDN y no cargan. Por eso se migra justo después del despliegue. Las URLs antiguas en caché (`/assets/…`) siguen leyendo del disco.
-- **Se puede repetir:** omite lo que ya está en Cloudinary y comprueba cada archivo en el CDN.
-- **No borra el disco.** Conserva la copia local hasta confirmar la tienda y el dashboard.
-
-**Cuenta propia de cada taller (ECOMM-103):** desde Multivendedor → Imágenes, cada taller puede conectar su cuenta de Cloudinary. El secreto se cifra con `PAYMENT_CREDENTIALS_KEY`, la misma clave que PayPal.
-
-- **Traslado:** al asignar una foto a un producto, un trabajo del Worker (`media-move-product-images`) la mueve a la cuenta del taller.
-- **Si falla:** la foto se queda en el sistema y el taller ve una alerta.
-- **Copias del sistema:** la tarea programada `media-delete-moved-copies` las borra a los 8 días.
-- **Cuentas no permitidas:** un taller no puede conectar la cuenta del marketplace (`CLOUDINARY_URL`).
-
-**Volver al disco:** quitar `CLOUDINARY_URL` y reiniciar `cevallos-api`, `cevallos-worker` y `cevallos-admission`. Las imágenes subidas mientras estaba activo Cloudinary solo existen allí: habría que descargarlas antes.
+**Modo Cloudinary general (no usado):** con `CLOUDINARY_URL`, el sistema guardaría todo en esa cuenta, y `node dist/migrate-assets-to-cloudinary.js [--apply]` copiaría el disco a ella. Se conserva por si cambia la decisión, pero hoy no está activo.
 
 ## Actualizaciones automáticas desde GitLab
 

@@ -11,6 +11,8 @@ import { SellerProfile } from '../multivendor/entities/seller-profile.entity';
 import { accountIdentifier, parseAccountIdentifier } from './asset-storage';
 import { CloudinaryAssetStorageStrategy, CloudinaryCredentials, verifyCloudinaryCredentials } from './cloudinary-asset-storage-strategy';
 import { MediaPendingDeletion } from './entities/media-pending-deletion.entity';
+import { SellerMediaAccountConnectedEvent } from './events/seller-media-account-connected.event';
+import { WorkshopStorageService } from './workshop-storage.service';
 import { SellerMediaAccount } from './entities/seller-media-account.entity';
 import { MEDIA_OPTIONS, MediaOptions } from './media.options';
 
@@ -64,6 +66,7 @@ export class SellerMediaAccountService implements OnModuleInit {
         private eventBus: EventBus,
         private jobQueues: JobQueueService,
         private config: ConfigService,
+        private storage: WorkshopStorageService,
         @Inject(MEDIA_OPTIONS) private options: MediaOptions,
     ) {}
 
@@ -81,6 +84,8 @@ export class SellerMediaAccountService implements OnModuleInit {
         this.eventBus.ofType(AssetEvent).subscribe(event => {
             if (event.type === 'deleted') void this.deleteFromAccount(event.asset);
         });
+        // ECOMM-105: al conectar la cuenta se trasladan las fotos de productos que ya tenía el taller, para liberar su cupo.
+        this.eventBus.ofType(SellerMediaAccountConnectedEvent).subscribe(event => void this.enqueueChannelProducts(event.ctx, event.channelId));
     }
 
     // ---------- Configuración del taller (dashboard) ----------
@@ -103,6 +108,8 @@ export class SellerMediaAccountService implements OnModuleInit {
             verifiedAt: account?.verifiedAt ?? null,
             lastError: account?.lastError ?? null,
             lastErrorAt: account?.lastErrorAt ?? null,
+            storageUsedBytes: channelId ? await this.storage.usedBytes(ctx, channelId) : 0,
+            storageQuotaBytes: this.storage.quotaBytes,
         };
     }
 
@@ -131,6 +138,7 @@ export class SellerMediaAccountService implements OnModuleInit {
             verifiedAt: new Date(), lastError: null, lastErrorAt: null,
         });
         await repo.save(account);
+        await this.eventBus.publish(new SellerMediaAccountConnectedEvent(ctx, channelId));
         return this.status(ctx);
     }
 
@@ -151,6 +159,20 @@ export class SellerMediaAccountService implements OnModuleInit {
             for (const productId of new Set(productIds.map(String))) await this.queue.add({ ctx: ctx.serialize(), productId });
         } catch (error) {
             Logger.error(`No se pudo programar el traslado de fotos: ${error instanceof Error ? error.message : error}`, loggerCtx);
+        }
+    }
+
+    /** Programa el traslado de todos los productos vigentes del taller (al conectar su cuenta). */
+    async enqueueChannelProducts(ctx: RequestContext, channelId: number) {
+        try {
+            const rows: Array<{ productId: number }> = await this.connection.rawConnection.query(
+                `SELECT pc."productId" FROM "product_channels_channel" pc JOIN "product" p ON p."id" = pc."productId"
+                 WHERE pc."channelId" = $1 AND p."deletedAt" IS NULL`,
+                [channelId],
+            );
+            await this.enqueue(ctx, rows.map(row => row.productId));
+        } catch (error) {
+            Logger.error(`No se pudo programar el traslado de las fotos del taller ${channelId}: ${error instanceof Error ? error.message : error}`, loggerCtx);
         }
     }
 

@@ -6,8 +6,9 @@ export type CloudinaryStatus = {
     available: boolean; workshop: boolean; connected: boolean;
     cloudName: string | null; apiKey: string | null; verifiedAt: string | null;
     lastError: string | null; lastErrorAt: string | null;
+    storageUsedBytes: number; storageQuotaBytes: number;
 };
-const statusQuery = `query SellerCloudinary { currentSellerCloudinary { available workshop connected cloudName apiKey verifiedAt lastError lastErrorAt } }`;
+const statusQuery = `query SellerCloudinary { currentSellerCloudinary { available workshop connected cloudName apiKey verifiedAt lastError lastErrorAt storageUsedBytes storageQuotaBytes } }`;
 const saveMutation = `mutation SetSellerCloudinary($input: SellerCloudinaryInput!) { setCurrentSellerCloudinary(input: $input) { connected } }`;
 const removeMutation = `mutation RemoveSellerCloudinary { removeCurrentSellerCloudinary { connected } }`;
 
@@ -15,6 +16,31 @@ const inputClass = 'mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm
 /** El cliente GraphQL del dashboard antepone un prefijo técnico; al taller solo le sirve el motivo. */
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
 const dateTime = (value: string) => new Date(value).toLocaleString('es-EC');
+/** Igual que `formatGigabytes` del servidor: GB, o MB por debajo de 1 GB. */
+const gigabytes = (bytes: number) => bytes >= 1024 ** 3
+    ? `${(bytes / 1024 ** 3).toLocaleString('es-EC', { maximumFractionDigits: 2 })} GB`
+    : `${(bytes / 1024 ** 2).toLocaleString('es-EC', { maximumFractionDigits: 1 })} MB`;
+/** Desde el 80 % del cupo se sugiere Cloudinary (ECOMM-105). */
+const usage = (status: CloudinaryStatus) => status.storageQuotaBytes > 0 ? status.storageUsedBytes / status.storageQuotaBytes : 0;
+
+/** Espacio usado en el sistema y, cerca del límite, la sugerencia de conectar Cloudinary (ECOMM-105). */
+function StorageUsage({ status }: { status: CloudinaryStatus }) {
+    const ratio = usage(status);
+    const percent = Math.min(100, Math.round(ratio * 100));
+    const full = ratio >= 1;
+    return <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2"><span>Espacio usado</span><strong>{gigabytes(status.storageUsedBytes)} de {gigabytes(status.storageQuotaBytes)}</strong></div>
+        <div className="h-3 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Espacio de imágenes usado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+            <div className={`h-full ${full ? 'bg-destructive' : ratio >= 0.8 ? 'bg-amber-500' : 'bg-primary'}`} style={{ width: `${percent}%` }} />
+        </div>
+        <p className="text-xs text-muted-foreground">{percent} % · Cuenta el tamaño de los originales; las fotos que pasan a tu Cloudinary dejan de ocupar este espacio.</p>
+        {!status.connected && ratio >= 0.8 && <p role="alert" className={`rounded-md border p-2 text-xs ${full ? 'border-destructive/50 bg-destructive/10' : 'border-amber-500/50 bg-amber-500/10'}`}>
+            {full
+                ? <><strong>Alcanzaste tu límite: ya no puedes subir imágenes al sistema.</strong> Borra imágenes que no uses o conecta tu cuenta de Cloudinary: tus fotos de productos se guardarán ahí y liberarán este espacio.</>
+                : <><strong>Te queda poco espacio.</strong> Te recomendamos conectar tu cuenta de Cloudinary: tus fotos de productos se guardarán ahí y liberarán este espacio.</>}
+        </p>}
+    </div>;
+}
 
 /** Aviso del último traslado fallido: las fotos se están guardando en el sistema. */
 function FailureNotice({ status }: { status: CloudinaryStatus }) {
@@ -52,7 +78,7 @@ function ImageStoragePage() {
             await api.mutate(saveMutation, { input: { cloudName: String(form.get('cloudName') || ''), apiKey: String(form.get('apiKey') || ''), apiSecret: String(form.get('apiSecret') || '') } });
             await refresh();
             setEditing(false); setAccepted(false);
-            setMessage('Cuenta verificada y conectada. Las fotos que asignes a tus productos se guardarán en tu Cloudinary.');
+            setMessage('Cuenta verificada y conectada. Tus fotos de productos se están trasladando a tu Cloudinary en segundo plano; las nuevas irán ahí al asignarlas a un producto.');
         } catch (cause) {
             setFailure(reason(cause, 'No se pudo conectar la cuenta de Cloudinary.'));
         } finally { setBusy(false); }
@@ -78,9 +104,10 @@ function ImageStoragePage() {
             <Card className={status.connected ? '' : 'border-primary'}>
                 <CardHeader>
                     <CardTitle>Sistema {status.connected ? '' : '· en uso'}</CardTitle>
-                    <CardDescription>Predeterminado. Tus fotos se guardan en el almacenamiento del marketplace, sin configurar nada.</CardDescription>
+                    <CardDescription>Predeterminado. Tus imágenes se guardan en el servidor del marketplace, con un límite de {gigabytes(status.storageQuotaBytes)}.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
+                    <StorageUsage status={status} />
                     <p>Las fotos se reducen, se les quita la ubicación GPS y se entregan optimizadas a cada comprador.</p>
                     {status.connected && <Button type="button" variant="outline" onClick={disconnect} disabled={busy}>Volver al sistema</Button>}
                 </CardContent>
@@ -102,7 +129,7 @@ function ImageStoragePage() {
                     {status.available && (!status.connected || editing) && <form className="space-y-4" onSubmit={save}>
                         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                             <li><strong>Solo las fotos de productos</strong> van a tu cuenta. El logo, los QR de cobro, el fondo de tu tienda y las fotos de tu personal siguen en el sistema.</li>
-                            <li>Las fotos se suben primero al sistema y pasan a tu cuenta en segundo plano al asignarlas a un producto.</li>
+                            <li>Al conectar la cuenta, las fotos de tus productos actuales pasan a ella y liberan tu espacio del sistema. Las nuevas se suben primero al sistema y pasan a tu cuenta al asignarlas a un producto.</li>
                             <li>Si tu cuenta falla (cuota agotada, clave cambiada…), las fotos se quedan en el sistema y te avisamos aquí.</li>
                         </ul>
                         <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
@@ -148,6 +175,22 @@ export function addImageStorageMenuItem<T extends { sections: Array<{ id: string
             : { ...section, items: [...section.items, { id: 'image-storage', title: 'Imágenes', url: '/image-storage', icon: Images, requiresPermission: 'UpdateSeller' }] }),
     };
 }
+
+/** Alerta del dashboard desde el 80 % del cupo de imágenes del sistema, sin Cloudinary conectado (ECOMM-105). */
+export const storageQuotaAlert: DashboardAlertDefinition<CloudinaryStatus | null> = {
+    id: 'seller-image-storage-quota',
+    title: data => data && usage(data) >= 1 ? 'Sin espacio para imágenes' : 'Te queda poco espacio para imágenes',
+    description: data => data
+        ? `Usas ${gigabytes(data.storageUsedBytes)} de ${gigabytes(data.storageQuotaBytes)}. Conecta tu cuenta de Cloudinary en Multivendedor → Imágenes para guardar ahí las fotos de tus productos.`
+        : '',
+    severity: data => data && usage(data) >= 1 ? 'error' : 'warning',
+    check: async () => {
+        try { return ((await api.query(statusQuery)) as { currentSellerCloudinary: CloudinaryStatus }).currentSellerCloudinary; }
+        catch { return null; }
+    },
+    shouldShow: data => Boolean(data?.workshop && !data.connected && usage(data) >= 0.8),
+    recheckInterval: 300_000,
+};
 
 /** Alerta del dashboard cuando la cuenta del taller falló: las fotos se están guardando en el sistema. */
 export const cloudinaryFailureAlert: DashboardAlertDefinition<CloudinaryStatus | null> = {
