@@ -50,7 +50,8 @@ test('crea un bodeguero solo con permisos de consulta del canal propio', async (
 test('la migración añade ReadChannel a los roles de bodega antiguos, sin duplicarlo, y down() lo quita', async () => {
     const { rolePermissions } = require('../src/plugins/multivendor/services/warehouse-user.service');
     assert.ok(rolePermissions.BODEGUERO.includes('ReadChannel') && rolePermissions.DESPACHADOR.includes('ReadChannel'));
-    const { WarehouseRolesReadChannel1791777900000, withReadChannel, withoutReadChannel } = require('../src/migrations/1791777900000-warehouse-roles-read-channel');
+    const { WarehouseRolesReadChannel1791777900000 } = require('../src/migrations/1791777900000-warehouse-roles-read-channel');
+    const { withReadChannel, withoutReadChannel } = require('../src/plugins/multivendor/warehouse-role-permissions');
     assert.equal(withReadChannel(''), 'ReadChannel', 'sin coma sobrante con permisos vacíos');
     assert.equal(withReadChannel(null), 'ReadChannel');
     assert.equal(withReadChannel('Authenticated,ReadChannel'), 'Authenticated,ReadChannel');
