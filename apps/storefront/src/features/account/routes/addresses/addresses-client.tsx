@@ -1,5 +1,6 @@
 'use client';
 
+import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ interface AddressesClientProps {
 
 export function AddressesClient({ addresses, countries }: AddressesClientProps) {
     const t = useTranslations('Account');
+    const handleStale = useStaleDeploymentHandler();
     const router = useRouter();
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingAddress, setEditingAddress] = useState<CustomerAddress | null>(null);
@@ -86,8 +88,9 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
             await setDefaultShippingAddress(addressId);
             router.refresh();
         } catch (error) {
+            if (handleStale(error)) return;
             console.error('Error setting default shipping address:', error);
-            alert(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            alert(`${t('addressDefaultError')}: ${error instanceof Error ? error.message : ''}`);
         } finally {
             setSettingDefault(null);
         }
@@ -99,8 +102,9 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
             await setDefaultBillingAddress(addressId);
             router.refresh();
         } catch (error) {
+            if (handleStale(error)) return;
             console.error('Error setting default billing address:', error);
-            alert(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            alert(`${t('addressDefaultError')}: ${error instanceof Error ? error.message : ''}`);
         } finally {
             setSettingDefault(null);
         }
@@ -116,8 +120,9 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
             setDeleteDialogOpen(false);
             setAddressToDelete(null);
         } catch (error) {
+            if (handleStale(error)) return;
             console.error('Error deleting address:', error);
-            alert(`Error deleting address: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            alert(`${t('addressDeleteError')}: ${error instanceof Error ? error.message : ''}`);
         } finally {
             setIsDeleting(false);
         }
@@ -136,8 +141,9 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
             setDialogOpen(false);
             setEditingAddress(null);
         } catch (error) {
+            if (handleStale(error)) return;
             console.error('Error saving address:', error);
-            alert(`Error saving address: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            alert(`${t('addressSaveError')}: ${error instanceof Error ? error.message : ''}`);
         } finally {
             setIsSubmitting(false);
         }

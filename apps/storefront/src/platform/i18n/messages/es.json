@@ -31,6 +31,9 @@
       "thirdDigit": "El tercer dígito no corresponde a una cédula o un RUC válidos.",
       "verifier": "El dígito verificador no coincide: revisa el número.",
       "establishment": "El RUC debe terminar en el número de establecimiento (por ejemplo 001)."
-    }
+    },
+    "newVersion": "La tienda se actualizó a una versión nueva. Recargaremos la página: vuelve a intentarlo.",
+    "pageError": "No pudimos mostrar esta página.",
+    "retry": "Reintentar"
   }
 }

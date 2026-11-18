@@ -1,5 +1,6 @@
 "use client";
 
+import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
 import { useQueryClient } from "@tanstack/react-query";
 import { safeHtml } from "@/lib/safe-html";
 
@@ -31,6 +32,7 @@ interface ReviewStepProps {
 
 export default function ReviewStep({ onEditStep }: ReviewStepProps) {
   const t = useTranslations("Checkout");
+  const handleStale = useStaleDeploymentHandler();
   const { order, paymentMethods, selectedPaymentMethodCode, isGuest } =
     useCheckout();
   const client = useQueryClient();
@@ -63,6 +65,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
 
   const fail = (error: unknown) => {
     if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) throw error;
+    if (handleStale(error)) return;
     setErrorMessage(error instanceof Error ? error.message : t("unexpectedError"));
     setLoading(false);
   };

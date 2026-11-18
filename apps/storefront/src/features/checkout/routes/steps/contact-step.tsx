@@ -1,5 +1,6 @@
 'use client';
 
+import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,6 +24,7 @@ interface ContactFormData {
 
 export default function ContactStep({ onComplete }: ContactStepProps) {
   const t = useTranslations('Checkout');
+  const handleStale = useStaleDeploymentHandler();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<SetCustomerForOrderResult | null>(null);
@@ -77,6 +79,7 @@ export default function ContactStep({ onComplete }: ContactStepProps) {
         setError(result);
       }
     } catch (err) {
+      if (handleStale(err)) return;
       console.error('Error setting customer:', err);
       setError({ success: false, errorCode: 'UNKNOWN', message: t('unexpectedError') });
     } finally {

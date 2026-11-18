@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
+import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
 import { CheckCircle2, Clock3, ExternalLink, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
 import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
@@ -92,6 +93,7 @@ function TransferRow({ label, value, copy, mono }: { label: string; value: React
 
 function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: string; instruction: PaymentInstruction; details: PaymentDetails; onSent: () => void }) {
   const t = useTranslations("Checkout");
+  const handleStale = useStaleDeploymentHandler();
   const intlLocale = toIntlLocale(useLocale());
   const amountText = new Intl.NumberFormat(intlLocale, { style: "currency", currency: instruction.currencyCode }).format(instruction.amount / 100);
   const deadline = details.expiresAt ? new Intl.DateTimeFormat(intlLocale, { dateStyle: "long", timeStyle: "short", hourCycle: "h23" }).format(new Date(details.expiresAt)) : null;
@@ -120,6 +122,7 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
       setProof(null);
       onSent();
     } catch (cause) {
+      if (handleStale(cause)) return;
       setError(cause instanceof Error ? cause.message : t("unexpectedError"));
     } finally {
       setBusy(false);
@@ -155,6 +158,7 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
                 await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId);
                 onSent();
               } catch (cause) {
+                if (handleStale(cause)) return;
                 setError(cause instanceof Error ? cause.message : t("paypalError"));
               } finally {
                 setBusy(false);

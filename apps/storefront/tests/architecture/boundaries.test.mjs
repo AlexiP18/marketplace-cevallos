@@ -39,7 +39,12 @@ test('Next.js app files remain re-export shims', async () => {
         }
 
         let hasReExport = false;
-        for (const statement of source.statements) {
+        for (const [index, statement] of source.statements.entries()) {
+            // Next exige 'use client' en error.tsx aunque solo reexporte (ECOMM-106); es una directiva, no lógica.
+            const isUseClientDirective = index === 0
+                && ts.isExpressionStatement(statement)
+                && ts.isStringLiteral(statement.expression)
+                && statement.expression.text === 'use client';
             const isStylesheetImport = ts.isImportDeclaration(statement)
                 && !statement.importClause
                 && ts.isStringLiteral(statement.moduleSpecifier)
@@ -49,7 +54,7 @@ test('Next.js app files remain re-export shims', async () => {
                 && statement.moduleSpecifier
                 && ts.isStringLiteral(statement.moduleSpecifier);
             if (isExplicitReExport) hasReExport = true;
-            if (!isStylesheetImport && !isExplicitReExport) {
+            if (!isUseClientDirective && !isStylesheetImport && !isExplicitReExport) {
                 violations.push(`${path.relative(root, file)} contains behavior instead of only explicit re-exports`);
             }
         }

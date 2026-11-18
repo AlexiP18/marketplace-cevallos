@@ -1,5 +1,6 @@
 'use client';
 
+import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -18,6 +19,7 @@ interface DeliveryStepProps {
 
 export default function DeliveryStep({ onComplete }: DeliveryStepProps) {
   const t = useTranslations('Checkout');
+  const handleStale = useStaleDeploymentHandler();
   const locale = useLocale();
   const intlLocale = toIntlLocale(locale);
   const router = useRouter();
@@ -39,6 +41,7 @@ export default function DeliveryStep({ onComplete }: DeliveryStepProps) {
       router.refresh();
       onComplete();
     } catch (error) {
+      if (handleStale(error)) return;
       console.error('Error setting shipping method:', error);
     } finally {
       setSubmitting(false);

@@ -1,5 +1,6 @@
 'use client';
 
+import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +36,7 @@ interface AddressFormData {
 
 export default function ShippingAddressStep({ onComplete }: ShippingAddressStepProps) {
   const t = useTranslations('Checkout');
+  const handleStale = useStaleDeploymentHandler();
   const router = useRouter();
   const { addresses, countries, order, isGuest } = useCheckout();
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(() => {
@@ -106,6 +108,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
       router.refresh();
       onComplete();
     } catch (error) {
+      if (handleStale(error)) return;
       console.error('Error setting address:', error);
     } finally {
       setLoading(false);
@@ -121,8 +124,9 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
       router.refresh();
       setSelectedAddressId(newAddress.id);
     } catch (error) {
+      if (handleStale(error)) return;
       console.error('Error creating address:', error);
-      alert(`Error creating address: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      alert(`${t('addressCreateError')}: ${error instanceof Error ? error.message : ''}`);
     } finally {
       setSaving(false);
     }
@@ -135,6 +139,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
       router.refresh();
       onComplete();
     } catch (error) {
+      if (handleStale(error)) return;
       console.error('Error setting address:', error);
     } finally {
       setLoading(false);

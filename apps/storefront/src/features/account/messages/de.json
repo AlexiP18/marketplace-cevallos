@@ -114,6 +114,9 @@
     "phoneNumberHint": "Ecuadorianische Mobilnummer: 10 Ziffern, beginnend mit 09.",
     "phoneNumberValidation": "Gib eine 10-stellige ecuadorianische Mobilnummer ein, die mit 09 beginnt, zum Beispiel 096 264 6958.",
     "identification": "Ausweisnummer oder RUC (optional)",
-    "identificationHint": "Optional für Einzelkäufe; erforderlich für Großhandelsanfragen (B2B)."
+    "identificationHint": "Optional für Einzelkäufe; erforderlich für Großhandelsanfragen (B2B).",
+    "addressSaveError": "Die Adresse konnte nicht gespeichert werden",
+    "addressDeleteError": "Die Adresse konnte nicht gelöscht werden",
+    "addressDefaultError": "Die Standardadresse konnte nicht festgelegt werden"
   }
 }
