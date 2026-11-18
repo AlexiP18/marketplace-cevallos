@@ -6,7 +6,7 @@ Especificar los datos del modelo de calzado que se administran en la ficha del p
 ## Requirements
 
 ### Requirement: RNF-MV-02 Filtros JSONB indexados
-La búsqueda SHALL aceptar `SearchInput.footwear` con talla, color, capellada, suela y horma. Todos los atributos seleccionados SHALL coincidir en una misma variante activa y publicada en el canal actual. Los atributos SHALL persistirse en una proyección JSONB por variante, consultada mediante contención `@>` e índice GIN `jsonb_path_ops`. La horma SHALL ser un dato opcional del modelo, con máximo de 100 caracteres.
+La búsqueda SHALL aceptar `SearchInput.footwear` con talla, color, capellada y suela. Todos los atributos seleccionados SHALL coincidir en una misma variante activa y publicada en el canal actual. Los atributos SHALL persistirse en una proyección JSONB por variante, consultada mediante contención `@>` e índice GIN `jsonb_path_ops`. El producto MUST NOT tener horma; el filtro `horma` heredado SHALL ignorarse y sus valores SHALL estar vacíos.
 
 #### Scenario: Actualización de los atributos indexados
 - **WHEN** se guardan cambios de atributos de una variante

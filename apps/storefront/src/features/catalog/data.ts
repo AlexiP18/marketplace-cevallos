@@ -12,7 +12,7 @@ import {
 import { lengthForSize } from "@/features/products/size-guide";
 const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
   items{id productId sku name slug image priceWithTax currency stockAvailable channelCode workshop municipalVerified size lengthMm color material sole shelves}
-  totalItems totalModels workshops{code name} filters{talla color capellada suela horma} elapsedMs}}`) as unknown as TadaDocumentNode<
+  totalItems totalModels workshops{code name} filters{talla color capellada suela} elapsedMs}}`) as unknown as TadaDocumentNode<
   { calzarteCatalog: Omit<CatalogData, "demo"> },
   { input: Record<string, unknown> }
 >;

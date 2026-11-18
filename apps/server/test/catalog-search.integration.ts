@@ -25,7 +25,7 @@ async function main() {
         const sellerCtx = ctx.copy(); (sellerCtx as any)._channel = await channels.findOne(ctx, sellers[0].id);
         const otherCtx = ctx.copy(); (otherCtx as any)._channel = await channels.findOne(ctx, sellers[1].id);
         const stamp = Date.now();
-        const product = await app.get(ProductService).create(sellerCtx, {translations: [{languageCode: ctx.languageCode, name: 'Calzado índice', slug: `catalog-${stamp}`, description: 'Calzado artesanal'}], customFields: {horma: 'AnatómiCa', capellada: ['Cuero'], suela: ['TR']}});
+        const product = await app.get(ProductService).create(sellerCtx, {translations: [{languageCode: ctx.languageCode, name: 'Calzado índice', slug: `catalog-${stamp}`, description: 'Calzado artesanal'}], customFields: {capellada: ['Cuero'], suela: ['TR']}});
         const groups = app.get(ProductOptionGroupService), options = app.get(ProductOptionService);
         const size = await groups.create(sellerCtx, {code: `calzado-talla-${stamp}`, translations: [{languageCode: ctx.languageCode, name: 'Talla'}]});
         const cut = await groups.create(sellerCtx, {code: `calzado-capellada-${stamp}`, translations: [{languageCode: ctx.languageCode, name: 'Capellada'}]});
@@ -51,7 +51,7 @@ async function main() {
                 WHERE v.id=ANY($2::int[]) ON CONFLICT DO NOTHING`, [template.row, ids, ctx.languageCode, ctx.channelId]);
         }
         await index(variants.map(v => Number(v.id)));
-        const filter = {talla: '38', color: 'ROJO', capellada: 'Cuero', suela: 'TR', horma: 'Anatómica'};
+        const filter = {talla: '38', color: 'ROJO', capellada: 'Cuero', suela: 'TR'};
         const attributes = (await sql('SELECT attributes FROM footwear_catalog_attribute WHERE "variantId"=$1', [variants[0].id]))[0].attributes;
         for (const [key, value] of Object.entries(normalizedFootwearFilters(filter))) assert.ok(value.every(item => attributes[key]?.includes(item)), `Proyección ${key}: ${JSON.stringify(attributes)}`);
         assert.equal(await catalog.getTotalCount(ctx, {footwear: filter}, true), 1, JSON.stringify(await sql('SELECT p.enabled AS product,v.enabled AS variant,si.* FROM product_variant v JOIN product p ON p.id=v."productId" LEFT JOIN search_index_item si ON si."productVariantId"=v.id WHERE v.id=$1', [variants[0].id])));
@@ -82,14 +82,16 @@ async function main() {
         assert.equal(await catalog.getTotalCount(ctx, {footwear: filter, collectionId:'99',collectionIds:['10']}, true), 0);
         assert.deepEqual(await catalog.getCollectionIds(ctx, {footwear: filter,groupByProduct:true}, true), new Map([['10',1],['20',1]]));
         await sql('UPDATE search_index_item SET "facetValueIds"=\'\',"collectionIds"=\'\',"collectionSlugs"=\'\' WHERE "productVariantId"=$1', [variants[0].id]);
-        assert.ok((await catalog.filterValues(ctx)).horma.includes('anatomica'));
-        assert.throws(() => normalizedFootwearFilters({horma: 'x'.repeat(101)}));
+        // ECOMM-109: la horma ya no existe; el filtro antiguo se acepta pero no filtra y sus valores salen vacíos.
+        assert.deepEqual((await catalog.filterValues(ctx)).horma, []);
+        assert.equal(await catalog.getTotalCount(ctx, {footwear: {...filter, horma: 'Anatomica'} as any}, true), 1);
+        assert.throws(() => normalizedFootwearFilters({suela: 'x'.repeat(101)}));
         assert.throws(() => normalizedFootwearFilters({talla: {} as any}));
         // Projection changes must commit/roll back with the source, without relying on an indexing job.
         await assert.rejects(connection.withTransaction(sellerCtx, async tx => {
-            await connection.getRepository(tx, 'Product').query('UPDATE product SET "customFieldsHorma"=\'Prueba\' WHERE id=$1', [product.id]);
+            await connection.getRepository(tx, 'Product').query('UPDATE product SET "customFieldsSuela"=\'["Prueba"]\' WHERE id=$1', [product.id]);
             const [row] = await connection.getRepository(tx, 'Product').query('SELECT attributes FROM footwear_catalog_attribute WHERE "variantId"=$1', [variants[0].id]);
-            assert.deepEqual(row.attributes.horma, ['prueba']); throw new Error('rollback de prueba');
+            assert.deepEqual(row.attributes.suela, ['prueba']); throw new Error('rollback de prueba');
         }), /rollback de prueba/);
         assert.equal(await catalog.getTotalCount(ctx, {footwear: filter}, true), 1);
         await sql('UPDATE product_option_translation SET name=\'Nobuk\' WHERE "baseId"=$1', [leather.id]);
