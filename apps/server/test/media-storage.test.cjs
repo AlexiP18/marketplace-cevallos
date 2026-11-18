@@ -164,7 +164,7 @@ test('la configuración usa Cloudinary solo con CLOUDINARY_URL, y las etiquetas 
     assert.match(config, /namingStrategy: new ChannelAssetNamingStrategy\(\)/);
     assert.match(config, /cloudinaryUrl: process\.env\.CLOUDINARY_URL,/);
     assert.match(config, /const cloudinaryFolder = process\.env\.CLOUDINARY_FOLDER \|\| \(IS_DEV \? 'calzarte-dev' : 'calzarte'\);/);
-    assert.match(config, /MediaPlugin\.init\(\{ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl\(process\.env\.CLOUDINARY_URL\)\?\.cloudName \}\)/, 'las cuentas de los talleres usan la misma carpeta y no pueden ser la del sistema');
+    assert.match(config, /MediaPlugin\.init\(\{ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl\(process\.env\.CLOUDINARY_URL\)\?\.cloudName,/, 'las cuentas de los talleres usan la misma carpeta y no pueden ser la del sistema');
     const labels = fs.readFileSync(path.join(__dirname, '../src/plugins/labeling/services/label-pdf.service.ts'), 'utf8');
     assert.match(labels, /assetStorageStrategy\.readFileToBuffer\(asset\.preview\)/);
     assert.doesNotMatch(labels, /options\.assets/);

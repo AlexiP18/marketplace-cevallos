@@ -48,6 +48,9 @@ No es obligatorio crear una clase repositorio por entidad ni interfaces para cad
 - El código compartido de representación o cálculo no importa servicios Nest, credenciales ni persistencia. Las funciones específicas de navegador o Node se mantienen en su adaptador y no se ejecutan en la plataforma equivocada.
 - El storefront conserva sus [límites ya documentados](../apps/storefront/docs/architecture.md): rutas delgadas, funcionalidades propietarias y acceso a otras funcionalidades mediante módulos públicos, no sus componentes internos.
 
+### Consulta de cupo de imágenes (ECOMM-105)
+`WorkshopStorageService.usedBytes` suma `asset.fileSize` de las imágenes del canal del taller (`asset_channels_channel`) que no están en una cuenta propia (`source NOT LIKE 'cuenta/%'`). Es de solo lectura y está limitada al canal. `WorkshopStorageQuotaInterceptor` la consulta antes de `createAssets` de la Admin API, porque la estrategia de almacenamiento no recibe el contexto.
+
 ### Acoplamiento registrado: traslado de fotos (ECOMM-103)
 `SellerMediaAccountService.isProtected` lee en una sola consulta varias tablas que no son suyas: `seller_profile` (`logoId` y `digitalWallets` con `qrAssetId`), `administrator_personal_profile.photoId`, `workshop_storefront.backgroundImageId` y `asset_channels_channel`. Así decide que una imagen no es solo foto de producto.
 

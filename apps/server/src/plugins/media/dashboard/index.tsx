@@ -1,9 +1,9 @@
 import { defineDashboardExtension } from '@vendure/dashboard';
 
-import { addImageStorageMenuItem, cloudinaryFailureAlert, imageStorageRoute } from './image-storage';
+import { addImageStorageMenuItem, cloudinaryFailureAlert, imageStorageRoute, storageQuotaAlert } from './image-storage';
 
 defineDashboardExtension({
     routes: [imageStorageRoute],
     navSections: addImageStorageMenuItem,
-    alerts: [cloudinaryFailureAlert],
+    alerts: [cloudinaryFailureAlert, storageQuotaAlert],
 });
