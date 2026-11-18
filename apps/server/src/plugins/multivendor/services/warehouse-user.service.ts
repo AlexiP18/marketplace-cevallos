@@ -9,9 +9,13 @@ import { WarehouseRole, WarehouseUser } from '../entities/warehouse-user.entity'
 
 type WarehouseUserInput = { id?: ID; firstName: string; lastName: string; emailAddress: string; password?: string; role: WarehouseRole };
 
-const rolePermissions: Record<Exclude<WarehouseRole, 'ADMINISTRADOR'>, Permission[]> = {
-    BODEGUERO: [Permission.Authenticated, Permission.ReadCatalog, Permission.ReadProduct, Permission.ReadAsset, Permission.ReadOrder],
-    DESPACHADOR: [Permission.Authenticated, Permission.ReadOrder, 'ManageWarehouseDispatch' as Permission],
+/**
+ * ReadChannel (ECOMM-107): el dashboard lista los canales del usuario al arrancar; sin él respondía 403 y el usuario
+ * volvía al formulario. ScopedChannelSellerResolver limita esa lista a los canales del propio usuario.
+ */
+export const rolePermissions: Record<Exclude<WarehouseRole, 'ADMINISTRADOR'>, Permission[]> = {
+    BODEGUERO: [Permission.Authenticated, Permission.ReadChannel, Permission.ReadCatalog, Permission.ReadProduct, Permission.ReadAsset, Permission.ReadOrder],
+    DESPACHADOR: [Permission.Authenticated, Permission.ReadChannel, Permission.ReadOrder, 'ManageWarehouseDispatch' as Permission],
 };
 
 @Injectable()

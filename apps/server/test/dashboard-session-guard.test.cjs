@@ -74,12 +74,14 @@ test('cerrar sesión también olvida el canal', async () => {
     assert.deepEqual([win.localStorage.getItem('vendure-session-token'), win.localStorage.getItem('vendure-selected-channel-token')], [null, null]);
 });
 
+const withSession = { authorization: 'Bearer jwt', 'content-type': 'application/json' };
+
 test('un 403 en las consultas de arranque limpia la sesión y el canal y recarga una sola vez', async () => {
     for (const name of ['CurrentUserInformation', 'ChannelInformation']) {
         const win = windowWith(403, { 'vendure-selected-channel-token': 'nike' });
         installDashboardSessionGuard(win);
-        await win.fetch('https://marketplace-cevallos.com/admin-api?languageCode=es', { body: query(`query ${name} {\n  activeChannel { id }\n}`) });
-        await win.fetch('https://marketplace-cevallos.com/admin-api?languageCode=es', { body: query(`query ${name} {\n  activeChannel { id }\n}`) });
+        await win.fetch('https://marketplace-cevallos.com/admin-api?languageCode=es', { body: query(`query ${name} {\n  activeChannel { id }\n}`), headers: withSession });
+        await win.fetch('https://marketplace-cevallos.com/admin-api?languageCode=es', { body: query(`query ${name} {\n  activeChannel { id }\n}`), headers: withSession });
         assert.deepEqual([win.localStorage.getItem('vendure-session-token'), win.localStorage.getItem('vendure-selected-channel-token'), win.reloads], [null, null, 1], name);
     }
 });
@@ -90,4 +92,23 @@ test('un 403 de otra pantalla (permiso que el usuario no tiene) no cierra la ses
     await win.fetch('https://marketplace-cevallos.com/admin-api', { body: query('query SellerProfileDetail($id: ID!) {\n  sellerProfile(id: $id) { id }\n}') });
     await win.fetch('https://marketplace-cevallos.com/admin-api', { body: 'multipart' });
     assert.deepEqual([win.localStorage.getItem('vendure-session-token'), win.localStorage.getItem('vendure-selected-channel-token'), win.reloads], ['jwt', 'nike', 0]);
+});
+
+// ECOMM-107: un bodeguero entraba y volvía al formulario porque la lista de canales le respondía 403.
+test('un 403 en la lista de canales (rol sin ReadChannel) no cierra la sesión', async () => {
+    const win = windowWith(403, { 'vendure-selected-channel-token': 'nike' });
+    installDashboardSessionGuard(win);
+    await win.fetch('https://marketplace-cevallos.com/admin-api', { body: query('query ChannelInformation {\n  channels {\n    items { id }\n  }\n}'), headers: withSession });
+    assert.deepEqual([win.localStorage.getItem('vendure-session-token'), win.localStorage.getItem('vendure-selected-channel-token'), win.reloads], ['jwt', 'nike', 0]);
+});
+
+test('las consultas anónimas del formulario (403 sin sesión) no gastan la recarga', async () => {
+    const win = windowWith(403);
+    installDashboardSessionGuard(win);
+    await win.fetch('https://marketplace-cevallos.com/admin-api', { body: query('query CurrentUserInformation {\n  me { id }\n}'), headers: { 'content-type': 'application/json' } });
+    assert.deepEqual([win.reloads, win.sessionStorage.getItem('calzarte-session-reset')], [0, null]);
+    // Con sesión (Headers del navegador), sí cuenta.
+    const headers = { get: name => (name === 'authorization' ? 'Bearer jwt' : null) };
+    await win.fetch('https://marketplace-cevallos.com/admin-api', { body: query('query CurrentUserInformation {\n  me { id }\n}'), headers });
+    assert.equal(win.reloads, 1);
 });

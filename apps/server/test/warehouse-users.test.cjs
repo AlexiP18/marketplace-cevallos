@@ -44,6 +44,15 @@ test('crea un bodeguero solo con permisos de consulta del canal propio', async (
     assert.equal(state.roles[1].code, 'warehouse-bodeguero-2');
     assert.ok(!state.roles[1].permissions.includes('UpdateProduct'));
     assert.ok(!state.roles[1].permissions.includes('UpdateOrder'));
+    assert.ok(state.roles[1].permissions.includes('ReadChannel'), 'el dashboard lista los canales del usuario al arrancar (ECOMM-107)');
+});
+
+test('los roles de bodega antiguos reciben ReadChannel con una migración', () => {
+    const { rolePermissions } = require('../src/plugins/multivendor/services/warehouse-user.service');
+    assert.ok(rolePermissions.BODEGUERO.includes('ReadChannel') && rolePermissions.DESPACHADOR.includes('ReadChannel'));
+    const migration = require('fs').readFileSync(require('path').join(__dirname, '../src/migrations/1791777900000-warehouse-roles-read-channel.ts'), 'utf8');
+    assert.match(migration, /"code" LIKE 'warehouse-bodeguero-%' OR "code" LIKE 'warehouse-despachador-%'/);
+    assert.match(migration, /NOT LIKE '%,ReadChannel,%'/, 'no duplica el permiso');
 });
 
 test('impide gestionar usuarios de otro canal o sin rol administrador', async () => {
