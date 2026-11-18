@@ -36,6 +36,8 @@ import { WarehouseStockLocationStrategy } from './plugins/warehouse/warehouse-st
 import { createPayPalPaymentHandler, CredentialsCipher } from './plugins/payments';
 import { ChannelAssetNamingStrategy } from './plugins/media/channel-asset-naming-strategy';
 import { mediaStorageFactory } from './plugins/media/asset-storage';
+import { MediaPlugin } from './plugins/media/media.plugin';
+import { parseCloudinaryUrl } from './plugins/media/cloudinary-asset-storage-strategy';
 import 'dotenv/config';
 import path from 'path';
 
@@ -69,6 +71,9 @@ const emailDelivery = smtpHost
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD || '' } : undefined } }
     : { devMode: true as const, outputPath: path.join(__dirname, '../static/email/test-emails'), route: 'mailbox' };
 const publicApiOrigin = IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!;
+/** Carpeta raíz de las imágenes en Cloudinary, en la cuenta del sistema y en las de los talleres (ECOMM-102/103). */
+const cloudinaryFolder = process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte');
+
 /** Lado mayor de las vistas previas de imágenes (ECOMM-101). */
 export const PREVIEW_MAX_SIZE = 1600;
 
@@ -167,7 +172,7 @@ export const config: VendureConfig = {
             namingStrategy: new ChannelAssetNamingStrategy(),
             storageStrategyFactory: mediaStorageFactory({
                 cloudinaryUrl: process.env.CLOUDINARY_URL,
-                cloudinaryFolder: process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte'),
+                cloudinaryFolder,
             }),
         }),
         DefaultSchedulerPlugin.init(),
@@ -191,6 +196,7 @@ export const config: VendureConfig = {
             autoApproveSellers: false,
         }),
         LabelingPlugin.init({ privateFiles }),
+        MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl(process.env.CLOUDINARY_URL)?.cloudName }),
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,
         ReviewsPlugin,

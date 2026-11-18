@@ -20,6 +20,41 @@ export function parseCloudinaryUrl(value?: string): CloudinaryCredentials | unde
 
 const imageExtensions = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'tif', 'tiff', 'bmp', 'svg', 'ico', 'heic', 'heif']);
 const videoExtensions = new Set(['mp4', 'webm', 'mov', 'ogv', 'mp3', 'wav', 'ogg', 'm4a', 'aac']);
+/** Normaliza un identificador de Vendure y rechaza rutas con `..` o segmentos vacíos. */
+export function cleanIdentifier(identifier: string): string {
+    const clean = identifier.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!clean || clean.split('/').some(part => !part || part === '.' || part === '..')) throw new Error(`Identificador de archivo no válido: ${identifier}`);
+    return clean;
+}
+
+/**
+ * Tipo de recurso y public_id de una ruta completa de Cloudinary (`calzarte/talleres/nike/source/3f/foto.jpg`).
+ * Las imágenes y vídeos se guardan sin extensión, como pide Cloudinary; los demás archivos (raw), con ella.
+ */
+export function locateCloudinaryPath(fullPath: string): { type: ResourceType; publicId: string; extension: string } {
+    const clean = cleanIdentifier(fullPath);
+    const extension = path.posix.extname(clean).slice(1).toLowerCase();
+    const type: ResourceType = imageExtensions.has(extension) ? 'image' : videoExtensions.has(extension) ? 'video' : 'raw';
+    return { type, publicId: type === 'raw' ? clean : clean.slice(0, clean.length - extension.length - 1), extension };
+}
+
+/** URL del CDN de una ruta completa; con `optimized`, las imágenes salen en el mejor formato y calidad para cada navegador. */
+export function cloudinaryDeliveryUrl(cloudName: string, fullPath: string, optimized: boolean): string {
+    const { type, publicId, extension } = locateCloudinaryPath(fullPath);
+    const transformation = optimized && type === 'image' ? 'f_auto,q_auto/' : '';
+    const file = type === 'raw' ? publicId : `${publicId}.${extension}`;
+    return `https://res.cloudinary.com/${cloudName}/${type}/upload/${transformation}v1/${file.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** Comprueba cloud name, API key y API secret con la API de administración (`/ping`). */
+export async function verifyCloudinaryCredentials(credentials: CloudinaryCredentials, request: Fetch = fetch): Promise<boolean> {
+    if (!/^[a-z0-9_-]{1,100}$/i.test(credentials.cloudName)) return false;
+    const response = await request(`https://api.cloudinary.com/v1_1/${credentials.cloudName}/ping`, { headers: { authorization: basicAuth(credentials) } });
+    return response.ok;
+}
+
+const basicAuth = (credentials: CloudinaryCredentials) => `Basic ${Buffer.from(`${credentials.apiKey}:${credentials.apiSecret}`).toString('base64')}`;
+
 /** Caché de transformaciones del servidor de imágenes (URLs antiguas `/assets/...?preset=`): se queda en disco. */
 const isLocalKey = (key: string) => /^cache\//.test(key);
 const RECENT_MS = 120_000;
@@ -48,13 +83,31 @@ export class CloudinaryAssetStorageStrategy implements AssetStorageStrategy {
 
     async writeFileFromBuffer(fileName: string, data: Buffer): Promise<string> {
         if (isLocalKey(fileName)) return this.local.writeFileFromBuffer(fileName, data);
-        const location = this.locate(fileName);
-        const result = await this.call('POST', `${location.type}/upload`, this.signed({ public_id: location.publicId, overwrite: 'false' }), data, path.basename(fileName));
-        // Con overwrite=false, Cloudinary devuelve el recurso existente en lugar de reemplazarlo: no se debe apuntar
-        // dos imágenes de Vendure al mismo archivo.
-        if (result.existing) throw new Error(`Ya existe un archivo con el nombre ${fileName} en Cloudinary.`);
+        await this.upload(this.fullPath(fileName), data, false);
         this.remember(fileName, data);
         return fileName;
+    }
+
+    /**
+     * Sube una ruta completa con `overwrite=false`. Si ya existe, Cloudinary devuelve el recurso existente en lugar de
+     * reemplazarlo: se rechaza (no se deben apuntar dos imágenes al mismo archivo) salvo con `allowExisting`, que usan
+     * los reintentos de la migración y del traslado a la cuenta de un taller (ECOMM-103).
+     */
+    async upload(fullPath: string, data: Buffer, allowExisting: boolean): Promise<void> {
+        const location = locateCloudinaryPath(fullPath);
+        const result = await this.call('POST', `${location.type}/upload`, this.signed({ public_id: location.publicId, overwrite: 'false' }), data, path.posix.basename(fullPath));
+        if (result.existing && !allowExisting) throw new Error(`Ya existe un archivo con el nombre ${fullPath} en Cloudinary.`);
+    }
+
+    /** Elimina una ruta completa (con su carpeta) de esta cuenta. */
+    async destroyPath(fullPath: string): Promise<void> {
+        const location = locateCloudinaryPath(fullPath);
+        await this.call('POST', `${location.type}/destroy`, this.signed({ public_id: location.publicId, invalidate: 'true' }));
+    }
+
+    /** Ruta completa en Cloudinary de un identificador de Vendure: `<carpeta>/<identificador>`. */
+    fullPath(identifier: string): string {
+        return `${this.folder}/${cleanIdentifier(identifier)}`;
     }
 
     async writeFileFromStream(fileName: string, data: Stream): Promise<string> {
@@ -77,9 +130,8 @@ export class CloudinaryAssetStorageStrategy implements AssetStorageStrategy {
 
     async deleteFile(identifier: string): Promise<void> {
         if (isLocalKey(identifier)) return this.local.deleteFile(identifier);
-        const location = this.locate(identifier);
         this.recent.delete(identifier);
-        await this.call('POST', `${location.type}/destroy`, this.signed({ public_id: location.publicId, invalidate: 'true' }));
+        await this.destroyPath(this.fullPath(identifier));
         // Copia anterior a la migración, si la hay.
         if (await this.local.fileExists(identifier)) await this.local.deleteFile(identifier);
     }
@@ -89,7 +141,7 @@ export class CloudinaryAssetStorageStrategy implements AssetStorageStrategy {
         if (this.recent.has(fileName)) return true;
         const location = this.locate(fileName);
         const encoded = location.publicId.split('/').map(encodeURIComponent).join('/');
-        const response = await this.request(`${this.apiBase()}/resources/${location.type}/upload/${encoded}`, { headers: { authorization: this.basicAuth() } });
+        const response = await this.request(`${this.apiBase()}/resources/${location.type}/upload/${encoded}`, { headers: { authorization: basicAuth(this.credentials) } });
         if (response.ok) return true;
         if (response.status === 404) return this.local.fileExists(fileName);
         throw new Error(`Cloudinary respondió ${response.status} al comprobar ${fileName}.`);
@@ -101,23 +153,14 @@ export class CloudinaryAssetStorageStrategy implements AssetStorageStrategy {
         return this.deliveryUrl(identifier, true);
     }
 
-    /** URL del CDN: con `optimized`, las imágenes salen en el mejor formato y calidad para cada navegador. */
+    /** URL del CDN de un identificador de Vendure (ver {@link cloudinaryDeliveryUrl}). */
     deliveryUrl(identifier: string, optimized: boolean): string {
-        const { type, publicId, extension } = this.locate(identifier);
-        const transformation = optimized && type === 'image' ? 'f_auto,q_auto/' : '';
-        const file = type === 'raw' ? publicId : `${publicId}.${extension}`;
-        const encoded = file.split('/').map(encodeURIComponent).join('/');
-        return `https://res.cloudinary.com/${this.credentials.cloudName}/${type}/upload/${transformation}v1/${encoded}`;
+        return cloudinaryDeliveryUrl(this.credentials.cloudName, this.fullPath(identifier), optimized);
     }
 
-    /** Tipo de recurso y public_id en Cloudinary; las imágenes y vídeos se guardan sin extensión, como pide Cloudinary. */
-    locate(identifier: string): { type: ResourceType; publicId: string; extension: string } {
-        const clean = identifier.replace(/\\/g, '/').replace(/^\/+/, '');
-        if (!clean || clean.split('/').some(part => !part || part === '.' || part === '..')) throw new Error(`Identificador de archivo no válido: ${identifier}`);
-        const extension = path.posix.extname(clean).slice(1).toLowerCase();
-        const type: ResourceType = imageExtensions.has(extension) ? 'image' : videoExtensions.has(extension) ? 'video' : 'raw';
-        const withoutExtension = type === 'raw' ? clean : clean.slice(0, clean.length - extension.length - 1);
-        return { type, publicId: `${this.folder}/${withoutExtension}`, extension };
+    /** Tipo de recurso y public_id en Cloudinary de un identificador de Vendure. */
+    locate(identifier: string) {
+        return locateCloudinaryPath(this.fullPath(identifier));
     }
 
     private remember(identifier: string, data: Buffer) {
@@ -130,10 +173,6 @@ export class CloudinaryAssetStorageStrategy implements AssetStorageStrategy {
 
     private apiBase() {
         return `https://api.cloudinary.com/v1_1/${this.credentials.cloudName}`;
-    }
-
-    private basicAuth() {
-        return `Basic ${Buffer.from(`${this.credentials.apiKey}:${this.credentials.apiSecret}`).toString('base64')}`;
     }
 
     /** Parámetros firmados de la API de subida: SHA-1 de los parámetros ordenados más el secreto. */

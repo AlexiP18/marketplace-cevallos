@@ -57,6 +57,13 @@ boxd machine exec cevallos-marketplace -- 'cd /home/boxd/marketplace/apps/server
 - **Se puede repetir:** omite lo que ya está en Cloudinary y comprueba cada archivo en el CDN.
 - **No borra el disco.** Conserva la copia local hasta confirmar la tienda y el dashboard.
 
+**Cuenta propia de cada taller (ECOMM-103):** desde Multivendedor → Imágenes, cada taller puede conectar su cuenta de Cloudinary. El secreto se cifra con `PAYMENT_CREDENTIALS_KEY`, la misma clave que PayPal.
+
+- **Traslado:** al asignar una foto a un producto, un trabajo del Worker (`media-move-product-images`) la mueve a la cuenta del taller.
+- **Si falla:** la foto se queda en el sistema y el taller ve una alerta.
+- **Copias del sistema:** la tarea programada `media-delete-moved-copies` las borra a los 8 días.
+- **Cuentas no permitidas:** un taller no puede conectar la cuenta del marketplace (`CLOUDINARY_URL`).
+
 **Volver al disco:** quitar `CLOUDINARY_URL` y reiniciar `cevallos-api`, `cevallos-worker` y `cevallos-admission`. Las imágenes subidas mientras estaba activo Cloudinary solo existen allí: habría que descargarlas antes.
 
 ## Actualizaciones automáticas desde GitLab

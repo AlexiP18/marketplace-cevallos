@@ -9,7 +9,7 @@ const sharp = require('sharp');
 const { normalizeSourceImage, SOURCE_MAX_SIZE } = require('../src/plugins/media/image-normalization');
 const { ChannelAssetNamingStrategy, channelAssetFolder } = require('../src/plugins/media/channel-asset-naming-strategy');
 const { CloudinaryAssetStorageStrategy, parseCloudinaryUrl } = require('../src/plugins/media/cloudinary-asset-storage-strategy');
-const { NormalizedSourceStorageStrategy } = require('../src/plugins/media/asset-storage');
+const { MediaStorageStrategy } = require('../src/plugins/media/asset-storage');
 
 const credentials = { cloudName: 'demo', apiKey: '1234', apiSecret: 'secreto' };
 
@@ -66,7 +66,7 @@ test('las imágenes que ya cumplen, y los archivos que no son fotos, se guardan 
 
 test('solo se normalizan los originales; las vistas previas y la caché se guardan tal cual', async () => {
     const inner = memoryStorage();
-    const storage = new NormalizedSourceStorageStrategy(inner);
+    const storage = new MediaStorageStrategy(inner);
     const big = await photo(3000, 1000);
     await storage.writeFileFromStream('talleres/nike/source/3f/foto.jpg', Readable.from(big));
     await storage.writeFileFromBuffer('talleres/nike/preview/3f/foto__preview.jpg', big);
@@ -163,7 +163,8 @@ test('la configuración usa Cloudinary solo con CLOUDINARY_URL, y las etiquetas 
     const config = fs.readFileSync(path.join(__dirname, '../src/vendure-config.ts'), 'utf8');
     assert.match(config, /namingStrategy: new ChannelAssetNamingStrategy\(\)/);
     assert.match(config, /cloudinaryUrl: process\.env\.CLOUDINARY_URL,/);
-    assert.match(config, /cloudinaryFolder: process\.env\.CLOUDINARY_FOLDER \|\| \(IS_DEV \? 'calzarte-dev' : 'calzarte'\)/);
+    assert.match(config, /const cloudinaryFolder = process\.env\.CLOUDINARY_FOLDER \|\| \(IS_DEV \? 'calzarte-dev' : 'calzarte'\);/);
+    assert.match(config, /MediaPlugin\.init\(\{ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl\(process\.env\.CLOUDINARY_URL\)\?\.cloudName \}\)/, 'las cuentas de los talleres usan la misma carpeta y no pueden ser la del sistema');
     const labels = fs.readFileSync(path.join(__dirname, '../src/plugins/labeling/services/label-pdf.service.ts'), 'utf8');
     assert.match(labels, /assetStorageStrategy\.readFileToBuffer\(asset\.preview\)/);
     assert.doesNotMatch(labels, /options\.assets/);
