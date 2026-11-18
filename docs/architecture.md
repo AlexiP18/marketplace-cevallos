@@ -19,7 +19,7 @@ El proyecto conserva un monorepo y un backend modular. Un módulo independiente 
 | `support` | Ayuda y soporte (ECOMM-85): preguntas frecuentes de compradores y talleres, y contactos de soporte técnico. Lectura pública en la tienda y para administradores en el dashboard; solo el superadministrador modifica. |
 | `notifications` | Correos transaccionales (ECOMM-87): manejadores de EmailPlugin, plantillas HTML diseñadas en RGE Studio (`static/email/templates`) y lecturas para su contenido. No cambia pedidos, clientes ni talleres. |
 | `payments` | Adaptador de PayPal (creación, captura y verificación de importe, moneda y referencia del pedido) y cifrado de credenciales de pago. La cuenta PayPal de cada taller y su cobro pertenecen a `marketplace`, las billeteras digitales (QR y enlace de pago, ECOMM-84) a `multivendor` y los comprobantes a `warehouse`. |
-| `media` | Almacenamiento de imágenes (ECOMM-102): estrategia de Cloudinary con carpeta por canal (`talleres/<código>`), disco local sin `CLOUDINARY_URL`, normalización de originales (orientación, 2000 px, sin metadatos) y migración. No es un plugin de Nest: se configura en `AssetServerPlugin`. Las etiquetas PDF y el catálogo público leen imágenes y URLs mediante `ConfigService.assetOptions.assetStorageStrategy`, no del disco. |
+| `media` | Imágenes (ECOMM-102/103). **Almacenamiento:** Cloudinary con carpeta por canal (`talleres/<código>`), o disco local sin `CLOUDINARY_URL`; normaliza los originales (orientación, 2000 px, sin metadatos) e incluye la migración. Se configura en `AssetServerPlugin`. **`MediaPlugin`:** cuenta de Cloudinary propia de cada taller, con el secreto cifrado como PayPal, y traslado de las fotos de sus productos. Las imágenes trasladadas usan identificadores `cuenta/<cloud>/…`, que el almacenamiento entrega sin credenciales. Las etiquetas PDF y el catálogo público leen imágenes y URLs mediante `ConfigService.assetOptions.assetStorageStrategy`, no del disco. |
 | Storefront | Funcionalidades de compra organizadas en `features`, con transporte e infraestructura en `platform`. |
 
 Las dependencias del negocio son explícitas: bodega consulta las emisiones de etiquetas y marketplace coordina catálogo, pedidos e inventario. Independencia no significa ausencia de integración, sino poder cambiar la implementación interna sin obligar a modificar consumidores que usan el mismo contrato.
@@ -47,6 +47,13 @@ No es obligatorio crear una clase repositorio por entidad ni interfaces para cad
 - Las colas tienen datos serializables y estables, contexto de canal validado y comportamiento definido ante reintentos. No se envían instancias de componentes ni conexiones a base de datos.
 - El código compartido de representación o cálculo no importa servicios Nest, credenciales ni persistencia. Las funciones específicas de navegador o Node se mantienen en su adaptador y no se ejecutan en la plataforma equivocada.
 - El storefront conserva sus [límites ya documentados](../apps/storefront/docs/architecture.md): rutas delgadas, funcionalidades propietarias y acceso a otras funcionalidades mediante módulos públicos, no sus componentes internos.
+
+### Acoplamiento registrado: traslado de fotos (ECOMM-103)
+`SellerMediaAccountService.isProtected` lee en una sola consulta varias tablas que no son suyas: `seller_profile` (`logoId` y `digitalWallets` con `qrAssetId`), `administrator_personal_profile.photoId`, `workshop_storefront.backgroundImageId` y `asset_channels_channel`. Así decide que una imagen no es solo foto de producto.
+
+- **Solo lectura:** no modifica esas tablas.
+- **Escritura:** cambia `asset.source` y `asset.preview` (Vendure no ofrece un servicio para mover el archivo de una imagen) y publica `AssetEvent` para el índice de búsqueda.
+- **Mantenimiento:** si cambia dónde se guardan esos logos, fotos o QR, hay que actualizar esta consulta.
 
 ## Comprobación de cada cambio
 
