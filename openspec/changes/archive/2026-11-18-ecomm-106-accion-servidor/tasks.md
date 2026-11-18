@@ -16,3 +16,4 @@
   - `next build`.
 - **El build detectó** que `error.tsx` debe llevar `'use client'` aunque solo reexporte. La regla de arquitectura ahora admite esa directiva como primera línea, y nada más.
 - **Revisión de GitLab Duo en !61:** sin `sessionStorage` (modo privado estricto) la protección contra bucles no funcionaba. Ahora la marca de recarga queda en `window.name`, que sobrevive a la recarga de la misma pestaña y conserva el resto de su contenido. Prueba nueva con el almacenamiento bloqueado: recarga una vez y la segunda no. La tienda pasa sus 129 pruebas.
+- **Segunda revisión de GitLab Duo:** si `sessionStorage` se lee pero no admite escrituras (`QuotaExceededError`), la marca quedaba en `window.name` y no se leía. Ahora se leen las dos y cuenta la más reciente. Prueba nueva; la tienda pasa sus 130 pruebas.

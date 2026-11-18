@@ -58,6 +58,20 @@ test('sin sessionStorage tampoco recarga en bucle: la marca queda en window.name
     assert.equal(calls.reloads, 1);
 });
 
+test('si sessionStorage se lee pero no admite escrituras, tampoco recarga en bucle', async () => {
+    const helper = await loadHelper();
+    const calls = {reloads: 0};
+    globalThis.window = {
+        name: '',
+        sessionStorage: {getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }},
+        alert: () => {},
+        location: {reload: () => { calls.reloads++; }},
+    };
+    assert.equal(helper.reloadForNewVersion('aviso'), true);
+    assert.equal(helper.reloadForNewVersion('aviso'), false, 'lee también la marca de window.name');
+    assert.equal(calls.reloads, 1);
+});
+
 test('direcciones, checkout y la red de seguridad usan el manejo de versión nueva', () => {
     const addresses = read('features/account/routes/addresses/addresses-client.tsx');
     assert.equal((addresses.match(/if \(handleStale\(error\)\) return;/g) || []).length, 4);

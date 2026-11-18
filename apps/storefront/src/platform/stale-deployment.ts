@@ -20,12 +20,16 @@ export function isStaleDeploymentError(error: unknown): boolean {
 /** Marca en `window.name` cuando no hay sessionStorage: también sobrevive a la recarga de la misma pestaña. */
 const NAME_MARK = /calzarte-version-reload:(\d+)/;
 
+/** La marca más reciente de las dos: sessionStorage puede leerse pero no aceptar escrituras (QuotaExceededError). */
 function lastReload(): number {
+    let fromStorage = 0;
     try {
-        return Number(window.sessionStorage.getItem(RELOAD_KEY) || 0);
+        fromStorage = Number(window.sessionStorage.getItem(RELOAD_KEY) || 0);
     } catch {
-        return Number(NAME_MARK.exec(window.name || '')?.[1] || 0);
+        // Sin sessionStorage: solo cuenta la marca de window.name.
     }
+    const fromName = Number(NAME_MARK.exec(window.name || '')?.[1] || 0);
+    return Math.max(fromStorage, fromName);
 }
 
 function markReload(now: number) {
