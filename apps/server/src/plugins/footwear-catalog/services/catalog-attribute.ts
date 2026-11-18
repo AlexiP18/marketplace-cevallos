@@ -6,7 +6,7 @@ import { SearchIndexItem } from '@vendure/core/dist/plugin/default-search-plugin
 import { FOOTWEAR_ESTILOS } from '../footwear-categories';
 import { searchCondition, searchWords } from '../footwear-search-terms';
 
-export const footwearKeys = ['talla', 'color', 'capellada', 'suela', 'horma'] as const;
+export const footwearKeys = ['talla', 'color', 'capellada', 'suela'] as const;
 /** `tallas` (ECOMM-81) acepta varias tallas: basta con que la variante tenga una de ellas. */
 export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null; estilo?: string | null };
 export const MAX_FOOTWEAR_SIZES = 30;
@@ -230,8 +230,10 @@ export class CatalogAttribute {
         const styleOrder = (value: string) => { const index = FOOTWEAR_ESTILOS.findIndex(item => item.value === value); return index < 0 ? FOOTWEAR_ESTILOS.length : index; };
         return {
             ...Object.fromEntries(footwearKeys.map(key => [key, rows.find((row: any) => row.key === key)?.values || []])),
+            // ECOMM-109: `horma` se mantiene vacío por compatibilidad con tiendas compiladas antes de quitarla.
+            horma: [] as string[],
             colors: colors.map((row: any) => ({ value: row.value, name: row.name, hex: row.hex ?? null })),
             estilos: styles.map((row: any) => String(row.value)).sort((a: string, b: string) => styleOrder(a) - styleOrder(b) || a.localeCompare(b, 'es')),
-        } as Record<typeof footwearKeys[number], string[]> & { colors: FootwearColorSwatch[]; estilos: string[] };
+        } as Record<typeof footwearKeys[number], string[]> & { horma: string[]; colors: FootwearColorSwatch[]; estilos: string[] };
     }
 }

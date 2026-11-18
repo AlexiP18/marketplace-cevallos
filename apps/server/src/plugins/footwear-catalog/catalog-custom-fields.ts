@@ -2,7 +2,7 @@ import { CustomFields, LanguageCode } from '@vendure/core';
 
 export const footwearCustomFields: CustomFields = {
     Product: [
-        { name: 'horma', type: 'string', nullable: true, label: [{ languageCode: LanguageCode.es, value: 'Horma' }, { languageCode: LanguageCode.en, value: 'Shoe last' }], validate: (value: string | null) => value && value.length > 100 ? 'La horma admite hasta 100 caracteres.' : undefined },
+        // ECOMM-109: la propiedad «Horma» se quitó del producto (columna eliminada por migración).
         {
             name: 'combinacionesColores',
             type: 'struct',

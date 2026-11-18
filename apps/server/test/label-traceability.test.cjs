@@ -68,7 +68,7 @@ test('las copias por par se validan como números antes de encolar el lote', asy
 });
 
 test('los campos del catálogo conservan su contrato y sus editores registrados', () => {
-    assert.deepEqual(footwearCustomFields.Product.map(field => field.name), ['horma', 'combinacionesColores', 'codigo', 'genero', 'tipo', 'estilo', 'suela', 'capellada', 'rangoTallas', 'precioBase', 'margenGanancia', 'ajustesRangoTalla', 'ajustesCapellada', 'extrasPrecio', 'ajustesSuela']);
+    assert.deepEqual(footwearCustomFields.Product.map(field => field.name), ['combinacionesColores', 'codigo', 'genero', 'tipo', 'estilo', 'suela', 'capellada', 'rangoTallas', 'precioBase', 'margenGanancia', 'ajustesRangoTalla', 'ajustesCapellada', 'extrasPrecio', 'ajustesSuela']);
     assert.deepEqual(footwearCustomFields.ProductVariant.map(field => field.name), ['codigo', 'codigoBarras', 'colores']);
     const source = require('node:fs').readFileSync(path.join(__dirname, '../src/plugins/footwear-catalog/dashboard/index.tsx'), 'utf8');
     const ids = new Set([...source.matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]));
