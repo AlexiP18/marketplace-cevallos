@@ -119,6 +119,19 @@ test('si la cuenta del taller falla, la foto se queda en el sistema y se guarda 
     assert.ok(db.account().lastErrorAt instanceof Date);
 });
 
+test('un fallo del sistema (no de Cloudinary) no se muestra al taller como problema de su cuenta', async () => {
+    const photo = image(1, 'talleres/nike/source/aa/zapato.jpg');
+    const product = { id: 10, channels: [{ id: 2, code: 'nike' }], featuredAsset: photo, assets: [], variants: [] };
+    const account = { ...workshopAccount(), lastError: null, lastErrorAt: null };
+    const db = fakeDb({ product, account });
+    const cloud = fakeCloudinary({ '/image/upload': { body: { public_id: 'x' } } });
+    const { instance } = service(db, cloud.request);
+    instance.config.assetOptions.assetStorageStrategy.readFileToBuffer = async () => { throw new Error('ENOENT: archivo del sistema no encontrado'); };
+    await assert.rejects(instance.moveProductImages(ctx, 10), /ENOENT/, 'el trabajo falla y queda en el registro del Worker');
+    assert.equal(db.account().lastError, null, 'sin aviso de «problema con tu Cloudinary»');
+    assert.equal(cloud.calls.length, 0);
+});
+
 test('sin cuenta conectada, o con un producto de varios talleres, no se traslada nada', async () => {
     const photo = image(1, 'talleres/nike/source/aa/zapato.jpg');
     const cloud = fakeCloudinary();

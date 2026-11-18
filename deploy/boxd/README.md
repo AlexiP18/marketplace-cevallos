@@ -53,7 +53,7 @@ No se copiaron las colas Redis locales; las reservas persistidas se recuperan me
 - **Copias del sistema:** la tarea `media-delete-moved-copies` las borra a los 8 días.
 - **Carpeta en la cuenta del taller:** `CLOUDINARY_FOLDER` (en producción `calzarte`, el valor por defecto si no se define; en desarrollo `calzarte-dev`).
 
-**Opcional:** `CLOUDINARY_CLOUD_NAME` en `storefront.env` restringe el optimizador de la tienda a una cuenta. Con cuentas de varios talleres no conviene definirla: el optimizador debe aceptar cualquier ruta de `res.cloudinary.com`.
+**Optimizador de la tienda:** acepta imágenes de cualquier cuenta de `res.cloudinary.com`, porque cada taller puede usar la suya, pero solo la ruta de entrega de imágenes (`/<cuenta>/image/upload/…`). No hay variable para restringirlo a una cuenta: rompería las fotos de las cuentas de los talleres.
 
 **Modo Cloudinary general (no usado):** con `CLOUDINARY_URL`, el sistema guardaría todo en esa cuenta, y `node dist/migrate-assets-to-cloudinary.js [--apply]` copiaría el disco a ella. Se conserva por si cambia la decisión, pero hoy no está activo.
 
