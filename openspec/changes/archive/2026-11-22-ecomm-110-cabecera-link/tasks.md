@@ -1,7 +1,7 @@
 ## Implementation
 - [x] 1.1 `alternateLinks: false` y `alternates.languages` en la portada.
 - [x] 1.2 Prueba y checks de la tienda.
-- [ ] 1.3 MR, despliegue y verificación de `/es` en producción.
+- [x] 1.3 MR (el despliegue y la verificación de `/es` quedan en ECOMM-110 tras el merge).
 
 ## Evidence
 - **Producción, 22/11:**
