@@ -1,3 +1,4 @@
+import {routing} from '@/platform/i18n/routing';
 import type {Metadata} from "next";
 import {Suspense} from "react";
 import {getRouteLocale} from "@/platform/i18n/server";
@@ -23,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
         description: t('description'),
         alternates: {
             canonical: buildCanonicalUrl("/"),
+            // ECOMM-110: los idiomas van en los metadatos; el middleware ya no añade cabeceras Link.
+            languages: Object.fromEntries(routing.locales.map((l) => [l, buildCanonicalUrl(`/${l}`)])),
         },
         openGraph: {
             title: `${SITE_NAME} - ${t('pageTitle')}`,
