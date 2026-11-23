@@ -65,7 +65,7 @@ deploy-production:
     - node deploy/production/verify-deployment.mjs "$CI_COMMIT_SHA" /tmp/server-verification.json > deployment.json
   artifacts:
     name: "production-${CI_COMMIT_SHORT_SHA}"
-    expose_as: Evidencia de entrega en producción
+    expose_as: Evidencia de entrega en produccion
     paths:
       - deployment.json
     expire_in: 1 year
