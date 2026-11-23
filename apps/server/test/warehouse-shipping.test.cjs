@@ -1,0 +1,74 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
+const rules = require('../src/plugins/shipping/shipping-rules');
+const { BASE_CARRIERS } = require('../src/plugins/shipping/base-carriers');
+
+const cevallos = { province: 'Tungurahua', canton: 'Cevallos' };
+
+test('la zona depende de la distancia desde el origen del almacén (ECOMM-118)', () => {
+    assert.equal(rules.shippingZone(cevallos, { province: 'Tungurahua', city: 'Cevallos' }), 'LOCAL');
+    assert.equal(rules.shippingZone(cevallos, { province: 'tungurahua', city: 'Ambato' }), 'PROVINCIAL');
+    assert.equal(rules.shippingZone(cevallos, { province: 'Cotopaxi', city: 'Latacunga' }), 'REGIONAL');
+    assert.equal(rules.shippingZone(cevallos, { province: 'Chimborazo', city: 'Riobamba' }), 'REGIONAL');
+    assert.equal(rules.shippingZone(cevallos, { province: 'Pichincha', city: 'Quito' }), 'NACIONAL');
+    assert.equal(rules.shippingZone(cevallos, { province: 'Guayas', city: 'Guayaquil' }), 'NACIONAL');
+    assert.equal(rules.shippingZone(cevallos, { province: 'Galápagos', city: 'Puerto Ayora' }), 'GALAPAGOS');
+    assert.equal(rules.shippingZone(cevallos, { province: 'Provincia de Santo Domingo', city: 'Santo Domingo' }), 'NACIONAL');
+    assert.equal(rules.shippingZone({ province: 'Pichincha', canton: 'Quito' }, { province: 'Santo Domingo', city: 'x' }), 'REGIONAL', 'alias de provincia');
+    assert.equal(rules.shippingZone(cevallos, { province: 'Desconocida', city: '' }), 'NACIONAL', 'una provincia desconocida no cobra de menos');
+    assert.equal(rules.ECUADOR_PROVINCES.length, 24);
+});
+
+test('el costo suma el precio base y cada kg adicional o fracción', () => {
+    const rates = [{ zone: 'NACIONAL', includedKg: 2, basePrice: 550, extraKgPrice: 140, days: '2 días' }];
+    assert.equal(rules.shippingCost(rates, 'NACIONAL', 1), 550);
+    assert.equal(rules.shippingCost(rates, 'NACIONAL', 2), 550);
+    assert.equal(rules.shippingCost(rates, 'NACIONAL', 2.2), 690, 'la fracción cuenta como kg');
+    assert.equal(rules.shippingCost(rates, 'NACIONAL', 5), 970);
+    assert.equal(rules.shippingCost(rates, 'GALAPAGOS', 1), null, 'sin tarifa no llega a la zona');
+    assert.equal(rules.linesWeight([{ quantity: 2, pairWeightKg: 1.3 }, { quantity: 1, pairWeightKg: null }], 1), 3.6);
+});
+
+test('envío comunitario solo con dos o más talleres y todos adscritos', () => {
+    assert.equal(rules.usesCommunityShipping([{ communityShipping: true }, { communityShipping: true }]), true);
+    assert.equal(rules.usesCommunityShipping([{ communityShipping: true }, { communityShipping: false }]), false);
+    assert.equal(rules.usesCommunityShipping([{ communityShipping: true }]), false, 'un solo taller paga su propio envío');
+});
+
+test('el envío comunitario se reparte por peso y la suma es exacta', () => {
+    const shares = rules.apportionByWeight(1001, [{ key: 'a', weightKg: 2 }, { key: 'b', weightKg: 1 }], 'b');
+    assert.equal(shares.get('a'), 667);
+    assert.equal(shares.get('b'), 334, 'el sobrante de redondeo va al consolidador');
+    assert.equal([...shares.values()].reduce((sum, value) => sum + value, 0), 1001);
+    const even = rules.apportionByWeight(100, [{ key: 'a', weightKg: 0 }, { key: 'b', weightKg: 0 }]);
+    assert.equal(even.get('a') + even.get('b'), 100);
+});
+
+test('las tarifas se validan: zonas conocidas sin repetir y precios razonables', () => {
+    assert.throws(() => rules.validRates([{ zone: 'MARTE', includedKg: 1, basePrice: 1, extraKgPrice: 0, days: '' }]), /desconocida/);
+    assert.throws(() => rules.validRates([{ zone: 'LOCAL', includedKg: 1, basePrice: 1, extraKgPrice: 0, days: '' }, { zone: 'LOCAL', includedKg: 1, basePrice: 1, extraKgPrice: 0, days: '' }]), /repetida/);
+    assert.throws(() => rules.validRates([{ zone: 'LOCAL', includedKg: 1, basePrice: 1.5, extraKgPrice: 0, days: '' }]), /precio/);
+    assert.deepEqual(rules.validRates([{ zone: 'LOCAL', includedKg: '2', basePrice: 250, extraKgPrice: 75, days: ' 1 día ' }]), [{ zone: 'LOCAL', includedKg: 2, basePrice: 250, extraKgPrice: 75, days: '1 día' }]);
+});
+
+test('la lista base de Ecuador tiene tarifas válidas y avisa que son referenciales', () => {
+    assert.ok(BASE_CARRIERS.length >= 5);
+    for (const carrier of BASE_CARRIERS) {
+        assert.doesNotThrow(() => rules.validRates(carrier.rates), carrier.name);
+        assert.match(carrier.notes, /referencial|Ajusta/i, carrier.name);
+        assert.ok(!carrier.website || carrier.website.startsWith('https://'), carrier.name);
+    }
+    assert.ok(BASE_CARRIERS.some(carrier => carrier.rates.some(rate => rate.zone === 'GALAPAGOS')), 'algún transportista llega a Galápagos');
+});
+
+test('el pedido de cada taller lleva su parte del envío; los pedidos anteriores conservan el envío en el primero', () => {
+    const strategy = fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/marketplace-strategies.ts'), 'utf8');
+    assert.match(strategy, /shippingLines: order\.shippingLines \}\)\)/, 'cada pedido de taller recibe una copia de la línea');
+    assert.match(strategy, /const breakdown = await this\.shipping\.sellerShares\(ctx, aggregate\);/);
+    assert.match(strategy, /index === 0 \? \{ shipping: aggregate\.shipping, shippingWithTax: aggregate\.shippingWithTax \}/);
+    const hold = fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/checkout-hold.interceptor.ts'), 'utf8');
+    assert.match(hold, /'setMarketplaceShipping'/, 'no se cambia el envío de un carrito reservado');
+});

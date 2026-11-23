@@ -3,8 +3,8 @@ import { GqlExecutionContext } from '@nestjs/graphql';
 import { internal_getRequestContext } from '@vendure/core/dist/api/common/request-context';
 import { CheckoutStockService } from './checkout-stock.service';
 
-// addItemsToOrder y addWholesaleItemsToOrder (ECOMM-82) también modifican el carrito reservado.
-const shopEdits=new Set(['addItemToOrder','addItemsToOrder','addWholesaleItemsToOrder','adjustOrderLine','removeOrderLine','removeAllOrderLines','setCustomerForOrder','setOrderCustomFields','setOrderShippingAddress','setOrderBillingAddress','setOrderShippingMethod','applyCouponCode','removeCouponCode','transitionOrderToState','addPaymentToOrder']);
+// addItemsToOrder y addWholesaleItemsToOrder (ECOMM-82) y setMarketplaceShipping (ECOMM-118) también modifican el carrito reservado.
+const shopEdits=new Set(['addItemToOrder','addItemsToOrder','addWholesaleItemsToOrder','adjustOrderLine','removeOrderLine','removeAllOrderLines','setCustomerForOrder','setOrderCustomFields','setOrderShippingAddress','setOrderBillingAddress','setOrderShippingMethod','setMarketplaceShipping','applyCouponCode','removeCouponCode','transitionOrderToState','addPaymentToOrder']);
 const adminEdits=new Set(['modifyOrder','cancelOrder','transitionOrderToState','addManualPaymentToOrder']);
 @Injectable()
 export class CheckoutHoldInterceptor implements NestInterceptor {
