@@ -16,3 +16,6 @@
   - **Menú:** en `/es/collection/calzado-hombre`, «Hombre» tiene `aria-current="page"` en ámbar con barra inferior, y el resaltado de «Mujer» deja el texto legible.
   - **Carrusel:** el clic en una copia (`ul[data-copy]`) abre `/es/workshops/nike`.
 - **Pruebas:** `tests/navigation/header-session.test.mjs` (4) y `tests/shopping/preferences.test.mjs` (4). `tests/seller/workshop-carousel.test.mjs` se actualizó.
+- **Revisión de la MR:**
+  - el estilo de los enlaces pasó a `header-nav-styles.ts`, sin `'use client'`: el enlace provisional del servidor ya sale con sus clases (comprobado en el HTML de `/es/workshops`);
+  - `query()` lanza `VendureHttpError` con el código, y `isRejectedSession` solo trata 401 y 403 como «sin sesión» (prueba con 401, 403 y 500).

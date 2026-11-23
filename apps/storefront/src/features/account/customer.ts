@@ -2,6 +2,7 @@ import {cache} from 'react';
 import {readFragment} from '@/platform/vendure/graphql';
 import {getAuthToken} from '@/platform/vendure/auth-token';
 import {query} from '@/platform/vendure/api';
+import {isRejectedSession} from '@/platform/vendure/http-error';
 import {ActiveCustomerFragment, GetActiveCustomerQuery} from './graphql';
 
 /**
@@ -16,7 +17,7 @@ export const getActiveCustomer = cache(async () => {
         const result = await query(GetActiveCustomerQuery, undefined, {token});
         return readFragment(ActiveCustomerFragment, result.data.activeCustomer);
     } catch (error) {
-        if (error instanceof Error && /status: 40[13]\b/.test(error.message)) return null;
+        if (isRejectedSession(error)) return null;
         throw error;
     }
 });

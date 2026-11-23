@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import ts from 'typescript';
 import {isActiveNavPath} from '../../src/site/navigation/navbar/active-path.mjs';
 
 const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
@@ -18,7 +19,10 @@ test('la barra marca la sección activa también en sus subpáginas (ECOMM-115)'
 });
 
 test('el resaltado del menú no tapa el texto del encabezado oscuro', () => {
-    const link = read('site/navigation/navbar/header-nav-link.tsx');
+    const link = read('site/navigation/navbar/header-nav-styles.ts');
+    // Revisión de la MR: el estilo vive fuera de un módulo 'use client' porque también lo usa un componente de servidor.
+    assert.doesNotMatch(link, /^['"]use client['"];?$/m, 'sin la directiva de cliente');
+    assert.match(read('site/navigation/navbar/header-nav-links.tsx'), /import \{headerNavLinkClass\} from '\.\/header-nav-styles';/);
     assert.match(link, /hover:bg-white\/10 hover:text-white/);
     assert.match(link, /aria-\[current=page\]:text-amber-200/);
     assert.doesNotMatch(read('site/navigation/navbar/navbar-link.tsx'), /navigationMenuTriggerStyle/);
@@ -38,8 +42,16 @@ test('«Mis pedidos», favoritos y carrito dependen de la sesión (ECOMM-115)', 
     assert.match(cart, /<ProductThumbnail/);
 });
 
-test('una sesión vencida no rompe la página: se trata como «sin sesión»', () => {
+test('una sesión vencida no rompe la página: se trata como «sin sesión»', async () => {
+    const code = ts.transpileModule(read('platform/vendure/http-error.ts'), {compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022}}).outputText;
+    const {VendureHttpError, isRejectedSession} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+    assert.equal(isRejectedSession(new VendureHttpError(401)), true);
+    assert.equal(isRejectedSession(new VendureHttpError(403)), true);
+    assert.equal(isRejectedSession(new VendureHttpError(500)), false, 'un fallo del servidor no se oculta como «sin sesión»');
+    assert.equal(isRejectedSession(new Error('HTTP error! status: 401')), false);
+    assert.equal(new VendureHttpError(401).message, 'HTTP error! status: 401', 'el mensaje se mantiene');
+    assert.match(read('platform/vendure/api.ts'), /throw new VendureHttpError\(response\.status\)/);
     const customer = read('features/account/customer.ts');
-    assert.match(customer, /status: 40\[13\]/);
+    assert.match(customer, /if \(isRejectedSession\(error\)\) return null;/);
     assert.match(read('features/products/components/product-info.tsx'), /invalidateQueries\(\{queryKey: \['catalog-cart'\]\}\)/);
 });
