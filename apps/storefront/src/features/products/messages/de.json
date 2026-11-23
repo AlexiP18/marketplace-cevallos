@@ -2,6 +2,8 @@
   "Product": {
     "inStock": "Auf Lager",
     "outOfStock": "Nicht verfügbar",
+    "optionUnavailable": "Ausverkauft",
+    "clearSelection": "Auswahl zurücksetzen",
     "addToCart": "In den Warenkorb",
     "addedToCart": "Hinzugefügt",
     "adding": "Wird hinzugefügt...",
@@ -87,6 +89,7 @@
     "measureConsult": "Für diese Länge gibt es keine Größe: Frag die Werkstatt.",
     "recommendedGeneric": "Ungefähre Größe",
     "sizeNotAvailable": "Dieses Produkt gibt es in den Größen {min} bis {max}: Deine Größe ({size}) ist nicht verfügbar. Frag die Werkstatt oder such ein anderes Modell.",
+    "sizeSoldOut": "Deine Größe ({size}) ist in der gewählten Kombination ausverkauft. Wähle eine andere Farbe oder „Auswahl zurücksetzen“.",
     "chartUnavailable": "Die Größentabelle konnte nicht geladen werden: Die Empfehlung ist eine allgemeine Schätzung.",
     "kidsColumn": "Kinder",
     "adultsColumn": "Erwachsene",

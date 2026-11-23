@@ -14,14 +14,16 @@ const ADULT_FROM = 34;
  * «Medir mi pie» (ECOMM-73): pasos para medir el pie, deslizador limitado a la tabla (del 20 al 45 en la de referencia)
  * y tabla de niños y adultos con el número recomendado resaltado. Lo usan la ficha de producto y el catálogo.
  * Con `availableSizes` (ficha) indica si el producto tiene el número; `onPick` lo elige o lo aplica como filtro.
+ * `soldOutSizes` son los números del producto sin existencias en la combinación elegida (ECOMM-112).
  */
-export function FootMeasureDialog({open, onOpenChange, sizes, source, availableSizes, onPick, pickLabel}: {
+export function FootMeasureDialog({open, onOpenChange, sizes, source, availableSizes, soldOutSizes, onPick, pickLabel}: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     sizes: WorkshopSize[];
     /** Origen de la tabla, para el texto de la recomendación. */
     source: {kind: 'reference'} | {kind: 'workshop'; workshopName: string};
     availableSizes?: string[];
+    soldOutSizes?: string[];
     onPick?: (size: string) => void;
     pickLabel?: (size: string) => string;
 }) {
@@ -38,6 +40,7 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
     const generic = hasChart ? null : recommendSize(value);
     const size = recommended?.size ?? (generic === null ? null : String(generic));
     const available = !availableSizes || (size !== null && availableSizes.map(normalizeSize).includes(size));
+    const soldOut = available && size !== null && !!soldOutSizes?.map(normalizeSize).includes(size);
     const groups = [
         {title: t('kidsColumn'), rows: chart.filter(entry => Number(entry.size) < ADULT_FROM)},
         {title: t('adultsColumn'), rows: chart.filter(entry => Number(entry.size) >= ADULT_FROM)},
@@ -85,6 +88,7 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
                     {!available && availableSizes && availableSizes.length > 0 && <p className="mt-2 text-sm text-destructive">
                         {t('sizeNotAvailable', {size, min: availableSizes[0], max: availableSizes[availableSizes.length - 1]})}
                     </p>}
+                    {soldOut && <p className="mt-2 text-sm text-destructive">{t('sizeSoldOut', {size})}</p>}
                 </>}
                 {!hasChart && <p className="mt-2 text-xs text-muted-foreground">{t('chartUnavailable')}</p>}
                 <p className="mt-2 text-xs text-muted-foreground">{t('measureDisclaimer')}</p>
@@ -111,7 +115,7 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
                 </table>)}
             </div>}
 
-            {onPick && size !== null && available && <Button type="button" className="w-full" onClick={() => { onPick(size); onOpenChange(false); }}>
+            {onPick && size !== null && available && !soldOut && <Button type="button" className="w-full" onClick={() => { onPick(size); onOpenChange(false); }}>
                 {pickLabel ? pickLabel(size) : t('pickSize', {size})}
             </Button>}
         </DialogContent>

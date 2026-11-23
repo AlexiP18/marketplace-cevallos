@@ -25,3 +25,37 @@ export function getDisplayOptionGroups(product: ProductDetail): ProductDetail['o
         }))
         .filter((group) => group.options.length > 0);
 }
+
+/** Lo mínimo de una variante para calcular qué opciones se pueden elegir (ECOMM-112). */
+export interface SelectableVariant {
+    stockLevel: string;
+    options: Array<{id: string}>;
+}
+
+/**
+ * Opciones que se pueden elegir en la ficha según el inventario (ECOMM-112).
+ *
+ * Una opción se puede elegir si alguna variante con existencias la contiene y además coincide con lo ya elegido en
+ * las demás características. La selección de su propia característica no cuenta: así se puede cambiar de talla sin
+ * quitar antes la que estaba elegida. `stockLevel` es el que publica la Shop API (inventario menos asignaciones);
+ * el backend vuelve a validar las existencias al añadir al carrito.
+ */
+export function getSelectableOptionIds(
+    variants: SelectableVariant[],
+    optionGroups: Array<{id: string; options: Array<{id: string}>}>,
+    selectedOptions: Record<string, string>,
+): Set<string> {
+    const inStock = variants
+        .filter(variant => variant.stockLevel !== 'OUT_OF_STOCK')
+        .map(variant => new Set(variant.options.map(option => option.id)));
+    const selectable = new Set<string>();
+    for (const group of optionGroups) {
+        const others = Object.entries(selectedOptions)
+            .filter(([groupId]) => groupId !== group.id)
+            .map(([, optionId]) => optionId);
+        for (const option of group.options) {
+            if (inStock.some(ids => ids.has(option.id) && others.every(id => ids.has(id)))) selectable.add(option.id);
+        }
+    }
+    return selectable;
+}
