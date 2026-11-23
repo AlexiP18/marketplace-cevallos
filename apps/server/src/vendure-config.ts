@@ -84,7 +84,7 @@ export const PREVIEW_MAX_SIZE = 1600;
 
 const emailTemplateVars = emailGlobals({
     fromAddress: process.env.EMAIL_FROM?.trim() || '"CalzArte" <no-reply@calzarte.local>',
-    // En producción la tienda y la API comparten origen (deploy/boxd/nginx.conf).
+    // En producción la tienda y la API comparten origen (deploy/production/nginx.conf).
     storefrontUrl: process.env.STOREFRONT_URL || (IS_DEV ? 'http://localhost:3001' : publicApiOrigin),
     dashboardUrl: process.env.DASHBOARD_URL || `${publicApiOrigin}/dashboard`,
 });

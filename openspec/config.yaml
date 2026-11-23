@@ -10,12 +10,12 @@ context: |
   Worker. Aplicar specs/modular-architecture/spec.md y docs/architecture.md de la
   raíz del repositorio; mantener explícitas las responsabilidades y dependencias.
   Linear organiza el trabajo del equipo ECOMM y GitLab conserva ramas, revisiones
-  y validaciones; boxd ejecuta producción en cevallos-marketplace, región NYC.
-  Seguir openspec/README.md, CONTRIBUTING.md y deploy/boxd/README.md. Cada cambio usa
+  y validaciones; Oracle Cloud ejecuta producción (Ashburn) desde ECOMM-111.
+  Seguir openspec/README.md, CONTRIBUTING.md y deploy/production/README.md. Cada cambio usa
   ecomm-<id>-<descripcion> y referencia su tarea real, capacidades y MR.
   Las credenciales pertenecen a las plataformas, nunca a los artefactos OpenSpec.
   Una entrega requiere evidencia del pipeline de producción, SHA comprobado en
-  boxd y disponibilidad; combinar un MR o archivar OpenSpec no prueba despliegue.
+  el servidor y disponibilidad; combinar un MR o archivar OpenSpec no prueba despliegue.
 rules:
   proposal:
     - Incluir ID y enlace de Linear, capacidades afectadas, alcance y exclusiones concretas.
@@ -23,7 +23,7 @@ rules:
   design:
     - Identificar los dominios, consumidores, migraciones y contratos afectados, y las comprobaciones necesarias.
     - Explicar compatibilidad, despliegue y riesgos solo cuando apliquen al cambio.
-    - Para cambios desplegables, indicar efectos sobre API, dashboard, storefront, Workers, migraciones y datos persistentes de boxd.
+    - Para cambios desplegables, indicar efectos sobre API, dashboard, storefront, Workers, migraciones y datos persistentes de producción.
   specs:
     - Describir comportamiento verificable, no nombres de componentes ni decisiones de implementación.
     - Actualizar la capacidad afectada cuando cambie un flujo existente; reservar las ideas futuras para changes.

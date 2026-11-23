@@ -14,11 +14,11 @@
 
 <!-- Si aplica: migraciones, variables sin secretos, Worker, Redis y compatibilidad. -->
 
-<!-- boxd: describir el efecto sobre API, dashboard, tienda, Workers y datos persistentes; enlazar deploy/boxd/README.md cuando aplique. -->
+<!-- Producción: describir el efecto sobre API, dashboard, tienda, Workers y datos persistentes; enlazar deploy/production/README.md cuando aplique. -->
 
 ## Entrega después de combinar
 
-<!-- Si la tarea incluye producción, completar después de ejecutar deploy-production: pipeline, SHA verificado en boxd, URL y artefacto deployment.json. Registrar esa evidencia también en Linear. Un estado automático de Linear o un MR combinado no confirma entrega. Si no aplica, indicar el motivo. -->
+<!-- Si la tarea incluye producción, completar después de ejecutar deploy-production: pipeline, SHA verificado en el servidor, URL y artefacto deployment.json. Registrar esa evidencia también en Linear. Un estado automático de Linear o un MR combinado no confirma entrega. Si no aplica, indicar el motivo. -->
 
 ## Requisitos
 
