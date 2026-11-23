@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useCallback, useSyncExternalStore} from 'react';
 import {useTranslations} from 'next-intl';
 import {Clock3} from 'lucide-react';
 import {readOrderReservations, type OrderReservation} from './reservation-actions';
@@ -11,31 +11,58 @@ export function announceReservationChange() {
     window.dispatchEvent(new Event(RESERVATION_CHANGED_EVENT));
 }
 
-/** Reservas del pedido, leídas cada 15 s y al instante cuando la tienda anuncia un cambio, con su reloj local. */
+type ReservationState = {rows: OrderReservation[] | null; elapsed: number; failed: boolean};
+type ReservationFeed = {state: ReservationState; listeners: Set<() => void>; stop: () => void};
+const EMPTY: ReservationState = {rows: null, elapsed: 0, failed: false};
+const feeds = new Map<string, ReservationFeed>();
+
+/**
+ * Una sola lectura de las reservas por pedido, compartida por todos los contadores de la página (el aviso y el
+ * flotante): cada 15 s, al instante cuando la tienda anuncia un cambio, y un único reloj de 1 s. Así no se duplican
+ * las consultas y los contadores marcan siempre el mismo tiempo.
+ */
+function startFeed(key: string, orderCode: string, activeOrder: boolean): ReservationFeed {
+    const feed: ReservationFeed = {state: EMPTY, listeners: new Set(), stop: () => {}};
+    let receivedAt = 0;
+    let stopped = false;
+    const update = (next: Partial<ReservationState>) => {
+        feed.state = {...feed.state, ...next};
+        feed.listeners.forEach(listener => listener());
+    };
+    const refresh = async () => {
+        const started = performance.now();
+        try {
+            const rows = await readOrderReservations(activeOrder ? undefined : orderCode);
+            if (!stopped) { receivedAt = started; update({rows, elapsed: 0, failed: false}); }
+        } catch { if (!stopped) update({failed: true}); }
+    };
+    void refresh();
+    const poll = window.setInterval(() => void refresh(), 15000);
+    const tick = window.setInterval(() => { if (feed.state.rows) update({elapsed: performance.now() - receivedAt}); }, 1000);
+    window.addEventListener(RESERVATION_CHANGED_EVENT, refresh);
+    feed.stop = () => {
+        stopped = true;
+        window.clearInterval(poll);
+        window.clearInterval(tick);
+        window.removeEventListener(RESERVATION_CHANGED_EVENT, refresh);
+        feeds.delete(key);
+    };
+    return feed;
+}
+
 function useReservations(orderCode: string, activeOrder: boolean) {
-    const [snapshot, setSnapshot] = useState<{rows: OrderReservation[]; receivedAt: number}>();
-    const [elapsed, setElapsed] = useState(0);
-    const [failed, setFailed] = useState(false);
-    useEffect(() => {
-        let active = true;
-        async function refresh() {
-            const receivedAt = performance.now();
-            try {
-                const rows = await readOrderReservations(activeOrder ? undefined : orderCode);
-                if (active) { setSnapshot({rows, receivedAt}); setElapsed(0); setFailed(false); }
-            } catch { if (active) setFailed(true); }
-        }
-        void refresh();
-        const timer = window.setInterval(() => void refresh(), 15000);
-        const listener = () => void refresh();
-        window.addEventListener(RESERVATION_CHANGED_EVENT, listener);
-        return () => { active = false; window.clearInterval(timer); window.removeEventListener(RESERVATION_CHANGED_EVENT, listener); };
-    }, [orderCode, activeOrder]);
-    useEffect(() => {
-        const timer = window.setInterval(() => setElapsed(snapshot ? performance.now() - snapshot.receivedAt : 0), 1000);
-        return () => window.clearInterval(timer);
-    }, [snapshot]);
-    return {snapshot, elapsed, failed};
+    const key = `${activeOrder ? 'active' : 'code'}:${orderCode}`;
+    const subscribe = useCallback((listener: () => void) => {
+        const feed = feeds.get(key) ?? startFeed(key, orderCode, activeOrder);
+        feeds.set(key, feed);
+        feed.listeners.add(listener);
+        return () => {
+            feed.listeners.delete(listener);
+            if (!feed.listeners.size) feed.stop();
+        };
+    }, [key, orderCode, activeOrder]);
+    const state = useSyncExternalStore(subscribe, () => feeds.get(key)?.state ?? EMPTY, () => EMPTY);
+    return {snapshot: state.rows ? {rows: state.rows} : undefined, elapsed: state.elapsed, failed: state.failed};
 }
 
 /**

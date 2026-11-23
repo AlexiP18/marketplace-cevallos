@@ -12,3 +12,4 @@
   - al desplazarse, los botones de PayPal quedan bajo el encabezado.
   - La reserva de prueba quedó pendiente en la base local; se libera sola al vencer.
 - **Pruebas:** `tests/orders/reservation-floating.test.mjs` (2) y `tests/checkout/bank-transfer.test.mjs` (actualizada, con 2 pruebas nuevas). Tienda completa: 142 pruebas, todas en verde.
+- **Revisión de la MR:** el aviso y el contador flotante comparten una sola lectura de las reservas por pedido (cada 15 s y al anunciarse un cambio) y un solo reloj de 1 s. Con una reserva nueva, los dos marcaron 44:20 a la vez.

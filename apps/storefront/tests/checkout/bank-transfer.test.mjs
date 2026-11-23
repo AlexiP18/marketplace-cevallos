@@ -64,5 +64,9 @@ test('el plazo de 45 minutos se avisa en la revisión y el contador flota a la v
     assert.match(read('features/checkout/routes/checkout-flow.tsx'), /<ReservationFloatingTimer orderCode=\{order\.code\} activeOrder \/>/);
     const timer = read('features/orders/reservation-countdown.tsx');
     assert.match(timer, /className=\{`fixed bottom-4 right-4 z-30/);
-    assert.match(timer, /window\.addEventListener\(RESERVATION_CHANGED_EVENT, listener\)/);
+    assert.match(timer, /window\.addEventListener\(RESERVATION_CHANGED_EVENT, refresh\)/);
+    // Revisión de la MR: una sola lectura y un solo reloj por pedido, compartidos por el aviso y el flotante.
+    assert.match(timer, /const feeds = new Map<string, ReservationFeed>\(\);/);
+    assert.match(timer, /const feed = feeds\.get\(key\) \?\? startFeed\(key, orderCode, activeOrder\);/);
+    assert.match(timer, /if \(!feed\.listeners\.size\) feed\.stop\(\);/);
 });
