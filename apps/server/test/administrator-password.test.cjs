@@ -38,7 +38,7 @@ test('rechaza repetir la contraseña y las peticiones sin administrador', async 
 });
 
 test('la API no permite cambiar la contraseña con updateActiveAdministrator', () => {
-    const check = (query, variables) => changesPasswordWithoutVerification(getOperationAST(parse(query)), variables);
+    const check = (query, variables) => { const document = parse(query); return changesPasswordWithoutVerification(getOperationAST(document), variables, document); };
     assert.equal(check('mutation { updateActiveAdministrator(input: { password: "nueva-1234" }) { id } }'), true);
     assert.equal(check('mutation M($input: UpdateActiveAdministratorInput!) { updateActiveAdministrator(input: $input) { id } }', { input: { firstName: 'Ana', password: 'nueva-1234' } }), true);
     assert.equal(check('mutation M($p: String) { updateActiveAdministrator(input: { password: $p }) { id } }', { p: 'nueva-1234' }), true);
@@ -47,6 +47,12 @@ test('la API no permite cambiar la contraseña con updateActiveAdministrator', (
     assert.equal(check('mutation M($input: UpdateActiveAdministratorInput!) { updateActiveAdministrator(input: $input) { id } }', { input: { firstName: 'Ana', password: '' } }), false);
     assert.equal(check('mutation { changeActiveAdministratorPassword(currentPassword: "a", newPassword: "b") { success } }'), false);
     assert.equal(check('query { activeAdministrator { id } }'), false);
+    // Revisión de la MR: fragmentos y valores por defecto de las variables no se saltan la regla.
+    assert.equal(check('mutation { ...F } fragment F on Mutation { updateActiveAdministrator(input: { password: "nueva-1234" }) { id } }'), true);
+    assert.equal(check('mutation { ... on Mutation { updateActiveAdministrator(input: { password: "nueva-1234" }) { id } } }'), true);
+    assert.equal(check('mutation M($p: String = "nueva-1234") { updateActiveAdministrator(input: { password: $p }) { id } }', {}), true);
+    assert.equal(check('mutation { ...F } fragment F on Mutation { updateActiveAdministrator(input: { firstName: "Ana" }) { id } }'), false);
+    assert.equal(check('mutation { ...F } fragment F on Mutation { ...F }'), false, 'un fragmento circular no cuelga la revisión');
 });
 
 test('el formulario exige la actual, la nueva y una confirmación que coincida', () => {

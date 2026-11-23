@@ -1,7 +1,7 @@
 ## Contraseña
 - **Verificación:** `UserService.updatePassword(ctx, userId, actual, nueva)` comprueba la contraseña actual con la estrategia de hash y aplica `passwordValidationStrategy` (8 a 72). Devuelve `INVALID_CREDENTIALS_ERROR` o `PASSWORD_VALIDATION_ERROR`.
 - **Resultado:** la mutación devuelve `{ success, errorCode, message }` con mensajes en español. Así el dashboard no depende de los tipos de error de la Shop API.
-- **Bloqueo del camino anterior:** un plugin de Apollo, en `didResolveOperation`, rechaza `updateActiveAdministrator` cuando `input.password` (literal o variable) tiene valor. Un `password` vacío o ausente sigue funcionando, porque es lo que envía el formulario del perfil al guardar nombre o correo.
+- **Bloqueo del camino anterior:** un plugin de Apollo, en `didResolveOperation`, rechaza `updateActiveAdministrator` cuando `input.password` tiene valor: literal, variable o valor por defecto de una variable, también dentro de fragmentos. Un `password` vacío o ausente sigue funcionando, porque es lo que envía el formulario del perfil al guardar nombre o correo.
 - **Campo nativo:** mientras el bloque está montado, añade `data-verified-password-change` a `<html>`, y una regla CSS oculta el campo `#field-password`. Si la extensión no cargara, el campo seguiría visible, pero la API lo rechazaría.
 
 ## Perspectivas

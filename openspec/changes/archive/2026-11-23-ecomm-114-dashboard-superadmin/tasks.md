@@ -18,3 +18,4 @@
   - `changeActiveAdministratorPassword` cambió la contraseña: se inició sesión con la nueva y luego se restauró la original.
 - **Pruebas:** `npm run test:security` (12), `test:architecture` y `superadmin-dashboard-scope`.
 - **Tipos y build:** `check-types:dashboard` sin errores propios y `npm run build` del servidor correcto.
+- **Revisión de la MR:** el bloqueo de `updateActiveAdministrator` también recorre los fragmentos (`...F` y `... on Mutation`) y los valores por defecto de las variables. Probado en `administrator-password.test.cjs` y contra la API local: un fragmento con `password` devuelve `BAD_USER_INPUT`.
