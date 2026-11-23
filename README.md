@@ -341,8 +341,8 @@ REVALIDATION_SECRET=<una cadena aleatoria>
 Las migraciones del proyecto parten de un esquema que ya existía. Una base **vacía no arranca solo con migraciones**: hay que restaurar una copia (`pg_dump`) de otro entorno, por ejemplo la que entregue el responsable del proyecto.
 
 ```bash
-docker cp respaldo.dump vendure-prueba-postgres_db-1:/tmp/respaldo.dump
-docker exec vendure-prueba-postgres_db-1 pg_restore -U vendure -d vendure --no-owner --no-acl /tmp/respaldo.dump
+docker compose -f apps/server/docker-compose.yml exec -T postgres_db \
+  pg_restore -U vendure -d vendure --no-owner --no-acl < respaldo.dump
 ```
 
 Si la copia es anterior a las últimas migraciones, la API aplica las pendientes al arrancar.
@@ -394,7 +394,7 @@ El procedimiento completo está en el **[runbook de producción](deploy/producti
    - las carpetas `~/releases`, `~/cevallos-shared/{assets,private-jobs}`, `~/cevallos-backups` y `~/.config/cevallos` (modo 700);
    - Node 22 con nvm, y el enlace `~/.local/bin/node`.
 4. **Escribir la configuración privada** en `~/.config/cevallos/` (modo 600), sin subirla a Git:
-   - `server.env`: `APP_ENV=production`, `PUBLIC_API_ORIGIN`, `CORS_ORIGINS`, `JWT_SECRET`, `COOKIE_SECRET`, `SUPERADMIN_*`, `DB_*`, `REDIS_*`, `PAYMENT_CREDENTIALS_KEY`, `EMAIL_FROM` y `SMTP_*`;
+   - `server.env`: `APP_ENV=production`, `PUBLIC_API_ORIGIN`, `CORS_ORIGINS`, `JWT_SECRET`, `COOKIE_SECRET`, `SUPERADMIN_*`, `DB_*`, `REDIS_*`, `PAYMENT_CREDENTIALS_KEY`, y el correo: `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER` y `SMTP_PASSWORD`;
    - `database.env` y `redis.env`, con las contraseñas de PostgreSQL y Redis;
    - `storefront.env`: `VENDURE_SHOP_API_URL`, `NEXT_PUBLIC_SITE_URL` y `REVALIDATION_SECRET`.
 5. **Arrancar las bases de datos:** `docker compose -f deploy/production/compose.yml up -d` (PostgreSQL y Redis).
