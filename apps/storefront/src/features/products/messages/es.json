@@ -89,6 +89,7 @@
     "measureConsult": "No encontramos un número para esa medida: consulta al taller.",
     "recommendedGeneric": "Talla aproximada",
     "sizeNotAvailable": "Este producto viene del {min} al {max}: tu número ({size}) no está disponible. Consulta al taller o busca otro modelo.",
+    "sizeSoldOut": "Tu número ({size}) está agotado en la combinación elegida. Prueba otro color o «Limpiar selección».",
     "chartUnavailable": "No pudimos cargar la tabla de tallas: la recomendación es una estimación general.",
     "kidsColumn": "Niños",
     "adultsColumn": "Adultos",

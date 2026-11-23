@@ -13,3 +13,4 @@
   - El clic sobre una opción desactivada no cambia nada.
   - «Limpiar selección» vacía la URL y vuelve a habilitar las opciones con existencias.
 - **Pruebas:** `tests/products/selectable-options.test.mjs` (5) y tienda completa.
+- **Revisión de la MR:** la guía de tallas recibe aparte los números agotados (`soldOutSizes`). El rango «del {min} al {max}» usa todos los del producto, y si el número recomendado está agotado en la combinación, el modal lo indica (`sizeSoldOut`) y no ofrece elegirlo. Cubierto por pruebas, sin repetir la comprobación en el navegador.

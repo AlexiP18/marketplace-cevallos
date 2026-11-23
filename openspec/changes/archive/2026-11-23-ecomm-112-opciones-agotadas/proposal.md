@@ -10,7 +10,7 @@ El propietario pidió que la ficha del zapato desactive las opciones sin existen
   - Se ve atenuada, tachada y con la etiqueta «Agotado», y no se puede elegir.
   - La selección de la propia característica no cuenta, así que se puede cambiar de talla directamente.
 - **«Limpiar selección»:** quita lo elegido y los parámetros de la URL.
-- **Guía de tallas:** solo ofrece elegir los números con existencias.
+- **Guía de tallas:** si el número recomendado está agotado en la combinación elegida, lo indica y no ofrece elegirlo.
 
 ## Capabilities
 ### New Capabilities

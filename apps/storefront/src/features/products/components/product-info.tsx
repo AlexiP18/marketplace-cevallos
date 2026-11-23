@@ -213,7 +213,8 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                             {/* Al elegir el número se recuerda medir el pie: cada taller usa su propia horma (ECOMM-73). */}
                             {isSizeOptionGroup(group.code) && <SizeGuidePanel
                                 chart={sizeChart}
-                                availableSizes={group.options.filter(option => selectableOptionIds.has(option.id)).map(option => normalizeSize(option.name))}
+                                availableSizes={group.options.map(option => normalizeSize(option.name))}
+                                soldOutSizes={group.options.filter(option => !selectableOptionIds.has(option.id)).map(option => normalizeSize(option.name))}
                                 onPick={size => {
                                     const option = group.options.find(item => normalizeSize(item.name) === size);
                                     if (option) handleOptionChange(group.id, option.id);

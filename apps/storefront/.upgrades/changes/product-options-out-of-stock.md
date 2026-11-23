@@ -17,8 +17,9 @@ ECOMM-112: en la ficha del producto, las opciones sin existencias se muestran de
 ## Integration guidance
 
 - `getSelectableOptionIds(variants, optionGroups, selectedOptions)` en `features/products/product-options.ts` devuelve los ids de opción que se pueden elegir.
-- `ProductInfo` desactiva el `RadioGroupItem` y marca la etiqueta con `data-unavailable`. La guía de tallas solo recibe los números con existencias.
-- Claves nuevas en `Product`: `optionUnavailable` y `clearSelection`.
+- `ProductInfo` desactiva el `RadioGroupItem` y marca la etiqueta con `data-unavailable`.
+- `SizeGuidePanel` y `FootMeasureDialog` aceptan `soldOutSizes`. `availableSizes` sigue siendo la lista completa del producto, que da el rango «del {min} al {max}». Si el número recomendado está agotado en la combinación elegida, el modal lo dice con `sizeSoldOut` y oculta el botón de elegirlo.
+- Claves nuevas en `Product`: `optionUnavailable`, `clearSelection` y `sizeSoldOut`.
 
 ## Verification
 

@@ -10,11 +10,12 @@ import {formatCm, type ProductSizeChart} from './size-guide';
 /**
  * Recordatorio y ayuda para elegir el número (ECOMM-73). Cada taller usa su propia horma: se recomienda medir el pie
  * y comparar con la tabla del taller. El modal recomienda con la tabla completa (20 al 45 en la de referencia) e indica
- * si el producto tiene ese número (`availableSizes`).
+ * si el producto tiene ese número (`availableSizes`) y si está agotado en la combinación elegida (`soldOutSizes`).
  */
-export function SizeGuidePanel({chart, availableSizes, onPick}: {
+export function SizeGuidePanel({chart, availableSizes, soldOutSizes = [], onPick}: {
     chart: ProductSizeChart | null;
     availableSizes: string[];
+    soldOutSizes?: string[];
     onPick?: (size: string) => void;
 }) {
     const t = useTranslations('Product');
@@ -46,6 +47,6 @@ export function SizeGuidePanel({chart, availableSizes, onPick}: {
 
         <FootMeasureDialog open={open} onOpenChange={setOpen} sizes={chart?.sizes ?? []}
                            source={chart && !chart.isReference ? {kind: 'workshop', workshopName: chart.workshopName} : {kind: 'reference'}}
-                           availableSizes={[...availableSizes].sort((a, b) => Number(a) - Number(b))} onPick={onPick}/>
+                           availableSizes={[...availableSizes].sort((a, b) => Number(a) - Number(b))} soldOutSizes={soldOutSizes} onPick={onPick}/>
     </div>;
 }

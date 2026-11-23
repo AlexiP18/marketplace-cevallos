@@ -48,5 +48,10 @@ test('la ficha desactiva las opciones no elegibles y ofrece limpiar la selecció
     assert.match(info, /disabled=\{unavailable\}/);
     assert.match(info, /if \(!selectableOptionIds\.has\(optionId\)\) return;/);
     assert.match(info, /t\('clearSelection'\)/);
-    assert.match(info, /availableSizes=\{group\.options\.filter\(option => selectableOptionIds\.has\(option\.id\)\)/);
+    // La guía conoce todos los números del producto (para el rango) y aparte los agotados en la combinación elegida.
+    assert.match(info, /availableSizes=\{group\.options\.map\(option => normalizeSize\(option\.name\)\)\}/);
+    assert.match(info, /soldOutSizes=\{group\.options\.filter\(option => !selectableOptionIds\.has\(option\.id\)\)/);
+    const dialog = read('features/products/foot-measure-dialog.tsx');
+    assert.match(dialog, /t\('sizeSoldOut', \{size\}\)/);
+    assert.match(dialog, /available && !soldOut && <Button/);
 });

@@ -89,6 +89,7 @@
     "measureConsult": "We could not find a size for that length: ask the workshop.",
     "recommendedGeneric": "Approximate size",
     "sizeNotAvailable": "This product comes in sizes {min} to {max}: your size ({size}) is not available. Ask the workshop or look for another model.",
+    "sizeSoldOut": "Your size ({size}) is sold out in the chosen combination. Try another colour or “Clear selection”.",
     "chartUnavailable": "We could not load the size chart: the recommendation is a general estimate.",
     "kidsColumn": "Kids",
     "adultsColumn": "Adults",
