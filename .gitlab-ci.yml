@@ -52,25 +52,20 @@ deploy-production:
   interruptible: false
   timeout: 30m
   variables:
-    BOXD_REGION: nyc
+    # Máquina de producción en Oracle Cloud (ECOMM-111). La clave SSH es la variable protegida DEPLOY_SSH_KEY.
+    DEPLOY_HOST: 157.151.232.8
+    DEPLOY_USER: boxd
   environment:
     name: production
     url: https://marketplace-cevallos.com
   rules:
     - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")'
   script:
-    - test -n "$BOXD_TOKEN"
-    - curl -fsSL https://boxd.sh/downloads/install.sh -o /tmp/install-boxd.sh
-    - sh /tmp/install-boxd.sh --yes
-    - export PATH="$HOME/.local/bin:$PATH"
-    - git archive --format=tar HEAD -o /tmp/source.tar
-    - boxd machine cp /tmp/source.tar "cevallos-marketplace:/tmp/cevallos-${CI_PIPELINE_ID}.tar"
-    - boxd machine exec cevallos-marketplace -- "mkdir -p /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID} && tar xf /tmp/cevallos-${CI_PIPELINE_ID}.tar -C /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID} && bash /home/boxd/releases/${CI_COMMIT_SHA}-${CI_PIPELINE_ID}/deploy/boxd/deploy.sh ${CI_COMMIT_SHA}"
-    - boxd machine exec cevallos-marketplace --json --timeout 30 -- 'bash -s' < deploy/boxd/probe-deployment.sh > /tmp/boxd-verification.json
-    - node deploy/boxd/verify-deployment.mjs "$CI_COMMIT_SHA" /tmp/boxd-verification.json > deployment.json
+    - bash deploy/production/ci-deploy.sh /tmp/server-verification.json
+    - node deploy/production/verify-deployment.mjs "$CI_COMMIT_SHA" /tmp/server-verification.json > deployment.json
   artifacts:
     name: "production-${CI_COMMIT_SHORT_SHA}"
-    expose_as: Evidencia de entrega en boxd
+    expose_as: Evidencia de entrega en producción
     paths:
       - deployment.json
     expire_in: 1 year

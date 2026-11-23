@@ -18,7 +18,9 @@ source "$NVM_DIR/nvm.sh"
 nvm use 22
 set -u
 export PATH
-previous=$(readlink -f "$live")
+# Primer despliegue en una máquina nueva: todavía no existe release activo al que volver.
+previous=""
+[[ -e "$live" ]] && previous=$(readlink -f "$live")
 activated=false
 stopped=false
 rollback() {
@@ -26,8 +28,13 @@ rollback() {
     trap - EXIT
     if (( status != 0 )) && $stopped; then
         echo 'Fallo de activación: recuperando el código anterior. La base de datos no se revierte automáticamente.' >&2
-        if $activated; then ln -sfnT "$previous" "$live"; fi
-        sudo systemctl restart cevallos-api cevallos-worker cevallos-admission cevallos-storefront || true
+        if [[ -n "$previous" ]]; then
+            if $activated; then ln -sfnT "$previous" "$live"; fi
+            sudo systemctl restart cevallos-api cevallos-worker cevallos-admission cevallos-storefront || true
+        else
+            echo 'No hay release anterior: los servicios quedan detenidos hasta corregir el fallo.' >&2
+            sudo systemctl stop cevallos-api cevallos-worker cevallos-admission cevallos-storefront || true
+        fi
     fi
     exit "$status"
 }
@@ -38,9 +45,9 @@ chmod 700 "$backups"
 for dir in assets private-jobs; do
     if [[ ! -d "$shared/$dir" ]]; then
         mkdir -p "$shared/$dir"
-        cp -a "$live/apps/server/static/$dir/." "$shared/$dir/"
+        if [[ -d "$live/apps/server/static/$dir" ]]; then cp -a "$live/apps/server/static/$dir/." "$shared/$dir/"; fi
     fi
-    ln -s "$shared/$dir" "$release/apps/server/static/$dir"
+    ln -sfnT "$shared/$dir" "$release/apps/server/static/$dir"
 done
 
 cd "$release"
@@ -54,13 +61,13 @@ echo 'Servidor compilado. Guardando base de datos antes de activar.'
 stopped=true
 sudo systemctl stop cevallos-worker cevallos-admission cevallos-api
 for dir in assets private-jobs; do
-    if [[ $(readlink -f "$live/apps/server/static/$dir") != "$shared/$dir" ]]; then
+    if [[ -d "$live/apps/server/static/$dir" && $(readlink -f "$live/apps/server/static/$dir") != "$shared/$dir" ]]; then
         rsync -a --delete "$live/apps/server/static/$dir/" "$shared/$dir/"
     fi
 done
 umask 077
 docker exec cevallos-production-postgres-1 pg_dump -U vendure -d vendure --format=custom --no-owner --no-acl > "$backups/$(date -u +%Y%m%dT%H%M%SZ)-$revision.dump"
-if [[ ! -L "$live" ]]; then
+if [[ -e "$live" && ! -L "$live" ]]; then
     previous="/home/boxd/releases/initial-$(date -u +%Y%m%dT%H%M%SZ)"
     mv "$live" "$previous"
     activated=true

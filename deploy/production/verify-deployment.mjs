@@ -4,8 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 export async function verifyDeployment(revision, execution, environmentUrl, request = fetch) {
     if (!/^[0-9a-f]{40}$/.test(revision)) throw new Error('SHA de entrega inválido');
-    if (execution?.exit_code !== 0) throw new Error('La comprobación de servicios en boxd falló');
-    if (execution.output?.trim() !== revision) throw new Error('La revisión activa en boxd no coincide con el commit enviado');
+    if (execution?.exit_code !== 0) throw new Error('La comprobación de servicios en el servidor falló');
+    if (execution.output?.trim() !== revision) throw new Error('La revisión activa en el servidor no coincide con el commit enviado');
     const base = new URL(environmentUrl);
     if (base.protocol !== 'https:' || base.username || base.password) throw new Error('La entrega requiere una URL HTTPS sin credenciales');
 
@@ -52,14 +52,14 @@ export async function verifyDeployment(revision, execution, environmentUrl, requ
 
 async function main() {
     const [revision, executionFile] = process.argv.slice(2);
-    if (!executionFile) throw new Error('Uso: node verify-deployment.mjs <sha> <resultado-boxd.json>');
+    if (!executionFile) throw new Error('Uso: node verify-deployment.mjs <sha> <resultado-servidor.json>');
     const execution = JSON.parse(await readFile(executionFile, 'utf8'));
     const environmentUrl = process.env.CI_ENVIRONMENT_URL || 'https://marketplace-cevallos.com';
     const checks = await verifyDeployment(revision, execution, environmentUrl);
     const projectUrl = process.env.CI_PROJECT_URL || 'https://gitlab.com/developer_joelpp/marketplace-cevallos';
     console.log(JSON.stringify({
         revision, verifiedAt: new Date().toISOString(), environmentUrl,
-        machine: 'cevallos-marketplace', region: 'nyc', checks,
+        machine: 'oracle-cevallos-marketplace', region: 'us-ashburn-1', checks,
         commitUrl: `${projectUrl}/-/commit/${revision}`,
         pipelineUrl: process.env.CI_PIPELINE_URL || null,
         jobUrl: process.env.CI_JOB_URL || null,
