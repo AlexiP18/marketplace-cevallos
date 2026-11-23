@@ -18,7 +18,7 @@ El propietario pidió mejoras en el catálogo de compra al detal y en Mayorista 
 
 ## What Changes
 - **API (servidor):**
-  - `FootwearAttributeFilterInput.suelas` acepta hasta 10 suelas. Se combina con las tallas en una contención por cada par (OR), así sigue usando el índice GIN;
+  - `FootwearAttributeFilterInput.suelas` acepta hasta 10 suelas. Se combina con las tallas como «atributos Y (alguna talla) Y (alguna suela)» sobre la misma variante; cada `@>` usa el índice GIN;
   - consulta `productWorkshops(productIds)`: el taller de cada producto publicado, tenga o no WhatsApp.
 - **Al detal:**
   - el panel de filtros se desplaza por su cuenta en escritorio;

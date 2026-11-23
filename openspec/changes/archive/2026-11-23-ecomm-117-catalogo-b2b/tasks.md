@@ -25,3 +25,8 @@
 - **Pruebas:**
   - tienda: 143, todas en verde. Nuevas: `wholesale-access`, suelas y taller en `footwear-filters`, y orden de tallas en `selectable-options`;
   - servidor: `footwear-sizes` (suelas) y las relacionadas, en verde.
+- **Revisión de la MR:**
+  - Tallas y suelas ya no se multiplican. La condición es «atributos Y (alguna talla) Y (alguna suela)» sobre la fila de la variante; en el máximo son 41 `@>`, no 300.
+    - La API local da los mismos resultados (6, 3 y 8) y el máximo (30 tallas y 10 suelas) responde en 29 ms.
+  - `refreshCatalog` exige el RUC, igual que la página. `/storefront/catalogo` reexporta la página de inicio, así que ya lo exigía.
+  - El JSDoc de WhatsApp volvió a `productWorkshopContacts`.

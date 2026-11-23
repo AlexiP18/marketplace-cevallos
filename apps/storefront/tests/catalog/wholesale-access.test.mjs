@@ -17,6 +17,9 @@ test('Mayorista B2B solo con un RUC válido registrado (ECOMM-117)', () => {
     assert.match(home, /if \(wantsWholesale && access === 'allowed'\) return <WholesaleCatalog/);
     assert.match(home, /\{access === 'allowed' && <div className="container mx-auto px-4 py-4"><Suspense><PurchaseModeSwitch\/>/);
     assert.match(home, /<WholesaleUnavailable access=\{access\}\/>/);
+    // Revisión de la MR: la acción que refresca el catálogo exige lo mismo; /storefront/catalogo reexporta esta página.
+    assert.match(read('features/catalog/actions.ts'), /if \(\(await wholesaleAccess\(\)\) !== "allowed"\) throw new Error/);
+    assert.match(read('app/[locale]/storefront/catalogo/page.tsx'), /export \{default, generateMetadata\} from '@\/site\/home\/page';/);
 });
 
 test('en B2B el buscador va en el encabezado con su color y las tallas van de menor a mayor', () => {

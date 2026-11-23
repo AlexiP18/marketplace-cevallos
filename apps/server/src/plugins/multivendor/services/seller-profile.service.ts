@@ -158,12 +158,6 @@ export class SellerProfileService {
     }
 
     /**
-     * WhatsApp de los talleres dueños de varios productos, en una sola consulta, para los botones de las tarjetas
-     * (ECOMM-72). Mismas reglas que `findActiveOwnerOfProduct`: un único taller dueño y activo, y el producto visible en
-     * el canal de la tienda. Usa el WhatsApp del taller o, si no tiene, su celular de contacto; omite el producto si el
-     * taller ocultó su WhatsApp en «Página en la tienda» o si el número no es un celular de Ecuador.
-     */
-    /**
      * Taller dueño de cada producto publicado, con las reglas de la tienda pública: producto activo, visible en el
      * canal de la tienda y de un único taller activo. Hasta 100 productos.
      */
@@ -191,6 +185,12 @@ export class SellerProfileService {
         return (await this.productOwners(ctx, productIds)).map(row => ({ productId: String(row.productId), workshopSlug: row.slug, workshopName: row.name }));
     }
 
+    /**
+     * WhatsApp de los talleres dueños de varios productos, en una sola consulta, para los botones de las tarjetas
+     * (ECOMM-72). Mismas reglas que `findActiveOwnerOfProduct`: un único taller dueño y activo, y el producto visible en
+     * el canal de la tienda. Usa el WhatsApp del taller o, si no tiene, su celular de contacto; omite el producto si el
+     * taller ocultó su WhatsApp en «Página en la tienda» o si el número no es un celular de Ecuador.
+     */
     async productWorkshopContacts(ctx: RequestContext, productIds: ID[]) {
         const rows = await this.productOwners(ctx, productIds);
         return rows.flatMap(row => {
