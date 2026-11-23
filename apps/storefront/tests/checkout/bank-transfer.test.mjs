@@ -12,7 +12,9 @@ test('el paso de pago nombra la transferencia bancaria junto a billetera y PayPa
 
 test('cada taller muestra la transferencia con pasos, código, plazo y datos para copiar (ECOMM-92)', () => {
     const panel = read('features/checkout/routes/steps/manual-payment-panel.tsx');
-    assert.match(panel, /<section className="space-y-3 rounded-lg border bg-muted\/30 p-3" aria-labelledby=\{`transfer-\$\{instruction\.channelCode\}`\}>/);
+    // ECOMM-116: la transferencia es uno de los bloques numerados de medios de pago del taller.
+    assert.match(panel, /\.\.\.\(instruction\.bankAccount \? \["transfer" as const\] : \[\]\)/);
+    assert.match(panel, /\{option === "transfer" && instruction\.bankAccount && \(/);
     assert.match(panel, /t\("transferStepAmount", \{ amount: amountText, workshop: instruction\.workshop \}\)/);
     assert.match(panel, /details\.orderCode && <li>\{t\("transferStepReference", \{ code: details\.orderCode \}\)\}<\/li>/);
     assert.match(panel, /deadline \? t\("transferStepProofBy", \{ deadline \}\) : t\("transferStepProof"\)/, 'sin plazo conocido, el paso no inventa una fecha');
@@ -40,4 +42,27 @@ test('los textos de la transferencia existen en es, en y de', () => {
         }
         assert.doesNotMatch(checkout.bankTransferTitle, /^O |^Or /, `${lang}: la transferencia no es una opción secundaria`);
     }
+});
+
+test('los medios de pago van en bloques numerados y PayPal queda bajo el encabezado (ECOMM-116)', () => {
+    const panel = read('features/checkout/routes/steps/manual-payment-panel.tsx');
+    assert.match(panel, /\.\.\.\(instruction\.paypal \? \["paypal" as const\] : \[\]\),\s*\.\.\.\(instruction\.wallets\.length \? \["wallet" as const\] : \[\]\)/);
+    assert.match(panel, /data-payment-option=\{option\}/);
+    assert.match(panel, /\{t\("paymentOr"\)\}/, 'separador «o» entre bloques');
+    assert.match(panel, /<div className="relative isolate z-0">\s*<PayPalButton/, 'el iframe de PayPal no supera al encabezado fijo');
+    for (const lang of ['es', 'en', 'de']) {
+        const checkout = JSON.parse(read(`features/checkout/messages/${lang}.json`)).Checkout;
+        for (const key of ['paymentOr', 'paymentOptionsFor', 'proofAfterManual', 'paymentWindowTitle', 'paymentWindowBody', 'paymentWindowRunning', 'paymentWindowPay', 'paymentWindowProof', 'paymentWindowAgree']) assert.ok(checkout[key], `${lang}: ${key}`);
+        assert.match(checkout.paymentWindowTitle, /45/);
+    }
+});
+
+test('el plazo de 45 minutos se avisa en la revisión y el contador flota a la vista (ECOMM-116)', () => {
+    const review = read('features/checkout/routes/steps/review-step.tsx');
+    assert.match(review, /t\(reserved \? "paymentWindowRunning" : "paymentWindowBody"\)/);
+    assert.match(review, /setJobId\(stock\.id\);[\s\S]*announceReservationChange\(\);/);
+    assert.match(read('features/checkout/routes/checkout-flow.tsx'), /<ReservationFloatingTimer orderCode=\{order\.code\} activeOrder \/>/);
+    const timer = read('features/orders/reservation-countdown.tsx');
+    assert.match(timer, /className=\{`fixed bottom-4 right-4 z-30/);
+    assert.match(timer, /window\.addEventListener\(RESERVATION_CHANGED_EVENT, listener\)/);
 });
