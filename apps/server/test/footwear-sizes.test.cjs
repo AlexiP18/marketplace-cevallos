@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
 require('reflect-metadata');
-const { footwearContainments, MAX_FOOTWEAR_SIZES } = require('../src/plugins/footwear-catalog/services/catalog-attribute');
+const { footwearContainments, MAX_FOOTWEAR_SIZES, MAX_FOOTWEAR_SOLES } = require('../src/plugins/footwear-catalog/services/catalog-attribute');
 
 test('varias tallas se buscan como una contención por talla, con los demás atributos en cada una (ECOMM-81)', () => {
     assert.deepEqual(footwearContainments({}), [{}]);
@@ -18,6 +18,19 @@ test('varias tallas se buscan como una contención por talla, con los demás atr
     assert.throws(() => footwearContainments({ tallas: Array.from({ length: MAX_FOOTWEAR_SIZES + 1 }, (_, index) => String(index)) }), /hasta 30 tallas/);
     assert.throws(() => footwearContainments({ tallas: ['x'.repeat(101)] }), /100 caracteres/);
     assert.throws(() => footwearContainments({ tallas: '38' }), /lista/);
+});
+
+test('varias suelas se combinan con las tallas elegidas (ECOMM-117)', () => {
+    assert.deepEqual(footwearContainments({ suelas: ['Caucho', 'TR'] }), [{ suela: ['caucho'] }, { suela: ['tr'] }]);
+    assert.deepEqual(footwearContainments({ tallas: ['38', '40'], suelas: ['caucho', 'tr'], color: 'Negro' }), [
+        { color: ['negro'], talla: ['38'], suela: ['caucho'] },
+        { color: ['negro'], talla: ['38'], suela: ['tr'] },
+        { color: ['negro'], talla: ['40'], suela: ['caucho'] },
+        { color: ['negro'], talla: ['40'], suela: ['tr'] },
+    ]);
+    assert.deepEqual(footwearContainments({ suela: 'EVA', suelas: ['eva', 'pu'] }).map(item => item.suela[0]), ['eva', 'pu'], 'un enlace antiguo con una sola suela se suma');
+    assert.throws(() => footwearContainments({ suelas: Array.from({ length: MAX_FOOTWEAR_SOLES + 1 }, (_, index) => `s${index}`) }), /hasta 10 suelas/);
+    assert.throws(() => footwearContainments({ suelas: 'caucho' }), /lista/);
 });
 
 test('la búsqueda une las contenciones con OR para seguir usando el índice GIN', () => {

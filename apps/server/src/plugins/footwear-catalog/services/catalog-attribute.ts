@@ -7,9 +7,12 @@ import { FOOTWEAR_ESTILOS } from '../footwear-categories';
 import { searchCondition, searchWords } from '../footwear-search-terms';
 
 export const footwearKeys = ['talla', 'color', 'capellada', 'suela'] as const;
-/** `tallas` (ECOMM-81) acepta varias tallas: basta con que la variante tenga una de ellas. */
-export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null; estilo?: string | null };
+/**
+ * `tallas` (ECOMM-81) y `suelas` (ECOMM-117) aceptan varios valores: basta con que la variante tenga uno de ellos.
+ */
+export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null; suelas?: string[] | null; estilo?: string | null };
 export const MAX_FOOTWEAR_SIZES = 30;
+export const MAX_FOOTWEAR_SOLES = 10;
 export type FootwearSearchInput = SearchInput & {
     footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean;
     /** Uso interno (ECOMM-98): limita a estos modelos; el catálogo público pide así todas sus variantes. */
@@ -51,13 +54,19 @@ export function footwearStyle(input?: FootwearFilters): string | null {
     if (typeof value !== 'string' || value.trim().length > 100) throw new UserInputError('Cada filtro de calzado admite hasta 100 caracteres.');
     return value.trim() || null;
 }
+function requestedList(value: unknown, max: number, label: string) {
+    const list = value == null ? [] : value;
+    if (!Array.isArray(list)) throw new UserInputError(`Las ${label} deben ser una lista.`);
+    if (list.length > max) throw new UserInputError(`Elige hasta ${max} ${label}.`);
+    return list.map(normalizedFootwearValue);
+}
+/** Una contención por cada combinación de talla y suela elegidas (OR); el resto de atributos va en todas. */
 export function footwearContainments(input?: FootwearFilters): Array<Record<string, string[]>> {
-    const { talla, ...base } = normalizedFootwearFilters(input);
-    const requested = input?.tallas == null ? [] : input.tallas;
-    if (!Array.isArray(requested)) throw new UserInputError('Las tallas deben ser una lista.');
-    if (requested.length > MAX_FOOTWEAR_SIZES) throw new UserInputError(`Elige hasta ${MAX_FOOTWEAR_SIZES} tallas.`);
-    const sizes = [...new Set([...(talla ?? []), ...requested.map(normalizedFootwearValue)].filter(Boolean))];
-    return sizes.length ? sizes.map(size => ({ ...base, talla: [size] })) : [base];
+    const { talla, suela, ...base } = normalizedFootwearFilters(input);
+    const sizes = [...new Set([...(talla ?? []), ...requestedList(input?.tallas, MAX_FOOTWEAR_SIZES, 'tallas')].filter(Boolean))];
+    const soles = [...new Set([...(suela ?? []), ...requestedList(input?.suelas, MAX_FOOTWEAR_SOLES, 'suelas')].filter(Boolean))];
+    const withSizes = sizes.length ? sizes.map(size => ({ ...base, talla: [size] })) : [base];
+    return soles.length ? withSizes.flatMap(item => soles.map(sole => ({ ...item, suela: [sole] }))) : withSizes;
 }
 
 @Injectable()

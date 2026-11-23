@@ -5,7 +5,7 @@ import { useCatalogPreview } from "./purchase";
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Search, SlidersHorizontal, Footprints, RefreshCw, Handshake } from "lucide-react";
+import { SlidersHorizontal, Footprints, RefreshCw, Handshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/platform/i18n/navigation";
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -13,6 +13,7 @@ import { playFeedback } from "@/features/shopping/preferences";
 import { refreshCatalog } from "./actions";
 import { CATALOG_MODELS_PER_PAGE, readFilters, type CatalogData, type CatalogVariant, type CatalogFilters } from "./model";
 import { Filters } from "./components/filters";
+import { useMarkWholesaleCatalog } from "./wholesale-mode";
 import { ProductCard } from "./components/product-card";
 
 export function Catalog({
@@ -24,6 +25,8 @@ export function Catalog({
 }) {
   const t = useTranslations("Catalog");
   const locale = useLocale();
+  // El buscador del encabezado pasa a buscar en Mayorista B2B mientras este catálogo está en pantalla (ECOMM-117).
+  useMarkWholesaleCatalog();
   const params = useSearchParams();
   const value = params.toString();
   const filters = readFilters(new URLSearchParams(value));
@@ -32,6 +35,7 @@ export function Catalog({
     f.talla,
     f.material,
     f.suela,
+    f.color,
     f.taller,
     f.q,
     f.page,
@@ -61,6 +65,7 @@ export function Catalog({
         "talla",
         "material",
         "suela",
+        "color",
         "taller",
         "q",
         "stock",
@@ -159,32 +164,10 @@ export function Catalog({
         </aside>
       )}
       <div className="catalog-toolbar">
-        <form
-          className="flex min-w-0 max-w-xl flex-1 gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            change("q", String(new FormData(e.currentTarget).get("q") || ""));
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">{t("search")}</span>
-            <input
-              name="q"
-              className="min-h-11 w-full border bg-white px-3 text-slate-900"
-              placeholder={t("searchPlaceholder")}
-              defaultValue={filters.q}
-              key={filters.q}
-            />
-          </label>
-          <Button
-            type="submit"
-            variant="outline"
-            size="icon"
-            aria-label={t("search")}
-          >
-            <Search className="size-4" />
-          </Button>
-        </form>
+        {/* ECOMM-117: la búsqueda B2B está en el encabezado, en el mismo lugar que en compra al detal. */}
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {filters.q ? t("searchingFor", { query: filters.q }) : t("searchInHeader")}
+        </p>
         <Sheet>
           <SheetTrigger
             render={<Button variant="outline" className="lg:hidden" />}

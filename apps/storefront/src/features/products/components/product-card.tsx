@@ -8,6 +8,8 @@ import {useTranslations} from 'next-intl';
 import {SaveProductButton} from '@/features/shopping/widgets';
 import {ProductWhatsappButton} from '@/features/seller/workshops/product-whatsapp';
 import type {ProductWhatsappContact} from '@/features/seller/workshops/contact';
+import type {ProductCardWorkshop} from '@/features/seller/workshops/data';
+import {Store} from 'lucide-react';
 
 interface ProductCardProps {
     product: FragmentOf<typeof ProductCardFragment>;
@@ -15,14 +17,21 @@ interface ProductCardProps {
     horizontal?: boolean;
     /** WhatsApp del taller dueño (ECOMM-72); sin él, la tarjeta no muestra el botón. */
     whatsapp?: ProductWhatsappContact | null;
+    /** Taller dueño (ECOMM-117): encabezado de la tarjeta con el enlace a su página. */
+    workshop?: ProductCardWorkshop | null;
 }
 
-export function ProductCard({product: productProp, preload, horizontal = false, whatsapp}: ProductCardProps) {
+export function ProductCard({product: productProp, preload, horizontal = false, whatsapp, workshop}: ProductCardProps) {
     const t = useTranslations('Product');
     const product = readFragment(ProductCardFragment, productProp);
 
     return (
         <article className="product-card group relative">
+        {workshop && <Link href={`/workshops/${workshop.workshopSlug}`} className="product-card-workshop flex min-h-11 items-center gap-1.5 rounded-t-xl border-b bg-muted/40 px-3 pr-14 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary sm:px-4">
+            <Store className="size-3.5 shrink-0" aria-hidden="true"/>
+            <span className="truncate">{workshop.workshopName}</span>
+            <span className="sr-only">{t('workshopLink')}</span>
+        </Link>}
         <SaveProductButton product={{id: product.productId, name: product.productName, slug: product.slug}}/>
         <Link
             href={`/product/${product.slug}`}

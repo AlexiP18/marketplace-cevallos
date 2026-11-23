@@ -13,7 +13,16 @@
     "resultsTitle": "Search results for \"{query}\"",
     "metaDescription": "Find products matching \"{query}\" at {siteName}",
     "metaCatalogDescription": "Search our product catalog at {siteName}",
-    "placeholder": "Search by name, code, style or type…"
+    "placeholder": "Search by name, code, style or type…",
+    "placeholderWholesale": "Search models to quote wholesale…",
+    "heroEyebrow": "Catalog · Retail",
+    "heroTitle": "All footwear from Cevallos",
+    "heroDescription": "Models from local workshops, with their sizes, colors and materials. Filter by what you need and buy by the pair.",
+    "heroResultsDescription": "Models from Cevallos workshops that match your search.",
+    "heroModels": "Models",
+    "heroWorkshops": "Workshops",
+    "heroExplore": "Browse by category",
+    "heroClear": "See the whole catalog"
   },
   "FootwearFilters": {
     "title": "Footwear attributes",
@@ -22,6 +31,9 @@
     "capellada": "Upper",
     "suela": "Sole",
     "any": "Any",
+    "multiple": "choose one or more",
+    "taller": "Workshop",
+    "anyWorkshop": "All workshops",
     "clear": "Clear filters",
     "materials": {
       "cuero": "Leather",
