@@ -2,6 +2,8 @@
   "Product": {
     "inStock": "Disponible",
     "outOfStock": "Agotado",
+    "optionUnavailable": "Agotado",
+    "clearSelection": "Limpiar selección",
     "addToCart": "Agregar al carrito",
     "addedToCart": "Agregado al carrito",
     "adding": "Agregando…",

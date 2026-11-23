@@ -20,6 +20,7 @@ import {Price} from '@/features/pricing/price';
 import {useLocale, useTranslations} from 'next-intl';
 import {SizeGuidePanel} from '@/features/products/size-guide-panel';
 import {formatCm, isSizeOptionGroup, lengthForSize, normalizeSize, type ProductSizeChart} from '@/features/products/size-guide';
+import {getSelectableOptionIds} from '@/features/products/product-options';
 
 interface ProductInfoProps {
     product: {
@@ -115,7 +116,22 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
         });
     }, [selectedOptions, product.variants, product.optionGroups]);
 
+    // Opciones con existencias compatibles con lo ya elegido; las demás se muestran desactivadas (ECOMM-112).
+    const selectableOptionIds = useMemo(
+        () => getSelectableOptionIds(product.variants, product.optionGroups, selectedOptions),
+        [product.variants, product.optionGroups, selectedOptions],
+    );
+
+    const clearSelection = () => {
+        setSelectedOptions({});
+        const params = new URLSearchParams(currentSearchParams);
+        product.optionGroups.forEach((group) => params.delete(group.code));
+        const query = params.toString();
+        router.push(query ? `${pathname}?${query}` : pathname, {scroll: false});
+    };
+
     const handleOptionChange = (groupId: string, optionId: string) => {
+        if (!selectableOptionIds.has(optionId)) return;
         setSelectedOptions((prev) => ({
             ...prev,
             [groupId]: optionId,
@@ -197,7 +213,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                             {/* Al elegir el número se recuerda medir el pie: cada taller usa su propia horma (ECOMM-73). */}
                             {isSizeOptionGroup(group.code) && <SizeGuidePanel
                                 chart={sizeChart}
-                                availableSizes={group.options.map(option => normalizeSize(option.name))}
+                                availableSizes={group.options.filter(option => selectableOptionIds.has(option.id)).map(option => normalizeSize(option.name))}
                                 onPick={size => {
                                     const option = group.options.find(item => normalizeSize(item.name) === size);
                                     if (option) handleOptionChange(group.id, option.id);
@@ -207,16 +223,21 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                 onValueChange={(value) => handleOptionChange(group.id, value)}
                             >
                                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                    {group.options.map((option) => (
+                                    {group.options.map((option) => {
+                                        const unavailable = !selectableOptionIds.has(option.id);
+                                        return (
                                         <div key={option.id}>
                                             <RadioGroupItem
                                                 value={option.id}
                                                 id={option.id}
+                                                disabled={unavailable}
+                                                aria-describedby={unavailable ? `${option.id}-unavailable` : undefined}
                                                 className="peer sr-only"
                                             />
                                             <Label
                                                 htmlFor={option.id}
-                                                className="flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-4 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
+                                                data-unavailable={unavailable || undefined}
+                                                className="relative flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-4 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring data-[unavailable]:cursor-not-allowed data-[unavailable]:border-dashed data-[unavailable]:bg-muted/40 data-[unavailable]:text-muted-foreground data-[unavailable]:opacity-60 data-[unavailable]:line-through data-[unavailable]:hover:bg-muted/40 data-[unavailable]:hover:text-muted-foreground"
                                             >
                                                 {(() => {
                                                     if (optionGroupKind(group.code) === 'color') {
@@ -233,9 +254,13 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                                         <span className="text-[11px] font-normal text-muted-foreground">{t(sizeChart?.isReference ? 'sizeLengthApprox' : 'sizeLength', {length: formatCm(length, locale)})}</span>
                                                     </span> : option.name;
                                                 })()}
+                                                {unavailable && <span id={`${option.id}-unavailable`} className="absolute -top-2 right-1 rounded bg-background px-1 text-[10px] font-semibold uppercase not-italic text-muted-foreground no-underline [text-decoration:none]">
+                                                    {t('optionUnavailable')}
+                                                </span>}
                                             </Label>
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </RadioGroup>
                         </fieldset>
@@ -243,6 +268,11 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                 </div>
             )}
 
+            {Object.keys(selectedOptions).length > 0 && product.optionGroups.length > 1 && (
+                <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={clearSelection}>
+                    {t('clearSelection')}
+                </Button>
+            )}
             {Object.keys(selectedOptions).length === product.optionGroups.length && !selectedVariant && <p role="status" className="text-sm text-destructive">{t('unavailableCombination')}</p>}
             {/* Stock Status */}
             {selectedVariant && (
