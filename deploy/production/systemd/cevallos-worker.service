@@ -1,0 +1,19 @@
+[Unit]
+Description=CalzArte cevallos-worker
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=boxd
+Group=boxd
+WorkingDirectory=/home/boxd/marketplace/apps/server
+EnvironmentFile=/home/boxd/.config/cevallos/server.env
+Environment=MARKETPLACE_WORKER_ROLE=general
+ExecStart=/home/boxd/.local/bin/node dist/index-worker.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

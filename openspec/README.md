@@ -1,4 +1,4 @@
-# OpenSpec, Linear, GitLab y boxd
+# OpenSpec, Linear, GitLab y Oracle Cloud
 
 Las capacidades del marketplace se describen en `specs/<capacidad>/spec.md`.
 Los cambios se preparan en `changes/` y su historial terminado se conserva en
@@ -9,7 +9,7 @@ Los cambios se preparan en `changes/` y su historial terminado se conserva en
 | OpenSpec | Comportamiento esperado, escenarios, diseño y tareas técnicas |
 | Linear, equipo ECOMM | Alcance, prioridad, responsable y estado de revisión |
 | GitLab | Rama, commits, Merge Request, CI, historial de despliegues y evidencia |
-| boxd | Ejecución de API, dashboard, storefront, Workers y datos persistentes |
+| Oracle Cloud | Ejecución de API, dashboard, storefront, Workers y datos persistentes (antes boxd, hasta ECOMM-111) |
 
 La integración nativa existente enlaza los MRs con Linear mediante el ID ECOMM.
 OpenSpec se conecta mediante enlaces a los archivos del mismo MR; no necesita
@@ -58,16 +58,16 @@ revisa juntos el lockfile, las skills regeneradas y la validación.
 6. Combinar el MR y comprobar el despliegue son estados distintos de archivar
    documentos. Mantén Linear acorde con la evidencia. Un push a una rama de
    trabajo no despliega producción; el pipeline de la rama protegida `main`
-   realiza el despliegue configurado en boxd.
+   realiza el despliegue configurado en Oracle Cloud.
 7. Consulta el job `deploy-production` y su artefacto `deployment.json`. Comprueba
-   SHA activo, servicios y disponibilidad HTTPS según el [runbook de boxd](../deploy/boxd/README.md).
+   SHA activo, servicios y disponibilidad HTTPS según el [runbook de producción](../deploy/production/README.md).
    El informe enlaza commit, pipeline, job y OpenSpec de la versión y recoge los
    IDs ECOMM presentes en el mensaje del commit. Conserva el ID en el mensaje de
    squash/merge para facilitar esa asociación.
 8. Si el alcance incluye entrega a producción, registra en Linear pipeline de
    producción, SHA, URL y evidencia antes de dar la entrega por completada.
    La integración puede cambiar estados al combinar un MR; ese estado no confirma
-   disponibilidad en boxd. Si falla el job, registra el fallo y revisa qué versión
+   disponibilidad en producción. Si falla el job, registra el fallo y revisa qué versión
    sigue activa antes de decidir recuperación o reintento. No se publican comentarios
    de despliegue en Linear desde CI: los registra el responsable o agente mediante
    la conexión existente, sin un segundo token o webhook.

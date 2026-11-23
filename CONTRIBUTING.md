@@ -1,4 +1,4 @@
-# Flujo de trabajo del marketplace: OpenSpec, Linear, GitLab y boxd
+# Flujo de trabajo del marketplace: OpenSpec, Linear, GitLab y Oracle Cloud
 
 El trabajo se organiza en el [proyecto de Linear](https://linear.app/joel-penaloza/project/marketplace-de-calzado-cevallos-vendure-0f7ee730b5f8), equipo **ECOMM**. El código y sus revisiones se conservan en [GitLab](https://gitlab.com/developer_joelpp/marketplace-cevallos).
 
@@ -22,11 +22,11 @@ El trabajo se organiza en el [proyecto de Linear](https://linear.app/joel-penalo
 
 Los registros históricos de implementación documentan código incorporado en Git. No certifican el cumplimiento integral de los requisitos ni el rendimiento en producción. Mantén visibles las limitaciones y las revisiones pendientes.
 
-## Entrega en boxd
+## Entrega en Oracle Cloud
 
-La producción se ejecuta en `cevallos-marketplace` (NYC). Tras combinar en `main`
+La producción se ejecuta en una máquina de Oracle Cloud (Ashburn) desde ECOMM-111. Tras combinar en `main`
 protegida, el pipeline valida OpenSpec, tipos y el verificador de entrega; después
-`deploy-production` compila y activa el release según [el runbook](deploy/boxd/README.md).
+`deploy-production` compila y activa el release según [el runbook](deploy/production/README.md).
 El job comprueba el SHA activo, servicios y tienda/dashboard/API por HTTPS antes
 de publicar `deployment.json` como artefacto descargable, con retención de un año.
 

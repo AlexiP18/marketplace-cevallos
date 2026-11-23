@@ -20,7 +20,7 @@ Marketplace especializado en calzado de Cevallos, con catálogo agregado y exist
 
 ## Operating Context
 
-Next.js, React, Vendure, Tailwind, shadcn/Base UI, Lucide, Embla y Motion existentes. Requisitos con OpenSpec, seguimiento ECOMM en Linear, revisión en GitLab y producción en boxd.
+Next.js, React, Vendure, Tailwind, shadcn/Base UI, Lucide, Embla y Motion existentes. Requisitos con OpenSpec, seguimiento ECOMM en Linear, revisión en GitLab y producción en Oracle Cloud.
 
 ## Capabilities and Constraints
 

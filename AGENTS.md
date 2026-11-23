@@ -40,7 +40,7 @@ This project was generated with `@vendure/create`.
 - Start development: `npm run dev`
 - Build: `npm run build`
 
-## OpenSpec, Linear, GitLab and boxd
+## OpenSpec, Linear, GitLab and Oracle Cloud
 
 - Follow [the OpenSpec workflow](openspec/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Reuse the existing ECOMM issue before creating another.
 - For behavior changes, use `openspec/changes/ecomm-<id>-<description>/` for proposal, design, tasks and capability deltas before implementation. Reference the issue and affected capabilities in the MR; keep checked tasks consistent with actual evidence.
@@ -48,7 +48,7 @@ This project was generated with `@vendure/create`.
 - Use the repository-pinned CLI through `npm exec -- openspec ...` when a skill shows a bare `openspec` command. Project skills live in `.agents/skills/openspec-*`; regenerate them with `npm run spec:setup` after a deliberate CLI upgrade.
 - Run `npm run spec:validate` before publishing. Archive completed changes and synchronize behavior deltas before merge. Archiving in a branch does not mean the MR was merged or production updated.
 - OpenSpec validation checks document structure, not runtime compliance. Record omitted checks and retain unverified requirements as pending in Linear.
-- Production runs on boxd machine `cevallos-marketplace` in NYC. Follow [the deployment runbook](deploy/boxd/README.md); reuse GitLab's protected-main deployment and keep secrets and persistent data outside releases.
+- Production runs on an Oracle Cloud machine (Ashburn, `157.151.232.8`) since ECOMM-111; boxd is no longer used. Follow [the deployment runbook](deploy/production/README.md); reuse GitLab's protected-main deployment and keep secrets and persistent data outside releases.
 - For tasks that include production delivery, inspect the deployment job, its `deployment.json`, active SHA and public URL. Record that evidence in Linear through its existing integration/tools. A merged MR, automatic Linear status, archived change or passing MR pipeline does not prove production delivery.
 - After a failed production verification, inspect the active revision and services before retrying. Never claim database rollback from the existing code rollback, or copy cloud runtime data into Git.
 
