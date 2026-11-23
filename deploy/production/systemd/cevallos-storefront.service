@@ -1,0 +1,19 @@
+[Unit]
+Description=CalzArte cevallos-storefront
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=boxd
+Group=boxd
+WorkingDirectory=/home/boxd/marketplace/apps/storefront
+EnvironmentFile=/home/boxd/.config/cevallos/storefront.env
+Environment=NODE_ENV=production
+ExecStart=/home/boxd/.local/bin/node ../../node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3001
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

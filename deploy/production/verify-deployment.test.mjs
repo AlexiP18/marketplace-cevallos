@@ -9,7 +9,7 @@ import { verifyDeployment } from './verify-deployment.mjs';
 
 const revision = 'a'.repeat(40);
 const execution = { exit_code: 0, output: `${revision}\n` };
-const base = 'https://cevallos-marketplace.nyc.boxd.sh';
+const base = 'https://marketplace-cevallos.com';
 const response = (url, overrides = {}) => ({
     ok: true, status: 200, url: String(url),
     headers: new Headers({ 'content-type': String(url).endsWith('/shop-api') ? 'application/json' : 'text/html' }),
@@ -77,7 +77,7 @@ test('propaga una interrupción de red o timeout', async () => {
 });
 
 test('la consulta remota exige cada servicio activo y no emite un SHA si uno falla', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cevallos-boxd-probe-'));
+    const directory = mkdtempSync(join(tmpdir(), 'cevallos-probe-'));
     try {
         const setup = join(directory, 'setup.sh');
         writeFileSync(setup, `sudo() { [[ "$*" == "systemctl is-active --quiet "* ]] || return 99; [[ "$4" != "$FAILED_SERVICE" ]]; }\ncat() { printf '%s\\n' "$EXPECTED_REVISION"; }\n`);
