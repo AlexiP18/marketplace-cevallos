@@ -28,6 +28,10 @@
     "paid": "Pago confirmado: pares comprometidos hasta el despacho",
     "expired": "Reserva vencida y liberada",
     "cancelled": "Reserva cancelada",
-    "unavailable": "No se pudo actualizar el estado de la reserva. Vuelve a intentarlo."
+    "unavailable": "No se pudo actualizar el estado de la reserva. Vuelve a intentarlo.",
+    "floatingLabel": "Tiempo para pagar",
+    "floatingHint": "Paga, sube el comprobante y acuerda la entrega con el almacenista antes de que termine.",
+    "floatingLow": "Quedan menos de 5 minutos para completar el pago.",
+    "floatingEnded": "Plazo terminado"
   }
 }

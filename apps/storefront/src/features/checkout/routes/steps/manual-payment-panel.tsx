@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
-import { CheckCircle2, Clock3, ExternalLink, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, ExternalLink, Globe, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
 import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -103,6 +103,11 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
   const status = instruction.proofStatus;
   const paid = instruction.paid;
   const canSend = !paid && (status === null || status === "REJECTED");
+  const options = [
+    ...(instruction.paypal ? ["paypal" as const] : []),
+    ...(instruction.wallets.length ? ["wallet" as const] : []),
+    ...(instruction.bankAccount ? ["transfer" as const] : []),
+  ];
 
   async function send() {
     if (!proof || proof.reference.trim().length < 3 || proof.institution.trim().length < 3) {
@@ -143,94 +148,105 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
         <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> {t("workshopPaid")}</p>
       )}
 
-      {!paid && instruction.paypal && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t("payWithPayPal")}</p>
-          {instruction.paypal.environment === "sandbox" && <p className="text-xs text-muted-foreground">{t("paypalSandboxNotice")}</p>}
-          <PayPalButton
-            config={{ clientId: instruction.paypal.clientId, currencyCode: instruction.currencyCode }}
-            disabled={busy}
-            createOrder={() => createSellerPayPalOrder(jobId, instruction.channelCode)}
-            onApprove={async (paypalOrderId) => {
-              setBusy(true);
-              setError("");
-              try {
-                await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId);
-                onSent();
-              } catch (cause) {
-                if (handleStale(cause)) return;
-                setError(cause instanceof Error ? cause.message : t("paypalError"));
-              } finally {
-                setBusy(false);
-              }
-            }}
-            onError={setError}
-          />
-          {instruction.acceptsManualPayment && <p className="text-xs text-muted-foreground">{t("orPayManually")}</p>}
-        </div>
-      )}
-
-      {!paid && instruction.wallets.length > 0 && (
-        <div className="space-y-2">
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <QrCode className="h-4 w-4" aria-hidden="true" /> {t("scanQrTitle")}
-          </p>
-          <div className="flex flex-wrap gap-4">
-            {instruction.wallets.map((wallet) => {
-              // ECOMM-84: QR, enlace de pago que abre la app de la billetera, o ambos. El enlace se vuelve a validar aquí.
-              const link = safeHttpsUrl(wallet.paymentUrl);
-              return (
-                <div key={wallet.wallet} className="flex w-48 flex-col items-center gap-2 text-center">
-                  {wallet.qr && (
-                    <img
-                      src={wallet.qr.preview}
-                      alt={t("qrAlt", { wallet: wallet.name, workshop: instruction.workshop })}
-                      className="h-48 w-48 border bg-white object-contain p-2"
-                    />
-                  )}
-                  <p className="text-sm font-medium">{wallet.name}</p>
-                  {link && (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {t("payWithWallet", { wallet: wallet.name })}
-                    </a>
-                  )}
-                  {link && <p className="break-all text-xs text-muted-foreground">{t("walletLinkHost", { host: new URL(link).hostname })}</p>}
+      {/* ECOMM-116: un bloque numerado por cada medio que ofrece el taller, separados por «o». */}
+      {!paid && options.length > 0 && (
+        <ol className="space-y-0" aria-label={t("paymentOptionsFor", { workshop: instruction.workshop })}>
+          {options.map((option, index) => (
+            <li key={option}>
+              {index > 0 && (
+                <div className="flex items-center gap-3 py-2 text-xs font-semibold uppercase text-muted-foreground" aria-hidden="true">
+                  <span className="h-px flex-1 bg-border" />{t("paymentOr")}<span className="h-px flex-1 bg-border" />
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Transferencia bancaria (ECOMM-92): pasos, datos completos de la cuenta y botones para copiarlos. */}
-      {!paid && instruction.bankAccount && (
-        <section className="space-y-3 rounded-lg border bg-muted/30 p-3" aria-labelledby={`transfer-${instruction.channelCode}`}>
-          <h4 id={`transfer-${instruction.channelCode}`} className="flex items-center gap-2 text-sm font-semibold">
-            <Landmark className="h-4 w-4" aria-hidden="true" /> {t("bankTransferTitle")}
-          </h4>
-          <ol className="list-decimal space-y-1 pl-5 text-sm">
-            <li>{t("transferStepAmount", { amount: amountText, workshop: instruction.workshop })}</li>
-            {details.orderCode && <li>{t("transferStepReference", { code: details.orderCode })}</li>}
-            <li>{deadline ? t("transferStepProofBy", { deadline }) : t("transferStepProof")}</li>
-          </ol>
-          <dl className="divide-y rounded-md border bg-background text-sm">
-            <TransferRow label={t("bankName")} value={instruction.bankAccount.bankName} />
-            <TransferRow label={t("accountType")} value={t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")} />
-            <TransferRow label={t("accountNumber")} value={instruction.bankAccount.accountNumber} copy={instruction.bankAccount.accountNumber} mono />
-            {instruction.bankAccount.accountHolderName && <TransferRow label={t("accountHolder")} value={instruction.bankAccount.accountHolderName} />}
-            {instruction.bankAccount.accountHolderId && (
-              <TransferRow label={t("accountHolderId")} value={instruction.bankAccount.accountHolderId} copy={instruction.bankAccount.accountHolderId} mono />
-            )}
-            <TransferRow label={t("transferAmount")} value={amountText} copy={(instruction.amount / 100).toFixed(2)} mono />
-            {details.orderCode && <TransferRow label={t("transferReference")} value={details.orderCode} copy={details.orderCode} mono />}
-          </dl>
-        </section>
+              )}
+              <section className="rounded-xl border-2 bg-background p-4" aria-labelledby={`${instruction.channelCode}-${option}`} data-payment-option={option}>
+                <h4 id={`${instruction.channelCode}-${option}`} className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs text-primary-foreground" aria-hidden="true">{index + 1}</span>
+                  {option === "paypal" ? <Globe className="h-4 w-4" aria-hidden="true" /> : option === "wallet" ? <QrCode className="h-4 w-4" aria-hidden="true" /> : <Landmark className="h-4 w-4" aria-hidden="true" />}
+                  {t(option === "paypal" ? "payWithPayPal" : option === "wallet" ? "scanQrTitle" : "bankTransferTitle")}
+                </h4>
+                {option === "paypal" && instruction.paypal && (
+                  <div className="space-y-2">
+                    {instruction.paypal.environment === "sandbox" && <p className="text-xs text-muted-foreground">{t("paypalSandboxNotice")}</p>}
+                    {/* El iframe de PayPal trae su propio z-index: `isolate` lo mantiene bajo el encabezado fijo. */}
+                    <div className="relative isolate z-0">
+                      <PayPalButton
+                        config={{ clientId: instruction.paypal.clientId, currencyCode: instruction.currencyCode }}
+                        disabled={busy}
+                        createOrder={() => createSellerPayPalOrder(jobId, instruction.channelCode)}
+                        onApprove={async (paypalOrderId) => {
+                          setBusy(true);
+                          setError("");
+                          try {
+                            await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId);
+                            onSent();
+                          } catch (cause) {
+                            if (handleStale(cause)) return;
+                            setError(cause instanceof Error ? cause.message : t("paypalError"));
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                        onError={setError}
+                      />
+                    </div>
+                  </div>
+                )}
+                {option === "wallet" && (
+                  <div className="flex flex-wrap gap-4">
+                    {instruction.wallets.map((wallet) => {
+                      // ECOMM-84: QR, enlace de pago que abre la app de la billetera, o ambos. El enlace se vuelve a validar aquí.
+                      const link = safeHttpsUrl(wallet.paymentUrl);
+                      return (
+                        <div key={wallet.wallet} className="flex w-48 flex-col items-center gap-2 text-center">
+                          {wallet.qr && (
+                            <img
+                              src={wallet.qr.preview}
+                              alt={t("qrAlt", { wallet: wallet.name, workshop: instruction.workshop })}
+                              className="h-48 w-48 border bg-white object-contain p-2"
+                            />
+                          )}
+                          <p className="text-sm font-medium">{wallet.name}</p>
+                          {link && (
+                            <a
+                              href={link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                            >
+                              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              {t("payWithWallet", { wallet: wallet.name })}
+                            </a>
+                          )}
+                          {link && <p className="break-all text-xs text-muted-foreground">{t("walletLinkHost", { host: new URL(link).hostname })}</p>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {option === "transfer" && instruction.bankAccount && (
+                  <div className="space-y-3">
+                    <ol className="list-decimal space-y-1 pl-5 text-sm">
+                      <li>{t("transferStepAmount", { amount: amountText, workshop: instruction.workshop })}</li>
+                      {details.orderCode && <li>{t("transferStepReference", { code: details.orderCode })}</li>}
+                      <li>{deadline ? t("transferStepProofBy", { deadline }) : t("transferStepProof")}</li>
+                    </ol>
+                    <dl className="divide-y rounded-md border bg-background text-sm">
+                      <TransferRow label={t("bankName")} value={instruction.bankAccount.bankName} />
+                      <TransferRow label={t("accountType")} value={t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")} />
+                      <TransferRow label={t("accountNumber")} value={instruction.bankAccount.accountNumber} copy={instruction.bankAccount.accountNumber} mono />
+                      {instruction.bankAccount.accountHolderName && <TransferRow label={t("accountHolder")} value={instruction.bankAccount.accountHolderName} />}
+                      {instruction.bankAccount.accountHolderId && (
+                        <TransferRow label={t("accountHolderId")} value={instruction.bankAccount.accountHolderId} copy={instruction.bankAccount.accountHolderId} mono />
+                      )}
+                      <TransferRow label={t("transferAmount")} value={amountText} copy={(instruction.amount / 100).toFixed(2)} mono />
+                      {details.orderCode && <TransferRow label={t("transferReference")} value={details.orderCode} copy={details.orderCode} mono />}
+                    </dl>
+                  </div>
+                )}
+              </section>
+            </li>
+          ))}
+        </ol>
       )}
 
       {!paid && status === "PENDING" && (
@@ -246,7 +262,8 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
       {/* Errores de PayPal o del comprobante: se muestran siempre, también en talleres que solo cobran con PayPal. */}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {canSend && instruction.acceptsManualPayment && (
-        <div className="space-y-3">
+        <div className="space-y-3 rounded-xl border-2 border-dashed p-4" data-payment-proof>
+          <p className="text-sm text-muted-foreground">{t("proofAfterManual")}</p>
           <ProofUpload proof={proof} setProof={setProof} title={t("proofForWorkshop", { workshop: instruction.workshop })} institutions={details.institutions} />
           <Button type="button" onClick={send} disabled={busy || !proof}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

@@ -25,6 +25,8 @@ import { MANUAL_PAYMENT_CODE } from "./payment-step";
 import { ManualPaymentPanel } from "./manual-payment-panel";
 import { Price } from "@/features/pricing/price";
 import { useTranslations } from "next-intl";
+import { AlarmClock } from "lucide-react";
+import { announceReservationChange } from "@/features/orders/reservation-countdown";
 
 interface ReviewStepProps {
   onEditStep: (step: "contact" | "shipping" | "delivery" | "payment") => void;
@@ -60,6 +62,8 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
     setStockConfirmed(stock.stockConfirmed);
     jobRef.current = stock.id;
     setJobId(stock.id);
+    // El contador flotante empieza al instante, sin esperar su consulta periódica (ECOMM-116).
+    announceReservationChange();
     return stock.id;
   };
 
@@ -95,7 +99,21 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
         jobRef.current = undefined;
         setJobId(undefined);
         setStockConfirmed(false);
+        announceReservationChange();
       }} />}
+      {/* ECOMM-116: el plazo de 45 minutos se anuncia antes de confirmar; el contador flotante lo sigue después. */}
+      <section aria-labelledby="payment-window-title" className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 dark:border-amber-500/70 dark:bg-amber-950/40 dark:text-amber-100">
+        <h3 id="payment-window-title" className="flex items-center gap-2 font-semibold">
+          <AlarmClock className="size-5 shrink-0" aria-hidden="true" />
+          {t("paymentWindowTitle")}
+        </h3>
+        <p className="mt-1 text-sm">{t(reserved ? "paymentWindowRunning" : "paymentWindowBody")}</p>
+        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
+          <li>{t("paymentWindowPay")}</li>
+          <li>{t("paymentWindowProof")}</li>
+          <li>{t("paymentWindowAgree")}</li>
+        </ul>
+      </section>
       {loading && (
         <p role="status" className="rounded-md border p-3 text-sm">
           {stockConfirmed ? t("stockReservedPreparing") : t("reservingStock")}

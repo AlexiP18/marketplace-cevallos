@@ -11,7 +11,7 @@ import ReviewStep from './steps/review-step';
 import OrderSummary from './order-summary';
 import { useCheckout } from './checkout-provider';
 import {useTranslations} from 'next-intl';
-import {ReservationCountdown} from '@/features/orders/reservation-countdown';
+import {ReservationCountdown, ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
 
 type CheckoutStep = 'contact' | 'shipping' | 'delivery' | 'payment' | 'review';
 
@@ -94,6 +94,7 @@ export default function CheckoutFlow() {
     <div className="grid lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2">
         <ReservationCountdown orderCode={order.code} activeOrder />
+        <ReservationFloatingTimer orderCode={order.code} activeOrder />
         {/* Step Progress Indicator */}
         <div className="mb-8 rounded-2xl border bg-card px-3 py-5 sm:px-5" aria-label={t('pageTitle')}>
           <div className="flex items-center justify-between">

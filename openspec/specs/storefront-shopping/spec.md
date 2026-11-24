@@ -436,6 +436,22 @@ En la ficha del producto, una opción SHALL mostrarse desactivada, con la etique
 - **WHEN** pulsa «Limpiar selección»
 - **THEN** se quitan las opciones elegidas y vuelven a habilitarse todas las opciones con existencias
 
+### Requirement: Plazo de pago visible y medios de pago separados
+En «Revisar y confirmar pedido», el checkout SHALL avisar que hay como máximo 45 minutos para pagar, subir el comprobante y acordar la entrega con el almacenista. Mientras haya una reserva pendiente, un contador flotante SHALL mostrar el tiempo restante según el vencimiento del servidor. Los medios de pago de cada taller SHALL mostrarse en bloques separados, y los botones de PayPal no SHALL superponerse al encabezado.
+
+#### Scenario: Llegar a la revisión
+- **WHEN** el comprador llega a «Revisar y confirmar pedido»
+- **THEN** ve el aviso del plazo de 45 minutos y lo que debe completar en ese tiempo
+
+#### Scenario: Reservar
+- **WHEN** el comprador confirma y se reservan sus pares
+- **THEN** aparece un contador flotante con el tiempo restante, que sigue a la vista al desplazarse
+
+#### Scenario: Taller con PayPal y transferencia
+- **GIVEN** un taller que ofrece PayPal y transferencia, pero no billetera
+- **WHEN** el comprador ve cómo pagarle
+- **THEN** ve dos bloques numerados separados por «o», y los botones de PayPal quedan bajo el encabezado al desplazarse
+
 ### Requirement: Barra de menús con la sección activa
 La barra de menús SHALL marcar la sección actual, también en sus subpáginas. Su resaltado al pasar el mouse SHALL dejar el texto legible. Los botones del encabezado (favoritos, carrito, cuenta, idioma, tema y sonido) SHALL tener un resaltado propio, distinto del de los menús. El logo SHALL ocupar poco alto, para que la fila del buscador no sea más alta que el buscador y sus botones.
 
