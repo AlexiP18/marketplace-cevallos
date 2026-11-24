@@ -25,16 +25,20 @@ function startFeed(key: string, orderCode: string, activeOrder: boolean): Reserv
     const feed: ReservationFeed = {state: EMPTY, listeners: new Set(), stop: () => {}};
     let receivedAt = 0;
     let stopped = false;
+    // Revisión de la MR: la consulta periódica y el aviso de cambio pueden cruzarse. Solo cuenta la respuesta más reciente,
+    // para que una respuesta anterior a la reserva no reemplace la nueva y deje el contador vacío o con otra hora.
+    let latest = 0;
     const update = (next: Partial<ReservationState>) => {
         feed.state = {...feed.state, ...next};
         feed.listeners.forEach(listener => listener());
     };
     const refresh = async () => {
+        const request = ++latest;
         const started = performance.now();
         try {
             const rows = await readOrderReservations(activeOrder ? undefined : orderCode);
-            if (!stopped) { receivedAt = started; update({rows, elapsed: 0, failed: false}); }
-        } catch { if (!stopped) update({failed: true}); }
+            if (!stopped && request === latest) { receivedAt = started; update({rows, elapsed: 0, failed: false}); }
+        } catch { if (!stopped && request === latest) update({failed: true}); }
     };
     void refresh();
     const poll = window.setInterval(() => void refresh(), 15000);

@@ -69,4 +69,7 @@ test('el plazo de 45 minutos se avisa en la revisión y el contador flota a la v
     assert.match(timer, /const feeds = new Map<string, ReservationFeed>\(\);/);
     assert.match(timer, /const feed = feeds\.get\(key\) \?\? startFeed\(key, orderCode, activeOrder\);/);
     assert.match(timer, /if \(!feed\.listeners\.size\) feed\.stop\(\);/);
+    // Revisión de la MR: una respuesta vieja (consulta periódica cruzada con el aviso de reserva) no reemplaza la nueva.
+    assert.match(timer, /const request = \+\+latest;/);
+    assert.match(timer, /if \(!stopped && request === latest\) \{ receivedAt = started;/);
 });
