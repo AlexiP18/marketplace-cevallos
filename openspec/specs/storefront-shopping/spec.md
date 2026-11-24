@@ -447,6 +447,12 @@ La barra de menús SHALL marcar la sección actual, también en sus subpáginas.
 - **WHEN** el comprador pasa el mouse por el carrito y después por «Mujer»
 - **THEN** el carrito se resalta con una pastilla ámbar y «Mujer» con el fondo tenue del menú
 
+#### Scenario: Barra de menús al desplazarse
+- **WHEN** el comprador baja por la página
+- **THEN** la barra de menús se esconde detrás de la fila del buscador, sin mover el contenido
+- **WHEN** vuelve a subir, o llega a la barra con el teclado
+- **THEN** la barra reaparece
+
 ### Requirement: Favoritos, carrito y pedidos según la sesión
 Los favoritos, el carrito lateral y «Mis pedidos» SHALL estar disponibles solo con sesión. Sin sesión, el corazón, los favoritos y el carrito SHALL mostrar un aviso para iniciar sesión, y «Mis pedidos» no SHALL mostrarse. Los favoritos y el carrito lateral SHALL mostrar la foto de cada modelo. Al agregar un producto, el contador del carrito SHALL actualizarse sin esperar la consulta periódica.
 
