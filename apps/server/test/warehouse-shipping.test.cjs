@@ -72,3 +72,29 @@ test('el pedido de cada taller lleva su parte del envío; los pedidos anteriores
     const hold = fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/checkout-hold.interceptor.ts'), 'utf8');
     assert.match(hold, /'setMarketplaceShipping'/, 'no se cambia el envío de un carrito reservado');
 });
+
+test('coordinación del envío comunitario: solo participantes, y solo el que consolida despacha', async () => {
+    const { CommunityShipmentService } = require('../src/plugins/shipping/services/community-shipment.service');
+    const { ForbiddenError } = require('@vendure/core');
+    const shipment = { id: 1, orderCode: 'ABC', consolidatorChannelId: 4, carrierName: 'Servientrega', status: 'PENDING', trackingCode: '',
+        participants: [{ channelId: '4', workshop: 'Wonderland', weightKg: 2, share: 460, handedOver: false }, { channelId: '3', workshop: 'GUSMAR', weightKg: 1, share: 230, handedOver: false }] };
+    const notices = [], messages = [];
+    const repos = {
+        CommunityShipment: { findOne: async () => shipment, save: async value => value },
+        CommunityShipmentMessage: { save: async value => (messages.push(value), value), find: async () => messages },
+        ShippingNotification: { save: async values => (notices.push(...values), values) },
+    };
+    const service = new CommunityShipmentService({ getRepository: (_ctx, entity) => repos[entity.name] });
+    const as = channelId => ({ channelId });
+    await assert.rejects(service.sendMessage(as('9'), 1, 'hola'), ForbiddenError, 'un taller ajeno no ve el envío');
+    await service.sendMessage(as('3'), 1, ' Llevo los pares mañana ');
+    assert.equal(messages[0].body, 'Llevo los pares mañana');
+    assert.deepEqual(notices.map(item => item.channelId), [4], 'avisa a los demás, no a quien escribe');
+    await service.setHandover(as('3'), 1, true);
+    assert.equal(shipment.participants[1].handedOver, true);
+    await assert.rejects(service.markShipped(as('3'), 1, 'X1'), ForbiddenError, 'solo el que consolida registra la guía');
+    await assert.rejects(service.markShipped(as('4'), 1, '  '), /guía/);
+    await service.markShipped(as('4'), 1, 'SRV-1');
+    assert.equal(shipment.status, 'SHIPPED');
+    await assert.rejects(service.setHandover(as('3'), 1, false), /pendiente/);
+});

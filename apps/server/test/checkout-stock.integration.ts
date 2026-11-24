@@ -4,6 +4,7 @@ import {once} from 'node:events';
 import {mkdtemp,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {marketplaceShippingMethod} from './shipping-fixture';
 import {bootstrap,runMigrations,ChannelService,CustomerService,OrderService,ProductService,ProductVariantService,RequestContextService,ShippingMethod,StockLevel,TransactionalConnection,User} from '@vendure/core';
 import {GlobalFlag} from '@vendure/common/lib/generated-types';
 import {Queue} from 'bullmq';
@@ -49,7 +50,7 @@ async function main(){
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`WEB-${stamp}-${index}`}));
             await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:2,reason:'Fixture de reserva distribuida entre dos perchas'}));
         }
-        const shipping=await connection.getRepository(ctx,ShippingMethod).createQueryBuilder('s').innerJoin('s.channels','c','c.id=:id',{id:ctx.channelId}).getOne();assert.ok(shipping);
+        const shipping=await marketplaceShippingMethod(connection,ctx);assert.ok(shipping);
         const port=(app.getHttpServer().address() as any).port,url=`http://localhost:${port}/shop-api`;
         function buyer(){
             let token='';
@@ -78,7 +79,10 @@ async function main(){
             assert.equal(added.data.addItemToOrder.__typename,'Order',JSON.stringify(added));
             const order=added.data.addItemToOrder;
             await request('mutation {setOrderShippingAddress(input:{fullName:"Prueba web",streetLine1:"Dirección de prueba",city:"Quito",province:"Pichincha",postalCode:"170150",countryCode:"EC"}){__typename}}');
-            await request(`mutation {setOrderShippingMethod(shippingMethodId:["${shipping!.id}"]){__typename}}`);
+            // ECOMM-118: el envío se elige por taller con setMarketplaceShipping (primer transportista de cada taller).
+            const quote=await request('{marketplaceShippingOptions{groups{channelId options{carrierId}}}}');
+            const choices=quote.data.marketplaceShippingOptions.groups.map((group:any)=>`{channelId:"${group.channelId}",carrierId:"${group.options[0].carrierId}"}`).join(',');
+            await request(`mutation {setMarketplaceShipping(input:{community:false,choices:[${choices}]}){mode}}`);
             return {request,order};
         }
         const reserve='mutation {reserveMarketplaceCheckout{id state result errorCode message}}';

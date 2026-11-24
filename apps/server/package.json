@@ -37,7 +37,8 @@
     "test:customer-identity": "node --test test/customer-phone.test.cjs test/customer-identity.test.cjs",
     "test:digital-wallets": "node --test test/digital-wallets.test.cjs test/customer-payment-proof.test.cjs",
     "test:support": "node --test test/support.test.cjs",
-    "test:pdf": "node --test test/pdf-documents.test.cjs"
+    "test:pdf": "node --test test/pdf-documents.test.cjs",
+    "test:shipping": "node --test test/warehouse-shipping.test.cjs test/combined-shipping-preference.test.cjs"
   },
   "dependencies": {
     "@formepdf/core": "0.25.0",

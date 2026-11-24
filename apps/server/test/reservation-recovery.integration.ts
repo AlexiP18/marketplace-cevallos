@@ -1,3 +1,4 @@
+import { chooseTestShipping, marketplaceShippingMethod } from './shipping-fixture';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -90,7 +91,7 @@ async function main() {
         assert.equal(receipt?.actorUserId, String(user.id));
         const customer = await app.get(CustomerService).create(ctx, { firstName: 'Prueba', lastName: 'Recuperación', emailAddress: `recovery-${stamp}@example.invalid` });
         assert.ok(!isGraphQlErrorResult(customer));
-        const shipping = await connection.getRepository(ctx, ShippingMethod).createQueryBuilder('s').innerJoin('s.channels', 'c', 'c.id = :id', { id: defaultChannel.id }).getOne();
+        const shipping = await marketplaceShippingMethod(connection, ctx);
         assert.ok(shipping);
         async function cart() {
             return connection.withTransaction(ctx, async tx => {
@@ -99,6 +100,7 @@ async function main() {
                 const added = await orders.addItemToOrder(tx, order.id, variant.id, 1);
                 if (isGraphQlErrorResult(added)) throw new Error(added.message);
                 await orders.setShippingAddress(tx, order.id, { fullName: 'Prueba de recuperación', streetLine1: 'Dirección de prueba', city: 'Quito', countryCode: 'EC' });
+                await chooseTestShipping(connection, tx, order.id);
                 const result = await orders.setShippingMethod(tx, order.id, [shipping!.id]);
                 if (isGraphQlErrorResult(result)) throw new Error(result.message);
                 return order.id;

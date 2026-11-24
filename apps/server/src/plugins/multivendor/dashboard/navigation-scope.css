@@ -8,7 +8,8 @@
 [data-superadmin-dashboard] a[href$="/digital-wallets"],
 [data-superadmin-dashboard] a[href$="/my-warehouse"],
 [data-superadmin-dashboard] a[href$="/my-storefront"],
-[data-superadmin-dashboard] a[href$="/my-size-chart"] {
+[data-superadmin-dashboard] a[href$="/my-size-chart"],
+[data-superadmin-dashboard] a[href$="/notifications"] {
     display: none;
 }
 [data-warehouse-dashboard] [data-sidebar="menu-sub-item"]:has(> a[href$="/sellers"]),
