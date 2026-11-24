@@ -1,25 +1,14 @@
 'use client';
 
-import {useSelectedLayoutSegment} from 'next/navigation';
 import {ComponentProps} from 'react';
-import { Link } from '@/platform/i18n/navigation';
-import {
-    NavigationMenuLink,
-    navigationMenuTriggerStyle,
-} from '@/components/ui/navigation-menu';
+import {Link, usePathname} from '@/platform/i18n/navigation';
 import {cn} from '@/lib/utils';
+import {headerNavLinkClass} from './header-nav-styles';
+import {isActiveNavPath} from './active-path.mjs';
 
-export function NavbarLink({href, ...rest}: ComponentProps<typeof Link>) {
-    const selectedLayoutSegment = useSelectedLayoutSegment();
-    const pathname = selectedLayoutSegment ? `/${selectedLayoutSegment}` : '/';
-    const isActive = pathname === href;
-
-    return (
-        <NavigationMenuLink render={<Link
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(navigationMenuTriggerStyle(), 'gap-1.5 bg-transparent')}
-                href={href}
-                {...rest}
-            />} active={isActive} />
-    );
+/** Colección del menú (Hombre, Mujer…): misma presentación y estado activo que el resto de la barra (ECOMM-115). */
+export function NavbarLink({href, className, ...rest}: ComponentProps<typeof Link> & {href: string}) {
+    // `usePathname` de next-intl devuelve la ruta sin el idioma, igual que `href`.
+    const isActive = isActiveNavPath(usePathname(), href);
+    return <Link aria-current={isActive ? 'page' : undefined} className={cn(headerNavLinkClass, className)} href={href} {...rest}/>;
 }

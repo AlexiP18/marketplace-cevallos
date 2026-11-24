@@ -82,6 +82,10 @@
     "signIn": "Sign in",
     "register": "Create account",
     "quoteTitle": "Sign in to request a quote",
-    "quoteDescription": "To request a wholesale quote from the workshop you need an account with your ID or RUC. Sign in or register; you will then return to this page to continue."
+    "quoteDescription": "To request a wholesale quote from the workshop you need an account with your ID or RUC. Sign in or register; you will then return to this page to continue.",
+    "favoritesTitle": "Sign in to see your favorites",
+    "favoritesDescription": "Favorites are available to customers with an account. Sign in or create one; you will come back to this page.",
+    "cartTitle": "Sign in to see your cart",
+    "cartDescription": "The cart is available to customers with an account. Sign in or create one; you will come back to this page to continue."
   }
 }

@@ -82,6 +82,10 @@
     "signIn": "Anmelden",
     "register": "Konto erstellen",
     "quoteTitle": "Anmelden, um ein Angebot anzufragen",
-    "quoteDescription": "Für ein Großhandelsangebot der Werkstatt brauchst du ein Konto mit deiner Cédula oder RUC. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück."
+    "quoteDescription": "Für ein Großhandelsangebot der Werkstatt brauchst du ein Konto mit deiner Cédula oder RUC. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück.",
+    "favoritesTitle": "Anmelden, um deine Favoriten zu sehen",
+    "favoritesDescription": "Favoriten gibt es für Kundinnen und Kunden mit Konto. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück.",
+    "cartTitle": "Anmelden, um deinen Warenkorb zu sehen",
+    "cartDescription": "Der Warenkorb steht Kundinnen und Kunden mit Konto zur Verfügung. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück."
   }
 }
