@@ -91,7 +91,10 @@
 .marketplace-header { background: #142f40; color: #f5f8fa; box-shadow: 0 2px 8px #10233118; }
 .brand-mark { display: inline-flex; align-items: center; gap: .55rem; }
 .header-actions > button, .header-actions > a, .header-preferences > button { color: #f5f8fa; }
-.marketplace-header button[data-slot="button"][data-variant="ghost"]:hover { background: #ffffff18; color: #fff; }
+/* Botones del encabezado (ECOMM-115): favoritos, carrito, cuenta, idioma, tema, sonido y menú móvil tienen su propio hover,
+   una pastilla con el ámbar de la marca. El menú de categorías conserva el fondo tenue con la barra inferior. */
+.marketplace-header :is(.header-actions, .header-preferences, .header-brand) [class*="group/button"] { border-radius: 9999px; color: #f5f8fa; transition: background-color .15s, color .15s, box-shadow .15s; }
+.marketplace-header :is(.header-actions, .header-preferences, .header-brand) [class*="group/button"]:is(:hover, [aria-expanded="true"]) { background: rgb(242 196 109 / .16); color: #f2c46d; box-shadow: inset 0 0 0 1px rgb(242 196 109 / .6); }
 .marketplace-header :focus-visible { outline-color: #f2c46d; }
 .marketplace-header [data-slot="badge"] { background: #f2c46d; color: #142b39; }
 .marketplace-hero { background: #f7e8c8; color: #142b39; }

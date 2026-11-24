@@ -28,6 +28,19 @@ test('el resaltado del menú no tapa el texto del encabezado oscuro', () => {
     assert.doesNotMatch(read('site/navigation/navbar/navbar-link.tsx'), /navigationMenuTriggerStyle/);
 });
 
+test('los botones del encabezado tienen un resaltado propio, distinto del menú, y el logo es compacto', () => {
+    const css = read('app/[locale]/globals.css');
+    const hover = css.match(/\.marketplace-header :is\(\.header-actions, \.header-preferences, \.header-brand\) \[class\*="group\/button"\]:is\(:hover, \[aria-expanded="true"\]\) \{([^}]*)\}/);
+    assert.ok(hover, 'regla de hover para los botones del encabezado');
+    assert.match(hover[1], /rgb\(242 196 109/, 'pastilla ámbar, no el fondo blanco tenue del menú');
+    assert.doesNotMatch(css, /button\[data-slot="button"\]\[data-variant="ghost"\]/, 'la regla anterior no coincidía con los botones');
+    assert.match(read('site/navigation/navbar/header-nav-styles.ts'), /hover:bg-white\/10/);
+    const navbar = read('site/navigation/navbar.tsx');
+    assert.match(navbar, /header-brand/);
+    assert.match(navbar, /lg:w-\[132px\]/, 'logo más pequeño junto al buscador');
+    assert.doesNotMatch(navbar, /lg:w-\[164px\]/);
+});
+
 test('«Mis pedidos», favoritos y carrito dependen de la sesión (ECOMM-115)', () => {
     const navbar = read('site/navigation/navbar.tsx');
     assert.match(navbar, /<SignedInOnly><HeaderNav href="\/account\/orders"/);

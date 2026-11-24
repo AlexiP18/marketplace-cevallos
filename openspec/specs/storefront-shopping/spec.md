@@ -437,11 +437,15 @@ En la ficha del producto, una opción SHALL mostrarse desactivada, con la etique
 - **THEN** se quitan las opciones elegidas y vuelven a habilitarse todas las opciones con existencias
 
 ### Requirement: Barra de menús con la sección activa
-La barra de menús SHALL marcar la sección actual, también en sus subpáginas. Su resaltado al pasar el mouse SHALL dejar el texto legible.
+La barra de menús SHALL marcar la sección actual, también en sus subpáginas. Su resaltado al pasar el mouse SHALL dejar el texto legible. Los botones del encabezado (favoritos, carrito, cuenta, idioma, tema y sonido) SHALL tener un resaltado propio, distinto del de los menús. El logo SHALL ocupar poco alto, para que la fila del buscador no sea más alta que el buscador y sus botones.
 
 #### Scenario: Sección activa
 - **WHEN** el comprador abre la colección Hombre
 - **THEN** «Hombre» aparece marcado como la sección actual
+
+#### Scenario: Botones del encabezado
+- **WHEN** el comprador pasa el mouse por el carrito y después por «Mujer»
+- **THEN** el carrito se resalta con una pastilla ámbar y «Mujer» con el fondo tenue del menú
 
 ### Requirement: Favoritos, carrito y pedidos según la sesión
 Los favoritos, el carrito lateral y «Mis pedidos» SHALL estar disponibles solo con sesión. Sin sesión, el corazón, los favoritos y el carrito SHALL mostrar un aviso para iniciar sesión, y «Mis pedidos» no SHALL mostrarse. Los favoritos y el carrito lateral SHALL mostrar la foto de cada modelo. Al agregar un producto, el contador del carrito SHALL actualizarse sin esperar la consulta periódica.
