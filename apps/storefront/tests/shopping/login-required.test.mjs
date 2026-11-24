@@ -38,12 +38,25 @@ test('el aviso regresa a la página actual sin prefijo de idioma', () => {
 test('en Mayorista B2B el aviso pide la sesión para cotizar, no para comprar (ECOMM-99)', () => {
     const dialog = read('features/authentication/login-required.tsx');
     assert.match(dialog, /export function useLoginRequired\(purpose: LoginPurpose = 'buy'\)/);
-    assert.match(dialog, /t\(purpose === 'quote' \? 'quoteTitle' : 'title'\)/);
-    assert.match(dialog, /t\(purpose === 'quote' \? 'quoteDescription' : 'description'\)/);
+    assert.match(dialog, /quote: \{title: 'quoteTitle', description: 'quoteDescription'\}/);
+    assert.match(dialog, /t\(TEXTS\[purpose\]\.title\)/);
+    assert.match(dialog, /t\(TEXTS\[purpose\]\.description\)/);
     assert.match(read('features/catalog/components/product-card.tsx'), /useLoginRequired\(mode === "b2b" \? "quote" : "buy"\)/);
     for (const lang of ['es', 'en', 'de']) {
         const messages = JSON.parse(read(`features/authentication/messages/${lang}.json`)).LoginRequired;
         assert.ok(messages.quoteTitle && messages.quoteDescription, lang);
         assert.doesNotMatch(messages.quoteTitle, /comprar|buy|kaufen/i, `${lang}: el título habla de cotizar`);
+    }
+});
+
+test('favoritos y carrito tienen su propio aviso de sesión (ECOMM-115)', () => {
+    const dialog = read('features/authentication/login-required.tsx');
+    assert.match(dialog, /favorites: \{title: 'favoritesTitle', description: 'favoritesDescription'\}/);
+    assert.match(dialog, /cart: \{title: 'cartTitle', description: 'cartDescription'\}/);
+    // Solo se monta abierto: lee la ruta y también está fuera de Suspense (encabezado y tarjetas).
+    assert.match(dialog, /const dialog = open \? <LoginRequiredDialog open/);
+    for (const lang of ['es', 'en', 'de']) {
+        const messages = JSON.parse(read(`features/authentication/messages/${lang}.json`)).LoginRequired;
+        for (const key of ['favoritesTitle', 'favoritesDescription', 'cartTitle', 'cartDescription']) assert.ok(messages[key], `${lang}: ${key}`);
     }
 });

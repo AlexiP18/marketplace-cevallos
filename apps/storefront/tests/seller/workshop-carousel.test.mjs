@@ -15,11 +15,14 @@ test('el inicio muestra los talleres en un carrusel continuo con su cantidad de 
     assert.match(carousel, /slide\.logo \? <Image src=\{slide\.logo\}/, 'logo o iniciales');
 });
 
-test('el carrusel es accesible: copias inertes, pausa y sin animación con movimiento reducido', () => {
+test('el carrusel es accesible: copias ocultas al teclado y al lector, pausa y sin animación con movimiento reducido', () => {
     const carousel = read('features/seller/workshops/workshop-carousel.tsx');
     assert.match(carousel, /role="region" aria-roledescription=\{labels\.roledescription\} aria-label=\{labels\.region\}/);
-    assert.match(carousel, /\{\.\.\.\(duplicate \? \{inert: true, 'data-copy': ''\} : \{\}\)\}/, 'la segunda fila no se recorre con teclado ni lector');
-    assert.match(carousel, /\{\.\.\.\(copy \? \{inert: true, 'data-copy': ''\} : \{\}\)\}/);
+    assert.match(carousel, /\{\.\.\.\(duplicate \? \{'aria-hidden': true, 'data-copy': ''\} : \{\}\)\}/, 'la segunda fila no se recorre con lector');
+    assert.match(carousel, /\{\.\.\.\(copy \? \{'aria-hidden': true, 'data-copy': ''\} : \{\}\)\}/);
+    assert.match(carousel, /tabIndex=\{copy \? -1 : undefined\} aria-hidden=\{copy \|\| undefined\}/, 'ni con teclado');
+    // ECOMM-115: `inert` bloquea el clic; cuando la copia era la tarjeta visible, el taller no se abría.
+    assert.doesNotMatch(carousel, /inert: true/);
     assert.match(carousel, /aria-pressed=\{paused\}/);
     assert.match(carousel, /Math\.ceil\(MIN_SLIDES \/ slides\.length\)/, 'con pocos talleres se repiten para llenar la fila');
     const css = read('app/[locale]/globals.css');

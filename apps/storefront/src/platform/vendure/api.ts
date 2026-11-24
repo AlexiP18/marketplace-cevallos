@@ -1,6 +1,9 @@
 import type {TadaDocumentNode} from 'gql.tada';
 import {print} from 'graphql';
 import {getAuthToken} from './auth-token';
+import {VendureHttpError} from './http-error';
+
+export {VendureHttpError} from './http-error';
 
 const VENDURE_API_URL = process.env.VENDURE_SHOP_API_URL || process.env.NEXT_PUBLIC_VENDURE_SHOP_API_URL || 'http://localhost:3001/shop-api';
 const VENDURE_CHANNEL_TOKEN = process.env.VENDURE_CHANNEL_TOKEN || process.env.NEXT_PUBLIC_VENDURE_CHANNEL_TOKEN || '__default_channel__';
@@ -88,7 +91,7 @@ export async function query<TResult, TVariables>(
     });
 
     if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        throw new VendureHttpError(response.status);
     }
 
     const result: VendureResponse<TResult> = await response.json();
