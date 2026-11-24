@@ -30,6 +30,7 @@ test('esconder la barra no cambia la altura de la página', () => {
     assert.match(navbar, /<MenuBar>/);
     assert.match(navbar, /<div className="header-menubar-spacer" aria-hidden="true"\/>/);
     const bar = read('site/navigation/navbar/menu-bar.tsx');
-    assert.match(bar, /bar\.contains\(document\.activeElement\) \|\| bar\.querySelector\('\[aria-expanded="true"\]'\)/, 'con foco o un menú abierto no se esconde');
+    assert.match(bar, /bar\.contains\(active\) && active\.matches\(':focus-visible'\)\) \|\| bar\.querySelector\('\[aria-expanded="true"\]'\)/, 'con foco de teclado o un menú abierto no se esconde');
+    assert.doesNotMatch(bar, /const busy = bar\.contains\(document\.activeElement\)/, 'tras un clic en un enlace, la barra sigue escondiéndose');
     assert.match(bar, /onFocus=\{show\}/, 'al llegar con el teclado reaparece');
 });

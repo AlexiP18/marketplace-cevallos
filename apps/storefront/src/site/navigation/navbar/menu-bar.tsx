@@ -8,8 +8,8 @@ import {nextMenuBarState} from './menu-bar-scroll.mjs';
  *
  * La barra cuelga del encabezado fijo (`position: absolute`) y se desliza detrás de la fila del buscador, así que
  * esconderla no cambia la altura de la página: no hay saltos de contenido ni rebotes del desplazamiento. Un espaciador
- * con su misma altura (`--menu-bar-height`) deja libre el contenido al inicio. Sigue visible mientras tiene el foco o
- * un menú desplegable abierto, para no perder el teclado ni el selector de idioma.
+ * con su misma altura (`--menu-bar-height`) deja libre el contenido al inicio. Sigue visible mientras tiene el foco del
+ * teclado o un menú desplegable abierto, para no perder el teclado ni el selector de idioma.
  */
 export function MenuBar({children}: {children: ReactNode}) {
     const ref = useRef<HTMLDivElement>(null);
@@ -26,7 +26,9 @@ export function MenuBar({children}: {children: ReactNode}) {
         const update = () => {
             frame = 0;
             const next = nextMenuBarState({...state.current, y: window.scrollY});
-            const busy = bar.contains(document.activeElement) || bar.querySelector('[aria-expanded="true"]');
+            // Solo el foco del teclado la retiene: tras un clic, el enlace conserva el foco y la barra no se escondería más.
+            const active = document.activeElement;
+            const busy = (active && bar.contains(active) && active.matches(':focus-visible')) || bar.querySelector('[aria-expanded="true"]');
             state.current = busy ? {hidden: false, anchorY: next.anchorY} : next;
             setHidden(state.current.hidden);
         };
