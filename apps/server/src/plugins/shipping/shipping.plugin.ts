@@ -1,6 +1,6 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
 import { OrderType } from '@vendure/common/lib/generated-types';
-import { EventBus, LanguageCode, OrderStateTransitionEvent, PluginCommonModule, VendurePlugin } from '@vendure/core';
+import { EventBus, LanguageCode, Logger, OrderStateTransitionEvent, PluginCommonModule, VendurePlugin } from '@vendure/core';
 import { shippingAdminApi, shippingShopApi } from './api/shipping.graphql';
 import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopShippingResolver } from './api/shipping.resolver';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification } from './entities/community-shipment.entity';
@@ -42,7 +42,8 @@ export class ShippingPlugin implements OnApplicationBootstrap {
     onApplicationBootstrap() {
         // Si el pedido se cancela (por ejemplo, venció la reserva), su envío comunitario tampoco se hace.
         this.events.ofType(OrderStateTransitionEvent).subscribe(event => {
-            if (event.toState === 'Cancelled' && event.order.type === OrderType.Aggregate) void this.community.cancelForOrder(event.ctx, event.order.id).catch(() => undefined);
+            if (event.toState === 'Cancelled' && event.order.type === OrderType.Aggregate) void this.community.cancelForOrder(event.ctx, event.order.id).catch(error =>
+                Logger.error(`No se pudo cancelar el envío comunitario del pedido ${event.order.code}: ${error instanceof Error ? error.message : String(error)}`, 'ShippingPlugin'));
         });
     }
 }

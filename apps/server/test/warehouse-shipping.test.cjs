@@ -78,9 +78,12 @@ test('coordinación del envío comunitario: solo participantes, y solo el que co
     const { ForbiddenError } = require('@vendure/core');
     const shipment = { id: 1, orderCode: 'ABC', consolidatorChannelId: 4, carrierName: 'Servientrega', status: 'PENDING', trackingCode: '',
         participants: [{ channelId: '4', workshop: 'Wonderland', weightKg: 2, share: 460, handedOver: false }, { channelId: '3', workshop: 'GUSMAR', weightKg: 1, share: 230, handedOver: false }] };
-    const notices = [], messages = [];
+    const notices = [], messages = [], locks = [];
     const repos = {
-        CommunityShipment: { findOne: async () => shipment, save: async value => value },
+        CommunityShipment: { findOne: async () => shipment, save: async value => value, createQueryBuilder: () => {
+            const query = { where: () => query, setLock: mode => (locks.push(mode), query), getOne: async () => shipment };
+            return query;
+        } },
         CommunityShipmentMessage: { save: async value => (messages.push(value), value), find: async () => messages },
         ShippingNotification: { save: async values => (notices.push(...values), values) },
     };
@@ -92,6 +95,7 @@ test('coordinación del envío comunitario: solo participantes, y solo el que co
     assert.deepEqual(notices.map(item => item.channelId), [4], 'avisa a los demás, no a quien escribe');
     await service.setHandover(as('3'), 1, true);
     assert.equal(shipment.participants[1].handedOver, true);
+    assert.deepEqual(locks, ['pessimistic_write'], 'marcar la entrega bloquea la fila: dos talleres pueden escribir a la vez');
     await assert.rejects(service.markShipped(as('3'), 1, 'X1'), ForbiddenError, 'solo el que consolida registra la guía');
     await assert.rejects(service.markShipped(as('4'), 1, '  '), /guía/);
     await service.markShipped(as('4'), 1, 'SRV-1');

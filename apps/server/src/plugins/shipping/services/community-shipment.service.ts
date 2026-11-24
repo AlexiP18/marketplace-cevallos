@@ -58,8 +58,11 @@ export class CommunityShipmentService {
 
     // ----- Dashboard del almacén -----
 
-    private async owned(ctx: RequestContext, id: ID) {
-        const shipment = await this.connection.getRepository(ctx, CommunityShipment).findOne({ where: { id: Number(id) } });
+    /** Con `lock`, bloquea la fila hasta el fin de la transacción: dos talleres pueden escribir a la vez. */
+    private async owned(ctx: RequestContext, id: ID, lock = false) {
+        const query = this.connection.getRepository(ctx, CommunityShipment).createQueryBuilder('shipment').where('shipment.id = :id', { id: Number(id) });
+        if (lock) query.setLock('pessimistic_write');
+        const shipment = await query.getOne();
         if (!shipment || !shipment.participants.some(item => item.channelId === String(ctx.channelId))) throw new ForbiddenError();
         return shipment;
     }
@@ -113,7 +116,7 @@ export class CommunityShipmentService {
 
     /** Un taller indica si ya entregó sus pares al que consolida. */
     async setHandover(ctx: RequestContext, id: ID, handedOver: boolean) {
-        const shipment = await this.owned(ctx, id);
+        const shipment = await this.owned(ctx, id, true);
         if (shipment.status !== 'PENDING') throw new UserInputError('Este envío ya no está pendiente.');
         shipment.participants = shipment.participants.map(item => item.channelId === String(ctx.channelId) ? { ...item, handedOver } : item);
         await this.connection.getRepository(ctx, CommunityShipment).save(shipment);
@@ -125,7 +128,7 @@ export class CommunityShipmentService {
 
     /** El taller que consolida registra la guía: el envío queda despachado y se avisa a todos. */
     async markShipped(ctx: RequestContext, id: ID, trackingCode: string) {
-        const shipment = await this.owned(ctx, id);
+        const shipment = await this.owned(ctx, id, true);
         if (String(shipment.consolidatorChannelId) !== String(ctx.channelId)) throw new ForbiddenError();
         if (shipment.status !== 'PENDING') throw new UserInputError('Este envío ya no está pendiente.');
         const code = text(trackingCode, 80);

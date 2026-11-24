@@ -39,6 +39,8 @@ export function draftRates(draft: CarrierDraft): CarrierRate[] | string {
     for (const zone of SHIPPING_ZONES) {
         const item = draft.zones[zone];
         if (!item.enabled) continue;
+        // Una zona activada sin precio o sin peso incluido no se guarda como envío gratis.
+        if (!item.basePrice.trim() || !item.includedKg.trim()) return `Escribe el precio base y el peso incluido de la zona ${ZONE_LABELS[zone]}, o desactívala.`;
         const cents = (value: string) => Math.round(Number(value.replace(',', '.')) * 100);
         const base = cents(item.basePrice), extra = cents(item.extraKgPrice || '0'), kg = Number(item.includedKg.replace(',', '.'));
         if (!Number.isFinite(base) || base < 0 || !Number.isFinite(extra) || extra < 0 || !Number.isFinite(kg) || kg < 0) return `Revisa los valores de la zona ${ZONE_LABELS[zone]}.`;

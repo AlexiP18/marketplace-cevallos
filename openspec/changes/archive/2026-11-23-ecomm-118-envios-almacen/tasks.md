@@ -25,3 +25,7 @@
   - integraciones `checkout-stock` y `marketplace` en verde, adaptadas a «Envío por taller»;
   - tienda: `npm test`.
 - **Pendiente:** no se probó con una cuenta real de almacén en el navegador (la API se probó en el canal de cada taller).
+- **Revisión de la MR:**
+  - una zona activada sin precio base o peso incluido ya no se guarda como envío gratis;
+  - «entregué mis pares» y el despacho bloquean la fila del envío (`pessimistic_write`), probado en la prueba y en la API local;
+  - un fallo al cancelar el envío comunitario queda registrado en el log.
