@@ -99,6 +99,8 @@
 /* Barra de menús (ECOMM-115): cuelga del encabezado fijo y, al bajar, se desliza detrás de la fila del buscador.
    No cambia la altura de la página; el espaciador reserva su lugar al inicio. */
 .marketplace-header > :not(.header-menubar) { position: relative; z-index: 1; background: inherit; }
+/* La fila del buscador es un contenedor centrado: su fondo se extiende a todo el ancho para tapar la barra escondida. */
+.header-main { box-shadow: 0 0 0 100vmax #0F172A; clip-path: inset(0 -100vmax); }
 .header-menubar { position: absolute; inset: 100% 0 auto; z-index: 0; border-top: 1px solid rgb(255 255 255 / .1); background-color: inherit; background-image: linear-gradient(rgb(255 255 255 / .05), rgb(255 255 255 / .05)); box-shadow: 0 6px 12px rgb(15 23 42 / .18); transition: transform .25s ease, box-shadow .25s ease; }
 .header-menubar[data-hidden] { transform: translateY(-100%); box-shadow: none; }
 .header-menubar-spacer { height: var(--menu-bar-height, 53px); flex: none; }
