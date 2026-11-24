@@ -17,10 +17,12 @@ import {getTranslations} from 'next-intl/server';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {HeaderNav, SignedInOnly} from '@/site/navigation/navbar/header-nav-links';
 import {SessionSync} from '@/features/authentication/session-sync';
+import {MenuBar} from '@/site/navigation/navbar/menu-bar';
 
 export async function Navbar() {
     const t = await getTranslations({locale: await getRouteLocale(), namespace: 'Navigation'});
-    return <header className="marketplace-header sticky top-0 z-40">
+    return <>
+    <header className="marketplace-header sticky top-0 z-40">
         <div className="hidden border-b border-white/10 md:block">
             <div className="container mx-auto flex items-center justify-between px-4 py-2 text-xs">
                 <span className="inline-flex items-center gap-1.5"><MapPin className="size-3.5" aria-hidden="true"/>Cevallos · Tungurahua · Ecuador</span>
@@ -30,7 +32,7 @@ export async function Navbar() {
                 </div>
             </div>
         </div>
-        <div className="container mx-auto grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-2.5 lg:grid-cols-[160px_minmax(0,1fr)_auto] lg:gap-6 lg:py-2">
+        <div className="header-main container mx-auto grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-2.5 lg:grid-cols-[160px_minmax(0,1fr)_auto] lg:gap-6 lg:py-2">
             <div className="header-brand flex min-w-0 items-center gap-2">
                 <Suspense><MobileNavWrapper/></Suspense>
                 <NavigationLink href="/" className="brand-mark shrink-0 rounded-md bg-white px-1.5 py-1" aria-label="CalzArte">
@@ -46,7 +48,7 @@ export async function Navbar() {
                 <Suspense><SessionSync/></Suspense>
             </div>
         </div>
-        <div className="border-t border-white/10 bg-white/5">
+        <MenuBar>
             <div className="container mx-auto flex min-w-0 items-center justify-between gap-2 px-4 py-1">
                 <div className="flex min-w-0 items-center gap-1 text-sm">
                     <HeaderNav href="/search"><LayoutGrid className="size-4 shrink-0" aria-hidden="true"/>{t('catalog')}</HeaderNav>
@@ -61,6 +63,8 @@ export async function Navbar() {
                     <SoundToggle/>
                 </div>
             </div>
-        </div>
-    </header>;
+        </MenuBar>
+    </header>
+    <div className="header-menubar-spacer" aria-hidden="true"/>
+    </>;
 }
