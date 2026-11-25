@@ -5,7 +5,7 @@ import {
     ProductVariant, RequestContext, StockLevel, StockLocation, StockLocationService,
     StockMovementService, TransactionalConnection, UserInputError, OrderService, FulfillmentService, isGraphQlErrorResult,
 } from '@vendure/core';
-import { IsNull } from 'typeorm';
+import { IsNull, In } from 'typeorm';
 import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
 import { WarehouseUser } from '../../multivendor/entities/warehouse-user.entity';
 import { WarehouseShelf } from '../entities/warehouse-shelf.entity';
@@ -66,7 +66,8 @@ export class WarehouseService {
         const pending = (await this.pendingProofs(ctx).select('op.orderId', 'orderId').getRawMany<{ orderId: number }>()).map(row => Number(row.orderId));
         const missing = pending.filter(id => !recent.some(order => Number(order.id) === id));
         const orders = [...(missing.length ? await query().andWhere('o.id IN (:...missing)', { missing }).getMany() : []), ...recent];
-        const records = await this.connection.getRepository(ctx, WarehouseOrderOperation).find({ where: { channelId: Number(ctx.channelId) } });
+        // Auditoría (P3): solo las operaciones de los pedidos listados, no todas las del canal.
+        const records = orders.length ? await this.connection.getRepository(ctx, WarehouseOrderOperation).find({ where: { channelId: Number(ctx.channelId), orderId: In(orders.map(order => Number(order.id))) } }) : [];
         return orders.filter(order => !order.lines.some(line => line.sellerChannelId && String(line.sellerChannelId) !== String(ctx.channelId))).map(order => ({
             id: String(order.id), code: order.code, state: order.state, total: order.totalWithTax, currency: order.currencyCode,
             customer: order.customer ? `${order.customer.firstName} ${order.customer.lastName}` : '',

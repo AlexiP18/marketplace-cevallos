@@ -28,6 +28,7 @@ test('ECOMM-120: la lista de despacho incluye los comprobantes pendientes fuera 
     const body = service.slice(service.indexOf('async dispatchOrders'), service.indexOf('async pendingProofCount'));
     assert.match(body, /const missing = pending\.filter\(id => !recent\.some\(order => Number\(order\.id\) === id\)\);/);
     assert.match(body, /andWhere\('o\.id IN \(:\.\.\.missing\)', \{ missing \}\)/);
+    assert.match(body, /orderId: In\(orders\.map\(order => Number\(order\.id\)\)\)/, 'auditoría P3: solo las operaciones de los pedidos listados');
 });
 
 test('ECOMM-120: Pagos y despacho muestra estados en español, pendientes primero y abre el pedido del correo', () => {
