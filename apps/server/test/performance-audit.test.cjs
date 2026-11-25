@@ -18,6 +18,7 @@ test('P4 y P6: índices de reservas por pedido principal y del kardex, y pool de
     assert.match(migration, /ON "stock_movement" \("stockLocationId", "createdAt" DESC, "id" DESC\)/);
     const config = read('vendure-config.ts');
     assert.match(config, /max: Number\(process\.env\.DB_POOL_MAX\) \|\| 10/);
-    assert.match(config, /statement_timeout: Number\(process\.env\.DB_STATEMENT_TIMEOUT_MS\) \|\| 120_000/);
-    assert.match(config, /idle_in_transaction_session_timeout: 60_000/);
+    // Revisión de la MR: los límites de tiempo son opcionales, para no cortar trabajos del Worker ni migraciones.
+    assert.match(config, /Number\(process\.env\.DB_STATEMENT_TIMEOUT_MS\) > 0 \? \{ statement_timeout:/);
+    assert.match(config, /Number\(process\.env\.DB_IDLE_TX_TIMEOUT_MS\) > 0 \? \{ idle_in_transaction_session_timeout:/);
 });

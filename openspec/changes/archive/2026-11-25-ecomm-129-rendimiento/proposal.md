@@ -14,8 +14,8 @@ Auditoría externa, hallazgos P1, P4, P5 y P6:
   - `stock_movement ("stockLocationId", "createdAt" DESC, "id" DESC)`.
 - **`dbConnectionOptions.extra`:**
   - `max` desde `DB_POOL_MAX`, 10 por defecto;
-  - `statement_timeout` desde `DB_STATEMENT_TIMEOUT_MS`, 120 s por defecto, como nginx;
-  - `idle_in_transaction_session_timeout` de 60 s.
+  - `statement_timeout` (`DB_STATEMENT_TIMEOUT_MS`) e `idle_in_transaction_session_timeout` (`DB_IDLE_TX_TIMEOUT_MS`) son opcionales y van solo en el servicio de la API (revisión de la MR): la configuración la comparten el Worker y las migraciones, que pueden tardar más;
+  - el README de producción explica cómo ponerlos.
 - **P5, matiz:** el vencimiento de reservas ya tiene su propio Worker de BullMQ (concurrencia 2) y no compite con PDF ni Excel. No se cambió la concurrencia.
 - **P2** (informe de estadísticas en el worker) queda como tarea aparte.
 
