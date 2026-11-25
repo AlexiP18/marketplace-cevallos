@@ -229,6 +229,8 @@ export class WarehouseService {
             }
             throw new UserInputError('Selecciona el canal de un almacén.');
         }
+        // Auditoría S1: un taller pendiente, rechazado o suspendido no opera su almacén (solo el superadministrador).
+        if (profile.status !== 'ACTIVE' && !ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
         const owner = String(profile.administrator?.user?.id) === String(ctx.activeUserId);
         if (ctx.userHasAllPermissions([Permission.SuperAdmin]) || (owner && allowed.includes('ADMINISTRADOR'))) {
             return { channel: profile.channel, slug: profile.slug };
