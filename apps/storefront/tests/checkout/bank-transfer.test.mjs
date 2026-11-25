@@ -64,7 +64,7 @@ test('el plazo de 45 minutos se avisa en la revisión y el contador flota a la v
     assert.match(review, /t\(reserved \? "paymentWindowRunning" : "paymentWindowBody"\)/);
     assert.match(review, /jobRef\.current = stock\.id;[\s\S]*announceReservationChange\(\);/);
     // ECOMM-123: el contador flotante es global, en el layout de la tienda.
-    assert.match(read('site/locale-layout.tsx'), /<GlobalReservationTimer\/>/);
+    assert.match(read('site/locale-layout.tsx'), /<Suspense fallback=\{null\}><GlobalReservationTimer\/><\/Suspense>/, 'fuera de Suspense, usePathname() rompe el prerender de producción');
     const timer = read('features/orders/reservation-countdown.tsx');
     assert.match(timer, /className=\{`fixed bottom-4 right-4 z-30/);
     assert.match(timer, /window\.addEventListener\(RESERVATION_CHANGED_EVENT, refresh\)/);
