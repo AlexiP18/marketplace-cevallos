@@ -32,6 +32,7 @@
     "src/plugins/multivendor/social-links.ts",
     "src/plugins/multivendor/segment-one-cooperatives.ts",
     "src/plugins/support/support-rules.ts",
+    "src/plugins/shipping/shipping-rules.ts",
     "src/plugins/shared/ecuador-mobile.ts",
     "src/plugins/shared/google-maps.ts",
     "src/plugins/reviews/review-rules.ts",

@@ -26,6 +26,7 @@ import { BullMQJobQueuePlugin } from '@vendure/job-queue-plugin/package/bullmq';
 import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';
 import { SupportPlugin } from './plugins/support/support.plugin';
+import { ShippingPlugin } from './plugins/shipping/shipping.plugin';
 import { NotificationsPlugin } from './plugins/notifications/notifications.plugin';
 import { calzarteEmailHandlers } from './plugins/notifications/email-handlers';
 import { emailGlobals } from './plugins/notifications/email-format';
@@ -206,6 +207,7 @@ export const config: VendureConfig = {
         WarehousePlugin,
         ReviewsPlugin,
         SupportPlugin,
+        ShippingPlugin,
         NotificationsPlugin,
         MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: publicApiOrigin, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),
     ],
