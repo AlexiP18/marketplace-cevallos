@@ -450,7 +450,6 @@ export class SellerProfileService {
         return profile;
     }
 
-    /** Billeteras de un perfil con su QR y su enlace de pago; omite las que ya no tienen ninguno (QR borrado, sin enlace). */
     /**
      * WhatsApp del taller para coordinar el pago de un pedido (ECOMM-123), en formato internacional sin «+» para wa.me:
      * su WhatsApp o, si no tiene, su celular de contacto. Lo ve solo el comprador de ese pedido, así que no depende de
@@ -461,6 +460,7 @@ export class SellerProfileService {
         return mobile ? `593${mobile.replace(/\D/g, '').slice(1)}` : null;
     }
 
+    /** Billeteras de un perfil con su QR y su enlace de pago; omite las que ya no tienen ninguno (QR borrado, sin enlace). */
     async walletsView(ctx: RequestContext, profile: Pick<SellerProfile, 'digitalWallets'>) {
         const entries = profile.digitalWallets ?? [];
         if (!entries.length) return [];
