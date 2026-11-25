@@ -37,6 +37,18 @@ Cerrar sesión SHALL revocar la sesión de Vendure y eliminar el JWT del almacen
 - **WHEN** se solicita un recurso protegido con el token de una sesión cerrada
 - **THEN** el servidor rechaza el acceso por revocación
 
+### Requirement: Assets sin contenido ejecutable
+El sistema SHALL aceptar como assets solo imágenes raster (JPEG, PNG, WebP, GIF y AVIF), comprobando también su contenido. `/assets` SHALL responder con `nosniff` y una CSP que impida ejecutar scripts, y SHALL entregar como descarga cualquier archivo que no sea una imagen raster.
+
+#### Scenario: SVG con script
+- **WHEN** alguien sube un SVG, aunque lo declare como `image/png` o le ponga extensión `.png`
+- **THEN** la subida se rechaza y no se guarda ningún archivo
+
+#### Scenario: Archivo antiguo no raster
+- **GIVEN** un SVG guardado antes de esta regla
+- **WHEN** se abre su dirección en `/assets`
+- **THEN** se descarga, con una CSP `sandbox`, en vez de mostrarse en el origen del dashboard
+
 ### Requirement: Dashboard solo para talleres activos
 El dueño y el personal de un taller SHALL iniciar sesión en el dashboard solo si el taller está activo. Con la contraseña correcta, un taller pendiente, rechazado o suspendido SHALL recibir el motivo. Rechazar o suspender un taller SHALL cerrar las sesiones abiertas de su dueño y su personal, y las operaciones de bodega SHALL exigir un taller activo.
 
