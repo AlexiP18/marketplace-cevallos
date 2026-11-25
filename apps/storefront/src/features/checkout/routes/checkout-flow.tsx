@@ -20,7 +20,7 @@ type CheckoutStep = 'contact' | 'shipping' | 'delivery' | 'payment' | 'review' |
 /** ECOMM-123: la reserva sigue al volver al checkout desde otra sección (el contador flotante enlaza aquí). */
 const reservationKey = (orderCode: string) => `calzarte:checkout-job:${orderCode}`;
 type StoredJob = {jobId: string; kind: WorkshopPaymentKind | null};
-/** Sin el trabajo de la reserva, las instrucciones salen igual del pedido activo; solo falta la fecha del plazo. */
+/** Sin el trabajo de la reserva, las instrucciones salen del pedido activo (ver `waitForReservedOrder` en actions). */
 const ACTIVE_ORDER_JOB = 'active-order';
 function readStoredJob(orderCode: string): StoredJob | undefined {
   try {

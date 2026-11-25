@@ -84,6 +84,15 @@ export async function reserveCheckoutStock() {
     return {id:job.id,stockConfirmed:job.result?.stockConfirmed===true,error:job.state==='failed' ? job.message||'No se pudo reservar el stock.' : undefined};
 }
 
+/**
+ * ECOMM-123: el paso «Pago» se retoma sin el trabajo de la reserva (otra pestaña o sesión del navegador). El pedido ya
+ * está reservado y en espera de pago: las instrucciones y los pagos salen del pedido activo, que el servidor valida.
+ */
+const ACTIVE_ORDER_JOB = 'active-order';
+async function waitForReservedOrder(id: string) {
+    return id === ACTIVE_ORDER_JOB ? undefined : waitForCheckoutPreparation(id);
+}
+
 async function waitForCheckoutPreparation(id:string) {
     const status = parse('query Reservation($id: String!) { marketplaceCheckoutJob(id: $id, wait: true) { state errorCode message } }') as unknown as TadaDocumentNode<{ marketplaceCheckoutJob: { state: string; errorCode?: string; message?: string } }, { id: string }>;
     let completed = false;
@@ -229,20 +238,24 @@ export interface PaymentInstructionsResult {
 
 /** QR, cuenta, importe y estado del comprobante de cada taller del pedido reservado, con su código y su plazo. */
 export async function getPaymentInstructions(jobId: string): Promise<PaymentInstructionsResult> {
-    const error = await waitForCheckoutPreparation(jobId);
+    const error = await waitForReservedOrder(jobId);
     if (error) return {error};
-    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment} whatsapp} activeOrder{code} financialInstitutionNames}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]; activeOrder: {code: string} | null; financialInstitutionNames: string[]}, Record<string, never>>;
+    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment} whatsapp} activeOrder{code marketplaceReservations{expiresAt status}} financialInstitutionNames}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]; activeOrder: {code: string; marketplaceReservations: {expiresAt: string; status: string}[]} | null; financialInstitutionNames: string[]}, Record<string, never>>;
     const result = await query(document, {}, {useAuthToken: true, fetch: {cache: 'no-store'}});
     // El plazo sale del resultado de la reserva; si el trabajo ya no está, el panel no muestra la fecha.
     const jobDocument = parse('query ReservationDeadline($id:String!){marketplaceCheckoutJob(id:$id){result}}') as unknown as TadaDocumentNode<{marketplaceCheckoutJob: {result: {expiresAt?: unknown} | null}}, {id: string}>;
     let expiresAt: string | null = null;
-    try {
+    if (jobId !== ACTIVE_ORDER_JOB) try {
         const job = await query(jobDocument, {id: jobId}, {useAuthToken: true, fetch: {cache: 'no-store'}});
         const value = job.data.marketplaceCheckoutJob.result?.expiresAt;
         expiresAt = typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
     } catch {
         expiresAt = null;
     }
+    // Sin el trabajo, el plazo es el de la reserva pendiente que vence antes.
+    expiresAt ??= (result.data.activeOrder?.marketplaceReservations ?? [])
+        .filter(row => row.status === 'PENDING' && !Number.isNaN(Date.parse(row.expiresAt)))
+        .map(row => row.expiresAt).sort()[0] ?? null;
     return {
         instructions: result.data.activeOrderPaymentInstructions,
         orderCode: result.data.activeOrder?.code ?? null,
@@ -253,7 +266,7 @@ export async function getPaymentInstructions(jobId: string): Promise<PaymentInst
 
 /** Comprobante de la parte de un taller: el importe es el de ese taller, no el total del carrito. */
 export async function submitBankProof(jobId: string, input: {channelCode: string; reference: string; institution: string; amount: number; file: string}) {
-    const error = await waitForCheckoutPreparation(jobId);
+    const error = await waitForReservedOrder(jobId);
     if (error) throw new Error(error);
     const document = parse('mutation Proof($channelCode:String!,$reference:String!,$institution:String!,$amount:Int!,$file:String!){submitActiveOrderPaymentProof(channelCode:$channelCode,reference:$reference,institution:$institution,amount:$amount,file:$file)}') as unknown as TadaDocumentNode<{submitActiveOrderPaymentProof: boolean}, typeof input>;
     const result = await mutate(document, input, {useAuthToken: true});
@@ -263,7 +276,7 @@ export async function submitBankProof(jobId: string, input: {channelCode: string
 
 /** Crea en el servidor el pedido de PayPal por la parte de un taller, con la cuenta PayPal de ese taller. */
 export async function createSellerPayPalOrder(jobId: string, channelCode: string) {
-    const error = await waitForCheckoutPreparation(jobId);
+    const error = await waitForReservedOrder(jobId);
     if (error) throw new Error(error);
     const document = parse('mutation($channelCode:String!){createSellerPayPalOrder(channelCode:$channelCode)}') as unknown as TadaDocumentNode<{createSellerPayPalOrder: string}, {channelCode: string}>;
     return (await mutate(document, {channelCode}, {useAuthToken: true})).data.createSellerPayPalOrder;
