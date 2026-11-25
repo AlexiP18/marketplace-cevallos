@@ -105,7 +105,9 @@ async function hasLiveReservation() {
 
 async function waitForReservedOrder(id: string) {
     if (id === ACTIVE_ORDER_JOB) return undefined;
-    const error = await waitForCheckoutPreparation(id);
+    // El servidor lanza un error (no lo devuelve) cuando el trabajo es de otra sesión: se trata igual que uno devuelto.
+    let error: string | undefined;
+    try { error = await waitForCheckoutPreparation(id); } catch (cause) { error = cause instanceof Error ? cause.message : 'No se pudo preparar el pedido.'; }
     return error && await hasLiveReservation() ? undefined : error;
 }
 
