@@ -1,4 +1,4 @@
-import { AuthenticationStrategy, ID, Injector, NativeAuthenticationStrategy, RequestContext, TransactionalConnection, User } from '@vendure/core';
+import { AuthenticationStrategy, ID, Injector, NativeAuthenticationStrategy, RequestContext, TransactionalConnection, User, UserInputError } from '@vendure/core';
 import { NativeAuthenticationData } from '@vendure/core/dist/config/auth/native-authentication-strategy';
 import { DocumentNode } from 'graphql';
 import { SellerProfileStatus } from './types';
@@ -49,9 +49,15 @@ export class SellerStatusAuthenticationStrategy implements AuthenticationStrateg
         return this.native.defineInputType();
     }
 
-    async authenticate(ctx: RequestContext, data: NativeAuthenticationData): Promise<User | false | string> {
+    /**
+     * Con la contraseña correcta, un taller inactivo recibe el motivo como error: el dashboard muestra el mensaje de un
+     * error, pero no el `authenticationError` de un resultado. Con la contraseña incorrecta sigue el error genérico.
+     */
+    async authenticate(ctx: RequestContext, data: NativeAuthenticationData): Promise<User | false> {
         const user = await this.native.authenticate(ctx, data);
         if (!user) return user;
-        return sellerLoginBlock(await sellerStatusesOfUser(ctx, this.connection, user.id)) ?? user;
+        const block = sellerLoginBlock(await sellerStatusesOfUser(ctx, this.connection, user.id));
+        if (block) throw new UserInputError(block);
+        return user;
     }
 }

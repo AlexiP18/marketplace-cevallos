@@ -21,7 +21,7 @@ test('S1: solo un taller activo inicia sesión; los usuarios que no son de un ta
     const user = { id: 9 };
     strategy.native = { authenticate: async () => user };
     strategy.connection = { getRepository: () => ({ query: async () => [{ status: 'PENDING_APPROVAL' }] }) };
-    assert.match(await strategy.authenticate({}, { username: 'taller@x.ec', password: 'x' }), /en revisión/);
+    await assert.rejects(strategy.authenticate({}, { username: 'taller@x.ec', password: 'x' }), /en revisión/);
     strategy.connection = { getRepository: () => ({ query: async () => [{ status: 'ACTIVE' }] }) };
     assert.equal(await strategy.authenticate({}, { username: 'taller@x.ec', password: 'x' }), user);
     strategy.native = { authenticate: async () => false };
