@@ -52,6 +52,11 @@ export class WarehouseService {
         return order;
     }
 
+    /** Para otros dominios: exige que el usuario administre o despache el almacén dueño del pedido (ECOMM-127). */
+    async assertDispatchOrder(ctx: RequestContext, orderId: ID) {
+        await this.operationalOrder(ctx, orderId);
+    }
+
     async dispatchOrders(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
         const query = () => this.connection.getRepository(ctx, Order).createQueryBuilder('o')
@@ -171,6 +176,8 @@ export class WarehouseService {
             const {children} = await this.customerOrderWithChildren(tx, ctx);
             const result = [];
             for (const child of children) {
+                // ECOMM-127: la parte de un taller cuya reserva venció (pedido cancelado) ya no se paga.
+                if (child.state === 'Cancelled') continue;
                 const seller = await this.childSeller(tx, child);
                 const record = await this.connection.getRepository(tx, WarehouseOrderOperation).findOneBy({orderId: Number(child.id), channelId: Number(seller.channel.id)});
                 const transfer = Boolean(seller.paymentModalities?.transferenciaBancaria);

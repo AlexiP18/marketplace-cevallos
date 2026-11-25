@@ -33,7 +33,7 @@ test('ECOMM-120: la lista de despacho incluye los comprobantes pendientes fuera 
 
 test('ECOMM-120: Pagos y despacho muestra estados en español, pendientes primero y abre el pedido del correo', () => {
     const page = read('warehouse/dashboard/dispatch-page.tsx');
-    assert.doesNotMatch(page, /<select/);
+    assert.doesNotMatch(page, /<select[^>]*value=\{selected\}/, 'los pedidos ya no van en un desplegable');
     assert.match(page, /ArrangingPayment: 'Pendiente de pago'/);
     assert.match(page, /awaitingReview\(order\) \? 0/);
     assert.match(page, /get\('pedido'\)/);

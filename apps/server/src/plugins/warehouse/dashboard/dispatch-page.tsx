@@ -1,4 +1,4 @@
-import { api, Badge, Button, useChannel, useQuery } from '@vendure/dashboard';
+import { api, Badge, Button, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { useState, type FormEvent } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { DeliveryNotePdf } from './delivery-note-pdf';
@@ -36,6 +36,7 @@ export function DispatchPage() {
     const [message, setMessage] = useState('');
     const [pdfBusy, setPdfBusy] = useState(false);
     const [reason, setReason] = useState('');
+    const client = useQueryClient();
     const orders = [...(result.data?.warehouseDispatchOrders ?? [])].sort((a, b) => priority(a) - priority(b));
     const order = orders.find(item => item.id === selected);
     const pending = orders.filter(awaitingReview).length;
@@ -97,6 +98,22 @@ export function DispatchPage() {
         })}</ul>
         {order && <>
             <ReservationCountdown orderId={order.id} />
+            {/* ECOMM-127: con un acuerdo con el comprador, el taller extiende el plazo antes de que venza la reserva. */}
+            {order.state === 'ArrangingPayment' && <form className="flex flex-wrap items-end gap-3 rounded-md border border-dashed p-4" data-extend-reservation onSubmit={event => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                const target = event.currentTarget;
+                void action(async () => {
+                    await api.mutate(`mutation Extend($id: ID!, $hours: Int!, $reason: String!) { extendWarehouseReservation(orderId: $id, hours: $hours, reason: $reason) }`, { id: selected, hours: Number(form.get('hours')), reason: String(form.get('agreement')) });
+                    target.reset();
+                    await client.invalidateQueries({ queryKey: ['reservation-clock'] });
+                });
+            }}>
+                <p className="w-full text-sm font-medium">Extender el plazo de pago <span className="font-normal text-muted-foreground">— solo si lo acordaste con el comprador. Se le avisa por correo.</span></p>
+                <label className="text-sm">Nuevo plazo desde ahora<select name="hours" className={field} defaultValue="24">{[2, 6, 12, 24, 48, 72].map(hours => <option key={hours} value={hours}>{hours} horas</option>)}</select></label>
+                <label className="min-w-64 flex-1 text-sm">Acuerdo con el comprador<input name="agreement" className={field} required minLength={5} maxLength={300} placeholder="Ej.: paga mañana por transferencia, confirmado por WhatsApp" /></label>
+                <Button type="submit" variant="outline" disabled={busy}>Extender plazo</Button>
+            </form>}
             <div className="rounded-md border p-4"><strong>{order.customer}</strong> · {money(order.total, order.currency)}<p>{stateLabel(order.state)}</p><p>Comprobante: {proofLabel(order)}{order.operation.institution ? ` · ${order.operation.institution}` : ''}{order.operation.reference ? ` · ref. ${order.operation.reference}` : ''}{order.operation.reason ? ` · ${order.operation.reason}` : ''}</p></div>
             {order.state === 'ArrangingPayment' && <form onSubmit={event => void upload(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
                 <label className="text-sm">Referencia bancaria<input name="reference" className={field} required minLength={3} maxLength={100} /></label><label className="text-sm">Entidad emisora<input name="institution" className={field} required minLength={3} maxLength={150} /></label>
