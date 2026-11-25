@@ -248,3 +248,10 @@ La página pública del taller SHALL mostrar por defecto el correo de administra
 - **GIVEN** un taller que ocultó su dirección, su teléfono y sus redes
 - **WHEN** alguien consulta su perfil público por la Shop API
 - **THEN** la dirección y el teléfono llegan vacíos y las redes, el WhatsApp y el mapa llegan nulos
+
+### Requirement: Registro público sin assets ajenos ni enumeración de correos
+El registro público de talleres no SHALL aceptar un asset existente como logo. Si el correo de la cuenta ya existe, la respuesta pública no SHALL confirmarlo.
+
+#### Scenario: Correo ya usado
+- **WHEN** alguien registra un taller desde la tienda con un correo que ya tiene cuenta
+- **THEN** el registro no se crea y el mensaje sugiere usar otro correo o recuperar la contraseña, sin decir que el correo existe
