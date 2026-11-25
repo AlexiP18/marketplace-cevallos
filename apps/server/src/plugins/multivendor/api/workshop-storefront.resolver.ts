@@ -39,6 +39,22 @@ export class ShopWorkshopStorefrontResolver {
         return this.workshopStorefronts.publicView(ctx, profile.id);
     }
 
+    /** Auditoría S6: la dirección, el teléfono y las redes ocultos no salen de la API pública (vacíos o nulos). */
+    @ResolveField()
+    async address(@Ctx() ctx: RequestContext, @Parent() profile: SellerProfile) {
+        return (await this.workshopStorefronts.visibility(ctx, profile.id)).showAddress ? profile.address : '';
+    }
+
+    @ResolveField()
+    async contactPhone(@Ctx() ctx: RequestContext, @Parent() profile: SellerProfile) {
+        return (await this.workshopStorefronts.visibility(ctx, profile.id)).showPhone ? profile.contactPhone : '';
+    }
+
+    @ResolveField()
+    socialLinks(@Ctx() ctx: RequestContext, @Parent() profile: SellerProfile) {
+        return this.workshopStorefronts.publicSocialLinks(ctx, profile);
+    }
+
     /** Correo de administración del perfil, visible por defecto salvo que el taller lo oculte (ECOMM-121). */
     @ResolveField()
     contactEmail(@Ctx() ctx: RequestContext, @Parent() profile: SellerProfile) {

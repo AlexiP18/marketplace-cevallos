@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Asset, AssetType, ForbiddenError, ID, Permission, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
+import { Asset, AssetType, ForbiddenError, ID, Permission, RequestContext, RequestContextCacheService, TransactionalConnection, UserInputError } from '@vendure/core';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { WorkshopStorefront } from '../entities/workshop-storefront.entity';
 import {
@@ -16,7 +16,7 @@ const SETTINGS_KEYS = Object.keys(DEFAULT_WORKSHOP_STOREFRONT).filter(key => key
 /** Página pública del taller: configuración propia del almacén del canal activo y su vista en la tienda. */
 @Injectable()
 export class WorkshopStorefrontService {
-    constructor(private connection: TransactionalConnection) {}
+    constructor(private connection: TransactionalConnection, private requestCache: RequestContextCacheService) {}
 
     backgroundPresets() {
         return WORKSHOP_BACKGROUND_PRESETS;
@@ -77,13 +77,42 @@ export class WorkshopStorefrontService {
         return row ? this.view(row) : null;
     }
 
+    /**
+     * Qué datos de contacto publica el taller (auditoría S6). La API pública los oculta aquí, no solo la tienda. Se lee
+     * una vez por taller y petición, porque el listado resuelve varios campos de cada perfil.
+     */
+    visibility(ctx: RequestContext, profileId: ID) {
+        return this.requestCache.get(ctx, `workshop-visibility:${profileId}`, async () => {
+            const row = await this.findRow(ctx, profileId);
+            return {
+                showAddress: row?.showAddress ?? true, showPhone: row?.showPhone ?? true, showEmail: row?.showEmail ?? true,
+                showWhatsapp: row?.showWhatsapp ?? true, showSocial: row?.showSocial ?? true,
+            };
+        });
+    }
+
+    /** Redes y mapa del perfil público, sin los que el taller ocultó. */
+    async publicSocialLinks(ctx: RequestContext, profile: Pick<SellerProfile, 'id' | 'socialLinks'>) {
+        const links = profile.socialLinks;
+        if (!links) return links;
+        const visible = await this.visibility(ctx, profile.id);
+        return {
+            ...links,
+            facebook: visible.showSocial ? links.facebook : undefined,
+            instagram: visible.showSocial ? links.instagram : undefined,
+            tiktok: visible.showSocial ? links.tiktok : undefined,
+            website: visible.showSocial ? links.website : undefined,
+            whatsapp: visible.showWhatsapp ? links.whatsapp : undefined,
+            googleMaps: visible.showAddress ? links.googleMaps : undefined,
+        };
+    }
+
     /** Correo público del taller (ECOMM-121): el de administración del perfil, salvo que lo oculte en su página. */
     async publicEmail(ctx: RequestContext, profile: Pick<SellerProfile, 'id' | 'adminEmail'>) {
         const email = profile.adminEmail?.trim();
         // Revisión de la MR: solo caracteres de una dirección común. Sin `?`, `&`, `,`, `;` ni `%`, el enlace `mailto:` de la
         // tienda no puede sumar destinatarios ni asunto.
         if (!email || email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email)) return null;
-        const row = await this.findRow(ctx, profile.id);
-        return (row?.showEmail ?? true) ? email : null;
+        return (await this.visibility(ctx, profile.id)).showEmail ? email : null;
     }
 }
