@@ -31,7 +31,7 @@ El propietario pidió:
 ### New Capabilities
 Ninguna.
 ### Modified Capabilities
-- `storefront-shopping`: requisito nuevo, «Medio de pago del taller, paso Pago y contador en toda la tienda».
+- `storefront-shopping`: requisitos nuevos, «Medios de pago del taller en el checkout», «Revisión del envío y paso Pago» y «Contador de la reserva en toda la tienda».
 
 ## Impact
 - **Depende de ECOMM-118 (!74):** la rama parte de la de envíos, actualizada con `main`. El detalle del transportista usa `marketplaceShippingOptions`.
