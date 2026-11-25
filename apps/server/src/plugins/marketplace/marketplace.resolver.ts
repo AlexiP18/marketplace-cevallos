@@ -1,7 +1,7 @@
 import { WarehouseService } from '../warehouse/services/warehouse.service';
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Controller, Get, Param, Res } from '@nestjs/common';
-import { Allow, Ctx, ID, Order, OrderLine, Permission, RequestContext, Transaction, UserInputError } from '@vendure/core';
+import { Allow, Ctx, ID, Logger, Order, OrderLine, Permission, RequestContext, Transaction, UserInputError } from '@vendure/core';
 import { Response } from 'express';
 import { createReadStream } from 'node:fs';
 import { ReservationService } from './reservation.service';
@@ -57,7 +57,13 @@ export class MarketplaceCheckoutResolver {
      * comprador puede seguir comprando mientras el taller revisa. Un comprobante rechazado se reenvía desde «Mis pedidos».
      */
     private async releaseSubmittedCart(ctx: RequestContext, orderId: ID) {
-        if (await this.warehouse.allPartsSubmitted(ctx, orderId)) await this.reservations.releaseCart(ctx, orderId);
+        // Revisión de la MR: el pago ya quedó guardado. Si liberar el carrito falla (p. ej. el pedido ya avanzó de
+        // estado), no se informa como error del pago; el carrito se cierra con la sincronización de reservas.
+        try {
+            if (await this.warehouse.allPartsSubmitted(ctx, orderId)) await this.reservations.releaseCart(ctx, orderId);
+        } catch (error) {
+            Logger.warn(`No se liberó el carrito del pedido ${orderId}: ${error instanceof Error ? error.message : String(error)}`, 'MarketplaceCheckoutResolver');
+        }
     }
     /**
      * Plazo vigente del pedido. Con `channelCode`, el de la reserva de ese taller, que debe estar pendiente y vigente

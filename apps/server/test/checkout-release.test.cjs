@@ -88,3 +88,11 @@ test('enviar el último comprobante o pagar con PayPal libera el carrito; si fal
     await r.api.createSellerPayPalOrder({}, 'taller-2', 'ABC');
     assert.deepEqual(r.calls, [['order', 'ABC'], ['instructions', 20], ['order', 'ABC'], ['paypal', 20]]);
 });
+
+test('si liberar el carrito falla, el comprobante o el pago ya guardado no se informa como error', async () => {
+    const r = resolver({ submitted: true });
+    r.api.warehouse.allPartsSubmitted = async () => { throw new Error('Forbidden'); };
+    assert.equal(await r.api.submitActiveOrderPaymentProof({}, 'taller-2', 'REF-1', 'Banco', 500, 'data:', null), true);
+    assert.equal(await r.api.captureSellerPayPalOrder({}, 'taller-2', 'PAYPAL-1', 'ABC'), true);
+    assert.equal(r.calls.some(([kind]) => kind === 'release'), false);
+});

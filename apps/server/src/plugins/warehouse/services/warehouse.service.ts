@@ -113,8 +113,7 @@ export class WarehouseService {
         return true;
     }
 
-    /** Pedido activo del comprador, bloqueado, con sus pedidos hijo por taller (también bloqueados). */
-    /** Pedido del comprador (su carrito, o el indicado por ECOMM-131) con sus partes por taller, bloqueados. */
+    /** Pedido del comprador (su carrito, o el indicado por ECOMM-131), bloqueado, con sus pedidos hijo por taller (también bloqueados). */
     private async customerOrderWithChildren(tx: RequestContext, ctx: RequestContext, orderId?: ID) {
         const id = orderId ?? ctx.session?.activeOrderId;
         if (!id) throw new ForbiddenError();
@@ -171,7 +170,6 @@ export class WarehouseService {
         });
     }
 
-    /** Qué pagar a cada taller del pedido activo: importe exacto, QR, cuenta de transferencia y estado del comprobante. */
     /**
      * ECOMM-131: cada parte vigente del pedido está pagada o tiene un comprobante enviado o aprobado. Las partes
      * canceladas (reserva vencida) no cuentan; sin partes vigentes no hay nada que esperar.
@@ -190,6 +188,10 @@ export class WarehouseService {
         });
     }
 
+    /**
+     * Qué pagar a cada taller del pedido: importe exacto, QR, cuenta de transferencia y estado del comprobante. Sin
+     * `orderId`, el carrito del comprador; con él, ese pedido suyo (ECOMM-131).
+     */
     async paymentInstructions(ctx: RequestContext, orderId?: ID) {
         return this.connection.withTransaction(ctx, async tx => {
             const {children} = await this.customerOrderWithChildren(tx, ctx, orderId);
