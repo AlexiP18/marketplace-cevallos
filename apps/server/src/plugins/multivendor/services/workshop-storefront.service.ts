@@ -76,4 +76,12 @@ export class WorkshopStorefrontService {
         const row = await this.findRow(ctx, profileId);
         return row ? this.view(row) : null;
     }
+
+    /** Correo público del taller (ECOMM-121): el de administración del perfil, salvo que lo oculte en su página. */
+    async publicEmail(ctx: RequestContext, profile: Pick<SellerProfile, 'id' | 'adminEmail'>) {
+        const email = profile.adminEmail?.trim();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+        const row = await this.findRow(ctx, profile.id);
+        return (row?.showEmail ?? true) ? email : null;
+    }
 }

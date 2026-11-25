@@ -38,4 +38,10 @@ export class ShopWorkshopStorefrontResolver {
     storefront(@Ctx() ctx: RequestContext, @Parent() profile: SellerProfile) {
         return this.workshopStorefronts.publicView(ctx, profile.id);
     }
+
+    /** Correo de administración del perfil, visible por defecto salvo que el taller lo oculte (ECOMM-121). */
+    @ResolveField()
+    contactEmail(@Ctx() ctx: RequestContext, @Parent() profile: SellerProfile) {
+        return this.workshopStorefronts.publicEmail(ctx, profile);
+    }
 }

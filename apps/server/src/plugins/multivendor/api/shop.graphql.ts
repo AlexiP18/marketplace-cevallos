@@ -61,6 +61,8 @@ export const shopApiExtensions = gql`
     extend type PublicSellerProfile {
         "Personalización de la página del taller; nula si no la configuró."
         storefront: WorkshopStorefront
+        "Correo de contacto del taller; nulo si el taller lo ocultó en su página (ECOMM-121)."
+        contactEmail: String
     }
 
     extend type Mutation {

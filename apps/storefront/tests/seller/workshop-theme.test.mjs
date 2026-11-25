@@ -10,7 +10,7 @@ const {safeBackgroundCss, workshopHeaderTheme, visibleContactLinks} = await impo
 const base = {
     backgroundType: 'GRADIENT', backgroundCss: 'linear-gradient(90deg, #0b1220 0%, #1e3a5f 100%)', backgroundImage: null, overlayOpacity: 45,
     textColor: '#ffffff', primaryColor: '#9a3412', primaryForeground: '#ffffff', accentColor: '#facc15', accentForeground: '#111827',
-    tagline: '', about: '', schedule: '', showAddress: true, showPhone: true, showWhatsapp: true, showSocial: true, showWholesaleLink: true,
+    tagline: '', about: '', schedule: '', showAddress: true, showPhone: true, showEmail: true, showWhatsapp: true, showSocial: true, showWholesaleLink: true,
 };
 
 test('acepta degradados, colores y patrones SVG en data: y rechaza lo demás', () => {
