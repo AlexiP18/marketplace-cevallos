@@ -39,7 +39,8 @@ test('ECOMM-123: al reservar se pasa al paso 5, «Pago», con el medio elegido y
     const flow = read('features/checkout/routes/checkout-flow.tsx');
     assert.match(flow, /\['shipping', 'delivery', 'payment', 'review', 'pay'\]/);
     assert.match(flow, /<ManualPaymentPanel jobId=\{jobId\} kind=\{paymentKind\} onReservationLost=\{handleReservationLost\} \/>/);
-    assert.match(flow, /sessionStorage\.setItem\(reservationKey\(orderCode\), JSON\.stringify\(job\)\)/, 'se retoma al volver de otra sección');
+    assert.match(flow, /localStorage\.setItem\(reservationKey\(orderCode\), JSON\.stringify\(job\)\)/, 'se retoma al volver de otra sección o pestaña');
+    assert.match(flow, /order\.state === 'ArrangingPayment' \? \{jobId: ACTIVE_ORDER_JOB, kind: null\}/);
     const panel = read('features/checkout/routes/steps/manual-payment-panel.tsx');
     assert.match(panel, /const options = kind && offered\.includes\(kind\) \? \[kind\] : offered;/);
     assert.match(panel, /<WhatsappPayLink href=\{whatsapp\}/);

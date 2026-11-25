@@ -193,7 +193,7 @@
     "shippingFromMany": "Ship from",
     "manualReserveSingle": "Reserve and pay {workshop}",
     "payStepTitle": "Payment",
-    "payToSingleTitle": "Pay {workshop}",
+    "payToSingleTitle": "Complete your payment",
     "payStepHelp": {
       "transfer": "Your pairs are reserved. Transfer the exact amount and upload the receipt before the timer runs out.",
       "wallet": "Your pairs are reserved. Pay with the wallet QR or link and upload the receipt before the timer runs out.",

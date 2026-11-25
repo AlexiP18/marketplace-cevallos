@@ -193,7 +193,7 @@
     "shippingFromMany": "Envían",
     "manualReserveSingle": "Reservar y pagar a {workshop}",
     "payStepTitle": "Pago",
-    "payToSingleTitle": "Paga a {workshop}",
+    "payToSingleTitle": "Completa tu pago",
     "payStepHelp": {
       "transfer": "Tus pares están reservados. Transfiere el importe exacto y sube el comprobante antes de que termine el contador.",
       "wallet": "Tus pares están reservados. Paga con el QR o el enlace de la billetera y sube el comprobante antes de que termine el contador.",

@@ -20,16 +20,18 @@ type CheckoutStep = 'contact' | 'shipping' | 'delivery' | 'payment' | 'review' |
 /** ECOMM-123: la reserva sigue al volver al checkout desde otra sección (el contador flotante enlaza aquí). */
 const reservationKey = (orderCode: string) => `calzarte:checkout-job:${orderCode}`;
 type StoredJob = {jobId: string; kind: WorkshopPaymentKind | null};
+/** Sin el trabajo de la reserva, las instrucciones salen igual del pedido activo; solo falta la fecha del plazo. */
+const ACTIVE_ORDER_JOB = 'active-order';
 function readStoredJob(orderCode: string): StoredJob | undefined {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(reservationKey(orderCode)) ?? 'null') as StoredJob | null;
+    const stored = JSON.parse(localStorage.getItem(reservationKey(orderCode)) ?? 'null') as StoredJob | null;
     return stored?.jobId ? {jobId: String(stored.jobId), kind: paymentKindOf(stored.kind ? paymentCode(stored.kind) : null)} : undefined;
   } catch { return undefined; }
 }
 function storeJob(orderCode: string, job: StoredJob | undefined) {
   try {
-    if (job) sessionStorage.setItem(reservationKey(orderCode), JSON.stringify(job));
-    else sessionStorage.removeItem(reservationKey(orderCode));
+    if (job) localStorage.setItem(reservationKey(orderCode), JSON.stringify(job));
+    else localStorage.removeItem(reservationKey(orderCode));
   } catch { /* sin almacenamiento: el pago sigue en esta visita */ }
 }
 
@@ -80,9 +82,10 @@ export default function CheckoutFlow() {
   const [completedSteps, setCompletedSteps] = useState<Set<CheckoutStep>>(initialState.completed);
 
   const [jobId, setJobId] = useState<string>();
-  // Tras recargar o volver de otra página, se recupera la reserva y se abre el paso «Pago».
+  // Tras recargar o volver de otra página (o pestaña), se recupera la reserva y se abre el paso «Pago». Si el pedido ya
+  // espera el pago pero no hay registro local, el panel funciona igual con el pedido activo (sin la fecha del plazo).
   useEffect(() => {
-    const stored = readStoredJob(order.code);
+    const stored = readStoredJob(order.code) ?? (order.state === 'ArrangingPayment' ? {jobId: ACTIVE_ORDER_JOB, kind: null} : undefined);
     if (!stored) return;
     setJobId(stored.jobId);
     if (stored.kind) setSelectedPaymentMethodCode(paymentCode(stored.kind));

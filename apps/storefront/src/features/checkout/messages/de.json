@@ -193,7 +193,7 @@
     "shippingFromMany": "Versand durch",
     "manualReserveSingle": "Reservieren und {workshop} bezahlen",
     "payStepTitle": "Zahlung",
-    "payToSingleTitle": "{workshop} bezahlen",
+    "payToSingleTitle": "Schließe deine Zahlung ab",
     "payStepHelp": {
       "transfer": "Deine Paare sind reserviert. Überweise den genauen Betrag und lade den Beleg hoch, bevor der Timer abläuft.",
       "wallet": "Deine Paare sind reserviert. Zahle per QR-Code oder Link und lade den Beleg hoch, bevor der Timer abläuft.",
