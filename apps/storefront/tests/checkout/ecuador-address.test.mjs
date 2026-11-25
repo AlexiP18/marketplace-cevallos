@@ -31,6 +31,10 @@ test('ECOMM-122: el modal de dirección tiene cabecera y pie fijos, y es uno sol
 
 test('ECOMM-122: las provincias llegan de Vendure al checkout', () => {
     assert.match(read('features/checkout/countries.ts'), /ecuadorProvinces \{ code name cities \}/);
+    const countries = read('features/checkout/countries.ts');
+    const cached = countries.slice(countries.indexOf('async function loadEcuadorProvincesCached'), countries.indexOf('export async function getEcuadorProvincesCached'));
+    assert.doesNotMatch(cached, /catch/, 'un fallo no se guarda en la caché');
+    assert.match(cached, /if \(!provinces\.length\) throw new Error/);
     assert.match(read('features/checkout/routes/page.tsx'), /getEcuadorProvincesCached\(locale\)/);
     assert.match(read('features/checkout/routes/page.tsx'), /provinces=\{provinces\}/);
     for (const locale of ['es', 'en', 'de']) {
