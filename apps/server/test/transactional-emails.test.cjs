@@ -205,7 +205,7 @@ test('un correo por evento de pedido: el principal avisa la compra y cada taller
     job = await handle('order-cancelled', transition('Cancelled'));
     assert.deepEqual([job.templateVars.reason, job.templateVars.actionUrl], ['El monto no coincide', links.catalog]);
     job = await handle('seller-proof-review', new PaymentProofSubmittedEvent(ctx, { orderId: 21, channelId: 2, amount: 8000, currencyCode: 'USD', reference: 'REF-1', institution: 'Banco Pichincha', expiresAt: new Date('2026-11-16T22:30:00Z') }));
-    assert.deepEqual([job.recipient, job.templateVars.amount, job.templateVars.customer, job.templateVars.actionUrl], ['nike@calzarte.test', '$80,00', 'María Sánchez', links.dispatch]);
+    assert.deepEqual([job.recipient, job.templateVars.amount, job.templateVars.customer, job.templateVars.actionUrl], ['nike@calzarte.test', '$80,00', 'María Sánchez', links.dispatchOrder(21)]);
 
     for (const type of ['payment-receipt', 'seller-new-sale', 'order-shipped', 'order-cancelled']) {
         const state = { 'order-shipped': 'Shipped', 'order-cancelled': 'Cancelled' }[type] ?? 'PaymentSettled';
