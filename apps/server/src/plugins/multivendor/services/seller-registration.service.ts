@@ -75,6 +75,10 @@ export class SellerRegistrationService {
         if (input.administrator?.photoAssetId && ctx.apiType !== 'admin') {
             throw new UserInputError('La foto de perfil se puede establecer desde el administrador.');
         }
+        // Auditoría S7: el registro público no puede tomar un asset existente (de otro canal) como logo.
+        if (input.business?.logoAssetId && ctx.apiType !== 'admin') {
+            throw new UserInputError('El logo se agrega desde «Mi almacén» cuando el taller esté aprobado.');
+        }
 
         // 2. Obtain elevated administrative context
         const adminCtx = ctx.apiType === 'admin' ? ctx : await this.getSuperAdminContext(ctx);
@@ -239,8 +243,11 @@ export class SellerRegistrationService {
         }
 
         if (!(await this.isEmailAvailable(email))) {
+            // Auditoría S8: en la tienda pública el mensaje no confirma si el correo ya tiene cuenta.
             throw new UserInputError(
-                'Este correo ya está registrado. Usa otro correo para la cuenta administradora.',
+                ctx.apiType === 'admin'
+                    ? 'Este correo ya está registrado. Usa otro correo para la cuenta administradora.'
+                    : 'No pudimos registrar el taller con ese correo. Usa otro correo o, si ya tienes una cuenta, inicia sesión o recupera tu contraseña.',
             );
         }
 
