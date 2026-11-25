@@ -89,8 +89,24 @@ export async function reserveCheckoutStock() {
  * está reservado y en espera de pago: las instrucciones y los pagos salen del pedido activo, que el servidor valida.
  */
 const ACTIVE_ORDER_JOB = 'active-order';
+/**
+ * Revisión de la MR: un trabajo guardado en el navegador deja de valer al cambiar la sesión (nuevo inicio de sesión), y
+ * el servidor lo rechaza aunque el pedido siga reservado. Si el pedido activo tiene una reserva vigente, se sigue con él.
+ */
+async function hasLiveReservation() {
+    const document = parse('query LiveReservation { activeOrder { marketplaceReservations { status expiresAt } } }') as unknown as TadaDocumentNode<{activeOrder: {marketplaceReservations: {status: string; expiresAt: string}[]} | null}, Record<string, never>>;
+    try {
+        const result = await query(document, {}, {useAuthToken: true, fetch: {cache: 'no-store'}});
+        return (result.data.activeOrder?.marketplaceReservations ?? []).some(row => row.status === 'PENDING' && Date.parse(row.expiresAt) > Date.now());
+    } catch {
+        return false;
+    }
+}
+
 async function waitForReservedOrder(id: string) {
-    return id === ACTIVE_ORDER_JOB ? undefined : waitForCheckoutPreparation(id);
+    if (id === ACTIVE_ORDER_JOB) return undefined;
+    const error = await waitForCheckoutPreparation(id);
+    return error && await hasLiveReservation() ? undefined : error;
 }
 
 async function waitForCheckoutPreparation(id:string) {

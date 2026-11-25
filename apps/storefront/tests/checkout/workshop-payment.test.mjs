@@ -42,7 +42,8 @@ test('ECOMM-123: al reservar se pasa al paso 5, «Pago», con el medio elegido y
     assert.match(flow, /localStorage\.setItem\(reservationKey\(orderCode\), JSON\.stringify\(job\)\)/, 'se retoma al volver de otra sección o pestaña');
     assert.match(flow, /order\.state === 'ArrangingPayment' \? \{jobId: ACTIVE_ORDER_JOB, kind: null\}/);
     const actions = read('features/checkout/routes/actions.ts');
-    assert.match(actions, /return id === ACTIVE_ORDER_JOB \? undefined : waitForCheckoutPreparation\(id\);/, 'sin el trabajo, el pedido activo');
+    assert.match(actions, /if \(id === ACTIVE_ORDER_JOB\) return undefined;/, 'sin el trabajo, el pedido activo');
+    assert.match(actions, /return error && await hasLiveReservation\(\) \? undefined : error;/, 'un trabajo de otra sesión no bloquea un pedido aún reservado');
     assert.match(actions, /expiresAt = pendingDeadline \?\? expiresAt;/, 'el plazo vigente de la reserva, también si el taller lo extendió');
     const panel = read('features/checkout/routes/steps/manual-payment-panel.tsx');
     assert.match(panel, /const options = kind && offered\.includes\(kind\) \? \[kind\] : offered;/);

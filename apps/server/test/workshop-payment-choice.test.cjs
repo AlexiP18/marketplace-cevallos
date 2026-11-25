@@ -7,8 +7,8 @@ const { SellerProfileService } = require('../src/plugins/multivendor/services/se
 
 test('ECOMM-123: el carrito informa por separado si el taller acepta transferencia y billetera', () => {
     const source = fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/reservation.service.ts'), 'utf8');
-    assert.match(source, /'transferenciaBancaria'\)::boolean,false\)\) AS "acceptsTransfer"/);
-    assert.match(source, /jsonb_array_length\(coalesce\(sp\."digitalWallets",'\[\]'\)::jsonb\) > 0\) AS "acceptsWallet"/);
+    assert.match(source, /->>'accountNumber',''\) <> ''\) AS "acceptsTransfer"/, 'con cuenta bancaria');
+    assert.match(source, /WHERE coalesce\(wallet->>'qrAssetId',''\) <> '' OR coalesce\(wallet->>'paymentUrl',''\) <> ''\)\) AS "acceptsWallet"/, 'con QR o enlace');
 });
 
 test('ECOMM-123: WhatsApp del taller para coordinar el pago, en formato wa.me', () => {
