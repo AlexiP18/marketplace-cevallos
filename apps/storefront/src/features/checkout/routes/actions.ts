@@ -252,10 +252,12 @@ export async function getPaymentInstructions(jobId: string): Promise<PaymentInst
     } catch {
         expiresAt = null;
     }
-    // Sin el trabajo, el plazo es el de la reserva pendiente que vence antes.
-    expiresAt ??= (result.data.activeOrder?.marketplaceReservations ?? [])
+    // El plazo vigente es el de la reserva pendiente que vence antes: el taller puede extenderlo (ECOMM-127) y el
+    // resultado del trabajo conserva el original. Sin reservas, queda el del trabajo.
+    const pendingDeadline = (result.data.activeOrder?.marketplaceReservations ?? [])
         .filter(row => row.status === 'PENDING' && !Number.isNaN(Date.parse(row.expiresAt)))
-        .map(row => row.expiresAt).sort()[0] ?? null;
+        .map(row => new Date(row.expiresAt).toISOString()).sort()[0];
+    expiresAt = pendingDeadline ?? expiresAt;
     return {
         instructions: result.data.activeOrderPaymentInstructions,
         orderCode: result.data.activeOrder?.code ?? null,

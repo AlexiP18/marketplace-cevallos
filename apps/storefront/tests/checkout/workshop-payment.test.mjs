@@ -43,7 +43,7 @@ test('ECOMM-123: al reservar se pasa al paso 5, «Pago», con el medio elegido y
     assert.match(flow, /order\.state === 'ArrangingPayment' \? \{jobId: ACTIVE_ORDER_JOB, kind: null\}/);
     const actions = read('features/checkout/routes/actions.ts');
     assert.match(actions, /return id === ACTIVE_ORDER_JOB \? undefined : waitForCheckoutPreparation\(id\);/, 'sin el trabajo, el pedido activo');
-    assert.match(actions, /expiresAt \?\?= \(result\.data\.activeOrder\?\.marketplaceReservations/);
+    assert.match(actions, /expiresAt = pendingDeadline \?\? expiresAt;/, 'el plazo vigente de la reserva, también si el taller lo extendió');
     const panel = read('features/checkout/routes/steps/manual-payment-panel.tsx');
     assert.match(panel, /const options = kind && offered\.includes\(kind\) \? \[kind\] : offered;/);
     assert.match(panel, /<WhatsappPayLink href=\{whatsapp\}/);
