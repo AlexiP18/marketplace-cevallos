@@ -51,8 +51,8 @@ El dueño y el personal de un taller SHALL iniciar sesión en el dashboard solo 
 - **THEN** la siguiente petición con esa sesión responde 401 y un nuevo inicio de sesión muestra «Tu taller está suspendido»
 
 ### Requirement: Límite de intentos
-La API SHALL limitar los intentos de inicio de sesión, restablecimiento de contraseña, registro de clientes y talleres y envío de comprobantes, por usuario, correo o sesión, con topes globales para los registros. Al superar el límite SHALL responder «Demasiados intentos» sin afectar a otros usuarios.
+La API SHALL limitar los intentos de inicio de sesión (contando solo los fallidos, por usuario y origen), restablecimiento de contraseña, registro de clientes y talleres y envío de comprobantes. Los topes globales de registro SHALL contar solo los registros creados. Al superar el límite SHALL responder «Demasiados intentos» sin bloquear a otros usuarios ni orígenes.
 
 #### Scenario: Contraseña equivocada repetida
 - **WHEN** alguien intenta 11 veces en 15 minutos iniciar sesión con el mismo usuario
-- **THEN** el intento 11 responde «Demasiados intentos. Espera unos minutos e inténtalo de nuevo» y otro usuario sigue pudiendo intentarlo
+- **THEN** el intento 11 responde «Demasiados intentos. Espera unos minutos e inténtalo de nuevo»; otro usuario, y el mismo usuario desde otro origen, siguen pudiendo entrar

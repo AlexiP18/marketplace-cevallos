@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), transpileOnly: true });
 const { sellerLoginBlock, SellerStatusAuthenticationStrategy } = require('../src/plugins/multivendor/seller-status-authentication');
-const { RateLimiter, RATE_LIMIT_RULES } = require('../src/plugins/security/rate-limit');
+const { RateLimiter, RATE_LIMIT_RULES, isErrorResult } = require('../src/plugins/security/rate-limit');
 
 const read = file => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
 
@@ -46,23 +46,41 @@ test('S7 y S8: el registro público no toma assets existentes ni confirma si el 
     assert.match(registration, /: 'No pudimos registrar el taller con ese correo\./);
 });
 
-test('S5: límite de intentos por identificador y topes globales de registro', () => {
+test('S5: el inicio de sesión cuenta solo fallos, por usuario y origen; otro origen no queda bloqueado', () => {
     const limiter = new RateLimiter();
     const now = Date.now();
-    for (let i = 0; i < 10; i++) assert.equal(limiter.allow('login', { username: 'Ana@X.ec' }, '', now + i), true);
-    assert.equal(limiter.allow('login', { username: 'ana@x.ec' }, '', now + 11), false, 'sin distinguir mayúsculas');
-    assert.equal(limiter.allow('login', { username: 'otra@x.ec' }, '', now + 12), true, 'otra cuenta no se afecta');
-    assert.equal(limiter.allow('login', { username: 'ana@x.ec' }, '', now + 16 * 60_000), true, 'la ventana se renueva');
+    const victim = { username: 'Ana@X.ec' };
+    const attacker = { authorization: '', ip: '203.0.113.9' };
+    const owner = { authorization: '', ip: '198.51.100.4' };
+    for (let i = 0; i < 10; i++) limiter.record('login', victim, attacker, 'failure', now + i);
+    assert.equal(limiter.blocked('login', { username: 'ana@x.ec' }, attacker, now + 11), true, 'sin distinguir mayúsculas');
+    assert.equal(limiter.blocked('login', victim, owner, now + 11), false, 'la dueña de la cuenta entra desde su conexión');
+    assert.equal(limiter.blocked('login', victim, attacker, now + 16 * 60_000), false, 'la ventana se renueva');
+    const ok = new RateLimiter();
+    for (let i = 0; i < 30; i++) ok.record('login', victim, owner, 'success', now);
+    assert.equal(ok.blocked('login', victim, owner, now), false, 'los inicios de sesión correctos no cuentan');
+});
 
+test('S5: los topes globales de registro cuentan solo registros creados; los intentos por correo, todos', () => {
+    const now = Date.now();
+    const req = { authorization: '', ip: '' };
     const sellers = new RateLimiter();
-    for (let i = 0; i < 20; i++) assert.equal(sellers.allow('registerSeller', { input: { administrator: { emailAddress: `t${i}@x.ec` } } }, '', now), true);
-    assert.equal(sellers.allow('registerSeller', { input: { administrator: { emailAddress: 'nuevo@x.ec' } } }, '', now), false, 'tope global por hora');
+    for (let i = 0; i < 500; i++) sellers.record('registerSeller', { input: { administrator: { emailAddress: `basura${i}@x.ec` } } }, req, 'failure', now);
+    assert.equal(sellers.blocked('registerSeller', { input: { administrator: { emailAddress: 'real@x.ec' } } }, req, now), false, 'la basura no bloquea los registros reales');
+    for (let i = 0; i < 20; i++) sellers.record('registerSeller', { input: { administrator: { emailAddress: `t${i}@x.ec` } } }, req, 'success', now);
+    assert.equal(sellers.blocked('registerSeller', { input: { administrator: { emailAddress: 'nuevo@x.ec' } } }, req, now), true, 'tope global de talleres creados por hora');
+    const perEmail = new RateLimiter();
+    for (let i = 0; i < 3; i++) perEmail.record('registerCustomerAccount', { input: { emailAddress: 'a@x.ec' } }, req, 'failure', now);
+    assert.equal(perEmail.blocked('registerCustomerAccount', { input: { emailAddress: 'a@x.ec' } }, req, now), true);
 
     const proofs = new RateLimiter();
-    for (let i = 0; i < 20; i++) proofs.allow('submitActiveOrderPaymentProof', {}, 'Bearer a', now);
-    assert.equal(proofs.allow('submitActiveOrderPaymentProof', {}, 'Bearer a', now), false);
-    assert.equal(proofs.allow('submitActiveOrderPaymentProof', {}, 'Bearer b', now), true, 'por sesión');
-    assert.equal(limiter.allow('addItemToOrder', {}, '', now), true, 'las demás operaciones no se limitan');
+    for (let i = 0; i < 20; i++) proofs.record('submitActiveOrderPaymentProof', {}, { authorization: 'Bearer a', ip: '' }, 'success', now);
+    assert.equal(proofs.blocked('submitActiveOrderPaymentProof', {}, { authorization: 'Bearer a', ip: '' }, now), true);
+    assert.equal(proofs.blocked('submitActiveOrderPaymentProof', {}, { authorization: 'Bearer b', ip: '' }, now), false, 'por sesión');
+    assert.equal(proofs.blocked('addItemToOrder', {}, req, now), false, 'las demás operaciones no se limitan');
     assert.deepEqual(Object.keys(RATE_LIMIT_RULES).sort(), ['authenticate', 'login', 'registerCustomerAccount', 'registerSeller', 'requestPasswordReset', 'submitActiveOrderPaymentProof']);
-    assert.match(read('plugins/security/security.plugin.ts'), /\{ provide: APP_GUARD, useClass: RateLimitGuard \}/);
+    assert.equal(isErrorResult({ errorCode: 'INVALID_CREDENTIALS_ERROR' }), true);
+    assert.equal(isErrorResult({ __typename: 'CurrentUser', id: '1' }), false);
+    assert.match(read('plugins/security/security.plugin.ts'), /\{ provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor \}/);
+    assert.match(read('plugins/multivendor/seller-status-authentication.ts'), /return this\.native\.verifyUserPassword\(ctx, userId, password\);/);
 });

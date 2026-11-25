@@ -14,12 +14,15 @@ Auditoría externa (GrokBot/Cursor), hallazgos S1, S5, S7 y S8, verificados cont
 - **Migración `1791778600000-revoke-inactive-seller-sessions`:** cierra las sesiones abiertas de usuarios cuyos talleres no están activos.
 - **Bodega:** `WarehouseService.actor()` exige un taller activo, salvo al superadministrador.
 - **Registro público:** no acepta `logoAssetId`; el logo se agrega luego en «Mi almacén». Si el correo ya existe, el mensaje no lo confirma; en la Admin API se mantiene el mensaje claro.
-- **Límite de intentos** (`RateLimitGuard`, en memoria; la tienda llama desde su servidor, así que la IP no sirve como clave):
-  - `login` y `authenticate`: 10 por usuario cada 15 minutos;
+- **Límite de intentos** (`RateLimitInterceptor`, en memoria), ajustado en la revisión de la MR para que nadie bloquee a otros:
+  - `login` y `authenticate`: cuentan solo los fallos, 10 por usuario y origen cada 15 minutos y 100 por usuario por hora. Desde otra conexión, la dueña de la cuenta sigue entrando;
   - restablecimiento de contraseña: 3 por correo por hora;
-  - registro de cliente: 3 por correo por hora, con un tope global de 100 por hora;
-  - registro de taller: 3 por correo por hora, con topes globales de 20 por hora y 50 por día;
-  - comprobantes: 20 por sesión por hora.
+  - registro de cliente: 3 intentos por correo por hora, con un tope global de 100 cuentas creadas por hora (los intentos fallidos no cuentan);
+  - registro de taller: 3 intentos por correo por hora, con topes globales de 20 talleres creados por hora y 50 por día;
+  - comprobantes: 20 por sesión por hora;
+  - en las peticiones que llegan desde el servidor de la tienda, el origen es ese servidor, así que el límite queda por usuario.
+- **Sesiones en caché:** Vendure usa la caché de sesiones en memoria por proceso, y el despliegue reinicia la API. Las sesiones que borra la migración no siguen vigentes.
+- **`verifyUserPassword`:** la estrategia la delega en la de Vendure.
 
 ## Capabilities
 ### New Capabilities

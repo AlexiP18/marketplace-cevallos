@@ -1,10 +1,10 @@
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigService, PluginCommonModule, VendurePlugin } from '@vendure/core';
 import { administratorPasswordPlugin } from './api/administrator-password.plugin';
 import { AdministratorPasswordResolver, administratorPasswordApiExtensions } from './api/administrator-password.resolver';
 import { JwtApiMiddleware } from './api/jwt-api.middleware';
-import { RateLimitGuard } from './api/rate-limit.guard';
+import { RateLimitInterceptor } from './api/rate-limit.interceptor';
 import { jwtResponsePlugin } from './api/jwt-response.plugin';
 import { AdministratorPasswordService } from './administrator-password.service';
 import { JwtSessionService } from './jwt-session.service';
@@ -13,7 +13,7 @@ import { SECURITY_OPTIONS, SecurityOptions } from './security.options';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
-    providers: [JwtApiMiddleware, JwtSessionService, AdministratorPasswordService, { provide: APP_GUARD, useClass: RateLimitGuard }, { provide: SECURITY_OPTIONS, useFactory: () => SecurityPlugin.options }],
+    providers: [JwtApiMiddleware, JwtSessionService, AdministratorPasswordService, { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor }, { provide: SECURITY_OPTIONS, useFactory: () => SecurityPlugin.options }],
     configuration: config => {
         config.authOptions.tokenMethod = 'bearer';
         config.apiOptions.apolloServerPlugins.push(jwtResponsePlugin(config.authOptions.authTokenHeaderKey), administratorPasswordPlugin());

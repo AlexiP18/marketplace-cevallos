@@ -49,6 +49,11 @@ export class SellerStatusAuthenticationStrategy implements AuthenticationStrateg
         return this.native.defineInputType();
     }
 
+    /** Vendure la usa para comprobar la contraseña actual (p. ej. al cambiarla): se delega en la original. */
+    verifyUserPassword(ctx: RequestContext, userId: ID, password: string): Promise<boolean> {
+        return this.native.verifyUserPassword(ctx, userId, password);
+    }
+
     /**
      * Con la contraseña correcta, un taller inactivo recibe el motivo como error: el dashboard muestra el mensaje de un
      * error, pero no el `authenticationError` de un resultado. Con la contraseña incorrecta sigue el error genérico.
