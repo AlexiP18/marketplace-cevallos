@@ -7,9 +7,12 @@ import { FOOTWEAR_ESTILOS } from '../footwear-categories';
 import { searchCondition, searchWords } from '../footwear-search-terms';
 
 export const footwearKeys = ['talla', 'color', 'capellada', 'suela'] as const;
-/** `tallas` (ECOMM-81) acepta varias tallas: basta con que la variante tenga una de ellas. */
-export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null; estilo?: string | null };
+/**
+ * `tallas` (ECOMM-81) y `suelas` (ECOMM-117) aceptan varios valores: basta con que la variante tenga uno de ellos.
+ */
+export type FootwearFilters = Partial<Record<typeof footwearKeys[number], string>> & { tallas?: string[] | null; suelas?: string[] | null; estilo?: string | null };
 export const MAX_FOOTWEAR_SIZES = 30;
+export const MAX_FOOTWEAR_SOLES = 10;
 export type FootwearSearchInput = SearchInput & {
     footwear?: FootwearFilters; inStock?: boolean; workshop?: string; publicCatalog?: boolean;
     /** Uso interno (ECOMM-98): limita a estos modelos; el catálogo público pide así todas sus variantes. */
@@ -38,10 +41,6 @@ export function normalizedFootwearFilters(input?: FootwearFilters) {
     return result;
 }
 /**
- * Contenciones JSONB de la búsqueda: una por talla elegida (`talla` más `tallas`), unidas con OR, y los demás atributos
- * en cada una. Así todos los atributos siguen coincidiendo en una misma variante y cada condición usa el índice GIN.
- */
-/**
  * Estilo del producto (ECOMM-90): el campo `estilo` que elige el taller (Zapatillas, Casual…). No está en los atributos
  * de la variante: se compara con el producto. Un valor desconocido no da resultados, sin error.
  */
@@ -51,13 +50,45 @@ export function footwearStyle(input?: FootwearFilters): string | null {
     if (typeof value !== 'string' || value.trim().length > 100) throw new UserInputError('Cada filtro de calzado admite hasta 100 caracteres.');
     return value.trim() || null;
 }
-export function footwearContainments(input?: FootwearFilters): Array<Record<string, string[]>> {
-    const { talla, ...base } = normalizedFootwearFilters(input);
-    const requested = input?.tallas == null ? [] : input.tallas;
-    if (!Array.isArray(requested)) throw new UserInputError('Las tallas deben ser una lista.');
-    if (requested.length > MAX_FOOTWEAR_SIZES) throw new UserInputError(`Elige hasta ${MAX_FOOTWEAR_SIZES} tallas.`);
-    const sizes = [...new Set([...(talla ?? []), ...requested.map(normalizedFootwearValue)].filter(Boolean))];
-    return sizes.length ? sizes.map(size => ({ ...base, talla: [size] })) : [base];
+function requestedList(value: unknown, max: number, label: string) {
+    const list = value == null ? [] : value;
+    if (!Array.isArray(list)) throw new UserInputError(`Las ${label} deben ser una lista.`);
+    if (list.length > max) throw new UserInputError(`Elige hasta ${max} ${label}.`);
+    return list.map(normalizedFootwearValue);
+}
+/**
+ * Condiciones de la búsqueda sobre la proyección de cada variante (`fa`, una fila por variante):
+ * - `base`: los atributos de valor único (color, capellada…), en una sola contención;
+ * - `sizes` y `soles`: una contención por valor, unidas con OR dentro de su grupo.
+ *
+ * Los grupos se combinan con AND sobre la misma fila, así que todo debe coincidir en una misma variante. Cada `@>` puede
+ * usar el índice GIN, y el número de condiciones crece como tallas + suelas (como máximo 1 + 30 + 10), no como su
+ * producto (ECOMM-117).
+ */
+export function footwearConditions(input?: FootwearFilters) {
+    const { talla, suela, ...base } = normalizedFootwearFilters(input);
+    const sizes = [...new Set([...(talla ?? []), ...requestedList(input?.tallas, MAX_FOOTWEAR_SIZES, 'tallas')].filter(Boolean))];
+    const soles = [...new Set([...(suela ?? []), ...requestedList(input?.suelas, MAX_FOOTWEAR_SOLES, 'suelas')].filter(Boolean))];
+    return { base: base as Record<string, string[]>, sizes, soles };
+}
+/** Hay algún filtro de atributos (para decidir si la búsqueda pasa por la proyección). */
+export function hasFootwearConditions(input?: FootwearFilters) {
+    const { base, sizes, soles } = footwearConditions(input);
+    return Object.keys(base).length > 0 || sizes.length > 0 || soles.length > 0;
+}
+/** SQL y parámetros de las condiciones, para `fa.attributes`. */
+export function footwearConditionsSql(input?: FootwearFilters) {
+    const { base, sizes, soles } = footwearConditions(input);
+    const params: Record<string, string> = { footwearBase: JSON.stringify(base) };
+    const clauses = ['fa.attributes @> CAST(:footwearBase AS jsonb)'];
+    for (const [key, values] of [['talla', sizes], ['suela', soles]] as const) {
+        if (!values.length) continue;
+        clauses.push(`(${values.map((value, index) => {
+            params[`footwear_${key}_${index}`] = JSON.stringify({ [key]: [value] });
+            return `fa.attributes @> CAST(:footwear_${key}_${index} AS jsonb)`;
+        }).join(' OR ')})`);
+    }
+    return { sql: clauses.join(' AND '), params };
 }
 
 @Injectable()
@@ -67,15 +98,14 @@ export class CatalogAttribute {
     constructor(private connection: TransactionalConnection, private cache: RequestContextCacheService) {}
     async init(injector: Injector) { this.options = injector.get(PLUGIN_INIT_OPTIONS); await this.native.init(injector); }
     /** Con término también se usa esta búsqueda (ECOMM-94): así /search y Mayorista B2B buscan con la misma regla. */
-    private filtered(input: FootwearSearchInput) { return footwearContainments(input.footwear).some(item => Object.keys(item).length > 0) || Boolean(footwearStyle(input.footwear)) || searchWords(input.term).length > 0 || Boolean(input.workshop) || Boolean(input.publicCatalog); }
+    private filtered(input: FootwearSearchInput) { return hasFootwearConditions(input.footwear) || Boolean(footwearStyle(input.footwear)) || searchWords(input.term).length > 0 || Boolean(input.workshop) || Boolean(input.publicCatalog); }
     private query(ctx: RequestContext, input: FootwearSearchInput, enabledOnly: boolean) {
-        const containments = footwearContainments(input.footwear);
+        const footwear = footwearConditionsSql(input.footwear);
         const qb = this.connection.getRepository(ctx, SearchIndexItem).createQueryBuilder('si')
             .innerJoin('footwear_catalog_attribute', 'fa', 'fa."variantId"=si.productVariantId')
             .innerJoin('product_variant', 'variant', 'variant.id=si.productVariantId AND variant."deletedAt" IS NULL')
             .innerJoin('product', 'product', 'product.id=variant."productId" AND product."deletedAt" IS NULL')
-            .where(`(${containments.map((_, index) => `fa.attributes @> CAST(:footwear${index} AS jsonb)`).join(' OR ')})`,
-                Object.fromEntries(containments.map((item, index) => [`footwear${index}`, JSON.stringify(item)])))
+            .where(`(${footwear.sql})`, footwear.params)
             .andWhere('si.channelId=:channelId', { channelId: ctx.channelId })
             .andWhere('EXISTS(SELECT 1 FROM product_variant_channels_channel vc WHERE vc."productVariantId"=variant.id AND vc."channelId"=:channelId)');
         if (input.publicCatalog) qb.andWhere(`

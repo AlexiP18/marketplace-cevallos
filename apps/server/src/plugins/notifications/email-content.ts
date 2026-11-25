@@ -106,6 +106,18 @@ export function orderCancelledVars(data: SellerOrderData, reason: string | undef
     };
 }
 
+/** ECOMM-127: el taller extendió el plazo de pago por acuerdo con el comprador. */
+export function reservationExtendedVars(data: SellerOrderData, extension: { expiresAt: Date; reason: string }, links: Links) {
+    return {
+        customerName: firstName(data.order.customer),
+        workshop: data.workshop.businessName,
+        orderCode: customerCode(data),
+        deadline: formatDateTime(extension.expiresAt),
+        reason: extension.reason,
+        actionUrl: links.checkout,
+    };
+}
+
 /** Aviso al taller: usa el código de su pedido, que es el que muestra «Pagos y despacho». */
 export function sellerNewSaleVars(data: SellerOrderData, links: Links) {
     const { order } = data;
@@ -124,7 +136,7 @@ export function sellerNewSaleVars(data: SellerOrderData, links: Links) {
     };
 }
 
-export function sellerProofReviewVars(data: { workshop: EmailWorkshop; orderCode: string; customer?: Customer | null }, proof: { amount: number; currencyCode: string; reference: string; institution: string; expiresAt: Date }, links: Links) {
+export function sellerProofReviewVars(data: { workshop: EmailWorkshop; orderCode: string; customer?: Customer | null }, proof: { orderId: string | number; amount: number; currencyCode: string; reference: string; institution: string; expiresAt: Date }, links: Links) {
     return {
         workshop: data.workshop.businessName,
         customer: fullName(data.customer),
@@ -133,7 +145,7 @@ export function sellerProofReviewVars(data: { workshop: EmailWorkshop; orderCode
         institution: proof.institution,
         reference: proof.reference,
         deadline: formatDateTime(proof.expiresAt),
-        actionUrl: links.dispatch,
+        actionUrl: links.dispatchOrder(proof.orderId),
     };
 }
 

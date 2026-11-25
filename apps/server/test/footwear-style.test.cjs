@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
 require('reflect-metadata');
-const { CatalogAttribute, footwearContainments, footwearStyle } = require('../src/plugins/footwear-catalog/services/catalog-attribute');
+const { CatalogAttribute, footwearConditions, footwearStyle } = require('../src/plugins/footwear-catalog/services/catalog-attribute');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
@@ -14,7 +14,8 @@ test('el estilo es un filtro del producto, aparte de los atributos de la variant
     assert.equal(footwearStyle({}), null);
     assert.equal(footwearStyle(undefined), null);
     assert.throws(() => footwearStyle({ estilo: 'x'.repeat(101) }), /100 caracteres/);
-    assert.deepEqual(footwearContainments({ estilo: 'Botas', color: 'Negro' }), [{ color: ['negro'] }], 'no entra en la contención JSONB');
+    // ECOMM-117 cambió las contenciones por condiciones (base, tallas y suelas); el estilo sigue fuera de ellas.
+    assert.deepEqual(footwearConditions({ estilo: 'Botas', color: 'Negro' }), { base: { color: ['negro'] }, sizes: [], soles: [] }, 'no entra en la contención JSONB');
     const service = read('src/plugins/footwear-catalog/services/catalog-attribute.ts');
     assert.match(service, /qb\.andWhere\('product\."customFieldsEstilo" = :footwearStyle', \{ footwearStyle: style \}\)/, 'parámetro enlazado, sin concatenar');
     assert.match(service, /Boolean\(footwearStyle\(input\.footwear\)\)/, 'con estilo se usa la búsqueda de calzado y no la nativa');

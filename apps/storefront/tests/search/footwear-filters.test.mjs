@@ -13,7 +13,7 @@ const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url),
 
 test('combined attributes preserve text, facets, collection, sort and pagination', () => {
     const input = buildSearchInput({searchParams: {q: 'zapato', talla: '38', color: 'rojo', capellada: 'cuero', suela: 'tr', horma: 'anatomica', facets: ['1','2'], page: '2', sort: 'price-desc'}, collectionSlug: 'mujer'});
-    assert.deepEqual(input.footwear, {tallas:['38'], color:'rojo', capellada:'cuero', suela:'tr'}, 'un enlace antiguo con horma no filtra a escondidas (ECOMM-80)');
+    assert.deepEqual(input.footwear, {tallas:['38'], color:'rojo', capellada:'cuero', suelas:['tr']}, 'un enlace antiguo con horma no filtra a escondidas (ECOMM-80)');
     assert.deepEqual(input.facetValueFilters, [{and:'1'}, {and:'2'}]);
     assert.equal(input.term, 'zapato'); assert.equal(input.collectionSlug, 'mujer');
     assert.equal(input.skip, 12); assert.deepEqual(input.sort, {price:'DESC'});
@@ -31,7 +31,8 @@ test('la talla se repite en la URL para elegir varias a la vez (ECOMM-81)', () =
     assert.deepEqual(options.filterOptions(['39', '41'], ['38', '41']), ['38', '39', '41'], 'las tallas elegidas siguen visibles');
     const filters = read('features/search/footwear-filters.tsx');
     assert.match(filters, /search\.getAll\('talla'\)/);
-    assert.match(filters, /params\.append\('talla', size\)/);
+    assert.match(filters, /params\.append\(key, value\)/);
+    assert.match(filters, /updateList\('talla', toggleSize\(sizes, size\)\)/);
     assert.match(filters, /<SizeFilter /);
     assert.match(filters, /grid grid-cols-5/);
     assert.match(filters, /aria-pressed=\{selected\.includes\(size\)\}/);
@@ -71,7 +72,7 @@ test('la página de un taller filtra la búsqueda por su código y conserva los 
 
 test('en compra al detal el bloque ofrece talla, color, estilo (ECOMM-90), capellada y suela (ECOMM-80)', () => {
     assert.deepEqual(options.FOOTWEAR_FILTER_KEYS, ['talla', 'color', 'estilo', 'capellada', 'suela']);
-    assert.deepEqual(options.CLEARED_PARAMS, ['talla', 'color', 'estilo', 'capellada', 'suela', 'horma', 'facets', 'page']);
+    assert.deepEqual(options.CLEARED_PARAMS, ['talla', 'color', 'estilo', 'capellada', 'suela', 'taller', 'horma', 'facets', 'page']);
     assert.deepEqual(options.filterOptions(['40', '38', '9', '38', ''], null), ['9', '38', '40']);
     assert.deepEqual(options.filterOptions(['38'], '41'), ['38', '41'], 'el valor elegido sigue visible aunque ya no haya stock');
     assert.equal(options.materialLabelKey('sintetico'), 'sintetico');
@@ -136,4 +137,20 @@ test('el estilo se elige en píldoras, va a la búsqueda y «Limpiar filtros» l
 
 test('el título «Características del calzado» lleva ícono también en escritorio (ECOMM-90)', () => {
     assert.match(read('features/search/filter-panel.tsx'), /<h2 className="mb-4 hidden items-center gap-2 font-semibold lg:flex"><SlidersHorizontal className="size-4 shrink-0 text-primary" aria-hidden="true"\/>\{title\}<\/h2>/);
+});
+
+test('varias suelas y el taller filtran el catálogo al detal (ECOMM-117)', () => {
+    assert.deepEqual(buildSearchInput({searchParams: {suela: ['tr', ' caucho ', 'tr', '']}}).footwear, {suelas: ['tr', 'caucho']});
+    assert.equal(buildSearchInput({searchParams: {suela: Array.from({length: 15}, (_, index) => `s${index}`)}}).footwear.suelas.length, 10);
+    assert.equal(buildSearchInput({searchParams: {taller: 'calzado-gusmar'}}).workshop, 'calzado-gusmar');
+    assert.equal(buildSearchInput({searchParams: {taller: 'x"; DROP'}}).workshop, undefined, 'solo códigos de taller válidos');
+    assert.equal(buildSearchInput({searchParams: {taller: 'otro'}, workshop: 'nike'}).workshop, 'nike', 'en la página del taller manda el suyo');
+    assert.deepEqual(options.toggleValue(['tr'], 'caucho'), ['caucho', 'tr']);
+    assert.deepEqual(options.toggleValue(['caucho', 'tr'], 'tr'), ['caucho']);
+    const filters = read('features/search/footwear-filters.tsx');
+    assert.match(filters, /<MultiPillFilter icon=\{Footprints\}/);
+    assert.match(filters, /updateList\('suela', toggleValue\(soles, value\)\)/);
+    assert.match(filters, /<SelectFilter id="taller"/);
+    assert.match(read('features/search/footwear-filters-data.tsx'), /workshop \? Promise\.resolve\(null\) : getWorkshops\(locale\)/);
+    assert.match(read('features/search/filter-panel.tsx'), /lg:max-h-\[calc\(100svh-11rem\)\] lg:overflow-y-auto/, 'la barra lateral se desplaza por su cuenta');
 });

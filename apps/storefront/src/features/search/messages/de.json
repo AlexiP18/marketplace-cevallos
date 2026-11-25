@@ -13,7 +13,16 @@
     "resultsTitle": "Suchergebnisse für \"{query}\"",
     "metaDescription": "Produkte für \"{query}\" bei {siteName} finden",
     "metaCatalogDescription": "Durchsuchen Sie unseren Produktkatalog bei {siteName}",
-    "placeholder": "Nach Name, Code, Stil oder Typ suchen…"
+    "placeholder": "Nach Name, Code, Stil oder Typ suchen…",
+    "placeholderWholesale": "Modelle für ein Großhandelsangebot suchen…",
+    "heroEyebrow": "Katalog · Einzelkauf",
+    "heroTitle": "Alle Schuhe aus Cevallos",
+    "heroDescription": "Modelle der lokalen Werkstätten mit Größen, Farben und Materialien. Filtere nach deinem Bedarf und kaufe paarweise.",
+    "heroResultsDescription": "Modelle der Werkstätten aus Cevallos, die zu deiner Suche passen.",
+    "heroModels": "Modelle",
+    "heroWorkshops": "Werkstätten",
+    "heroExplore": "Nach Kategorie stöbern",
+    "heroClear": "Ganzen Katalog ansehen"
   },
   "FootwearFilters": {
     "title": "Schuhmerkmale",
@@ -22,6 +31,9 @@
     "capellada": "Obermaterial",
     "suela": "Sohle",
     "any": "Alle",
+    "multiple": "mehrere möglich",
+    "taller": "Werkstatt",
+    "anyWorkshop": "Alle Werkstätten",
     "clear": "Filter zurücksetzen",
     "materials": {
       "cuero": "Leder",

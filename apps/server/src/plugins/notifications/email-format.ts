@@ -93,6 +93,8 @@ export function emailLinks({ storefrontUrl, dashboardUrl }: EmailUrls) {
         help: shop('/help'),
         order: (code: string) => shop(`/account/orders/${encodeURIComponent(code)}`),
         dispatch: `${dashboardUrl}/warehouse/dispatch`,
+        // ECOMM-120: abre el pedido en Pagos y despacho.
+        dispatchOrder: (id: string | number) => `${dashboardUrl}/warehouse/dispatch?pedido=${encodeURIComponent(String(id))}`,
         // ECOMM-99: registro y estado de talleres.
         workshop: (slug: string) => shop(`/workshops/${encodeURIComponent(slug)}`),
         dashboardLogin: `${dashboardUrl}/login`,

@@ -26,6 +26,8 @@ export const warehouseAdminApi = gql`
     extend type Query {
         warehouseDispatchOrders: [JSON!]!
         warehousePaymentProof(orderId: ID!): String!
+        "Comprobantes de clientes del almacén activo pendientes de revisión."
+        warehousePendingProofCount: Int!
         warehouseShelves: [WarehouseShelf!]!
         warehouseInventory(search: String): [WarehouseStock!]!
         "Variante del almacén activo para un QR individual SBX1 o un código de barras con el SKU (solo lectura)."

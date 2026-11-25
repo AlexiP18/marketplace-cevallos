@@ -2,6 +2,7 @@
 
 import { createContext, useContext, ReactNode, useState } from 'react';
 import { CheckoutOrder } from './types';
+import type {EcuadorProvince} from '@/features/checkout/countries';
 
 interface CustomerAddress {
   id: string;
@@ -45,6 +46,8 @@ interface CheckoutContextType {
   order: CheckoutOrder;
   addresses: CustomerAddress[];
   countries: Country[];
+  /** Provincias de Ecuador con sus cantones (ECOMM-122). */
+  provinces: EcuadorProvince[];
   shippingMethods: ShippingMethod[];
   paymentMethods: PaymentMethod[];
   selectedPaymentMethodCode: string | null;
@@ -59,6 +62,7 @@ interface CheckoutProviderProps {
   order: CheckoutOrder;
   addresses: CustomerAddress[];
   countries: Country[];
+  provinces: EcuadorProvince[];
   shippingMethods: ShippingMethod[];
   paymentMethods: PaymentMethod[];
   isGuest: boolean;
@@ -69,6 +73,7 @@ export function CheckoutProvider({
   order,
   addresses,
   countries,
+  provinces,
   shippingMethods,
   paymentMethods,
   isGuest,
@@ -82,6 +87,7 @@ export function CheckoutProvider({
         order,
         addresses,
         countries,
+        provinces,
         shippingMethods,
         paymentMethods,
         selectedPaymentMethodCode,
