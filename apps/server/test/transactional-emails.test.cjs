@@ -229,7 +229,10 @@ test('los dominios publican sus eventos y la configuración usa RGE con SMTP opc
     assert.match(config, /if \(smtpHost && !process\.env\.EMAIL_FROM\?\.trim\(\)\) throw/);
     const env = read('.env.example');
     for (const name of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'STOREFRONT_URL', 'DASHBOARD_URL']) assert.match(env, new RegExp(`^${name}=`, 'm'), name);
-    assert.equal(JSON.parse(read('package.json')).dependencies.handlebars, '4.7.9', 'la misma versión que usa @vendure/email-plugin');
+    // ECOMM-126: la versión con parche, forzada también para @vendure/email-plugin con `overrides`.
+    const emailPluginHandlebars = require(require.resolve('handlebars/package.json', { paths: [path.dirname(require.resolve('@vendure/email-plugin/package.json'))] })).version;
+    assert.equal(JSON.parse(read('package.json')).dependencies.handlebars, emailPluginHandlebars, 'la misma versión que usa @vendure/email-plugin');
+    assert.equal(emailPluginHandlebars, '4.7.10');
 });
 
 test('registro y estado de talleres: correo al taller y aviso al administrador del marketplace (ECOMM-99)', async () => {
