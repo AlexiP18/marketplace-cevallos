@@ -42,7 +42,10 @@ test('S11: un enlace nuevo o cambiado fuera del dominio de la billetera se recha
 /** Carga la configuración real en otro proceso, con las variables indicadas. */
 function loadConfig(env) {
     const script = "require('ts-node').register({ transpileOnly: true, project: 'tsconfig.json' }); require('./src/vendure-config'); console.log('ok');";
-    return spawnSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), env: { PATH: process.env.PATH, HOME: process.env.HOME, JWT_SECRET: 'x'.repeat(48), ...env }, encoding: 'utf8', timeout: 60_000 });
+    // Revisión de la MR: `vendure-config` carga `.env` con dotenv, que no pisa variables ya definidas. Se fijan aquí
+    // (vacías si no aplican) para que el resultado no dependa del `.env` de quien corre la prueba.
+    const fixed = { PUBLIC_API_ORIGIN: '', APP_ENV: '', CORS_ORIGINS: '', SUPERADMIN_PASSWORD: '', REDIS_PASSWORD: '' };
+    return spawnSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), env: { PATH: process.env.PATH, HOME: process.env.HOME, JWT_SECRET: 'x'.repeat(48), ...fixed, ...env }, encoding: 'utf8', timeout: 60_000 });
 }
 
 test('S10: el modo de desarrollo no arranca con un origen público y la URL inválida se nombra', () => {
