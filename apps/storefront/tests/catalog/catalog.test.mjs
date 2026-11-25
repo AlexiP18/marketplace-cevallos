@@ -6,8 +6,8 @@ const code = ts.transpileModule(readFileSync(new URL('../../src/features/catalog
 const {readFilters, recommendSize, curveValid, stockState, money, purchaseModeUrl} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 test('shared catalogue URLs round-trip filters and constrain pagination', () => {
-    const params = new URLSearchParams('talla=40&material=Cuero+Graso&suela=TR&taller=CEVALLOS-01&modo=b2b&stock=1&page=2.9');
-    assert.deepEqual(readFilters(params), {talla:'40',material:'cuero graso',suela:'tr',taller:'CEVALLOS-01',modo:'b2b',stock:true,page:2,q:''});
+    const params = new URLSearchParams('talla=40&material=Cuero+Graso&suela=TR&color=Café&taller=CEVALLOS-01&modo=b2b&stock=1&page=2.9');
+    assert.deepEqual(readFilters(params), {talla:'40',material:'cuero graso',suela:'tr',color:'Café',taller:'CEVALLOS-01',modo:'b2b',stock:true,page:2,q:''});
     for(const value of ['-2','NaN','0']) assert.equal(readFilters(new URLSearchParams({page:value})).page,1);
     assert.equal(readFilters(new URLSearchParams({page:'Infinity'})).page,167);
     assert.equal(readFilters(new URLSearchParams({q:'x'.repeat(1000)})).q.length,100);

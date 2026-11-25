@@ -137,6 +137,8 @@
 .product-card { border: 1px solid var(--border); border-radius: .75rem; background: var(--card); transition: border-color .18s, box-shadow .18s; }
 .product-card:hover { border-color: #859fae; box-shadow: 0 5px 18px #142f400c; }
 .save-product { position: absolute; right: .6rem; top: .6rem; z-index: 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--card); }
+/* ECOMM-117: con el taller arriba, el corazón baja a la foto. */
+.product-card:has(.product-card-workshop) .save-product { top: 3.4rem; }
 .shopping-count { position: absolute; top: 0; right: 0; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 .2rem; background: #f2c46d; color: #142b39; font-size: .6rem; font-weight: 700; border-radius: 1rem; }
 .category-choice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: .75rem; transition: border-color .18s, background .18s; }
 .category-choice:hover { border-color: var(--primary); background: var(--accent); }
@@ -175,7 +177,6 @@
 @media(max-width:767px){.technical-grid{grid-template-columns:1fr}.catalog-topbar{padding:16px;gap:16px}.purchase-mode{width:100%;order:3}.purchase-mode button{flex:1}.catalog-hero{grid-template-columns:1fr;background:none;padding:28px 16px}.catalog-metrics{grid-template-columns:1fr 1fr 1fr}.catalog-metrics div{padding:12px;border-bottom:0}.catalog-metrics div:last-child{grid-column:auto;border-left:1px solid var(--border)}.catalog-metrics dd{font-size:28px}.catalog-metrics dt{font-size:9px}.catalog-layout{padding:16px}.catalog-toolbar{padding:16px;gap:8px}.sync-bar{padding:12px 16px}}
 @media(prefers-reduced-motion:reduce){.technical-card,.stock-dot,.catalog-skeleton,.stock-shake{animation:none!important}.catalog-shell *{transition:none!important;scroll-behavior:auto!important}}
 body:has(.catalog-shell) .marketplace-header>div:first-child {display:none}
-body:has(.catalog-shell) .marketplace-header .header-search {display:none}
 .marketplace-header {background:#0F172A;color:#FAF8F5}
 .catalog-sidebar {top:140px;max-height:calc(100svh - 160px)}
 .catalog-layout {grid-template-columns:minmax(230px,3fr) minmax(0,9fr)}

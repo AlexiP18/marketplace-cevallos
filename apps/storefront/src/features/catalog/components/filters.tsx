@@ -5,6 +5,20 @@ import { Share2 } from "lucide-react";
 import { type CatalogData, type CatalogFilters } from "../model";
 import { Measurement } from "./measurement";
 import { sizes, materialLabels, soleLabels } from "./footwear-options";
+import { swatchBackground, swatchColors } from "@/features/products/option-visuals";
+
+/** Tallas sin repetir y de menor a mayor («38,5» como 38.5); las que no son números, al final en orden alfabético. */
+export function sortSizes(values: string[]) {
+  const number = (size: string) => Number.parseFloat(size.replace(",", "."));
+  return [...new Set(values.filter(Boolean))].sort((a, b) => {
+    const [x, y] = [number(a), number(b)];
+    if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) === Number.isNaN(y) ? a.localeCompare(b, "es") : Number.isNaN(x) ? 1 : -1;
+    return x - y;
+  });
+}
+
+const swatch = (color: { name: string; hex: string | null }) =>
+  swatchBackground(swatchColors(color.name, color.hex ? [{ codigo: color.hex }] : null)) || undefined;
 
 export function Filters({
   data,
@@ -17,7 +31,9 @@ export function Filters({
 }) {
   const t = useTranslations("Catalog");
   const [shared, setShared] = useState("");
-  const allSizes = [...new Set([...sizes, ...(data.filters.talla || [])])];
+  // ECOMM-117: de menor a mayor, también las que añade el servidor (antes iban al final de la lista fija).
+  const allSizes = sortSizes([...sizes, ...(data.filters.talla || [])]);
+  const colors = (data.colors || []).filter((color) => color.value).sort((a, b) => a.name.localeCompare(b.name, "es"));
   return (
     <div className="catalog-filters space-y-7">
       <div className="flex items-center justify-between">
@@ -53,6 +69,27 @@ export function Filters({
           />
         </div>
       </section>
+      {/* ECOMM-117: color, como en compra al detal. */}
+      {colors.length > 0 && (
+        <section>
+          <h3 className="catalog-label">{t("colorHeading")}</h3>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {colors.map((color) => (
+              <button
+                key={color.value}
+                className="catalog-chip inline-flex items-center gap-2 text-left"
+                aria-pressed={filters.color === color.value}
+                onClick={() => change("color", filters.color === color.value ? "" : color.value)}
+              >
+                {swatch(color) && (
+                  <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-foreground/25" style={{ background: swatch(color) }} />
+                )}
+                {color.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {[
         [
           t("materialHeading"),

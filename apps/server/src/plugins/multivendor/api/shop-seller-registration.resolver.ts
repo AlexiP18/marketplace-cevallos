@@ -46,6 +46,12 @@ export class ShopSellerRegistrationResolver {
 
     @Allow(Permission.Public)
     @Query()
+    productWorkshops(@Ctx() ctx: RequestContext, @Args('productIds') productIds: string[]) {
+        return this.sellerProfileService.productWorkshops(ctx, productIds);
+    }
+
+    @Allow(Permission.Public)
+    @Query()
     workshopProductCounts(@Ctx() ctx: RequestContext) {
         return this.sellerProfileService.workshopProductCounts(ctx);
     }

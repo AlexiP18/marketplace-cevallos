@@ -111,6 +111,34 @@ export async function getProductWhatsappContacts(productIds: string[]): Promise<
     }
 }
 
+export interface ProductCardWorkshop {
+    workshopSlug: string;
+    workshopName: string;
+}
+const ProductWorkshopsQuery = parse(`query StorefrontProductWorkshops($ids: [ID!]!) {
+    productWorkshops(productIds: $ids) { productId workshopSlug workshopName }
+}`) as TadaDocumentNode<{productWorkshops: Array<ProductCardWorkshop & {productId: string}>}, {ids: string[]}>;
+
+/**
+ * Taller de cada producto para el encabezado de las tarjetas (ECOMM-117), en una sola consulta por grilla. Si la API
+ * no responde, las tarjetas se muestran sin taller.
+ */
+export async function getProductWorkshops(productIds: string[]): Promise<Record<string, ProductCardWorkshop>> {
+    'use cache';
+    cacheLife('minutes');
+    cacheTag('seller-profiles');
+    cacheTag('products');
+    const ids = [...new Set(productIds)].filter(id => /^\d+$/.test(id)).slice(0, 100);
+    if (!ids.length) return {};
+    try {
+        const rows = (await query(ProductWorkshopsQuery, {ids})).data.productWorkshops;
+        return Object.fromEntries(rows.map(({productId, ...workshop}) => [productId, workshop]));
+    } catch (error) {
+        console.error('Talleres de productos no disponibles:', error instanceof Error ? error.message : String(error));
+        return {};
+    }
+}
+
 const ProductSizeChartsQuery = parse(`query StorefrontProductSizeCharts($ids: [ID!]!) {
     productSizeCharts(productIds: $ids) { productId workshopName isReference sizes { size lengthMm } }
 }`) as TadaDocumentNode<{productSizeCharts: Array<{productId: string; workshopName: string; isReference: boolean; sizes: Array<{size: string; lengthMm: number}>}>}, {ids: string[]}>;
