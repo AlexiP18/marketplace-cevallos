@@ -73,7 +73,10 @@ const emailDelivery = smtpHost
 const publicApiOrigin = IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!;
 // Auditoría S10: el modo de desarrollo apaga controles de producción y habilita el pago simulado. Si la configuración
 // apunta a un origen público HTTPS, `APP_ENV=dev` es un error de configuración y el servidor no arranca.
-const configuredPublicOrigin = process.env.PUBLIC_API_ORIGIN ? new URL(process.env.PUBLIC_API_ORIGIN) : null;
+const configuredPublicOrigin = (() => {
+    if (!process.env.PUBLIC_API_ORIGIN) return null;
+    try { return new URL(process.env.PUBLIC_API_ORIGIN); } catch { throw new Error('PUBLIC_API_ORIGIN no es una URL válida; usa el origen https de producción, sin barra final.'); }
+})();
 if (IS_DEV && configuredPublicOrigin?.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(configuredPublicOrigin.hostname)) {
     throw new Error('APP_ENV=dev no se permite con un PUBLIC_API_ORIGIN público: quita APP_ENV o usa el origen local.');
 }
