@@ -36,7 +36,7 @@ test('convierte los marcadores de RGE Studio en Handlebars y falla si queda algu
 
 test('cada manejador tiene su plantilla de RGE y el asunto coincide con el título del correo', () => {
     const types = handlers.calzarteEmailHandlers.map(handler => handler.type);
-    assert.equal(new Set(types).size, 17);
+    assert.equal(new Set(types).size, 18);
     assert.deepEqual(fs.readdirSync(templatesDir).filter(name => !name.includes('.')).sort(), [...types].sort(), 'sin plantillas huérfanas (MJML de Vendure eliminado)');
     for (const type of types) {
         const html = template(type);
@@ -72,6 +72,7 @@ const SAMPLES = {
     'account-welcome': { customerName: 'María', email: 'maria@calzarte.test', actionUrl: links.catalog },
     'password-reset': { customerName: 'María', actionUrl: links.resetPassword('tok-2') },
     'password-changed': { customerName: 'María', changedAt: '16 de noviembre de 2026', actionUrl: links.forgotPassword },
+    'administrator-password-reset': { administratorName: 'Ana', email: 'ana@taller.test', actionUrl: links.dashboardResetPassword('tok-admin') },
     'email-address-change': { newEmail: 'nuevo@calzarte.test', actionUrl: links.changeEmail('tok-3') },
     'order-placed': { customerName: 'María', orderCode: 'AGG-1', deadline: '16 de noviembre', workshops: [{ name: 'Nike Cevallos', pairs: 2, amount: '$80,00' }, { name: 'Taller Dos', pairs: 1, amount: '$40,00' }], totalPairs: 3, total: '$120,00', actionUrl: links.checkout },
     'payment-receipt': { customerName: 'María', workshop: 'Nike Cevallos', orderCode: 'AGG-1', paidAt: 'hoy', paymentMethod: 'PayPal', reference: 'CAP-9', lines: [{ name: 'Zapatilla 38', quantity: 1, lineTotal: '$40,00' }, { name: 'Zapatilla 39', quantity: 1, lineTotal: '$40,00' }], subtotal: '$80,00', shipping: '$0,00', total: '$80,00', totalPairs: 2, actionUrl: links.order('AGG-1') },
@@ -87,7 +88,7 @@ const SAMPLES = {
     'seller-new-sale': { workshop: 'Nike Cevallos', orderCode: 'CH-1', customer: 'María Sánchez', total: '$80,00', paymentMethod: 'PayPal', lines: [{ sku: 'NK-38', name: 'Zapatilla 38', quantity: 1 }, { sku: 'NK-39', name: 'Zapatilla 39', quantity: 1 }], totalPairs: 2, address: 'Av. 1, Cevallos', shippingMethod: 'Servientrega', actionUrl: links.dispatch },
 };
 
-test('las 16 plantillas se rellenan sin marcadores pendientes y repiten las filas de cada lista', () => {
+test('todas las plantillas se rellenan sin marcadores pendientes y repiten las filas de cada lista', () => {
     for (const [type, vars] of Object.entries(SAMPLES)) {
         const { body, subject, from } = render(type, vars);
         assert.equal(from, '"CalzArte" <no-reply@calzarte.test>', 'el remitente no se escapa');

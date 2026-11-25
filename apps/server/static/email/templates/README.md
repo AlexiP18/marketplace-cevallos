@@ -28,6 +28,7 @@ con el `<title>`.
 | `seller-new-sale` | 10 Taller: venta confirmada | pendiente de reexportar |
 | `account-welcome` | 11 Bienvenida (sin guardar: límite de 10 correos del plan) | pendiente de guardar y exportar |
 | `seller-registration-received` | Taller: recibimos tu solicitud (ECOMM-99) | generado desde `seller-proof-review` |
+| `administrator-password-reset` | Dashboard: restablece tu contraseña (ECOMM-132) | generado desde `password-reset` |
 | `seller-registration-admin` | Administrador: nueva solicitud de taller (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-approved` | Taller: aprobado o reactivado (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-rejected` | Taller: solicitud no aprobada, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |

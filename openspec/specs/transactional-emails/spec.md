@@ -98,3 +98,10 @@ Cuando el taller extiende el plazo de pago de un pedido, el comprador SHALL reci
 #### Scenario: Extensión de 24 horas
 - **WHEN** Taller Artesanal El Colibrí extiende 24 horas el plazo del pedido 2RTAGMWJCB38KLPL
 - **THEN** el comprador recibe «Tienes más tiempo para pagar tu pedido 2RTAGMWJCB38KLPL», con la nueva hora límite y el acuerdo
+
+### Requirement: Correo para restablecer la contraseña del panel
+Cuando un administrador pide restablecer su contraseña, el sistema SHALL enviarle «Restablece tu contraseña del panel de CalzArte», con un botón al inicio de sesión del dashboard que lleva el token en el fragmento de la dirección. El correo SHALL indicar que el enlace vence en una hora y sirve una sola vez.
+
+#### Scenario: Enlace del correo
+- **WHEN** Ana, de Taller Uno, pide el enlace
+- **THEN** recibe el correo y su botón abre `/dashboard/login#restablecer=<token>`

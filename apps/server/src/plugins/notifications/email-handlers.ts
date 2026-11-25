@@ -13,6 +13,7 @@ import { SellerProfileStatusChangedEvent } from '../multivendor/events/seller-pr
 import { SellerProfileStatus } from '../multivendor/types';
 import { SellerRegistrationAdminNoticeEvent } from './events/seller-registration-admin-notice.event';
 import { emailLinks, firstName, formatDateTime } from './email-format';
+import { AdministratorPasswordResetEvent } from '../security/events/administrator-password-reset.event';
 import { NotificationDataService } from './services/notification-data.service';
 
 /**
@@ -56,6 +57,19 @@ export const passwordResetHandler = new EmailEventListener('password-reset')
     .setFrom(FROM)
     .setSubject('Restablece tu contraseña de CalzArte')
     .setTemplateVars((event, globals) => ({ customerName: firstName(event.data.customer), actionUrl: links(globals).resetPassword(nativeAuth(event.user)?.passwordResetToken) }));
+
+/** ECOMM-132: «¿Olvidaste tu contraseña?» del dashboard; el enlace abre el inicio de sesión con «Nueva contraseña». */
+export const administratorPasswordResetHandler = new EmailEventListener('administrator-password-reset')
+    .on(AdministratorPasswordResetEvent)
+    .filter(event => !!nativeAuth(event.user)?.passwordResetToken && !!event.administrator.emailAddress)
+    .setRecipient(event => event.administrator.emailAddress)
+    .setFrom(FROM)
+    .setSubject('Restablece tu contraseña del panel de CalzArte')
+    .setTemplateVars((event, globals) => ({
+        administratorName: event.administrator.firstName?.trim() || 'administrador',
+        email: event.administrator.emailAddress,
+        actionUrl: links(globals).dashboardResetPassword(nativeAuth(event.user)?.passwordResetToken),
+    }));
 
 /** Aviso de seguridad tanto si cambió la contraseña desde «Mi cuenta» como si la restableció con el enlace. */
 export const passwordChangedHandler = new EmailEventListener('password-changed')
@@ -193,7 +207,7 @@ export const sellerSuspendedHandler = new EmailEventListener('seller-suspended')
     .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).help }));
 
 export const calzarteEmailHandlers = [
-    emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler,
+    emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler, administratorPasswordResetHandler,
     orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler,
     sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler,
 ];
