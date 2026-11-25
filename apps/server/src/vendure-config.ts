@@ -71,6 +71,12 @@ const emailDelivery = smtpHost
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD || '' } : undefined } }
     : { devMode: true as const, outputPath: path.join(__dirname, '../static/email/test-emails'), route: 'mailbox' };
 const publicApiOrigin = IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!;
+// Auditoría S10: el modo de desarrollo apaga controles de producción y habilita el pago simulado. Si la configuración
+// apunta a un origen público HTTPS, `APP_ENV=dev` es un error de configuración y el servidor no arranca.
+const configuredPublicOrigin = process.env.PUBLIC_API_ORIGIN ? new URL(process.env.PUBLIC_API_ORIGIN) : null;
+if (IS_DEV && configuredPublicOrigin?.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(configuredPublicOrigin.hostname)) {
+    throw new Error('APP_ENV=dev no se permite con un PUBLIC_API_ORIGIN público: quita APP_ENV o usa el origen local.');
+}
 /** Carpeta raíz de las imágenes en Cloudinary, en la cuenta del sistema y en las de los talleres (ECOMM-102/103). */
 const cloudinaryFolder = process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte');
 
@@ -161,7 +167,8 @@ export const config: VendureConfig = {
 
     plugins: [
         SecurityPlugin.init({ secret: process.env.JWT_SECRET || '', production: !IS_DEV, publicOrigin: process.env.PUBLIC_API_ORIGIN }),
-        GraphiqlPlugin.init(),
+        // Auditoría S13: el IDE de GraphQL solo en desarrollo.
+        ...(IS_DEV ? [GraphiqlPlugin.init()] : []),
         AssetServerPlugin.init({
             route: 'assets',
             assetUploadDir: path.join(__dirname, '../static/assets'),

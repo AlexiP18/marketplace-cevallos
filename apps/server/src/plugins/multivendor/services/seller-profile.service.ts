@@ -20,7 +20,7 @@ import { Asset } from '@vendure/core';
 import { In } from 'typeorm';
 import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
-import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, PAYMENT_URL_MAX_LENGTH, safePaymentUrl } from '../digital-wallets';
+import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, isWalletLinkHost, PAYMENT_URL_MAX_LENGTH, safePaymentUrl, WALLET_LINK_DOMAINS } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
 import { segmentOneCooperativeRucs } from '../segment-one-cooperatives';
 import {
@@ -487,6 +487,12 @@ export class SellerProfileService {
             const rawUrl = typeof item.paymentUrl === 'string' ? item.paymentUrl.trim() : '';
             const paymentUrl = rawUrl ? safePaymentUrl(rawUrl) : null;
             if (rawUrl && !paymentUrl) throw new UserInputError(`El enlace de pago de ${wallet.name} debe empezar con https://, sin usuario ni contraseña y con hasta ${PAYMENT_URL_MAX_LENGTH} caracteres.`);
+            // Auditoría S11: un enlace nuevo o cambiado debe ser de la billetera. Los ya guardados se conservan al editar
+            // otra cosa, para no cortar el cobro de un taller cuyo enlace sea de un dominio aún no listado.
+            const previousUrl = (profile.digitalWallets ?? []).find(entry => entry.wallet === wallet.code)?.paymentUrl ?? null;
+            if (paymentUrl && paymentUrl !== previousUrl && !isWalletLinkHost(wallet.code, paymentUrl)) {
+                throw new UserInputError(`El enlace de pago de ${wallet.name} debe ser de ${WALLET_LINK_DOMAINS[wallet.code].join(', ')}.`);
+            }
             if (!qrAssetId && !paymentUrl) throw new UserInputError(`Agrega el QR o el enlace de pago de ${wallet.name}.`);
             entries.push({ wallet: wallet.code, qrAssetId, paymentUrl });
         }

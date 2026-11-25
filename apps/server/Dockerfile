@@ -10,4 +10,6 @@ COPY apps/server apps/server
 RUN JWT_SECRET=$(node -p "require('crypto').randomBytes(48).toString('hex')") APP_ENV=dev npm run build -w server && mkdir -p apps/server/static/private-jobs apps/server/static/assets && chown -R node:node apps/server/static
 USER node
 WORKDIR /usr/src/app/apps/server
+# Auditoría A3: esta imagen corre el Worker (colas de BullMQ). En producción la API, el Worker y la admisión corren con
+# systemd desde deploy/production (deploy.sh). Para usar la imagen como API, cambia el comando por `node dist/index.js`.
 CMD ["node", "dist/index-worker.js"]

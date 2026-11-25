@@ -9,6 +9,21 @@ export const DIGITAL_WALLETS = [
 ] as const;
 
 export type DigitalWalletCode = (typeof DIGITAL_WALLETS)[number]['code'];
+
+/**
+ * Dominios aceptados para el enlace de cobro de cada billetera (auditoría S11): un taller no puede mandar al comprador a
+ * otro sitio desde el paso de pago. Incluye los subdominios. Revisar con enlaces reales si DeUna o Peigo cambian de dominio.
+ */
+export const WALLET_LINK_DOMAINS: Record<DigitalWalletCode, string[]> = {
+    DEUNA: ['deuna.app', 'deuna.com.ec', 'deuna.ec', 'pichincha.com'],
+    PEIGO: ['peigo.com.ec', 'peigo.app', 'peigo.com'],
+};
+
+/** Si el enlace (ya validado con `safePaymentUrl`) es de un dominio de esa billetera. */
+export function isWalletLinkHost(wallet: DigitalWalletCode, url: string): boolean {
+    const host = new URL(url).hostname.toLowerCase();
+    return WALLET_LINK_DOMAINS[wallet].some(domain => host === domain || host.endsWith(`.${domain}`));
+}
 /** Cada entrada tiene QR, enlace de pago o los dos. Las entradas anteriores a ECOMM-84 solo tienen QR. */
 export interface DigitalWalletEntry { wallet: DigitalWalletCode; qrAssetId?: string | null; paymentUrl?: string | null }
 
