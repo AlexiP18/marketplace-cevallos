@@ -23,6 +23,7 @@ import { AdminWorkshopSizeChartResolver, ShopWorkshopSizeChartResolver } from '.
 import { SellerProfileService } from './services/seller-profile.service';
 import { SellerRegistrationService } from './services/seller-registration.service';
 import { MultivendorPluginOptions } from './types';
+import { SellerStatusAuthenticationStrategy } from './seller-status-authentication';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
@@ -47,6 +48,14 @@ import { MultivendorPluginOptions } from './types';
     adminApiExtensions: {
         schema: adminApiExtensions,
         resolvers: [PaymentModalitiesResolver, AdminSellerProfileResolver, SellerAdministratorPhotoResolver, WarehouseUserResolver, ScopedChannelSellerResolver, AdminWorkshopStorefrontResolver, AdminWorkshopSizeChartResolver],
+    },
+    // Auditoría S1: el dashboard solo deja entrar a los talleres activos (y a su personal).
+    configuration: config => {
+        config.authOptions.adminAuthenticationStrategy = [
+            new SellerStatusAuthenticationStrategy(),
+            ...config.authOptions.adminAuthenticationStrategy.filter(strategy => strategy.name !== 'native'),
+        ];
+        return config;
     },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
