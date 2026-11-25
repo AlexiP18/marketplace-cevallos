@@ -142,6 +142,14 @@ export const config: VendureConfig = {
         port: +process.env.DB_PORT,
         username: process.env.DB_USERNAME,
         password: process.env.DB_PASSWORD,
+        // Auditoría P6 (ECOMM-129): pool explícito por proceso (API, Worker y admisión). Los límites de tiempo son opcionales
+        // y por proceso: esta configuración la comparten la API, el Worker (PDF, Excel) y las migraciones, que pueden tardar
+        // más que una petición. Se recomienda ponerlos solo en el servicio de la API (ver deploy/production/README.md).
+        extra: {
+            max: Number(process.env.DB_POOL_MAX) || 10,
+            ...(Number(process.env.DB_STATEMENT_TIMEOUT_MS) > 0 ? { statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS) } : {}),
+            ...(Number(process.env.DB_IDLE_TX_TIMEOUT_MS) > 0 ? { idle_in_transaction_session_timeout: Number(process.env.DB_IDLE_TX_TIMEOUT_MS) } : {}),
+        },
     },
     paymentOptions: {
         paymentMethodHandlers: [...(IS_DEV ? [dummyPaymentHandler] : []), createPayPalPaymentHandler({ allowSimulation: IS_DEV })],

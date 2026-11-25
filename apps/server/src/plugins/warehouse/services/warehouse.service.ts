@@ -563,6 +563,9 @@ export class WarehouseService {
                     COALESCE(SUM(CASE movement."type" WHEN 'ALLOCATION' THEN movement."quantity" WHEN 'RELEASE' THEN -movement."quantity" WHEN 'SALE' THEN -movement."quantity" ELSE 0 END)
                     OVER (PARTITION BY movement."productVariantId", movement."stockLocationId" ORDER BY movement."createdAt" DESC, movement."id" DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS later_allocated
                 FROM "stock_movement" movement
+                -- Auditoría P1: solo las ubicaciones del almacén, antes de las ventanas. Las ventanas van por variante y
+                -- ubicación, así que filtrar aquí no cambia los saldos y evita recorrer los movimientos de todos los talleres.
+                WHERE movement."stockLocationId" IN (SELECT "stockLocationId" FROM "stock_location_channels_channel" WHERE "channelId" = $1)
             )
             SELECT m."id", m."createdAt", m."type", m."quantity", v."sku", product."customFieldsCodigo" AS "modelCode", m."productVariantId" AS "variantId",
                 m."orderLineId", COALESCE(shelf."code", location."name") AS "locationCode",
