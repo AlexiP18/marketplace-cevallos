@@ -84,3 +84,24 @@ test('S5: los topes globales de registro cuentan solo registros creados; los int
     assert.match(read('plugins/security/security.plugin.ts'), /\{ provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor \}/);
     assert.match(read('plugins/multivendor/seller-status-authentication.ts'), /return this\.native\.verifyUserPassword\(ctx, userId, password\);/);
 });
+
+test('S5: el interceptor espera la promesa del resolver antes de contar el resultado', async () => {
+    const { RateLimitInterceptor } = require('../src/plugins/security/api/rate-limit.interceptor');
+    const { of, lastValueFrom } = require('rxjs');
+    const graphql = require('@nestjs/graphql');
+    const original = graphql.GqlExecutionContext.create;
+    graphql.GqlExecutionContext.create = () => ({
+        getInfo: () => ({ fieldName: 'login', parentType: { name: 'Mutation' } }),
+        getContext: () => ({ req: { headers: {}, ip: '203.0.113.7' } }),
+        getArgs: () => ({ username: 'promesa@x.ec', password: 'mal' }),
+    });
+    try {
+        const interceptor = new RateLimitInterceptor();
+        const context = { getType: () => 'graphql' };
+        const failed = { errorCode: 'INVALID_CREDENTIALS_ERROR' };
+        for (let i = 0; i < 10; i++) await lastValueFrom(interceptor.intercept(context, { handle: () => of(Promise.resolve(failed)) }));
+        await assert.rejects(lastValueFrom(interceptor.intercept(context, { handle: () => of(Promise.resolve(failed)) })), /Demasiados intentos/);
+    } finally {
+        graphql.GqlExecutionContext.create = original;
+    }
+});

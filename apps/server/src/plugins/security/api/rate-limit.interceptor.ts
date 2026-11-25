@@ -1,7 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { UserInputError } from '@vendure/core';
-import { Observable, catchError, tap, throwError } from 'rxjs';
+import { Observable, catchError, mergeMap, throwError } from 'rxjs';
 import { isErrorResult, RATE_LIMIT_MESSAGE, RATE_LIMIT_RULES, RateLimiter } from '../rate-limit';
 
 /**
@@ -22,8 +22,13 @@ export class RateLimitInterceptor implements NestInterceptor {
         const field = info.fieldName;
         const args = gql.getArgs();
         if (this.limiter.blocked(field, args, request)) return throwError(() => new UserInputError(RATE_LIMIT_MESSAGE));
+        // Los resolvers de Vendure devuelven una promesa: se espera el resultado para saber si falló.
         return next.handle().pipe(
-            tap(result => this.limiter.record(field, args, request, isErrorResult(result) ? 'failure' : 'success')),
+            mergeMap(async pending => {
+                const result = await pending;
+                this.limiter.record(field, args, request, isErrorResult(result) ? 'failure' : 'success');
+                return result;
+            }),
             catchError(error => {
                 this.limiter.record(field, args, request, 'failure');
                 return throwError(() => error);
