@@ -52,6 +52,8 @@ export function isErrorResult(result: unknown): boolean {
     return typeof value.errorCode === 'string' || (typeof value.__typename === 'string' && value.__typename.endsWith('Error'));
 }
 
+export type Reservation = { settle: (outcome: 'success' | 'failure') => void };
+
 export class RateLimiter {
     private hits = new Map<string, number[]>();
 
@@ -61,26 +63,35 @@ export class RateLimiter {
         return (this.hits.get(key) ?? []).filter(at => now - at < windowMs);
     }
 
-    /** Las claves de la operación que ya llegaron a su límite: si hay alguna, la petición se rechaza antes de ejecutarse. */
-    blocked(field: string, args: Record<string, any>, request: { authorization: string; ip: string }, now = Date.now()): boolean {
-        return (RATE_LIMIT_RULES[field] ?? []).some(rule => {
-            const key = rule.key(args, request);
-            return key !== null && this.recent(`${rule.name}:${key}`, rule.windowMs, now).length >= rule.limit;
-        });
-    }
-
-    /** Registra el resultado de la operación en las reglas que cuentan ese resultado. */
-    record(field: string, args: Record<string, any>, request: { authorization: string; ip: string }, outcome: 'success' | 'failure', now = Date.now()) {
+    /**
+     * Revisa el límite y reserva un lugar en un mismo paso (revisión de la MR): Node lo ejecuta sin interrupciones, así
+     * que una ráfaga de peticiones en paralelo no pasa toda antes de que se registre la primera. Devuelve `null` si alguna
+     * regla ya está en su límite, o la reserva, que se confirma o se libera con `settle` al conocer el resultado.
+     */
+    reserve(field: string, args: Record<string, any>, request: { authorization: string; ip: string }, now = Date.now()): Reservation | null {
+        const slots: Array<{ id: string; at: number; countOn: CountOn }> = [];
         for (const rule of RATE_LIMIT_RULES[field] ?? []) {
-            if (rule.countOn !== 'attempt' && rule.countOn !== outcome) continue;
             const key = rule.key(args, request);
             if (key === null) continue;
             const id = `${rule.name}:${key}`;
-            const times = [...this.recent(id, rule.windowMs, now), now];
-            this.hits.delete(id);
-            this.hits.set(id, times);
+            if (this.recent(id, rule.windowMs, now).length >= rule.limit) return null;
+            slots.push({ id, at: now, countOn: rule.countOn });
+        }
+        for (const slot of slots) {
+            const times = [...(this.hits.get(slot.id) ?? []), slot.at];
+            this.hits.delete(slot.id);
+            this.hits.set(slot.id, times);
         }
         if (this.hits.size > this.maxKeys) this.prune(now);
+        return { settle: outcome => {
+            // Las reglas que cuentan solo fallos (o solo éxitos) liberan el lugar si el resultado fue el otro.
+            for (const slot of slots) {
+                if (slot.countOn === 'attempt' || slot.countOn === outcome) continue;
+                const times = this.hits.get(slot.id);
+                const index = times?.indexOf(slot.at) ?? -1;
+                if (times && index >= 0) times.splice(index, 1);
+            }
+        } };
     }
 
     /** Quita las claves sin intentos recientes y, si aún sobran, las más antiguas (el Map conserva el orden de uso). */

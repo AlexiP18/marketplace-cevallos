@@ -21,16 +21,17 @@ export class RateLimitInterceptor implements NestInterceptor {
         const request = { authorization: String(req?.headers?.authorization ?? ''), ip: String(req?.ip ?? '') };
         const field = info.fieldName;
         const args = gql.getArgs();
-        if (this.limiter.blocked(field, args, request)) return throwError(() => new UserInputError(RATE_LIMIT_MESSAGE));
+        const reservation = this.limiter.reserve(field, args, request);
+        if (!reservation) return throwError(() => new UserInputError(RATE_LIMIT_MESSAGE));
         // Los resolvers de Vendure devuelven una promesa: se espera el resultado para saber si falló.
         return next.handle().pipe(
             mergeMap(async pending => {
                 const result = await pending;
-                this.limiter.record(field, args, request, isErrorResult(result) ? 'failure' : 'success');
+                reservation.settle(isErrorResult(result) ? 'failure' : 'success');
                 return result;
             }),
             catchError(error => {
-                this.limiter.record(field, args, request, 'failure');
+                reservation.settle('failure');
                 return throwError(() => error);
             }),
         );
