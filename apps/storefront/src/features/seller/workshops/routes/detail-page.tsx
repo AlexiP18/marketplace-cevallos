@@ -4,7 +4,7 @@ import Image from 'next/image';
 import {Suspense} from 'react';
 import {notFound} from 'next/navigation';
 import {cacheLife, cacheTag} from 'next/cache';
-import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock, Navigation} from 'lucide-react';
+import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock, Navigation, Mail} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
 import {Link} from '@/platform/i18n/navigation';
 import {routing} from '@/platform/i18n/routing';
@@ -79,6 +79,11 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
     const showWholesale = storefront?.showWholesaleLink ?? true;
     // Ubicación en Google Maps (ECOMM-76): acompaña a la dirección y respeta si el taller la oculta.
     const mapsUrl = (storefront?.showAddress ?? true) ? safeGoogleMapsUrl(workshop.socialLinks?.googleMaps) : null;
+    // ECOMM-121: correo y teléfono en texto, además de los botones, para copiarlos o anotarlos.
+    const phoneText = (storefront?.showPhone ?? true) ? workshop.contactPhone.trim() : '';
+    const phoneHref = contacts.find(contact => contact.kind === 'phone')?.href;
+    // El servidor ya valida el correo; aquí se vuelve a comprobar antes de armar el enlace `mailto:`.
+    const email = workshop.contactEmail && /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(workshop.contactEmail) ? workshop.contactEmail : null;
     const about = storefront?.about ?? '';
     const schedule = storefront?.schedule ?? '';
 
@@ -117,6 +122,16 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                             <Navigation className="size-4" aria-hidden="true"/>{t('viewOnMaps')}<span className="sr-only"> ({t('opensInNewTab')})</span>
                         </a>}
                     </div>}
+                    {(phoneText || email) && <dl className={`flex flex-wrap gap-x-5 gap-y-1.5 text-sm ${theme ? 'opacity-95' : ''}`}>
+                        {phoneText && <div className="flex items-center gap-2">
+                            <dt><Phone className="size-4 shrink-0" aria-hidden="true"/><span className="sr-only">{t('phoneLabel')}</span></dt>
+                            <dd>{phoneHref ? <a href={phoneHref} className="font-medium underline-offset-4 hover:underline">{phoneText}</a> : <span className="font-medium">{phoneText}</span>}</dd>
+                        </div>}
+                        {email && <div className="flex min-w-0 items-center gap-2">
+                            <dt><Mail className="size-4 shrink-0" aria-hidden="true"/><span className="sr-only">{t('emailLabel')}</span></dt>
+                            <dd className="min-w-0 break-all"><a href={`mailto:${email}`} className="font-medium underline-offset-4 hover:underline">{email}</a></dd>
+                        </div>}
+                    </dl>}
                     {contacts.length > 0 && <ul className="flex flex-wrap gap-2" aria-label={t('contactTitle')}>
                         {contacts.map(contact => {
                             const Icon = CONTACT_ICONS[contact.kind];

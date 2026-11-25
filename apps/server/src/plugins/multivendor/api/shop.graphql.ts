@@ -18,6 +18,9 @@ export const shopApiExtensions = gql`
         "WhatsApp de los talleres dueños de hasta 100 productos; omite los que no tienen un número para mostrar."
         productWorkshopContacts(productIds: [ID!]!): [ProductWorkshopContact!]!
 
+        "Taller dueño de hasta 100 productos publicados, para mostrarlo en las tarjetas (ECOMM-117)."
+        productWorkshops(productIds: [ID!]!): [ProductWorkshop!]!
+
         "Productos publicados de cada taller activo; los talleres sin productos no aparecen."
         workshopProductCounts: [WorkshopProductCount!]!
 
@@ -29,6 +32,12 @@ export const shopApiExtensions = gql`
 
         "Tabla de tallas de referencia general (medidas promedio del 20 al 45)."
         referenceSizeChart: [WorkshopSize!]!
+    }
+
+    type ProductWorkshop {
+        productId: ID!
+        workshopSlug: String!
+        workshopName: String!
     }
 
     type WorkshopProductCount {
@@ -61,6 +70,8 @@ export const shopApiExtensions = gql`
     extend type PublicSellerProfile {
         "Personalización de la página del taller; nula si no la configuró."
         storefront: WorkshopStorefront
+        "Correo de contacto del taller; nulo si el taller lo ocultó en su página (ECOMM-121)."
+        contactEmail: String
     }
 
     extend type Mutation {

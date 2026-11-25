@@ -20,7 +20,7 @@ type Storefront = Omit<WorkshopStorefrontSettings, 'backgroundImageId'> & { back
 type Current = { sellerProfileId: string; slug: string; businessName: string; storefront: Storefront };
 
 const STOREFRONT_FIELDS = `backgroundType backgroundPreset gradientFrom gradientTo gradientAngle solidColor backgroundImage { id preview } overlayOpacity
-    primaryColor accentColor tagline about schedule showAddress showPhone showWhatsapp showSocial showWholesaleLink configured`;
+    primaryColor accentColor tagline about schedule showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink configured`;
 const currentQuery = `query CurrentWorkshopStorefront { currentWorkshopStorefront { sellerProfileId slug businessName storefront { ${STOREFRONT_FIELDS} } } }`;
 const presetsQuery = `query WorkshopBackgroundPresets { workshopBackgroundPresets { code name css tone } }`;
 const saveMutation = `mutation UpdateWorkshopStorefront($input: UpdateWorkshopStorefrontInput!) { updateCurrentWorkshopStorefront(input: $input) { sellerProfileId } }`;
@@ -104,8 +104,8 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
 }
 
 const BACKGROUND_TYPES: Array<[WorkshopBackgroundType, string]> = [['PRESET', 'Galería'], ['GRADIENT', 'Degradado'], ['SOLID', 'Color sólido'], ['IMAGE', 'Imagen propia']];
-const VISIBILITY: Array<[keyof Pick<WorkshopStorefrontSettings, 'showAddress' | 'showPhone' | 'showWhatsapp' | 'showSocial' | 'showWholesaleLink'>, string]> = [
-    ['showAddress', 'Dirección'], ['showPhone', 'Teléfono'], ['showWhatsapp', 'WhatsApp'], ['showSocial', 'Redes sociales y sitio web'], ['showWholesaleLink', 'Enlace al catálogo mayorista'],
+const VISIBILITY: Array<[keyof Pick<WorkshopStorefrontSettings, 'showAddress' | 'showPhone' | 'showEmail' | 'showWhatsapp' | 'showSocial' | 'showWholesaleLink'>, string]> = [
+    ['showAddress', 'Dirección'], ['showPhone', 'Teléfono'], ['showEmail', 'Correo'], ['showWhatsapp', 'WhatsApp'], ['showSocial', 'Redes sociales y sitio web'], ['showWholesaleLink', 'Enlace al catálogo mayorista'],
 ];
 
 /** Réplica simplificada de la cabecera de `/workshops/[slug]` para ver el resultado antes de guardar. */
@@ -130,6 +130,7 @@ function StorefrontPreview({ settings, image, name, logo, address, phone }: { se
             {settings.showAddress && address && <p className="mt-4 flex items-start gap-2 text-xs opacity-90"><MapPin className="size-3.5 shrink-0" aria-hidden="true" />{address}</p>}
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
                 {settings.showPhone && phone && <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1" style={pill}><Phone className="size-3" aria-hidden="true" />Llamar</span>}
+                {settings.showEmail && <span className="rounded-full px-2.5 py-1" style={pill}>Correo</span>}
                 {settings.showWhatsapp && <span className="rounded-full px-2.5 py-1" style={pill}>WhatsApp</span>}
                 {settings.showSocial && <span className="rounded-full px-2.5 py-1" style={pill}>Redes</span>}
             </div>

@@ -94,7 +94,7 @@ El carrito SHALL agrupar líneas por taller y mostrar vigencia de reservas usand
 - **THEN** ve el QR y el importe de cada taller y cada comprobante queda pendiente solo en el pedido de su taller
 
 ### Requirement: Vistas diferenciadas B2C y B2B
-El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C. El modo Mayorista B2B SHALL mostrar el catálogo técnico y curvas de 6/12 pares solo para cotizar por WhatsApp con el taller. MUST NOT mostrar precios ni agregar curvas al carrito. SHALL avisar que los precios se negocian con cada taller por contacto directo. El selector SHALL cambiar la vista conservando idioma, carrito y parámetros compatibles de URL sin recargar el documento.
+El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C. Mayorista B2B SHALL estar disponible solo con un RUC válido registrado y SHALL mostrar el catálogo técnico y curvas de 6/12 pares para cotizar por WhatsApp. MUST NOT mostrar precios ni agregar curvas al carrito, y SHALL avisar que los precios se negocian con cada taller. El selector SHALL cambiar la vista conservando idioma, carrito y parámetros de URL sin recargar el documento.
 
 #### Scenario: Cambio de modalidad
 - **WHEN** el comprador alterna B2C y Mayorista B2B o restaura la URL mediante historial
@@ -102,10 +102,20 @@ El storefront SHALL mostrar por defecto la vista editorial de compra por par B2C
 
 #### Scenario: Entrada directa
 - **WHEN** el comprador abre el inicio o catálogo sin modo explícito o con modo inválido
-- **THEN** obtiene la vista B2C editorial; con modo=b2b obtiene la vista mayorista técnica
+- **THEN** obtiene la vista B2C editorial; con modo=b2b y un RUC registrado obtiene la vista mayorista técnica
+
+#### Scenario: Sin RUC registrado
+- **GIVEN** un visitante sin sesión o un cliente con solo su cédula registrada
+- **WHEN** abre el inicio o una dirección con modo=b2b
+- **THEN** no ve el selector de Mayorista B2B, y con modo=b2b ve el inicio al detal con un aviso para iniciar sesión o registrar su RUC
+
+#### Scenario: Buscar en Mayorista B2B
+- **GIVEN** el catálogo mayorista en pantalla
+- **WHEN** el comprador busca «bota» en el buscador del encabezado, que muestra el distintivo B2B
+- **THEN** sigue en el catálogo mayorista con los modelos que coinciden y los filtros que tenía
 
 #### Scenario: Cotizar una curva
-- **GIVEN** el modo Mayorista B2B, un cliente con sesión y cédula o RUC válida, y una curva de 6 pares armada
+- **GIVEN** el modo Mayorista B2B, un cliente con sesión y RUC válido, y una curva de 6 pares armada
 - **WHEN** el comprador pulsa «Cotizar curva por WhatsApp»
 - **THEN** se abre WhatsApp con el taller y un mensaje con la imagen, las tallas con sus pares y el total de pares, sin precios, y no se agrega nada al carrito
 
@@ -271,7 +281,7 @@ En la categoría, la búsqueda y la página del taller, el bloque «Característ
 - **THEN** los colores y los estilos pasan a varias filas sin desplazamiento horizontal
 
 ### Requirement: Tallas de selección múltiple
-En «Características del calzado», la talla SHALL elegirse con bloques de números, y SHALL poder marcarse más de uno. Cada bloque marcado SHALL distinguirse a simple vista y quedar anunciado como presionado.
+En «Características del calzado» y en los filtros de Mayorista B2B, la talla SHALL elegirse con bloques de números ordenados de menor a mayor, y SHALL poder marcarse más de uno. Cada bloque marcado SHALL distinguirse a simple vista y quedar anunciado como presionado.
 
 #### Scenario: Marcar y desmarcar tallas
 - **WHEN** el comprador marca 38 y 40 y luego desmarca 38
@@ -436,6 +446,18 @@ En la ficha del producto, una opción SHALL mostrarse desactivada, con la etique
 - **WHEN** pulsa «Limpiar selección»
 - **THEN** se quitan las opciones elegidas y vuelven a habilitarse todas las opciones con existencias
 
+### Requirement: Catálogo al detal con encabezado, taller y filtros
+El catálogo al detal SHALL tener un encabezado destacado con los modelos, los talleres y accesos a las categorías. Cada tarjeta SHALL mostrar su taller. Los filtros SHALL permitir varias suelas a la vez y un taller, y en escritorio SHALL desplazarse por su cuenta. La ficha SHALL mostrar las tallas de menor a mayor, y Mayorista B2B SHALL ofrecer el filtro de color.
+
+#### Scenario: Suelas y taller
+- **WHEN** el comprador marca las suelas caucho y TR y elige el taller Wonderland
+- **THEN** ve solo los modelos de Wonderland con una de esas suelas, y cada tarjeta indica «Wonderland»
+
+#### Scenario: Tallas en la ficha
+- **GIVEN** un modelo con tallas 43, 42, 41, 40 y 39 creadas en ese orden
+- **WHEN** el comprador abre su ficha
+- **THEN** ve las tallas 39, 40, 41, 42 y 43
+
 ### Requirement: Plazo de pago visible y medios de pago separados
 En «Revisar y confirmar pedido», el checkout SHALL avisar que hay como máximo 45 minutos para pagar, subir el comprobante y acordar la entrega con el almacenista. Mientras haya una reserva pendiente, un contador flotante SHALL mostrar el tiempo restante según el vencimiento del servidor. Los medios de pago de cada taller SHALL mostrarse en bloques separados, y los botones de PayPal no SHALL superponerse al encabezado.
 
@@ -481,3 +503,39 @@ Los favoritos, el carrito lateral y «Mis pedidos» SHALL estar disponibles solo
 - **GIVEN** un cliente con sesión que agregó un par desde la ficha
 - **WHEN** abre el carrito lateral
 - **THEN** el contador ya muestra el par y el carrito incluye la foto del producto
+
+### Requirement: Dirección de envío en Ecuador
+La tienda SHALL vender solo en Ecuador: Vendure SHALL tener a Ecuador como único país habilitado y a sus 24 provincias como regiones `Province` hijas del país. En la dirección de envío, el comprador SHALL elegir primero la provincia y, a su lado, una ciudad (cantón) de esa provincia, y el país SHALL mostrarse fijo en Ecuador. El modal de dirección SHALL tener una cabecera fija (ícono, título y cerrar) y un pie fijo (indicación, cancelar y guardar).
+
+#### Scenario: Elegir provincia y ciudad
+- **WHEN** el comprador elige la provincia Tungurahua
+- **THEN** la lista de ciudades muestra solo sus 9 cantones, entre ellos Cevallos, y el país dice «Ecuador» sin poder cambiarse
+
+#### Scenario: Cambiar de provincia
+- **GIVEN** un comprador que eligió Tungurahua y Ambato
+- **WHEN** cambia la provincia a Pichincha
+- **THEN** la ciudad se vacía y la lista ofrece los cantones de Pichincha
+
+#### Scenario: Guardar la dirección
+- **WHEN** el comprador completa la dirección y pulsa «Guardar dirección» en el pie del modal
+- **THEN** la dirección se guarda con la ciudad, la provincia y el país EC, y queda seleccionada para el envío
+
+### Requirement: Ficha bajo el encabezado y ayuda de tallas del modelo
+En escritorio, la galería de la ficha SHALL fijarse justo bajo el encabezado visible y SHALL subir con él cuando la barra de menús se esconde. El modal «Mide tu pie» SHALL tener una cabecera fija (ícono, título y cerrar) y un pie fijo (consejo, cerrar y elegir número), con el contenido desplazable entre ellos. En la ficha, su tabla SHALL indicar en cada número si el modelo lo tiene disponible, agotado o no se fabrica.
+
+#### Scenario: Bajar por la ficha
+- **WHEN** el comprador baja por la ficha y la barra de menús se esconde
+- **THEN** la galería queda pegada bajo la fila del buscador, sin hueco encima
+
+#### Scenario: Tallas del modelo en el modal
+- **GIVEN** un modelo que se fabrica del 38 al 42, con el 40 agotado en el color elegido
+- **WHEN** el comprador abre «Mide tu pie»
+- **THEN** el 38, 39, 41 y 42 aparecen como disponibles, el 40 como agotado y los demás números como «No se fabrica»; el título y el botón de cerrar siguen visibles al desplazarse
+
+### Requirement: Contacto del taller en texto
+La cabecera de la página de un taller SHALL mostrar en texto el teléfono y el correo publicados, además de los botones de contacto.
+
+#### Scenario: Taller con teléfono y correo
+- **GIVEN** un taller que no ocultó su teléfono ni su correo
+- **WHEN** el comprador abre su página
+- **THEN** ve el número y el correo escritos, que abren la llamada y el correo, y debajo los botones de contacto

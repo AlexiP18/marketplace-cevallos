@@ -15,6 +15,8 @@
     "eyebrow": "Taller de calzado",
     "address": "Dirección",
     "contactTitle": "Contacto del taller",
+    "phoneLabel": "Teléfono",
+    "emailLabel": "Correo",
     "contactLinks": {
       "phone": "Llamar",
       "whatsapp": "WhatsApp",

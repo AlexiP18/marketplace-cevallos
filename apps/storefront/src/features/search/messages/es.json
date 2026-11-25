@@ -13,7 +13,16 @@
     "resultsTitle": "Resultados para «{query}»",
     "metaDescription": "Encuentra calzado que coincida con «{query}» en {siteName}",
     "metaCatalogDescription": "Busca en el catálogo de calzado de {siteName}",
-    "placeholder": "Busca por nombre, código, estilo o tipo…"
+    "placeholder": "Busca por nombre, código, estilo o tipo…",
+    "placeholderWholesale": "Busca modelos para cotizar al por mayor…",
+    "heroEyebrow": "Catálogo · Compra al detal",
+    "heroTitle": "Todo el calzado de Cevallos",
+    "heroDescription": "Modelos de los talleres locales, con sus tallas, colores y materiales. Filtra por lo que buscas y compra por par.",
+    "heroResultsDescription": "Modelos de los talleres de Cevallos que coinciden con tu búsqueda.",
+    "heroModels": "Modelos",
+    "heroWorkshops": "Talleres",
+    "heroExplore": "Explora por categoría",
+    "heroClear": "Ver todo el catálogo"
   },
   "FootwearFilters": {
     "title": "Características del calzado",
@@ -22,6 +31,9 @@
     "capellada": "Capellada",
     "suela": "Suela",
     "any": "Cualquiera",
+    "multiple": "puedes elegir varias",
+    "taller": "Taller",
+    "anyWorkshop": "Todos los talleres",
     "clear": "Limpiar filtros",
     "materials": {
       "cuero": "Cuero",

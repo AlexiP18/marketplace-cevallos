@@ -1,7 +1,7 @@
 'use client';
 
 import {useId, type ReactNode} from 'react';
-import {Check, Footprints, Layers, Palette, Ruler, Shapes, type LucideIcon} from 'lucide-react';
+import {Check, Footprints, Layers, Palette, Ruler, Shapes, Store, type LucideIcon} from 'lucide-react';
 import {usePathname, useRouter} from '@/platform/i18n/navigation';
 import {useSearchParams} from 'next/navigation';
 import {useTranslations} from 'next-intl';
@@ -9,7 +9,7 @@ import {Button} from '@/components/ui/button';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import {swatchBackground, swatchColors} from '@/features/products/option-visuals';
 import {
-    capitalize, CLEARED_PARAMS, colorOptions, filterOptions, FOOTWEAR_FILTER_KEYS, materialLabelKey, styleLabelKey, styleOptions, toggleSize,
+    capitalize, CLEARED_PARAMS, colorOptions, filterOptions, FOOTWEAR_FILTER_KEYS, materialLabelKey, styleLabelKey, styleOptions, toggleSize, toggleValue,
     type FootwearColor, type FootwearFilterValues,
 } from './footwear-filter-options';
 
@@ -18,10 +18,11 @@ import {
  * del calzado que se está viendo. Las tallas se eligen en bloques, varias a la vez (ECOMM-81); los colores, con su
  * círculo, y el estilo, en píldoras como los colores (ECOMM-90).
  */
-export function FootwearFilters({values}: {values: FootwearFilterValues}) {
+export function FootwearFilters({values, workshops}: {values: FootwearFilterValues; workshops?: Array<{slug: string; name: string}>}) {
     const search = useSearchParams(), router = useRouter(), pathname = usePathname();
     const t = useTranslations('FootwearFilters');
     const sizes = search.getAll('talla').filter(Boolean);
+    const soles = search.getAll('suela').filter(Boolean);
     const navigate = (params: URLSearchParams) => {
         params.delete('page');
         router.push(params.size ? `${pathname}?${params}` : pathname, {scroll: false});
@@ -31,10 +32,10 @@ export function FootwearFilters({values}: {values: FootwearFilterValues}) {
         if (value) params.set(key, value); else params.delete(key);
         navigate(params);
     };
-    const updateSizes = (next: string[]) => {
+    const updateList = (key: 'talla' | 'suela', next: string[]) => {
         const params = new URLSearchParams(search);
-        params.delete('talla');
-        for (const size of next) params.append('talla', size);
+        params.delete(key);
+        for (const value of next) params.append(key, value);
         navigate(params);
     };
     const clear = () => {
@@ -46,11 +47,11 @@ export function FootwearFilters({values}: {values: FootwearFilterValues}) {
         const known = materialLabelKey(value);
         return known ? t(`materials.${known}`) : capitalize(value);
     };
-    const active = FOOTWEAR_FILTER_KEYS.some(key => search.get(key));
+    const active = FOOTWEAR_FILTER_KEYS.some(key => search.get(key)) || Boolean(workshops && search.get('taller'));
 
     return <div className="space-y-5">
         <SizeFilter title={t('talla')} sizes={filterOptions(values.talla, sizes)} selected={sizes}
-                    onToggle={size => updateSizes(toggleSize(sizes, size))}/>
+                    onToggle={size => updateList('talla', toggleSize(sizes, size))}/>
         <ColorFilter title={t('color')} anyLabel={t('any')} colors={colorOptions(values.colors, search.get('color'))}
                      selected={search.get('color') || ''} onChange={value => update('color', value)}/>
         <PillFilter icon={Shapes} title={t('estilo')} anyLabel={t('any')} values={styleOptions(values.estilos, search.get('estilo'))}
@@ -58,8 +59,12 @@ export function FootwearFilters({values}: {values: FootwearFilterValues}) {
                     onChange={value => update('estilo', value)}/>
         <SelectFilter id="capellada" icon={Layers} title={t('capellada')} anyLabel={t('any')} values={filterOptions(values.capellada, search.get('capellada'))}
                       selected={search.get('capellada') || ''} labelOf={value => label('capellada', value)} onChange={value => update('capellada', value)}/>
-        <SelectFilter id="suela" icon={Footprints} title={t('suela')} anyLabel={t('any')} values={filterOptions(values.suela, search.get('suela'))}
-                      selected={search.get('suela') || ''} labelOf={value => label('suela', value)} onChange={value => update('suela', value)}/>
+        {/* ECOMM-117: varias suelas a la vez; la variante debe tener una de ellas. */}
+        <MultiPillFilter icon={Footprints} title={t('suela')} hint={t('multiple')} values={filterOptions(values.suela, soles)}
+                         selected={soles} labelOf={value => label('suela', value)} onToggle={value => updateList('suela', toggleValue(soles, value))}/>
+        {workshops && workshops.length > 0 && <SelectFilter id="taller" icon={Store} title={t('taller')} anyLabel={t('anyWorkshop')}
+                      values={workshops.map(workshop => workshop.slug)} selected={search.get('taller') || ''}
+                      labelOf={slug => workshops.find(workshop => workshop.slug === slug)?.name ?? slug} onChange={value => update('taller', value)}/>}
         {active && <Button type="button" variant="outline" size="sm" className="w-full" onClick={clear}>{t('clear')}</Button>}
     </div>;
 }
@@ -94,6 +99,27 @@ function SelectFilter({id, icon, title, anyLabel, values, selected, labelOf, onC
             <SelectTrigger id={`footwear-${id}`} className="mt-1.5 w-full"><SelectValue/></SelectTrigger>
             <SelectContent>{items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
         </Select>
+    </div>;
+}
+
+/** Elección múltiple en píldoras (suela, ECOMM-117): cada una se marca o desmarca sin quitar las demás. */
+function MultiPillFilter({icon, title, hint, values, selected, labelOf, onToggle}: {
+    icon: LucideIcon; title: string; hint: string; values: string[]; selected: string[]; labelOf: (value: string) => string; onToggle: (value: string) => void;
+}) {
+    const titleId = useId();
+    if (!values.length) return null;
+    const pill = `${chip} inline-flex min-h-9 items-center gap-2 rounded-full px-3 py-1 text-xs hover:bg-accent aria-pressed:bg-primary/10`;
+    return <div>
+        <FilterTitle icon={icon} id={titleId}>{title} <span className="font-normal text-muted-foreground">· {hint}</span></FilterTitle>
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby={titleId}>
+            {values.map(value => {
+                const pressed = selected.includes(value);
+                return <button key={value} type="button" className={pill} aria-pressed={pressed} onClick={() => onToggle(value)}>
+                    <span>{labelOf(value)}</span>
+                    {pressed && <Check className="size-3.5 shrink-0" aria-hidden="true"/>}
+                </button>;
+            })}
+        </div>
     </div>;
 }
 
