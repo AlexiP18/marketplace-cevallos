@@ -176,6 +176,8 @@ export class WarehouseService {
             const {children} = await this.customerOrderWithChildren(tx, ctx);
             const result = [];
             for (const child of children) {
+                // ECOMM-127: la parte de un taller cuya reserva venció (pedido cancelado) ya no se paga.
+                if (child.state === 'Cancelled') continue;
                 const seller = await this.childSeller(tx, child);
                 const record = await this.connection.getRepository(tx, WarehouseOrderOperation).findOneBy({orderId: Number(child.id), channelId: Number(seller.channel.id)});
                 const transfer = Boolean(seller.paymentModalities?.transferenciaBancaria);

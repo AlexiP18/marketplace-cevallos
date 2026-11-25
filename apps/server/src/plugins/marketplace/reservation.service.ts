@@ -238,7 +238,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime}];
         }
         return rows.filter(row => ctx.apiType !== 'admin' || ctx.userHasAllPermissions([Permission.SuperAdmin]) || row.channelId === Number(ctx.channelId))
-            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime }));
+            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId }));
     }
     private async orderLock(ctx: RequestContext, id: ID) {
         await this.connection.getRepository(ctx, Order).query('SELECT id FROM "order" WHERE id = $1 FOR UPDATE', [id]);
@@ -407,10 +407,22 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             await this.events.publish(new MarketplaceReservationExtendedEvent(tx, { orderId: record.orderId, channelId: record.channelId, previousExpiresAt: previous, expiresAt: next, hours, reason: note }));
             return next;
         });
-        // El trabajo anterior se reemplaza; si ya estaba corriendo, `expire` ve el nuevo plazo y no cancela.
+        // Revisión de la MR: un trabajo con su propio id por extensión. Si el anterior no se puede quitar (está corriendo),
+        // `expire` ve el nuevo plazo y no cancela. La extensión ya quedó guardada: si la cola falla, `recoverDeadlines`
+        // (cada minuto) encola el vencimiento cuando llegue.
         await this.expiration.remove(`reservation-${orderId}`).catch(() => {});
-        await this.expiration.add('expire', { orderId: Number(orderId) }, { jobId: `reservation-${orderId}`, delay: Math.max(0, expiresAt.getTime() - Date.now()) });
+        try {
+            await this.expiration.add('expire', { orderId: Number(orderId) }, { jobId: `reservation-${orderId}-ext-${expiresAt.getTime()}`, delay: Math.max(0, expiresAt.getTime() - Date.now()) });
+        } catch (error) {
+            console.error('Reservation extension queue:', error instanceof Error ? error.message : error);
+        }
         return expiresAt;
+    }
+
+    /** Canal de un taller por su código, para ubicar su reserva dentro del pedido activo (ECOMM-127). */
+    async channelIdForCode(ctx: RequestContext, code: string): Promise<number | null> {
+        const [row] = await this.connection.getRepository(ctx, Order).query('SELECT id FROM channel WHERE code = $1', [code]);
+        return row ? Number(row.id) : null;
     }
 
     async expire(orderId: number) {
@@ -458,7 +470,11 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         await this.closeFinishedCheckouts();
     }
     private async closeFinishedCheckouts() {
+        // ECOMM-127 (revisión de la MR): el carrito sigue activo mientras alguna parte esté pendiente, para que el comprador
+        // pague la parte de un taller que extendió su plazo aunque la de otro ya haya vencido o se haya pagado.
         await this.connection.rawConnection.query(`UPDATE "order" o SET active = false, "orderPlacedAt" = COALESCE(o."orderPlacedAt", now())
-            WHERE o.type = 'Aggregate' AND o.active = true AND EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id AND r.status <> 'PENDING')`);
+            WHERE o.type = 'Aggregate' AND o.active = true
+              AND EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id)
+              AND NOT EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id AND r.status = 'PENDING')`);
     }
 }
