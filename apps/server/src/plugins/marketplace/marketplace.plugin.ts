@@ -17,6 +17,8 @@ import { CheckoutHoldInterceptor } from './checkout-hold.interceptor';
 import { CustomerPhoneInterceptor } from './customer-phone.interceptor';
 import { customerIdentityFields } from './customer-identity';
 import { WholesalePurchaseService } from './wholesale-purchase.service';
+import { EcuadorRegionsResolver } from './ecuador-regions.resolver';
+import { EcuadorRegionsService } from './ecuador-regions.service';
 
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
@@ -27,7 +29,7 @@ const reservationSchema = gql`
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin],
     entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
-    providers: [ReservationService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
+    providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
     controllers: [MarketplaceFilesController],
     shopApiExtensions: { schema: gql`
         ${reservationSchema}
@@ -42,7 +44,10 @@ const reservationSchema = gql`
         type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal }
         type SellerPaymentPayPal { clientId: String! environment: String! }
         extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions: [SellerPaymentInstruction!]! }
-    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver] },
+        "Provincia de Ecuador (código ISO 3166-2) con sus cantones, para el formulario de dirección (ECOMM-122)."
+        type EcuadorProvince { code: String! name: String! cities: [String!]! }
+        extend type Query { ecuadorProvinces: [EcuadorProvince!]! }
+    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
         type MarketplaceFileJob { id: ID! state: String! message: String result: JSON downloadUrl: String }

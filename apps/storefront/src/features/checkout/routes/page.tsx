@@ -10,7 +10,7 @@ import CheckoutFlow from './checkout-flow';
 import {CheckoutProvider} from './checkout-provider';
 import {noIndexRobots} from '@/config/metadata';
 import {getActiveCustomer} from '@/features/account/customer';
-import {getAvailableCountriesCached} from '@/features/checkout/countries';
+import {getAvailableCountriesCached, getEcuadorProvincesCached} from '@/features/checkout/countries';
 
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getRouteLocale();
@@ -30,7 +30,7 @@ export default async function CheckoutPage() {
     if (!customer) return redirect({href: `/sign-in?redirectTo=${encodeURIComponent('/checkout')}`, locale});
     const isGuest = false;
 
-    const [orderRes, addressesRes, countries, shippingMethodsRes, paymentMethodsRes] =
+    const [orderRes, addressesRes, countries, shippingMethodsRes, paymentMethodsRes, provinces] =
         await Promise.all([
             query(GetActiveOrderForCheckoutQuery, {}, {useAuthToken: true, currencyCode}),
             isGuest
@@ -39,6 +39,7 @@ export default async function CheckoutPage() {
             getAvailableCountriesCached(locale),
             query(GetEligibleShippingMethodsQuery, {}, {useAuthToken: true, currencyCode}),
             query(GetEligiblePaymentMethodsQuery, {}, {useAuthToken: true, currencyCode}),
+            getEcuadorProvincesCached(locale),
         ]);
 
     const activeOrder = orderRes.data.activeOrder;
@@ -63,6 +64,7 @@ export default async function CheckoutPage() {
                 order={activeOrder}
                 addresses={addresses}
                 countries={countries}
+                provinces={provinces}
                 shippingMethods={shippingMethods}
                 paymentMethods={paymentMethods}
                 isGuest={isGuest}
