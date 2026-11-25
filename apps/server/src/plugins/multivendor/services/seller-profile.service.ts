@@ -16,7 +16,7 @@ import {
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
-import { Asset } from '@vendure/core';
+import { Asset, SessionService, User } from '@vendure/core';
 import { In } from 'typeorm';
 import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
@@ -43,7 +43,22 @@ export class SellerProfileService {
         private assetService: AssetService,
         private personalProfiles: AdministratorPersonalProfileService,
         private events: EventBus,
+        private sessions: SessionService,
     ) {}
+
+    /**
+     * Auditoría S1: al rechazar o suspender un taller se cierran las sesiones de su dueño y de su personal. El inicio de
+     * sesión ya no los deja entrar (`SellerStatusAuthenticationStrategy`).
+     */
+    private async revokeSellerSessions(ctx: RequestContext, profile: SellerProfile) {
+        const users: User[] = await this.connection.getRepository(ctx, User).query(
+            `SELECT u.* FROM "user" u JOIN administrator a ON a."userId" = u.id
+              WHERE a.id = (SELECT "administratorId" FROM seller_profile WHERE id = $1)
+                 OR a.id IN (SELECT "administratorId" FROM warehouse_user WHERE "sellerProfileId" = $1)`,
+            [profile.id],
+        );
+        for (const user of users) await this.sessions.deleteSessionsByUser(ctx, user);
+    }
 
     async channelCombinedShippingPreference(ctx: RequestContext) {
         const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: ctx.channelId } } });
@@ -417,6 +432,7 @@ export class SellerProfileService {
         profile.status = SellerProfileStatus.REJECTED;
         profile.rejectionReason = reason?.trim() || 'Solicitud rechazada por el administrador.';
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
         return profile;
     }
@@ -432,6 +448,7 @@ export class SellerProfileService {
         profile.status = SellerProfileStatus.SUSPENDED;
         profile.rejectionReason = reason?.trim() || 'Cuenta suspendida por el administrador.';
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
         return profile;
     }

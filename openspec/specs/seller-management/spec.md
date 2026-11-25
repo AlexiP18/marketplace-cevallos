@@ -242,3 +242,10 @@ Al guardar un enlace de cobro nuevo o cambiado de una billetera digital, el sist
 #### Scenario: Enlace de otro sitio
 - **WHEN** el taller guarda como enlace de DeUna `https://deuna.app.phishing.com/abc`
 - **THEN** se rechaza con la lista de dominios de DeUna
+
+### Requirement: Registro público sin assets ajenos ni enumeración de correos
+El registro público de talleres no SHALL aceptar un asset existente como logo. Si el correo de la cuenta ya existe, la respuesta pública no SHALL confirmarlo.
+
+#### Scenario: Correo ya usado
+- **WHEN** alguien registra un taller desde la tienda con un correo que ya tiene cuenta
+- **THEN** el registro no se crea y el mensaje sugiere usar otro correo o recuperar la contraseña, sin decir que el correo existe
