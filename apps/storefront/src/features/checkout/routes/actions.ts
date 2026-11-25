@@ -212,6 +212,8 @@ export interface PaymentInstruction {
     proofStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
     paid: boolean;
     paypal: {clientId: string; environment: string} | null;
+    /** WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123). */
+    whatsapp?: string | null;
 }
 
 export interface PaymentInstructionsResult {
@@ -229,7 +231,7 @@ export interface PaymentInstructionsResult {
 export async function getPaymentInstructions(jobId: string): Promise<PaymentInstructionsResult> {
     const error = await waitForCheckoutPreparation(jobId);
     if (error) return {error};
-    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment}} activeOrder{code} financialInstitutionNames}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]; activeOrder: {code: string} | null; financialInstitutionNames: string[]}, Record<string, never>>;
+    const document = parse('query PaymentInstructions{activeOrderPaymentInstructions{channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment} whatsapp} activeOrder{code} financialInstitutionNames}') as unknown as TadaDocumentNode<{activeOrderPaymentInstructions: PaymentInstruction[]; activeOrder: {code: string} | null; financialInstitutionNames: string[]}, Record<string, never>>;
     const result = await query(document, {}, {useAuthToken: true, fetch: {cache: 'no-store'}});
     // El plazo sale del resultado de la reserva; si el trabajo ya no está, el panel no muestra la fecha.
     const jobDocument = parse('query ReservationDeadline($id:String!){marketplaceCheckoutJob(id:$id){result}}') as unknown as TadaDocumentNode<{marketplaceCheckoutJob: {result: {expiresAt?: unknown} | null}}, {id: string}>;

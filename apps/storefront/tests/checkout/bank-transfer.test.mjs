@@ -5,9 +5,11 @@ import test from 'node:test';
 const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
 
 test('el paso de pago nombra la transferencia bancaria junto a billetera y PayPal (ECOMM-92)', () => {
+    // ECOMM-123: los tres medios son opciones propias del paso, con la transferencia primero.
     const step = read('features/checkout/routes/steps/payment-step.tsx');
-    assert.match(step, /<Landmark className="h-6 w-6 text-emerald-600" aria-hidden="true" \/>/);
-    assert.match(step, /\[\{ icon: Landmark, key: "methodTransfer" \}, \{ icon: QrCode, key: "methodWallet" \}, \{ icon: Globe, key: "methodPayPal" \}\]/, 'la transferencia primero');
+    assert.match(step, /PAYMENT_KINDS\.map\(\(kind\) =>/);
+    assert.match(step, /\{ transfer: Landmark, wallet: QrCode, paypal: Globe \}/);
+    assert.match(read('features/checkout/payment-choice.mjs'), /export const PAYMENT_KINDS = \['transfer', 'wallet', 'paypal'\];/, 'la transferencia primero');
 });
 
 test('cada taller muestra la transferencia con pasos, código, plazo y datos para copiar (ECOMM-92)', () => {
@@ -60,8 +62,9 @@ test('los medios de pago van en bloques numerados y PayPal queda bajo el encabez
 test('el plazo de 45 minutos se avisa en la revisión y el contador flota a la vista (ECOMM-116)', () => {
     const review = read('features/checkout/routes/steps/review-step.tsx');
     assert.match(review, /t\(reserved \? "paymentWindowRunning" : "paymentWindowBody"\)/);
-    assert.match(review, /setJobId\(stock\.id\);[\s\S]*announceReservationChange\(\);/);
-    assert.match(read('features/checkout/routes/checkout-flow.tsx'), /<ReservationFloatingTimer orderCode=\{order\.code\} activeOrder \/>/);
+    assert.match(review, /jobRef\.current = stock\.id;[\s\S]*announceReservationChange\(\);/);
+    // ECOMM-123: el contador flotante es global, en el layout de la tienda.
+    assert.match(read('site/locale-layout.tsx'), /<GlobalReservationTimer\/>/);
     const timer = read('features/orders/reservation-countdown.tsx');
     assert.match(timer, /className=\{`fixed bottom-4 right-4 z-30/);
     assert.match(timer, /window\.addEventListener\(RESERVATION_CHANGED_EVENT, refresh\)/);
@@ -71,5 +74,5 @@ test('el plazo de 45 minutos se avisa en la revisión y el contador flota a la v
     assert.match(timer, /if \(!feed\.listeners\.size\) feed\.stop\(\);/);
     // Revisión de la MR: una respuesta vieja (consulta periódica cruzada con el aviso de reserva) no reemplaza la nueva.
     assert.match(timer, /const request = \+\+latest;/);
-    assert.match(timer, /if \(!stopped && request === latest\) \{ receivedAt = started;/);
+    assert.match(timer, /if \(!stopped && request === latest\) \{\s*receivedAt = started;/);
 });

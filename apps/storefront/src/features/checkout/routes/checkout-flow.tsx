@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import ContactStep from './steps/contact-step';
@@ -8,22 +8,41 @@ import ShippingAddressStep from './steps/shipping-address-step';
 import DeliveryStep from './steps/delivery-step';
 import PaymentStep from './steps/payment-step';
 import ReviewStep from './steps/review-step';
+import { ManualPaymentPanel } from './steps/manual-payment-panel';
+import { paymentCode, paymentKindOf, type WorkshopPaymentKind } from '../payment-choice.mjs';
 import OrderSummary from './order-summary';
 import { useCheckout } from './checkout-provider';
 import {useTranslations} from 'next-intl';
-import {ReservationCountdown, ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
+import {announceReservationChange, ReservationCountdown} from '@/features/orders/reservation-countdown';
 
-type CheckoutStep = 'contact' | 'shipping' | 'delivery' | 'payment' | 'review';
+type CheckoutStep = 'contact' | 'shipping' | 'delivery' | 'payment' | 'review' | 'pay';
+
+/** ECOMM-123: la reserva sigue al volver al checkout desde otra sección (el contador flotante enlaza aquí). */
+const reservationKey = (orderCode: string) => `calzarte:checkout-job:${orderCode}`;
+type StoredJob = {jobId: string; kind: WorkshopPaymentKind | null};
+function readStoredJob(orderCode: string): StoredJob | undefined {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(reservationKey(orderCode)) ?? 'null') as StoredJob | null;
+    return stored?.jobId ? {jobId: String(stored.jobId), kind: paymentKindOf(stored.kind ? paymentCode(stored.kind) : null)} : undefined;
+  } catch { return undefined; }
+}
+function storeJob(orderCode: string, job: StoredJob | undefined) {
+  try {
+    if (job) sessionStorage.setItem(reservationKey(orderCode), JSON.stringify(job));
+    else sessionStorage.removeItem(reservationKey(orderCode));
+  } catch { /* sin almacenamiento: el pago sigue en esta visita */ }
+}
 
 export default function CheckoutFlow() {
   const t = useTranslations('Checkout');
-  const { order, isGuest } = useCheckout();
+  const { order, isGuest, selectedPaymentMethodCode, setSelectedPaymentMethodCode } = useCheckout();
+  const paymentKind = paymentKindOf(selectedPaymentMethodCode);
 
   const getStepOrder = (): CheckoutStep[] => {
     if (isGuest) {
-      return ['contact', 'shipping', 'delivery', 'payment', 'review'];
+      return ['contact', 'shipping', 'delivery', 'payment', 'review', 'pay'];
     }
-    return ['shipping', 'delivery', 'payment', 'review'];
+    return ['shipping', 'delivery', 'payment', 'review', 'pay'];
   };
 
   const stepOrder = getStepOrder();
@@ -60,6 +79,32 @@ export default function CheckoutFlow() {
   const [currentStep, setCurrentStep] = useState<CheckoutStep>(initialState.current);
   const [completedSteps, setCompletedSteps] = useState<Set<CheckoutStep>>(initialState.completed);
 
+  const [jobId, setJobId] = useState<string>();
+  // Tras recargar o volver de otra página, se recupera la reserva y se abre el paso «Pago».
+  useEffect(() => {
+    const stored = readStoredJob(order.code);
+    if (!stored) return;
+    setJobId(stored.jobId);
+    if (stored.kind) setSelectedPaymentMethodCode(paymentCode(stored.kind));
+    setCompletedSteps(prev => new Set([...prev, ...stepOrder.filter(step => step !== 'pay')]));
+    setCurrentStep('pay');
+  }, [order.code]);
+
+  const handleReserved = (id: string) => {
+    storeJob(order.code, {jobId: id, kind: paymentKind});
+    setJobId(id);
+    setCompletedSteps(prev => new Set([...prev, 'review']));
+    setCurrentStep('pay');
+  };
+
+  const handleReservationLost = () => {
+    storeJob(order.code, undefined);
+    setJobId(undefined);
+    setCompletedSteps(prev => { const next = new Set(prev); next.delete('review'); return next; });
+    setCurrentStep('review');
+    announceReservationChange();
+  };
+
   const handleStepComplete = (step: CheckoutStep) => {
     setCompletedSteps(prev => new Set([...prev, step]));
 
@@ -73,6 +118,8 @@ export default function CheckoutFlow() {
     const stepIndex = stepOrder.indexOf(step);
 
     if (stepIndex === 0) return true;
+    if (step === 'pay') return Boolean(jobId);
+    // Con la reserva hecha, los pasos anteriores quedan de solo lectura en la revisión.
 
     const previousStep = stepOrder[stepIndex - 1];
     return completedSteps.has(previousStep);
@@ -86,15 +133,16 @@ export default function CheckoutFlow() {
     contact: t('steps.contact'),
     shipping: t('steps.address'),
     delivery: t('steps.delivery'),
-    payment: t('steps.payment'),
+    payment: t('steps.method'),
     review: t('steps.review'),
+    pay: t('steps.payment'),
   };
 
   return (
     <div className="grid lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2">
+        {/* El contador flotante es global (ECOMM-123): sigue visible en toda la tienda. */}
         <ReservationCountdown orderCode={order.code} activeOrder />
-        <ReservationFloatingTimer orderCode={order.code} activeOrder />
         {/* Step Progress Indicator */}
         <div className="mb-8 rounded-2xl border bg-card px-3 py-5 sm:px-5" aria-label={t('pageTitle')}>
           <div className="flex items-center justify-between">
@@ -280,7 +328,35 @@ export default function CheckoutFlow() {
             <AccordionContent className="pt-4">
               <ReviewStep
                 onEditStep={setCurrentStep}
+                onReserved={handleReserved}
+                jobId={jobId}
               />
+            </AccordionContent>
+          </AccordionItem>
+
+          {/* ECOMM-123: paso 5, «Pago»: los datos del medio elegido de cada taller y el contacto por WhatsApp. */}
+          <AccordionItem
+            value="pay"
+            className="border rounded-2xl bg-card px-4 sm:px-6"
+            disabled={!canAccessStep('pay')}
+          >
+            <AccordionTrigger
+              className="hover:no-underline"
+              disabled={!canAccessStep('pay')}
+            >
+              <div className="flex items-center gap-3">
+                <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
+                  currentStep === 'pay'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground'
+                }`}>
+                  {getStepNumber('pay')}
+                </div>
+                <span className="text-lg font-semibold">{t('payStepTitle')}</span>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="pt-4">
+              {jobId && <ManualPaymentPanel jobId={jobId} kind={paymentKind} onReservationLost={handleReservationLost} />}
             </AccordionContent>
           </AccordionItem>
         </Accordion>
