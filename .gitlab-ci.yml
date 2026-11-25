@@ -45,6 +45,33 @@ type-check:
     - npm run lint -w storefront
     - npm test -w storefront
 
+# ECOMM-128 (auditoría A1): las pruebas `node --test` del servidor no necesitan base de datos ni Redis. El modo de
+# desarrollo solo evita las comprobaciones de arranque de producción; el JWT_SECRET es de prueba y no se usa fuera del job.
+server-tests:
+  stage: verify
+  image: node:22
+  variables:
+    APP_ENV: dev
+    JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0001
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - cd apps/server && node --test test/*.test.cjs
+
+# Avisos de dependencias (auditoría S4). Informativo: las altas que quedan vienen de Vendure y no tienen parche propio;
+# un job bloqueante detendría cada despliegue. Las críticas se revisan en cada MR.
+dependency-audit:
+  stage: verify
+  image: node:22
+  allow_failure: true
+  script:
+    - npm audit --audit-level=high
+
 deploy-production:
   stage: deploy
   image: node:22
