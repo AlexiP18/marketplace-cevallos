@@ -25,18 +25,18 @@ export class MarketplaceCheckoutResolver {
     addWholesaleItemsToOrder(@Ctx() ctx: RequestContext, @Args('inputs') inputs: CurveLine[]) { return this.wholesale.addCurve(ctx, inputs); }
     @Allow(Permission.Owner) @Mutation()
     async createSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string) {
-        await this.activeReservationDeadline(ctx);
+        await this.activeReservationDeadline(ctx, channelCode);
         return this.paypal.createOrder(ctx, channelCode);
     }
     /** La reserva debe seguir vigente antes de capturar: así no se cobra un pedido ya liberado. */
     @Allow(Permission.Owner) @Mutation()
     async captureSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('paypalOrderId') paypalOrderId: string) {
-        await this.activeReservationDeadline(ctx);
+        await this.activeReservationDeadline(ctx, channelCode);
         return this.paypal.capture(ctx, channelCode, paypalOrderId);
     }
     @Allow(Permission.Owner) @Mutation()
     async submitActiveOrderPaymentProof(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('reference') reference: string, @Args('institution') institution: string, @Args('amount') amount: number, @Args('file') file: string) {
-        const expiresAt = await this.activeReservationDeadline(ctx);
+        const expiresAt = await this.activeReservationDeadline(ctx, channelCode);
         return this.warehouse.saveCustomerProof(ctx, {channelCode, reference, institution, amount, file}, expiresAt);
     }
     @Allow(Permission.Owner) @Query()
@@ -44,13 +44,23 @@ export class MarketplaceCheckoutResolver {
         await this.activeReservationDeadline(ctx);
         return this.warehouse.paymentInstructions(ctx);
     }
-    /** El pedido activo debe tener todas sus reservas pendientes y vigentes; devuelve el vencimiento más próximo. */
-    private async activeReservationDeadline(ctx: RequestContext) {
+    /**
+     * Plazo vigente del pedido activo. Con `channelCode`, el de la reserva de ese taller, que debe estar pendiente y vigente
+     * (ECOMM-127: un taller pudo extender la suya aunque la de otro venciera). Sin él, el más próximo de las vigentes.
+     */
+    private async activeReservationDeadline(ctx: RequestContext, channelCode?: string) {
         const id = ctx.session?.activeOrderId;
         if (!id) throw new UserInputError('No existe carrito activo.');
-        const reservations = await this.reservations.forOrder(ctx, id);
-        if (!reservations.length || reservations.some(r => r.status !== 'PENDING' || new Date(r.expiresAt) <= new Date())) throw new UserInputError('La reserva no está vigente.');
-        return new Date(Math.min(...reservations.map(r => new Date(r.expiresAt).getTime())));
+        const now = new Date();
+        const live = (await this.reservations.forOrder(ctx, id)).filter(r => r.status === 'PENDING' && new Date(r.expiresAt) > now);
+        if (!live.length) throw new UserInputError('La reserva no está vigente.');
+        if (channelCode) {
+            const channelId = await this.reservations.channelIdForCode(ctx, channelCode);
+            const mine = live.find(r => 'channelId' in r && channelId !== null && Number(r.channelId) === channelId);
+            if (!mine) throw new UserInputError('La reserva de este taller no está vigente.');
+            return new Date(mine.expiresAt);
+        }
+        return new Date(Math.min(...live.map(r => new Date(r.expiresAt).getTime())));
     }
     @Allow(Permission.Owner) @Mutation()
     async reserveMarketplaceCheckout(@Ctx() ctx: RequestContext) {
@@ -62,7 +72,13 @@ export class MarketplaceCheckoutResolver {
 }
 @Resolver()
 export class MarketplaceAdminResolver {
-    constructor(private files: MarketplaceFileService, private paypal: SellerPayPalService) {}
+    constructor(private files: MarketplaceFileService, private paypal: SellerPayPalService, private reservations: ReservationService, private warehouse: WarehouseService) {}
+    /** ECOMM-127: el administrador o despachador del taller extiende el plazo de pago acordado con el comprador. */
+    @Allow('ManageWarehouseDispatch' as Permission) @Mutation()
+    async extendWarehouseReservation(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('hours') hours: number, @Args('reason') reason: string) {
+        await this.warehouse.assertDispatchOrder(ctx, orderId);
+        return this.reservations.extend(ctx, orderId, hours, reason);
+    }
     @Allow(Permission.UpdateSeller) @Query()
     currentSellerPayPal(@Ctx() ctx: RequestContext) { return this.paypal.status(ctx); }
     @Allow(Permission.UpdateSeller) @Transaction() @Mutation()

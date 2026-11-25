@@ -15,13 +15,15 @@ import { ProofUpload } from "@/features/catalog/proof-upload";
 import type { ProofDraft } from "@/features/catalog/purchase";
 import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
 import { PayPalButton } from "./paypal-button";
+import type { WorkshopPaymentKind } from "../../payment-choice.mjs";
+import { whatsappPayHref, WhatsappPayLink } from "../../whatsapp-pay-link";
 
 /**
  * Pago a cada taller tras reservar: por cada taller muestra el importe exacto de su parte y sus formas
  * de cobro. Con PayPal el pago queda confirmado al instante (el servidor lo verifica con PayPal); con QR
  * o transferencia se adjunta un comprobante que el despachador del taller valida en Bodega.
  */
-export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string; onReservationLost: () => void }) {
+export function ManualPaymentPanel({ jobId, kind, onReservationLost }: { jobId: string; kind?: WorkshopPaymentKind | null; onReservationLost: () => void }) {
   const t = useTranslations("Checkout");
   const client = useQueryClient();
   const instructions = useQuery({
@@ -52,11 +54,13 @@ export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string
   const { instructions: items = [], ...details } = instructions.data;
   const done = items.every((item) => item.paid || item.proofStatus === "PENDING" || item.proofStatus === "APPROVED");
   const allPaid = items.every((item) => item.paid);
+  // ECOMM-123: «cada taller» solo con varios talleres.
+  const title = items.length > 1 ? t("manualInstructionsTitle") : t("payToSingleTitle", { workshop: items[0]?.workshop ?? "" });
   return (
-    <section className="space-y-4" aria-label={t("manualInstructionsTitle")}>
+    <section className="space-y-4" aria-label={title}>
       <div>
-        <h3 className="font-semibold text-lg">{t("manualInstructionsTitle")}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{t("manualInstructionsHelp")}</p>
+        <h3 className="font-semibold text-lg">{title}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{t(kind ? `payStepHelp.${kind}` : "manualInstructionsHelp")}</p>
       </div>
       {items.map((item) => (
         <WorkshopPayment
@@ -64,6 +68,7 @@ export function ManualPaymentPanel({ jobId, onReservationLost }: { jobId: string
           jobId={jobId}
           instruction={item}
           details={details}
+          kind={kind ?? null}
           onSent={() => client.invalidateQueries({ queryKey: ["payment-instructions", jobId] })}
         />
       ))}
@@ -91,7 +96,7 @@ function TransferRow({ label, value, copy, mono }: { label: string; value: React
   );
 }
 
-function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: string; instruction: PaymentInstruction; details: PaymentDetails; onSent: () => void }) {
+function WorkshopPayment({ jobId, instruction, details, kind, onSent }: { jobId: string; instruction: PaymentInstruction; details: PaymentDetails; kind: WorkshopPaymentKind | null; onSent: () => void }) {
   const t = useTranslations("Checkout");
   const handleStale = useStaleDeploymentHandler();
   const intlLocale = toIntlLocale(useLocale());
@@ -103,11 +108,15 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
   const status = instruction.proofStatus;
   const paid = instruction.paid;
   const canSend = !paid && (status === null || status === "REJECTED");
-  const options = [
+  const offered: WorkshopPaymentKind[] = [
     ...(instruction.paypal ? ["paypal" as const] : []),
     ...(instruction.wallets.length ? ["wallet" as const] : []),
     ...(instruction.bankAccount ? ["transfer" as const] : []),
   ];
+  // ECOMM-123: solo el medio elegido en «Medio de pago»; si el taller ya no lo ofrece, se muestran los que tenga.
+  const options = kind && offered.includes(kind) ? [kind] : offered;
+  const methodName = t(`paymentKind.${kind && offered.includes(kind) ? kind : offered[0] ?? "transfer"}`);
+  const whatsapp = whatsappPayHref(instruction.whatsapp, t("whatsappPayMessage", { workshop: instruction.workshop, code: details.orderCode ?? "", amount: amountText, method: methodName }));
 
   async function send() {
     if (!proof || proof.reference.trim().length < 3 || proof.institution.trim().length < 3) {
@@ -143,6 +152,14 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
         </p>
       </div>
       {!instruction.acceptsManualPayment && !instruction.paypal && !paid && <p role="alert" className="text-sm text-destructive">{t("workshopNoManualPayment")}</p>}
+
+      {/* ECOMM-123: coordinar el pago y la entrega con el taller por WhatsApp (app en el celular, WhatsApp Web en la computadora). */}
+      {whatsapp && (
+        <div className="flex flex-col gap-2 rounded-xl border border-[#128C4A]/30 bg-[#128C4A]/5 p-3 sm:flex-row sm:items-center sm:justify-between" data-whatsapp-pay>
+          <p className="text-sm">{t("whatsappPayHint", { workshop: instruction.workshop })}</p>
+          <WhatsappPayLink href={whatsapp} label={t("whatsappPayButton")} className="shrink-0" />
+        </div>
+      )}
 
       {paid && (
         <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> {t("workshopPaid")}</p>
@@ -261,7 +278,7 @@ function WorkshopPayment({ jobId, instruction, details, onSent }: { jobId: strin
 
       {/* Errores de PayPal o del comprobante: se muestran siempre, también en talleres que solo cobran con PayPal. */}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {canSend && instruction.acceptsManualPayment && (
+      {canSend && instruction.acceptsManualPayment && options.some((option) => option !== "paypal") && (
         <div className="space-y-3 rounded-xl border-2 border-dashed p-4" data-payment-proof>
           <p className="text-sm text-muted-foreground">{t("proofAfterManual")}</p>
           <ProofUpload proof={proof} setProof={setProof} title={t("proofForWorkshop", { workshop: instruction.workshop })} institutions={details.institutions} />

@@ -32,6 +32,9 @@
     "floatingLabel": "Zeit zum Bezahlen",
     "floatingHint": "Bezahle, lade den Beleg hoch und stimme die Lieferung mit dem Lager ab, bevor die Zeit abläuft.",
     "floatingLow": "Weniger als 5 Minuten, um die Zahlung abzuschließen.",
-    "floatingEnded": "Frist abgelaufen"
+    "floatingEnded": "Frist abgelaufen",
+    "floatingExpand": "Zeit zum Bezahlen: {clock}. Timer anzeigen",
+    "floatingMinimize": "Timer minimieren",
+    "floatingGoPay": "Zur Zahlung"
   }
 }

@@ -26,6 +26,7 @@ import { BullMQJobQueuePlugin } from '@vendure/job-queue-plugin/package/bullmq';
 import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';
 import { SupportPlugin } from './plugins/support/support.plugin';
+import { ShippingPlugin } from './plugins/shipping/shipping.plugin';
 import { NotificationsPlugin } from './plugins/notifications/notifications.plugin';
 import { calzarteEmailHandlers } from './plugins/notifications/email-handlers';
 import { emailGlobals } from './plugins/notifications/email-format';
@@ -37,6 +38,7 @@ import { createPayPalPaymentHandler, CredentialsCipher } from './plugins/payment
 import { ChannelAssetNamingStrategy } from './plugins/media/channel-asset-naming-strategy';
 import { mediaStorageFactory } from './plugins/media/asset-storage';
 import { MediaPlugin } from './plugins/media/media.plugin';
+import { RASTER_MIME_TYPES } from './plugins/media/raster-image';
 import { parseCloudinaryUrl } from './plugins/media/cloudinary-asset-storage-strategy';
 import 'dotenv/config';
 import path from 'path';
@@ -71,6 +73,15 @@ const emailDelivery = smtpHost
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD || '' } : undefined } }
     : { devMode: true as const, outputPath: path.join(__dirname, '../static/email/test-emails'), route: 'mailbox' };
 const publicApiOrigin = IS_DEV ? `http://localhost:${serverPort}` : process.env.PUBLIC_API_ORIGIN!;
+// Auditoría S10: el modo de desarrollo apaga controles de producción y habilita el pago simulado. Si la configuración
+// apunta a un origen público HTTPS, `APP_ENV=dev` es un error de configuración y el servidor no arranca.
+const configuredPublicOrigin = (() => {
+    if (!process.env.PUBLIC_API_ORIGIN) return null;
+    try { return new URL(process.env.PUBLIC_API_ORIGIN); } catch { throw new Error('PUBLIC_API_ORIGIN no es una URL válida; usa el origen https de producción, sin barra final.'); }
+})();
+if (IS_DEV && configuredPublicOrigin?.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(configuredPublicOrigin.hostname)) {
+    throw new Error('APP_ENV=dev no se permite con un PUBLIC_API_ORIGIN público: quita APP_ENV o usa el origen local.');
+}
 /** Carpeta raíz de las imágenes en Cloudinary, en la cuenta del sistema y en las de los talleres (ECOMM-102/103). */
 const cloudinaryFolder = process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte');
 
@@ -115,6 +126,8 @@ export const config: VendureConfig = {
             shopApiDebug: true,
         } : {}),
     },
+    // Auditoría S2: solo imágenes raster (MediaStorageStrategy además comprueba el contenido).
+    assetOptions: { permittedFileTypes: RASTER_MIME_TYPES },
     authOptions: {
         tokenMethod: 'bearer',
         sessionDuration: '8h',
@@ -138,6 +151,14 @@ export const config: VendureConfig = {
         port: +process.env.DB_PORT,
         username: process.env.DB_USERNAME,
         password: process.env.DB_PASSWORD,
+        // Auditoría P6 (ECOMM-129): pool explícito por proceso (API, Worker y admisión). Los límites de tiempo son opcionales
+        // y por proceso: esta configuración la comparten la API, el Worker (PDF, Excel) y las migraciones, que pueden tardar
+        // más que una petición. Se recomienda ponerlos solo en el servicio de la API (ver deploy/production/README.md).
+        extra: {
+            max: Number(process.env.DB_POOL_MAX) || 10,
+            ...(Number(process.env.DB_STATEMENT_TIMEOUT_MS) > 0 ? { statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS) } : {}),
+            ...(Number(process.env.DB_IDLE_TX_TIMEOUT_MS) > 0 ? { idle_in_transaction_session_timeout: Number(process.env.DB_IDLE_TX_TIMEOUT_MS) } : {}),
+        },
     },
     paymentOptions: {
         paymentMethodHandlers: [...(IS_DEV ? [dummyPaymentHandler] : []), createPayPalPaymentHandler({ allowSimulation: IS_DEV })],
@@ -161,7 +182,8 @@ export const config: VendureConfig = {
 
     plugins: [
         SecurityPlugin.init({ secret: process.env.JWT_SECRET || '', production: !IS_DEV, publicOrigin: process.env.PUBLIC_API_ORIGIN }),
-        GraphiqlPlugin.init(),
+        // Auditoría S13: el IDE de GraphQL solo en desarrollo.
+        ...(IS_DEV ? [GraphiqlPlugin.init()] : []),
         AssetServerPlugin.init({
             route: 'assets',
             assetUploadDir: path.join(__dirname, '../static/assets'),
@@ -206,6 +228,7 @@ export const config: VendureConfig = {
         WarehousePlugin,
         ReviewsPlugin,
         SupportPlugin,
+        ShippingPlugin,
         NotificationsPlugin,
         MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: publicApiOrigin, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),
     ],

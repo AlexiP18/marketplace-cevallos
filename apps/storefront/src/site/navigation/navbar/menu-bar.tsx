@@ -19,8 +19,16 @@ export function MenuBar({children}: {children: ReactNode}) {
     useEffect(() => {
         const bar = ref.current;
         if (!bar) return;
-        const resize = new ResizeObserver(() => document.documentElement.style.setProperty('--menu-bar-height', `${bar.offsetHeight}px`));
+        const root = document.documentElement;
+        const header = bar.parentElement;
+        // ECOMM-121: alto visible del encabezado (con o sin la barra) para lo que se fija debajo, como la galería de la ficha.
+        const measure = () => {
+            root.style.setProperty('--menu-bar-height', `${bar.offsetHeight}px`);
+            root.style.setProperty('--header-offset', `${(header?.offsetHeight ?? 0) + (state.current.hidden ? 0 : bar.offsetHeight)}px`);
+        };
+        const resize = new ResizeObserver(measure);
         resize.observe(bar);
+        if (header) resize.observe(header);
         state.current = {hidden: false, anchorY: window.scrollY};
         let frame = 0;
         const update = () => {
@@ -31,6 +39,7 @@ export function MenuBar({children}: {children: ReactNode}) {
             const busy = (active && bar.contains(active) && active.matches(':focus-visible')) || bar.querySelector('[aria-expanded="true"]');
             state.current = busy ? {hidden: false, anchorY: next.anchorY} : next;
             setHidden(state.current.hidden);
+            measure();
         };
         const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
         window.addEventListener('scroll', onScroll, {passive: true});
@@ -44,6 +53,8 @@ export function MenuBar({children}: {children: ReactNode}) {
     const show = () => {
         state.current = {...state.current, hidden: false};
         setHidden(false);
+        const bar = ref.current;
+        if (bar) document.documentElement.style.setProperty('--header-offset', `${(bar.parentElement?.offsetHeight ?? 0) + bar.offsetHeight}px`);
     };
 
     return <div ref={ref} className="header-menubar" data-hidden={hidden ? '' : undefined} onFocus={show}>{children}</div>;

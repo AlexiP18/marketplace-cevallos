@@ -21,9 +21,23 @@ export function getDisplayOptionGroups(product: ProductDetail): ProductDetail['o
     return product.optionGroups
         .map((group) => ({
             ...group,
-            options: group.options.filter((option) => usedOptionIds.has(option.id)),
+            options: sortSizeOptions(group.code, group.options.filter((option) => usedOptionIds.has(option.id))),
         }))
         .filter((group) => group.options.length > 0);
+}
+
+/**
+ * Tallas de menor a mayor (ECOMM-117): Vendure las devuelve en el orden en que se crearon (43, 42…). El código del
+ * grupo es el de `isSizeOptionGroup` en `size-guide.ts`; «38,5» se ordena como 38.5.
+ */
+export function sortSizeOptions<T extends {name: string}>(groupCode: string, options: T[]): T[] {
+    if (!/^calzado-talla(-|$)/.test(groupCode)) return options;
+    const value = (name: string) => Number.parseFloat(name.trim().replace(',', '.'));
+    return [...options].sort((a, b) => {
+        const [x, y] = [value(a.name), value(b.name)];
+        if (Number.isNaN(x) || Number.isNaN(y)) return a.name.localeCompare(b.name, 'es', {numeric: true});
+        return x - y;
+    });
 }
 
 /** Lo mínimo de una variante para calcular qué opciones se pueden elegir (ECOMM-112). */

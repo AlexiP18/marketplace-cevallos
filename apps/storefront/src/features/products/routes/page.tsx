@@ -157,7 +157,7 @@ export default async function ProductDetailPage({
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16">
                     {/* Left Column: Image Carousel */}
-                    <div className="lg:sticky lg:top-40 lg:self-start">
+                    <div className="product-gallery lg:sticky lg:self-start">
                         <ProductImageCarousel images={product.assets} productName={product.name} />
                     </div>
 

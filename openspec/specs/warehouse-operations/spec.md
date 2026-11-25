@@ -138,3 +138,31 @@ Los apartados de Bodega SHALL permitir leer con la cámara del celular o de la c
 - **GIVEN** un usuario del almacén A
 - **WHEN** escanea el SKU o el QR de una variante del almacén B
 - **THEN** se informa que no pertenece a su almacén y no se selecciona nada
+
+### Requirement: Aviso de comprobantes por revisar
+Cuando un cliente envía el comprobante de la parte de un taller, el dashboard de ese almacén SHALL avisarlo en la campana de alertas a quienes pueden validar pagos (administrador o despachador), sin depender del correo. «Pagos y despacho» SHALL mostrar los pedidos con su estado en español y SHALL destacar primero los comprobantes pendientes de revisión.
+
+#### Scenario: Comprobante recibido
+- **GIVEN** un pedido del taller pendiente de pago
+- **WHEN** el cliente envía su comprobante
+- **THEN** en menos de un minuto el administrador o despachador del taller ve en la campana «1 comprobante de pago por revisar», con un botón que abre Pagos y despacho
+
+#### Scenario: Encontrar el pedido
+- **WHEN** el despachador abre Pagos y despacho, o el enlace del correo
+- **THEN** el pedido con el comprobante aparece primero y resaltado como «Comprobante por revisar»; desde el correo queda seleccionado
+
+#### Scenario: Otro taller o comprobante resuelto
+- **WHEN** el comprobante es de otro almacén, o ya fue aprobado o rechazado
+- **THEN** no cuenta en la alerta
+
+### Requirement: Extensión del plazo de pago por acuerdo
+El administrador o despachador del almacén dueño de un pedido pendiente de pago SHALL poder extender el plazo de su reserva cuando lo acuerda con el comprador: de 1 a 72 horas desde ese momento, antes de que venza y con el acuerdo escrito. El sistema SHALL registrar quién, cuándo, desde qué plazo, hasta cuál y por qué, y SHALL reprogramar el vencimiento. Un pedido ya vencido o cancelado no SHALL reabrirse.
+
+#### Scenario: Acuerdo antes de vencer
+- **GIVEN** un pedido del taller pendiente de pago, con la reserva vigente
+- **WHEN** el despachador elige 24 horas y escribe «Paga mañana por transferencia, acordado por WhatsApp»
+- **THEN** la reserva vence 24 horas después, queda el registro de la extensión y el contador de la tienda muestra el nuevo plazo
+
+#### Scenario: Reserva vencida u otro taller
+- **WHEN** se intenta extender una reserva ya vencida, o la de un pedido de otro almacén
+- **THEN** la operación se rechaza y la reserva no cambia

@@ -1,0 +1,137 @@
+/**
+ * ECOMM-118: reglas puras de envío. Zonas por distancia dentro del Ecuador, costo por zona y peso, y reparto de un
+ * envío comunitario entre talleres. Sin dependencias de Vendure: se prueban por separado.
+ */
+
+export const SHIPPING_ZONES = ['LOCAL', 'PROVINCIAL', 'REGIONAL', 'NACIONAL', 'GALAPAGOS'] as const;
+export type ShippingZone = typeof SHIPPING_ZONES[number];
+
+export const ZONE_LABELS: Record<ShippingZone, string> = {
+    LOCAL: 'Local (mismo cantón)',
+    PROVINCIAL: 'Provincial (misma provincia)',
+    REGIONAL: 'Regional (provincias vecinas)',
+    NACIONAL: 'Nacional (resto del Ecuador continental)',
+    GALAPAGOS: 'Galápagos',
+};
+
+/** Tarifa de un transportista en una zona. Importes en centavos. */
+export type CarrierRate = {
+    zone: ShippingZone;
+    /** Peso incluido en el precio base (kg). */
+    includedKg: number;
+    basePrice: number;
+    /** Precio de cada kg adicional, o fracción. */
+    extraKgPrice: number;
+    /** Tiempo de entrega, por ejemplo «1 a 2 días hábiles». */
+    days: string;
+};
+
+/** Las 24 provincias del Ecuador y sus vecinas (para la zona regional). */
+const NEIGHBORS: Record<string, string[]> = {
+    azuay: ['canar', 'morona santiago', 'zamora chinchipe', 'loja', 'el oro', 'guayas'],
+    bolivar: ['cotopaxi', 'tungurahua', 'chimborazo', 'guayas', 'los rios'],
+    canar: ['azuay', 'chimborazo', 'morona santiago', 'guayas'],
+    carchi: ['esmeraldas', 'imbabura', 'sucumbios'],
+    chimborazo: ['bolivar', 'tungurahua', 'morona santiago', 'canar', 'guayas', 'cotopaxi'],
+    cotopaxi: ['pichincha', 'napo', 'tungurahua', 'bolivar', 'los rios', 'santo domingo de los tsachilas', 'chimborazo'],
+    'el oro': ['guayas', 'azuay', 'loja'],
+    esmeraldas: ['carchi', 'imbabura', 'pichincha', 'santo domingo de los tsachilas', 'manabi'],
+    galapagos: [],
+    guayas: ['santa elena', 'manabi', 'los rios', 'bolivar', 'chimborazo', 'canar', 'azuay', 'el oro'],
+    imbabura: ['carchi', 'esmeraldas', 'pichincha', 'sucumbios'],
+    loja: ['el oro', 'azuay', 'zamora chinchipe'],
+    'los rios': ['santo domingo de los tsachilas', 'cotopaxi', 'bolivar', 'guayas', 'manabi'],
+    manabi: ['esmeraldas', 'santo domingo de los tsachilas', 'los rios', 'guayas', 'santa elena'],
+    'morona santiago': ['pastaza', 'tungurahua', 'chimborazo', 'canar', 'azuay', 'zamora chinchipe'],
+    napo: ['pichincha', 'sucumbios', 'orellana', 'pastaza', 'tungurahua', 'cotopaxi'],
+    orellana: ['sucumbios', 'napo', 'pastaza'],
+    pastaza: ['napo', 'orellana', 'morona santiago', 'tungurahua'],
+    pichincha: ['imbabura', 'esmeraldas', 'santo domingo de los tsachilas', 'cotopaxi', 'napo', 'sucumbios'],
+    'santa elena': ['manabi', 'guayas'],
+    'santo domingo de los tsachilas': ['pichincha', 'esmeraldas', 'manabi', 'los rios', 'cotopaxi'],
+    sucumbios: ['carchi', 'imbabura', 'pichincha', 'napo', 'orellana'],
+    tungurahua: ['cotopaxi', 'napo', 'pastaza', 'morona santiago', 'chimborazo', 'bolivar'],
+    'zamora chinchipe': ['loja', 'azuay', 'morona santiago'],
+};
+export const ECUADOR_PROVINCES = Object.keys(NEIGHBORS);
+
+/** Sin tildes, minúsculas, sin «provincia de», con los nombres cortos habituales. */
+export function normalizePlace(value: string | null | undefined) {
+    const plain = (value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim()
+        .replace(/^provincia (de |del )?/, '');
+    const aliases: Record<string, string> = { 'santo domingo': 'santo domingo de los tsachilas', tsachilas: 'santo domingo de los tsachilas', morona: 'morona santiago', zamora: 'zamora chinchipe', 'islas galapagos': 'galapagos' };
+    return aliases[plain] ?? plain;
+}
+
+/**
+ * Zona de un envío desde el origen del almacén hasta la dirección de entrega. Una provincia que no se reconoce se
+ * trata como nacional, para no cobrar de menos.
+ */
+export function shippingZone(origin: { province: string; canton: string }, destination: { province?: string | null; city?: string | null }): ShippingZone {
+    const from = normalizePlace(origin.province);
+    const to = normalizePlace(destination.province);
+    if (to === 'galapagos') return 'GALAPAGOS';
+    if (to && to === from) return normalizePlace(destination.city) === normalizePlace(origin.canton) ? 'LOCAL' : 'PROVINCIAL';
+    if (to && (NEIGHBORS[from]?.includes(to) || NEIGHBORS[to]?.includes(from))) return 'REGIONAL';
+    return 'NACIONAL';
+}
+
+/** Costo en centavos de un envío de `weightKg` con la tarifa de la zona; `null` si el transportista no llega ahí. */
+export function shippingCost(rates: readonly CarrierRate[], zone: ShippingZone, weightKg: number): number | null {
+    const rate = rates.find(item => item.zone === zone);
+    if (!rate) return null;
+    const extraKg = Math.max(0, Math.ceil(Math.max(0, weightKg) - rate.includedKg - 1e-9));
+    return rate.basePrice + extraKg * rate.extraKgPrice;
+}
+
+/** Peso de las líneas: pares × peso por par del producto, o el del almacén si el producto no lo tiene. */
+export function linesWeight(lines: ReadonlyArray<{ quantity: number; pairWeightKg?: number | null }>, defaultPairWeightKg: number) {
+    const total = lines.reduce((sum, line) => sum + line.quantity * (line.pairWeightKg && line.pairWeightKg > 0 ? line.pairWeightKg : defaultPairWeightKg), 0);
+    return Math.round(total * 1000) / 1000;
+}
+
+/**
+ * Envío comunitario solo si hay al menos dos talleres y todos se adscribieron. Si uno no lo hizo, cada taller cobra
+ * el envío de sus productos.
+ */
+export function usesCommunityShipping(workshops: ReadonlyArray<{ communityShipping: boolean }>) {
+    return workshops.length >= 2 && workshops.every(workshop => workshop.communityShipping);
+}
+
+/**
+ * Reparte un importe entre talleres según su peso. Los centavos que sobran por redondeo van al taller que consolida
+ * (o al primero), así la suma es exacta.
+ */
+export function apportionByWeight(total: number, shares: ReadonlyArray<{ key: string; weightKg: number }>, remainderTo?: string): Map<string, number> {
+    const result = new Map<string, number>();
+    if (!shares.length) return result;
+    const weight = shares.reduce((sum, share) => sum + Math.max(0, share.weightKg), 0);
+    let assigned = 0;
+    for (const share of shares) {
+        const amount = weight > 0 ? Math.floor(total * Math.max(0, share.weightKg) / weight) : Math.floor(total / shares.length);
+        result.set(share.key, amount);
+        assigned += amount;
+    }
+    const target = remainderTo && result.has(remainderTo) ? remainderTo : shares[0].key;
+    result.set(target, (result.get(target) ?? 0) + total - assigned);
+    return result;
+}
+
+/** Tarifas válidas: una por zona conocida, números enteros no negativos y textos cortos. */
+export function validRates(value: unknown): CarrierRate[] {
+    if (!Array.isArray(value)) throw new Error('Las tarifas deben ser una lista.');
+    const seen = new Set<string>();
+    return value.map(item => {
+        const rate = item as Partial<CarrierRate>;
+        if (!rate || !SHIPPING_ZONES.includes(rate.zone as ShippingZone)) throw new Error('Zona de tarifa desconocida.');
+        if (seen.has(rate.zone!)) throw new Error(`La zona ${ZONE_LABELS[rate.zone as ShippingZone]} está repetida.`);
+        seen.add(rate.zone!);
+        const money = (amount: unknown) => {
+            if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > 100000) throw new Error('Cada precio debe estar entre 0 y 1000 dólares.');
+            return amount;
+        };
+        const includedKg = Number(rate.includedKg);
+        if (!Number.isFinite(includedKg) || includedKg < 0 || includedKg > 100) throw new Error('El peso incluido debe estar entre 0 y 100 kg.');
+        return { zone: rate.zone as ShippingZone, includedKg, basePrice: money(rate.basePrice), extraKgPrice: money(rate.extraKgPrice), days: String(rate.days ?? '').trim().slice(0, 60) };
+    });
+}

@@ -12,16 +12,16 @@ import {
 import { lengthForSize } from "@/features/products/size-guide";
 const doc = parse(`query CalzarteCatalog($input:SearchInput!){calzarteCatalog(input:$input){
   items{id productId sku name slug image priceWithTax currency stockAvailable channelCode workshop municipalVerified size lengthMm color material sole shelves}
-  totalItems totalModels workshops{code name} filters{talla color capellada suela} elapsedMs}}`) as unknown as TadaDocumentNode<
-  { calzarteCatalog: Omit<CatalogData, "demo"> },
+  totalItems totalModels workshops{code name} filters{talla color capellada suela} elapsedMs}
+  footwearFilterValues{colors{value name hex}}}`) as unknown as TadaDocumentNode<
+  { calzarteCatalog: Omit<CatalogData, "demo" | "colors">; footwearFilterValues: { colors: NonNullable<CatalogData["colors"]> } },
   { input: Record<string, unknown> }
 >;
 export async function loadCatalog(
   filters: CatalogFilters,
 ): Promise<CatalogData> {
   try {
-    const data = {
-      ...(
+    const result = (
         await query(
           doc,
           {
@@ -37,14 +37,15 @@ export async function loadCatalog(
                 talla: filters.talla || undefined,
                 capellada: filters.material || undefined,
                 suela: filters.suela || undefined,
+                color: filters.color || undefined,
               },
             },
           },
           { languageCode: await getLocale(), fetch: { cache: "no-store" } },
         )
-      ).data.calzarteCatalog,
-      demo: false,
-    };
+      ).data;
+    // ECOMM-117: los colores del filtro B2B son los mismos que en compra al detal (nombre, valor que filtra y muestra).
+    const data = { ...result.calzarteCatalog, colors: result.footwearFilterValues.colors, demo: false };
     const productIds = data.items.map((v) => v.productId);
     const [whatsapp, sizeCharts, referenceSizes] = await Promise.all([
       getProductWhatsappContacts(productIds),
@@ -109,6 +110,7 @@ export async function loadCatalog(
           (!filters.talla || v.size === filters.talla) &&
           (!filters.material || v.material === filters.material) &&
           (!filters.suela || v.sole === filters.suela) &&
+          (!filters.color || v.color === filters.color) &&
           (!filters.taller || v.channelCode === filters.taller) &&
           (!filters.stock || v.stockAvailable > 0) &&
           (!filters.q ||

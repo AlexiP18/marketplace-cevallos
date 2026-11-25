@@ -61,6 +61,17 @@ Los correos transaccionales salen por SMTP de Mailgun con el dominio raíz. Orac
 
 `deploy.sh` carga `server.env` con `source` de bash, además de systemd: los valores con espacios, `<`, `>`, `$` o comillas van entre comillas simples, por ejemplo `EMAIL_FROM='"CalzArte" <no-reply@marketplace-cevallos.com>'`. Desactivar el seguimiento de clics en Mailgun para no reescribir los enlaces de contraseña. El aviso de cada solicitud de taller nueva va al correo de soporte técnico de Dashboard → Ayuda y soporte (ECOMM-100).
 
+## Base de datos (ECOMM-129)
+
+Cada proceso (API, Worker y admisión) abre su propio pool de Postgres, de `DB_POOL_MAX` conexiones (10 por defecto).
+
+Los límites de tiempo son opcionales y conviene ponerlos solo en la API, con un `Environment=` en un override de systemd de `cevallos-api`:
+
+- `DB_STATEMENT_TIMEOUT_MS=120000`: una consulta no dura más que la espera de nginx;
+- `DB_IDLE_TX_TIMEOUT_MS=60000`: corta una transacción abandonada.
+
+No van en `server.env`, porque ese archivo también lo usa el Worker, que genera PDF y Excel largos. La API aplica las migraciones al arrancar, pero lo hace sin estos límites (`apps/server/src/migration-config.ts`): un índice o un relleno largo no se cancela.
+
 ## Imágenes (ECOMM-102, 103 y 105)
 
 **Almacenamiento del sistema: el disco del servidor** (`/home/boxd/cevallos-shared/assets`). En producción **no se define `CLOUDINARY_URL`**: la cuenta de Cloudinary del marketplace no se usa como almacenamiento general.

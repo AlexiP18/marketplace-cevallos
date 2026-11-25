@@ -3,7 +3,8 @@
 import {useMemo, useState} from 'react';
 import {useLocale, useTranslations} from 'next-intl';
 import {Button} from '@/components/ui/button';
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog';
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
+import {Check, Ruler, X} from 'lucide-react';
 import {recommendSize} from '@/features/catalog/model';
 import {formatCm, normalizeSize, recommendSizeFromChart, type WorkshopSize} from './size-guide';
 
@@ -15,6 +16,8 @@ const ADULT_FROM = 34;
  * y tabla de niños y adultos con el número recomendado resaltado. Lo usan la ficha de producto y el catálogo.
  * Con `availableSizes` (ficha) indica si el producto tiene el número; `onPick` lo elige o lo aplica como filtro.
  * `soldOutSizes` son los números del producto sin existencias en la combinación elegida (ECOMM-112).
+ * ECOMM-121: cabecera (ícono, título, cerrar) y pie fijos con el contenido desplazable entre ellos; en la ficha, la tabla
+ * marca los números que tiene el producto y los agotados.
  */
 export function FootMeasureDialog({open, onOpenChange, sizes, source, availableSizes, soldOutSizes, onPick, pickLabel}: {
     open: boolean;
@@ -47,14 +50,26 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
     ].filter(group => group.rows.length);
     const steps = [t('measureStep1'), t('measureStep2'), t('measureStep3')];
     const show = (lengthMm: number) => (unit === 'cm' ? formatCm(lengthMm, locale) : `${lengthMm} mm`);
+    const offered = new Set(availableSizes?.map(normalizeSize));
+    const soldOutSet = new Set(soldOutSizes?.map(normalizeSize));
+    /** Disponibilidad del número en este producto; sin `availableSizes` (catálogo) no se marca nada. */
+    const stock = (entry: string): 'available' | 'soldOut' | 'missing' | null =>
+        !availableSizes ? null : !offered.has(entry) ? 'missing' : soldOutSet.has(entry) ? 'soldOut' : 'available';
 
     return <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader>
-                <DialogTitle>{t('measureDialogTitle')}</DialogTitle>
-                <DialogDescription>{t('measureDialogIntro')}</DialogDescription>
-            </DialogHeader>
+        <DialogContent showCloseButton={false} className="flex max-h-[92svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <header className="flex shrink-0 items-start gap-3 border-b bg-background px-5 py-4">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Ruler className="size-5" aria-hidden="true"/></span>
+                <div className="min-w-0 flex-1">
+                    <DialogTitle className="text-lg font-semibold">{t('measureDialogTitle')}</DialogTitle>
+                    <DialogDescription className="mt-0.5 text-sm text-muted-foreground">{t('measureDialogIntro')}</DialogDescription>
+                </div>
+                <DialogClose render={<Button type="button" variant="ghost" size="icon-sm" className="shrink-0"/>}>
+                    <X aria-hidden="true"/><span className="sr-only">{t('measureClose')}</span>
+                </DialogClose>
+            </header>
 
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
             <ol className="grid gap-2 sm:grid-cols-3">
                 {steps.map((step, index) => <li key={index} className="rounded-lg border bg-muted/40 p-3 text-sm">
                     <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-primary">{t('measureStepLabel', {step: index + 1})}</span>
@@ -94,30 +109,52 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
                 <p className="mt-2 text-xs text-muted-foreground">{t('measureDisclaimer')}</p>
             </div>
 
+            {availableSizes && groups.length > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm bg-emerald-500"/>{t('sizeLegendAvailable')}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm bg-muted-foreground/40"/>{t('sizeLegendSoldOut')}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm border"/>{t('sizeLegendMissing')}</span>
+            </p>}
+
             {groups.length > 0 && <div className={`grid gap-3 ${groups.length > 1 ? 'sm:grid-cols-2' : ''}`}>
                 {groups.map(group => <table key={group.title} className="w-full text-sm">
                     <caption className="mb-1 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.title}</caption>
                     <thead><tr className="bg-primary text-primary-foreground">
                         <th scope="col" className="px-3 py-1.5 text-left font-medium">{t('sizeColumn')}</th>
                         <th scope="col" className="px-3 py-1.5 text-left font-medium">{unit}</th>
+                        {availableSizes && <th scope="col" className="px-3 py-1.5 text-left font-medium">{t('sizeStockColumn')}</th>}
                     </tr></thead>
                     <tbody>{group.rows.map(entry => {
                         const current = entry.size === size;
-                        return <tr key={entry.size} aria-current={current ? 'true' : undefined}
-                                   className={`border-b ${current ? 'bg-primary/15 font-semibold' : 'even:bg-muted/40'}`}>
+                        const status = stock(entry.size);
+                        return <tr key={entry.size} aria-current={current ? 'true' : undefined} data-stock={status ?? undefined}
+                                   className={`border-b ${current ? 'bg-primary/15 font-semibold' : status === 'available' ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'even:bg-muted/40'} ${status === 'missing' ? 'text-muted-foreground' : ''}`}>
                             <td className="p-0">
-                                <button type="button" className="w-full px-3 py-1.5 text-left font-mono" onClick={() => setMm(entry.lengthMm)}
-                                        aria-label={t('selectSizeRow', {size: entry.size, length: formatCm(entry.lengthMm, locale)})}>{entry.size}</button>
+                                <button type="button" className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono" onClick={() => setMm(entry.lengthMm)}
+                                        aria-label={t('selectSizeRow', {size: entry.size, length: formatCm(entry.lengthMm, locale)})}>
+                                    {status === 'available' ? <span className="grid size-5 place-items-center rounded-full bg-emerald-500 text-white"><Check className="size-3.5" aria-hidden="true"/></span>
+                                        : status ? <span className={`size-5 rounded-full ${status === 'soldOut' ? 'bg-muted-foreground/40' : 'border'}`} aria-hidden="true"/> : null}
+                                    {entry.size}
+                                </button>
                             </td>
                             <td className="px-3 py-1.5 font-mono">{unit === 'cm' ? formatCm(entry.lengthMm, locale).replace(' cm', '') : entry.lengthMm}</td>
+                            {status && <td className={`px-3 py-1.5 text-xs ${status === 'available' ? 'font-semibold text-emerald-700 dark:text-emerald-300' : ''}`}>
+                                {status === 'available' ? t('sizeLegendAvailable') : status === 'soldOut' ? t('sizeLegendSoldOut') : t('sizeLegendMissing')}
+                            </td>}
                         </tr>;
                     })}</tbody>
                 </table>)}
             </div>}
+            </div>
 
-            {onPick && size !== null && available && !soldOut && <Button type="button" className="w-full" onClick={() => { onPick(size); onOpenChange(false); }}>
-                {pickLabel ? pickLabel(size) : t('pickSize', {size})}
-            </Button>}
+            <footer className="flex shrink-0 flex-col gap-3 border-t bg-muted/40 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-muted-foreground">{t('measureFooterTip')}</p>
+                <div className="flex shrink-0 gap-2">
+                    <DialogClose render={<Button type="button" variant="outline"/>}>{t('measureClose')}</DialogClose>
+                    {onPick && size !== null && available && !soldOut && <Button type="button" onClick={() => { onPick(size); onOpenChange(false); }}>
+                        {pickLabel ? pickLabel(size) : t('pickSize', {size})}
+                    </Button>}
+                </div>
+            </footer>
         </DialogContent>
     </Dialog>;
 }

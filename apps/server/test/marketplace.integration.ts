@@ -1,3 +1,4 @@
+import { chooseTestShipping, marketplaceShippingMethod } from './shipping-fixture';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -62,7 +63,7 @@ async function main() {
             JOIN product_variant_channels_channel vc ON vc."productVariantId" = v.id JOIN seller_profile sp ON sp."channelId" = vc."channelId"
             JOIN product p ON p.id = v."productId" WHERE v.enabled = true AND p.enabled = true AND v."deletedAt" IS NULL AND sp.status = 'ACTIVE' ORDER BY sp."channelId", v.id LIMIT 2`);
         assert.equal(variants.length, 2, 'La copia de prueba necesita variantes de dos almacenes activos');
-        const shipping = await connection.getRepository(ctx, ShippingMethod).createQueryBuilder('s').innerJoin('s.channels', 'c', 'c.id = :id', { id: defaultChannel.id }).getOne();
+        const shipping = await marketplaceShippingMethod(connection, ctx);
         assert.ok(shipping, 'Hace falta un método de envío de prueba');
         for (const variant of variants) {
             await connection.rawConnection.query('UPDATE stock_level SET "stockOnHand" = 0, "stockAllocated" = 0 WHERE "productVariantId" = $1', [variant.id]);
@@ -84,6 +85,7 @@ async function main() {
                     if (isGraphQlErrorResult(result)) throw new Error(result.message);
                 }
                 await orders.setShippingAddress(tx, order.id, { fullName: 'Prueba Marketplace', streetLine1: 'Dirección de prueba', city: 'Quito', countryCode: 'EC' });
+                await chooseTestShipping(connection, tx, order.id);
                 const shippingResult = await orders.setShippingMethod(tx, order.id, [shipping!.id]);
                 if (isGraphQlErrorResult(shippingResult)) throw new Error(shippingResult.message);
                 return order.id;

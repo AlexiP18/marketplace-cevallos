@@ -55,6 +55,7 @@ export interface WorkshopStorefrontSettings {
     schedule: string;
     showAddress: boolean;
     showPhone: boolean;
+    showEmail: boolean;
     showWhatsapp: boolean;
     showSocial: boolean;
     showWholesaleLink: boolean;
@@ -76,6 +77,7 @@ export const DEFAULT_WORKSHOP_STOREFRONT: WorkshopStorefrontSettings = {
     schedule: '',
     showAddress: true,
     showPhone: true,
+    showEmail: true,
     showWhatsapp: true,
     showSocial: true,
     showWholesaleLink: true,
@@ -188,7 +190,7 @@ export function mergeWorkshopStorefront(current: WorkshopStorefrontSettings, inp
         if (text.length > WORKSHOP_TEXT_LIMITS[key]) return { error: `${{ tagline: 'El lema', about: 'La descripción', schedule: 'El horario' }[key]} admite hasta ${WORKSHOP_TEXT_LIMITS[key]} caracteres.` };
         next[key] = text;
     }
-    for (const key of ['showAddress', 'showPhone', 'showWhatsapp', 'showSocial', 'showWholesaleLink'] as const) {
+    for (const key of ['showAddress', 'showPhone', 'showEmail', 'showWhatsapp', 'showSocial', 'showWholesaleLink'] as const) {
         const value = input[key];
         if (value === undefined) continue;
         if (typeof value !== 'boolean') return { error: 'Revisa qué información se muestra.' };
