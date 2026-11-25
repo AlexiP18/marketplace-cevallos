@@ -3,6 +3,7 @@ import { ConfigService, PluginCommonModule, VendurePlugin } from '@vendure/core'
 import { administratorPasswordPlugin } from './api/administrator-password.plugin';
 import { AdministratorPasswordResolver, administratorPasswordApiExtensions } from './api/administrator-password.resolver';
 import { JwtApiMiddleware } from './api/jwt-api.middleware';
+import { assetSecurityHeaders } from './asset-headers';
 import { jwtResponsePlugin } from './api/jwt-response.plugin';
 import { AdministratorPasswordService } from './administrator-password.service';
 import { JwtSessionService } from './jwt-session.service';
@@ -14,6 +15,8 @@ import { SECURITY_OPTIONS, SecurityOptions } from './security.options';
     providers: [JwtApiMiddleware, JwtSessionService, AdministratorPasswordService, { provide: SECURITY_OPTIONS, useFactory: () => SecurityPlugin.options }],
     configuration: config => {
         config.authOptions.tokenMethod = 'bearer';
+        // Auditoría S2: antes que el servidor de assets, para que sus respuestas salgan con estas cabeceras.
+        config.apiOptions.middleware.unshift({ route: 'assets', handler: assetSecurityHeaders });
         config.apiOptions.apolloServerPlugins.push(jwtResponsePlugin(config.authOptions.authTokenHeaderKey), administratorPasswordPlugin());
         return config;
     },
