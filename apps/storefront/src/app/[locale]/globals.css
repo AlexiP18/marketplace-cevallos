@@ -104,7 +104,9 @@
 .header-menubar { position: absolute; inset: 100% 0 auto; z-index: 0; border-top: 1px solid rgb(255 255 255 / .1); background-color: inherit; background-image: linear-gradient(rgb(255 255 255 / .05), rgb(255 255 255 / .05)); box-shadow: 0 6px 12px rgb(15 23 42 / .18); transition: transform .25s ease, box-shadow .25s ease; }
 .header-menubar[data-hidden] { transform: translateY(-100%); box-shadow: none; }
 .header-menubar-spacer { height: var(--menu-bar-height, 53px); flex: none; }
-@media (prefers-reduced-motion: reduce) { .header-menubar { transition: none; } }
+/* Galería de la ficha (ECOMM-121): se fija justo bajo el encabezado visible y sube con él cuando la barra de menús se esconde. */
+.product-gallery { top: calc(var(--header-offset, 9rem) + 1.25rem); transition: top .25s ease; }
+@media (prefers-reduced-motion: reduce) { .header-menubar, .product-gallery { transition: none; } }
 .marketplace-header [data-slot="badge"] { background: #f2c46d; color: #142b39; }
 .marketplace-hero { background: #f7e8c8; color: #142b39; }
 /* Encabezado destacado de categorías y talleres (ECOMM-88): azul noche, brillo del acento y costura punteada. */

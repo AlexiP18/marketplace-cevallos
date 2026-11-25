@@ -25,7 +25,7 @@ test('esconder la barra no cambia la altura de la página', () => {
     assert.match(css, /\.header-menubar\[data-hidden\] \{ transform: translateY\(-100%\);/, 'se desliza, no colapsa');
     assert.match(css, /\.header-main \{ box-shadow: 0 0 0 100vmax/, 'el fondo de la fila tapa la barra también a los costados');
     assert.match(css, /\.header-menubar-spacer \{ height: var\(--menu-bar-height/);
-    assert.match(css, /prefers-reduced-motion: reduce\) \{ \.header-menubar \{ transition: none; \} \}/);
+    assert.match(css, /prefers-reduced-motion: reduce\) \{ \.header-menubar(, \.product-gallery)? \{ transition: none; \} \}/);
     const navbar = read('site/navigation/navbar.tsx');
     assert.match(navbar, /<MenuBar>/);
     assert.match(navbar, /<div className="header-menubar-spacer" aria-hidden="true"\/>/);

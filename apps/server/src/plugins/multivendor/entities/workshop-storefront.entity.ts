@@ -31,6 +31,8 @@ export class WorkshopStorefront extends VendureEntity {
     @Column({ type: 'varchar', length: 200, default: '' }) schedule: string;
     @Column({ type: 'boolean', default: true }) showAddress: boolean;
     @Column({ type: 'boolean', default: true }) showPhone: boolean;
+    /** ECOMM-121: correo de contacto (el de administración del perfil) en la página pública. */
+    @Column({ type: 'boolean', default: true }) showEmail: boolean;
     @Column({ type: 'boolean', default: true }) showWhatsapp: boolean;
     @Column({ type: 'boolean', default: true }) showSocial: boolean;
     @Column({ type: 'boolean', default: true }) showWholesaleLink: boolean;
