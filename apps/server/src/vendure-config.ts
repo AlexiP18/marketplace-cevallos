@@ -138,6 +138,13 @@ export const config: VendureConfig = {
         port: +process.env.DB_PORT,
         username: process.env.DB_USERNAME,
         password: process.env.DB_PASSWORD,
+        // Auditoría P6 (ECOMM-129): pool explícito por proceso (API, Worker y admisión) y límites para que una consulta o
+        // una transacción abandonada no retengan conexiones. El límite de consulta coincide con el de nginx (120 s).
+        extra: {
+            max: Number(process.env.DB_POOL_MAX) || 10,
+            statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS) || 120_000,
+            idle_in_transaction_session_timeout: 60_000,
+        },
     },
     paymentOptions: {
         paymentMethodHandlers: [...(IS_DEV ? [dummyPaymentHandler] : []), createPayPalPaymentHandler({ allowSimulation: IS_DEV })],
