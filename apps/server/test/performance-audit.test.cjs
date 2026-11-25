@@ -22,3 +22,12 @@ test('P4 y P6: índices de reservas por pedido principal y del kardex, y pool de
     assert.match(config, /Number\(process\.env\.DB_STATEMENT_TIMEOUT_MS\) > 0 \? \{ statement_timeout:/);
     assert.match(config, /Number\(process\.env\.DB_IDLE_TX_TIMEOUT_MS\) > 0 \? \{ idle_in_transaction_session_timeout:/);
 });
+
+test('P6: las migraciones corren sin los límites de tiempo de la API', () => {
+    require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), transpileOnly: true });
+    const { migrationConfig } = require('../src/migration-config');
+    const base = { apiOptions: {}, dbConnectionOptions: { type: 'postgres', extra: { max: 10, statement_timeout: 120000, idle_in_transaction_session_timeout: 60000 } } };
+    const migrations = migrationConfig(base);
+    assert.deepEqual(migrations.dbConnectionOptions.extra, { max: 10 });
+    assert.equal(base.dbConnectionOptions.extra.statement_timeout, 120000, 'la API conserva sus límites');
+});

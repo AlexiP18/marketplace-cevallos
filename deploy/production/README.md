@@ -70,7 +70,7 @@ Los límites de tiempo son opcionales y conviene ponerlos solo en la API, con un
 - `DB_STATEMENT_TIMEOUT_MS=120000`: una consulta no dura más que la espera de nginx;
 - `DB_IDLE_TX_TIMEOUT_MS=60000`: corta una transacción abandonada.
 
-No van en `server.env`: ese archivo también lo usan el Worker, que genera PDF y Excel largos, y las migraciones de `deploy.sh`.
+No van en `server.env`, porque ese archivo también lo usa el Worker, que genera PDF y Excel largos. La API aplica las migraciones al arrancar, pero lo hace sin estos límites (`apps/server/src/migration-config.ts`): un índice o un relleno largo no se cancela.
 
 ## Imágenes (ECOMM-102, 103 y 105)
 
