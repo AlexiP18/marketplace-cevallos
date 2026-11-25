@@ -1,7 +1,7 @@
 "use client";
 
 import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { safeHtml } from "@/lib/safe-html";
 
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +21,7 @@ import {
 } from "../actions";
 import { PAYMENT_ICONS, useCartWorkshops } from "./payment-step";
 import { paymentKindOf } from "../../payment-choice.mjs";
+import { getShippingQuote, type ShippingOption } from "../shipping-actions";
 import { Price } from "@/features/pricing/price";
 import { useTranslations } from "next-intl";
 import { AlarmClock } from "lucide-react";
@@ -57,6 +58,23 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
     ? { name: t(`paymentKind.${paymentKind}`), description: multiple ? t("payEachWorkshopShort", { count: workshops.length }) : t("payWorkshopShort", { workshop: workshops[0]?.name ?? "" }) }
     : paymentMethods.find((method) => method.code === selectedPaymentMethodCode);
   const shippingLine = order.shippingLines?.[0];
+  // ECOMM-123: lo elegido en el paso 2 con transportista, servicio y plazo de cada taller (ECOMM-118), o el envío comunitario.
+  const quote = useQuery({ queryKey: ["marketplace-shipping"], queryFn: getShippingQuote });
+  const chosen = (() => {
+    const data = quote.data;
+    if (!data?.selected) return [];
+    const find = (options: ShippingOption[], carrierId: string) => options.find((option) => option.carrierId === carrierId);
+    if (data.selected.community) {
+      const pick = data.selected.choices[0];
+      const option = pick && data.community?.options.find((item) => item.carrierId === pick.carrierId && item.consolidatorChannelId === pick.channelId);
+      return option ? [{ key: "community", label: t("communityChosen", { consolidator: option.consolidator }), option }] : [];
+    }
+    return data.groups.flatMap((group) => {
+      const pick = data.selected?.choices.find((choice) => choice.channelId === group.channelId);
+      const option = pick && find(group.options, pick.carrierId);
+      return option ? [{ key: group.channelId, label: group.workshop, option }] : [];
+    });
+  })();
 
   const ready = Boolean(order.shippingAddress && order.shippingLines?.length && selectedPaymentMethodCode);
   const reserved = Boolean(jobId);
@@ -110,7 +128,7 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
         </h3>
         <p className="mt-1 text-sm">{t(reserved ? "paymentWindowRunning" : "paymentWindowBody")}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
-          <li>{t("paymentWindowPay")}</li>
+          <li>{multiple ? t("paymentWindowPay") : t("paymentWindowPaySingle")}</li>
           <li>{t("paymentWindowProof")}</li>
           <li>{t("paymentWindowAgree")}</li>
         </ul>
@@ -211,15 +229,24 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
             <div className="text-sm space-y-3">
               {/* ECOMM-123: el detalle de lo elegido en el paso 2: método, costo, destino y quién envía. */}
               <dl className="space-y-1.5" data-shipping-detail>
-                <div>
-                  <dt className="sr-only">{t("shippingMethodLabel")}</dt>
-                  <dd className="font-medium">{shippingLine.shippingMethod.name}</dd>
-                </div>
-                {shippingLine.shippingMethod.description && (
-                  <dd className="text-muted-foreground" dangerouslySetInnerHTML={{ __html: safeHtml(shippingLine.shippingMethod.description) }} />
-                )}
+                {chosen.length ? chosen.map(({ key, label, option }) => (
+                  <div key={key} className="rounded-md border bg-muted/30 p-2" data-shipping-choice>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="font-medium">{option.name}</dd>
+                    <dd className="text-xs text-muted-foreground">{[option.service, option.days].filter(Boolean).join(" · ")}</dd>
+                    <dd className="text-xs font-medium">{option.price === 0 ? t("free") : <Price value={option.price} currencyCode={order.currencyCode} />}</dd>
+                  </div>
+                )) : <>
+                  <div>
+                    <dt className="sr-only">{t("shippingMethodLabel")}</dt>
+                    <dd className="font-medium">{shippingLine.shippingMethod.name}</dd>
+                  </div>
+                  {shippingLine.shippingMethod.description && (
+                    <dd className="text-muted-foreground" dangerouslySetInnerHTML={{ __html: safeHtml(shippingLine.shippingMethod.description) }} />
+                  )}
+                </>}
                 <div className="flex flex-wrap gap-x-1">
-                  <dt className="text-muted-foreground">{t("shippingCostLabel")}:</dt>
+                  <dt className="text-muted-foreground">{t(chosen.length > 1 ? "shippingCostTotalLabel" : "shippingCostLabel")}:</dt>
                   <dd className="font-medium">{shippingLine.priceWithTax === 0 ? t("free") : <Price value={shippingLine.priceWithTax} currencyCode={order.currencyCode} />}</dd>
                 </div>
                 {order.shippingAddress?.city && (
@@ -228,7 +255,7 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
                     <dd>{[order.shippingAddress.city, order.shippingAddress.province].filter(Boolean).join(", ")}</dd>
                   </div>
                 )}
-                {workshops.length > 0 && (
+                {workshops.length > 0 && !chosen.length && (
                   <div className="flex flex-wrap gap-x-1">
                     <dt className="text-muted-foreground">{t(multiple ? "shippingFromMany" : "shippingFromOne")}:</dt>
                     <dd>{workshops.map((workshop) => workshop.name).join(", ")}</dd>

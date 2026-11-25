@@ -28,6 +28,9 @@ test('ECOMM-123: el paso de pago no muestra los mÃ©todos de Vendure y habla de Â
     assert.match(review, /multiple \? t\("payEachWorkshopShort", \{ count: workshops\.length \}\) : t\("payWorkshopShort"/);
     assert.match(review, /multiple \? t\("manualReserve"\) : t\("manualReserveSingle"/);
     assert.match(review, /data-shipping-detail/);
+    assert.match(review, /queryKey: \["marketplace-shipping"\], queryFn: getShippingQuote/, 'transportista de cada taller (ECOMM-118)');
+    assert.match(review, /data-shipping-choice/);
+    assert.match(review, /multiple \? t\("paymentWindowPay"\) : t\("paymentWindowPaySingle"\)/);
     assert.match(review, /shippingDestinationLabel/);
     assert.doesNotMatch(read('features/checkout/routes/checkout-provider.tsx'), /paymentMethods\.length === 1 \? paymentMethods\[0\]\.code/);
 });

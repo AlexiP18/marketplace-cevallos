@@ -73,7 +73,13 @@
     "consolidatedBy": "gebündelt von {workshop}",
     "perWorkshopNote": "Jede Werkstatt verschickt ihre Paare getrennt, daher zahlst du einen Versand pro Werkstatt.",
     "shippingTotal": "Versand",
-    "zones": {"LOCAL": "Lokal (gleicher Kanton)", "PROVINCIAL": "Gleiche Provinz", "REGIONAL": "Regional (Nachbarprovinzen)", "NACIONAL": "National", "GALAPAGOS": "Galápagos"},
+    "zones": {
+      "LOCAL": "Lokal (gleicher Kanton)",
+      "PROVINCIAL": "Gleiche Provinz",
+      "REGIONAL": "Regional (Nachbarprovinzen)",
+      "NACIONAL": "National",
+      "GALAPAGOS": "Galápagos"
+    },
     "noShippingMethods": "Keine Versandarten verfügbar. Bitte überprüfen Sie Ihre Adresse.",
     "free": "KOSTENLOS",
     "continueToPayment": "Weiter zur Zahlung",
@@ -195,6 +201,9 @@
     },
     "whatsappPayMessage": "Hallo {workshop}, ich habe die Bestellung {code} bei CalzArte über {amount} aufgegeben und zahle mit {method}. Kannst du mir bei Zahlung und Lieferung helfen?",
     "whatsappPayHint": "Fragen zu Zahlung oder Lieferung? Schreib {workshop} auf WhatsApp.",
-    "whatsappPayButton": "Über WhatsApp abstimmen"
+    "whatsappPayButton": "Über WhatsApp abstimmen",
+    "communityChosen": "Gemeinsamer Versand (bündelt {consolidator})",
+    "shippingCostTotalLabel": "Gesamtkosten",
+    "paymentWindowPaySingle": "Die Zahlung an die Werkstatt abschließen."
   }
 }

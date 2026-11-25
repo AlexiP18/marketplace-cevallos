@@ -73,7 +73,13 @@
     "consolidatedBy": "lo consolida {workshop}",
     "perWorkshopNote": "Cada taller envía sus pares por separado, así que pagas un envío por taller.",
     "shippingTotal": "Envío",
-    "zones": {"LOCAL": "Local (mismo cantón)", "PROVINCIAL": "Provincial", "REGIONAL": "Regional (provincias vecinas)", "NACIONAL": "Nacional", "GALAPAGOS": "Galápagos"},
+    "zones": {
+      "LOCAL": "Local (mismo cantón)",
+      "PROVINCIAL": "Provincial",
+      "REGIONAL": "Regional (provincias vecinas)",
+      "NACIONAL": "Nacional",
+      "GALAPAGOS": "Galápagos"
+    },
     "noShippingMethods": "No hay métodos de envío disponibles. Revisa tu dirección.",
     "free": "GRATIS",
     "continueToPayment": "Continuar al pago",
@@ -195,6 +201,9 @@
     },
     "whatsappPayMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount} y voy a pagar con {method}. ¿Me ayudas a coordinar el pago y la entrega?",
     "whatsappPayHint": "¿Dudas sobre el pago o la entrega? Escribe a {workshop} por WhatsApp.",
-    "whatsappPayButton": "Coordinar por WhatsApp"
+    "whatsappPayButton": "Coordinar por WhatsApp",
+    "communityChosen": "Envío comunitario (consolida {consolidator})",
+    "shippingCostTotalLabel": "Costo total",
+    "paymentWindowPaySingle": "Hacer efectivo el pago al taller."
   }
 }
