@@ -117,6 +117,10 @@
     "identificationHint": "Opcional para comprar al detal; necesaria para cotizar al por mayor (Mayorista B2B).",
     "addressSaveError": "No se pudo guardar la dirección",
     "addressDeleteError": "No se pudo eliminar la dirección",
-    "addressDefaultError": "No se pudo marcar la dirección como predeterminada"
+    "addressDefaultError": "No se pudo marcar la dirección como predeterminada",
+    "paymentSentTitle": "Recibimos tu pago",
+    "paymentSentBody": "Cada taller revisará tu pago o tu comprobante y te avisaremos por correo. Mientras tanto, puedes seguir comprando: tu carrito quedó libre.",
+    "pendingPaymentTitle": "Pago de este pedido",
+    "keepShopping": "Seguir comprando"
   }
 }

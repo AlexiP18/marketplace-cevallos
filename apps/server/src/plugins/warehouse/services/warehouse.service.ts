@@ -114,8 +114,9 @@ export class WarehouseService {
     }
 
     /** Pedido activo del comprador, bloqueado, con sus pedidos hijo por taller (también bloqueados). */
-    private async customerOrderWithChildren(tx: RequestContext, ctx: RequestContext) {
-        const id = ctx.session?.activeOrderId;
+    /** Pedido del comprador (su carrito, o el indicado por ECOMM-131) con sus partes por taller, bloqueados. */
+    private async customerOrderWithChildren(tx: RequestContext, ctx: RequestContext, orderId?: ID) {
+        const id = orderId ?? ctx.session?.activeOrderId;
         if (!id) throw new ForbiddenError();
         await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [id]);
         const order = await this.connection.findOneInChannel(tx, Order, id, tx.channelId, {relations: ['customer.user']});
@@ -145,9 +146,9 @@ export class WarehouseService {
      * Comprobante del comprador para la parte de un taller (`channelCode`). El importe debe ser el del
      * pedido de ese taller; solo se registra en su pedido hijo y queda pendiente de revisión en Bodega.
      */
-    async saveCustomerProof(ctx: RequestContext, input: {channelCode: string; reference: string; institution: string; amount: number; file: string}, expiresAt: Date) {
+    async saveCustomerProof(ctx: RequestContext, input: {channelCode: string; reference: string; institution: string; amount: number; file: string}, expiresAt: Date, orderId?: ID) {
         return this.connection.withTransaction(ctx, async tx => {
-            const {children} = await this.customerOrderWithChildren(tx, ctx);
+            const {children} = await this.customerOrderWithChildren(tx, ctx, orderId);
             if (expiresAt <= new Date()) throw new UserInputError('La reserva expiró.');
             if (!children.length) throw new UserInputError('El pedido todavía no está preparado para recibir comprobantes.');
             for (const child of children) {
@@ -171,9 +172,27 @@ export class WarehouseService {
     }
 
     /** Qué pagar a cada taller del pedido activo: importe exacto, QR, cuenta de transferencia y estado del comprobante. */
-    async paymentInstructions(ctx: RequestContext) {
+    /**
+     * ECOMM-131: cada parte vigente del pedido está pagada o tiene un comprobante enviado o aprobado. Las partes
+     * canceladas (reserva vencida) no cuentan; sin partes vigentes no hay nada que esperar.
+     */
+    async allPartsSubmitted(ctx: RequestContext, orderId: ID) {
         return this.connection.withTransaction(ctx, async tx => {
-            const {children} = await this.customerOrderWithChildren(tx, ctx);
+            const live = (await this.customerOrderWithChildren(tx, ctx, orderId)).children.filter(child => child.state !== 'Cancelled');
+            if (!live.length) return false;
+            for (const child of live) {
+                if (child.payments.some(payment => ['Settled', 'Authorized'].includes(payment.state))) continue;
+                const seller = await this.childSeller(tx, child);
+                const record = await this.connection.getRepository(tx, WarehouseOrderOperation).findOneBy({orderId: Number(child.id), channelId: Number(seller.channel.id)});
+                if (!['PENDING', 'APPROVED'].includes(String(record?.details?.status))) return false;
+            }
+            return true;
+        });
+    }
+
+    async paymentInstructions(ctx: RequestContext, orderId?: ID) {
+        return this.connection.withTransaction(ctx, async tx => {
+            const {children} = await this.customerOrderWithChildren(tx, ctx, orderId);
             const result = [];
             for (const child of children) {
                 // ECOMM-127: la parte de un taller cuya reserva venció (pedido cancelado) ya no se paga.

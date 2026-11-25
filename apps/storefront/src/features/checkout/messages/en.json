@@ -212,6 +212,8 @@
     "whatsappPayButton": "Arrange on WhatsApp",
     "communityChosen": "Community shipping (consolidated by {consolidator})",
     "shippingCostTotalLabel": "Total cost",
-    "paymentWindowPaySingle": "Complete the payment to the workshop."
+    "paymentWindowPaySingle": "Complete the payment to the workshop.",
+    "keepShopping": "Keep shopping",
+    "keepShoppingWhileReview": "You can keep shopping while the workshop reviews your payment. This order stays in “My orders”."
   }
 }

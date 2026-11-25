@@ -117,6 +117,10 @@
     "identificationHint": "Optional für Einzelkäufe; erforderlich für Großhandelsanfragen (B2B).",
     "addressSaveError": "Die Adresse konnte nicht gespeichert werden",
     "addressDeleteError": "Die Adresse konnte nicht gelöscht werden",
-    "addressDefaultError": "Die Standardadresse konnte nicht festgelegt werden"
+    "addressDefaultError": "Die Standardadresse konnte nicht festgelegt werden",
+    "paymentSentTitle": "Wir haben deine Zahlung erhalten",
+    "paymentSentBody": "Jede Werkstatt prüft deine Zahlung oder deinen Beleg und wir informieren dich per E-Mail. In der Zwischenzeit kannst du weiter einkaufen: dein Warenkorb ist wieder frei.",
+    "pendingPaymentTitle": "Zahlung dieser Bestellung",
+    "keepShopping": "Weiter einkaufen"
   }
 }

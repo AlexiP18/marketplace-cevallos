@@ -7,6 +7,7 @@ import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {mutate} from '@/platform/vendure/api';
 import {setAuthToken} from '@/platform/vendure/auth-token';
 import {getActiveCustomer} from '@/features/account/customer';
+import {cartErrorMessage} from '@/features/cart/cart-error';
 
 export type AddToCartResult =
     | {success: true; order: unknown}
@@ -33,7 +34,7 @@ export async function addToCart(variantId: string, quantity = 1): Promise<AddToC
             updateTag('active-order');
             return {success: true, order: result.data.addItemToOrder};
         }
-        return {success: false, error: result.data.addItemToOrder.message};
+        return {success: false, error: await cartErrorMessage(result.data.addItemToOrder)};
     } catch {
         return {success: false, error: t('failedAddToCart')};
     }

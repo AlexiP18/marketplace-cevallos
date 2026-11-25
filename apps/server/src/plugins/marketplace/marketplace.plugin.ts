@@ -38,12 +38,13 @@ const reservationSchema = gql`
             "Agrega una curva del catálogo Mayorista B2B (6 o 12 pares); exige cédula o RUC válidos (ECOMM-82)."
             addWholesaleItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
         }
-        extend type Mutation { createSellerPayPalOrder(channelCode: String!): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
+        # ECOMM-131: con orderCode, el pago se hace sobre un pedido del comprador que ya no es su carrito (desde «Mis pedidos»).
+        extend type Mutation { createSellerPayPalOrder(channelCode: String!, orderCode: String): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!, orderCode: String): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!, orderCode: String): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
         type SellerPaymentBankAccount { bankName: String! accountType: String! accountNumber: String! accountHolderName: String accountHolderId: String }
         type SellerPaymentWallet { wallet: String! name: String! qr: Asset paymentUrl: String }
         type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal "WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123)." whatsapp: String }
         type SellerPaymentPayPal { clientId: String! environment: String! }
-        extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions: [SellerPaymentInstruction!]! }
+        extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions(orderCode: String): [SellerPaymentInstruction!]! }
         "Provincia de Ecuador (código ISO 3166-2) con sus cantones, para el formulario de dirección (ECOMM-122)."
         type EcuadorProvince { code: String! name: String! cities: [String!]! }
         extend type Query { ecuadorProvinces: [EcuadorProvince!]! }

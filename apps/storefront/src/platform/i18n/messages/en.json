@@ -24,6 +24,7 @@
     "failedPasswordReset": "Failed to request password reset",
     "verificationTokenRequired": "Verification token is required",
     "failedAddToCart": "Failed to add item to cart",
+    "pendingPaymentCart": "Your cart has a reserved order awaiting payment. Finish paying or sending the receipt at Checkout, then you can keep shopping.",
     "phoneRequired": "Enter your mobile phone: it is required.",
     "ecuadorId": {
       "format": "An ID has 10 digits and a RUC 13.",

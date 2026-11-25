@@ -25,10 +25,12 @@ export default async function OrderDetailPage(props: OrderDetailPageProps) {
     const orderPromise = props.params.then(({code}) =>
         query(GetOrderDetailQuery, {code}, {useAuthToken: true, fetch: {}})
     );
+    // ECOMM-131: el checkout llega aquí con `?pago=enviado` cuando ya no queda nada por pagar.
+    const paymentSentPromise = props.searchParams.then(params => params.pago === 'enviado');
 
     return (
         <Suspense fallback={<div className="p-8 text-center">{t('loading')}</div>}>
-            <OrderDetail orderPromise={orderPromise} />
+            <OrderDetail orderPromise={orderPromise} paymentSentPromise={paymentSentPromise} />
         </Suspense>
     );
 }

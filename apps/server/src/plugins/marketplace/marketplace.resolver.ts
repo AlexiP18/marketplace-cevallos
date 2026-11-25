@@ -1,7 +1,7 @@
 import { WarehouseService } from '../warehouse/services/warehouse.service';
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Controller, Get, Param, Res } from '@nestjs/common';
-import { Allow, Ctx, Order, OrderLine, Permission, RequestContext, Transaction, UserInputError } from '@vendure/core';
+import { Allow, Ctx, ID, Order, OrderLine, Permission, RequestContext, Transaction, UserInputError } from '@vendure/core';
 import { Response } from 'express';
 import { createReadStream } from 'node:fs';
 import { ReservationService } from './reservation.service';
@@ -24,33 +24,46 @@ export class MarketplaceCheckoutResolver {
     @Transaction() @Allow(Permission.UpdateOrder, Permission.Owner) @Mutation()
     addWholesaleItemsToOrder(@Ctx() ctx: RequestContext, @Args('inputs') inputs: CurveLine[]) { return this.wholesale.addCurve(ctx, inputs); }
     @Allow(Permission.Owner) @Mutation()
-    async createSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string) {
-        await this.activeReservationDeadline(ctx, channelCode);
-        return this.paypal.createOrder(ctx, channelCode);
+    async createSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('orderCode') orderCode?: string | null) {
+        const orderId = await this.reservations.customerCheckoutOrderId(ctx, orderCode);
+        await this.activeReservationDeadline(ctx, orderId, channelCode);
+        return this.paypal.createOrder(ctx, channelCode, orderId);
     }
     /** La reserva debe seguir vigente antes de capturar: así no se cobra un pedido ya liberado. */
     @Allow(Permission.Owner) @Mutation()
-    async captureSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('paypalOrderId') paypalOrderId: string) {
-        await this.activeReservationDeadline(ctx, channelCode);
-        return this.paypal.capture(ctx, channelCode, paypalOrderId);
+    async captureSellerPayPalOrder(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('paypalOrderId') paypalOrderId: string, @Args('orderCode') orderCode?: string | null) {
+        const orderId = await this.reservations.customerCheckoutOrderId(ctx, orderCode);
+        await this.activeReservationDeadline(ctx, orderId, channelCode);
+        const result = await this.paypal.capture(ctx, channelCode, paypalOrderId, orderId);
+        await this.releaseSubmittedCart(ctx, orderId);
+        return result;
     }
     @Allow(Permission.Owner) @Mutation()
-    async submitActiveOrderPaymentProof(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('reference') reference: string, @Args('institution') institution: string, @Args('amount') amount: number, @Args('file') file: string) {
-        const expiresAt = await this.activeReservationDeadline(ctx, channelCode);
-        return this.warehouse.saveCustomerProof(ctx, {channelCode, reference, institution, amount, file}, expiresAt);
+    async submitActiveOrderPaymentProof(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('reference') reference: string, @Args('institution') institution: string, @Args('amount') amount: number, @Args('file') file: string, @Args('orderCode') orderCode?: string | null) {
+        const orderId = await this.reservations.customerCheckoutOrderId(ctx, orderCode);
+        const expiresAt = await this.activeReservationDeadline(ctx, orderId, channelCode);
+        const result = await this.warehouse.saveCustomerProof(ctx, {channelCode, reference, institution, amount, file}, expiresAt, orderId);
+        await this.releaseSubmittedCart(ctx, orderId);
+        return result;
     }
     @Allow(Permission.Owner) @Query()
-    async activeOrderPaymentInstructions(@Ctx() ctx: RequestContext) {
-        await this.activeReservationDeadline(ctx);
-        return this.warehouse.paymentInstructions(ctx);
+    async activeOrderPaymentInstructions(@Ctx() ctx: RequestContext, @Args('orderCode') orderCode?: string | null) {
+        const orderId = await this.reservations.customerCheckoutOrderId(ctx, orderCode);
+        await this.activeReservationDeadline(ctx, orderId);
+        return this.warehouse.paymentInstructions(ctx, orderId);
     }
     /**
-     * Plazo vigente del pedido activo. Con `channelCode`, el de la reserva de ese taller, que debe estar pendiente y vigente
+     * ECOMM-131: cuando cada parte está pagada o tiene su comprobante enviado, el pedido deja de ser el carrito y el
+     * comprador puede seguir comprando mientras el taller revisa. Un comprobante rechazado se reenvía desde «Mis pedidos».
+     */
+    private async releaseSubmittedCart(ctx: RequestContext, orderId: ID) {
+        if (await this.warehouse.allPartsSubmitted(ctx, orderId)) await this.reservations.releaseCart(ctx, orderId);
+    }
+    /**
+     * Plazo vigente del pedido. Con `channelCode`, el de la reserva de ese taller, que debe estar pendiente y vigente
      * (ECOMM-127: un taller pudo extender la suya aunque la de otro venciera). Sin él, el más próximo de las vigentes.
      */
-    private async activeReservationDeadline(ctx: RequestContext, channelCode?: string) {
-        const id = ctx.session?.activeOrderId;
-        if (!id) throw new UserInputError('No existe carrito activo.');
+    private async activeReservationDeadline(ctx: RequestContext, id: ID, channelCode?: string) {
         const now = new Date();
         const live = (await this.reservations.forOrder(ctx, id)).filter(r => r.status === 'PENDING' && new Date(r.expiresAt) > now);
         if (!live.length) throw new UserInputError('La reserva no está vigente.');

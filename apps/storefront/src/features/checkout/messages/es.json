@@ -212,6 +212,8 @@
     "whatsappPayButton": "Coordinar por WhatsApp",
     "communityChosen": "Envío comunitario (consolida {consolidator})",
     "shippingCostTotalLabel": "Costo total",
-    "paymentWindowPaySingle": "Hacer efectivo el pago al taller."
+    "paymentWindowPaySingle": "Hacer efectivo el pago al taller.",
+    "keepShopping": "Seguir comprando",
+    "keepShoppingWhileReview": "Puedes seguir comprando mientras el taller revisa tu pago. Este pedido queda en «Mis pedidos»."
   }
 }

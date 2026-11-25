@@ -117,6 +117,10 @@
     "identificationHint": "Optional for retail purchases; required for wholesale quotes (B2B).",
     "addressSaveError": "Could not save the address",
     "addressDeleteError": "Could not delete the address",
-    "addressDefaultError": "Could not set the default address"
+    "addressDefaultError": "Could not set the default address",
+    "paymentSentTitle": "We received your payment",
+    "paymentSentBody": "Each workshop will review your payment or receipt and we will email you. Meanwhile you can keep shopping: your cart is free again.",
+    "pendingPaymentTitle": "Payment for this order",
+    "keepShopping": "Keep shopping"
   }
 }

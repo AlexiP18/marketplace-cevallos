@@ -1,7 +1,7 @@
 'use client';
 
 import {use} from 'react';
-import {ChevronLeft} from 'lucide-react';
+import {CheckCircle2, ChevronLeft} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Separator} from '@/components/ui/separator';
@@ -11,6 +11,7 @@ import {Link} from '@/platform/i18n/navigation';
 import {Price} from '@/features/pricing/price';
 import {OrderStatusBadge} from '@/features/orders/order-status-badge';
 import {ReservationCountdown, ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
+import {OrderPaymentPanel} from '@/features/checkout/order-payment';
 import {formatDate} from '@/platform/i18n/format';
 import {useLocale, useTranslations} from 'next-intl';
 import type {ResultOf} from '@/platform/vendure/graphql';
@@ -24,10 +25,14 @@ type OrderShippingLine = NonNullable<OrderByCode['shippingLines']>[number];
 
 interface OrderDetailProps {
     orderPromise: Promise<{ data: ResultOf<typeof GetOrderDetailQuery>; token?: string }>;
+    paymentSentPromise?: Promise<boolean>;
 }
 
-export function OrderDetail({orderPromise}: OrderDetailProps) {
+const NO_NOTICE = Promise.resolve(false);
+
+export function OrderDetail({orderPromise, paymentSentPromise = NO_NOTICE}: OrderDetailProps) {
     const {data} = use(orderPromise);
+    const paymentSent = use(paymentSentPromise);
     const locale = useLocale();
     const t = useTranslations('Account');
     const order = data.orderByCode;
@@ -54,8 +59,26 @@ export function OrderDetail({orderPromise}: OrderDetailProps) {
                 </div>
             </div>
 
+            {paymentSent && (
+                <div role="status" className="mb-6 flex flex-col gap-3 rounded-lg border border-emerald-600/40 bg-emerald-50 p-4 text-sm dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex gap-3">
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true"/>
+                        <div>
+                            <p className="font-semibold">{t('paymentSentTitle')}</p>
+                            <p className="text-muted-foreground">{t('paymentSentBody')}</p>
+                        </div>
+                    </div>
+                    <Button render={<Link href="/" />} nativeButton={false} className="shrink-0">{t('keepShopping')}</Button>
+                </div>
+            )}
             <ReservationCountdown orderCode={order.code} />
             <ReservationFloatingTimer orderCode={order.code} />
+            {/* ECOMM-131: pagar o reenviar un comprobante rechazado aunque el pedido ya no sea el carrito. */}
+            {order.state === 'ArrangingPayment' && (
+                <section className="mb-6" aria-label={t('pendingPaymentTitle')}>
+                    <OrderPaymentPanel orderCode={order.code} />
+                </section>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
                     <Card>

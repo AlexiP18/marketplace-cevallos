@@ -15,6 +15,7 @@ import { ProofUpload } from "@/features/catalog/proof-upload";
 import type { ProofDraft } from "@/features/catalog/purchase";
 import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
 import { PayPalButton } from "./paypal-button";
+import { Link } from "@/platform/i18n/navigation";
 import type { WorkshopPaymentKind } from "../../payment-choice.mjs";
 import { whatsappPayHref, WhatsappPayLink } from "../../whatsapp-pay-link";
 
@@ -22,14 +23,19 @@ import { whatsappPayHref, WhatsappPayLink } from "../../whatsapp-pay-link";
  * Pago a cada taller tras reservar: por cada taller muestra el importe exacto de su parte y sus formas
  * de cobro. Con PayPal el pago queda confirmado al instante (el servidor lo verifica con PayPal); con QR
  * o transferencia se adjunta un comprobante que el despachador del taller valida en Bodega.
+ *
+ * ECOMM-131: en el checkout llega `jobId` (la reserva recién hecha); en «Mis pedidos», `orderCode`. Una vez conocido
+ * el código, todo se hace sobre ese pedido, porque deja de ser el carrito al pagar o enviar cada comprobante.
  */
-export function ManualPaymentPanel({ jobId, kind, onReservationLost }: { jobId: string; kind?: WorkshopPaymentKind | null; onReservationLost: () => void }) {
+export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationLost }: { jobId?: string; orderCode?: string; kind?: WorkshopPaymentKind | null; onReservationLost?: () => void }) {
   const t = useTranslations("Checkout");
   const client = useQueryClient();
+  const queryKey = ["payment-instructions", jobId || orderCode];
   const instructions = useQuery({
-    queryKey: ["payment-instructions", jobId],
+    queryKey,
     queryFn: async () => {
-      const result = await getPaymentInstructions(jobId);
+      const known = orderCode ?? client.getQueryData<PaymentInstructionsResult>(queryKey)?.orderCode ?? null;
+      const result = await getPaymentInstructions(jobId, known);
       if (result.error) throw new Error(result.error);
       return result;
     },
@@ -47,7 +53,7 @@ export function ManualPaymentPanel({ jobId, kind, onReservationLost }: { jobId: 
     return (
       <div role="alert" className="space-y-3 rounded-md border border-destructive/40 p-3 text-sm">
         <p className="text-destructive">{instructions.error instanceof Error ? instructions.error.message : t("unexpectedError")}</p>
-        <Button type="button" variant="outline" onClick={onReservationLost}>{t("reserveAgain")}</Button>
+        {onReservationLost && <Button type="button" variant="outline" onClick={onReservationLost}>{t("reserveAgain")}</Button>}
       </div>
     );
   }
@@ -66,16 +72,20 @@ export function ManualPaymentPanel({ jobId, kind, onReservationLost }: { jobId: 
         <WorkshopPayment
           key={item.channelCode}
           jobId={jobId}
+          orderCode={orderCode ?? details.orderCode ?? null}
           instruction={item}
           details={details}
           kind={kind ?? null}
-          onSent={() => client.invalidateQueries({ queryKey: ["payment-instructions", jobId] })}
+          onSent={() => client.invalidateQueries({ queryKey })}
         />
       ))}
       {done && (
-        <p role="status" className="border border-primary p-4 text-sm">
-          {allPaid ? t("allPaid") : t("allProofsSent")}
-        </p>
+        <div role="status" className="space-y-3 border border-primary p-4 text-sm">
+          <p>{allPaid ? t("allPaid") : t("allProofsSent")}</p>
+          {/* ECOMM-131: el pedido ya no es el carrito; se puede seguir comprando mientras el taller revisa. */}
+          <p className="text-muted-foreground">{t("keepShoppingWhileReview")}</p>
+          <Button render={<Link href="/" />} nativeButton={false} variant="outline">{t("keepShopping")}</Button>
+        </div>
       )}
     </section>
   );
@@ -96,7 +106,7 @@ function TransferRow({ label, value, copy, mono }: { label: string; value: React
   );
 }
 
-function WorkshopPayment({ jobId, instruction, details, kind, onSent }: { jobId: string; instruction: PaymentInstruction; details: PaymentDetails; kind: WorkshopPaymentKind | null; onSent: () => void }) {
+function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent }: { jobId: string; orderCode: string | null; instruction: PaymentInstruction; details: PaymentDetails; kind: WorkshopPaymentKind | null; onSent: () => void }) {
   const t = useTranslations("Checkout");
   const handleStale = useStaleDeploymentHandler();
   const intlLocale = toIntlLocale(useLocale());
@@ -132,7 +142,7 @@ function WorkshopPayment({ jobId, instruction, details, kind, onSent }: { jobId:
         institution: proof.institution,
         amount: instruction.amount,
         file: proof.file,
-      });
+      }, orderCode);
       setProof(null);
       onSent();
     } catch (cause) {
@@ -189,12 +199,12 @@ function WorkshopPayment({ jobId, instruction, details, kind, onSent }: { jobId:
                       <PayPalButton
                         config={{ clientId: instruction.paypal.clientId, currencyCode: instruction.currencyCode }}
                         disabled={busy}
-                        createOrder={() => createSellerPayPalOrder(jobId, instruction.channelCode)}
+                        createOrder={() => createSellerPayPalOrder(jobId, instruction.channelCode, orderCode)}
                         onApprove={async (paypalOrderId) => {
                           setBusy(true);
                           setError("");
                           try {
-                            await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId);
+                            await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId, orderCode);
                             onSent();
                           } catch (cause) {
                             if (handleStale(cause)) return;

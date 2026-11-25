@@ -212,6 +212,8 @@
     "whatsappPayButton": "Über WhatsApp abstimmen",
     "communityChosen": "Gemeinsamer Versand (bündelt {consolidator})",
     "shippingCostTotalLabel": "Gesamtkosten",
-    "paymentWindowPaySingle": "Die Zahlung an die Werkstatt abschließen."
+    "paymentWindowPaySingle": "Die Zahlung an die Werkstatt abschließen.",
+    "keepShopping": "Weiter einkaufen",
+    "keepShoppingWhileReview": "Du kannst weiter einkaufen, während die Werkstatt deine Zahlung prüft. Diese Bestellung bleibt unter „Meine Bestellungen“."
   }
 }

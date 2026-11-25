@@ -86,8 +86,9 @@ test('ECOMM-127: con varios talleres, se paga la parte vigente aunque otra haya 
         ],
         channelIdForCode: async (_ctx, code) => ({ gusmar: 3, wonderland: 4 })[code] ?? null,
     };
+    // ECOMM-131: el resolver ubica antes el pedido (carrito o código) y pasa su id.
     const session = { session: { activeOrderId: 47 } };
-    assert.equal((await resolver.activeReservationDeadline(session, 'wonderland')).toISOString(), later);
-    await assert.rejects(resolver.activeReservationDeadline(session, 'gusmar'), /de este taller no está vigente/);
-    assert.equal((await resolver.activeReservationDeadline(session)).toISOString(), later, 'sin taller: la vigente más próxima');
+    assert.equal((await resolver.activeReservationDeadline(session, 47, 'wonderland')).toISOString(), later);
+    await assert.rejects(resolver.activeReservationDeadline(session, 47, 'gusmar'), /de este taller no está vigente/);
+    assert.equal((await resolver.activeReservationDeadline(session, 47)).toISOString(), later, 'sin taller: la vigente más próxima');
 });

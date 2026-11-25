@@ -24,6 +24,7 @@
     "failedPasswordReset": "No se pudo solicitar el restablecimiento de contraseña",
     "verificationTokenRequired": "Se necesita el código de verificación",
     "failedAddToCart": "No se pudo agregar el producto al carrito",
+    "pendingPaymentCart": "Tu carrito tiene un pedido reservado que espera el pago. Termina de pagar o de enviar el comprobante en «Finalizar compra» y luego podrás seguir comprando.",
     "phoneRequired": "Ingresa tu celular: es obligatorio.",
     "ecuadorId": {
       "format": "La cédula tiene 10 dígitos y el RUC 13.",

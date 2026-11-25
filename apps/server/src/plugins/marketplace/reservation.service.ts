@@ -424,6 +424,35 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         return expiresAt;
     }
 
+    /**
+     * ECOMM-131: pedido sobre el que paga el comprador. Sin código, su carrito; con código, un pedido agregado suyo de
+     * este canal, para pagar o reenviar un comprobante desde «Mis pedidos» cuando ya no es su carrito.
+     */
+    async customerCheckoutOrderId(ctx: RequestContext, orderCode?: string | null): Promise<ID> {
+        if (!orderCode) {
+            const id = ctx.session?.activeOrderId;
+            if (!id) throw new UserInputError('No existe carrito activo.');
+            return id;
+        }
+        if (!ctx.activeUserId) throw new ForbiddenError();
+        const [row] = await this.connection.getRepository(ctx, Order).query(
+            `SELECT o.id FROM "order" o
+               JOIN customer c ON c.id = o."customerId"
+               JOIN order_channels_channel oc ON oc."orderId" = o.id AND oc."channelId" = $3
+              WHERE o.code = $1 AND o.type = 'Aggregate' AND c."userId" = $2`,
+            [orderCode, ctx.activeUserId, ctx.channelId]);
+        // Mismo error si no existe o es de otra persona: el código no sirve para enumerar pedidos.
+        if (!row) throw new ForbiddenError();
+        return row.id;
+    }
+
+    /** ECOMM-131: el pedido deja de ser el carrito del comprador; Vendure abre uno nuevo al agregar otro producto. */
+    async releaseCart(ctx: RequestContext, orderId: ID) {
+        await this.connection.getRepository(ctx, Order).query(
+            `UPDATE "order" SET active = false, "orderPlacedAt" = COALESCE("orderPlacedAt", now())
+              WHERE id = $1 AND type = 'Aggregate' AND active = true AND state = 'ArrangingPayment'`, [orderId]);
+    }
+
     /** Canal de un taller por su código, para ubicar su reserva dentro del pedido activo (ECOMM-127). */
     async channelIdForCode(ctx: RequestContext, code: string): Promise<number | null> {
         const [row] = await this.connection.getRepository(ctx, Order).query('SELECT id FROM channel WHERE code = $1', [code]);
