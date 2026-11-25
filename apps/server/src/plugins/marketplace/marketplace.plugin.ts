@@ -49,6 +49,8 @@ const reservationSchema = gql`
         extend type Mutation {
             generateMarketplaceLabels(input: JSON!): MarketplaceFileJob!
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!
+            "Extiende el plazo de pago de un pedido del almacén activo por acuerdo con el comprador (1 a 72 horas, ECOMM-127)."
+            extendWarehouseReservation(orderId: ID!, hours: Int!, reason: String!): DateTime!
         }
         extend type Query { marketplaceFileJob(id: ID!): MarketplaceFileJob! currentSellerPayPal: SellerPayPalStatus! }
         type SellerPayPalStatus { available: Boolean! configured: Boolean! clientId: String environment: String verifiedAt: DateTime }

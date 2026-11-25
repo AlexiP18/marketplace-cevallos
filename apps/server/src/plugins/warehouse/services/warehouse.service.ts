@@ -52,6 +52,11 @@ export class WarehouseService {
         return order;
     }
 
+    /** Para otros dominios: exige que el usuario administre o despache el almacén dueño del pedido (ECOMM-127). */
+    async assertDispatchOrder(ctx: RequestContext, orderId: ID) {
+        await this.operationalOrder(ctx, orderId);
+    }
+
     async dispatchOrders(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
         const query = () => this.connection.getRepository(ctx, Order).createQueryBuilder('o')

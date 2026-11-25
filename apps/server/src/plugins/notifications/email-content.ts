@@ -106,6 +106,18 @@ export function orderCancelledVars(data: SellerOrderData, reason: string | undef
     };
 }
 
+/** ECOMM-127: el taller extendió el plazo de pago por acuerdo con el comprador. */
+export function reservationExtendedVars(data: SellerOrderData, extension: { expiresAt: Date; reason: string }, links: Links) {
+    return {
+        customerName: firstName(data.order.customer),
+        workshop: data.workshop.businessName,
+        orderCode: customerCode(data),
+        deadline: formatDateTime(extension.expiresAt),
+        reason: extension.reason,
+        actionUrl: links.checkout,
+    };
+}
+
 /** Aviso al taller: usa el código de su pedido, que es el que muestra «Pagos y despacho». */
 export function sellerNewSaleVars(data: SellerOrderData, links: Links) {
     const { order } = data;

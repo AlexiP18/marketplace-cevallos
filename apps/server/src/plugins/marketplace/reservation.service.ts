@@ -13,6 +13,7 @@ import { MarketplaceReservation } from './marketplace-reservation.entity';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { jobContext } from './job-context';
 import { MarketplaceOrderReservedEvent } from './events/order-reserved.event';
+import { MarketplaceReservationExtendedEvent } from './events/reservation-extended.event';
 import { AGGREGATE_CANCELLED_REASON, RESERVATION_EXPIRED_REASON } from './order-cancellation';
 const stockTiming=channel('marketplace.stock-admission');
 export function checkoutStockDecision(job:Pick<Job,'data'|'progress'>):StockDecision|undefined {
@@ -381,6 +382,37 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         }
         await this.expiration.add('sync', {}, { delay: 1000 }).catch(() => {});
     }
+    /**
+     * El taller extiende el plazo de pago de su pedido por acuerdo con el comprador (ECOMM-127): de 1 a 72 horas desde
+     * ahora, con el motivo. Solo antes de vencer; el nuevo plazo debe terminar después del actual. Se reprograma el
+     * vencimiento y queda el registro de quién, cuándo y por qué. Quien llama ya comprobó que despacha en ese canal.
+     */
+    async extend(ctx: RequestContext, orderId: ID, hours: number, reason: string) {
+        if (!Number.isInteger(hours) || hours < 1 || hours > 72) throw new UserInputError('Elige un plazo de 1 a 72 horas.');
+        const note = (reason ?? '').trim();
+        if (note.length < 5 || note.length > 300) throw new UserInputError('Indica el acuerdo con el comprador (entre 5 y 300 caracteres).');
+        const expiresAt = await this.connection.withTransaction(ctx, async tx => {
+            await this.orderLock(tx, orderId);
+            const repo = this.connection.getRepository(tx, MarketplaceReservation);
+            const record = await repo.findOne({ where: { orderId: Number(orderId) } });
+            if (!record || String(record.channelId) !== String(ctx.channelId)) throw new ForbiddenError();
+            const now = new Date();
+            if (record.status !== 'PENDING' || record.expiresAt <= now) throw new UserInputError('La reserva ya terminó y no se puede extender. El comprador debe hacer un pedido nuevo.');
+            const next = new Date(now.getTime() + hours * 3_600_000);
+            if (next <= record.expiresAt) throw new UserInputError('El nuevo plazo debe terminar después del actual.');
+            const previous = record.expiresAt;
+            record.extensions = [...(record.extensions ?? []), { from: previous.toISOString(), to: next.toISOString(), hours, reason: note, by: String(ctx.activeUserId ?? ''), at: now.toISOString() }];
+            record.expiresAt = next;
+            await repo.save(record);
+            await this.events.publish(new MarketplaceReservationExtendedEvent(tx, { orderId: record.orderId, channelId: record.channelId, previousExpiresAt: previous, expiresAt: next, hours, reason: note }));
+            return next;
+        });
+        // El trabajo anterior se reemplaza; si ya estaba corriendo, `expire` ve el nuevo plazo y no cancela.
+        await this.expiration.remove(`reservation-${orderId}`).catch(() => {});
+        await this.expiration.add('expire', { orderId: Number(orderId) }, { jobId: `reservation-${orderId}`, delay: Math.max(0, expiresAt.getTime() - Date.now()) });
+        return expiresAt;
+    }
+
     async expire(orderId: number) {
         const record = await this.connection.rawConnection.getRepository(MarketplaceReservation).findOne({ where: { orderId } });
         if (!record || record.status !== 'PENDING' || record.expiresAt > new Date()) return;
@@ -391,7 +423,8 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             await this.orderLock(tx, orderId);
             const current = await this.connection.getRepository(tx, MarketplaceReservation).findOneByOrFail({ orderId });
             const order = await this.orders.findOne(tx, orderId);
-            if (current.status !== 'PENDING' || !order || order.state === 'PaymentSettled') return;
+            // ECOMM-127: el taller pudo extender el plazo mientras este trabajo esperaba el bloqueo.
+            if (current.status !== 'PENDING' || current.expiresAt > new Date() || !order || order.state === 'PaymentSettled') return;
             await this.inventory.release(tx,orderId);
             const result = await this.orders.cancelOrder(tx, { orderId, reason: RESERVATION_EXPIRED_REASON, cancelShipping: true });
             if (isGraphQlErrorResult(result)) throw new Error(result.message);

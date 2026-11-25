@@ -62,7 +62,13 @@ export class MarketplaceCheckoutResolver {
 }
 @Resolver()
 export class MarketplaceAdminResolver {
-    constructor(private files: MarketplaceFileService, private paypal: SellerPayPalService) {}
+    constructor(private files: MarketplaceFileService, private paypal: SellerPayPalService, private reservations: ReservationService, private warehouse: WarehouseService) {}
+    /** ECOMM-127: el administrador o despachador del taller extiende el plazo de pago acordado con el comprador. */
+    @Allow('ManageWarehouseDispatch' as Permission) @Mutation()
+    async extendWarehouseReservation(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('hours') hours: number, @Args('reason') reason: string) {
+        await this.warehouse.assertDispatchOrder(ctx, orderId);
+        return this.reservations.extend(ctx, orderId, hours, reason);
+    }
     @Allow(Permission.UpdateSeller) @Query()
     currentSellerPayPal(@Ctx() ctx: RequestContext) { return this.paypal.status(ctx); }
     @Allow(Permission.UpdateSeller) @Transaction() @Mutation()
