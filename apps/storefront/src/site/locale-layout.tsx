@@ -14,6 +14,8 @@ import {Navbar} from '@/site/navigation/navbar';
 import {Footer} from "@/site/footer";
 import {ThemeProvider} from "@/site/providers/theme-provider";
 import {ShoppingExperience} from '@/features/shopping/experience';
+import {GlobalReservationTimer} from '@/features/orders/reservation-countdown';
+import {Suspense} from 'react';
 import {SITE_NAME, SITE_URL} from "@/config/metadata";
 
 // Plus Jakarta Sans va en el repositorio (licencia OFL en ./fonts/OFL.txt) y no se descarga de Google Fonts al compilar:
@@ -113,6 +115,9 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
                         <Navbar />
                         <main id="main-content" className="min-w-0 flex-1">{children}</main>
                         <Footer/>
+                        {/* ECOMM-123: el plazo de pago sigue a la vista en toda la tienda mientras haya una reserva. */}
+                        {/* usePathname() solo existe al ejecutar: dentro de Suspense no bloquea el prerender de Next. */}
+                        <Suspense fallback={null}><GlobalReservationTimer/></Suspense>
                         <Toaster/>
                       </ShoppingExperience>
                     </ThemeProvider>

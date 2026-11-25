@@ -22,7 +22,7 @@ export interface FootwearFilterValues {
 }
 
 /** Parámetros de la URL que quita «Limpiar filtros», incluidos los de versiones anteriores del bloque. */
-export const CLEARED_PARAMS = [...FOOTWEAR_FILTER_KEYS, 'horma', 'facets', 'page'] as const;
+export const CLEARED_PARAMS = [...FOOTWEAR_FILTER_KEYS, 'taller', 'horma', 'facets', 'page'] as const;
 
 /** Valores sin repetir y ordenados (las tallas como números), con los elegidos aunque ya no estén disponibles. */
 export function filterOptions(values: readonly string[], selected: string | readonly string[] | null): string[] {
@@ -35,6 +35,11 @@ export function filterOptions(values: readonly string[], selected: string | read
 export function toggleSize(selected: readonly string[], size: string): string[] {
     const next = selected.includes(size) ? selected.filter(item => item !== size) : [...selected, size];
     return filterOptions(next, null);
+}
+
+/** Marca o desmarca un valor de una lista elegida (suelas, ECOMM-117), ordenada y sin repetir. */
+export function toggleValue(selected: readonly string[], value: string): string[] {
+    return filterOptions(selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value], null);
 }
 
 /** Colores ordenados por nombre, con el seleccionado aunque ya no esté disponible. */

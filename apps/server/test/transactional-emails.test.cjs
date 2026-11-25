@@ -36,7 +36,7 @@ test('convierte los marcadores de RGE Studio en Handlebars y falla si queda algu
 
 test('cada manejador tiene su plantilla de RGE y el asunto coincide con el título del correo', () => {
     const types = handlers.calzarteEmailHandlers.map(handler => handler.type);
-    assert.equal(new Set(types).size, 16);
+    assert.equal(new Set(types).size, 17);
     assert.deepEqual(fs.readdirSync(templatesDir).filter(name => !name.includes('.')).sort(), [...types].sort(), 'sin plantillas huérfanas (MJML de Vendure eliminado)');
     for (const type of types) {
         const html = template(type);
@@ -82,6 +82,7 @@ const SAMPLES = {
     'seller-registration-admin': { workshop: 'Taller Uno', responsible: 'Ana Pérez', email: 'ana@taller.test', phone: '096 264 6958', ruc: '1710034065001', paymentMethods: 'Transferencia bancaria · DeUna', actionUrl: links.sellerReview(4) },
     'seller-approved': { workshop: 'Taller Uno', adminName: 'Ana', email: 'ana@taller.test', storefrontPage: links.workshop('taller-uno'), actionUrl: links.dashboardLogin },
     'seller-rejected': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'El RUC no coincide', actionUrl: links.help },
+    'reservation-extended': { customerName: 'María', workshop: 'Wonderland', orderCode: 'AGG-1', deadline: '26 de noviembre de 2026, 18:00', reason: 'Pago por transferencia confirmado por teléfono', actionUrl: links.checkout },
     'seller-suspended': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'Incumplimiento de normas', actionUrl: links.help },
     'seller-new-sale': { workshop: 'Nike Cevallos', orderCode: 'CH-1', customer: 'María Sánchez', total: '$80,00', paymentMethod: 'PayPal', lines: [{ sku: 'NK-38', name: 'Zapatilla 38', quantity: 1 }, { sku: 'NK-39', name: 'Zapatilla 39', quantity: 1 }], totalPairs: 2, address: 'Av. 1, Cevallos', shippingMethod: 'Servientrega', actionUrl: links.dispatch },
 };
@@ -205,7 +206,7 @@ test('un correo por evento de pedido: el principal avisa la compra y cada taller
     job = await handle('order-cancelled', transition('Cancelled'));
     assert.deepEqual([job.templateVars.reason, job.templateVars.actionUrl], ['El monto no coincide', links.catalog]);
     job = await handle('seller-proof-review', new PaymentProofSubmittedEvent(ctx, { orderId: 21, channelId: 2, amount: 8000, currencyCode: 'USD', reference: 'REF-1', institution: 'Banco Pichincha', expiresAt: new Date('2026-11-16T22:30:00Z') }));
-    assert.deepEqual([job.recipient, job.templateVars.amount, job.templateVars.customer, job.templateVars.actionUrl], ['nike@calzarte.test', '$80,00', 'María Sánchez', links.dispatch]);
+    assert.deepEqual([job.recipient, job.templateVars.amount, job.templateVars.customer, job.templateVars.actionUrl], ['nike@calzarte.test', '$80,00', 'María Sánchez', links.dispatchOrder(21)]);
 
     for (const type of ['payment-receipt', 'seller-new-sale', 'order-shipped', 'order-cancelled']) {
         const state = { 'order-shipped': 'Shipped', 'order-cancelled': 'Cancelled' }[type] ?? 'PaymentSettled';
@@ -278,4 +279,18 @@ test('registro y estado de talleres: correo al taller y aviso al administrador d
     assert.equal(render('seller-approved', SAMPLES['seller-approved']).subject, 'Taller Uno ya vende en CalzArte');
     assert.equal(content.sellerPaymentMethods(null), 'Sin modalidades declaradas');
     assert.match(read('src/plugins/multivendor/services/seller-profile.service.ts'), /publish\(new SellerProfileStatusChangedEvent\(ctx, profile\)\)/, 'aprobar, rechazar y suspender publican el evento');
+});
+
+test('ECOMM-127: al extender el plazo, el comprador recibe el nuevo vencimiento y el acuerdo', async () => {
+    const { reservationExtendedVars } = require('../src/plugins/notifications/email-content');
+    const vars = reservationExtendedVars(
+        { order: { code: 'CH-1', customer: { firstName: 'María', lastName: 'Sánchez' }, aggregateOrderId: null }, aggregate: { code: 'AGG-1' }, workshop: { businessName: 'Wonderland' } },
+        { expiresAt: new Date('2026-11-26T23:00:00Z'), reason: 'Pago por transferencia confirmado por teléfono' },
+        links,
+    );
+    assert.equal(vars.customerName, 'María');
+    assert.equal(vars.workshop, 'Wonderland');
+    assert.equal(vars.reason, 'Pago por transferencia confirmado por teléfono');
+    assert.equal(vars.actionUrl, links.checkout);
+    assert.match(vars.deadline, /26 de noviembre de 2026/);
 });

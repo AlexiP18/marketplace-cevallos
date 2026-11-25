@@ -1,0 +1,181 @@
+import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardAlertDefinition, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { Bell } from 'lucide-react';
+import { useState } from 'react';
+
+type Notification = { id: string; createdAt: string; kind: string; title: string; body: string; communityShipmentId: string | null; readAt: string | null };
+type Participant = { channelId: string; workshop: string; weightKg: number; share: number; handedOver: boolean };
+type Message = { id: string; createdAt: string; channelId: string; author: string; body: string };
+type Shipment = {
+    id: string; createdAt: string; orderCode: string; consolidatorChannelId: string; isConsolidator: boolean; carrierName: string; carrierPhone: string; trackingUrl: string;
+    destination: string; totalWeightKg: number; cost: number; status: 'PENDING' | 'SHIPPED' | 'CANCELLED'; trackingCode: string;
+    participants: Participant[]; messages?: Message[] | null;
+};
+
+const shipmentFields = 'id createdAt orderCode consolidatorChannelId isConsolidator carrierName carrierPhone trackingUrl destination totalWeightKg cost status trackingCode participants { channelId workshop weightKg share handedOver }';
+const listQuery = `query ShippingNotifications { shippingNotifications { id createdAt kind title body communityShipmentId readAt } communityShipments { ${shipmentFields} } activeChannel { id } }`;
+const detailQuery = `query CommunityShipment($id: ID!) { communityShipment(id: $id) { ${shipmentFields} messages { id createdAt channelId author body } } }`;
+const unreadQuery = `query UnreadShippingNotifications { unreadShippingNotifications }`;
+const markRead = `mutation MarkShippingNotificationsRead($ids: [ID!]) { markShippingNotificationsRead(ids: $ids) }`;
+const sendMessage = `mutation SendCommunityShipmentMessage($id: ID!, $body: String!) { sendCommunityShipmentMessage(id: $id, body: $body) { id } }`;
+const setHandover = `mutation SetCommunityShipmentHandover($id: ID!, $handedOver: Boolean!) { setCommunityShipmentHandover(id: $id, handedOver: $handedOver) { id } }`;
+const markShipped = `mutation MarkCommunityShipmentShipped($id: ID!, $trackingCode: String!) { markCommunityShipmentShipped(id: $id, trackingCode: $trackingCode) { id } }`;
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+const when = (value: string) => new Date(value).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
+const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
+const STATUS: Record<Shipment['status'], string> = { PENDING: 'Por despachar', SHIPPED: 'Despachado', CANCELLED: 'Cancelado' };
+
+/** Detalle de un envío comunitario: talleres, entrega de pares al que consolida, guía y mensajes (ECOMM-118). */
+function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }) {
+    const client = useQueryClient();
+    const { data, error, isLoading } = useQuery({ queryKey: ['community-shipment', id], queryFn: () => api.query(detailQuery, { id }) as Promise<{ communityShipment: Shipment }> });
+    const [message, setMessage] = useState('');
+    const [tracking, setTracking] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [failure, setFailure] = useState('');
+    if (isLoading) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+    if (error || !data) return <p role="alert" className="text-sm text-destructive">{reason(error, 'No se pudo cargar el envío.')}</p>;
+    const shipment = data.communityShipment;
+    const mine = shipment.participants.find(item => item.channelId === myChannelId);
+    const pending = shipment.status === 'PENDING';
+
+    async function run(action: () => Promise<unknown>, after?: () => void) {
+        setBusy(true); setFailure('');
+        try {
+            await action();
+            after?.();
+            await client.invalidateQueries({ queryKey: ['community-shipment', id] });
+            await client.invalidateQueries({ queryKey: ['shipping-notifications'] });
+        } catch (cause) { setFailure(reason(cause, 'No se pudo guardar.')); } finally { setBusy(false); }
+    }
+
+    return <div className="space-y-4">
+        <dl className="grid gap-2 text-sm @md:grid-cols-2">
+            <div><dt className="text-muted-foreground">Transportista</dt><dd className="font-medium">{shipment.carrierName}{shipment.carrierPhone ? ` · ${shipment.carrierPhone}` : ''}</dd></div>
+            <div><dt className="text-muted-foreground">Destino</dt><dd className="font-medium">{shipment.destination || '—'}</dd></div>
+            <div><dt className="text-muted-foreground">Peso y costo total</dt><dd className="font-medium">{shipment.totalWeightKg} kg · {money(shipment.cost)}</dd></div>
+            <div><dt className="text-muted-foreground">Estado</dt><dd className="font-medium">{STATUS[shipment.status]}{shipment.trackingCode ? ` · guía ${shipment.trackingCode}` : ''}</dd></div>
+        </dl>
+        <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Taller</th><th>Peso</th><th>Su parte</th><th>Pares entregados</th></tr></thead>
+            <tbody>{shipment.participants.map(item => {
+                const consolidates = String(item.channelId) === String(shipment.consolidatorChannelId);
+                return <tr key={item.channelId} className="border-t">
+                    <td className="py-2">{item.workshop}{item.channelId === myChannelId ? ' (tú)' : ''}{consolidates ? ' · consolida' : ''}</td>
+                    <td>{item.weightKg} kg</td>
+                    <td>{money(item.share)}</td>
+                    <td>{item.handedOver ? 'Sí' : 'Todavía no'}</td>
+                </tr>;
+            })}</tbody>
+        </table>
+        {pending && mine && !shipment.isConsolidator && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={mine.handedOver} disabled={busy} onChange={event => void run(() => api.mutate(setHandover, { id, handedOver: event.target.checked }))} />
+            Ya entregué mis pares al taller que consolida
+        </label>}
+        {pending && shipment.isConsolidator && <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void run(() => api.mutate(markShipped, { id, trackingCode: tracking }), () => setTracking('')); }}>
+            <label className="text-sm font-medium">Número de guía del transportista
+                <input value={tracking} onChange={event => setTracking(event.target.value)} className="mt-1 h-9 w-64 rounded-md border bg-background px-3" />
+            </label>
+            <Button type="submit" disabled={busy || !tracking.trim()}>Marcar como despachado</Button>
+        </form>}
+        <section className="space-y-2">
+            <h3 className="text-sm font-semibold">Coordinación entre talleres</h3>
+            {shipment.messages?.length
+                ? <ul className="space-y-2">{shipment.messages.map(item => <li key={item.id} className={`rounded-md border p-2 text-sm ${item.channelId === myChannelId ? 'bg-muted/50' : ''}`}>
+                    <p className="text-xs text-muted-foreground">{item.author} · {when(item.createdAt)}</p>
+                    <p className="whitespace-pre-line">{item.body}</p>
+                </li>)}</ul>
+                : <p className="text-sm text-muted-foreground">Todavía no hay mensajes. Acuerda aquí cuándo y dónde se entregan los pares.</p>}
+            {shipment.status !== 'CANCELLED' && <form className="space-y-2" onSubmit={event => { event.preventDefault(); void run(() => api.mutate(sendMessage, { id, body: message }), () => setMessage('')); }}>
+                <textarea aria-label="Mensaje para los otros talleres" value={message} onChange={event => setMessage(event.target.value)} rows={2} maxLength={2000} className="w-full rounded-md border bg-background p-2 text-sm" />
+                <Button type="submit" variant="outline" disabled={busy || !message.trim()}>Enviar mensaje</Button>
+            </form>}
+        </section>
+        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
+    </div>;
+}
+
+function NotificationsPage() {
+    const { activeChannel } = useChannel();
+    const client = useQueryClient();
+    const { data, error, isLoading } = useQuery({
+        queryKey: ['shipping-notifications', activeChannel?.id],
+        queryFn: () => api.query(listQuery) as Promise<{ shippingNotifications: Notification[]; communityShipments: Shipment[]; activeChannel: { id: string } }>,
+        refetchInterval: 60_000,
+    });
+    const [open, setOpen] = useState<string | null>(null);
+    if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
+    if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{reason(error, 'No se pudieron cargar las notificaciones.')}</p>;
+    const unread = data.shippingNotifications.filter(item => !item.readAt);
+    const read = async (ids: string[] | null) => {
+        await api.mutate(markRead, { ids });
+        await client.invalidateQueries({ queryKey: ['shipping-notifications'] });
+    };
+
+    return <div className="mx-auto max-w-4xl space-y-4 p-4">
+        <div>
+            <h1 className="text-2xl font-semibold">Notificaciones</h1>
+            <p className="text-sm text-muted-foreground">Avisos de tu almacén y la coordinación de los envíos comunitarios con otros talleres.</p>
+        </div>
+        <Card>
+            <CardHeader>
+                <CardTitle>Envíos comunitarios</CardTitle>
+                <CardDescription>Cuando todos los talleres de un pedido tienen envío comunitario, el que consolida recibe los pares de los demás y despacha un solo paquete.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+                {data.communityShipments.length === 0 && <p className="text-sm text-muted-foreground">Todavía no participas en envíos comunitarios. Actívalo en Multivendedor → Envíos.</p>}
+                {data.communityShipments.map(shipment => <div key={shipment.id} className="rounded-md border p-3" data-community-shipment={shipment.id}>
+                    <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 text-left" aria-expanded={open === shipment.id} onClick={() => setOpen(open === shipment.id ? null : shipment.id)}>
+                        <span><strong>Pedido {shipment.orderCode}</strong> · {shipment.carrierName} · {shipment.isConsolidator ? 'consolidas tú' : `consolida ${shipment.participants.find(item => String(item.channelId) === String(shipment.consolidatorChannelId))?.workshop ?? 'otro taller'}`}</span>
+                        <span className="rounded bg-muted px-2 py-0.5 text-xs">{STATUS[shipment.status]}</span>
+                    </button>
+                    {open === shipment.id && <div className="mt-3 border-t pt-3"><ShipmentDetail id={shipment.id} myChannelId={String(data.activeChannel.id)} /></div>}
+                </div>)}
+            </CardContent>
+        </Card>
+        <Card>
+            <CardHeader>
+                <CardTitle>Avisos {unread.length > 0 && <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{unread.length} sin leer</span>}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+                {unread.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => void read(null)}>Marcar todo como leído</Button>}
+                {data.shippingNotifications.length === 0 && <p className="text-sm text-muted-foreground">No tienes avisos.</p>}
+                <ul className="space-y-2">
+                    {data.shippingNotifications.map(item => <li key={item.id} className={`rounded-md border p-3 text-sm ${item.readAt ? '' : 'border-primary bg-primary/5'}`}>
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                            <p className="font-medium">{item.title}</p>
+                            <span className="text-xs text-muted-foreground">{when(item.createdAt)}</span>
+                        </div>
+                        {item.body && <p className="mt-1 text-muted-foreground">{item.body}</p>}
+                        <div className="mt-2 flex gap-2">
+                            {item.communityShipmentId && <Button type="button" variant="outline" size="sm" onClick={() => { setOpen(item.communityShipmentId); if (!item.readAt) void read([item.id]); }}>Ver envío</Button>}
+                            {!item.readAt && <Button type="button" variant="ghost" size="sm" onClick={() => void read([item.id])}>Marcar como leído</Button>}
+                        </div>
+                    </li>)}
+                </ul>
+            </CardContent>
+        </Card>
+    </div>;
+}
+
+export const notificationsRoute: DashboardRouteDefinition = {
+    path: '/notifications',
+    navMenuItem: { sectionId: 'multivendor', id: 'warehouse-notifications', title: 'Notificaciones', icon: Bell, requiresPermission: 'ReadOrder' },
+    loader: () => ({ breadcrumb: 'Notificaciones' }),
+    component: NotificationsPage,
+};
+
+/** Aviso en la campana del dashboard cuando hay notificaciones sin leer (ECOMM-118). */
+export const unreadNotificationsAlert: DashboardAlertDefinition<number> = {
+    id: 'warehouse-unread-notifications',
+    title: count => count === 1 ? 'Tienes 1 notificación sin leer' : `Tienes ${count} notificaciones sin leer`,
+    description: 'Envíos comunitarios y mensajes de otros talleres. Revísalos en Multivendedor → Notificaciones.',
+    severity: 'info',
+    check: async () => {
+        try { return ((await api.query(unreadQuery)) as { unreadShippingNotifications: number }).unreadShippingNotifications; }
+        catch { return 0; }
+    },
+    shouldShow: count => count > 0,
+    recheckInterval: 60_000,
+    actions: [{ label: 'Ver notificaciones', onClick: () => { window.location.assign(`${window.location.pathname.split('/').slice(0, 2).join('/')}/notifications`); } }],
+};

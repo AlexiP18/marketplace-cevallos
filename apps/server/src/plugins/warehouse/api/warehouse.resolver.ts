@@ -20,6 +20,10 @@ export class WarehouseResolver {
 
     @Allow(ADMIN_OR_DISPATCH)
     @Query()
+    warehousePendingProofCount(@Ctx() ctx: RequestContext) { return this.warehouse.pendingProofCount(ctx); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Query()
     warehousePaymentProof(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string) { return this.warehouse.paymentProof(ctx, orderId); }
 
     @Allow(ADMIN_OR_DISPATCH)

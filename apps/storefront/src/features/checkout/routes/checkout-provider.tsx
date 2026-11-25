@@ -2,6 +2,7 @@
 
 import { createContext, useContext, ReactNode, useState } from 'react';
 import { CheckoutOrder } from './types';
+import type {EcuadorProvince} from '@/features/checkout/countries';
 
 interface CustomerAddress {
   id: string;
@@ -45,6 +46,8 @@ interface CheckoutContextType {
   order: CheckoutOrder;
   addresses: CustomerAddress[];
   countries: Country[];
+  /** Provincias de Ecuador con sus cantones (ECOMM-122). */
+  provinces: EcuadorProvince[];
   shippingMethods: ShippingMethod[];
   paymentMethods: PaymentMethod[];
   selectedPaymentMethodCode: string | null;
@@ -59,6 +62,7 @@ interface CheckoutProviderProps {
   order: CheckoutOrder;
   addresses: CustomerAddress[];
   countries: Country[];
+  provinces: EcuadorProvince[];
   shippingMethods: ShippingMethod[];
   paymentMethods: PaymentMethod[];
   isGuest: boolean;
@@ -69,13 +73,13 @@ export function CheckoutProvider({
   order,
   addresses,
   countries,
+  provinces,
   shippingMethods,
   paymentMethods,
   isGuest,
 }: CheckoutProviderProps) {
-  const [selectedPaymentMethodCode, setSelectedPaymentMethodCode] = useState<string | null>(
-    paymentMethods.length === 1 ? paymentMethods[0].code : null
-  );
+  // ECOMM-123: el medio de pago (transferencia, billetera o PayPal del taller) lo elige siempre el comprador.
+  const [selectedPaymentMethodCode, setSelectedPaymentMethodCode] = useState<string | null>(null);
 
   return (
     <CheckoutContext.Provider
@@ -83,6 +87,7 @@ export function CheckoutProvider({
         order,
         addresses,
         countries,
+        provinces,
         shippingMethods,
         paymentMethods,
         selectedPaymentMethodCode,

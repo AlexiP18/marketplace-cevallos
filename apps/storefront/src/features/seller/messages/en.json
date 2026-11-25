@@ -15,6 +15,8 @@
     "eyebrow": "Footwear workshop",
     "address": "Address",
     "contactTitle": "Workshop contact",
+    "phoneLabel": "Phone",
+    "emailLabel": "Email",
     "contactLinks": {
       "phone": "Call",
       "whatsapp": "WhatsApp",

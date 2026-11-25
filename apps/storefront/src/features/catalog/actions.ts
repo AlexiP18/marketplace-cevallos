@@ -9,7 +9,13 @@ import { getActiveCustomer } from "@/features/account/customer";
 import { getCustomerContact } from "@/features/account/identity";
 import { validateEcuadorId } from "@/lib/ecuador-id";
 import { readFilters } from "./model";
+import { wholesaleAccess } from "./wholesale-access";
+/**
+ * Lectura periódica del catálogo técnico, que solo se usa en Mayorista B2B: exige el mismo RUC registrado que la
+ * página (ECOMM-117), para que no se pueda consultar llamando a la acción directamente.
+ */
 export async function refreshCatalog(params: string) {
+  if ((await wholesaleAccess()) !== "allowed") throw new Error("Mayorista B2B está disponible para cuentas con RUC registrado.");
   return loadCatalog(readFilters(new URLSearchParams(params)));
 }
 type AddResult = {
@@ -92,6 +98,9 @@ export interface CartOrder {
       code: string;
       name: string;
       acceptsManualPayment: boolean;
+      /** ECOMM-123: medios separados para elegir en el checkout. */
+      acceptsTransfer?: boolean;
+      acceptsWallet?: boolean;
       acceptsPayPal?: boolean;
     } | null;
     productVariant: {
