@@ -17,10 +17,17 @@ test('ECOMM-120: la campana del dashboard avisa de los comprobantes pendientes d
 test('ECOMM-120: solo cuenta comprobantes pendientes de pedidos por pagar del canal activo', () => {
     const service = read('warehouse/services/warehouse.service.ts');
     const body = service.slice(service.indexOf('async pendingProofCount'), service.indexOf('async saveProof'));
-    assert.match(body, /this\.actor\(ctx, \['ADMINISTRADOR', 'DESPACHADOR'\]\)/);
+    assert.match(body, /this\.actor\(ctx, \['ADMINISTRADOR', 'DESPACHADOR'\]\);\s*return this\.pendingProofs\(ctx\)\.getCount\(\);/);
     assert.match(body, /o\.state = :state', \{ state: 'ArrangingPayment' \}/);
     assert.match(body, /op\.channelId = :channel', \{ channel: ctx\.channelId \}/);
     assert.match(body, /'status' = 'PENDING'/);
+});
+
+test('ECOMM-120: la lista de despacho incluye los comprobantes pendientes fuera de los 100 pedidos recientes', () => {
+    const service = read('warehouse/services/warehouse.service.ts');
+    const body = service.slice(service.indexOf('async dispatchOrders'), service.indexOf('async pendingProofCount'));
+    assert.match(body, /const missing = pending\.filter\(id => !recent\.some\(order => Number\(order\.id\) === id\)\);/);
+    assert.match(body, /andWhere\('o\.id IN \(:\.\.\.missing\)', \{ missing \}\)/);
 });
 
 test('ECOMM-120: Pagos y despacho muestra estados en español, pendientes primero y abre el pedido del correo', () => {

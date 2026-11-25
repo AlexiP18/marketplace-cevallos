@@ -54,13 +54,18 @@ export class WarehouseService {
 
     async dispatchOrders(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
-        const orders = await this.connection.getRepository(ctx, Order).createQueryBuilder('o')
+        const query = () => this.connection.getRepository(ctx, Order).createQueryBuilder('o')
             .innerJoin('o.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
             .leftJoinAndSelect('o.lines', 'line').leftJoinAndSelect('line.productVariant', 'variant')
             .leftJoinAndSelect('variant.translations', 'variantTranslation')
             .leftJoinAndSelect('o.customer', 'customer')
-            .where('o.type <> :aggregate AND o.state IN (:...states)', { aggregate: 'Aggregate', states: ['ArrangingPayment', 'PaymentAuthorized', 'PaymentSettled', 'PartiallyFulfilled', 'Shipped', 'Delivered', 'Cancelled'] })
-            .orderBy('o.updatedAt', 'DESC').take(100).getMany();
+            .where('o.type <> :aggregate AND o.state IN (:...states)', { aggregate: 'Aggregate', states: ['ArrangingPayment', 'PaymentAuthorized', 'PaymentSettled', 'PartiallyFulfilled', 'Shipped', 'Delivered', 'Cancelled'] });
+        const recent = await query().orderBy('o.updatedAt', 'DESC').take(100).getMany();
+        // ECOMM-120 (revisión de la MR): los comprobantes pendientes siempre aparecen, aunque el pedido quede fuera de los
+        // 100 más recientes; así la lista coincide con la alerta y el enlace del correo encuentra el pedido.
+        const pending = (await this.pendingProofs(ctx).select('op.orderId', 'orderId').getRawMany<{ orderId: number }>()).map(row => Number(row.orderId));
+        const missing = pending.filter(id => !recent.some(order => Number(order.id) === id));
+        const orders = [...(missing.length ? await query().andWhere('o.id IN (:...missing)', { missing }).getMany() : []), ...recent];
         const records = await this.connection.getRepository(ctx, WarehouseOrderOperation).find({ where: { channelId: Number(ctx.channelId) } });
         return orders.filter(order => !order.lines.some(line => line.sellerChannelId && String(line.sellerChannelId) !== String(ctx.channelId))).map(order => ({
             id: String(order.id), code: order.code, state: order.state, total: order.totalWithTax, currency: order.currencyCode,
@@ -74,11 +79,15 @@ export class WarehouseService {
     /** Comprobantes del taller activo que esperan revisión: alimenta la alerta del dashboard (ECOMM-120). */
     async pendingProofCount(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
+        return this.pendingProofs(ctx).getCount();
+    }
+
+    /** Operaciones con comprobante pendiente de pedidos por pagar del canal activo (alerta y lista de despacho). */
+    private pendingProofs(ctx: RequestContext) {
         return this.connection.getRepository(ctx, WarehouseOrderOperation).createQueryBuilder('op')
             .innerJoin(Order, 'o', 'o.id = op.orderId AND o.state = :state', { state: 'ArrangingPayment' })
             .where('op.channelId = :channel', { channel: ctx.channelId })
-            .andWhere(`op.details ->> 'status' = 'PENDING'`)
-            .getCount();
+            .andWhere(`op.details ->> 'status' = 'PENDING'`);
     }
 
     async saveProof(ctx: RequestContext, input: { orderId: ID; reference: string; institution: string; amount: number; file: string }) {
