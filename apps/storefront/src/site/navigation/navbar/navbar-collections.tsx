@@ -1,13 +1,9 @@
 import {getRouteLocale} from '@/platform/i18n/server';
 import {cacheLife, cacheTag} from 'next/cache';
 import {getTopCollections} from '@/features/collections/data';
-import {
-    NavigationMenu,
-    NavigationMenuList,
-    NavigationMenuItem,
-} from '@/components/ui/navigation-menu';
 import {NavbarLink} from '@/site/navigation/navbar/navbar-link';
 import {CollectionIcon} from '@/features/collections/collection-icon';
+import {getTranslations} from 'next-intl/server';
 
 export async function NavbarCollections() {
     "use cache";
@@ -17,19 +13,20 @@ export async function NavbarCollections() {
     cacheTag(`navbar-collections-${locale}`);
 
     const collections = await getTopCollections(locale);
+    const t = await getTranslations({locale, namespace: 'Navigation'});
 
     return (
-        <NavigationMenu>
-            <NavigationMenuList>
+        <nav aria-label={t('collections')}>
+            <ul className="flex items-center gap-1">
                 {collections.map((collection) => (
-                    <NavigationMenuItem key={collection.slug}>
+                    <li key={collection.slug}>
                         <NavbarLink href={`/collection/${collection.slug}`}>
                             <CollectionIcon slug={collection.slug}/>
                             {collection.name}
                         </NavbarLink>
-                    </NavigationMenuItem>
+                    </li>
                 ))}
-            </NavigationMenuList>
-        </NavigationMenu>
+            </ul>
+        </nav>
     );
 }

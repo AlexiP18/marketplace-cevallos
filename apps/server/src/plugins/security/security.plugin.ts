@@ -1,19 +1,24 @@
 import { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigService, PluginCommonModule, VendurePlugin } from '@vendure/core';
+import { administratorPasswordPlugin } from './api/administrator-password.plugin';
+import { AdministratorPasswordResolver, administratorPasswordApiExtensions } from './api/administrator-password.resolver';
 import { JwtApiMiddleware } from './api/jwt-api.middleware';
 import { jwtResponsePlugin } from './api/jwt-response.plugin';
+import { AdministratorPasswordService } from './administrator-password.service';
 import { JwtSessionService } from './jwt-session.service';
 import { JwtSessionTokens } from './jwt-token';
 import { SECURITY_OPTIONS, SecurityOptions } from './security.options';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
-    providers: [JwtApiMiddleware, JwtSessionService, { provide: SECURITY_OPTIONS, useFactory: () => SecurityPlugin.options }],
+    providers: [JwtApiMiddleware, JwtSessionService, AdministratorPasswordService, { provide: SECURITY_OPTIONS, useFactory: () => SecurityPlugin.options }],
     configuration: config => {
         config.authOptions.tokenMethod = 'bearer';
-        config.apiOptions.apolloServerPlugins.push(jwtResponsePlugin(config.authOptions.authTokenHeaderKey));
+        config.apiOptions.apolloServerPlugins.push(jwtResponsePlugin(config.authOptions.authTokenHeaderKey), administratorPasswordPlugin());
         return config;
     },
+    dashboard: './dashboard/index.tsx',
+    adminApiExtensions: { schema: administratorPasswordApiExtensions, resolvers: [AdministratorPasswordResolver] },
     compatibility: '^3.7.0',
 })
 export class SecurityPlugin implements NestModule {
