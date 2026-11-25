@@ -23,6 +23,9 @@ test('ECOMM-121: contactEmail devuelve el correo del perfil salvo que el taller 
     assert.equal(await service({ showEmail: true }).publicEmail({}, { id: 1, adminEmail: 'taller@calzarte.test' }), 'taller@calzarte.test');
     assert.equal(await service({ showEmail: false }).publicEmail({}, { id: 1, adminEmail: 'taller@calzarte.test' }), null);
     assert.equal(await service(null).publicEmail({}, { id: 1, adminEmail: 'sin-arroba' }), null);
+    for (const crafted of ['a@b.com?cc=x@y.com', 'a@b.com&subject=hola', 'a@b.com,c@d.com', 'a@b.com;c@d.com', 'a%40b@c.com']) {
+        assert.equal(await service(null).publicEmail({}, { id: 1, adminEmail: crafted }), null, crafted);
+    }
 });
 
 test('ECOMM-121: la columna showEmail se agrega con valor verdadero por defecto', () => {

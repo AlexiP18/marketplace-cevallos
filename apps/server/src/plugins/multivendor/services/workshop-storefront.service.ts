@@ -80,7 +80,9 @@ export class WorkshopStorefrontService {
     /** Correo público del taller (ECOMM-121): el de administración del perfil, salvo que lo oculte en su página. */
     async publicEmail(ctx: RequestContext, profile: Pick<SellerProfile, 'id' | 'adminEmail'>) {
         const email = profile.adminEmail?.trim();
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+        // Revisión de la MR: solo caracteres de una dirección común. Sin `?`, `&`, `,`, `;` ni `%`, el enlace `mailto:` de la
+        // tienda no puede sumar destinatarios ni asunto.
+        if (!email || email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email)) return null;
         const row = await this.findRow(ctx, profile.id);
         return (row?.showEmail ?? true) ? email : null;
     }

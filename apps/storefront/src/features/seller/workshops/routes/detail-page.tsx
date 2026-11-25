@@ -82,7 +82,8 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
     // ECOMM-121: correo y teléfono en texto, además de los botones, para copiarlos o anotarlos.
     const phoneText = (storefront?.showPhone ?? true) ? workshop.contactPhone.trim() : '';
     const phoneHref = contacts.find(contact => contact.kind === 'phone')?.href;
-    const email = workshop.contactEmail;
+    // El servidor ya valida el correo; aquí se vuelve a comprobar antes de armar el enlace `mailto:`.
+    const email = workshop.contactEmail && /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(workshop.contactEmail) ? workshop.contactEmail : null;
     const about = storefront?.about ?? '';
     const schedule = storefront?.schedule ?? '';
 
