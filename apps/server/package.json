@@ -38,6 +38,7 @@
     "test:digital-wallets": "node --test test/digital-wallets.test.cjs test/customer-payment-proof.test.cjs",
     "test:support": "node --test test/support.test.cjs",
     "test:pdf": "node --test test/pdf-documents.test.cjs",
+    "test:shipping": "node --test test/warehouse-shipping.test.cjs test/combined-shipping-preference.test.cjs",
     "test:security": "node --test test/jwt-token.test.cjs test/administrator-password.test.cjs"
   },
   "dependencies": {

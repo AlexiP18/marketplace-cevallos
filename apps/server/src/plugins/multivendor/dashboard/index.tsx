@@ -7,7 +7,6 @@ import { sellerProfileCreate } from './seller-profile-create';
 import { sellerProfileDetail } from './seller-profile-detail';
 import { sellerProfileEdit } from './seller-profile-edit';
 import { AdministratorPersonalProfileBlock } from './administrator-personal-profile';
-import { CombinedShippingPreference } from './combined-shipping-preference';
 import { warehouseUsersRoute } from './warehouse-users';
 import { digitalWalletsRoute } from './digital-wallets';
 import { myWarehouseRoute, myWarehouseStorefrontRoute } from './my-warehouse';
@@ -31,12 +30,6 @@ defineDashboardExtension({
     ],
     routes: [myWarehouseRoute, myWarehouseStorefrontRoute, sizeChartRoute, sellerProfileList, sellerProfileCreate, sellerProfileDetail, sellerProfileEdit, financialInstitutionsRoute, warehouseUsersRoute, digitalWalletsRoute],
     pageBlocks: [
-        {
-            id: 'combined-shipping-preference',
-            title: 'Envío conjunto',
-            location: { pageId: 'shipping-method-list', column: 'full', position: { blockId: 'list-table', order: 'before' } },
-            component: CombinedShippingPreference,
-        },
         {
             id: 'administrator-personal-profile',
             title: 'Datos personales',

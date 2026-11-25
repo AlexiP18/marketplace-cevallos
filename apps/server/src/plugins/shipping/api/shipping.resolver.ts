@@ -1,0 +1,67 @@
+import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Allow, Ctx, ID, Permission, RequestContext, Transaction } from '@vendure/core';
+import { CommunityShipmentService } from '../services/community-shipment.service';
+import { MarketplaceShippingService, type CarrierInput, type SettingsInput, type ShippingChoices, type ShippingQuote } from '../services/marketplace-shipping.service';
+
+const present = (quote: ShippingQuote | null) => quote && { ...quote, hasDestination: Boolean(quote.destination) };
+
+@Resolver()
+export class AdminShippingResolver {
+    constructor(private shipping: MarketplaceShippingService) {}
+
+    @Query() @Allow(Permission.ReadSeller)
+    warehouseShipping(@Ctx() ctx: RequestContext) { return this.shipping.overview(ctx); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
+    saveWarehouseShippingSettings(@Ctx() ctx: RequestContext, @Args('input') input: SettingsInput) { return this.shipping.saveSettings(ctx, input); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
+    saveShippingCarrier(@Ctx() ctx: RequestContext, @Args('input') input: CarrierInput) { return this.shipping.saveCarrier(ctx, input); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
+    deleteShippingCarrier(@Ctx() ctx: RequestContext, @Args('id') id: ID) { return this.shipping.deleteCarrier(ctx, id); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
+    importBaseShippingCarrier(@Ctx() ctx: RequestContext, @Args('baseCarrierId') id: ID) { return this.shipping.importBaseCarrier(ctx, id); }
+}
+
+/** Coordinación de envíos comunitarios y avisos del almacén (ECOMM-118). */
+@Resolver()
+export class AdminCommunityShipmentResolver {
+    constructor(private community: CommunityShipmentService) {}
+
+    @Query() @Allow(Permission.ReadOrder)
+    shippingNotifications(@Ctx() ctx: RequestContext) { return this.community.notifications(ctx); }
+
+    @Query() @Allow(Permission.ReadOrder)
+    unreadShippingNotifications(@Ctx() ctx: RequestContext) { return this.community.unreadCount(ctx); }
+
+    @Query() @Allow(Permission.ReadOrder)
+    communityShipments(@Ctx() ctx: RequestContext) { return this.community.shipments(ctx); }
+
+    @Query() @Allow(Permission.ReadOrder)
+    communityShipment(@Ctx() ctx: RequestContext, @Args('id') id: ID) { return this.community.shipment(ctx, id); }
+
+    @Transaction() @Mutation() @Allow(Permission.ReadOrder)
+    markShippingNotificationsRead(@Ctx() ctx: RequestContext, @Args('ids') ids: ID[] | null) { return this.community.markRead(ctx, ids); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateOrder)
+    sendCommunityShipmentMessage(@Ctx() ctx: RequestContext, @Args('id') id: ID, @Args('body') body: string) { return this.community.sendMessage(ctx, id, body); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateOrder)
+    setCommunityShipmentHandover(@Ctx() ctx: RequestContext, @Args('id') id: ID, @Args('handedOver') handedOver: boolean) { return this.community.setHandover(ctx, id, handedOver); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateOrder)
+    markCommunityShipmentShipped(@Ctx() ctx: RequestContext, @Args('id') id: ID, @Args('trackingCode') trackingCode: string) { return this.community.markShipped(ctx, id, trackingCode); }
+}
+
+@Resolver()
+export class ShopShippingResolver {
+    constructor(private shipping: MarketplaceShippingService) {}
+
+    @Query() @Allow(Permission.Owner)
+    async marketplaceShippingOptions(@Ctx() ctx: RequestContext) { return present(await this.shipping.activeQuote(ctx)); }
+
+    @Transaction() @Mutation() @Allow(Permission.Owner)
+    async setMarketplaceShipping(@Ctx() ctx: RequestContext, @Args('input') input: ShippingChoices) { return present(await this.shipping.choose(ctx, input)); }
+}
