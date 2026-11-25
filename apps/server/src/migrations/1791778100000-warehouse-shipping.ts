@@ -1,6 +1,17 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-import { BASE_CARRIERS } from '../plugins/shipping/base-carriers';
+/**
+ * Copia fija de la lista base de transportistas tal como se publicó (revisión de la MR): una migración no debe cambiar si
+ * luego se edita `plugins/shipping/base-carriers.ts`. Columnas: nombre, servicio, sitio web, notas y tarifas (JSON).
+ */
+const BASE_CARRIER_SEED: Array<[string, string, string, string, string]> = [
+    ["Servientrega", "Encomienda nacional puerta a puerta", "https://www.servientrega.com.ec", "Tarifas referenciales. Confírmalas con tu oficina de Servientrega.", "[{\"zone\":\"LOCAL\",\"includedKg\":2,\"basePrice\":250,\"extraKgPrice\":75,\"days\":\"1 día hábil\"},{\"zone\":\"PROVINCIAL\",\"includedKg\":2,\"basePrice\":300,\"extraKgPrice\":90,\"days\":\"1 día hábil\"},{\"zone\":\"REGIONAL\",\"includedKg\":2,\"basePrice\":400,\"extraKgPrice\":110,\"days\":\"1 a 2 días hábiles\"},{\"zone\":\"NACIONAL\",\"includedKg\":2,\"basePrice\":550,\"extraKgPrice\":140,\"days\":\"2 a 3 días hábiles\"},{\"zone\":\"GALAPAGOS\",\"includedKg\":2,\"basePrice\":1400,\"extraKgPrice\":400,\"days\":\"5 a 8 días hábiles\"}]"],
+    ["Tramaco Express", "Courier nacional", "https://www.tramaco.com.ec", "Tarifas referenciales. Confírmalas con tu oficina de Tramaco.", "[{\"zone\":\"LOCAL\",\"includedKg\":2,\"basePrice\":275,\"extraKgPrice\":75,\"days\":\"1 día hábil\"},{\"zone\":\"PROVINCIAL\",\"includedKg\":2,\"basePrice\":325,\"extraKgPrice\":90,\"days\":\"1 día hábil\"},{\"zone\":\"REGIONAL\",\"includedKg\":2,\"basePrice\":425,\"extraKgPrice\":115,\"days\":\"1 a 2 días hábiles\"},{\"zone\":\"NACIONAL\",\"includedKg\":2,\"basePrice\":575,\"extraKgPrice\":145,\"days\":\"2 a 3 días hábiles\"},{\"zone\":\"GALAPAGOS\",\"includedKg\":2,\"basePrice\":1500,\"extraKgPrice\":420,\"days\":\"5 a 8 días hábiles\"}]"],
+    ["Laar Courier", "Courier nacional", "https://www.laarcourier.com", "Tarifas referenciales. Confírmalas con tu oficina de Laar Courier.", "[{\"zone\":\"LOCAL\",\"includedKg\":2,\"basePrice\":250,\"extraKgPrice\":80,\"days\":\"1 día hábil\"},{\"zone\":\"PROVINCIAL\",\"includedKg\":2,\"basePrice\":325,\"extraKgPrice\":95,\"days\":\"1 día hábil\"},{\"zone\":\"REGIONAL\",\"includedKg\":2,\"basePrice\":450,\"extraKgPrice\":120,\"days\":\"1 a 2 días hábiles\"},{\"zone\":\"NACIONAL\",\"includedKg\":2,\"basePrice\":600,\"extraKgPrice\":150,\"days\":\"2 a 3 días hábiles\"},{\"zone\":\"GALAPAGOS\",\"includedKg\":2,\"basePrice\":1600,\"extraKgPrice\":450,\"days\":\"6 a 9 días hábiles\"}]"],
+    ["Urbano Express", "Courier nacional", "https://www.urbano.com.ec", "Tarifas referenciales. Sin cobertura en Galápagos en la lista base.", "[{\"zone\":\"LOCAL\",\"includedKg\":2,\"basePrice\":225,\"extraKgPrice\":70,\"days\":\"1 día hábil\"},{\"zone\":\"PROVINCIAL\",\"includedKg\":2,\"basePrice\":300,\"extraKgPrice\":85,\"days\":\"1 a 2 días hábiles\"},{\"zone\":\"REGIONAL\",\"includedKg\":2,\"basePrice\":400,\"extraKgPrice\":105,\"days\":\"2 días hábiles\"},{\"zone\":\"NACIONAL\",\"includedKg\":2,\"basePrice\":525,\"extraKgPrice\":135,\"days\":\"2 a 4 días hábiles\"}]"],
+    ["Encomienda en cooperativa de bus", "Retiro en la terminal de destino", "", "Tarifas referenciales. El comprador retira el paquete en la terminal; indica la cooperativa y el horario.", "[{\"zone\":\"PROVINCIAL\",\"includedKg\":5,\"basePrice\":200,\"extraKgPrice\":50,\"days\":\"El mismo día\"},{\"zone\":\"REGIONAL\",\"includedKg\":5,\"basePrice\":300,\"extraKgPrice\":60,\"days\":\"1 día\"},{\"zone\":\"NACIONAL\",\"includedKg\":5,\"basePrice\":450,\"extraKgPrice\":80,\"days\":\"1 a 2 días\"}]"],
+    ["Entrega propia del taller", "El taller entrega en persona", "", "Solo en Cevallos y en Tungurahua. Ajusta el precio a tu recorrido.", "[{\"zone\":\"LOCAL\",\"includedKg\":10,\"basePrice\":100,\"extraKgPrice\":0,\"days\":\"El mismo día\"},{\"zone\":\"PROVINCIAL\",\"includedKg\":10,\"basePrice\":250,\"extraKgPrice\":0,\"days\":\"1 día\"}]"]
+];
 
 /**
  * ECOMM-118: envíos por almacén.
@@ -45,9 +56,9 @@ export class WarehouseShipping1791778100000 implements MigrationInterface {
             CONSTRAINT "FK_warehouse_shipping_settings_channel" FOREIGN KEY ("channelId") REFERENCES "channel"("id") ON DELETE CASCADE
         )`);
         await runner.query(`CREATE UNIQUE INDEX "IDX_warehouse_shipping_settings_channel" ON "warehouse_shipping_settings" ("channelId")`);
-        for (const [position, carrier] of BASE_CARRIERS.entries()) {
+        for (const [position, [name, service, website, notes, rates]] of BASE_CARRIER_SEED.entries()) {
             await runner.query(`INSERT INTO "shipping_carrier" ("name", "service", "website", "notes", "position", "rates") VALUES ($1, $2, $3, $4, $5, $6)`,
-                [carrier.name, carrier.service, carrier.website, carrier.notes, position, JSON.stringify(carrier.rates)]);
+                [name, service, website, notes, position, rates]);
         }
         await runner.query(`ALTER TABLE "product" ADD "customFieldsPesoparkg" double precision`);
         await runner.query(`ALTER TABLE "order" ADD "customFieldsMarketplaceshipping" text`);

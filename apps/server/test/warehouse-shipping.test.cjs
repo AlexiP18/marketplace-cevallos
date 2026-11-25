@@ -102,3 +102,15 @@ test('coordinación del envío comunitario: solo participantes, y solo el que co
     assert.equal(shipment.status, 'SHIPPED');
     await assert.rejects(service.setHandover(as('3'), 1, false), /pendiente/);
 });
+
+test('ECOMM-118 (revisión de la MR): migración inmutable, parte referencial y sin mensajes en envíos cancelados', () => {
+    const fs = require('node:fs');
+    const migration = fs.readFileSync(path.join(__dirname, '../src/migrations/1791778100000-warehouse-shipping.ts'), 'utf8');
+    assert.doesNotMatch(migration, /from '\.\.\/plugins\//, 'la migración no importa código de los plugins');
+    assert.equal((migration.match(/^    \["/gm) || []).length, 6, 'copia fija de los 6 transportistas base');
+    const service = fs.readFileSync(path.join(__dirname, '../src/plugins/shipping/services/community-shipment.service.ts'), 'utf8');
+    assert.match(service, /tu parte referencial según el peso/);
+    assert.doesNotMatch(service, /cobrada en tu pedido/);
+    const send = service.slice(service.indexOf('async sendMessage'), service.indexOf('async setHandover'));
+    assert.match(send, /if \(shipment\.status === 'CANCELLED'\) throw new UserInputError/);
+});

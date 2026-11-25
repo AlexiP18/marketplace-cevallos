@@ -39,7 +39,8 @@ export class CommunityShipmentService {
                 own
                     ? `Consolidas este envío con ${input.carrier.name}: recibe los pares de ${input.participants.filter(item => !own || item.channelId !== participant.channelId).map(item => item.workshop).join(', ')} y despacha un solo paquete a ${input.destination}.`
                     : `Entrega tus ${participant.weightKg} kg de pares a ${consolidator}, que despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`,
-                `Costo total ${money(input.cost)} (${input.totalWeightKg} kg); tu parte, cobrada en tu pedido: ${money(participant.share)}. El comprador aún debe completar el pago a cada taller.`,
+                // Revisión de la MR: la parte es una referencia por peso; lo cobrado sale del envío del pedido tras descuentos.
+                `Costo total ${money(input.cost)} (${input.totalWeightKg} kg); tu parte referencial según el peso: ${money(participant.share)}. Lo cobrado en tu pedido puede variar con promociones de envío. El comprador aún debe completar el pago a cada taller.`,
             ].join(' '), Number(shipment.id));
         }
         return shipment;
@@ -105,6 +106,8 @@ export class CommunityShipmentService {
 
     async sendMessage(ctx: RequestContext, id: ID, body: string) {
         const shipment = await this.owned(ctx, id);
+        // Revisión de la MR: el servidor aplica lo que muestra la pantalla; un envío cancelado ya no recibe mensajes.
+        if (shipment.status === 'CANCELLED') throw new UserInputError('Este envío fue cancelado.');
         const message = text(body, 2000);
         if (!message) throw new UserInputError('Escribe un mensaje.');
         const workshop = this.workshopOf(ctx, shipment);
