@@ -2,125 +2,91 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { catalogCart } from "@/features/catalog/actions";
-import { safeHtml } from "@/lib/safe-html";
-
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { CreditCard, Globe, Landmark, QrCode, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Globe, Landmark, Loader2, QrCode, ShieldCheck, Store } from "lucide-react";
 import { useCheckout } from "../checkout-provider";
 import { useTranslations } from "next-intl";
-
-/**
- * Código de la opción «pagar a cada taller»: tras reservar, cada taller ofrece su PayPal, sus QR de
- * billeteras digitales y su cuenta de transferencia (con comprobante).
- */
-export const MANUAL_PAYMENT_CODE = "bank-proof";
+import { cartWorkshops, PAYMENT_KINDS, paymentAvailability, paymentCode, type WorkshopPaymentKind } from "../../payment-choice.mjs";
 
 interface PaymentStepProps {
   onComplete: () => void;
 }
 
+export const PAYMENT_ICONS: Record<WorkshopPaymentKind, typeof Landmark> = { transfer: Landmark, wallet: QrCode, paypal: Globe };
+
+/** Carrito con los talleres y sus medios de pago, compartido por «Medio de pago», la revisión y el paso «Pago». */
+export function useCartWorkshops() {
+  const cart = useQuery({ queryKey: ["catalog-cart"], queryFn: catalogCart });
+  return { workshops: cartWorkshops(cart.data?.lines ?? []), loading: cart.isLoading };
+}
+
+/**
+ * ECOMM-123: el comprador elige cómo pagará, entre transferencia bancaria, billetera digital o PayPal del taller. Solo
+ * se ofrece lo que aceptan todos los talleres del carrito; los métodos de Vendure (p. ej. «Standard Payment» de
+ * desarrollo o el PayPal de la plataforma) no se muestran: el pago va directo a cada taller.
+ */
 export default function PaymentStep({ onComplete }: PaymentStepProps) {
   const t = useTranslations("Checkout");
-  const cart = useQuery({ queryKey: ["catalog-cart"], queryFn: catalogCart });
-  const manualEligible = Boolean(
-    cart.data?.lines.length &&
-      cart.data.lines.every((l) => l.marketplaceWorkshop?.acceptsManualPayment || l.marketplaceWorkshop?.acceptsPayPal),
-  );
-  const checkout = useCheckout();
-  const { selectedPaymentMethodCode, setSelectedPaymentMethodCode } = checkout;
-  // El PayPal de la plataforma se reemplazó por el PayPal propio de cada taller (dentro de «pagar a cada taller»).
-  const paymentMethods = checkout.paymentMethods.filter((method) => method.code !== "paypal");
+  const { workshops, loading } = useCartWorkshops();
+  const { selectedPaymentMethodCode, setSelectedPaymentMethodCode } = useCheckout();
+  const multiple = workshops.length > 1;
+  const options = PAYMENT_KINDS.map((kind) => ({ kind, code: paymentCode(kind), ...paymentAvailability(workshops, kind) }));
+  const selectable = options.some((option) => option.available && option.code === selectedPaymentMethodCode);
 
-  const handleContinue = () => {
-    if (!selectedPaymentMethodCode) return;
-    onComplete();
-  };
-
-  const optionClass = (selected: boolean) =>
-    `p-4 transition-all duration-200 border-2 ${selected ? "border-primary shadow-sm bg-accent/20" : "border-border hover:border-muted-foreground/30"}`;
+  const optionClass = (selected: boolean, available: boolean) =>
+    `p-4 transition-all duration-200 border-2 ${!available ? "opacity-60" : selected ? "border-primary shadow-sm bg-accent/20" : "border-border hover:border-muted-foreground/30"}`;
 
   return (
     <div className="space-y-6">
       <div>
         <h3 className="font-semibold text-lg">{t("selectPaymentMethod")}</h3>
-        <p className="text-sm text-muted-foreground mt-1">{t("paymentIntro")}</p>
+        <p className="text-sm text-muted-foreground mt-1">{multiple ? t("paymentIntroMultiple", { count: workshops.length }) : t("paymentIntroSingle")}</p>
       </div>
 
-      <RadioGroup value={selectedPaymentMethodCode || ""} onValueChange={setSelectedPaymentMethodCode} className="space-y-3">
-        {manualEligible && (
-          <Label htmlFor={MANUAL_PAYMENT_CODE} className="cursor-pointer block">
-            <Card className={optionClass(selectedPaymentMethodCode === MANUAL_PAYMENT_CODE)}>
-              <div className="flex items-start gap-4">
-                <div className="pt-1">
-                  <RadioGroupItem value={MANUAL_PAYMENT_CODE} id={MANUAL_PAYMENT_CODE} />
-                </div>
-                <div className="p-2 rounded-lg bg-background border flex items-center justify-center shrink-0">
-                  <Landmark className="h-6 w-6 text-emerald-600" aria-hidden="true" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-foreground">{t("manualMethod")}</p>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      🇪🇨 {t("paymentBadgeLocal")}
-                    </span>
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-1.5">{t("manualMethodDescription")}</p>
-                  {/* Los tres medios de cada taller, con la transferencia bancaria primero (ECOMM-92). */}
-                  <ul className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {[{ icon: Landmark, key: "methodTransfer" }, { icon: QrCode, key: "methodWallet" }, { icon: Globe, key: "methodPayPal" }].map(({ icon: Icon, key }) => (
-                      <li key={key} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5">
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />{t(key as "methodTransfer" | "methodWallet" | "methodPayPal")}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </Card>
-          </Label>
-        )}
-        {paymentMethods.map((method) => {
-          const isSelected = selectedPaymentMethodCode === method.code;
-          const paypal = method.code === "paypal";
-          return (
-            <Label key={method.code} htmlFor={method.code} className="cursor-pointer block">
-              <Card className={optionClass(isSelected)}>
-                <div className="flex items-start gap-4">
-                  <div className="pt-1">
-                    <RadioGroupItem value={method.code} id={method.code} />
-                  </div>
-                  <div className="p-2 rounded-lg bg-background border flex items-center justify-center shrink-0">
-                    {paypal ? <Globe className="h-6 w-6 text-blue-600" /> : <CreditCard className="h-6 w-6 text-muted-foreground" />}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold text-foreground">{method.name}</p>
-                      {paypal && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
-                          🌐 {t("paymentBadgeInternational")}
-                        </span>
+      {/* «Pagar a cada taller» solo tiene sentido con productos de talleres distintos. */}
+      {multiple && (
+        <p className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm" data-multiple-workshops>
+          <Store className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{t("payEachWorkshopNote", { workshops: workshops.map((workshop) => workshop.name).join(", ") })}</span>
+        </p>
+      )}
+
+      {loading ? (
+        <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{t("loadingPaymentOptions")}</p>
+      ) : !options.some((option) => option.available) ? (
+        <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{t("noPaymentMethods")}</p>
+      ) : (
+        <RadioGroup value={selectedPaymentMethodCode || ""} onValueChange={setSelectedPaymentMethodCode} className="space-y-3">
+          {options.map(({ kind, code, available, missing }) => {
+            const Icon = PAYMENT_ICONS[kind];
+            const selected = selectedPaymentMethodCode === code;
+            return (
+              <Label key={code} htmlFor={code} className={available ? "cursor-pointer block" : "block cursor-not-allowed"}>
+                <Card className={optionClass(selected, available)} data-payment-kind={kind}>
+                  <div className="flex items-start gap-4">
+                    <div className="pt-1">
+                      <RadioGroupItem value={code} id={code} disabled={!available} />
+                    </div>
+                    <div className="p-2 rounded-lg bg-background border flex items-center justify-center shrink-0">
+                      <Icon className="h-6 w-6 text-primary" aria-hidden="true" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-semibold text-foreground">{t(`paymentKind.${kind}`)}</p>
+                      <p className="text-sm text-muted-foreground mt-1.5">{t(`paymentKindDescription.${kind}`)}</p>
+                      {!available && missing.length > 0 && (
+                        <p className="mt-2 text-xs font-medium text-destructive">{t("paymentKindMissing", { workshops: missing.join(", ") })}</p>
                       )}
                     </div>
-                    {method.description && (
-                      <p className="text-sm text-muted-foreground mt-1.5" dangerouslySetInnerHTML={{ __html: safeHtml(method.description) }} />
-                    )}
-                    {paypal && (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{t("paymentOptions")}</span>
-                        <span className="bg-muted px-2 py-0.5 rounded">{t("paymentPaypalAccount")}</span>
-                        <span className="bg-muted px-2 py-0.5 rounded">{t("paymentInternationalCards")}</span>
-                        <span className="bg-muted px-2 py-0.5 rounded">{t("paymentBuyerProtection")}</span>
-                      </div>
-                    )}
                   </div>
-                </div>
-              </Card>
-            </Label>
-          );
-        })}
-      </RadioGroup>
+                </Card>
+              </Label>
+            );
+          })}
+        </RadioGroup>
+      )}
 
       <div className="rounded-lg border bg-muted/40 p-3.5 flex items-start gap-3 text-xs text-muted-foreground">
         <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
@@ -130,7 +96,7 @@ export default function PaymentStep({ onComplete }: PaymentStepProps) {
         </div>
       </div>
 
-      <Button onClick={handleContinue} disabled={!selectedPaymentMethodCode} className="w-full" size="lg">
+      <Button onClick={() => selectable && onComplete()} disabled={!selectable} className="w-full" size="lg">
         <CheckCircle2 className="h-4 w-4 mr-2" />
         {t("continueToReview")}
       </Button>

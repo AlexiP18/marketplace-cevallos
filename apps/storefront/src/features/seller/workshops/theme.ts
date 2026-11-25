@@ -19,6 +19,7 @@ export interface WorkshopStorefront {
     schedule: string;
     showAddress: boolean;
     showPhone: boolean;
+    showEmail: boolean;
     showWhatsapp: boolean;
     showSocial: boolean;
     showWholesaleLink: boolean;

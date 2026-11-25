@@ -19,6 +19,8 @@ export interface WorkshopSummary {
 
 export interface WorkshopProfile extends WorkshopSummary {
     socialLinks: WorkshopSocialLinks | null;
+    /** Correo de contacto; nulo si el taller lo ocultó (ECOMM-121). */
+    contactEmail: string | null;
 }
 
 export interface ProductWorkshop {
@@ -32,7 +34,7 @@ const WORKSHOP_PAGE_SIZE = 100;
 const STOREFRONT_FIELDS = `storefront {
     backgroundType backgroundCss backgroundImage { preview } overlayOpacity textColor
     primaryColor primaryForeground accentColor accentForeground tagline about schedule
-    showAddress showPhone showWhatsapp showSocial showWholesaleLink
+    showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink
 }`;
 
 const WorkshopListQuery = parse(`query StorefrontWorkshopList($skip: Int!, $take: Int!) {
@@ -44,7 +46,7 @@ const WorkshopListQuery = parse(`query StorefrontWorkshopList($skip: Int!, $take
 
 const WorkshopProfileQuery = parse(`query StorefrontWorkshopProfile($slug: String!) {
     sellerProfileBySlug(slug: $slug) {
-        id slug businessName address contactPhone logo { preview }
+        id slug businessName address contactPhone contactEmail logo { preview }
         socialLinks { facebook instagram tiktok whatsapp website googleMaps }
         ${STOREFRONT_FIELDS}
     }
@@ -105,6 +107,34 @@ export async function getProductWhatsappContacts(productIds: string[]): Promise<
         return Object.fromEntries(contacts.map(({productId, ...contact}) => [productId, contact]));
     } catch (error) {
         console.error('WhatsApp de productos no disponible:', error instanceof Error ? error.message : String(error));
+        return {};
+    }
+}
+
+export interface ProductCardWorkshop {
+    workshopSlug: string;
+    workshopName: string;
+}
+const ProductWorkshopsQuery = parse(`query StorefrontProductWorkshops($ids: [ID!]!) {
+    productWorkshops(productIds: $ids) { productId workshopSlug workshopName }
+}`) as TadaDocumentNode<{productWorkshops: Array<ProductCardWorkshop & {productId: string}>}, {ids: string[]}>;
+
+/**
+ * Taller de cada producto para el encabezado de las tarjetas (ECOMM-117), en una sola consulta por grilla. Si la API
+ * no responde, las tarjetas se muestran sin taller.
+ */
+export async function getProductWorkshops(productIds: string[]): Promise<Record<string, ProductCardWorkshop>> {
+    'use cache';
+    cacheLife('minutes');
+    cacheTag('seller-profiles');
+    cacheTag('products');
+    const ids = [...new Set(productIds)].filter(id => /^\d+$/.test(id)).slice(0, 100);
+    if (!ids.length) return {};
+    try {
+        const rows = (await query(ProductWorkshopsQuery, {ids})).data.productWorkshops;
+        return Object.fromEntries(rows.map(({productId, ...workshop}) => [productId, workshop]));
+    } catch (error) {
+        console.error('Talleres de productos no disponibles:', error instanceof Error ? error.message : String(error));
         return {};
     }
 }

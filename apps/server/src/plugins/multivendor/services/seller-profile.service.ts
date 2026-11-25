@@ -16,7 +16,7 @@ import {
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
-import { Asset } from '@vendure/core';
+import { Asset, SessionService, User } from '@vendure/core';
 import { In } from 'typeorm';
 import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
@@ -43,7 +43,22 @@ export class SellerProfileService {
         private assetService: AssetService,
         private personalProfiles: AdministratorPersonalProfileService,
         private events: EventBus,
+        private sessions: SessionService,
     ) {}
+
+    /**
+     * Auditoría S1: al rechazar o suspender un taller se cierran las sesiones de su dueño y de su personal. El inicio de
+     * sesión ya no los deja entrar (`SellerStatusAuthenticationStrategy`).
+     */
+    private async revokeSellerSessions(ctx: RequestContext, profile: SellerProfile) {
+        const users: User[] = await this.connection.getRepository(ctx, User).query(
+            `SELECT u.* FROM "user" u JOIN administrator a ON a."userId" = u.id
+              WHERE a.id = (SELECT "administratorId" FROM seller_profile WHERE id = $1)
+                 OR a.id IN (SELECT "administratorId" FROM warehouse_user WHERE "sellerProfileId" = $1)`,
+            [profile.id],
+        );
+        for (const user of users) await this.sessions.deleteSessionsByUser(ctx, user);
+    }
 
     async channelCombinedShippingPreference(ctx: RequestContext) {
         const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: ctx.channelId } } });
@@ -158,12 +173,10 @@ export class SellerProfileService {
     }
 
     /**
-     * WhatsApp de los talleres dueños de varios productos, en una sola consulta, para los botones de las tarjetas
-     * (ECOMM-72). Mismas reglas que `findActiveOwnerOfProduct`: un único taller dueño y activo, y el producto visible en
-     * el canal de la tienda. Usa el WhatsApp del taller o, si no tiene, su celular de contacto; omite el producto si el
-     * taller ocultó su WhatsApp en «Página en la tienda» o si el número no es un celular de Ecuador.
+     * Taller dueño de cada producto publicado, con las reglas de la tienda pública: producto activo, visible en el
+     * canal de la tienda y de un único taller activo. Hasta 100 productos.
      */
-    async productWorkshopContacts(ctx: RequestContext, productIds: ID[]) {
+    private async productOwners(ctx: RequestContext, productIds: ID[]) {
         const ids = [...new Set(productIds.map(String))].filter(id => /^\d{1,10}$/.test(id)).slice(0, 100).map(Number);
         if (!ids.length) return [];
         const rows: Array<{ productId: number; slug: string; name: string; socialLinks: string | null; contactPhone: string; showWhatsapp: boolean }> =
@@ -179,6 +192,22 @@ export class SellerProfileService {
                     AND (SELECT count(*) FROM product_channels_channel o JOIN seller_profile osp ON osp."channelId" = o."channelId" WHERE o."productId" = p.id) = 1`,
                 [ids, ctx.channelId],
             );
+        return rows;
+    }
+
+    /** Taller de cada producto para las tarjetas de la tienda (ECOMM-117), tenga o no WhatsApp. */
+    async productWorkshops(ctx: RequestContext, productIds: ID[]) {
+        return (await this.productOwners(ctx, productIds)).map(row => ({ productId: String(row.productId), workshopSlug: row.slug, workshopName: row.name }));
+    }
+
+    /**
+     * WhatsApp de los talleres dueños de varios productos, en una sola consulta, para los botones de las tarjetas
+     * (ECOMM-72). Mismas reglas que `findActiveOwnerOfProduct`: un único taller dueño y activo, y el producto visible en
+     * el canal de la tienda. Usa el WhatsApp del taller o, si no tiene, su celular de contacto; omite el producto si el
+     * taller ocultó su WhatsApp en «Página en la tienda» o si el número no es un celular de Ecuador.
+     */
+    async productWorkshopContacts(ctx: RequestContext, productIds: ID[]) {
+        const rows = await this.productOwners(ctx, productIds);
         return rows.flatMap(row => {
             if (!row.showWhatsapp) return [];
             let social: { whatsapp?: string | null } = {};
@@ -417,6 +446,7 @@ export class SellerProfileService {
         profile.status = SellerProfileStatus.REJECTED;
         profile.rejectionReason = reason?.trim() || 'Solicitud rechazada por el administrador.';
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
         return profile;
     }
@@ -432,6 +462,7 @@ export class SellerProfileService {
         profile.status = SellerProfileStatus.SUSPENDED;
         profile.rejectionReason = reason?.trim() || 'Cuenta suspendida por el administrador.';
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
         return profile;
     }
@@ -448,6 +479,16 @@ export class SellerProfileService {
         const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: ctx.channelId } }, relations: ['channel'] });
         if (!profile) throw new UserInputError('Selecciona el canal de un taller para configurar sus cobros con QR.');
         return profile;
+    }
+
+    /**
+     * WhatsApp del taller para coordinar el pago de un pedido (ECOMM-123), en formato internacional sin «+» para wa.me:
+     * su WhatsApp o, si no tiene, su celular de contacto. Lo ve solo el comprador de ese pedido, así que no depende de
+     * si el taller lo muestra en su página pública.
+     */
+    paymentWhatsapp(profile: Pick<SellerProfile, 'socialLinks' | 'contactPhone'>): string | null {
+        const mobile = [profile.socialLinks?.whatsapp, profile.contactPhone].map(value => (value ? formatEcuadorMobile(value) : null)).find(Boolean);
+        return mobile ? `593${mobile.replace(/\D/g, '').slice(1)}` : null;
     }
 
     /** Billeteras de un perfil con su QR y su enlace de pago; omite las que ya no tienen ninguno (QR borrado, sin enlace). */

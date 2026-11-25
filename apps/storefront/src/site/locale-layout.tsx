@@ -1,7 +1,8 @@
 import type {Metadata, Viewport} from "next";
 import {locale as rootLocale} from "next/root-params";
 import {hasLocale, NextIntlClientProvider} from "next-intl";
-import {Plus_Jakarta_Sans, Inter, JetBrains_Mono} from "next/font/google";
+import {Inter, JetBrains_Mono} from "next/font/google";
+import localFont from "next/font/local";
 import {getMessages, getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
 import {routing} from "@/platform/i18n/routing";
@@ -13,9 +14,20 @@ import {Navbar} from '@/site/navigation/navbar';
 import {Footer} from "@/site/footer";
 import {ThemeProvider} from "@/site/providers/theme-provider";
 import {ShoppingExperience} from '@/features/shopping/experience';
+import {GlobalReservationTimer} from '@/features/orders/reservation-countdown';
+import {Suspense} from 'react';
 import {SITE_NAME, SITE_URL} from "@/config/metadata";
 
-const displayFont = Plus_Jakarta_Sans({variable: '--font-jakarta',subsets:['latin'],weight:['700','800']});
+// Plus Jakarta Sans va en el repositorio (licencia OFL en ./fonts/OFL.txt) y no se descarga de Google Fonts al compilar:
+// en la máquina de producción esa descarga falló de forma persistente y bloqueó el despliegue (ECOMM-119).
+const displayFont = localFont({
+    variable: '--font-jakarta',
+    display: 'swap',
+    src: [
+        {path: './fonts/plus-jakarta-sans-700-latin.woff2', weight: '700', style: 'normal'},
+        {path: './fonts/plus-jakarta-sans-800-latin.woff2', weight: '800', style: 'normal'},
+    ],
+});
 const bodyFont = Inter({variable:'--font-inter',subsets:['latin']});
 const monoFont = JetBrains_Mono({variable:'--font-jetbrains-mono',subsets:['latin']});
 
@@ -103,6 +115,9 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
                         <Navbar />
                         <main id="main-content" className="min-w-0 flex-1">{children}</main>
                         <Footer/>
+                        {/* ECOMM-123: el plazo de pago sigue a la vista en toda la tienda mientras haya una reserva. */}
+                        {/* usePathname() solo existe al ejecutar: dentro de Suspense no bloquea el prerender de Next. */}
+                        <Suspense fallback={null}><GlobalReservationTimer/></Suspense>
                         <Toaster/>
                       </ShoppingExperience>
                     </ThemeProvider>

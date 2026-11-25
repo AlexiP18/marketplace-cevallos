@@ -1,10 +1,12 @@
 import { Injector, Order, OrderLine, OrderProcess, OrderSellerStrategy, PaymentProcess, RequestContext, ShippingLine, StockAllocationStrategy, TransactionalConnection, UserInputError } from '@vendure/core';
 import { SellerProfile } from '../multivendor/entities/seller-profile.entity';
+import { MarketplaceShippingService } from '../shipping/services/marketplace-shipping.service';
 import { ReservationService } from './reservation.service';
 
 export class MarketplaceSellerStrategy implements OrderSellerStrategy {
     private connection: TransactionalConnection;
-    async init(injector: Injector) { this.connection = injector.get(TransactionalConnection); }
+    private shipping: MarketplaceShippingService;
+    async init(injector: Injector) { this.connection = injector.get(TransactionalConnection); this.shipping = injector.get(MarketplaceShippingService); }
     async setOrderLineSellerChannel(ctx: RequestContext, line: OrderLine) {
         const sellers = await this.connection.getRepository(ctx, SellerProfile).createQueryBuilder('profile')
             .innerJoinAndSelect('profile.channel', 'channel')
@@ -21,24 +23,47 @@ export class MarketplaceSellerStrategy implements OrderSellerStrategy {
             const group = groups.get(channel.id) || [];
             group.push(line); groups.set(channel.id, group);
         }
-        // Shared shipping is charged once, to the first seller order, so child totals do not duplicate it.
-        return [...groups].map(([channelId, lines], index) => ({ channelId, state: 'ArrangingPayment' as const, lines, shippingLines: index === 0 ? order.shippingLines : [] }));
+        // Cada pedido de taller recibe una copia de la línea de envío; afterSellerOrdersCreated le pone su parte (ECOMM-118).
+        return [...groups].map(([channelId, lines]) => ({ channelId, state: 'ArrangingPayment' as const, lines, shippingLines: order.shippingLines }));
     }
     async afterSellerOrdersCreated(ctx: RequestContext, aggregate: Order, children: Order[]) {
-        // The shared shipping quote belongs to the checkout, including its free-shipping discounts.
-        const shippingOrder = children[0];
-        if (shippingOrder) {
-            for (const [index, line] of shippingOrder.shippingLines.entries()) {
-                const original = aggregate.shippingLines[index];
-                line.listPrice = original.listPrice;
-                line.listPriceIncludesTax = original.listPriceIncludesTax;
-                line.adjustments = original.adjustments;
-                line.taxLines = original.taxLines;
+        // ECOMM-118: con «Envío por taller», cada pedido lleva la parte de su taller (o su parte del envío comunitario,
+        // según el peso). El importe cobrado al carrito, con sus descuentos, se reparte en la misma proporción.
+        // Pedidos anteriores (Standard/Express): el envío completo va al primer pedido, como antes.
+        const breakdown = await this.shipping.sellerShares(ctx, aggregate);
+        const amounts = new Map<string, { shipping: number; shippingWithTax: number }>();
+        if (breakdown) {
+            const order = children.map(child => String(child.channels.find(channel => channel.code !== '__default_channel__')?.id ?? ''));
+            const keys = order.filter(key => breakdown.shares.has(key));
+            if (keys.length !== children.length) throw new UserInputError('El envío elegido no corresponde a los talleres del carrito. Vuelve a elegir el envío.');
+            const split = (total: number) => {
+                const result = new Map<string, number>();
+                let assigned = 0;
+                keys.forEach((key, index) => {
+                    const amount = index === keys.length - 1 ? total - assigned : breakdown.total ? Math.floor(total * breakdown.shares.get(key)! / breakdown.total) : 0;
+                    result.set(key, amount); assigned += amount;
+                });
+                return result;
+            };
+            const net = split(aggregate.shipping), gross = split(aggregate.shippingWithTax);
+            for (const key of keys) amounts.set(key, { shipping: net.get(key)!, shippingWithTax: gross.get(key)! });
+        }
+        for (const [index, child] of children.entries()) {
+            const key = String(child.channels.find(channel => channel.code !== '__default_channel__')?.id ?? '');
+            const share = breakdown ? amounts.get(key)! : index === 0 ? { shipping: aggregate.shipping, shippingWithTax: aggregate.shippingWithTax } : { shipping: 0, shippingWithTax: 0 };
+            for (const [lineIndex, line] of child.shippingLines.entries()) {
+                const original = aggregate.shippingLines[lineIndex];
+                const only = lineIndex === 0;
+                line.listPrice = only ? share.shippingWithTax : 0;
+                line.listPriceIncludesTax = true;
+                line.adjustments = breakdown || index !== 0 ? [] : original.adjustments;
+                line.taxLines = breakdown || index !== 0 ? [] : original.taxLines;
+                if (!breakdown && index === 0) { line.listPrice = original.listPrice; line.listPriceIncludesTax = original.listPriceIncludesTax; }
                 await this.connection.getRepository(ctx, ShippingLine).save(line);
             }
-            shippingOrder.shipping = aggregate.shipping;
-            shippingOrder.shippingWithTax = aggregate.shippingWithTax;
-            await this.connection.getRepository(ctx, Order).update(shippingOrder.id, { shipping: aggregate.shipping, shippingWithTax: aggregate.shippingWithTax });
+            child.shipping = share.shipping;
+            child.shippingWithTax = share.shippingWithTax;
+            await this.connection.getRepository(ctx, Order).update(child.id, { shipping: share.shipping, shippingWithTax: share.shippingWithTax });
         }
         if (children.reduce((sum, child) => sum + child.totalWithTax, 0) !== aggregate.totalWithTax) throw new UserInputError('Los precios o promociones de los canales no coinciden con el total de la compra. Revisa la configuración antes de reservar.');
         aggregate.sellerOrders = children;

@@ -81,7 +81,8 @@ test('no crea nada si falla la validación de contraseña, correo, slug o duplic
         [{}, input({ administrator: { ...input().administrator, password: 'corta', confirmPassword: 'corta' } }), /al menos 8/],
         [{}, input({ administrator: { ...input().administrator, confirmPassword: 'otra-clave' } }), /no coinciden/],
         [{}, input({ administrator: { ...input().administrator, emailAddress: 'sin-arroba' } }), /correo electrónico no es válido/],
-        [{ takenEmail: true }, input(), /ya está registrado/],
+        // Auditoría S8: en la tienda pública el mensaje no confirma que el correo exista.
+        [{ takenEmail: true }, input(), /No pudimos registrar el taller con ese correo/],
         [{}, input({ business: { ...input().business, slug: 'Con Espacios' } }), /slug del negocio/],
         [{ takenSlug: true }, input(), /ya está en uso/],
         [{ takenChannel: true }, input(), /ya existe en el sistema/],

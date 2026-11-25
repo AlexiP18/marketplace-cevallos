@@ -32,6 +32,9 @@
     "floatingLabel": "Time to pay",
     "floatingHint": "Pay, upload the receipt and agree on delivery with the warehouse before it runs out.",
     "floatingLow": "Less than 5 minutes left to complete the payment.",
-    "floatingEnded": "Time is up"
+    "floatingEnded": "Time is up",
+    "floatingExpand": "Time to pay: {clock}. Show the timer",
+    "floatingMinimize": "Minimize the timer",
+    "floatingGoPay": "Go to payment"
   }
 }

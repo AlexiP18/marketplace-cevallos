@@ -122,6 +122,7 @@ export const commonApiExtensions = gql`
         schedule: String!
         showAddress: Boolean!
         showPhone: Boolean!
+        showEmail: Boolean!
         showWhatsapp: Boolean!
         showSocial: Boolean!
         showWholesaleLink: Boolean!

@@ -6,6 +6,7 @@ import { buffer as streamToBuffer } from 'stream/consumers';
 
 import { cleanIdentifier, CloudinaryAssetStorageStrategy, cloudinaryDeliveryUrl, parseCloudinaryUrl } from './cloudinary-asset-storage-strategy';
 import { normalizeSourceImage } from './image-normalization';
+import { assertRasterImage } from './raster-image';
 
 export type MediaStorageOptions = {
     /** `CLOUDINARY_URL`; sin valor, las imágenes se guardan en el disco del servidor. */
@@ -44,7 +45,9 @@ export class MediaStorageStrategy implements AssetStorageStrategy {
 
     async writeFileFromBuffer(fileName: string, data: Buffer): Promise<string> {
         if (parseAccountIdentifier(fileName)) throw new Error('Las imágenes de la cuenta de un taller solo las escribe el traslado.');
-        return this.inner.writeFileFromBuffer(fileName, isSourceKey(fileName) ? await normalizeSourceImage(fileName, data) : data);
+        if (!isSourceKey(fileName)) return this.inner.writeFileFromBuffer(fileName, data);
+        await assertRasterImage(fileName, data);
+        return this.inner.writeFileFromBuffer(fileName, await normalizeSourceImage(fileName, data));
     }
 
     async writeFileFromStream(fileName: string, data: Stream): Promise<string> {

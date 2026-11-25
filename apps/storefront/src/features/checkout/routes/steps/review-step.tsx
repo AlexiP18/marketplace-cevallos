@@ -1,10 +1,10 @@
 "use client";
 
 import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { safeHtml } from "@/lib/safe-html";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Loader2,
@@ -13,16 +13,15 @@ import {
   CreditCard,
   Edit,
   Mail,
-  QrCode,
-  Globe,
 } from "lucide-react";
 import { useCheckout } from "../checkout-provider";
 import {
   placeOrder as placeOrderAction,
   reserveCheckoutStock,
 } from "../actions";
-import { MANUAL_PAYMENT_CODE } from "./payment-step";
-import { ManualPaymentPanel } from "./manual-payment-panel";
+import { PAYMENT_ICONS, useCartWorkshops } from "./payment-step";
+import { paymentKindOf } from "../../payment-choice.mjs";
+import { getShippingQuote, type ShippingOption } from "../shipping-actions";
 import { Price } from "@/features/pricing/price";
 import { useTranslations } from "next-intl";
 import { AlarmClock } from "lucide-react";
@@ -30,25 +29,52 @@ import { announceReservationChange } from "@/features/orders/reservation-countdo
 
 interface ReviewStepProps {
   onEditStep: (step: "contact" | "shipping" | "delivery" | "payment") => void;
+  /** ECOMM-123: tras reservar, el pago sigue en el paso 5, «Pago». */
+  onReserved: (jobId: string) => void;
+  /** Reserva vigente (la guarda el flujo del checkout); sin ella se puede volver a reservar. */
+  jobId?: string;
 }
 
-export default function ReviewStep({ onEditStep }: ReviewStepProps) {
+export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStepProps) {
   const t = useTranslations("Checkout");
   const handleStale = useStaleDeploymentHandler();
   const { order, paymentMethods, selectedPaymentMethodCode, isGuest } =
     useCheckout();
   const client = useQueryClient();
-  const [jobId, setJobId] = useState<string>();
-  const jobRef = useRef<string | undefined>(undefined);
+  const jobRef = useRef<string | undefined>(jobId);
+  useEffect(() => { jobRef.current = jobId; }, [jobId]);
   const [loading, setLoading] = useState(false);
   const [stockConfirmed, setStockConfirmed] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
-  const isManual = selectedPaymentMethodCode === MANUAL_PAYMENT_CODE;
+  const paymentKind = paymentKindOf(selectedPaymentMethodCode);
+  const isManual = paymentKind !== null;
   const isPayPal = selectedPaymentMethodCode === "paypal";
+  const { workshops } = useCartWorkshops();
+  const multiple = workshops.length > 1;
+  const PaymentIcon = paymentKind ? PAYMENT_ICONS[paymentKind] : CreditCard;
 
-  const selectedPaymentMethod = isManual
-    ? { name: t("manualMethod"), description: "" }
+  // ECOMM-123: el medio elegido; «Pagar a cada taller» solo si el carrito tiene talleres distintos.
+  const selectedPaymentMethod = paymentKind
+    ? { name: t(`paymentKind.${paymentKind}`), description: multiple ? t("payEachWorkshopShort", { count: workshops.length }) : t("payWorkshopShort", { workshop: workshops[0]?.name ?? "" }) }
     : paymentMethods.find((method) => method.code === selectedPaymentMethodCode);
+  const shippingLine = order.shippingLines?.[0];
+  // ECOMM-123: lo elegido en el paso 2 con transportista, servicio y plazo de cada taller (ECOMM-118), o el envío comunitario.
+  const quote = useQuery({ queryKey: ["marketplace-shipping"], queryFn: getShippingQuote });
+  const chosen = (() => {
+    const data = quote.data;
+    if (!data?.selected) return [];
+    const find = (options: ShippingOption[], carrierId: string) => options.find((option) => option.carrierId === carrierId);
+    if (data.selected.community) {
+      const pick = data.selected.choices[0];
+      const option = pick && data.community?.options.find((item) => item.carrierId === pick.carrierId && item.consolidatorChannelId === pick.channelId);
+      return option ? [{ key: "community", label: t("communityChosen", { consolidator: option.consolidator }), option }] : [];
+    }
+    return data.groups.flatMap((group) => {
+      const pick = data.selected?.choices.find((choice) => choice.channelId === group.channelId);
+      const option = pick && find(group.options, pick.carrierId);
+      return option ? [{ key: group.channelId, label: group.workshop, option }] : [];
+    });
+  })();
 
   const ready = Boolean(order.shippingAddress && order.shippingLines?.length && selectedPaymentMethodCode);
   const reserved = Boolean(jobId);
@@ -61,7 +87,6 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
     if (stock.error) throw new Error(stock.error);
     setStockConfirmed(stock.stockConfirmed);
     jobRef.current = stock.id;
-    setJobId(stock.id);
     // El contador flotante empieza al instante, sin esperar su consulta periódica (ECOMM-116).
     announceReservationChange();
     return stock.id;
@@ -83,6 +108,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
       if (isManual) {
         setLoading(false);
         await client.invalidateQueries({ queryKey: ["catalog-cart"] });
+        onReserved(id);
         return;
       }
       const result = await placeOrderAction(selectedPaymentMethodCode, metadata, id);
@@ -94,13 +120,6 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
 
   return (
     <div className="space-y-6">
-      {isManual && jobId && <ManualPaymentPanel jobId={jobId} onReservationLost={() => {
-        // La reserva venció o falló: se libera el estado para editar el pedido o reservar de nuevo.
-        jobRef.current = undefined;
-        setJobId(undefined);
-        setStockConfirmed(false);
-        announceReservationChange();
-      }} />}
       {/* ECOMM-116: el plazo de 45 minutos se anuncia antes de confirmar; el contador flotante lo sigue después. */}
       <section aria-labelledby="payment-window-title" className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 dark:border-amber-500/70 dark:bg-amber-950/40 dark:text-amber-100">
         <h3 id="payment-window-title" className="flex items-center gap-2 font-semibold">
@@ -109,7 +128,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
         </h3>
         <p className="mt-1 text-sm">{t(reserved ? "paymentWindowRunning" : "paymentWindowBody")}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
-          <li>{t("paymentWindowPay")}</li>
+          <li>{multiple ? t("paymentWindowPay") : t("paymentWindowPaySingle")}</li>
           <li>{t("paymentWindowProof")}</li>
           <li>{t("paymentWindowAgree")}</li>
         </ul>
@@ -206,23 +225,43 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
             <Truck className="h-5 w-5 text-muted-foreground" />
             <h4 className="font-medium">{t("deliveryMethod")}</h4>
           </div>
-          {order.shippingLines && order.shippingLines.length > 0 ? (
+          {shippingLine ? (
             <div className="text-sm space-y-3">
-              <div>
-                <p className="font-medium">
-                  {order.shippingLines[0].shippingMethod.name}
-                </p>
-                <p className="text-muted-foreground">
-                  {order.shippingLines[0].priceWithTax === 0 ? (
-                    t("free")
-                  ) : (
-                    <Price
-                      value={order.shippingLines[0].priceWithTax}
-                      currencyCode={order.currencyCode}
-                    />
+              {/* ECOMM-123: el detalle de lo elegido en el paso 2: método, costo, destino y quién envía. */}
+              <dl className="space-y-1.5" data-shipping-detail>
+                {chosen.length ? chosen.map(({ key, label, option }) => (
+                  <div key={key} className="rounded-md border bg-muted/30 p-2" data-shipping-choice>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="font-medium">{option.name}</dd>
+                    <dd className="text-xs text-muted-foreground">{[option.service, option.days].filter(Boolean).join(" · ")}</dd>
+                    <dd className="text-xs font-medium">{option.price === 0 ? t("free") : <Price value={option.price} currencyCode={order.currencyCode} />}</dd>
+                  </div>
+                )) : <>
+                  <div>
+                    <dt className="sr-only">{t("shippingMethodLabel")}</dt>
+                    <dd className="font-medium">{shippingLine.shippingMethod.name}</dd>
+                  </div>
+                  {shippingLine.shippingMethod.description && (
+                    <dd className="text-muted-foreground" dangerouslySetInnerHTML={{ __html: safeHtml(shippingLine.shippingMethod.description) }} />
                   )}
-                </p>
-              </div>
+                </>}
+                <div className="flex flex-wrap gap-x-1">
+                  <dt className="text-muted-foreground">{t(chosen.length > 1 ? "shippingCostTotalLabel" : "shippingCostLabel")}:</dt>
+                  <dd className="font-medium">{shippingLine.priceWithTax === 0 ? t("free") : <Price value={shippingLine.priceWithTax} currencyCode={order.currencyCode} />}</dd>
+                </div>
+                {order.shippingAddress?.city && (
+                  <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">{t("shippingDestinationLabel")}:</dt>
+                    <dd>{[order.shippingAddress.city, order.shippingAddress.province].filter(Boolean).join(", ")}</dd>
+                  </div>
+                )}
+                {workshops.length > 0 && !chosen.length && (
+                  <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">{t(multiple ? "shippingFromMany" : "shippingFromOne")}:</dt>
+                    <dd>{workshops.map((workshop) => workshop.name).join(", ")}</dd>
+                  </div>
+                )}
+              </dl>
               <Button
                 disabled={loading || reserved}
                 variant="outline"
@@ -243,13 +282,7 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
         {/* Payment Method */}
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            {isManual ? (
-              <QrCode className="h-5 w-5 text-emerald-600" />
-            ) : isPayPal ? (
-              <Globe className="h-5 w-5 text-blue-600" />
-            ) : (
-              <CreditCard className="h-5 w-5 text-muted-foreground" />
-            )}
+            <PaymentIcon className={`h-5 w-5 ${isManual ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
             <h4 className="font-medium">{t("paymentMethod")}</h4>
           </div>
           {selectedPaymentMethod ? (
@@ -290,10 +323,10 @@ export default function ReviewStep({ onEditStep }: ReviewStepProps) {
         </div>
       </div>
 
-      {!(isManual && reserved) && (
+      {!reserved && (
         <Button onClick={() => handlePlaceOrder()} disabled={loading || !ready} size="lg" className="w-full">
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isManual ? t("manualReserve") : t("placeOrder")}
+          {isManual ? (multiple ? t("manualReserve") : t("manualReserveSingle", { workshop: workshops[0]?.name ?? "" })) : t("placeOrder")}
         </Button>
       )}
 

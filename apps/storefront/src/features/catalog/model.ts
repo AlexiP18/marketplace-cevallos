@@ -36,6 +36,8 @@ export interface CatalogData {
   elapsedMs: number;
   demo: boolean;
   error?: string;
+  /** Colores registrados por los talleres, como en compra al detal (ECOMM-117). */
+  colors?: { value: string; name: string; hex: string | null }[];
   /** Tabla de referencia general para «Medir mi pie» (ECOMM-73). */
   referenceSizes?: { size: string; lengthMm: number }[];
 }
@@ -43,6 +45,8 @@ export type CatalogFilters = {
   talla: string;
   material: string;
   suela: string;
+  /** Color (ECOMM-117), como en compra al detal. */
+  color: string;
   taller: string;
   q: string;
   modo: "b2c" | "b2b";
@@ -54,6 +58,7 @@ export function readFilters(params: URLSearchParams): CatalogFilters {
     talla: (params.get("talla") || "").slice(0, 100),
     material: (params.get("material") || "").trim().toLowerCase().slice(0, 100),
     suela: (params.get("suela") || "").trim().toLowerCase().slice(0, 100),
+    color: (params.get("color") || "").trim().slice(0, 100),
     taller: (params.get("taller") || "").slice(0, 100),
     q: (params.get("q") || "").slice(0, 100),
     modo: params.get("modo") === "b2b" ? "b2b" : "b2c",
