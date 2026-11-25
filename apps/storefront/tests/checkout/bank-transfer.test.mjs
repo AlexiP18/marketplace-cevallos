@@ -26,7 +26,7 @@ test('cada taller muestra la transferencia con pasos, código, plazo y datos par
     }
     assert.match(panel, /institutions=\{details\.institutions\}/);
     const actions = read('features/checkout/routes/actions.ts');
-    assert.match(actions, /activeOrder\{code\} financialInstitutionNames\}/);
+    assert.match(actions, /activeOrder\{code marketplaceReservations\{expiresAt status\}\} financialInstitutionNames\}/);
     assert.match(actions, /marketplaceCheckoutJob\(id:\$id\)\{result\}/, 'el plazo es el de la reserva');
     const copyButton = read('features/checkout/copy-button.tsx');
     assert.match(copyButton, /navigator\.clipboard\.writeText\(value\)/);
