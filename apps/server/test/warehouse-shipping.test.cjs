@@ -114,3 +114,11 @@ test('ECOMM-118 (revisión de la MR): migración inmutable, parte referencial y 
     const send = service.slice(service.indexOf('async sendMessage'), service.indexOf('async setHandover'));
     assert.match(send, /if \(shipment\.status === 'CANCELLED'\) throw new UserInputError/);
 });
+
+test('ECOMM-118 (revisión de la MR): un pedido de taller recalculado conserva su parte del envío', async () => {
+    const { marketplaceShippingEligibility, marketplaceShippingCalculator } = require('../src/plugins/shipping/marketplace-shipping-method');
+    const child = { type: 'Seller', shippingLines: [{ listPrice: 425 }], shippingWithTax: 425, customFields: {} };
+    assert.equal(await marketplaceShippingEligibility.check({}, child, [], {}), true);
+    const result = await marketplaceShippingCalculator.calculate({}, child, [], {});
+    assert.deepEqual([result.price, result.priceIncludesTax, result.taxRate], [425, true, 0]);
+});
