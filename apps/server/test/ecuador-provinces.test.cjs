@@ -26,7 +26,7 @@ test('ECOMM-122: la migración registra las mismas provincias en Vendure y deja 
 });
 
 test('ECOMM-122: la Shop API publica las provincias habilitadas de Ecuador con sus cantones', () => {
-    const resolver = fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/ecuador-regions.resolver.ts'), 'utf8');
+    const resolver = fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/ecuador-regions.service.ts'), 'utf8');
     assert.match(resolver, /where: \{ enabled: true, parent: \{ code: 'EC' \} \}/);
     assert.match(resolver, /cities: citiesOf\(province\.code\)/);
     assert.match(fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/marketplace.plugin.ts'), 'utf8'), /extend type Query \{ ecuadorProvinces: \[EcuadorProvince!\]! \}/);
