@@ -236,6 +236,13 @@ Si el taller agrega una cuenta bancaria secundaria en el registro público, la t
 - **WHEN** el taller pulsa «Completar registro»
 - **THEN** ve el error de cada campo de la cuenta secundaria y no se registra
 
+### Requirement: Enlace de cobro de la billetera de su dominio
+Al guardar un enlace de cobro nuevo o cambiado de una billetera digital, el sistema SHALL aceptar solo direcciones de los dominios de esa billetera (o sus subdominios). Un enlace ya guardado SHALL conservarse al editar otros datos.
+
+#### Scenario: Enlace de otro sitio
+- **WHEN** el taller guarda como enlace de DeUna `https://deuna.app.phishing.com/abc`
+- **THEN** se rechaza con la lista de dominios de DeUna
+
 ### Requirement: Correo visible del taller
 La página pública del taller SHALL mostrar por defecto el correo de administración del perfil como correo de contacto. El administrador del almacén SHALL poder ocultarlo desde «Mi almacén», y la Shop API no SHALL entregarlo cuando está oculto.
 
