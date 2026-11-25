@@ -71,6 +71,16 @@ export class WarehouseService {
         }));
     }
 
+    /** Comprobantes del taller activo que esperan revisión: alimenta la alerta del dashboard (ECOMM-120). */
+    async pendingProofCount(ctx: RequestContext) {
+        await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
+        return this.connection.getRepository(ctx, WarehouseOrderOperation).createQueryBuilder('op')
+            .innerJoin(Order, 'o', 'o.id = op.orderId AND o.state = :state', { state: 'ArrangingPayment' })
+            .where('op.channelId = :channel', { channel: ctx.channelId })
+            .andWhere(`op.details ->> 'status' = 'PENDING'`)
+            .getCount();
+    }
+
     async saveProof(ctx: RequestContext, input: { orderId: ID; reference: string; institution: string; amount: number; file: string }) {
         const order = await this.operationalOrder(ctx, input.orderId, true);
         if (order.state !== 'ArrangingPayment') throw new UserInputError('Solo puedes adjuntar comprobantes a pedidos pendientes de pago.');

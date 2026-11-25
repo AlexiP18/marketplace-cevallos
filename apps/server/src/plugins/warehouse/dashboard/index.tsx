@@ -3,8 +3,10 @@ import { Boxes, ClipboardCheck, History, MapPin } from 'lucide-react';
 import { WarehousePage } from './warehouse-page';
 import { DispatchPage } from './dispatch-page';
 import { ReservationCountdown } from './reservation-countdown';
+import { pendingProofsAlert } from './pending-proofs-alert';
 
 defineDashboardExtension({
+    alerts: [pendingProofsAlert],
     pageBlocks: [{ id: 'warehouse-order-reservation-clock', title: 'Reserva de existencias', location: { pageId: 'order-detail', column: 'side', position: { blockId: 'state', order: 'after' } }, component: ({ context }) => <ReservationCountdown orderId={String(context.entity.id)} /> }],
     navSections: [{ id: 'warehouse', title: 'Bodega', icon: Boxes, order: 56 }],
     routes: [

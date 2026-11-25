@@ -124,7 +124,7 @@ export function sellerNewSaleVars(data: SellerOrderData, links: Links) {
     };
 }
 
-export function sellerProofReviewVars(data: { workshop: EmailWorkshop; orderCode: string; customer?: Customer | null }, proof: { amount: number; currencyCode: string; reference: string; institution: string; expiresAt: Date }, links: Links) {
+export function sellerProofReviewVars(data: { workshop: EmailWorkshop; orderCode: string; customer?: Customer | null }, proof: { orderId: string | number; amount: number; currencyCode: string; reference: string; institution: string; expiresAt: Date }, links: Links) {
     return {
         workshop: data.workshop.businessName,
         customer: fullName(data.customer),
@@ -133,7 +133,7 @@ export function sellerProofReviewVars(data: { workshop: EmailWorkshop; orderCode
         institution: proof.institution,
         reference: proof.reference,
         deadline: formatDateTime(proof.expiresAt),
-        actionUrl: links.dispatch,
+        actionUrl: links.dispatchOrder(proof.orderId),
     };
 }
 
