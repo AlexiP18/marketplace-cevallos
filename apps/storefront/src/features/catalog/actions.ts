@@ -98,6 +98,9 @@ export interface CartOrder {
       code: string;
       name: string;
       acceptsManualPayment: boolean;
+      /** ECOMM-123: medios separados para elegir en el checkout. */
+      acceptsTransfer?: boolean;
+      acceptsWallet?: boolean;
       acceptsPayPal?: boolean;
     } | null;
     productVariant: {

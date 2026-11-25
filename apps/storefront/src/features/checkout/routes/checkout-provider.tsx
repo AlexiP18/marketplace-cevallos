@@ -78,9 +78,8 @@ export function CheckoutProvider({
   paymentMethods,
   isGuest,
 }: CheckoutProviderProps) {
-  const [selectedPaymentMethodCode, setSelectedPaymentMethodCode] = useState<string | null>(
-    paymentMethods.length === 1 ? paymentMethods[0].code : null
-  );
+  // ECOMM-123: el medio de pago (transferencia, billetera o PayPal del taller) lo elige siempre el comprador.
+  const [selectedPaymentMethodCode, setSelectedPaymentMethodCode] = useState<string | null>(null);
 
   return (
     <CheckoutContext.Provider

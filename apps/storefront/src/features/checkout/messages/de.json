@@ -6,7 +6,8 @@
       "address": "Adresse",
       "delivery": "Lieferung",
       "payment": "Zahlung",
-      "review": "Prüfung"
+      "review": "Prüfung",
+      "method": "Zahlart"
     },
     "contactInformation": "Kontaktinformationen",
     "shippingAddress": "Lieferadresse",
@@ -80,7 +81,13 @@
     "consolidatedBy": "gebündelt von {workshop}",
     "perWorkshopNote": "Jede Werkstatt verschickt ihre Paare getrennt, daher zahlst du einen Versand pro Werkstatt.",
     "shippingTotal": "Versand",
-    "zones": {"LOCAL": "Lokal (gleicher Kanton)", "PROVINCIAL": "Gleiche Provinz", "REGIONAL": "Regional (Nachbarprovinzen)", "NACIONAL": "National", "GALAPAGOS": "Galápagos"},
+    "zones": {
+      "LOCAL": "Lokal (gleicher Kanton)",
+      "PROVINCIAL": "Gleiche Provinz",
+      "REGIONAL": "Regional (Nachbarprovinzen)",
+      "NACIONAL": "National",
+      "GALAPAGOS": "Galápagos"
+    },
     "noShippingMethods": "Keine Versandarten verfügbar. Bitte überprüfen Sie Ihre Adresse.",
     "free": "KOSTENLOS",
     "continueToPayment": "Weiter zur Zahlung",
@@ -169,6 +176,42 @@
     "transferReference": "Bestellcode",
     "copy": "Kopieren",
     "copied": "Kopiert",
-    "addressCreateError": "Die Adresse konnte nicht erstellt werden"
+    "addressCreateError": "Die Adresse konnte nicht erstellt werden",
+    "paymentIntroSingle": "Wähle, wie du deine Bestellung in USD bezahlst.",
+    "paymentIntroMultiple": "Dein Warenkorb enthält Produkte von {count} Werkstätten. Wähle die Zahlart; jede Werkstatt erhält ihren Anteil.",
+    "payEachWorkshopNote": "Du bezahlst jede Werkstatt separat: {workshops}.",
+    "loadingPaymentOptions": "Zahlarten deiner Werkstätten werden geladen…",
+    "paymentKind": {
+      "transfer": "Banküberweisung",
+      "wallet": "Digitale Geldbörse (DeUna / Peigo)",
+      "paypal": "PayPal"
+    },
+    "paymentKindDescription": {
+      "transfer": "Du überweist auf das Konto der Werkstatt und lädst den Beleg zur Prüfung hoch.",
+      "wallet": "Du zahlst per QR-Code oder Link der Geldbörse und lädst den Beleg hoch.",
+      "paypal": "Du zahlst mit PayPal oder Karte; die Zahlung wird sofort bestätigt."
+    },
+    "paymentKindMissing": "Nicht verfügbar: {workshops} akzeptiert diese Zahlart nicht.",
+    "payEachWorkshopShort": "Du bezahlst jede Werkstatt separat ({count} Werkstätten).",
+    "payWorkshopShort": "Du bezahlst {workshop} direkt.",
+    "shippingMethodLabel": "Versandart",
+    "shippingCostLabel": "Kosten",
+    "shippingDestinationLabel": "Ziel",
+    "shippingFromOne": "Versand durch",
+    "shippingFromMany": "Versand durch",
+    "manualReserveSingle": "Reservieren und {workshop} bezahlen",
+    "payStepTitle": "Zahlung",
+    "payToSingleTitle": "Schließe deine Zahlung ab",
+    "payStepHelp": {
+      "transfer": "Deine Paare sind reserviert. Überweise den genauen Betrag und lade den Beleg hoch, bevor der Timer abläuft.",
+      "wallet": "Deine Paare sind reserviert. Zahle per QR-Code oder Link und lade den Beleg hoch, bevor der Timer abläuft.",
+      "paypal": "Deine Paare sind reserviert. Zahle mit PayPal, bevor der Timer abläuft; die Zahlung wird sofort bestätigt."
+    },
+    "whatsappPayMessage": "Hallo {workshop}, ich habe die Bestellung {code} bei CalzArte über {amount} aufgegeben und zahle mit {method}. Kannst du mir bei Zahlung und Lieferung helfen?",
+    "whatsappPayHint": "Fragen zu Zahlung oder Lieferung? Schreib {workshop} auf WhatsApp.",
+    "whatsappPayButton": "Über WhatsApp abstimmen",
+    "communityChosen": "Gemeinsamer Versand (bündelt {consolidator})",
+    "shippingCostTotalLabel": "Gesamtkosten",
+    "paymentWindowPaySingle": "Die Zahlung an die Werkstatt abschließen."
   }
 }

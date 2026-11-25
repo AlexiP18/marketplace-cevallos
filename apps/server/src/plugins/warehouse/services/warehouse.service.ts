@@ -191,6 +191,7 @@ export class WarehouseService {
                     acceptsManualPayment: WarehouseService.acceptsManualPayment(seller),
                     bankAccount: transfer && account ? {bankName: account.bankName, accountType: account.accountType, accountNumber: account.accountNumber, accountHolderName: account.accountHolderName ?? null, accountHolderId: account.accountHolderId ?? null} : null,
                     wallets: await this.sellerProfiles.walletsView(tx, seller),
+                    whatsapp: this.sellerProfiles.paymentWhatsapp(seller),
                     proofStatus: record?.details?.status ?? null,
                     paid: child.payments.some(payment => ['Settled', 'Authorized'].includes(payment.state)),
                 });

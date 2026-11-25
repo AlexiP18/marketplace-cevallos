@@ -41,7 +41,7 @@ const reservationSchema = gql`
         extend type Mutation { createSellerPayPalOrder(channelCode: String!): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
         type SellerPaymentBankAccount { bankName: String! accountType: String! accountNumber: String! accountHolderName: String accountHolderId: String }
         type SellerPaymentWallet { wallet: String! name: String! qr: Asset paymentUrl: String }
-        type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal }
+        type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal "WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123)." whatsapp: String }
         type SellerPaymentPayPal { clientId: String! environment: String! }
         extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions: [SellerPaymentInstruction!]! }
         "Provincia de Ecuador (código ISO 3166-2) con sus cantones, para el formulario de dirección (ECOMM-122)."

@@ -6,7 +6,8 @@
       "address": "Dirección",
       "delivery": "Envío",
       "payment": "Pago",
-      "review": "Revisión"
+      "review": "Revisión",
+      "method": "Medio"
     },
     "contactInformation": "Información de contacto",
     "shippingAddress": "Dirección de envío",
@@ -80,7 +81,13 @@
     "consolidatedBy": "lo consolida {workshop}",
     "perWorkshopNote": "Cada taller envía sus pares por separado, así que pagas un envío por taller.",
     "shippingTotal": "Envío",
-    "zones": {"LOCAL": "Local (mismo cantón)", "PROVINCIAL": "Provincial", "REGIONAL": "Regional (provincias vecinas)", "NACIONAL": "Nacional", "GALAPAGOS": "Galápagos"},
+    "zones": {
+      "LOCAL": "Local (mismo cantón)",
+      "PROVINCIAL": "Provincial",
+      "REGIONAL": "Regional (provincias vecinas)",
+      "NACIONAL": "Nacional",
+      "GALAPAGOS": "Galápagos"
+    },
     "noShippingMethods": "No hay métodos de envío disponibles. Revisa tu dirección.",
     "free": "GRATIS",
     "continueToPayment": "Continuar al pago",
@@ -169,6 +176,42 @@
     "transferReference": "Código del pedido",
     "copy": "Copiar",
     "copied": "Copiado",
-    "addressCreateError": "No se pudo crear la dirección"
+    "addressCreateError": "No se pudo crear la dirección",
+    "paymentIntroSingle": "Elige cómo pagarás tu pedido en USD.",
+    "paymentIntroMultiple": "Tu carrito tiene productos de {count} talleres. Elige cómo pagarás; cada taller recibe su parte.",
+    "payEachWorkshopNote": "Pagarás a cada taller por separado: {workshops}.",
+    "loadingPaymentOptions": "Cargando los medios de pago de tus talleres…",
+    "paymentKind": {
+      "transfer": "Transferencia bancaria",
+      "wallet": "Billetera digital (DeUna / Peigo)",
+      "paypal": "PayPal"
+    },
+    "paymentKindDescription": {
+      "transfer": "Transfieres a la cuenta del taller y subes el comprobante para que lo valide.",
+      "wallet": "Pagas con el QR o el enlace de la billetera del taller y subes el comprobante.",
+      "paypal": "Pagas con tu cuenta PayPal o una tarjeta; el pago se confirma al instante."
+    },
+    "paymentKindMissing": "No disponible: {workshops} no recibe este medio de pago.",
+    "payEachWorkshopShort": "Pagarás a cada taller por separado ({count} talleres).",
+    "payWorkshopShort": "Pagas directamente a {workshop}.",
+    "shippingMethodLabel": "Método de envío",
+    "shippingCostLabel": "Costo",
+    "shippingDestinationLabel": "Destino",
+    "shippingFromOne": "Envía",
+    "shippingFromMany": "Envían",
+    "manualReserveSingle": "Reservar y pagar a {workshop}",
+    "payStepTitle": "Pago",
+    "payToSingleTitle": "Completa tu pago",
+    "payStepHelp": {
+      "transfer": "Tus pares están reservados. Transfiere el importe exacto y sube el comprobante antes de que termine el contador.",
+      "wallet": "Tus pares están reservados. Paga con el QR o el enlace de la billetera y sube el comprobante antes de que termine el contador.",
+      "paypal": "Tus pares están reservados. Paga con PayPal antes de que termine el contador; el pago se confirma al instante."
+    },
+    "whatsappPayMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount} y voy a pagar con {method}. ¿Me ayudas a coordinar el pago y la entrega?",
+    "whatsappPayHint": "¿Dudas sobre el pago o la entrega? Escribe a {workshop} por WhatsApp.",
+    "whatsappPayButton": "Coordinar por WhatsApp",
+    "communityChosen": "Envío comunitario (consolida {consolidator})",
+    "shippingCostTotalLabel": "Costo total",
+    "paymentWindowPaySingle": "Hacer efectivo el pago al taller."
   }
 }

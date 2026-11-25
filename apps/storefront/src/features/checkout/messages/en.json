@@ -6,7 +6,8 @@
       "address": "Address",
       "delivery": "Delivery",
       "payment": "Payment",
-      "review": "Review"
+      "review": "Review",
+      "method": "Method"
     },
     "contactInformation": "Contact Information",
     "shippingAddress": "Shipping Address",
@@ -80,7 +81,13 @@
     "consolidatedBy": "consolidated by {workshop}",
     "perWorkshopNote": "Each workshop ships its pairs separately, so you pay one shipment per workshop.",
     "shippingTotal": "Shipping",
-    "zones": {"LOCAL": "Local (same canton)", "PROVINCIAL": "Same province", "REGIONAL": "Regional (neighbouring provinces)", "NACIONAL": "National", "GALAPAGOS": "Galápagos"},
+    "zones": {
+      "LOCAL": "Local (same canton)",
+      "PROVINCIAL": "Same province",
+      "REGIONAL": "Regional (neighbouring provinces)",
+      "NACIONAL": "National",
+      "GALAPAGOS": "Galápagos"
+    },
     "noShippingMethods": "No shipping methods available. Please check your address.",
     "free": "FREE",
     "continueToPayment": "Continue to payment",
@@ -169,6 +176,42 @@
     "transferReference": "Order code",
     "copy": "Copy",
     "copied": "Copied",
-    "addressCreateError": "Could not create the address"
+    "addressCreateError": "Could not create the address",
+    "paymentIntroSingle": "Choose how you will pay for your order in USD.",
+    "paymentIntroMultiple": "Your cart has products from {count} workshops. Choose how you will pay; each workshop receives its share.",
+    "payEachWorkshopNote": "You will pay each workshop separately: {workshops}.",
+    "loadingPaymentOptions": "Loading your workshops' payment methods…",
+    "paymentKind": {
+      "transfer": "Bank transfer",
+      "wallet": "Digital wallet (DeUna / Peigo)",
+      "paypal": "PayPal"
+    },
+    "paymentKindDescription": {
+      "transfer": "Transfer to the workshop's account and upload the receipt for them to check.",
+      "wallet": "Pay with the workshop's wallet QR or link and upload the receipt.",
+      "paypal": "Pay with your PayPal account or a card; the payment is confirmed instantly."
+    },
+    "paymentKindMissing": "Not available: {workshops} does not accept this payment method.",
+    "payEachWorkshopShort": "You will pay each workshop separately ({count} workshops).",
+    "payWorkshopShort": "You pay {workshop} directly.",
+    "shippingMethodLabel": "Shipping method",
+    "shippingCostLabel": "Cost",
+    "shippingDestinationLabel": "Destination",
+    "shippingFromOne": "Ships from",
+    "shippingFromMany": "Ship from",
+    "manualReserveSingle": "Reserve and pay {workshop}",
+    "payStepTitle": "Payment",
+    "payToSingleTitle": "Complete your payment",
+    "payStepHelp": {
+      "transfer": "Your pairs are reserved. Transfer the exact amount and upload the receipt before the timer runs out.",
+      "wallet": "Your pairs are reserved. Pay with the wallet QR or link and upload the receipt before the timer runs out.",
+      "paypal": "Your pairs are reserved. Pay with PayPal before the timer runs out; the payment is confirmed instantly."
+    },
+    "whatsappPayMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount} and will pay with {method}. Can you help me arrange payment and delivery?",
+    "whatsappPayHint": "Questions about payment or delivery? Message {workshop} on WhatsApp.",
+    "whatsappPayButton": "Arrange on WhatsApp",
+    "communityChosen": "Community shipping (consolidated by {consolidator})",
+    "shippingCostTotalLabel": "Total cost",
+    "paymentWindowPaySingle": "Complete the payment to the workshop."
   }
 }

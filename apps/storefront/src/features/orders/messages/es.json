@@ -32,6 +32,9 @@
     "floatingLabel": "Tiempo para pagar",
     "floatingHint": "Paga, sube el comprobante y acuerda la entrega con el almacenista antes de que termine.",
     "floatingLow": "Quedan menos de 5 minutos para completar el pago.",
-    "floatingEnded": "Plazo terminado"
+    "floatingEnded": "Plazo terminado",
+    "floatingExpand": "Tiempo para pagar: {clock}. Mostrar el contador",
+    "floatingMinimize": "Minimizar el contador",
+    "floatingGoPay": "Ir a pagar"
   }
 }
