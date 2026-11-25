@@ -19,6 +19,8 @@ export interface WorkshopSummary {
 
 export interface WorkshopProfile extends WorkshopSummary {
     socialLinks: WorkshopSocialLinks | null;
+    /** Correo de contacto; nulo si el taller lo ocultó (ECOMM-121). */
+    contactEmail: string | null;
 }
 
 export interface ProductWorkshop {
@@ -32,7 +34,7 @@ const WORKSHOP_PAGE_SIZE = 100;
 const STOREFRONT_FIELDS = `storefront {
     backgroundType backgroundCss backgroundImage { preview } overlayOpacity textColor
     primaryColor primaryForeground accentColor accentForeground tagline about schedule
-    showAddress showPhone showWhatsapp showSocial showWholesaleLink
+    showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink
 }`;
 
 const WorkshopListQuery = parse(`query StorefrontWorkshopList($skip: Int!, $take: Int!) {
@@ -44,7 +46,7 @@ const WorkshopListQuery = parse(`query StorefrontWorkshopList($skip: Int!, $take
 
 const WorkshopProfileQuery = parse(`query StorefrontWorkshopProfile($slug: String!) {
     sellerProfileBySlug(slug: $slug) {
-        id slug businessName address contactPhone logo { preview }
+        id slug businessName address contactPhone contactEmail logo { preview }
         socialLinks { facebook instagram tiktok whatsapp website googleMaps }
         ${STOREFRONT_FIELDS}
     }

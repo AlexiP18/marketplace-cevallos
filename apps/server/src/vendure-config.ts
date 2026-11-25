@@ -37,6 +37,7 @@ import { createPayPalPaymentHandler, CredentialsCipher } from './plugins/payment
 import { ChannelAssetNamingStrategy } from './plugins/media/channel-asset-naming-strategy';
 import { mediaStorageFactory } from './plugins/media/asset-storage';
 import { MediaPlugin } from './plugins/media/media.plugin';
+import { RASTER_MIME_TYPES } from './plugins/media/raster-image';
 import { parseCloudinaryUrl } from './plugins/media/cloudinary-asset-storage-strategy';
 import 'dotenv/config';
 import path from 'path';
@@ -115,6 +116,8 @@ export const config: VendureConfig = {
             shopApiDebug: true,
         } : {}),
     },
+    // Auditoría S2: solo imágenes raster (MediaStorageStrategy además comprueba el contenido).
+    assetOptions: { permittedFileTypes: RASTER_MIME_TYPES },
     authOptions: {
         tokenMethod: 'bearer',
         sessionDuration: '8h',

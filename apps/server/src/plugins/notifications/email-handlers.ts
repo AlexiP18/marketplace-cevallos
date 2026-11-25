@@ -6,7 +6,8 @@ import {
 import { EmailEventListener } from '@vendure/email-plugin';
 import { MarketplaceOrderReservedEvent } from '../marketplace/events/order-reserved.event';
 import { PaymentProofSubmittedEvent } from '../warehouse/events/payment-proof-submitted.event';
-import { orderCancelledVars, orderPlacedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
+import { MarketplaceReservationExtendedEvent } from '../marketplace/events/reservation-extended.event';
+import { orderCancelledVars, orderPlacedVars, reservationExtendedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
 import { SellerRegisteredEvent } from '../multivendor/events/seller-registered.event';
 import { SellerProfileStatusChangedEvent } from '../multivendor/events/seller-profile-status-changed.event';
 import { SellerProfileStatus } from '../multivendor/types';
@@ -128,6 +129,15 @@ export const sellerProofReviewHandler = new EmailEventListener('seller-proof-rev
     .setSubject('Comprobante por revisar · pedido {{ orderCode }}')
     .setTemplateVars((event, globals) => sellerProofReviewVars(event.data, event.proof, links(globals)));
 
+/** ECOMM-127: al comprador, cuando el taller extiende el plazo de pago que acordaron. */
+export const reservationExtendedHandler = new EmailEventListener('reservation-extended')
+    .on(MarketplaceReservationExtendedEvent)
+    .loadData(({ event, injector }) => data(injector).sellerOrder(event.ctx, event.extension.orderId))
+    .setRecipient(event => event.data.recipient)
+    .setFrom(FROM)
+    .setSubject('Tienes más tiempo para pagar tu pedido {{ orderCode }}')
+    .setTemplateVars((event, globals) => reservationExtendedVars(event.data, event.extension, links(globals)));
+
 export const sellerNewSaleHandler = new EmailEventListener('seller-new-sale')
     .on(OrderStateTransitionEvent)
     .filter(sellerOrderReached('PaymentSettled'))
@@ -184,6 +194,6 @@ export const sellerSuspendedHandler = new EmailEventListener('seller-suspended')
 
 export const calzarteEmailHandlers = [
     emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler,
-    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler,
+    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler,
     sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler,
 ];

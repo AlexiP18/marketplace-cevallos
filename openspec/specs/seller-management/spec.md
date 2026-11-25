@@ -235,3 +235,23 @@ Si el taller agrega una cuenta bancaria secundaria en el registro público, la t
 - **GIVEN** la cuenta secundaria marcada y vacía
 - **WHEN** el taller pulsa «Completar registro»
 - **THEN** ve el error de cada campo de la cuenta secundaria y no se registra
+
+### Requirement: Correo visible del taller
+La página pública del taller SHALL mostrar por defecto el correo de administración del perfil como correo de contacto. El administrador del almacén SHALL poder ocultarlo desde «Mi almacén», y la Shop API no SHALL entregarlo cuando está oculto.
+
+#### Scenario: Ocultar el correo
+- **GIVEN** el administrador de un almacén
+- **WHEN** desactiva «Correo» en la información visible y guarda
+- **THEN** `contactEmail` del perfil público es nulo y la página del taller deja de mostrarlo
+
+#### Scenario: Datos ocultos fuera de la API pública
+- **GIVEN** un taller que ocultó su dirección, su teléfono y sus redes
+- **WHEN** alguien consulta su perfil público por la Shop API
+- **THEN** la dirección y el teléfono llegan vacíos y las redes, el WhatsApp y el mapa llegan nulos
+
+### Requirement: Registro público sin assets ajenos ni enumeración de correos
+El registro público de talleres no SHALL aceptar un asset existente como logo. Si el correo de la cuenta ya existe, la respuesta pública no SHALL confirmarlo.
+
+#### Scenario: Correo ya usado
+- **WHEN** alguien registra un taller desde la tienda con un correo que ya tiene cuenta
+- **THEN** el registro no se crea y el mensaje sugiere usar otro correo o recuperar la contraseña, sin decir que el correo existe

@@ -17,4 +17,8 @@ export class MarketplaceReservation extends VendureEntity {
     @JoinColumn({ name: 'channelId', foreignKeyConstraintName: 'marketplace_reservation_channelId_fkey' }) channel: Channel;
     @Column({ type: 'timestamptz' }) expiresAt: Date;
     @Column({ default: 'PENDING' }) status: string;
+    /** Plazos extendidos por acuerdo entre el taller y el comprador: desde, hasta, horas, motivo, quién y cuándo (ECOMM-127). */
+    @Column({ type: 'jsonb', default: () => "'[]'" }) extensions: ReservationExtension[];
 }
+
+export type ReservationExtension = { from: string; to: string; hours: number; reason: string; by: string; at: string };
