@@ -69,16 +69,17 @@ export class RateLimiter {
      * regla ya está en su límite, o la reserva, que se confirma o se libera con `settle` al conocer el resultado.
      */
     reserve(field: string, args: Record<string, any>, request: { authorization: string; ip: string }, now = Date.now()): Reservation | null {
-        const slots: Array<{ id: string; at: number; countOn: CountOn }> = [];
+        const slots: Array<{ id: string; at: number; countOn: CountOn; windowMs: number }> = [];
         for (const rule of RATE_LIMIT_RULES[field] ?? []) {
             const key = rule.key(args, request);
             if (key === null) continue;
             const id = `${rule.name}:${key}`;
             if (this.recent(id, rule.windowMs, now).length >= rule.limit) return null;
-            slots.push({ id, at: now, countOn: rule.countOn });
+            slots.push({ id, at: now, countOn: rule.countOn, windowMs: rule.windowMs });
         }
         for (const slot of slots) {
-            const times = [...(this.hits.get(slot.id) ?? []), slot.at];
+            // Revisión de la MR: se guardan solo los intentos de la ventana; así las claves globales no crecen sin fin.
+            const times = [...this.recent(slot.id, slot.windowMs, now), slot.at];
             this.hits.delete(slot.id);
             this.hits.set(slot.id, times);
         }

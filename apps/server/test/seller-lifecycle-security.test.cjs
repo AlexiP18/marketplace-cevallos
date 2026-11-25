@@ -121,3 +121,15 @@ test('S5: el interceptor espera la promesa del resolver antes de contar el resul
         graphql.GqlExecutionContext.create = original;
     }
 });
+
+test('S5: las claves solo guardan los intentos de su ventana', () => {
+    const limiter = new RateLimiter();
+    const req = { authorization: '', ip: '' };
+    const start = Date.now();
+    for (let hour = 0; hour < 48; hour++) {
+        const reservation = limiter.reserve('registerSeller', { input: { administrator: { emailAddress: `t${hour}@x.ec` } } }, req, start + hour * 3_600_000);
+        reservation.settle('success');
+    }
+    assert.equal(limiter.hits.get('seller-all-hour:all').length, 1, 'una hora: solo el último');
+    assert.ok(limiter.hits.get('seller-all-day:all').length <= 24, 'un día: no más de 24');
+});
