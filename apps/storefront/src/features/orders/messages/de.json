@@ -28,6 +28,10 @@
     "paid": "Zahlung bestätigt: Paare bis zum Versand gebunden",
     "expired": "Reservierung abgelaufen und freigegeben",
     "cancelled": "Reservierung storniert",
-    "unavailable": "Der Reservierungsstatus konnte nicht aktualisiert werden. Bitte erneut versuchen."
+    "unavailable": "Der Reservierungsstatus konnte nicht aktualisiert werden. Bitte erneut versuchen.",
+    "floatingLabel": "Zeit zum Bezahlen",
+    "floatingHint": "Bezahle, lade den Beleg hoch und stimme die Lieferung mit dem Lager ab, bevor die Zeit abläuft.",
+    "floatingLow": "Weniger als 5 Minuten, um die Zahlung abzuschließen.",
+    "floatingEnded": "Frist abgelaufen"
   }
 }

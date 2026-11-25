@@ -52,6 +52,16 @@
 [data-sidebar="footer"] :is(.text-primary, .text-accent-foreground) { color: var(--sidebar-primary); }
 [data-sidebar="footer"] { border-top: 1px solid var(--sidebar-border); padding-top: 0.75rem; }
 
+/*
+ * ECOMM-114: menú contraído (modo ícono, 3rem). Los estilos de arriba son para el menú desplegado: con su relleno y
+ * su altura mínima los íconos quedaban descentrados y rectangulares, y la etiqueta «Administration» asomaba.
+ */
+[data-collapsible="icon"] [data-sidebar="content"] { padding-inline: 0; }
+[data-collapsible="icon"] [data-sidebar="group"] { padding-inline: 0; }
+[data-collapsible="icon"] [data-sidebar="group-label"] { opacity: 0; pointer-events: none; }
+[data-collapsible="icon"] [data-sidebar="menu-button"] { min-height: 0; margin-inline: auto; justify-content: center; }
+[data-collapsible="icon"] [data-sidebar="menu-button"][data-active="true"] { box-shadow: inset 0 0 0 1px var(--sidebar-primary); }
+
 [data-slot="card"] {
     border-color: var(--border);
     box-shadow: 0 3px 12px -7px rgb(15 23 42 / 12%);

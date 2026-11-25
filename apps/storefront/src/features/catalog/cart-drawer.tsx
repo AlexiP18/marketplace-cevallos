@@ -17,6 +17,9 @@ import { catalogCart, type CartOrder } from "./actions";
 import { useCatalogPreview } from "./purchase";
 import { reservationSecondsLeft } from "@/features/orders/reservation-clock.mjs";
 import { money } from "./model";
+import { useSignedIn } from "@/features/authentication/session-store";
+import { useLoginRequired } from "@/features/authentication/login-required";
+import { ProductThumbnail } from "@/features/shopping/widgets";
 function Clock({
   reservation,
 }: {
@@ -60,6 +63,9 @@ export function CartDrawer({
   const { demo: catalogDemo } = useCatalogPreview();
   const demo = previewDemo || catalogDemo;
   const [open, setOpen] = useState(false);
+  // ECOMM-115: el carrito es de clientes con sesión; sin ella, el ícono muestra el aviso para iniciar sesión.
+  const signedIn = useSignedIn() === true;
+  const { requireLogin, dialog: loginDialog } = useLoginRequired("cart");
   useEffect(() => {
     const listener = () => setOpen(true);
     window.addEventListener("calzarte:cart-open", listener);
@@ -68,15 +74,31 @@ export function CartDrawer({
   const q = useQuery({
     queryKey: ["catalog-cart"],
     queryFn: catalogCart,
-    enabled: !demo,
+    enabled: !demo && signedIn,
     refetchInterval: open ? 10000 : 30000,
   });
-  const order = demo ? null : q.data;
+  const order = demo || !signedIn ? null : q.data;
   const groups = new Map<string, NonNullable<CartOrder>["lines"]>();
   for (const line of order?.lines || []) {
     const key = line.marketplaceWorkshop?.code || "Taller";
     groups.set(key, [...(groups.get(key) || []), line]);
   }
+  if (!demo && !signedIn)
+    return (
+      <>
+        <Button
+          variant={compact ? "ghost" : "outline"}
+          className="relative min-h-11"
+          aria-label={t("cartCount", { count: 0 })}
+          onClick={requireLogin}
+        >
+          <ShoppingBag className="size-5" />
+          {!compact && <span className="hidden sm:inline">{t("cartName")}</span>}
+          <span className="font-mono">0</span>
+        </Button>
+        {loginDialog}
+      </>
+    );
   return (
     <Sheet
       open={open}
@@ -128,9 +150,14 @@ export function CartDrawer({
                   </h3>
                   <ul>
                     {lines.map((line) => (
-                      <li key={line.id} className="border-b p-3 text-sm">
+                      <li key={line.id} className="flex gap-3 border-b p-3 text-sm">
+                        <ProductThumbnail
+                          src={line.productVariant.featuredAsset?.preview ?? line.productVariant.product.featuredAsset?.preview}
+                          name={line.productVariant.name}
+                        />
+                        <div className="min-w-0 flex-1">
                         <p>{line.productVariant.name}</p>
-                        <div className="mt-1 flex justify-between font-mono text-xs">
+                        <div className="mt-1 flex justify-between gap-2 font-mono text-xs">
                           <span>
                             {line.productVariant.sku} ·{" "}
                             {t("pairs", { count: line.quantity })}
@@ -138,6 +165,7 @@ export function CartDrawer({
                           <span>
                             {money(line.linePriceWithTax, order.currencyCode)}
                           </span>
+                        </div>
                         </div>
                       </li>
                     ))}

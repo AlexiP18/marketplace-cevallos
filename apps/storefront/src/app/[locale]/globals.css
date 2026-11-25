@@ -91,8 +91,20 @@
 .marketplace-header { background: #142f40; color: #f5f8fa; box-shadow: 0 2px 8px #10233118; }
 .brand-mark { display: inline-flex; align-items: center; gap: .55rem; }
 .header-actions > button, .header-actions > a, .header-preferences > button { color: #f5f8fa; }
-.marketplace-header button[data-slot="button"][data-variant="ghost"]:hover { background: #ffffff18; color: #fff; }
+/* Botones del encabezado (ECOMM-115): favoritos, carrito, cuenta, idioma, tema, sonido y menú móvil tienen su propio hover,
+   una pastilla con el ámbar de la marca. El menú de categorías conserva el fondo tenue con la barra inferior. */
+.marketplace-header :is(.header-actions, .header-preferences, .header-brand) [class*="group/button"] { border-radius: 9999px; color: #f5f8fa; transition: background-color .15s, color .15s, box-shadow .15s; }
+.marketplace-header :is(.header-actions, .header-preferences, .header-brand) [class*="group/button"]:is(:hover, [aria-expanded="true"]) { background: rgb(242 196 109 / .16); color: #f2c46d; box-shadow: inset 0 0 0 1px rgb(242 196 109 / .6); }
 .marketplace-header :focus-visible { outline-color: #f2c46d; }
+/* Barra de menús (ECOMM-115): cuelga del encabezado fijo y, al bajar, se desliza detrás de la fila del buscador.
+   No cambia la altura de la página; el espaciador reserva su lugar al inicio. */
+.marketplace-header > :not(.header-menubar) { position: relative; z-index: 1; background: inherit; }
+/* La fila del buscador es un contenedor centrado: su fondo se extiende a todo el ancho para tapar la barra escondida. */
+.header-main { box-shadow: 0 0 0 100vmax #0F172A; clip-path: inset(0 -100vmax); }
+.header-menubar { position: absolute; inset: 100% 0 auto; z-index: 0; border-top: 1px solid rgb(255 255 255 / .1); background-color: inherit; background-image: linear-gradient(rgb(255 255 255 / .05), rgb(255 255 255 / .05)); box-shadow: 0 6px 12px rgb(15 23 42 / .18); transition: transform .25s ease, box-shadow .25s ease; }
+.header-menubar[data-hidden] { transform: translateY(-100%); box-shadow: none; }
+.header-menubar-spacer { height: var(--menu-bar-height, 53px); flex: none; }
+@media (prefers-reduced-motion: reduce) { .header-menubar { transition: none; } }
 .marketplace-header [data-slot="badge"] { background: #f2c46d; color: #142b39; }
 .marketplace-hero { background: #f7e8c8; color: #142b39; }
 /* Encabezado destacado de categorías y talleres (ECOMM-88): azul noche, brillo del acento y costura punteada. */

@@ -82,6 +82,10 @@
     "signIn": "Iniciar sesión",
     "register": "Crear cuenta",
     "quoteTitle": "Inicia sesión para cotizar",
-    "quoteDescription": "Para cotizar al por mayor con el taller necesitas una cuenta con tu cédula o RUC. Inicia sesión o regístrate; después volverás a esta página para continuar."
+    "quoteDescription": "Para cotizar al por mayor con el taller necesitas una cuenta con tu cédula o RUC. Inicia sesión o regístrate; después volverás a esta página para continuar.",
+    "favoritesTitle": "Inicia sesión para ver tus favoritos",
+    "favoritesDescription": "Los favoritos están disponibles para clientes con cuenta. Inicia sesión o regístrate; después volverás a esta página.",
+    "cartTitle": "Inicia sesión para ver tu carrito",
+    "cartDescription": "El carrito está disponible para clientes con cuenta. Inicia sesión o regístrate; después volverás a esta página para continuar."
   }
 }

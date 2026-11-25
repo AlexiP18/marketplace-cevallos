@@ -30,7 +30,7 @@ const SECONDS_PER_SLIDE = 5;
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]!.toLocaleUpperCase()).join('');
 
 function Slide({slide, view, copy}: {slide: WorkshopSlide; view: string; copy: boolean}) {
-    return <Link href={`/workshops/${slide.slug}`} tabIndex={copy ? -1 : undefined}
+    return <Link href={`/workshops/${slide.slug}`} tabIndex={copy ? -1 : undefined} aria-hidden={copy || undefined}
                  className="group flex h-full w-72 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
         <span className="relative isolate block h-16 bg-muted" style={slide.band?.css ? {background: slide.band.css} : undefined} aria-hidden="true">
             {slide.band?.image && <>
@@ -56,8 +56,10 @@ function Slide({slide, view, copy}: {slide: WorkshopSlide; view: string; copy: b
 /**
  * Carrusel de talleres del inicio (ECOMM-89): avanza solo en un ciclo continuo. Dos copias idénticas de la fila se
  * desplazan la mitad de su ancho y vuelven al inicio sin salto. Se pausa con el mouse encima, al enfocar una tarjeta
- * o con el botón (contenido en movimiento, WCAG 2.2.2). Las copias son `inert`: el teclado y los lectores de pantalla
- * recorren cada taller una sola vez. Con «reducir movimiento» no hay animación y la fila se desplaza a mano (CSS).
+ * o con el botón (contenido en movimiento, WCAG 2.2.2). El teclado y los lectores de pantalla recorren cada taller una
+ * sola vez: las copias llevan `aria-hidden` y `tabIndex={-1}`. No son `inert` (ECOMM-115): un elemento `inert` no
+ * recibe clics, y cuando la copia era la tarjeta visible el clic no abría el taller. Con «reducir movimiento» no hay
+ * animación y la fila se desplaza a mano (CSS).
  */
 export function WorkshopCarousel({slides, labels}: {slides: WorkshopSlide[]; labels: Labels}) {
     const [paused, setPaused] = useState(false);
@@ -73,8 +75,8 @@ export function WorkshopCarousel({slides, labels}: {slides: WorkshopSlide[]; lab
         </button>
         <div className="workshop-viewport overflow-hidden py-1">
             <div className="workshop-track flex w-max" style={style}>
-                {[false, true].map(duplicate => <ul key={String(duplicate)} className="flex gap-4 pr-4" {...(duplicate ? {inert: true, 'data-copy': ''} : {})}>
-                    {row.map(({slide, copy}, index) => <li key={`${slide.id}-${index}`} {...(copy ? {inert: true, 'data-copy': ''} : {})}>
+                {[false, true].map(duplicate => <ul key={String(duplicate)} className="flex gap-4 pr-4" {...(duplicate ? {'aria-hidden': true, 'data-copy': ''} : {})}>
+                    {row.map(({slide, copy}, index) => <li key={`${slide.id}-${index}`} {...(copy ? {'aria-hidden': true, 'data-copy': ''} : {})}>
                         <Slide slide={slide} view={labels.view} copy={copy || duplicate}/>
                     </li>)}
                 </ul>)}

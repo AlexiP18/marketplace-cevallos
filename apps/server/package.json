@@ -37,7 +37,8 @@
     "test:customer-identity": "node --test test/customer-phone.test.cjs test/customer-identity.test.cjs",
     "test:digital-wallets": "node --test test/digital-wallets.test.cjs test/customer-payment-proof.test.cjs",
     "test:support": "node --test test/support.test.cjs",
-    "test:pdf": "node --test test/pdf-documents.test.cjs"
+    "test:pdf": "node --test test/pdf-documents.test.cjs",
+    "test:security": "node --test test/jwt-token.test.cjs test/administrator-password.test.cjs"
   },
   "dependencies": {
     "@formepdf/core": "0.25.0",
@@ -54,7 +55,7 @@
     "canvas": "^3.2.3",
     "dotenv": "18.0.4",
     "fabric": "^5.3.0",
-    "handlebars": "4.7.9",
+    "handlebars": "4.7.10",
     "ioredis": "^5.11.1",
     "jose": "^6.2.14",
     "pdfkit": "^0.20.2",

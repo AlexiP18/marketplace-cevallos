@@ -16,6 +16,7 @@ import {optionGroupKind, swatchBackground, swatchColors, type OptionColor, type 
 import {addToCart} from '@/features/products/add-to-cart';
 import {useLoginRequired} from '@/features/authentication/login-required';
 import {toast} from 'sonner';
+import {useQueryClient} from '@tanstack/react-query';
 import {Price} from '@/features/pricing/price';
 import {useLocale, useTranslations} from 'next-intl';
 import {SizeGuidePanel} from '@/features/products/size-guide-panel';
@@ -28,6 +29,7 @@ interface ProductInfoProps {
         name: string;
         slug: string;
         description: string;
+        assets?: Array<{preview: string}>;
         variants: Array<{
             id: string;
             name: string;
@@ -75,6 +77,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
     const router = useRouter();
     const currentSearchParams = useSearchParams();
     const [isPending, startTransition] = useTransition();
+    const queryClient = useQueryClient();
     const {requireLogin, dialog: loginDialog} = useLoginRequired();
     const [isAdded, setIsAdded] = useState(false);
 
@@ -161,6 +164,8 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                 return;
             }
             if (result.success) {
+                // ECOMM-115: el contador del encabezado se actualiza al instante, sin esperar su consulta periódica.
+                void queryClient.invalidateQueries({queryKey: ['catalog-cart']});
                 setIsAdded(true);
                 playFeedback('success');
                 toast.success(t('addedToCartMessage'), {
@@ -185,7 +190,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
         <div className="space-y-6 rounded-2xl border bg-card p-5 sm:p-7">
             {/* Product Title & Price */}
             <div className="relative space-y-2">
-                <SaveProductButton product={product}/>
+                <SaveProductButton product={{id: product.id, name: product.name, slug: product.slug, image: product.assets?.[0]?.preview}}/>
                 <h1 className="pr-12 text-3xl md:text-4xl font-bold tracking-tight">{product.name}</h1>
                 {displayPrice !== null && <p className="mt-3 text-3xl font-semibold tabular-nums">
                     {!selectedVariant && product.variants.length > 1 && <span className="mr-2 text-sm font-normal text-muted-foreground">{t('from')}</span>}

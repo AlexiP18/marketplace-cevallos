@@ -68,7 +68,7 @@ export async function addCatalogItems(
 }
 export async function catalogCart() {
   const doc = parse(
-    "query CatalogCart{activeOrder{id code state totalQuantity totalWithTax currencyCode marketplaceReservations{id expiresAt serverTime status} lines{id quantity linePriceWithTax marketplaceWorkshop productVariant{id name sku}}}}",
+    "query CatalogCart{activeOrder{id code state totalQuantity totalWithTax currencyCode marketplaceReservations{id expiresAt serverTime status} lines{id quantity linePriceWithTax marketplaceWorkshop productVariant{id name sku featuredAsset{preview} product{featuredAsset{preview}}}}}}",
   ) as unknown as TadaDocumentNode<
     { activeOrder: CartOrder | null },
     Record<string, never>
@@ -100,7 +100,13 @@ export interface CartOrder {
       acceptsManualPayment: boolean;
       acceptsPayPal?: boolean;
     } | null;
-    productVariant: { id: string; name: string; sku: string };
+    productVariant: {
+      id: string;
+      name: string;
+      sku: string;
+      featuredAsset: { preview: string } | null;
+      product: { featuredAsset: { preview: string } | null };
+    };
   }[];
 }
 

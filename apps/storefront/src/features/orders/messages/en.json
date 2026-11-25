@@ -28,6 +28,10 @@
     "paid": "Payment confirmed: pairs committed until dispatch",
     "expired": "Reservation expired and released",
     "cancelled": "Reservation cancelled",
-    "unavailable": "The reservation status could not be refreshed. Please try again."
+    "unavailable": "The reservation status could not be refreshed. Please try again.",
+    "floatingLabel": "Time to pay",
+    "floatingHint": "Pay, upload the receipt and agree on delivery with the warehouse before it runs out.",
+    "floatingLow": "Less than 5 minutes left to complete the payment.",
+    "floatingEnded": "Time is up"
   }
 }

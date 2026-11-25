@@ -49,12 +49,12 @@ export function playFeedback(kind: 'click' | 'success' | 'error') {
 
 export function toggleSound() {
     const state = getSnapshot();
-    save({...state, sound: !state.sound});
+    save({...state, sound: !state.sound, soundChosen: true});
     primeFeedback();
     playFeedback('click');
 }
 
-export function toggleSavedProduct(product: {id: string; name: string; slug: string}) {
+export function toggleSavedProduct(product: {id: string; name: string; slug: string; image?: string}) {
     const state = getSnapshot();
     save({...state, saved: toggleSaved(state.saved, product)});
     primeFeedback();

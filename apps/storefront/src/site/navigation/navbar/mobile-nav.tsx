@@ -15,6 +15,7 @@ import {
     SheetClose,
 } from '@/components/ui/sheet';
 import {useTranslations} from 'next-intl';
+import {useSignedIn} from '@/features/authentication/session-store';
 
 interface Collection {
     id: string;
@@ -31,6 +32,7 @@ export function MobileNav({collections}: MobileNavProps) {
     const [open, setOpen] = useState(false);
     const [searchValue, setSearchValue] = useState('');
     const router = useRouter();
+    const signedIn = useSignedIn() === true;
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -131,6 +133,8 @@ export function MobileNav({collections}: MobileNavProps) {
                                 <User className="h-5 w-5" />
                                 {t('profile')}
                             </SheetClose>
+                            {/* «Mis pedidos» solo con sesión (ECOMM-115). */}
+                            {signedIn && <>
                             <SheetClose
                                 render={
                                     <Link
@@ -144,6 +148,7 @@ export function MobileNav({collections}: MobileNavProps) {
                                 <Package className="h-5 w-5" />
                                 {t('orders')}
                             </SheetClose>
+                            </>}
                             <SheetClose
                                 render={
                                     <Link

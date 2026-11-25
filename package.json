@@ -29,6 +29,10 @@
     "canvas": "^3.2.3"
   },
   "overrides": {
-    "canvas": "$canvas"
+    "canvas": "$canvas",
+    "handlebars": "4.7.10",
+    "multer": "2.5.0",
+    "next": "16.4.6",
+    "sharp": "0.35.5"
   }
 }

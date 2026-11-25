@@ -32,7 +32,7 @@ export function ProductCard({product: productProp, preload, horizontal = false, 
             <span className="truncate">{workshop.workshopName}</span>
             <span className="sr-only">{t('workshopLink')}</span>
         </Link>}
-        <SaveProductButton product={{id: product.productId, name: product.productName, slug: product.slug}}/>
+        <SaveProductButton product={{id: product.productId, name: product.productName, slug: product.slug, image: product.productAsset?.preview}}/>
         <Link
             href={`/product/${product.slug}`}
             className={`block overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 ${horizontal ? 'md:grid md:grid-cols-[45%_55%] md:items-center' : ''}`}
