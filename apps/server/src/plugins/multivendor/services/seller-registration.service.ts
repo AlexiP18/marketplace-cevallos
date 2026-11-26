@@ -29,7 +29,10 @@ import { DEFAULT_SELLER_PERMISSIONS, MULTIVENDOR_PLUGIN_OPTIONS } from '../const
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { SellerRegisteredEvent } from '../events/seller-registered.event';
 import { AdministratorPersonalProfileService } from './administrator-personal-profile.service';
+import { SellerConsentService } from './seller-consent.service';
+import { bankAccountKey } from '../bank-accounts';
 import {
+    BankAccount,
     hasPaymentModality,
     MultivendorPluginOptions,
     PaymentModalities,
@@ -51,6 +54,7 @@ export class SellerRegistrationService {
         private requestContextService: RequestContextService,
         private configService: ConfigService,
         private eventBus: EventBus,
+        private consents: SellerConsentService,
         @Inject(MULTIVENDOR_PLUGIN_OPTIONS) private options: MultivendorPluginOptions,
     ) {}
 
@@ -68,7 +72,11 @@ export class SellerRegistrationService {
         ctx: RequestContext,
         input: RegisterSellerInput,
         activateImmediately = false,
-    ): Promise<{ success: boolean; message: string; profile: SellerProfile }> {
+    ): Promise<{ success: boolean; message: string; profile: SellerProfile; consents: Array<{ documentCode: string; documentTitle: string; acceptedAt: Date; evidenceHash: string }> }> {
+        // ECOMM-134: en la tienda pública, sin aceptar los tres documentos vigentes no se crea nada. Desde el
+        // dashboard, el superadministrador registra talleres sin este paso.
+        const consents = ctx.apiType === 'admin' ? [] : this.consents.verify(input.consents);
+
         // 1. Validation
         await this.validateRegistrationInput(ctx, input);
 
@@ -180,6 +188,11 @@ export class SellerRegistrationService {
 
         await this.personalProfiles.save(adminCtx, administrator, { phone: profile.adminPhone, photoAssetId: input.administrator.photoAssetId });
 
+        // ECOMM-134: evidencia de cada aceptación, con la IP y el navegador de la petición original.
+        const receipts = consents.length
+            ? await this.consents.record(adminCtx, ctx, savedProfile.id, { email: savedProfile.adminEmail.toLowerCase(), ruc: savedProfile.ruc }, consents)
+            : [];
+
         // 9. Publish event
         await this.eventBus.publish(
             new SellerRegisteredEvent(
@@ -198,7 +211,40 @@ export class SellerRegistrationService {
                 ? 'Registro de vendedor completado y activado exitosamente.'
                 : 'Registro de vendedor completado con éxito. Su cuenta se encuentra pendiente de aprobación.',
             profile: savedProfile,
+            consents: receipts.map(receipt => ({ documentCode: receipt.documentCode, documentTitle: this.consents.document(receipt.documentCode)?.title ?? receipt.documentCode, acceptedAt: receipt.acceptedAt, evidenceHash: receipt.evidenceHash })),
         };
+    }
+
+    /**
+     * ECOMM-134: una cuenta bancaria (institución y número) no puede ser de dos talleres. Los talleres rechazados no
+     * cuentan, para que el mismo solicitante pueda volver a registrarse.
+     */
+    async assertBankAccountsAvailable(ctx: RequestContext, accounts: Array<BankAccount | null | undefined>, exceptProfileId?: ID) {
+        const keys = accounts.filter((account): account is BankAccount => !!account?.accountNumber?.trim()).map(bankAccountKey);
+        if (new Set(keys).size !== keys.length) throw new UserInputError('La cuenta secundaria debe ser distinta de la principal.');
+        if (!keys.length) return;
+        const taken = await this.takenBankAccountKeys(ctx, exceptProfileId);
+        if (keys.some(key => taken.has(key))) {
+            throw new UserInputError('Esta cuenta bancaria ya está registrada para otro taller. Revisa el número o usa otra cuenta.');
+        }
+    }
+
+    /** Para avisar en el paso 4 antes de aceptar los documentos; el registro lo vuelve a comprobar. */
+    async isBankAccountAvailable(ctx: RequestContext, bankName: string, accountNumber: string) {
+        if (!bankName?.trim() || !accountNumber?.trim() || accountNumber.length > 40) return true;
+        return !(await this.takenBankAccountKeys(ctx)).has(bankAccountKey({ bankName, accountNumber }));
+    }
+
+    private async takenBankAccountKeys(ctx: RequestContext, exceptProfileId?: ID) {
+        const profiles = await this.connection.getRepository(ctx, SellerProfile).find({ select: { id: true, status: true, primaryBankAccount: true, secondaryBankAccount: true } });
+        const keys = new Set<string>();
+        for (const profile of profiles) {
+            if (profile.status === SellerProfileStatus.REJECTED || (exceptProfileId !== undefined && String(profile.id) === String(exceptProfileId))) continue;
+            for (const account of [profile.primaryBankAccount, profile.secondaryBankAccount]) {
+                if (account?.accountNumber?.trim()) keys.add(bankAccountKey(account));
+            }
+        }
+        return keys;
     }
 
     async isEmailAvailable(emailAddress: string): Promise<boolean> {
@@ -343,6 +389,7 @@ export class SellerRegistrationService {
             }
             input.secondaryBankAccount.bankName = await this.resolveActiveInstitutionName(ctx, input.secondaryBankAccount.bankName);
         }
+        await this.assertBankAccountsAvailable(ctx, [input.primaryBankAccount, input.secondaryBankAccount]);
     }
 
     /**

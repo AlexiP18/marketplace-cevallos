@@ -10,7 +10,7 @@ import {NativeSelect, NativeSelectOption} from '@/components/ui/native-select';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {Field, FieldError, FieldGroup, FieldLabel} from '@/components/ui/field';
 import type {EcuadorProvince} from '@/features/checkout/countries';
-import {composeStreet, STREET_LIMITS} from '../../street-address.mjs';
+import {composeStreet, STREET_LIMITS} from '@/lib/street-address.mjs';
 
 export interface AddressFormData {
     fullName: string;

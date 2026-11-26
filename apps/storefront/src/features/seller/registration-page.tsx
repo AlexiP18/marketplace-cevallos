@@ -4,6 +4,8 @@ import { getRouteLocale } from '@/platform/i18n/server';
 import { Suspense } from 'react';
 import { SellerRegistrationForm } from '@/features/seller/seller-registration-form';
 import { getFinancialInstitutionNames } from '@/features/seller/registration/institutions';
+import { getSellerLegalDocuments } from '@/features/legal/data';
+import { CevallosNotice } from '@/features/seller/registration/cevallos-notice';
 import { Store, ShieldCheck, Users } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -34,9 +36,10 @@ function FormSkeleton() {
     );
 }
 
-/** Las instituciones financieras del selector se cargan en el servidor (ECOMM-95). */
+/** Las instituciones financieras (ECOMM-95) y los documentos legales (ECOMM-134) se cargan en el servidor. */
 async function RegistrationForm() {
-    return <SellerRegistrationForm institutions={await getFinancialInstitutionNames()} />;
+    const [institutions, legalDocuments] = await Promise.all([getFinancialInstitutionNames(), getSellerLegalDocuments()]);
+    return <SellerRegistrationForm institutions={institutions} legalDocuments={legalDocuments} />;
 }
 
 export default async function SellerRegistrationPage() {
@@ -91,6 +94,11 @@ export default async function SellerRegistrationPage() {
                             <p className="text-[11px] text-muted-foreground">{t('benefitReviewText')}</p>
                         </div>
                     </div>
+                </div>
+
+                {/* ECOMM-134: registro privado para talleres del cantón Cevallos. */}
+                <div className="max-w-3xl mx-auto">
+                    <CevallosNotice />
                 </div>
 
                 {/* Main Form */}

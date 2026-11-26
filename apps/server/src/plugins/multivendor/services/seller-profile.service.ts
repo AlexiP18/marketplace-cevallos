@@ -24,6 +24,7 @@ import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, isWalletLinkHos
 import { FinancialInstitution } from '../entities/financial-institution.entity';
 import { segmentOneCooperativeRucs } from '../segment-one-cooperatives';
 import {
+    BankAccount,
     PaymentModalities,
     SellerProfileStatus,
     UpdateSellerProfileInput,
@@ -325,6 +326,15 @@ export class SellerProfileService {
             if (account && (!account.bankName?.trim() || !account.accountNumber?.trim() || !account.accountType)) throw new UserInputError('Completa los datos de la cuenta bancaria.');
             if (account?.accountHolderId?.trim()) this.registration.validateEcuadorianIdentityDocument(account.accountHolderId);
             if (account?.bankName && account.bankName !== previous?.bankName) account.bankName = await this.registration.resolveActiveInstitutionName(ctx, account.bankName);
+        }
+        // ECOMM-134: una cuenta nueva o cambiada no puede ser de otro taller.
+        if (input.primaryBankAccount || input.secondaryBankAccount) {
+            // Las cuentas del formulario se combinan con las guardadas, como al aplicarlas más abajo.
+            const primary = { ...profile.primaryBankAccount, ...input.primaryBankAccount } as BankAccount;
+            const secondary = input.hasSecondaryAccount === false ? null
+                : input.secondaryBankAccount ? { ...profile.secondaryBankAccount, ...input.secondaryBankAccount } as BankAccount
+                : profile.secondaryBankAccount;
+            await this.registration.assertBankAccountsAvailable(ctx, [primary, secondary], profile.id);
         }
         // ECOMM-95: las billeteras declaradas cuentan como modalidad; sin la clave se conservan las anteriores.
         if (input.paymentModalities) input.paymentModalities = this.registration.normalizePaymentModalities({ ...profile.paymentModalities, ...input.paymentModalities } as PaymentModalities);

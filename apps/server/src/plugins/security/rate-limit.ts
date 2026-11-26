@@ -39,6 +39,8 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
         { name: 'seller-all-hour', key: () => 'all', limit: 20, windowMs: HOUR, countOn: 'success' },
         { name: 'seller-all-day', key: () => 'all', limit: 50, windowMs: 24 * HOUR, countOn: 'success' },
     ],
+    // ECOMM-134: consultar si una cuenta ya es de otro taller, por origen.
+    sellerBankAccountAvailable: [{ name: 'bank-account', key: (_args, req) => req.ip || '-', limit: 30, windowMs: HOUR, countOn: 'attempt' }],
     // Cada sesión de comprador: los reintentos legítimos (un rechazo, otro taller) caben de sobra.
     submitActiveOrderPaymentProof: [{ name: 'proof', key: (_args, req) => fingerprint(req.authorization), limit: 20, windowMs: HOUR, countOn: 'attempt' }],
 };

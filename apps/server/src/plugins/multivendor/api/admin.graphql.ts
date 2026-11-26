@@ -97,7 +97,27 @@ export const adminApiExtensions = gql`
         secondaryBankAccount: BankAccountInput
     }
 
+    "Evidencia de una aceptación de un documento legal del registro (ECOMM-134)."
+    type SellerConsent {
+        id: ID!
+        documentCode: String!
+        documentTitle: String!
+        documentVersion: String!
+        documentHash: String!
+        subjectEmail: String!
+        subjectRuc: String!
+        acceptedAt: DateTime!
+        clientAcceptedAt: DateTime
+        ipAddress: String
+        userAgent: String
+        evidenceHash: String!
+        "Verdadero si la huella recalculada con los datos guardados coincide con la registrada."
+        verified: Boolean!
+    }
+
     extend type Query {
+        "Aceptaciones de términos y tratamiento de datos de un taller; solo para el superadministrador (ECOMM-134)."
+        sellerProfileConsents(sellerProfileId: ID!): [SellerConsent!]!
         myAdministratorPersonalData: AdministratorPersonalData
         warehouseUsers: WarehouseUsers!
         financialInstitutions: [FinancialInstitution!]!

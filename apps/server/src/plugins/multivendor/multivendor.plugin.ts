@@ -22,14 +22,17 @@ import { WorkshopSizeChartService } from './services/workshop-size-chart.service
 import { AdminWorkshopSizeChartResolver, ShopWorkshopSizeChartResolver } from './api/workshop-size-chart.resolver';
 import { SellerProfileService } from './services/seller-profile.service';
 import { SellerRegistrationService } from './services/seller-registration.service';
+import { SellerConsentService } from './services/seller-consent.service';
+import { SellerConsent } from './entities/seller-consent.entity';
 import { MultivendorPluginOptions } from './types';
 import { SellerStatusAuthenticationStrategy } from './seller-status-authentication';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
-    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser, WorkshopStorefront, WorkshopSizeChart],
+    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser, WorkshopStorefront, WorkshopSizeChart, SellerConsent],
     providers: [
         SellerRegistrationService,
+        SellerConsentService,
         SellerProfileService,
         AdministratorPersonalProfileService,
         WarehouseUserService,

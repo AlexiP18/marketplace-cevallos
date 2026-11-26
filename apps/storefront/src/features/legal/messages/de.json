@@ -1,0 +1,10 @@
+{
+  "Legal": {
+    "policyTitle": "Richtlinie zur Verarbeitung personenbezogener Daten",
+    "policyDescription": "Wie die Gemeinde Cevallos personenbezogene Daten auf dem Marktplatz CalzArte verarbeitet.",
+    "version": "Version {version}",
+    "fingerprint": "SHA-256-Fingerabdruck: {hash}",
+    "spanishOnly": "Dieses Dokument ist nur auf Spanisch verfügbar.",
+    "unavailable": "Das Dokument konnte nicht geladen werden. Bitte versuche es in einigen Minuten erneut."
+  }
+}

@@ -13,6 +13,7 @@ import { SellerProfileService } from '../services/seller-profile.service';
 import { SellerRegistrationService } from '../services/seller-registration.service';
 import { RegisterSellerInput, UpdateSellerProfileInput } from '../types';
 import { AdministratorPersonalProfileService } from '../services/administrator-personal-profile.service';
+import { SellerConsentService } from '../services/seller-consent.service';
 
 @Resolver()
 export class AdminSellerProfileResolver {
@@ -21,7 +22,14 @@ export class AdminSellerProfileResolver {
         private administratorService: AdministratorService,
         private sellerRegistrationService: SellerRegistrationService,
         private personalProfiles: AdministratorPersonalProfileService,
+        private consents: SellerConsentService,
     ) {}
+
+    @Allow(Permission.SuperAdmin)
+    @Query()
+    sellerProfileConsents(@Ctx() ctx: RequestContext, @Args('sellerProfileId') sellerProfileId: ID) {
+        return this.consents.forProfile(ctx, sellerProfileId);
+    }
 
     @Allow(Permission.ReadShippingMethod)
     @Query()
