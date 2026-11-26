@@ -78,7 +78,7 @@
     "shippingWeightZone": "{weight} kg · {zone}",
     "communityTitle": "Envío comunitario: un solo envío",
     "communityBody": "{workshops} coordinan un solo paquete ({weight} kg en total). Pagas un único envío y se reparte entre los talleres según el peso.",
-    "consolidatedBy": "lo consolida {workshop}",
+    "consolidatedByTurn": "lo despacha el taller de turno",
     "perWorkshopNote": "Cada taller envía sus pares por separado, así que pagas un envío por taller.",
     "shippingTotal": "Envío",
     "zones": {
@@ -210,7 +210,7 @@
     "whatsappPayMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount} y voy a pagar con {method}. ¿Me ayudas a coordinar el pago y la entrega?",
     "whatsappPayHint": "¿Dudas sobre el pago o la entrega? Escribe a {workshop} por WhatsApp.",
     "whatsappPayButton": "Coordinar por WhatsApp",
-    "communityChosen": "Envío comunitario (consolida {consolidator})",
+    "communityChosenTurn": "Envío comunitario (lo despacha el taller de turno)",
     "shippingCostTotalLabel": "Costo total",
     "paymentWindowPaySingle": "Hacer efectivo el pago al taller.",
     "keepShopping": "Seguir comprando",

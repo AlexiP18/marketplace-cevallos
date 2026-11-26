@@ -66,8 +66,8 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
     const find = (options: ShippingOption[], carrierId: string) => options.find((option) => option.carrierId === carrierId);
     if (data.selected.community) {
       const pick = data.selected.choices[0];
-      const option = pick && data.community?.options.find((item) => item.carrierId === pick.carrierId && item.consolidatorChannelId === pick.channelId);
-      return option ? [{ key: "community", label: t("communityChosen", { consolidator: option.consolidator }), option }] : [];
+      const option = pick && data.community?.options.find((item) => item.carrierId === pick.carrierId);
+      return option ? [{ key: "community", label: t("communityChosenTurn"), option }] : [];
     }
     return data.groups.flatMap((group) => {
       const pick = data.selected?.choices.find((choice) => choice.channelId === group.channelId);

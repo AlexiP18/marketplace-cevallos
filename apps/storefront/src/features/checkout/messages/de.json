@@ -78,7 +78,7 @@
     "shippingWeightZone": "{weight} kg · {zone}",
     "communityTitle": "Gemeinschaftsversand: eine einzige Sendung",
     "communityBody": "{workshops} stimmen ein einziges Paket ab ({weight} kg insgesamt). Du zahlst einen Versand, der nach Gewicht auf die Werkstätten verteilt wird.",
-    "consolidatedBy": "gebündelt von {workshop}",
+    "consolidatedByTurn": "versendet die diensthabende Werkstatt",
     "perWorkshopNote": "Jede Werkstatt verschickt ihre Paare getrennt, daher zahlst du einen Versand pro Werkstatt.",
     "shippingTotal": "Versand",
     "zones": {
@@ -210,7 +210,7 @@
     "whatsappPayMessage": "Hallo {workshop}, ich habe die Bestellung {code} bei CalzArte über {amount} aufgegeben und zahle mit {method}. Kannst du mir bei Zahlung und Lieferung helfen?",
     "whatsappPayHint": "Fragen zu Zahlung oder Lieferung? Schreib {workshop} auf WhatsApp.",
     "whatsappPayButton": "Über WhatsApp abstimmen",
-    "communityChosen": "Gemeinsamer Versand (bündelt {consolidator})",
+    "communityChosenTurn": "Gemeinschaftsversand (versendet die diensthabende Werkstatt)",
     "shippingCostTotalLabel": "Gesamtkosten",
     "paymentWindowPaySingle": "Die Zahlung an die Werkstatt abschließen.",
     "keepShopping": "Weiter einkaufen",

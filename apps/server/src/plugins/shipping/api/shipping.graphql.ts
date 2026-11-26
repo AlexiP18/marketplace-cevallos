@@ -9,6 +9,9 @@ export const shippingAdminApi = gql`
     type ShippingCarrier {
         id: ID!
         baseCarrierId: ID
+        "COURIER (operadora), BUS (cooperativa de bus) u OWN_DELIVERY (entrega propia del taller), ECOMM-138."
+        kind: String!
+        logo: Asset
         name: String!
         service: String!
         phone: String!
@@ -18,19 +21,31 @@ export const shippingAdminApi = gql`
         notes: String!
         active: Boolean!
         rates: [ShippingCarrierRate!]!
+        "En un almacén: si lo ofrece en el checkout."
+        offered: Boolean!
+        "En un almacén: entrega propia con las tarifas del almacén."
+        customRates: Boolean!
     }
     type WarehouseShippingSettings { originProvince: String! originCanton: String! defaultPairWeightKg: Float! communityShipping: Boolean! }
     type WarehouseShipping {
         "true en el canal del marketplace: se edita la lista base (solo superadministrador)."
         isBase: Boolean!
         settings: WarehouseShippingSettings
+        "En un almacén: la lista base con su preferencia y su entrega propia."
         carriers: [ShippingCarrier!]!
         baseCarriers: [ShippingCarrier!]!
+        "Cantones de Tungurahua para el origen (ECOMM-138)."
+        cantons: [String!]!
     }
+    type CommunityRotationMember { channelId: ID! workshop: String! servedThisRound: Boolean! lastTurnAt: DateTime isCurrentChannel: Boolean! }
+    "Rotación del envío comunitario: ciclo actual y almacenes adscritos (ECOMM-138)."
+    type CommunityShippingRotation { round: Int! members: [CommunityRotationMember!]! }
     input ShippingCarrierRateInput { zone: String! includedKg: Float! basePrice: Int! extraKgPrice: Int! days: String! }
     input ShippingCarrierInput {
         id: ID
         name: String!
+        kind: String
+        logoAssetId: ID
         service: String
         phone: String
         email: String
@@ -40,7 +55,7 @@ export const shippingAdminApi = gql`
         active: Boolean
         rates: [ShippingCarrierRateInput!]!
     }
-    input WarehouseShippingSettingsInput { originProvince: String! originCanton: String! defaultPairWeightKg: Float! communityShipping: Boolean! }
+    input WarehouseShippingSettingsInput { originProvince: String originCanton: String! defaultPairWeightKg: Float! communityShipping: Boolean }
     type ShippingNotification { id: ID! createdAt: DateTime! kind: String! title: String! body: String! communityShipmentId: ID readAt: DateTime }
     type CommunityShipmentParticipant { channelId: ID! workshop: String! weightKg: Float! share: Int! handedOver: Boolean! }
     type CommunityShipmentMessage { id: ID! createdAt: DateTime! channelId: ID! author: String! body: String! }
@@ -70,12 +85,16 @@ export const shippingAdminApi = gql`
         "Envíos comunitarios en los que participa el almacén activo."
         communityShipments: [CommunityShipment!]!
         communityShipment(id: ID!): CommunityShipment!
+        communityShippingRotation: CommunityShippingRotation!
     }
     extend type Mutation {
         saveWarehouseShippingSettings(input: WarehouseShippingSettingsInput!): WarehouseShipping!
         saveShippingCarrier(input: ShippingCarrierInput!): ShippingCarrier!
         deleteShippingCarrier(id: ID!): Boolean!
-        importBaseShippingCarrier(baseCarrierId: ID!): ShippingCarrier!
+        setCommunityShipping(enabled: Boolean!): WarehouseShipping!
+        setShippingCarrierOffered(carrierId: ID!, offered: Boolean!): WarehouseShipping!
+        "Tarifas de la entrega propia del almacén; una lista vacía vuelve a las de la lista base."
+        saveOwnDeliveryRates(carrierId: ID!, rates: [ShippingCarrierRateInput!]!): WarehouseShipping!
         "Marca como leídos los avisos indicados, o todos si no se indica ninguno. Devuelve los no leídos."
         markShippingNotificationsRead(ids: [ID!]): Int!
         sendCommunityShipmentMessage(id: ID!, body: String!): CommunityShipment!
@@ -85,7 +104,15 @@ export const shippingAdminApi = gql`
 `;
 
 export const shippingShopApi = gql`
-    type MarketplaceShippingOption { carrierId: ID! name: String! service: String! days: String! price: Int! consolidatorChannelId: ID! consolidator: String! }
+    type MarketplaceShippingOption {
+        carrierId: ID! name: String! service: String! days: String! price: Int!
+        "COURIER, BUS u OWN_DELIVERY (ECOMM-138)."
+        kind: String!
+        logo: Asset
+        "Envío comunitario: nulo, lo consolida el almacén de turno al reservar (ECOMM-138)."
+        consolidatorChannelId: ID
+        consolidator: String
+    }
     type MarketplaceShippingGroup { channelId: ID! workshop: String! communityShipping: Boolean! weightKg: Float! zone: String zoneLabel: String! options: [MarketplaceShippingOption!]! }
     type MarketplaceCommunityShipping { weightKg: Float! options: [MarketplaceShippingOption!]! }
     type MarketplaceShippingChoice { channelId: ID! carrierId: ID! }

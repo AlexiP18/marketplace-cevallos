@@ -18,7 +18,7 @@ interface DeliveryStepProps {
 /**
  * Envío del checkout (ECOMM-118): el comprador elige un transportista por cada taller, con el costo según la zona de
  * entrega y el peso de sus pares. Si todos los talleres del carrito tienen envío comunitario, elige uno solo y paga un
- * único envío, que consolida el taller dueño del transportista.
+ * único envío, que despacha el taller de turno de la rotación (ECOMM-138).
  */
 export default function DeliveryStep({onComplete}: DeliveryStepProps) {
   const t = useTranslations('Checkout');
@@ -35,7 +35,7 @@ export default function DeliveryStep({onComplete}: DeliveryStepProps) {
   useEffect(() => {
     const selected = quote.data?.selected;
     if (!selected) return;
-    if (selected.community && selected.choices[0]) setCommunityPick(`${selected.choices[0].channelId}:${selected.choices[0].carrierId}`);
+    if (selected.community && selected.choices[0]) setCommunityPick(selected.choices[0].carrierId);
     else setPicked(Object.fromEntries(selected.choices.map(choice => [choice.channelId, choice.carrierId])));
   }, [quote.data?.selected]);
 
@@ -44,14 +44,15 @@ export default function DeliveryStep({onComplete}: DeliveryStepProps) {
   const choices: ShippingChoices | null = useMemo(() => {
     if (!data) return null;
     if (community) {
-      const [channelId, carrierId] = communityPick.split(':');
-      return channelId && carrierId ? {community: true, choices: [{channelId, carrierId}]} : null;
+      // El taller que despacha se asigna al reservar; el servidor solo usa el transportista.
+      const channelId = data.groups[0]?.channelId;
+      return channelId && communityPick ? {community: true, choices: [{channelId, carrierId: communityPick}]} : null;
     }
     const list = data.groups.map(group => ({channelId: group.channelId, carrierId: picked[group.channelId] ?? ''}));
     return list.every(choice => choice.carrierId) ? {community: false, choices: list} : null;
   }, [data, community, communityPick, picked]);
   const total = !data || !choices ? null : community
-    ? data.community?.options.find(option => `${option.consolidatorChannelId}:${option.carrierId}` === communityPick)?.price ?? null
+    ? data.community?.options.find(option => option.carrierId === communityPick)?.price ?? null
     : data.groups.reduce((sum, group) => sum + (group.options.find(option => option.carrierId === picked[group.channelId])?.price ?? 0), 0);
 
   const handleContinue = async () => {
@@ -77,6 +78,7 @@ export default function DeliveryStep({onComplete}: DeliveryStepProps) {
     <label key={value} className={`flex cursor-pointer items-center justify-between gap-4 rounded-lg border-2 p-3 transition-colors ${checked ? 'border-primary bg-accent/20' : 'border-border hover:border-muted-foreground/40'}`}>
       <span className="flex min-w-0 items-center gap-3">
         <input type="radio" name={name} value={value} checked={checked} onChange={onSelect} className="size-4 accent-primary"/>
+        {option.logo && <img src={`${option.logo.preview}?preset=tiny`} alt="" className="size-8 shrink-0 rounded border bg-white object-contain p-0.5" loading="lazy"/>}
         <span className="min-w-0">
           <span className="block font-medium">{option.name}</span>
           <span className="block text-xs text-muted-foreground">{[option.service, option.days, extra].filter(Boolean).join(' · ')}</span>
@@ -96,8 +98,8 @@ export default function DeliveryStep({onComplete}: DeliveryStepProps) {
           {data.community?.options.length
             ? <div className="space-y-2" role="radiogroup" aria-label={t('communityTitle')}>
                 {data.community.options.map(option => {
-                  const value = `${option.consolidatorChannelId}:${option.carrierId}`;
-                  return optionRow(option, 'community-shipping', value, communityPick === value, () => setCommunityPick(value), t('consolidatedBy', {workshop: option.consolidator}));
+                  const value = option.carrierId;
+                  return optionRow(option, 'community-shipping', value, communityPick === value, () => setCommunityPick(value), t('consolidatedByTurn'));
                 })}
               </div>
             : <p role="alert" className="text-sm text-destructive">{t('shippingNoCarrier')}</p>}

@@ -5,27 +5,32 @@ import { shippingAdminApi, shippingShopApi } from './api/shipping.graphql';
 import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopShippingResolver } from './api/shipping.resolver';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification } from './entities/community-shipment.entity';
 import { CommunityShipmentService } from './services/community-shipment.service';
+import { CommunityShippingTurn } from './entities/community-shipping-turn.entity';
 import { ShippingCarrier } from './entities/shipping-carrier.entity';
 import { WarehouseShippingSettings } from './entities/warehouse-shipping-settings.entity';
 import { marketplaceShippingCalculator, marketplaceShippingEligibility } from './marketplace-shipping-method';
 import { MarketplaceShippingService } from './services/marketplace-shipping.service';
 
 /**
- * ECOMM-118: envíos por almacén. Transportistas con tarifas por zona y peso (lista base de Ecuador y de cada almacén),
- * envío comunitario entre talleres adscritos y el método «Envío por taller» del checkout.
+ * ECOMM-118: envíos por almacén. Transportistas con tarifas por zona y peso, envío comunitario entre talleres adscritos y
+ * el método «Envío por taller» del checkout. ECOMM-138: la lista de transportistas (operadoras, cooperativas de bus y
+ * entrega propia, con logo) la edita el superadministrador; cada almacén elige cuáles ofrece y el costo de su entrega
+ * propia, y el envío comunitario lo consolida un almacén de turno.
  */
 @VendurePlugin({
     imports: [PluginCommonModule],
-    entities: [ShippingCarrier, WarehouseShippingSettings, CommunityShipment, CommunityShipmentMessage, ShippingNotification],
+    entities: [ShippingCarrier, WarehouseShippingSettings, CommunityShipment, CommunityShipmentMessage, ShippingNotification, CommunityShippingTurn],
     providers: [MarketplaceShippingService, CommunityShipmentService],
     exports: [MarketplaceShippingService],
     configuration: config => {
         config.shippingOptions.shippingCalculators.push(marketplaceShippingCalculator);
         config.shippingOptions.shippingEligibilityCheckers.push(marketplaceShippingEligibility);
         config.customFields.Product = [...(config.customFields.Product || []), {
+            // ECOMM-138: se guarda en kg (lo usan las tarifas), pero el dashboard lo muestra y lo pide en libras.
             name: 'pesoParKg', type: 'float', nullable: true, min: 0, max: 20,
-            label: [{ languageCode: LanguageCode.es, value: 'Peso por par con caja (kg)' }, { languageCode: LanguageCode.en, value: 'Weight per pair with box (kg)' }],
-            description: [{ languageCode: LanguageCode.es, value: 'Para calcular el envío. Vacío: se usa el peso por par de tu almacén (Multivendedor → Envíos).' }],
+            label: [{ languageCode: LanguageCode.es, value: 'Peso por par con caja (lb)' }, { languageCode: LanguageCode.en, value: 'Weight per pair with box (lb)' }],
+            description: [{ languageCode: LanguageCode.es, value: 'En libras, con dos decimales. Vacío: se usa el peso por par de tu almacén (Multivendedor → Envíos).' }],
+            ui: { component: 'pair-weight-lb-input' },
         }];
         // Elecciones de envío del carrito; solo las escribe el servidor, validadas (ECOMM-118).
         config.customFields.Order = [...(config.customFields.Order || []), { name: 'marketplaceShipping', type: 'text', nullable: true, internal: true }];

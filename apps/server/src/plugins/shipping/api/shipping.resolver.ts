@@ -21,8 +21,19 @@ export class AdminShippingResolver {
     @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
     deleteShippingCarrier(@Ctx() ctx: RequestContext, @Args('id') id: ID) { return this.shipping.deleteCarrier(ctx, id); }
 
+    // ECOMM-138: el almacén elige qué transportistas ofrece y el costo de su entrega propia; solo el superadministrador
+    // edita la lista (lo comprueba el servicio).
     @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
-    importBaseShippingCarrier(@Ctx() ctx: RequestContext, @Args('baseCarrierId') id: ID) { return this.shipping.importBaseCarrier(ctx, id); }
+    setCommunityShipping(@Ctx() ctx: RequestContext, @Args('enabled') enabled: boolean) { return this.shipping.setCommunityShipping(ctx, enabled); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
+    setShippingCarrierOffered(@Ctx() ctx: RequestContext, @Args('carrierId') carrierId: ID, @Args('offered') offered: boolean) { return this.shipping.setCarrierOffered(ctx, carrierId, offered); }
+
+    @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
+    saveOwnDeliveryRates(@Ctx() ctx: RequestContext, @Args('carrierId') carrierId: ID, @Args('rates') rates: unknown) { return this.shipping.saveOwnDeliveryRates(ctx, carrierId, rates); }
+
+    @Query() @Allow(Permission.ReadSeller)
+    communityShippingRotation(@Ctx() ctx: RequestContext) { return this.shipping.rotation(ctx); }
 }
 
 /** Coordinación de envíos comunitarios y avisos del almacén (ECOMM-118). */

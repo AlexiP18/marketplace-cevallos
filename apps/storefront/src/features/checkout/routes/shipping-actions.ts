@@ -7,7 +7,8 @@ import {getLocale} from 'next-intl/server';
 import {mutate, query} from '@/platform/vendure/api';
 
 /** ECOMM-118: opciones de envío del carrito según la dirección, el peso y los transportistas de cada taller. */
-export type ShippingOption = {carrierId: string; name: string; service: string; days: string; price: number; consolidatorChannelId: string; consolidator: string};
+/** ECOMM-138: en el envío comunitario no hay `consolidator`: lo despacha el taller de turno, asignado al reservar. */
+export type ShippingOption = {carrierId: string; name: string; service: string; days: string; price: number; kind: string; logo: {preview: string} | null; consolidatorChannelId: string | null; consolidator: string | null};
 export type ShippingQuote = {
     mode: 'PER_WORKSHOP' | 'COMMUNITY';
     hasDestination: boolean;
@@ -18,8 +19,8 @@ export type ShippingQuote = {
 export type ShippingChoices = {community: boolean; choices: Array<{channelId: string; carrierId: string}>};
 
 const fields = `mode hasDestination
-    groups { channelId workshop communityShipping weightKg zone zoneLabel options { carrierId name service days price consolidatorChannelId consolidator } }
-    community { weightKg options { carrierId name service days price consolidatorChannelId consolidator } }
+    groups { channelId workshop communityShipping weightKg zone zoneLabel options { carrierId name service days price kind logo { preview } consolidatorChannelId consolidator } }
+    community { weightKg options { carrierId name service days price kind logo { preview } consolidatorChannelId consolidator } }
     selected { community choices { channelId carrierId } }`;
 const quoteQuery = parse(`query MarketplaceShippingOptions { marketplaceShippingOptions { ${fields} } }`) as unknown as TadaDocumentNode<{marketplaceShippingOptions: ShippingQuote | null}, Record<string, never>>;
 const chooseMutation = parse(`mutation SetMarketplaceShipping($input: MarketplaceShippingInput!) { setMarketplaceShipping(input: $input) { ${fields} } }`) as unknown as TadaDocumentNode<{setMarketplaceShipping: ShippingQuote}, {input: ShippingChoices}>;

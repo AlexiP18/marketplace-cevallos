@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { ActiveOrderService, ForbiddenError, ID, isGraphQlErrorResult, Order, OrderService, Permission, RequestContext, ShippingMethod, TransactionalConnection, UserInputError } from '@vendure/core';
+import { ActiveOrderService, Asset, AssetType, ForbiddenError, ID, isGraphQlErrorResult, Order, OrderService, Permission, RequestContext, ShippingMethod, TransactionalConnection, UserInputError } from '@vendure/core';
 import { IsNull } from 'typeorm';
 import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
 import { ShippingCarrier } from '../entities/shipping-carrier.entity';
 import { WarehouseShippingSettings } from '../entities/warehouse-shipping-settings.entity';
 import { CommunityShipmentService } from './community-shipment.service';
-import { apportionByWeight, linesWeight, shippingCost, shippingZone, usesCommunityShipping, validRates, ZONE_LABELS, type CarrierRate, type ShippingZone } from '../shipping-rules';
+import { apportionByWeight, isCarrierKind, linesWeight, ORIGIN_PROVINCE, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, usesCommunityShipping, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type ShippingZone } from '../shipping-rules';
 
 export const MARKETPLACE_SHIPPING_CODE = 'envio-por-taller';
 
@@ -18,13 +18,20 @@ export type LockedShipping = { total: number; shares: Record<string, number>; co
 export type ShippingChoices = { community: boolean; choices: Array<{ channelId: string; carrierId: string }>; locked?: LockedShipping | null };
 
 export type CarrierInput = {
-    id?: ID | null; name: string; service?: string | null; phone?: string | null; email?: string | null; website?: string | null;
-    trackingUrl?: string | null; notes?: string | null; active?: boolean | null; rates: unknown;
+    id?: ID | null; name: string; kind?: string | null; service?: string | null; phone?: string | null; email?: string | null; website?: string | null;
+    trackingUrl?: string | null; notes?: string | null; active?: boolean | null; logoAssetId?: ID | null; rates: unknown;
 };
-export type SettingsInput = { originProvince: string; originCanton: string; defaultPairWeightKg: number; communityShipping: boolean };
+export type SettingsInput = { originProvince?: string | null; originCanton: string; defaultPairWeightKg: number; communityShipping?: boolean | null };
+
+/** Transportista como lo ve un almacén: el de la lista base con su preferencia (ECOMM-138). */
+export type EffectiveCarrier = ShippingCarrier & { offered: boolean; customRates: boolean };
 
 type Workshop = { channelId: string; name: string; slug: string; communityShipping: boolean };
-type Option = { carrierId: string; name: string; service: string; days: string; price: number; consolidatorChannelId: string; consolidator: string };
+type Option = {
+    carrierId: string; name: string; service: string; days: string; price: number; kind: CarrierKind; logo: Asset | null;
+    /** Envío comunitario: nulo, porque lo consolida el almacén de turno al reservar (ECOMM-138). */
+    consolidatorChannelId: string | null; consolidator: string | null;
+};
 export type ShippingQuote = {
     mode: 'PER_WORKSHOP' | 'COMMUNITY';
     destination: { province: string; city: string } | null;
@@ -34,7 +41,10 @@ export type ShippingQuote = {
 };
 export type ShippingBreakdown = { total: number; shares: Map<string, number>; consolidatorChannelId: string | null; community: boolean; carriers: Map<string, string> };
 
-const DEFAULT_SETTINGS = { originProvince: 'Tungurahua', originCanton: 'Cevallos', defaultPairWeightKg: 1 };
+const DEFAULT_SETTINGS = { originProvince: ORIGIN_PROVINCE, originCanton: 'Cevallos', defaultPairWeightKg: 1 };
+/** Origen del envío comunitario: lo despacha un almacén de turno de Cevallos. */
+const COMMUNITY_ORIGIN = { province: ORIGIN_PROVINCE, canton: 'Cevallos' };
+const SELLER_ONLY = 'Solo el superadministrador agrega transportistas y edita sus datos y tarifas. Tu almacén elige cuáles ofrece y el costo de su entrega propia.';
 const text = (value: string | null | undefined, max: number) => (value ?? '').trim().slice(0, max);
 
 /**
@@ -59,84 +69,151 @@ export class MarketplaceShippingService {
 
     async settingsFor(ctx: RequestContext, channelId: ID) {
         const row = await this.connection.getRepository(ctx, WarehouseShippingSettings).findOne({ where: { channelId: Number(channelId) } });
-        return row ? { originProvince: row.originProvince, originCanton: row.originCanton, defaultPairWeightKg: row.defaultPairWeightKg } : DEFAULT_SETTINGS;
+        // ECOMM-138: el origen siempre es Tungurahua; el cantón, el elegido (Cevallos si no es de la provincia).
+        return row ? { originProvince: ORIGIN_PROVINCE, originCanton: tungurahuaCanton(row.originCanton) ?? 'Cevallos', defaultPairWeightKg: row.defaultPairWeightKg } : DEFAULT_SETTINGS;
     }
 
     private baseCarriers(ctx: RequestContext) {
-        return this.connection.getRepository(ctx, ShippingCarrier).find({ where: { channelId: IsNull() }, order: { position: 'ASC', id: 'ASC' } });
+        return this.connection.getRepository(ctx, ShippingCarrier).find({ where: { channelId: IsNull() }, relations: { logo: true }, order: { position: 'ASC', id: 'ASC' } });
+    }
+
+    /**
+     * ECOMM-138: transportistas activos de la lista base con la preferencia del almacén: si los ofrece y, en la entrega
+     * propia, sus tarifas. Las filas del almacén sin transportista base (anteriores) no cuentan.
+     */
+    private effective(base: ShippingCarrier[], own: ShippingCarrier[]): EffectiveCarrier[] {
+        return base.filter(carrier => carrier.active).map(carrier => {
+            const preference = own.find(row => row.baseCarrierId != null && String(row.baseCarrierId) === String(carrier.id));
+            const custom = carrier.kind === 'OWN_DELIVERY' && !!preference?.rates?.length;
+            return Object.assign(Object.create(Object.getPrototypeOf(carrier)), carrier, { offered: preference ? preference.active : true, customRates: custom, rates: custom ? preference!.rates : carrier.rates });
+        });
+    }
+
+    private preferences(ctx: RequestContext, channelId: number) {
+        return this.connection.getRepository(ctx, ShippingCarrier).find({ where: { channelId } });
     }
 
     async overview(ctx: RequestContext) {
         const { channelId, profile } = await this.scope(ctx, false);
         const base = await this.baseCarriers(ctx);
-        if (channelId == null) return { isBase: true, settings: null, carriers: base, baseCarriers: base };
-        const carriers = await this.connection.getRepository(ctx, ShippingCarrier).find({ where: { channelId }, order: { position: 'ASC', id: 'ASC' } });
-        return { isBase: false, settings: { ...(await this.settingsFor(ctx, channelId)), communityShipping: profile!.allowsCombinedShipping }, carriers, baseCarriers: base };
+        const cantons = [...TUNGURAHUA_CANTONS];
+        if (channelId == null) return { isBase: true, settings: null, carriers: base.map(carrier => Object.assign(carrier, { offered: carrier.active, customRates: false })), baseCarriers: base, cantons };
+        const carriers = this.effective(base, await this.preferences(ctx, channelId));
+        return { isBase: false, settings: { ...(await this.settingsFor(ctx, channelId)), communityShipping: profile!.allowsCombinedShipping }, carriers, baseCarriers: base, cantons };
+    }
+
+    private async ownWarehouse(ctx: RequestContext) {
+        const { channelId, profile } = await this.scope(ctx, true);
+        if (channelId == null || !profile) throw new UserInputError('Los ajustes de envío son de cada almacén.');
+        return { channelId, profile };
     }
 
     async saveSettings(ctx: RequestContext, input: SettingsInput) {
-        const { channelId, profile } = await this.scope(ctx, true);
-        if (channelId == null || !profile) throw new UserInputError('Los ajustes de envío son de cada almacén.');
-        const province = text(input.originProvince, 60), canton = text(input.originCanton, 60);
-        if (!province || !canton) throw new UserInputError('Indica la provincia y el cantón desde donde envías.');
-        if (!Number.isFinite(input.defaultPairWeightKg) || input.defaultPairWeightKg <= 0 || input.defaultPairWeightKg > 20) throw new UserInputError('El peso por par debe estar entre 0 y 20 kg.');
+        const { channelId, profile } = await this.ownWarehouse(ctx);
+        const canton = tungurahuaCanton(input.originCanton);
+        if (!canton) throw new UserInputError('Elige el cantón de Tungurahua desde donde envías.');
+        // Entre 0,1 y 44 libras (0,045 y 20 kg); el dashboard lo escribe en libras con dos decimales.
+        if (!Number.isFinite(input.defaultPairWeightKg) || input.defaultPairWeightKg < 0.045 || input.defaultPairWeightKg > 20) throw new UserInputError('El peso por par debe estar entre 0,10 y 44 libras.');
         const repo = this.connection.getRepository(ctx, WarehouseShippingSettings);
         const row = (await repo.findOne({ where: { channelId } })) ?? new WarehouseShippingSettings({ channelId });
-        Object.assign(row, { originProvince: province, originCanton: canton, defaultPairWeightKg: input.defaultPairWeightKg });
+        Object.assign(row, { originProvince: ORIGIN_PROVINCE, originCanton: canton, defaultPairWeightKg: input.defaultPairWeightKg });
         await repo.save(row);
-        profile.allowsCombinedShipping = input.communityShipping;
+        if (typeof input.communityShipping === 'boolean') {
+            profile.allowsCombinedShipping = input.communityShipping;
+            await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        }
+        return this.overview(ctx);
+    }
+
+    /** ECOMM-138: interruptor «Envío comunitario» de la cabecera de Envíos. */
+    async setCommunityShipping(ctx: RequestContext, enabled: boolean) {
+        const { profile } = await this.ownWarehouse(ctx);
+        profile.allowsCombinedShipping = enabled;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
         return this.overview(ctx);
     }
 
+    /** Lista base: solo el superadministrador agrega y edita transportistas, con su tipo, logo y tarifas (ECOMM-138). */
     async saveCarrier(ctx: RequestContext, input: CarrierInput) {
         const { channelId } = await this.scope(ctx, true);
+        if (channelId != null) throw new UserInputError(SELLER_ONLY);
         const name = text(input.name, 100);
         if (!name) throw new UserInputError('Escribe el nombre del transportista.');
+        const kind = input.kind ?? 'COURIER';
+        if (!isCarrierKind(kind)) throw new UserInputError('Elige si es una operadora de courier, una cooperativa de bus o la entrega propia del taller.');
         let rates: CarrierRate[];
         try { rates = validRates(input.rates); } catch (error) { throw new UserInputError((error as Error).message); }
         if (!rates.length) throw new UserInputError('Agrega la tarifa de al menos una zona.');
         const website = text(input.website, 255), trackingUrl = text(input.trackingUrl, 255);
         for (const url of [website, trackingUrl]) if (url && !/^https:\/\/[^\s]+$/.test(url)) throw new UserInputError('Los enlaces deben empezar con https://.');
+        let logoId: number | null = null;
+        if (input.logoAssetId) {
+            const asset = await this.connection.getRepository(ctx, Asset).findOne({ where: { id: input.logoAssetId } });
+            if (!asset || asset.type !== AssetType.IMAGE) throw new UserInputError('Elige una imagen para el logo.');
+            logoId = Number(asset.id);
+        }
         const repo = this.connection.getRepository(ctx, ShippingCarrier);
-        const carrier = input.id ? await repo.findOne({ where: { id: Number(input.id) } }) : new ShippingCarrier({ channelId, position: await repo.count({ where: { channelId: channelId ?? IsNull() } }) });
-        if (!carrier || carrier.channelId !== channelId) throw new ForbiddenError();
+        const carrier = input.id ? await repo.findOne({ where: { id: Number(input.id) } }) : new ShippingCarrier({ channelId: null, position: await repo.count({ where: { channelId: IsNull() } }) });
+        if (!carrier || carrier.channelId != null) throw new ForbiddenError();
         Object.assign(carrier, {
-            name, service: text(input.service, 120), phone: text(input.phone, 30), email: text(input.email, 120), website, trackingUrl,
-            notes: text(input.notes, 2000), active: input.active ?? true, rates,
+            name, kind, service: text(input.service, 120), phone: text(input.phone, 30), email: text(input.email, 120), website, trackingUrl,
+            notes: text(input.notes, 2000), active: input.active ?? true, rates, logoId, logo: logoId ? { id: logoId } : null,
         });
-        return repo.save(carrier);
+        const saved = await repo.save(carrier);
+        // Las preferencias de los almacenes conservan el tipo de su transportista base.
+        await repo.update({ baseCarrierId: Number(saved.id) }, { kind });
+        return repo.findOneOrFail({ where: { id: saved.id }, relations: { logo: true } });
     }
 
     async deleteCarrier(ctx: RequestContext, id: ID) {
         const { channelId } = await this.scope(ctx, true);
+        if (channelId != null) throw new UserInputError(SELLER_ONLY);
         const repo = this.connection.getRepository(ctx, ShippingCarrier);
         const carrier = await repo.findOne({ where: { id: Number(id) } });
-        if (!carrier || carrier.channelId !== channelId) throw new ForbiddenError();
+        if (!carrier || carrier.channelId != null) throw new ForbiddenError();
+        await repo.delete({ baseCarrierId: Number(carrier.id) });
         await repo.remove(carrier);
         return true;
     }
 
-    /** Copia un transportista de la lista base al almacén, para ajustar sus datos y precios. */
-    async importBaseCarrier(ctx: RequestContext, baseCarrierId: ID) {
-        const { channelId } = await this.scope(ctx, true);
-        if (channelId == null) throw new UserInputError('La lista base ya contiene este transportista.');
+    /** Preferencia del almacén sobre un transportista base; la crea si no existe. */
+    private async preferenceFor(ctx: RequestContext, channelId: number, carrierId: ID) {
         const repo = this.connection.getRepository(ctx, ShippingCarrier);
-        const base = await repo.findOne({ where: { id: Number(baseCarrierId), channelId: IsNull() } });
-        if (!base) throw new UserInputError('El transportista no está en la lista base.');
-        if (await repo.count({ where: { channelId, baseCarrierId: Number(base.id) } })) throw new UserInputError(`${base.name} ya está en tu lista.`);
-        return repo.save(new ShippingCarrier({
-            channelId, baseCarrierId: Number(base.id), name: base.name, service: base.service, website: base.website, notes: base.notes,
-            rates: base.rates, active: true, position: await repo.count({ where: { channelId } }),
-        }));
+        const base = await repo.findOne({ where: { id: Number(carrierId), channelId: IsNull() } });
+        if (!base || !base.active) throw new UserInputError('El transportista no está en la lista del marketplace.');
+        const existing = await repo.findOne({ where: { channelId, baseCarrierId: Number(base.id) } });
+        return { base, row: existing ?? new ShippingCarrier({ channelId, baseCarrierId: Number(base.id), kind: base.kind, name: base.name, service: base.service, active: true, rates: [], position: base.position }) };
+    }
+
+    /** ECOMM-138: el almacén elige qué transportistas de la lista ofrece en el checkout. */
+    async setCarrierOffered(ctx: RequestContext, carrierId: ID, offered: boolean) {
+        const { channelId } = await this.ownWarehouse(ctx);
+        const { row } = await this.preferenceFor(ctx, channelId, carrierId);
+        row.active = offered;
+        await this.connection.getRepository(ctx, ShippingCarrier).save(row);
+        return this.overview(ctx);
+    }
+
+    /** ECOMM-138: el almacén solo edita el costo de su entrega propia. Sin tarifas, vuelve a las de la lista. */
+    async saveOwnDeliveryRates(ctx: RequestContext, carrierId: ID, input: unknown) {
+        const { channelId } = await this.ownWarehouse(ctx);
+        const { base, row } = await this.preferenceFor(ctx, channelId, carrierId);
+        if (base.kind !== 'OWN_DELIVERY') throw new UserInputError(SELLER_ONLY);
+        try { row.rates = validRates(input); } catch (error) { throw new UserInputError((error as Error).message); }
+        await this.connection.getRepository(ctx, ShippingCarrier).save(row);
+        return this.overview(ctx);
+    }
+
+    /** Turnos del envío comunitario: ciclo actual y almacenes adscritos (ECOMM-138). */
+    rotation(ctx: RequestContext) {
+        return this.community.rotation(ctx);
     }
 
     // ----- Checkout -----
 
+    /** Transportistas que ofrece un almacén en el checkout: los de la lista que no desactivó (ECOMM-138). */
     private async carriersFor(ctx: RequestContext, channelId: string, base: ShippingCarrier[]) {
-        const own = await this.connection.getRepository(ctx, ShippingCarrier).find({ where: { channelId: Number(channelId), active: true }, order: { position: 'ASC', id: 'ASC' } });
-        // Un almacén sin transportistas propios envía con la lista base.
-        return own.length ? own : base.filter(carrier => carrier.active);
+        return this.effective(base, await this.preferences(ctx, Number(channelId))).filter(carrier => carrier.offered);
     }
 
     private async workshops(ctx: RequestContext, channelIds: string[]): Promise<Map<string, Workshop>> {
@@ -186,22 +263,19 @@ export class MarketplaceShippingService {
             const options = (zone ? carriers : []).flatMap(carrier => {
                 const price = shippingCost(carrier.rates, zone!, weightKg);
                 const days = carrier.rates.find(rate => rate.zone === zone)?.days ?? '';
-                return price == null ? [] : [{ carrierId: String(carrier.id), name: carrier.name, service: carrier.service, days, price, consolidatorChannelId: channelId, consolidator: workshop?.name ?? '' }];
+                return price == null ? [] : [{ carrierId: String(carrier.id), name: carrier.name, service: carrier.service, days, price, kind: carrier.kind, logo: carrier.logo ?? null, consolidatorChannelId: channelId, consolidator: workshop?.name ?? '' }];
             });
             groups.push({ channelId, workshop: workshop?.name ?? '', communityShipping: Boolean(workshop?.communityShipping), weightKg, zone, zoneLabel: zone ? ZONE_LABELS[zone] : '', options });
         }
         if (community && destination) {
-            // Un solo envío con el peso total: lo consolida el taller dueño del transportista elegido.
+            // ECOMM-138: un solo envío con el peso total, desde Cevallos. Lo consolida el almacén de turno, que se asigna al
+            // reservar; por eso se ofrecen los transportistas de la lista, sin la entrega propia de un taller.
             totalWeight = Math.round(totalWeight * 1000) / 1000;
-            // Un mismo transportista (por ejemplo, de la lista base) se ofrece una vez: lo consolida el taller con más peso.
-            for (const group of [...groups].sort((a, b) => b.weightKg - a.weightKg)) {
-                const settings = await this.settingsFor(ctx, group.channelId);
-                const zone = shippingZone({ province: settings.originProvince, canton: settings.originCanton }, destination);
-                for (const carrier of await this.carriersFor(ctx, group.channelId, base)) {
-                    const price = shippingCost(carrier.rates, zone, totalWeight);
-                    if (price == null || communityOptions.some(option => option.carrierId === String(carrier.id))) continue;
-                    communityOptions.push({ carrierId: String(carrier.id), name: carrier.name, service: carrier.service, days: carrier.rates.find(rate => rate.zone === zone)?.days ?? '', price, consolidatorChannelId: group.channelId, consolidator: group.workshop });
-                }
+            const zone = shippingZone(COMMUNITY_ORIGIN, destination);
+            for (const carrier of base.filter(item => item.active && item.kind !== 'OWN_DELIVERY')) {
+                const price = shippingCost(carrier.rates, zone, totalWeight);
+                if (price == null) continue;
+                communityOptions.push({ carrierId: String(carrier.id), name: carrier.name, service: carrier.service, days: carrier.rates.find(rate => rate.zone === zone)?.days ?? '', price, kind: carrier.kind, logo: carrier.logo ?? null, consolidatorChannelId: null, consolidator: null });
             }
         }
         return {
@@ -238,10 +312,11 @@ export class MarketplaceShippingService {
         if (!quote.destination) throw new UserInputError('Agrega la dirección de envío antes de elegir el envío.');
         if (quote.mode === 'COMMUNITY') {
             const choice = choices.community && choices.choices.length === 1 ? choices.choices[0] : null;
-            const option = choice && quote.community!.options.find(item => item.carrierId === choice.carrierId && item.consolidatorChannelId === choice.channelId);
+            const option = choice && quote.community!.options.find(item => item.carrierId === choice.carrierId);
             if (!option) throw new UserInputError('Elige el transportista del envío comunitario.');
-            const shares = apportionByWeight(option.price, quote.groups.map(group => ({ key: group.channelId, weightKg: group.weightKg })), option.consolidatorChannelId);
-            return { total: option.price, shares, consolidatorChannelId: option.consolidatorChannelId, community: true, carriers: new Map(quote.groups.map(group => [group.channelId, option.carrierId])) };
+            // El almacén de turno se asigna al reservar (`sellerShares`); hasta entonces los centavos sobrantes van al primero.
+            const shares = apportionByWeight(option.price, quote.groups.map(group => ({ key: group.channelId, weightKg: group.weightKg })));
+            return { total: option.price, shares, consolidatorChannelId: null, community: true, carriers: new Map(quote.groups.map(group => [group.channelId, option.carrierId])) };
         }
         if (choices.community) throw new UserInputError('Los talleres de tu carrito no tienen envío comunitario: elige el envío de cada taller.');
         const shares = new Map<string, number>(), carriers = new Map<string, string>();
@@ -296,6 +371,16 @@ export class MarketplaceShippingService {
         if (!methodId || !aggregate.shippingLines.some(line => String(line.shippingMethodId) === String(methodId))) return null;
         const choices = this.readChoices(aggregate);
         const breakdown = await this.breakdown(ctx, aggregate, choices ? { ...choices, locked: null } : null);
+        let turn: { channelId: string; workshop: string } | null = null;
+        if (breakdown.community) {
+            // ECOMM-138: consolida el almacén de turno de la rotación. Si tiene pares en el pedido, se queda con los centavos
+            // sobrantes del reparto; si no, solo recibe los pares y las partes del envío de los demás.
+            const quote = await this.quote(ctx, aggregate);
+            const heaviest = [...quote.groups].sort((a, b) => b.weightKg - a.weightKg)[0];
+            turn = await this.community.assignTurn(ctx, aggregate.id, { channelId: heaviest.channelId, workshop: heaviest.workshop });
+            breakdown.consolidatorChannelId = turn.channelId;
+            breakdown.shares = apportionByWeight(breakdown.total, quote.groups.map(group => ({ key: group.channelId, weightKg: group.weightKg })), turn.channelId);
+        }
         const locked: LockedShipping = {
             total: breakdown.total, shares: Object.fromEntries(breakdown.shares), consolidatorChannelId: breakdown.consolidatorChannelId,
             community: breakdown.community, carriers: Object.fromEntries(breakdown.carriers),
@@ -303,23 +388,26 @@ export class MarketplaceShippingService {
         const value = JSON.stringify({ ...choices, locked });
         await this.connection.getRepository(ctx, Order).update(aggregate.id, { customFields: { marketplaceShipping: value } } as never);
         (aggregate.customFields as Record<string, unknown>).marketplaceShipping = value;
-        if (breakdown.community && breakdown.consolidatorChannelId) await this.registerCommunityShipment(ctx, aggregate, breakdown);
+        if (turn) await this.registerCommunityShipment(ctx, aggregate, breakdown, turn);
         return breakdown;
     }
 
     /** Envío comunitario: queda registrado para que los talleres lo coordinen en «Notificaciones». */
-    private async registerCommunityShipment(ctx: RequestContext, aggregate: Order, breakdown: ShippingBreakdown) {
+    private async registerCommunityShipment(ctx: RequestContext, aggregate: Order, breakdown: ShippingBreakdown, turn: { channelId: string; workshop: string }) {
         const quote = await this.quote(ctx, aggregate);
-        const carrierId = breakdown.carriers.get(breakdown.consolidatorChannelId!);
+        const carrierId = [...breakdown.carriers.values()][0];
         const carrier = carrierId ? await this.connection.getRepository(ctx, ShippingCarrier).findOne({ where: { id: Number(carrierId) } }) : null;
         const address = aggregate.shippingAddress;
+        const participants = quote.groups.map(group => ({ channelId: group.channelId, workshop: group.workshop, weightKg: group.weightKg, share: breakdown.shares.get(group.channelId) ?? 0, handedOver: false }));
+        // El almacén de turno participa aunque no tenga pares en el pedido: así ve el envío y registra la guía.
+        if (!participants.some(item => item.channelId === turn.channelId)) participants.push({ channelId: turn.channelId, workshop: turn.workshop, weightKg: 0, share: 0, handedOver: true });
         await this.community.create(ctx, {
-            aggregateOrderId: aggregate.id, orderCode: aggregate.code, consolidatorChannelId: breakdown.consolidatorChannelId!,
+            aggregateOrderId: aggregate.id, orderCode: aggregate.code, consolidatorChannelId: turn.channelId,
             carrier: { name: carrier?.name ?? 'Transportista', phone: carrier?.phone ?? '', trackingUrl: carrier?.trackingUrl ?? '' },
             destination: [address?.city, address?.province].filter(Boolean).join(', '),
             totalWeightKg: quote.community?.weightKg ?? quote.groups.reduce((sum, group) => sum + group.weightKg, 0),
             cost: breakdown.total,
-            participants: quote.groups.map(group => ({ channelId: group.channelId, workshop: group.workshop, weightKg: group.weightKg, share: breakdown.shares.get(group.channelId) ?? 0, handedOver: false })),
+            participants,
         });
     }
 }
