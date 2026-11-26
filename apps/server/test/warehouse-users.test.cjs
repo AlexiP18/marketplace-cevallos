@@ -124,7 +124,8 @@ test('valida rol, correo y contraseña antes de crear una cuenta', async () => {
 
 test('la lista y ficha de vendedores respetan el canal del usuario', async () => {
     let channelFilter;
-    const query = { andWhere: (_sql, args) => { channelFilter = args.channelId; return query; }, getManyAndCount: async () => [[], 0] };
+    // ECOMM-137: la lista ordena primero las solicitudes pendientes.
+    const query = { expressionMap: { orderBys: {} }, andWhere: (_sql, args) => { channelFilter = args.channelId; return query; }, addSelect: () => query, orderBy: () => query, addOrderBy: () => query, getManyAndCount: async () => [[], 0] };
     const service = Object.create(SellerProfileService.prototype);
     service.listQueryBuilder = { build: () => query };
     service.connection = { getRepository: () => ({ findOne: async () => ({ id: '1', channel: { id: '2' } }) }) };
