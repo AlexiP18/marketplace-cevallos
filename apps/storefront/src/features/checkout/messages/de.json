@@ -214,6 +214,14 @@
     "shippingCostTotalLabel": "Gesamtkosten",
     "paymentWindowPaySingle": "Die Zahlung an die Werkstatt abschließen.",
     "keepShopping": "Weiter einkaufen",
-    "keepShoppingWhileReview": "Du kannst weiter einkaufen, während die Werkstatt deine Zahlung prüft. Diese Bestellung bleibt unter „Meine Bestellungen“."
+    "keepShoppingWhileReview": "Du kannst weiter einkaufen, während die Werkstatt deine Zahlung prüft. Diese Bestellung bleibt unter „Meine Bestellungen“.",
+    "mainStreet": "Hauptstraße *",
+    "mainStreetPlaceholder": "Z. B. Av. Amazonas",
+    "streetNumber": "Hausnummer",
+    "streetNumberPlaceholder": "Z. B. N34-12 oder S/N",
+    "crossStreet": "Querstraße",
+    "crossStreetPlaceholder": "Z. B. Av. República",
+    "copyAll": "Alles kopieren",
+    "accountDetails": "Kontodaten"
   }
 }

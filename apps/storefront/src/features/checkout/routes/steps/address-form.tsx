@@ -10,10 +10,15 @@ import {NativeSelect, NativeSelectOption} from '@/components/ui/native-select';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {Field, FieldError, FieldGroup, FieldLabel} from '@/components/ui/field';
 import type {EcuadorProvince} from '@/features/checkout/countries';
+import {composeStreet, STREET_LIMITS} from '../../street-address.mjs';
 
 export interface AddressFormData {
     fullName: string;
-    streetLine1: string;
+    /** ECOMM-133: la dirección se escribe en tres campos y se guarda unida en `streetLine1`. */
+    mainStreet: string;
+    streetNumber?: string;
+    crossStreet?: string;
+    streetLine1?: string;
     streetLine2?: string;
     city: string;
     province: string;
@@ -21,6 +26,11 @@ export interface AddressFormData {
     countryCode: string;
     phoneNumber: string;
     company?: string;
+}
+
+/** Datos que se envían a Vendure: sin los tres campos de la calle, unidos en `streetLine1` (ECOMM-133). */
+export function toAddressInput({mainStreet, streetNumber, crossStreet, ...rest}: AddressFormData) {
+    return {...rest, streetLine1: composeStreet({mainStreet, streetNumber, crossStreet})};
 }
 
 /** La tienda vende solo en Ecuador (ECOMM-122): el país queda fijo. */
@@ -84,10 +94,22 @@ export function AddressFields({form, provinces, countryName, disabled, required 
                 <FieldError>{errors.city?.message}</FieldError>
             </Field>
 
+            {/* ECOMM-133: calle principal, número y calle secundaria, como se escriben las direcciones en Ecuador. */}
             <Field className="sm:col-span-2">
-                <FieldLabel htmlFor="streetLine1">{t('streetAddress')}</FieldLabel>
-                <Input id="streetLine1" autoComplete="address-line1" disabled={disabled} {...register('streetLine1', {required: t('streetRequired')})}/>
-                <FieldError>{errors.streetLine1?.message}</FieldError>
+                <FieldLabel htmlFor="mainStreet">{t('mainStreet')}</FieldLabel>
+                <Input id="mainStreet" autoComplete="address-line1" placeholder={t('mainStreetPlaceholder')} maxLength={STREET_LIMITS.mainStreet} disabled={disabled}
+                       aria-invalid={!!errors.mainStreet} {...register('mainStreet', {validate: value => value.trim().length > 0 || t('streetRequired')})}/>
+                <FieldError>{errors.mainStreet?.message}</FieldError>
+            </Field>
+
+            <Field>
+                <FieldLabel htmlFor="streetNumber">{t('streetNumber')}</FieldLabel>
+                <Input id="streetNumber" placeholder={t('streetNumberPlaceholder')} maxLength={STREET_LIMITS.streetNumber} disabled={disabled} {...register('streetNumber')}/>
+            </Field>
+
+            <Field>
+                <FieldLabel htmlFor="crossStreet">{t('crossStreet')}</FieldLabel>
+                <Input id="crossStreet" placeholder={t('crossStreetPlaceholder')} maxLength={STREET_LIMITS.crossStreet} disabled={disabled} {...register('crossStreet')}/>
             </Field>
 
             <Field className="sm:col-span-2">

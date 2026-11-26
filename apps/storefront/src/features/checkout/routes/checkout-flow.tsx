@@ -318,12 +318,15 @@ export default function CheckoutFlow() {
               disabled={!canAccessStep('review')}
             >
               <div className="flex items-center gap-3">
+                {/* ECOMM-133: con la reserva hecha y el paso 5 abierto, la revisión queda completada como los anteriores. */}
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
-                  currentStep === 'review'
+                  completedSteps.has('review')
+                    ? 'bg-green-500 text-white'
+                    : currentStep === 'review'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
                 }`}>
-                  {getStepNumber('review')}
+                  {completedSteps.has('review') ? <Check className="size-4" aria-hidden="true"/> : getStepNumber('review')}
                 </div>
                 <span className="text-lg font-semibold">{t('reviewAndPlaceOrder')}</span>
               </div>

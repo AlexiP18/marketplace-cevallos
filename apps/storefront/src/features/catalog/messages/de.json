@@ -151,6 +151,10 @@
     "quoteAskWhatsapp": "Per WhatsApp fragen",
     "chooseCombination": "Kombination wählen ({count, plural, one {# verfügbar} other {# verfügbar}})",
     "combinationChangesOthers": "Diese Option ändert auch eine andere Eigenschaft des Modells",
-    "sizesLabel": "Größen"
+    "sizesLabel": "Größen",
+    "proofRequiredHint": "Mit * markierte Felder sind Pflichtfelder.",
+    "proofFileRequired": "Hänge den Beleg an (Bild oder PDF).",
+    "referenceRequired": "Gib die Referenznummer ein (3 bis 100 Zeichen).",
+    "bankRequired": "Gib die Bank oder den Aussteller ein (3 bis 150 Zeichen)."
   }
 }

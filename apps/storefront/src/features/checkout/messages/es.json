@@ -214,6 +214,14 @@
     "shippingCostTotalLabel": "Costo total",
     "paymentWindowPaySingle": "Hacer efectivo el pago al taller.",
     "keepShopping": "Seguir comprando",
-    "keepShoppingWhileReview": "Puedes seguir comprando mientras el taller revisa tu pago. Este pedido queda en «Mis pedidos»."
+    "keepShoppingWhileReview": "Puedes seguir comprando mientras el taller revisa tu pago. Este pedido queda en «Mis pedidos».",
+    "mainStreet": "Calle principal *",
+    "mainStreetPlaceholder": "Ej.: Av. Amazonas",
+    "streetNumber": "Número",
+    "streetNumberPlaceholder": "Ej.: N34-12 o S/N",
+    "crossStreet": "Calle secundaria",
+    "crossStreetPlaceholder": "Ej.: Av. República",
+    "copyAll": "Copiar todo",
+    "accountDetails": "Datos de la cuenta"
   }
 }

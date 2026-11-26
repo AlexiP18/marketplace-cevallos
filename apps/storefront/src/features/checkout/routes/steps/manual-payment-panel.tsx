@@ -13,6 +13,7 @@ import { toIntlLocale } from "@/platform/i18n/locale-utils";
 import { CopyButton } from "../../copy-button";
 import { ProofUpload } from "@/features/catalog/proof-upload";
 import type { ProofDraft } from "@/features/catalog/purchase";
+import { proofProblems } from "@/features/catalog/proof-rules.mjs";
 import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
 import { PayPalButton } from "./paypal-button";
 import { Link } from "@/platform/i18n/navigation";
@@ -81,7 +82,8 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationL
       ))}
       {done && (
         <div role="status" className="space-y-3 border border-primary p-4 text-sm">
-          <p>{allPaid ? t("allPaid") : t("allProofsSent")}</p>
+          {/* ECOMM-133: el aviso de «todos los talleres» solo tiene sentido con varios; con uno basta el estado de su tarjeta. */}
+          {items.length > 1 && <p>{allPaid ? t("allPaid") : t("allProofsSent")}</p>}
           {/* ECOMM-131: el pedido ya no es el carrito; se puede seguir comprando mientras el taller revisa. */}
           <p className="text-muted-foreground">{t("keepShoppingWhileReview")}</p>
           <Button render={<Link href="/" />} nativeButton={false} variant="outline">{t("keepShopping")}</Button>
@@ -115,6 +117,8 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
   const [proof, setProof] = useState<ProofDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // ECOMM-133: cada campo del comprobante muestra su propio error, junto al campo.
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"file" | "reference" | "institution", true>>>({});
   const status = instruction.proofStatus;
   const paid = instruction.paid;
   const canSend = !paid && (status === null || status === "REJECTED");
@@ -129,10 +133,9 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
   const whatsapp = whatsappPayHref(instruction.whatsapp, t("whatsappPayMessage", { workshop: instruction.workshop, code: details.orderCode ?? "", amount: amountText, method: methodName }));
 
   async function send() {
-    if (!proof || proof.reference.trim().length < 3 || proof.institution.trim().length < 3) {
-      setError(t("proofRequired"));
-      return;
-    }
+    const problems = proofProblems(proof) as ("file" | "reference" | "institution")[];
+    setFieldErrors(Object.fromEntries(problems.map((problem) => [problem, true])));
+    if (problems.length || !proof) return;
     setBusy(true);
     setError("");
     try {
@@ -257,6 +260,23 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
                       {details.orderCode && <li>{t("transferStepReference", { code: details.orderCode })}</li>}
                       <li>{deadline ? t("transferStepProofBy", { deadline }) : t("transferStepProof")}</li>
                     </ol>
+                    {/* ECOMM-133: todos los datos de la cuenta en un solo texto, para pegarlos en la app del banco o en un chat. */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{t("accountDetails")}</p>
+                      <CopyButton
+                        text={t("copyAll")}
+                        label={t("accountDetails")}
+                        value={[
+                          `${t("bankName")}: ${instruction.bankAccount.bankName}`,
+                          `${t("accountType")}: ${t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")}`,
+                          `${t("accountNumber")}: ${instruction.bankAccount.accountNumber}`,
+                          ...(instruction.bankAccount.accountHolderName ? [`${t("accountHolder")}: ${instruction.bankAccount.accountHolderName}`] : []),
+                          ...(instruction.bankAccount.accountHolderId ? [`${t("accountHolderId")}: ${instruction.bankAccount.accountHolderId}`] : []),
+                          `${t("transferAmount")}: ${amountText}`,
+                          ...(details.orderCode ? [`${t("transferReference")}: ${details.orderCode}`] : []),
+                        ].join("\n")}
+                      />
+                    </div>
                     <dl className="divide-y rounded-md border bg-background text-sm">
                       <TransferRow label={t("bankName")} value={instruction.bankAccount.bankName} />
                       <TransferRow label={t("accountType")} value={t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")} />
@@ -291,8 +311,14 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
       {canSend && instruction.acceptsManualPayment && options.some((option) => option !== "paypal") && (
         <div className="space-y-3 rounded-xl border-2 border-dashed p-4" data-payment-proof>
           <p className="text-sm text-muted-foreground">{t("proofAfterManual")}</p>
-          <ProofUpload proof={proof} setProof={setProof} title={t("proofForWorkshop", { workshop: instruction.workshop })} institutions={details.institutions} />
-          <Button type="button" onClick={send} disabled={busy || !proof}>
+          <ProofUpload
+            proof={proof}
+            setProof={(next) => { setProof(next); setFieldErrors({}); }}
+            title={t("proofForWorkshop", { workshop: instruction.workshop })}
+            institutions={details.institutions}
+            errors={fieldErrors}
+          />
+          <Button type="button" onClick={send} disabled={busy}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t("proofSendWorkshop")}
           </Button>

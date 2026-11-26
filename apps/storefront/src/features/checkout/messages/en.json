@@ -214,6 +214,14 @@
     "shippingCostTotalLabel": "Total cost",
     "paymentWindowPaySingle": "Complete the payment to the workshop.",
     "keepShopping": "Keep shopping",
-    "keepShoppingWhileReview": "You can keep shopping while the workshop reviews your payment. This order stays in “My orders”."
+    "keepShoppingWhileReview": "You can keep shopping while the workshop reviews your payment. This order stays in “My orders”.",
+    "mainStreet": "Main street *",
+    "mainStreetPlaceholder": "E.g. Av. Amazonas",
+    "streetNumber": "Number",
+    "streetNumberPlaceholder": "E.g. N34-12 or S/N",
+    "crossStreet": "Cross street",
+    "crossStreetPlaceholder": "E.g. Av. República",
+    "copyAll": "Copy all",
+    "accountDetails": "Account details"
   }
 }

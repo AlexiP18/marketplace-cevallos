@@ -30,7 +30,7 @@ test('cada taller muestra la transferencia con pasos, código, plazo y datos par
     assert.match(actions, /marketplaceCheckoutJob\(id:\$id\)\{result\}/, 'el plazo es el de la reserva');
     const copyButton = read('features/checkout/copy-button.tsx');
     assert.match(copyButton, /navigator\.clipboard\.writeText\(value\)/);
-    assert.match(copyButton, /<span aria-live="polite">\{copied \? t\('copied'\) : t\('copy'\)\}<\/span>/);
+    assert.match(copyButton, /<span aria-live="polite">\{copied \? t\('copied'\) : text \?\? t\('copy'\)\}<\/span>/, 'ECOMM-133: «Copiar todo» cambia solo el texto visible');
     const proof = read('features/catalog/proof-upload.tsx');
     assert.match(proof, /list=\{institutions\.length \? institutionList : undefined\}/, 'sugerencias, pero se puede escribir otra');
     assert.match(proof, /<datalist id=\{institutionList\}>/);

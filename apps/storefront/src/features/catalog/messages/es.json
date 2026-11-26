@@ -151,6 +151,10 @@
     "quoteAskWhatsapp": "Consultar por WhatsApp",
     "chooseCombination": "Elige la combinación ({count, plural, one {# disponible} other {# disponibles}})",
     "combinationChangesOthers": "Esta opción también cambia otra propiedad del modelo",
-    "sizesLabel": "Tallas"
+    "sizesLabel": "Tallas",
+    "proofRequiredHint": "Los campos con * son obligatorios.",
+    "proofFileRequired": "Adjunta el comprobante (imagen o PDF).",
+    "referenceRequired": "Escribe el número de referencia (de 3 a 100 caracteres).",
+    "bankRequired": "Escribe el banco o la entidad emisora (de 3 a 150 caracteres)."
   }
 }

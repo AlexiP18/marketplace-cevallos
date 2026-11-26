@@ -12,7 +12,8 @@ import { Loader2, Plus } from 'lucide-react';
 import { useRouter } from '@/platform/i18n/navigation';
 import { useCheckout } from '../checkout-provider';
 import { setShippingAddress, createCustomerAddress } from '../actions';
-import { AddressDialog, AddressFields, ECUADOR, type AddressFormData } from './address-form';
+import { AddressDialog, AddressFields, ECUADOR, toAddressInput, type AddressFormData } from './address-form';
+import { splitStreet } from '../../street-address.mjs';
 import {useTranslations} from 'next-intl';
 
 interface ShippingAddressStepProps {
@@ -51,7 +52,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
     if (isGuest && order.shippingAddress?.streetLine1) {
       return {
         fullName: order.shippingAddress.fullName || customerFullName,
-        streetLine1: order.shippingAddress.streetLine1 || '',
+        ...splitStreet(order.shippingAddress.streetLine1),
         streetLine2: order.shippingAddress.streetLine2 || '',
         city: order.shippingAddress.city || '',
         province: order.shippingAddress.province || '',
@@ -63,6 +64,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
     }
     return {
       fullName: customerFullName,
+      mainStreet: '',
       countryCode: ECUADOR,
       phoneNumber: order.customer?.phoneNumber || '',
     };
@@ -106,7 +108,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
   const onSaveNewAddress = async (data: AddressFormData) => {
     setSaving(true);
     try {
-      const newAddress = await createCustomerAddress(data);
+      const newAddress = await createCustomerAddress(toAddressInput(data));
       setDialogOpen(false);
       reset(getDefaultFormValues());
       router.refresh();
@@ -123,7 +125,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
   const onSubmitGuestAddress = async (data: AddressFormData) => {
     setLoading(true);
     try {
-      await setShippingAddress(data, useSameForBilling);
+      await setShippingAddress(toAddressInput(data), useSameForBilling);
       router.refresh();
       onComplete();
     } catch (error) {
