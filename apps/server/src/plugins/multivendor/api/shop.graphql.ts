@@ -32,6 +32,25 @@ export const shopApiExtensions = gql`
 
         "Tabla de tallas de referencia general (medidas promedio del 20 al 45)."
         referenceSizeChart: [WorkshopSize!]!
+
+        "Documentos que se aceptan al registrar un taller, en orden, con su versión y huella (ECOMM-134)."
+        sellerLegalDocuments: [LegalDocument!]!
+
+        "Un documento legal público, por ejemplo PERSONAL_DATA_POLICY (ECOMM-134)."
+        legalDocument(code: String!): LegalDocument
+
+        "Falso si la cuenta (institución y número) ya es de otro taller; el registro lo vuelve a comprobar (ECOMM-134)."
+        sellerBankAccountAvailable(bankName: String!, accountNumber: String!): Boolean!
+    }
+
+    "Documento legal versionado (ECOMM-134). Cada página es una lista de bloques: heading, paragraph, list o link."
+    type LegalDocument {
+        code: String!
+        version: String!
+        title: String!
+        acceptLabel: String!
+        hash: String!
+        pages: JSON!
     }
 
     type ProductWorkshop {

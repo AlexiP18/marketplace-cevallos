@@ -1,0 +1,10 @@
+{
+  "Legal": {
+    "policyTitle": "Personal data processing policy",
+    "policyDescription": "How the Municipal GAD of Cevallos processes personal data on the CalzArte marketplace.",
+    "version": "Version {version}",
+    "fingerprint": "SHA-256 fingerprint: {hash}",
+    "spanishOnly": "This document is only available in Spanish.",
+    "unavailable": "The document could not be loaded. Please try again in a few minutes."
+  }
+}

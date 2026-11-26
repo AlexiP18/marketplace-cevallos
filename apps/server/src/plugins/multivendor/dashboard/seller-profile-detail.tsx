@@ -1,4 +1,5 @@
 import { DIGITAL_WALLETS } from '../digital-wallets';
+import { SellerConsentsCard } from './seller-consents';
 import {
     DashboardRouteDefinition,
     Badge,
@@ -385,6 +386,9 @@ function SellerProfileDetailPage() {
                         </CardContent>
                     </Card>
                 )}
+
+                {/* ECOMM-134: evidencia de las aceptaciones del registro. */}
+                <SellerConsentsCard sellerProfileId={String(profile.id)} />
 
                 {/* Info del sistema Vendure */}
                 <Card>

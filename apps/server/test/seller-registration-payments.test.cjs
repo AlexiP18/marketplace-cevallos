@@ -11,7 +11,7 @@ const { hasPaymentModality } = require('../src/plugins/multivendor/types');
 const service = (institutions = []) => {
     const calls = [];
     const connection = { getRepository: () => ({ find: async options => { calls.push(options); return institutions; } }) };
-    const instance = new SellerRegistrationService(connection, {}, {}, {}, {}, {}, {}, {}, {}, {}, {});
+    const instance = new SellerRegistrationService(connection, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {});
     return { instance, calls };
 };
 

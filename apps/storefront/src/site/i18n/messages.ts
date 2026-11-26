@@ -10,6 +10,7 @@ import {reviewsMessageLoaders} from '@/features/reviews/messages';
 import {supportMessageLoaders} from '@/features/support/messages';
 import {searchMessageLoaders} from '@/features/search/messages';
 import {sellerMessageLoaders} from '@/features/seller/messages';
+import {legalMessageLoaders} from '@/features/legal/messages';
 import {shoppingMessageLoaders} from '@/features/shopping/messages';
 import {
     platformMessageLoaders,
@@ -35,6 +36,7 @@ const registrations: MessageLoaders[] = [
     searchMessageLoaders,
     shoppingMessageLoaders,
     sellerMessageLoaders,
+    legalMessageLoaders,
     platformMessageLoaders,
     homeMessageLoaders,
     navigationMessageLoaders,

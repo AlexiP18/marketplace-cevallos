@@ -110,6 +110,18 @@ export interface RegisterSellerInput {
     paymentModalities: PaymentModalities;
     primaryBankAccount: BankAccount;
     secondaryBankAccount?: BankAccount;
+    /** ECOMM-134: aceptación de los documentos legales; obligatoria en la Shop API. */
+    consents?: LegalConsentInput[] | null;
+}
+
+/** ECOMM-134: aceptación de un documento legal tal como lo vio el solicitante. */
+export interface LegalConsentInput {
+    code: string;
+    version: string;
+    hash: string;
+    accepted: boolean;
+    /** Hora en que el navegador marcó la casilla (ISO). */
+    acceptedAt?: string | null;
 }
 
 export interface UpdateSellerProfileInput {

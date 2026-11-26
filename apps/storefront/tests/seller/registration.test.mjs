@@ -80,7 +80,7 @@ test('el formato del celular y el slug se normalizan', () => {
 });
 
 const valid = {
-    businessName: 'Calzados Andes', slug: 'calzados-andes', address: 'Av. Cevallos 12-45', businessContactPhone: '096 264 6958', socialWhatsapp: '',
+    businessName: 'Calzados Andes', slug: 'calzados-andes', addressMain: 'Av. Cevallos', addressNumber: '12-45', addressCross: 'Montalvo', businessContactPhone: '096 264 6958', socialWhatsapp: '',
     obligadoContabilidad: false, ruc: NATURAL, taxContactPhone: '096 264 6958', regimenSri: 'GENERAL',
     firstName: 'Ana', lastName: 'Lopez', emailAddress: 'ana@taller.ec', password: 'clave-segura', confirmPassword: 'clave-segura', adminContactPhone: '096 264 6958',
     paypal: false, transferenciaBancaria: true, pagoEnLocal: false, billeterasDigitales: [],
@@ -176,8 +176,8 @@ test('el esquema muestra los errores de redes en su campo y con su traducción',
     assert.deepEqual(errors({...valid, socialWebsite: 'no es un sitio'}), [['socialWebsite', 'vWebsite']]);
     for (const locale of locales) for (const key of ['vSocialHandle', 'vSocialHost', 'vWebsite']) assert.ok(messages[locale][key]?.trim(), `${locale}: falta ${key}`);
     const form = readFileSync(path.join(root, 'src/features/seller/seller-registration-form.tsx'), 'utf8');
-    assert.match(form, /1: \['businessName', 'slug', 'address', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'\]/, 'el paso 1 valida las redes antes de avanzar');
-    assert.match(form, /form\.handleSubmit\(onSubmit, onInvalid\)\(event\)/, 'al enviar con errores vuelve al paso del error');
+    assert.match(form, /1: \['businessName', 'slug', 'addressMain', 'addressNumber', 'addressCross', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'\]/, 'el paso 1 valida la dirección (ECOMM-134) y las redes antes de avanzar');
+    assert.match(form, /form\.handleSubmit\(onValid, onInvalid\)\(event\)/, 'al enviar con errores vuelve al paso del error; con todo válido abre los documentos (ECOMM-134)');
     assert.match(form, /<form onSubmit=\{handleFormSubmit\}>/);
     assert.match(form, /if \(currentStep < 4\) \{\s*event\.preventDefault\(\);\s*void nextStep\(\);/, 'Enter antes del paso 4 avanza');
     assert.match(form, /key="next"\s+type="button"/);

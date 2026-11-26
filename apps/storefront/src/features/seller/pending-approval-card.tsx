@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/platform/i18n/navigation';
-import { RegisteredSellerProfile } from './types';
-import { Clock, CheckCircle2, Store, ArrowRight, ShieldAlert, Building2, User, Phone, MapPin, CreditCard } from 'lucide-react';
+import { RegisteredSellerProfile, SellerConsentReceipt } from './types';
+import { Clock, CheckCircle2, Store, ArrowRight, ShieldAlert, ShieldCheck, Building2, User, Phone, MapPin, CreditCard } from 'lucide-react';
 import { DECLARABLE_WALLETS } from './registration/schema';
 
 interface PendingApprovalCardProps {
@@ -14,10 +14,12 @@ interface PendingApprovalCardProps {
     adminEmail?: string;
     ruc?: string;
     regimenSri?: string;
+    /** ECOMM-134: comprobantes de las aceptaciones registradas. */
+    consents?: SellerConsentReceipt[];
     onReset?: () => void;
 }
 
-export function PendingApprovalCard({ profile, adminEmail, ruc, regimenSri }: PendingApprovalCardProps) {
+export function PendingApprovalCard({ profile, adminEmail, ruc, regimenSri, consents = [] }: PendingApprovalCardProps) {
     const t = useTranslations('SellerRegistration');
     const paymentMethods = [];
     if (profile.paymentModalities?.paypal) paymentMethods.push('PayPal');
@@ -153,6 +155,26 @@ export function PendingApprovalCard({ profile, adminEmail, ruc, regimenSri }: Pe
                         </div>
                     </div>
                 </div>
+
+                {/* ECOMM-134: huella de cada aceptación, por si el solicitante necesita demostrarla. */}
+                {consents.length > 0 && (
+                    <div className="rounded-xl border bg-card p-5 space-y-3" data-consent-receipts>
+                        <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            {t('consentReceiptsTitle')}
+                        </h4>
+                        <p className="text-xs text-muted-foreground">{t('consentReceiptsHelp')}</p>
+                        <ul className="space-y-2 text-sm">
+                            {consents.map((consent) => (
+                                <li key={consent.documentCode} className="rounded-md bg-muted/40 p-2">
+                                    <p className="font-medium">{consent.documentTitle}</p>
+                                    <p className="text-xs text-muted-foreground">{new Date(consent.acceptedAt).toLocaleString()}</p>
+                                    <p className="break-all font-mono text-[11px]">{consent.evidenceHash}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
 
                 {/* Next Steps */}
                 <div className="rounded-xl border bg-card p-5 space-y-3">

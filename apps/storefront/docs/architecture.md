@@ -38,4 +38,6 @@ Feature route implementations use Next.js-generated `PageProps` and `LayoutProps
 
 ### Marketplace de calzado
 
+`legal` (ECOMM-134) muestra los documentos legales que entrega la Shop API (`sellerLegalDocuments`, `legalDocument`) y es dueño de la página `/tratamiento-de-datos`. El texto, su versión y su huella viven en el servidor (`multivendor/legal`); la tienda solo los muestra como datos, nunca como HTML. El registro de talleres usa sus módulos públicos `data`, `types` y `legal-document-view`.
+
 `shopping` es propietario de favoritos locales, consentimiento de audio y feedback. Sus módulos públicos `widgets`, `preferences` y `experience` se consumen desde la composición del sitio y productos. Solo persiste referencias validadas; la disponibilidad y los precios se consultan a Vendure al abrir el producto. `seller/discovery` consulta únicamente perfiles activos y campos públicos del plugin multivendedor; no atribuye productos a un vendedor sin vínculo explícito. Las rutas de registro delegan en el dominio seller. Las traducciones permanecen en su dominio y se componen en `site/i18n/messages.ts` para es/en/de.

@@ -13,7 +13,7 @@ import { useRouter } from '@/platform/i18n/navigation';
 import { useCheckout } from '../checkout-provider';
 import { setShippingAddress, createCustomerAddress } from '../actions';
 import { AddressDialog, AddressFields, ECUADOR, toAddressInput, type AddressFormData } from './address-form';
-import { splitStreet } from '../../street-address.mjs';
+import { splitStreet } from '@/lib/street-address.mjs';
 import {useTranslations} from 'next-intl';
 
 interface ShippingAddressStepProps {

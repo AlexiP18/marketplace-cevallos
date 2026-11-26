@@ -118,5 +118,6 @@ test('rechaza la foto personal inválida antes de crear el vendedor', async () =
 test('no permite asociar activos del administrador desde el registro público', async () => {
     const service = Object.create(SellerRegistrationService.prototype);
     service.validateRegistrationInput = async () => {};
+    service.consents = { verify: () => [] }; // ECOMM-134: aceptaciones válidas; aquí se prueba solo la foto.
     await assert.rejects(service.registerSeller({ apiType: 'shop' }, { administrator: { photoAssetId: '9' } }), /desde el administrador/);
 });

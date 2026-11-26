@@ -44,7 +44,10 @@ export function createSellerSchema(t: Translate) {
                 .string()
                 .min(3, t('vSlugMin'))
                 .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, t('vSlugFormat')),
-            address: z.string().min(5, t('vAddress')),
+            // ECOMM-134: calle principal, número y calle secundaria; se guardan unidos en `address`.
+            addressMain: z.string().trim().min(3, t('vAddressMain')).max(100),
+            addressNumber: z.string().trim().max(20).optional(),
+            addressCross: z.string().trim().max(100).optional(),
             businessContactPhone: z.string().regex(MOBILE, t('vBusinessPhone')),
             socialFacebook: socialLink(t, 'facebook'),
             socialInstagram: socialLink(t, 'instagram'),

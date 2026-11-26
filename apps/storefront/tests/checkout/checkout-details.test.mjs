@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {composeStreet, splitStreet, STREET_LIMITS} from '../../src/features/checkout/street-address.mjs';
+import {composeStreet, splitStreet, STREET_LIMITS} from '../../src/lib/street-address.mjs';
 import {proofProblems} from '../../src/features/catalog/proof-rules.mjs';
 
 const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');

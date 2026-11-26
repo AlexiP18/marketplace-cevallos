@@ -59,6 +59,24 @@ export interface RegisterSellerInput {
     paymentModalities: PaymentModalitiesInput;
     primaryBankAccount: BankAccountInput;
     secondaryBankAccount?: BankAccountInput;
+    /** ECOMM-134: aceptación de los tres documentos legales, con la hora en que se marcó cada casilla. */
+    consents: LegalConsentInput[];
+}
+
+export interface LegalConsentInput {
+    code: string;
+    version: string;
+    hash: string;
+    accepted: boolean;
+    acceptedAt: string;
+}
+
+/** Comprobante de una aceptación registrada en el servidor (ECOMM-134). */
+export interface SellerConsentReceipt {
+    documentCode: string;
+    documentTitle: string;
+    acceptedAt: string;
+    evidenceHash: string;
 }
 
 export interface RegisteredSellerProfile {
@@ -80,5 +98,6 @@ export interface RegisterSellerResult {
     success: boolean;
     message: string;
     profile?: RegisteredSellerProfile;
+    consents?: SellerConsentReceipt[];
     error?: string;
 }
