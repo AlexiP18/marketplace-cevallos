@@ -98,6 +98,8 @@ export function emailLinks({ storefrontUrl, dashboardUrl }: EmailUrls) {
         // ECOMM-99: registro y estado de talleres.
         workshop: (slug: string) => shop(`/workshops/${encodeURIComponent(slug)}`),
         dashboardLogin: `${dashboardUrl}/login`,
+        // ECOMM-132: el token va en el fragmento (#), que el navegador no envía al servidor ni en el Referer.
+        dashboardResetPassword: (token?: string | null) => `${dashboardUrl}/login#restablecer=${encodeURIComponent(token ?? '')}`,
         sellerReview: (id: string | number) => `${dashboardUrl}/seller-profiles/${encodeURIComponent(String(id))}`,
     };
 }

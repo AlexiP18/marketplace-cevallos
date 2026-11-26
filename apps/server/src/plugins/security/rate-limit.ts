@@ -30,6 +30,12 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
     login: loginRules(args => args.username, 'login'),
     authenticate: loginRules(args => args.input?.native?.username, 'authenticate'),
     requestPasswordReset: [{ name: 'reset', key: args => lower(args.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' }],
+    // ECOMM-132: dashboard. Por correo y por origen, para no inundar un buzón ni probar correos en masa.
+    requestAdministratorPasswordReset: [
+        { name: 'admin-reset', key: args => lower(args.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' },
+        { name: 'admin-reset-ip', key: (_args, req) => req.ip || '-', limit: 10, windowMs: HOUR, countOn: 'attempt' },
+    ],
+    resetAdministratorPassword: [{ name: 'admin-reset-token', key: (_args, req) => req.ip || '-', limit: 10, windowMs: 15 * MINUTE, countOn: 'failure' }],
     registerCustomerAccount: [
         { name: 'customer', key: args => lower(args.input?.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' },
         { name: 'customer-all', key: () => 'all', limit: 100, windowMs: HOUR, countOn: 'success' },
