@@ -18,7 +18,7 @@ test('permite vendedores, usuarios, clientes y estadísticas y limita las demás
 });
 
 test('un almacén no entra a vendedores, canales ni instituciones de la plataforma; sí a «Mi almacén»', () => {
-    for (const path of ['/sellers', '/sellers/4', '/channels', '/channels/2', '/channels/new', '/seller-profiles', '/seller-profiles/6/edit', '/financial-institutions']) assert.equal(warehouseCanVisit(path), false, path);
+    for (const path of ['/sellers', '/sellers/4', '/channels', '/channels/2', '/channels/new', '/seller-profiles', '/seller-profiles/6/edit', '/financial-institutions', '/support']) assert.equal(warehouseCanVisit(path), false, path);
     for (const path of ['/', '/products', '/my-warehouse', '/my-storefront', '/shipping-methods', '/payment-methods', '/sellers-extra', '/warehouse-users', '/digital-wallets']) assert.equal(warehouseCanVisit(path), true, path);
     for (const path of ['/my-warehouse', '/my-storefront']) assert.equal(superadminCanVisit(path), false, path);
 });

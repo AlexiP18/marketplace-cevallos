@@ -199,6 +199,8 @@ export const adminApiExtensions = gql`
         tagline: String
         about: String
         schedule: String
+        "Horario por días (ECOMM-139); nulo para borrarlo."
+        scheduleRules: JSON
         showAddress: Boolean
         showPhone: Boolean
         showEmail: Boolean

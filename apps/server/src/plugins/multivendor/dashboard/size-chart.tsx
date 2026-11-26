@@ -1,17 +1,17 @@
 import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { Plus, Ruler, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { SIZE_CHART_LIMITS, normalizeSize, validateSizeChart, type WorkshopSize } from '../size-chart';
+import { checkSizeBlocks, normalizeSize, SIZE_BLOCKS, SIZE_CHART_LIMITS, sizeBlockOf, validateSizeChart, type SizeBlockId, type WorkshopSize } from '../size-chart';
 
 type Chart = { sizes: WorkshopSize[]; productSizes: string[]; configured: boolean };
 type Unit = 'cm' | 'mm';
-type Row = { key: number; size: string; length: string };
+type Row = { key: number; size: string; length: string; block: SizeBlockId };
 
 const chartQuery = `query CurrentWorkshopSizeChart { currentWorkshopSizeChart { sizes { size lengthMm } productSizes configured } }`;
 const saveMutation = `mutation UpdateWorkshopSizeChart($sizes: [WorkshopSizeInput!]!) { updateCurrentWorkshopSizeChart(sizes: $sizes) { configured } }`;
 const resetMutation = `mutation ResetWorkshopSizeChart { resetCurrentWorkshopSizeChart { configured } }`;
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
-const cell = 'h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm sm:px-3';
+const cell = 'h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm';
 
 let nextKey = 1;
 const formatLength = (mm: number, unit: Unit) => (unit === 'cm' ? (mm / 10).toFixed(1) : String(mm));
@@ -20,35 +20,95 @@ const toMm = (text: string, unit: Unit) => {
     const value = Number(text.trim().replace(',', '.'));
     return text.trim() && Number.isFinite(value) ? Math.round(unit === 'cm' ? value * 10 : value) : NaN;
 };
-const rowsFrom = (sizes: WorkshopSize[], unit: Unit): Row[] => sizes.map(entry => ({ key: nextKey++, size: entry.size, length: formatLength(entry.lengthMm, unit) }));
+const rowsFrom = (sizes: WorkshopSize[], unit: Unit): Row[] => sizes.map(entry => ({ key: nextKey++, size: entry.size, length: formatLength(entry.lengthMm, unit), block: sizeBlockOf(entry.size) }));
+const equivalent = (mm: number, unit: Unit) => (Number.isNaN(mm) ? '—' : unit === 'cm' ? `${mm} mm` : `${(mm / 10).toFixed(1)} cm`);
+
+/**
+ * ECOMM-139: un bloque de la tabla (Pequeño, Mediano o Grande). Las medidas se leen como texto; «Editar» habilita los
+ * campos de ese bloque y permite agregar o quitar tallas.
+ */
+function SizeBlock({ block, rows, unit, editing, full, onEdit, onUpdate, onRemove, onAdd }: {
+    block: typeof SIZE_BLOCKS[number]; rows: Row[]; unit: Unit; editing: boolean; full: boolean;
+    onEdit: (editing: boolean) => void; onUpdate: (key: number, patch: Partial<Row>) => void; onRemove: (key: number) => void; onAdd: () => void;
+}) {
+    return <Card data-size-block={block.id}>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+            <CardTitle className="text-base">{block.label} <span className="font-normal text-muted-foreground">({block.range})</span></CardTitle>
+            <Button type="button" size="sm" variant={editing ? 'default' : 'outline'} onClick={() => onEdit(!editing)} aria-pressed={editing}>
+                {editing ? <><Check className="mr-1 size-4" />Listo</> : <><Pencil className="mr-1 size-4" />Editar</>}
+            </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+            <table className="w-full table-fixed text-sm">
+                <colgroup><col style={{ width: editing ? '4.5rem' : '5rem' }} /><col /><col style={{ width: '5.5rem' }} />{editing && <col style={{ width: '2.5rem' }} />}</colgroup>
+                <thead><tr className="text-left text-xs text-muted-foreground">
+                    <th className="pb-2 font-medium">Número</th>
+                    <th className="pb-2 font-medium">Largo del pie ({unit})</th>
+                    <th className="pb-2 font-medium">Equivale a</th>
+                    {editing && <th className="pb-2"><span className="sr-only">Acciones</span></th>}
+                </tr></thead>
+                <tbody>
+                    {rows.map(row => {
+                        const mm = toMm(row.length, unit);
+                        return <tr key={row.key} className="border-t">
+                            {editing
+                                ? <>
+                                    <td className="py-1.5 pr-2"><input className={cell} value={row.size} inputMode="decimal" placeholder={block.range.split('–')[0]} aria-label={`Número de calzado (${block.label})`} onChange={event => onUpdate(row.key, { size: event.target.value })} /></td>
+                                    <td className="py-1.5 pr-2"><input className={cell} value={row.length} inputMode="decimal" placeholder={unit === 'cm' ? '24.5' : '245'} aria-label={`Largo del pie en ${unit}`} onChange={event => onUpdate(row.key, { length: event.target.value })} /></td>
+                                </>
+                                : <>
+                                    <td className="py-2 pr-2 font-semibold tabular-nums">{row.size || '—'}</td>
+                                    <td className="py-2 pr-2 tabular-nums">{row.length ? `${row.length} ${unit}` : '—'}</td>
+                                </>}
+                            <td className="py-2 pr-2 font-mono text-xs text-muted-foreground">{equivalent(mm, unit)}</td>
+                            {editing && <td className="py-1.5 text-right"><Button type="button" variant="ghost" size="icon" aria-label={`Quitar el número ${row.size || 'sin número'}`} onClick={() => onRemove(row.key)}><Trash2 className="size-4" /></Button></td>}
+                        </tr>;
+                    })}
+                    {!rows.length && <tr><td colSpan={editing ? 4 : 3} className="py-3 text-muted-foreground">Sin tallas en este rango.</td></tr>}
+                </tbody>
+            </table>
+            {editing && <Button type="button" variant="outline" size="sm" disabled={full} onClick={onAdd}><Plus className="mr-1 size-4" />Agregar talla</Button>}
+        </CardContent>
+    </Card>;
+}
 
 function SizeChartForm({ chart }: { chart: Chart }) {
     const client = useQueryClient();
     const [unit, setUnit] = useState<Unit>('cm');
     const [rows, setRows] = useState<Row[]>(() => rowsFrom(chart.sizes, 'cm'));
+    const [editing, setEditing] = useState<Set<SizeBlockId>>(() => new Set());
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const missing = chart.productSizes.filter(size => !rows.some(row => normalizeSize(row.size) === size));
+    const full = rows.length >= SIZE_CHART_LIMITS.maxEntries;
 
     const update = (key: number, patch: Partial<Row>) => { setRows(current => current.map(row => (row.key === key ? { ...row, ...patch } : row))); setMessage(''); };
+    const setBlockEditing = (block: SizeBlockId, value: boolean) => setEditing(current => { const next = new Set(current); if (value) next.add(block); else next.delete(block); return next; });
     const switchUnit = (next: Unit) => {
         if (next === unit) return;
         // Convierte lo escrito para no perder valores al cambiar de unidad.
         setRows(current => current.map(row => { const mm = toMm(row.length, unit); return { ...row, length: Number.isNaN(mm) ? row.length : formatLength(mm, next) }; }));
         setUnit(next);
     };
+    const addMissing = () => {
+        setRows(current => [...current, ...missing.map(size => ({ key: nextKey++, size, length: '', block: sizeBlockOf(size) }))]);
+        setEditing(current => new Set([...current, ...missing.map(sizeBlockOf)]));
+    };
 
     async function save(event: FormEvent) {
         event.preventDefault();
-        const entries = rows.filter(row => row.size.trim() || row.length.trim()).map(row => ({ size: row.size, lengthMm: toMm(row.length, unit) }));
-        const checked = validateSizeChart(entries);
+        const filled = rows.filter(row => row.size.trim() || row.length.trim());
+        const blockError = checkSizeBlocks(filled);
+        if (blockError) { setError(blockError); return; }
+        const checked = validateSizeChart(filled.map(row => ({ size: row.size, lengthMm: toMm(row.length, unit) })));
         if ('error' in checked) { setError(checked.error); return; }
         setBusy(true); setError(''); setMessage('');
         try {
             await api.mutate(saveMutation, { sizes: checked.value });
             await client.invalidateQueries({ queryKey: ['workshop-size-chart'] });
             setRows(rowsFrom(checked.value, unit));
+            setEditing(new Set());
             setMessage('Tabla guardada. La tienda la muestra en unos minutos.');
         } catch (cause) { setError(reason(cause, 'No se pudo guardar la tabla.')); }
         finally { setBusy(false); }
@@ -64,6 +124,9 @@ function SizeChartForm({ chart }: { chart: Chart }) {
         finally { setBusy(false); }
     }
 
+    const sorted = (block: SizeBlockId) => rows.filter(row => row.block === block)
+        .sort((a, b) => (Number(normalizeSize(a.size)) || Infinity) - (Number(normalizeSize(b.size)) || Infinity) || a.key - b.key);
+
     return <form onSubmit={event => void save(event)} className="space-y-5">
         {chart.configured
             ? <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">La tienda muestra tu tabla propia a los compradores.</p>
@@ -75,48 +138,25 @@ function SizeChartForm({ chart }: { chart: Chart }) {
             <CardHeader>
                 <CardTitle>Medidas por número</CardTitle>
                 <CardDescription>
-                    Para cada número, indica el largo del pie (del talón al dedo más largo) que calza bien con tu horma.
-                    Los compradores comparan esta medida con la de su pie antes de elegir el número.
+                    Para cada número, el largo del pie (del talón al dedo más largo) que calza bien con tu horma. Pulsa «Editar» en un
+                    bloque para cambiar sus medidas o agregar tallas.
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm">Unidad para escribir:</span>
-                    {(['cm', 'mm'] as const).map(option => <button key={option} type="button" aria-pressed={unit === option} onClick={() => switchUnit(option)}
-                        className={`rounded-full border px-3 py-1 text-sm ${unit === option ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary'}`}>{option}</button>)}
-                </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full table-fixed text-sm">
-                        <colgroup><col style={{ width: '4.5rem' }} /><col /><col style={{ width: '5.5rem' }} /><col style={{ width: '2.75rem' }} /></colgroup>
-                        <thead><tr className="text-left text-muted-foreground">
-                            <th className="pb-2 font-medium">Número</th>
-                            <th className="pb-2 font-medium">Largo del pie ({unit})</th>
-                            <th className="pb-2 font-medium">Equivale a</th>
-                            <th className="pb-2"><span className="sr-only">Acciones</span></th>
-                        </tr></thead>
-                        <tbody>
-                            {rows.map(row => {
-                                const mm = toMm(row.length, unit);
-                                return <tr key={row.key} className="border-t">
-                                    <td className="py-2 pr-2"><input className={cell} value={row.size} inputMode="decimal" placeholder="38" aria-label="Número de calzado" onChange={event => update(row.key, { size: event.target.value })} /></td>
-                                    <td className="py-2 pr-2"><input className={cell} value={row.length} inputMode="decimal" placeholder={unit === 'cm' ? '24.5' : '245'} aria-label={`Largo del pie en ${unit}`} onChange={event => update(row.key, { length: event.target.value })} /></td>
-                                    <td className="py-2 pr-2 font-mono text-xs text-muted-foreground sm:text-sm">{Number.isNaN(mm) ? '—' : unit === 'cm' ? `${mm} mm` : `${(mm / 10).toFixed(1)} cm`}</td>
-                                    <td className="py-2 text-right"><Button type="button" variant="ghost" size="icon" aria-label={`Quitar el número ${row.size || 'sin número'}`} onClick={() => setRows(current => current.filter(item => item.key !== row.key))}><Trash2 className="size-4" /></Button></td>
-                                </tr>;
-                            })}
-                            {!rows.length && <tr><td colSpan={4} className="py-4 text-muted-foreground">Aún no hay números. Agrégalos uno a uno o carga los de tus productos.</td></tr>}
-                        </tbody>
-                    </table>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" disabled={rows.length >= SIZE_CHART_LIMITS.maxEntries} onClick={() => setRows(current => [...current, { key: nextKey++, size: '', length: '' }])}><Plus className="mr-2 size-4" />Agregar número</Button>
-                    {missing.length > 0 && <Button type="button" variant="outline" title={missing.join(', ')}
-                        onClick={() => setRows(current => [...current, ...missing.map(size => ({ key: nextKey++, size, length: '' }))])}>
-                        {missing.length === 1 ? `Agregar el número ${missing[0]} de mis productos` : `Agregar ${missing.length} números de mis productos`}
-                    </Button>}
-                </div>
+            <CardContent className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">Unidad:</span>
+                {(['cm', 'mm'] as const).map(option => <button key={option} type="button" aria-pressed={unit === option} onClick={() => switchUnit(option)}
+                    className={`rounded-full border px-3 py-1 text-sm ${unit === option ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary'}`}>{option}</button>)}
+                {missing.length > 0 && <Button type="button" variant="outline" size="sm" className="ml-auto" title={missing.join(', ')} disabled={rows.length + missing.length > SIZE_CHART_LIMITS.maxEntries} onClick={addMissing}>
+                    {missing.length === 1 ? `Agregar el número ${missing[0]} de mis productos` : `Agregar ${missing.length} números de mis productos`}
+                </Button>}
             </CardContent>
         </Card>
+        <div className="grid gap-4 md:grid-cols-2" data-size-blocks>
+            {SIZE_BLOCKS.map(block => <SizeBlock key={block.id} block={block} rows={sorted(block.id)} unit={unit} editing={editing.has(block.id)} full={full}
+                onEdit={value => setBlockEditing(block.id, value)} onUpdate={update}
+                onRemove={key => setRows(current => current.filter(row => row.key !== key))}
+                onAdd={() => setRows(current => [...current, { key: nextKey++, size: '', length: '', block: block.id }])} />)}
+        </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
         <div className="flex flex-wrap gap-2">
@@ -131,7 +171,7 @@ function SizeChartPage() {
     const chart = useQuery({ queryKey: ['workshop-size-chart', activeChannel?.id], queryFn: () => api.query(chartQuery) as Promise<{ currentWorkshopSizeChart: Chart }> });
     const [version, setVersion] = useState(0);
     useEffect(() => setVersion(value => value + 1), [chart.dataUpdatedAt]);
-    return <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
+    return <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
         <header className="flex items-start gap-3">
             <Ruler className="mt-1 size-6 text-muted-foreground" aria-hidden="true" />
             <div>

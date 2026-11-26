@@ -14,18 +14,18 @@ export class ShopSupportResolver {
     supportContact(@Ctx() ctx: RequestContext) { return this.support.publicContact(ctx); }
 }
 
-/** Dashboard: cualquier administrador lee la ayuda; solo el superadministrador la modifica (ECOMM-85). */
+/** Dashboard: solo el superadministrador gestiona la ayuda (ECOMM-85); los almacenes no la ven (ECOMM-139). */
 @Resolver()
 export class AdminSupportResolver {
     constructor(private support: SupportService) {}
 
-    @Query() @Allow(Permission.Authenticated)
+    @Query() @Allow(Permission.SuperAdmin)
     supportFaqs(@Ctx() ctx: RequestContext, @Args('audience') audience: string) { return this.support.publishedFaqs(ctx, audience); }
 
     @Query() @Allow(Permission.SuperAdmin)
     supportFaqList(@Ctx() ctx: RequestContext) { return this.support.allFaqs(ctx); }
 
-    @Query() @Allow(Permission.Authenticated)
+    @Query() @Allow(Permission.SuperAdmin)
     supportContact(@Ctx() ctx: RequestContext) { return this.support.contact(ctx); }
 
     @Transaction() @Mutation() @Allow(Permission.SuperAdmin)

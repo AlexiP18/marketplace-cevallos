@@ -27,6 +27,7 @@
     "src/plugins/**/dashboard/**/*",
     "src/plugins/labeling/shared/**/*",
     "src/plugins/multivendor/workshop-theme.ts",
+    "src/plugins/multivendor/workshop-schedule.ts",
     "src/plugins/multivendor/size-chart.ts",
     "src/plugins/multivendor/status-reason.ts",
     "src/plugins/multivendor/digital-wallets.ts",

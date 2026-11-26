@@ -1,0 +1,25 @@
+## MODIFIED Requirements
+
+### Requirement: Preguntas frecuentes por público
+La plataforma SHALL guardar preguntas frecuentes para compradores o para talleres, con tema, orden y estado publicada u oculta. La tienda SHALL mostrar las preguntas publicadas de compradores y de talleres, agrupadas por tema y en el orden definido. El dashboard de los almacenes no SHALL mostrar «Ayuda y soporte»: esa sección es del superadministrador. Las preguntas ocultas no SHALL mostrarse fuera del editor.
+
+#### Scenario: Pregunta oculta
+- **GIVEN** una pregunta para compradores marcada como oculta
+- **WHEN** un visitante abre «Ayuda y soporte» en la tienda
+- **THEN** no la ve, y sí ve las demás publicadas agrupadas por tema
+
+#### Scenario: Menú del almacén
+- **WHEN** el administrador de un almacén abre el dashboard
+- **THEN** no ve «Ayuda y soporte» en el menú, y la ruta `/support` le indica que la sección no está disponible
+
+### Requirement: Contactos de soporte técnico
+La plataforma SHALL guardar un correo, un teléfono de Ecuador (celular o fijo), un WhatsApp (celular de Ecuador) y un horario de soporte técnico. La tienda SHALL mostrarlos con enlaces de correo, llamada y WhatsApp. Sin correo, teléfono ni WhatsApp, la tienda no SHALL mostrar la sección de soporte.
+
+#### Scenario: Contactos configurados
+- **GIVEN** el correo `soporte@calzarte.ec`, el teléfono `03 274 1234` y el WhatsApp `096 264 6958`
+- **WHEN** un visitante abre «Ayuda y soporte»
+- **THEN** ve los enlaces `mailto:`, `tel:+59332741234` y `https://wa.me/593962646958`
+
+#### Scenario: Datos inválidos
+- **WHEN** el superadministrador guarda un correo sin dominio o un teléfono que no es de Ecuador
+- **THEN** el servidor rechaza el cambio con el motivo

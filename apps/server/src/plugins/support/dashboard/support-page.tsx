@@ -1,5 +1,5 @@
 import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, useAuth, useQuery, useQueryClient } from '@vendure/dashboard';
-import { ArrowDown, ArrowUp, Clock, Eye, EyeOff, LifeBuoy, Mail, MessageCircle, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, LifeBuoy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { hasSupportContact, SUPPORT_LIMITS, type SupportAudience, validateContactInput, validateFaqInput } from '../support-rules';
@@ -7,7 +7,7 @@ import { hasSupportContact, SUPPORT_LIMITS, type SupportAudience, validateContac
 type Faq = { id: string; audience: SupportAudience; category: string; question: string; answer: string; position: number; published: boolean };
 type Contact = { email: string | null; phone: string | null; whatsapp: string | null; hours: string | null };
 
-const readQuery = `query SupportCenter { supportFaqs(audience: SELLER) { id audience category question answer position published } supportContact { email phone whatsapp hours } }`;
+const readQuery = `query SupportCenter { supportContact { email phone whatsapp hours } }`;
 const listQuery = `query SupportFaqList { supportFaqList { id audience category question answer position published } }`;
 const createMutation = `mutation CreateSupportFaq($input: SupportFaqInput!) { createSupportFaq(input: $input) { id } }`;
 const updateMutation = `mutation UpdateSupportFaq($id: ID!, $input: SupportFaqInput!) { updateSupportFaq(id: $id, input: $input) { id } }`;
@@ -18,32 +18,6 @@ const contactMutation = `mutation UpdateSupportContact($input: SupportContactInp
 const AUDIENCES: Record<SupportAudience, string> = { BUYER: 'Compradores (tienda)', SELLER: 'Talleres y almacenes (dashboard)' };
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm';
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
-const digits = (value: string) => value.replace(/\D/g, '');
-
-/** Enlaces de contacto: correo, llamada y WhatsApp (número internacional de Ecuador). */
-function ContactLinks({ contact }: { contact: Contact }) {
-    return <ul className="space-y-2 text-sm">
-        {contact.email && <li className="flex items-center gap-2"><Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><a className="underline" href={`mailto:${contact.email}`}>{contact.email}</a></li>}
-        {contact.phone && <li className="flex items-center gap-2"><Phone className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><a className="underline" href={`tel:+593${digits(contact.phone).slice(1)}`}>{contact.phone}</a></li>}
-        {contact.whatsapp && <li className="flex items-center gap-2"><MessageCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><a className="underline" href={`https://wa.me/593${digits(contact.whatsapp).slice(1)}`} target="_blank" rel="noopener noreferrer">WhatsApp {contact.whatsapp}</a></li>}
-        {contact.hours && <li className="flex items-center gap-2"><Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span>{contact.hours}</span></li>}
-    </ul>;
-}
-
-/** Preguntas agrupadas por tema, con `details` para abrir cada respuesta. */
-function FaqList({ faqs }: { faqs: Faq[] }) {
-    const groups = faqs.reduce<Record<string, Faq[]>>((all, faq) => ({ ...all, [faq.category]: [...(all[faq.category] ?? []), faq] }), {});
-    if (!faqs.length) return <p className="text-sm text-muted-foreground">Aún no hay preguntas publicadas.</p>;
-    return <div className="space-y-5">
-        {Object.entries(groups).map(([category, items]) => <section key={category} className="space-y-2">
-            <h3 className="text-sm font-semibold">{category}</h3>
-            {items.map(faq => <details key={faq.id} className="rounded-md border px-3 py-2 text-sm">
-                <summary className="cursor-pointer font-medium">{faq.question}</summary>
-                <p className="mt-2 whitespace-pre-line text-muted-foreground">{faq.answer}</p>
-            </details>)}
-        </section>)}
-    </div>;
-}
 
 function ContactEditor({ contact, onSaved }: { contact: Contact | null; onSaved: () => Promise<unknown> }) {
     const [draft, setDraft] = useState<Contact>({ email: '', phone: '', whatsapp: '', hours: '' });
@@ -65,7 +39,7 @@ function ContactEditor({ contact, onSaved }: { contact: Contact | null; onSaved:
     return <Card>
         <CardHeader>
             <CardTitle>Contactos de soporte técnico</CardTitle>
-            <CardDescription>Se muestran en la página «Ayuda y soporte» de la tienda y en esta página para los almacenes. Deja vacío lo que no uses.</CardDescription>
+            <CardDescription>Se muestran en la página «Ayuda y soporte» de la tienda. Deja vacío lo que no uses.</CardDescription>
         </CardHeader>
         <CardContent>
             {!hasSupportContact(contact) && <p className="mb-4 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">Sin correo, teléfono ni WhatsApp: la tienda no muestra la sección de contactos.</p>}
@@ -129,7 +103,7 @@ function FaqEditor() {
     return <Card>
         <CardHeader>
             <CardTitle>Preguntas frecuentes</CardTitle>
-            <CardDescription>Las de compradores aparecen en la tienda; las de talleres, en esta página para los almacenes. Las ocultas no se muestran.</CardDescription>
+            <CardDescription>Las de compradores y las de talleres se publican en «Ayuda y soporte» de la tienda. Las ocultas no se muestran.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Público">
@@ -165,45 +139,36 @@ function FaqEditor() {
     </Card>;
 }
 
-/** Ayuda y soporte (ECOMM-85): el superadministrador edita preguntas y contactos; los almacenes los consultan. */
+/**
+ * Ayuda y soporte (ECOMM-85): el superadministrador edita las preguntas frecuentes y los contactos de soporte técnico.
+ * ECOMM-139: solo el superadministrador ve esta sección; los almacenes no la tienen en el menú.
+ */
 function SupportPage() {
     const { channels } = useAuth();
-    const superadmin = isSuperadmin(channels);
     const client = useQueryClient();
-    const { data, error, isLoading } = useQuery({ queryKey: ['support-center'], queryFn: () => api.query(readQuery) as Promise<{ supportFaqs: Faq[]; supportContact: Contact | null }> });
-    const contact = data?.supportContact ?? null;
+    const superadmin = isSuperadmin(channels);
+    const { data, error, isLoading } = useQuery({ queryKey: ['support-center'], enabled: superadmin, queryFn: () => api.query(readQuery) as Promise<{ supportContact: Contact | null }> });
+    if (!superadmin) return <p className="p-6 text-sm text-muted-foreground">Esta sección la gestiona el administrador de la plataforma.</p>;
     return <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
         <header className="flex items-start gap-3">
             <LifeBuoy className="mt-1 size-6 text-muted-foreground" aria-hidden="true" />
             <div>
                 <h1 className="text-2xl font-semibold">Ayuda y soporte</h1>
-                <p className="mt-1 text-sm text-muted-foreground">{superadmin
-                    ? 'Edita las preguntas frecuentes de la tienda y de los almacenes, y los contactos de soporte técnico.'
-                    : 'Respuestas a las dudas más comunes al usar el dashboard y contactos de soporte técnico de la plataforma.'}</p>
+                <p className="mt-1 text-sm text-muted-foreground">Edita las preguntas frecuentes de la tienda y de los almacenes, y los contactos de soporte técnico.</p>
             </div>
         </header>
         {isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
         {error && <p role="alert" className="text-sm text-destructive">{reason(error, 'No se pudo cargar la ayuda.')}</p>}
-        {data && superadmin && <>
-            <ContactEditor contact={contact} onSaved={() => client.invalidateQueries({ queryKey: ['support-center'] })} />
+        {data && <>
+            <ContactEditor contact={data.supportContact ?? null} onSaved={() => client.invalidateQueries({ queryKey: ['support-center'] })} />
             <FaqEditor />
-        </>}
-        {data && !superadmin && <>
-            <Card>
-                <CardHeader><CardTitle>Soporte técnico</CardTitle><CardDescription>Si algo no funciona en el dashboard o en la tienda, escríbenos.</CardDescription></CardHeader>
-                <CardContent>{hasSupportContact(contact) ? <ContactLinks contact={contact!} /> : <p className="text-sm text-muted-foreground">Los contactos de soporte aún no están publicados. Consulta al administrador de la plataforma.</p>}</CardContent>
-            </Card>
-            <Card>
-                <CardHeader><CardTitle>Preguntas frecuentes</CardTitle></CardHeader>
-                <CardContent><FaqList faqs={data.supportFaqs} /></CardContent>
-            </Card>
         </>}
     </div>;
 }
 
 export const supportRoute: DashboardRouteDefinition = {
     path: '/support',
-    navMenuItem: { sectionId: 'multivendor', id: 'support-center', title: 'Ayuda y soporte', icon: LifeBuoy },
+    navMenuItem: { sectionId: 'multivendor', id: 'support-center', title: 'Ayuda y soporte', icon: LifeBuoy, requiresPermission: 'SuperAdmin' },
     loader: () => ({ breadcrumb: 'Ayuda y soporte' }),
     component: SupportPage,
 };

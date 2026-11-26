@@ -6,8 +6,8 @@ import { SellerProfileStatus } from './types';
 /** Mensajes de inicio de sesión según el estado del taller (auditoría S1). */
 export const SELLER_LOGIN_MESSAGES: Record<string, string> = {
     [SellerProfileStatus.PENDING_APPROVAL]: 'Tu taller todavía está en revisión. Te avisaremos por correo cuando lo aprobemos.',
-    [SellerProfileStatus.REJECTED]: 'La solicitud de tu taller no fue aprobada. Escríbenos desde Ayuda y soporte si necesitas revisarla.',
-    [SellerProfileStatus.SUSPENDED]: 'Tu taller está suspendido. Escríbenos desde Ayuda y soporte.',
+    [SellerProfileStatus.REJECTED]: 'La solicitud de tu taller no fue aprobada. Escríbenos desde «Ayuda y soporte» de la tienda si necesitas revisarla.',
+    [SellerProfileStatus.SUSPENDED]: 'Tu taller está suspendido. Escríbenos desde «Ayuda y soporte» de la tienda.',
 };
 
 /**

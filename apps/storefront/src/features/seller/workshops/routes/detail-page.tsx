@@ -163,7 +163,8 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
             </div>}
             {schedule && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${about ? '' : 'md:col-span-3'}`} style={theme ? {borderTopColor: theme.accent, borderTopWidth: 4} : undefined}>
                 <h2 className="flex items-center gap-2 text-lg font-semibold"><Clock className="size-5" aria-hidden="true"/>{t('scheduleTitle')}</h2>
-                <p className="mt-3 text-muted-foreground">{schedule}</p>
+                {/* ECOMM-139: una línea por grupo de días (lunes a viernes, sábado, domingo y feriados). */}
+                <ul className="mt-3 space-y-1 text-muted-foreground" data-workshop-schedule>{schedule.split('\n').filter(Boolean).map(line => <li key={line}>{line}</li>)}</ul>
             </div>}
         </section>}
 

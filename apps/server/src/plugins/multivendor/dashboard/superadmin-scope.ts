@@ -42,9 +42,10 @@ export function superadminCanVisit(path: string) {
 
 /**
  * Páginas que solo administra el superadministrador: vendedores y canales de Configuración, el listado de
- * vendedores y el catálogo de instituciones financieras. Un almacén edita sus datos en «Mi almacén».
+ * vendedores, el catálogo de instituciones financieras y Ayuda y soporte (ECOMM-139). Un almacén edita sus datos en
+ * «Mi almacén».
  */
-export const warehouseHiddenPaths = ['/sellers', '/channels', '/seller-profiles', '/financial-institutions'];
+export const warehouseHiddenPaths = ['/sellers', '/channels', '/seller-profiles', '/financial-institutions', '/support'];
 
 export function warehouseCanVisit(path: string) {
     return !warehouseHiddenPaths.some(hidden => matches(path, hidden));

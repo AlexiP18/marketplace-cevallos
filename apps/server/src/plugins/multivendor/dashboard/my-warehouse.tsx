@@ -6,6 +6,8 @@ import { institutionsQuery, type Institution } from './financial-institutions';
 import { EditForm } from './seller-profile-edit';
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
+import { ScheduleEditor } from './schedule-editor';
+import { formatWorkshopSchedule } from '../workshop-schedule';
 import {
     DEFAULT_WORKSHOP_STOREFRONT,
     mergeWorkshopStorefront,
@@ -20,7 +22,7 @@ type Storefront = Omit<WorkshopStorefrontSettings, 'backgroundImageId'> & { back
 type Current = { sellerProfileId: string; slug: string; businessName: string; storefront: Storefront };
 
 const STOREFRONT_FIELDS = `backgroundType backgroundPreset gradientFrom gradientTo gradientAngle solidColor backgroundImage { id preview } overlayOpacity
-    primaryColor accentColor tagline about schedule showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink configured`;
+    primaryColor accentColor tagline about schedule scheduleRules showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink configured`;
 const currentQuery = `query CurrentWorkshopStorefront { currentWorkshopStorefront { sellerProfileId slug businessName storefront { ${STOREFRONT_FIELDS} } } }`;
 const presetsQuery = `query WorkshopBackgroundPresets { workshopBackgroundPresets { code name css tone } }`;
 const saveMutation = `mutation UpdateWorkshopStorefront($input: UpdateWorkshopStorefrontInput!) { updateCurrentWorkshopStorefront(input: $input) { sellerProfileId } }`;
@@ -138,7 +140,7 @@ function StorefrontPreview({ settings, image, name, logo, address, phone }: { se
         </div>
         {(settings.about || settings.schedule) && <div className="space-y-2 border-t p-4 text-xs">
             {settings.about && <p className="line-clamp-4 whitespace-pre-line"><span className="font-semibold" style={{ color: settings.primaryColor === '#ffffff' ? undefined : settings.primaryColor }}>Sobre nosotros. </span>{settings.about}</p>}
-            {settings.schedule && <p><span className="font-semibold">Horario: </span>{settings.schedule}</p>}
+            {settings.schedule && <p className="whitespace-pre-line"><span className="font-semibold">Horario: </span>{settings.schedule}</p>}
         </div>}
         <div className="border-t p-3 text-[11px] text-muted-foreground">Vista previa aproximada. Los productos aparecen debajo de la cabecera.</div>
     </div>;
@@ -152,7 +154,9 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const set = <K extends keyof WorkshopStorefrontSettings>(key: K, value: WorkshopStorefrontSettings[K]) => { setSettings(previous => ({ ...previous, [key]: value })); setMessage(''); };
-    const draft = { ...settings, backgroundImageId: image?.id ?? null };
+    // ECOMM-139: con horario por días se envían las reglas; si no, el texto anterior (vacío si se quitó).
+    const { scheduleRules, schedule, ...rest } = settings;
+    const draft = { ...rest, backgroundImageId: image?.id ?? null, ...(scheduleRules ? { scheduleRules } : { schedule }) };
 
     async function save(event: FormEvent) {
         event.preventDefault();
@@ -217,9 +221,11 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
                     <label className="block text-sm">Sobre nosotros <span className="text-muted-foreground">({settings.about.length}/{WORKSHOP_TEXT_LIMITS.about})</span>
                         <textarea className="mt-1 min-h-32 w-full rounded-md border bg-background px-3 py-2 text-sm" value={settings.about} maxLength={WORKSHOP_TEXT_LIMITS.about} placeholder="Historia del taller, materiales, especialidades…" onChange={event => set('about', event.target.value)} />
                     </label>
-                    <label className="block text-sm">Horario de atención <span className="text-muted-foreground">({settings.schedule.length}/{WORKSHOP_TEXT_LIMITS.schedule})</span>
-                        <input className={field} value={settings.schedule} maxLength={WORKSHOP_TEXT_LIMITS.schedule} placeholder="Ej.: Lunes a viernes de 08:00 a 17:00; sábados de 08:00 a 13:00" onChange={event => set('schedule', event.target.value)} />
-                    </label>
+                    <fieldset className="space-y-2">
+                        <legend className="text-sm font-medium">Horario de atención</legend>
+                        <ScheduleEditor value={settings.scheduleRules} legacyText={settings.schedule}
+                            onChange={rules => { setSettings(previous => ({ ...previous, scheduleRules: rules, schedule: rules ? formatWorkshopSchedule(rules) : '' })); setMessage(''); }} />
+                    </fieldset>
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-medium">Mostrar en la página</legend>
                         <div className="grid gap-2 sm:grid-cols-2">

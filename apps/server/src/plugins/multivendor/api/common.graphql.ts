@@ -119,7 +119,10 @@ export const commonApiExtensions = gql`
         accentForeground: String!
         tagline: String!
         about: String!
+        "Horario para la tienda, una línea por grupo de días."
         schedule: String!
+        "Horario por días (ECOMM-139): from, to, open, close, saturday, sunday, holidays; nulo si es texto libre."
+        scheduleRules: JSON
         showAddress: Boolean!
         showPhone: Boolean!
         showEmail: Boolean!

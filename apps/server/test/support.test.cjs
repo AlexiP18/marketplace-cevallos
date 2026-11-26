@@ -107,7 +107,7 @@ test('los contactos se guardan en una sola fila y la tienda no los ve si están 
 test('la tienda lee sin sesión, los administradores leen y solo el superadministrador modifica', () => {
     const permissions = (resolver, name) => Reflect.getMetadata('__permissions__', resolver.prototype[name]);
     for (const name of ['supportFaqs', 'supportContact']) assert.deepEqual(permissions(ShopSupportResolver, name), ['Public'], name);
-    for (const name of ['supportFaqs', 'supportContact']) assert.deepEqual(permissions(AdminSupportResolver, name), ['Authenticated'], name);
+    for (const name of ['supportFaqs', 'supportContact']) assert.deepEqual(permissions(AdminSupportResolver, name), ['SuperAdmin'], `${name}: ECOMM-139, los almacenes no ven la ayuda`);
     for (const name of ['supportFaqList', 'createSupportFaq', 'updateSupportFaq', 'deleteSupportFaq', 'moveSupportFaq', 'updateSupportContact']) {
         assert.deepEqual(permissions(AdminSupportResolver, name), ['SuperAdmin'], name);
     }
