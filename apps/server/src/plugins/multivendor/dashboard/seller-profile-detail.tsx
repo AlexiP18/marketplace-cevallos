@@ -1,5 +1,7 @@
 import { DIGITAL_WALLETS } from '../digital-wallets';
 import { SellerConsentsCard } from './seller-consents';
+import { SellerStatusDialog, type StatusAction } from './seller-status-dialog';
+import { useState } from 'react';
 import {
     DashboardRouteDefinition,
     Badge,
@@ -17,7 +19,7 @@ import {
 } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import { Link, useParams } from '@tanstack/react-router';
-import { CheckCircle, XCircle, Ban } from 'lucide-react';
+import { CheckCircle, XCircle, Ban, ExternalLink } from 'lucide-react';
 import { routeParams } from '../../shared/dashboard/routes';
 
 export const sellerPhotoQuery = `query SellerAdministratorPhoto($id: ID!) { sellerProfile(id: $id) { administratorPhoto { id preview } } }`;
@@ -141,10 +143,49 @@ function StatusBadge({ status }: { status: string }) {
 function LabeledField({ label, value }: { label: string; value?: string | null | boolean }) {
     const displayValue = typeof value === 'boolean' ? (value ? 'Sí' : 'No') : (value || '—');
     return (
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
             <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
-            <dd className="text-sm">{displayValue}</dd>
+            <dd className="text-sm break-words">{displayValue}</dd>
         </div>
+    );
+}
+
+type SocialLinks = { facebook?: string | null; instagram?: string | null; tiktok?: string | null; whatsapp?: string | null; website?: string | null; googleMaps?: string | null };
+
+/** Enlace de una red social: solo https; WhatsApp se abre con wa.me. */
+function socialHref(key: keyof SocialLinks, value: string) {
+    if (key === 'whatsapp') {
+        const digits = value.replace(/\D/g, '');
+        return digits.length === 10 && digits.startsWith('0') ? `https://wa.me/593${digits.slice(1)}` : null;
+    }
+    return /^https:\/\/[^\s]+$/i.test(value) ? value : null;
+}
+
+/**
+ * ECOMM-137: redes sociales en su propio bloque, una por fila y recortadas. Antes compartían la cuadrícula de dos
+ * columnas con los demás datos y las direcciones largas se montaban hacia la derecha.
+ */
+function SocialLinksList({ links }: { links: SocialLinks | null | undefined }) {
+    const items = ([['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['whatsapp', 'WhatsApp'], ['website', 'Sitio web'], ['googleMaps', 'Google Maps']] as const)
+        .map(([key, label]) => ({ key, label, value: links?.[key]?.trim() ?? '' }))
+        .filter(item => item.value);
+    if (!items.length) return <p className="text-sm text-muted-foreground">Sin redes sociales registradas.</p>;
+    return (
+        <ul className="divide-y rounded-md border" data-social-links>
+            {items.map(item => {
+                const href = socialHref(item.key, item.value);
+                return (
+                    <li key={item.key} className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-center gap-2 px-3 py-2 text-sm">
+                        <span className="font-medium text-muted-foreground">{item.label}</span>
+                        {href
+                            ? <a href={href} target="_blank" rel="noopener noreferrer" title={item.value} className="flex min-w-0 items-center gap-1 text-primary hover:underline">
+                                <span className="truncate">{item.value}</span><ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                            </a>
+                            : <span className="truncate" title={item.value}>{item.value}</span>}
+                    </li>
+                );
+            })}
+        </ul>
     );
 }
 
@@ -186,25 +227,18 @@ function SellerProfileDetailPage() {
         },
     });
 
-    const rejectMutation = useMutation({
-        mutationFn: () => {
-            const reason = window.prompt('Motivo del rechazo:');
-            return api.mutate(rejectSellerProfileMutation, { id, reason });
-        },
+    // ECOMM-137: el motivo se escribe en un modal (antes, una ventana del navegador).
+    const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
+    const statusMutation = useMutation({
+        mutationFn: ({ action, reason }: { action: StatusAction; reason: string }) =>
+            api.mutate(action === 'reject' ? rejectSellerProfileMutation : suspendSellerProfileMutation, { id, reason }),
         onSuccess: () => {
+            setStatusAction(null);
             queryClient.invalidateQueries({ queryKey: ['sellerProfile', id] });
         },
     });
-
-    const suspendMutation = useMutation({
-        mutationFn: () => {
-            const reason = window.prompt('Motivo de la suspensión:');
-            return api.mutate(suspendSellerProfileMutation, { id, reason });
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['sellerProfile', id] });
-        },
-    });
+    const openStatus = (action: StatusAction) => { statusMutation.reset(); setStatusAction(action); };
+    const statusFailure = statusMutation.error instanceof Error ? statusMutation.error.message.replace(/^GraphQL Request Error:\s*/, '') : '';
 
     if (isLoading) {
         return <div className="p-6">Cargando...</div>;
@@ -218,8 +252,8 @@ function SellerProfileDetailPage() {
     return (
         <div className="space-y-6 p-6">
             {/* Encabezado */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-4">
                     {profile.logo && (
                         <img
                             src={profile.logo.preview + '?preset=tiny'}
@@ -247,8 +281,8 @@ function SellerProfileDetailPage() {
                             </Button>
                             <Button
                                 variant="destructive"
-                                onClick={() => rejectMutation.mutate()}
-                                disabled={rejectMutation.isPending}
+                                onClick={() => openStatus('reject')}
+                                disabled={statusMutation.isPending}
                             >
                                 <XCircle className="mr-2 h-4 w-4" />
                                 Rechazar
@@ -258,8 +292,8 @@ function SellerProfileDetailPage() {
                     {profile.status === 'ACTIVE' && (
                         <Button
                             variant="outline"
-                            onClick={() => suspendMutation.mutate()}
-                            disabled={suspendMutation.isPending}
+                            onClick={() => openStatus('suspend')}
+                            disabled={statusMutation.isPending}
                         >
                             <Ban className="mr-2 h-4 w-4" />
                             Suspender
@@ -268,9 +302,12 @@ function SellerProfileDetailPage() {
                 </div>
             </div>
 
+            <SellerStatusDialog action={statusAction} businessName={profile.businessName} busy={statusMutation.isPending} failure={statusFailure}
+                onClose={() => setStatusAction(null)} onConfirm={reason => statusAction && statusMutation.mutate({ action: statusAction, reason })} />
+
             {profile.rejectionReason && (
                 <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4">
-                    <p className="text-sm font-medium text-destructive">
+                    <p className="whitespace-pre-line text-sm font-medium text-destructive">
                         Motivo: {profile.rejectionReason}
                     </p>
                 </div>
@@ -289,17 +326,11 @@ function SellerProfileDetailPage() {
                             <LabeledField label="Slug" value={profile.slug} />
                             <LabeledField label="Dirección" value={profile.address} />
                             <LabeledField label="Teléfono" value={profile.contactPhone} />
-                            {profile.socialLinks && (
-                                <>
-                                    <LabeledField label="Facebook" value={profile.socialLinks.facebook} />
-                                    <LabeledField label="Instagram" value={profile.socialLinks.instagram} />
-                                    <LabeledField label="TikTok" value={profile.socialLinks.tiktok} />
-                                    <LabeledField label="WhatsApp" value={profile.socialLinks.whatsapp} />
-                                    <LabeledField label="Sitio Web" value={profile.socialLinks.website} />
-                                    <LabeledField label="Google Maps" value={profile.socialLinks.googleMaps} />
-                                </>
-                            )}
                         </dl>
+                        <div className="mt-6 space-y-2">
+                            <h3 className="text-sm font-semibold">Redes sociales y enlaces</h3>
+                            <SocialLinksList links={profile.socialLinks} />
+                        </div>
                     </CardContent>
                 </Card>
 

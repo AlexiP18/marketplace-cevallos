@@ -30,6 +30,7 @@ import {
     UpdateSellerProfileInput,
 } from '../types';
 import { SellerRegistrationService } from './seller-registration.service';
+import { validateStatusReason } from '../status-reason';
 import { AdministratorPersonalProfileService } from './administrator-personal-profile.service';
 import { SellerProfileStatusChangedEvent } from '../events/seller-profile-status-changed.event';
 
@@ -117,6 +118,15 @@ export class SellerProfileService {
             });
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) {
             query.andWhere('sellerprofile.channelId = :channelId', { channelId: ctx.channelId });
+        }
+        // ECOMM-137: las solicitudes pendientes de revisión van primero; después, el orden elegido o las más recientes.
+        const requested = { ...query.expressionMap.orderBys };
+        query.addSelect(`CASE WHEN sellerprofile.status = '${SellerProfileStatus.PENDING_APPROVAL}' THEN 0 ELSE 1 END`, 'pending_first');
+        query.orderBy('pending_first', 'ASC');
+        if (Object.keys(requested).length) {
+            for (const [sort, order] of Object.entries(requested)) query.addOrderBy(sort, typeof order === 'string' ? order : order.order, typeof order === 'string' ? undefined : order.nulls);
+        } else {
+            query.addOrderBy('sellerprofile.createdAt', 'DESC');
         }
         return query
             .getManyAndCount()
@@ -457,8 +467,11 @@ export class SellerProfileService {
         if (!profile) {
             throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
         }
+        // ECOMM-137: el motivo es obligatorio; el taller lo recibe por correo.
+        const checked = validateStatusReason(reason);
+        if ('error' in checked) throw new UserInputError(checked.error);
         profile.status = SellerProfileStatus.REJECTED;
-        profile.rejectionReason = reason?.trim() || 'Solicitud rechazada por el administrador.';
+        profile.rejectionReason = checked.value;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
         await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
@@ -473,8 +486,11 @@ export class SellerProfileService {
         if (!profile) {
             throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
         }
+        // ECOMM-137: el motivo es obligatorio; el taller lo recibe por correo.
+        const checked = validateStatusReason(reason);
+        if ('error' in checked) throw new UserInputError(checked.error);
         profile.status = SellerProfileStatus.SUSPENDED;
-        profile.rejectionReason = reason?.trim() || 'Cuenta suspendida por el administrador.';
+        profile.rejectionReason = checked.value;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
         await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
