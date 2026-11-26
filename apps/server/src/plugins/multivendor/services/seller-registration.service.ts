@@ -30,7 +30,8 @@ import { SellerProfile } from '../entities/seller-profile.entity';
 import { SellerRegisteredEvent } from '../events/seller-registered.event';
 import { AdministratorPersonalProfileService } from './administrator-personal-profile.service';
 import { SellerConsentService } from './seller-consent.service';
-import { bankAccountKey } from '../bank-accounts';
+import { bankAccountKey, jndaKey } from '../bank-accounts';
+import { IsNull, Not } from 'typeorm';
 import {
     BankAccount,
     hasPaymentModality,
@@ -229,6 +230,26 @@ export class SellerRegistrationService {
         }
     }
 
+    /**
+     * ECOMM-136: el N.° de calificación artesanal JNDA no puede ser de dos talleres. Los rechazados no cuentan, como en
+     * las cuentas bancarias.
+     */
+    async assertJndaAvailable(ctx: RequestContext, value: string | null | undefined, exceptProfileId?: ID) {
+        if (!(await this.isJndaAvailable(ctx, value, exceptProfileId))) {
+            throw new UserInputError('Este N.° de calificación artesanal JNDA ya está registrado para otro taller. Revisa el número.');
+        }
+    }
+
+    /** Para avisar al pasar del paso 2; el registro y la edición lo vuelven a comprobar. */
+    async isJndaAvailable(ctx: RequestContext, value: string | null | undefined, exceptProfileId?: ID) {
+        const key = jndaKey(value);
+        if (!key || key.length > 40) return true;
+        const profiles = await this.connection.getRepository(ctx, SellerProfile).find({ select: { id: true, status: true, calificacionArtesanalJnda: true }, where: { calificacionArtesanalJnda: Not(IsNull()) } });
+        return !profiles.some(profile => profile.status !== SellerProfileStatus.REJECTED
+            && (exceptProfileId === undefined || String(profile.id) !== String(exceptProfileId))
+            && jndaKey(profile.calificacionArtesanalJnda) === key);
+    }
+
     /** Para avisar en el paso 4 antes de aceptar los documentos; el registro lo vuelve a comprobar. */
     async isBankAccountAvailable(ctx: RequestContext, bankName: string, accountNumber: string) {
         if (!bankName?.trim() || !accountNumber?.trim() || accountNumber.length > 40) return true;
@@ -332,6 +353,10 @@ export class SellerRegistrationService {
 
         // RUC validation (Ecuador: 13 digits and SRI algorithm)
         this.validateEcuadorianRuc(input.tax.ruc);
+        if (input.tax.calificacionArtesanalJnda?.trim()) {
+            if (input.tax.calificacionArtesanalJnda.trim().length > 40) throw new UserInputError('El N.° de calificación artesanal JNDA admite hasta 40 caracteres.');
+            await this.assertJndaAvailable(ctx, input.tax.calificacionArtesanalJnda);
+        }
 
         // Celular validation (Ecuador: exactly 10 digits starting with 09, format "096 264 6958")
         input.business.contactPhone = this.validateAndFormatEcuadorianMobile(

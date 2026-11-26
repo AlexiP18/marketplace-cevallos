@@ -71,13 +71,6 @@ export interface LegalConsentInput {
     acceptedAt: string;
 }
 
-/** Comprobante de una aceptación registrada en el servidor (ECOMM-134). */
-export interface SellerConsentReceipt {
-    documentCode: string;
-    documentTitle: string;
-    acceptedAt: string;
-    evidenceHash: string;
-}
 
 export interface RegisteredSellerProfile {
     id: string;
@@ -98,6 +91,5 @@ export interface RegisterSellerResult {
     success: boolean;
     message: string;
     profile?: RegisteredSellerProfile;
-    consents?: SellerConsentReceipt[];
     error?: string;
 }

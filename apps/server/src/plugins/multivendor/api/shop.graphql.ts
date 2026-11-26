@@ -41,6 +41,9 @@ export const shopApiExtensions = gql`
 
         "Falso si la cuenta (institución y número) ya es de otro taller; el registro lo vuelve a comprobar (ECOMM-134)."
         sellerBankAccountAvailable(bankName: String!, accountNumber: String!): Boolean!
+
+        "Falso si el N.° de calificación artesanal JNDA ya es de otro taller; el registro lo vuelve a comprobar (ECOMM-136)."
+        sellerJndaAvailable(value: String!): Boolean!
     }
 
     "Documento legal versionado (ECOMM-134). Cada página es una lista de bloques: heading, paragraph, list o link."

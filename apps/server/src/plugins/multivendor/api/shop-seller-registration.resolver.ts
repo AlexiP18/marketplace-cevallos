@@ -32,6 +32,12 @@ export class ShopSellerRegistrationResolver {
     }
 
     @Allow(Permission.Public)
+    @Query()
+    sellerJndaAvailable(@Ctx() ctx: RequestContext, @Args('value') value: string) {
+        return this.sellerRegistrationService.isJndaAvailable(ctx, value);
+    }
+
+    @Allow(Permission.Public)
     @Mutation()
     async registerSeller(
         @Ctx() ctx: RequestContext,

@@ -9,13 +9,13 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Form } from '@/components/ui/form';
-import { registerSellerAction, takenBankAccounts } from './actions';
+import { jndaTaken, registerSellerAction, takenBankAccounts } from './actions';
 import { useRouter } from '@/platform/i18n/navigation';
 import { composeStreet } from '@/lib/street-address.mjs';
 import type { LegalDocument } from '@/features/legal/types';
 import { ConsentFlow } from './registration/consent-flow';
 import { PendingApprovalCard } from './pending-approval-card';
-import { LegalConsentInput, RegisteredSellerProfile, RegisterSellerInput, SellerConsentReceipt } from './types';
+import { LegalConsentInput, RegisteredSellerProfile, RegisterSellerInput } from './types';
 import { slugify } from './registration/ruc';
 import { createSellerSchema, type SellerFormData } from './registration/schema';
 import { BusinessStep } from './registration/steps/business-step';
@@ -98,7 +98,6 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         adminEmail: string;
         ruc: string;
         regimenSri: string;
-        consents: SellerConsentReceipt[];
     } | null>(null);
     // ECOMM-134: los datos válidos esperan a que se acepten los tres documentos legales.
     const [pendingData, setPendingData] = useState<SellerFormData | null>(null);
@@ -135,8 +134,21 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         }
     };
 
+    /** ECOMM-136: la calificación JNDA no puede ser de otro taller; se avisa en su campo (paso 2). */
+    const jndaIsTaken = async (value: string | undefined) => {
+        if (!value?.trim() || !(await jndaTaken(value))) return false;
+        form.setError('calificacionArtesanalJnda', { message: t('jndaTaken') }, { shouldFocus: true });
+        return true;
+    };
+
     const nextStep = async () => {
         const isValid = await validateStep(currentStep);
+        if (isValid && currentStep === 2) {
+            setCheckingAccounts(true);
+            const taken = await jndaIsTaken(form.getValues('calificacionArtesanalJnda'));
+            setCheckingAccounts(false);
+            if (taken) return;
+        }
         if (isValid) {
             setCurrentStep((prev) => Math.min(prev + 1, 4));
             window.scrollTo({ top: 150, behavior: 'smooth' });
@@ -165,6 +177,11 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
     const onValid = async (data: SellerFormData) => {
         setServerError(null);
         setCheckingAccounts(true);
+        if (await jndaIsTaken(data.calificacionArtesanalJnda)) {
+            setCheckingAccounts(false);
+            setCurrentStep(2);
+            return;
+        }
         const taken = await takenBankAccounts([
             { bankName: data.primaryBankName, accountNumber: data.primaryAccountNumber },
             data.hasSecondaryAccount ? { bankName: data.secondaryBankName ?? '', accountNumber: data.secondaryAccountNumber ?? '' } : null,
@@ -272,7 +289,6 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                 adminEmail: data.emailAddress,
                 ruc: data.ruc,
                 regimenSri: data.regimenSri,
-                consents: result.consents ?? [],
             });
             setPendingData(null);
         });
@@ -285,7 +301,6 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                 adminEmail={successResult.adminEmail}
                 ruc={successResult.ruc}
                 regimenSri={successResult.regimenSri}
-                consents={successResult.consents}
             />
         );
     }
@@ -392,6 +407,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                                     key="next"
                                     type="button"
                                     onClick={nextStep}
+                                    disabled={checkingAccounts}
                                     className="w-full sm:w-auto"
                                 >
                                     {t('next')}

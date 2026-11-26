@@ -17,12 +17,6 @@ export const REGISTER_SELLER_MUTATION = `
           billeterasDigitales
         }
       }
-      consents {
-        documentCode
-        documentTitle
-        acceptedAt
-        evidenceHash
-      }
     }
   }
 `;

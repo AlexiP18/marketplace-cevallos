@@ -43,6 +43,21 @@ async function shopApi(query: string, variables: Record<string, unknown>) {
 }
 
 /**
+ * ECOMM-136: true si el N.° de calificación artesanal JNDA ya es de otro taller, para avisarlo al pasar del paso 2. Si la
+ * consulta falla no se bloquea: el registro vuelve a comprobarlo.
+ */
+export async function jndaTaken(value: string): Promise<boolean> {
+    if (!value.trim()) return false;
+    try {
+        const response = await shopApi('query($value:String!){sellerJndaAvailable(value:$value)}', { value: value.trim().slice(0, 40) });
+        const json = await response.json();
+        return json?.data?.sellerJndaAvailable === false;
+    } catch {
+        return false;
+    }
+}
+
+/**
  * ECOMM-134: cuentas (índice 0 principal, 1 secundaria) que ya son de otro taller, para avisarlo en el paso 4 antes de
  * los documentos legales. Si la consulta falla no se bloquea: el registro vuelve a comprobarlo.
  */
@@ -111,7 +126,6 @@ export async function registerSellerAction(input: RegisterSellerInput): Promise<
             success: result.success,
             message: result.message,
             profile: result.profile,
-            consents: result.consents ?? [],
         };
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Error inesperado al conectar con el servidor.';

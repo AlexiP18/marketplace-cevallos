@@ -372,7 +372,11 @@ export class SellerProfileService {
                 profile.regimenSri = input.tax.regimenSri;
             }
             if (input.tax.calificacionArtesanalJnda !== undefined) {
-                profile.calificacionArtesanalJnda = input.tax.calificacionArtesanalJnda;
+                // ECOMM-136: la calificación JNDA no puede ser de otro taller.
+                const jnda = input.tax.calificacionArtesanalJnda?.trim() || null;
+                if (jnda && jnda.length > 40) throw new UserInputError('El N.° de calificación artesanal JNDA admite hasta 40 caracteres.');
+                if (jnda) await this.registration.assertJndaAvailable(ctx, jnda, profile.id);
+                profile.calificacionArtesanalJnda = jnda;
             }
         }
 

@@ -58,7 +58,7 @@ test('ECOMM-134: tres modales en orden, con casilla tras leer, paginado y sin ci
     assert.match(form, /consents,\n\s*\};/, 'el registro envía las aceptaciones');
     for (const locale of locales) {
         const {SellerRegistration} = JSON.parse(read(`features/seller/messages/${locale}.json`));
-        for (const key of ['consentStep', 'consentPage', 'consentDecline', 'consentFinish', 'consentDeclineWarning', 'consentDeclineConfirm', 'consentReadToEnd', 'consentReceiptsTitle', 'bankAccountTaken', 'addressMainLabel']) assert.ok(SellerRegistration[key], `${locale}.${key}`);
+        for (const key of ['consentStep', 'consentPage', 'consentDecline', 'consentFinish', 'consentDeclineWarning', 'consentDeclineConfirm', 'consentReadToEnd', 'bankAccountTaken', 'addressMainLabel']) assert.ok(SellerRegistration[key], `${locale}.${key}`);
     }
 });
 
@@ -66,9 +66,9 @@ test('ECOMM-134: la evidencia registra al solicitante, no al servidor de la tien
     const actions = read('features/seller/actions.ts');
     assert.match(actions, /incoming\.get\('x-forwarded-for'\)\?\.split\(','\)\.map\(part => part\.trim\(\)\)\.filter\(Boolean\)\.at\(-1\)/, 'solo la IP que agregó nginx');
     assert.match(actions, /'User-Agent': agent\.slice\(0, 500\)/);
-    assert.match(actions, /consents: result\.consents \?\? \[\]/);
-    assert.match(read('features/seller/graphql.ts'), /consents \{\s*documentCode\s*documentTitle\s*acceptedAt\s*evidenceHash\s*\}/);
-    assert.match(read('features/seller/pending-approval-card.tsx'), /data-consent-receipts/);
+    // ECOMM-136: la pantalla final ya no muestra la constancia; la evidencia queda en el servidor y la ve el superadministrador.
+    assert.doesNotMatch(read('features/seller/pending-approval-card.tsx'), /data-consent-receipts|consentReceipts/);
+    assert.doesNotMatch(read('features/seller/graphql.ts'), /evidenceHash/);
 });
 
 test('ECOMM-134: política de tratamiento de datos pública y textos mostrados como datos', () => {

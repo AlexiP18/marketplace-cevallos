@@ -47,6 +47,8 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
     ],
     // ECOMM-134: consultar si una cuenta ya es de otro taller, por origen.
     sellerBankAccountAvailable: [{ name: 'bank-account', key: (_args, req) => req.ip || '-', limit: 30, windowMs: HOUR, countOn: 'attempt' }],
+    // ECOMM-136: la comprobación de la calificación JNDA no debe servir para recorrer los números registrados.
+    sellerJndaAvailable: [{ name: 'jnda', key: (_args, req) => req.ip || '-', limit: 20, windowMs: HOUR, countOn: 'attempt' }],
     // Cada sesión de comprador: los reintentos legítimos (un rechazo, otro taller) caben de sobra.
     submitActiveOrderPaymentProof: [{ name: 'proof', key: (_args, req) => fingerprint(req.authorization), limit: 20, windowMs: HOUR, countOn: 'attempt' }],
 };

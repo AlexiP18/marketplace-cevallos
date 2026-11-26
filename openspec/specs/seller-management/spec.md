@@ -290,7 +290,7 @@ Al completar el registro, el solicitante SHALL aceptar en orden los términos y 
 
 #### Scenario: Aceptación de los tres documentos
 - **WHEN** el solicitante acepta los tres documentos y completa el registro
-- **THEN** el taller queda pendiente de aprobación, recibe la constancia con las huellas y el superadministrador ve tres aceptaciones verificadas
+- **THEN** el taller queda pendiente de aprobación y el superadministrador ve tres aceptaciones verificadas; la pantalla final no muestra las huellas
 
 #### Scenario: Rechazo de un documento
 - **WHEN** el solicitante pulsa «No acepto» y lo confirma
@@ -306,3 +306,11 @@ Por cada aceptación, el sistema SHALL guardar la huella SHA-256 del texto, el t
 #### Scenario: Revisión del superadministrador
 - **WHEN** el superadministrador abre la ficha de un taller registrado desde la tienda
 - **THEN** ve las tres aceptaciones con su huella y marcadas como verificadas
+
+### Requirement: Calificación artesanal JNDA única
+El N.° de calificación artesanal JNDA, opcional, SHALL pertenecer a un solo taller, comparado sin mayúsculas, espacios ni separadores. El registro y la edición del perfil SHALL rechazar la calificación de otro taller que no esté rechazado, y el registro SHALL avisarlo en el campo al pasar del paso 2.
+
+#### Scenario: Calificación de otro taller
+- **GIVEN** un taller activo con la calificación «JNDA-0123 45»
+- **WHEN** otro solicitante escribe «jnda012345» y pulsa «Siguiente» en el paso 2
+- **THEN** el campo muestra que la calificación ya está registrada y no avanza

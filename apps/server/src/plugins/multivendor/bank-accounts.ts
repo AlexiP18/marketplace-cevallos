@@ -7,3 +7,11 @@ export function bankAccountKey(account: { bankName: string; accountNumber: strin
     const number = account.accountNumber.replace(/[^0-9a-z]/gi, '').toUpperCase().replace(/^0+(?=.)/, '');
     return `${bank}|${number}`;
 }
+
+/**
+ * ECOMM-136: clave para comparar el N.° de calificación artesanal JNDA. Sin mayúsculas, espacios ni separadores:
+ * «JNDA-0123 45» y «jnda012345» son la misma calificación. Vacío si no hay número.
+ */
+export function jndaKey(value: string | null | undefined) {
+    return (value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+}
