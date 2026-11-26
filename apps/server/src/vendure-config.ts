@@ -39,7 +39,6 @@ import { ChannelAssetNamingStrategy } from './plugins/media/channel-asset-naming
 import { mediaStorageFactory } from './plugins/media/asset-storage';
 import { MediaPlugin } from './plugins/media/media.plugin';
 import { RASTER_MIME_TYPES } from './plugins/media/raster-image';
-import { parseCloudinaryUrl } from './plugins/media/cloudinary-asset-storage-strategy';
 import 'dotenv/config';
 import path from 'path';
 
@@ -82,7 +81,7 @@ const configuredPublicOrigin = (() => {
 if (IS_DEV && configuredPublicOrigin?.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(configuredPublicOrigin.hostname)) {
     throw new Error('APP_ENV=dev no se permite con un PUBLIC_API_ORIGIN público: quita APP_ENV o usa el origen local.');
 }
-/** Carpeta raíz de las imágenes en Cloudinary, en la cuenta del sistema y en las de los talleres (ECOMM-102/103). */
+/** Carpeta raíz de las imágenes en la cuenta de Cloudinary de cada taller (ECOMM-103). El sistema guarda en disco (ECOMM-135). */
 const cloudinaryFolder = process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte');
 
 /** Cupo de imágenes de cada taller en el sistema (ECOMM-105): `WORKSHOP_IMAGE_QUOTA_GB`, por defecto 5 GB. */
@@ -195,12 +194,10 @@ export const config: VendureConfig = {
             // 1600 px; las vistas previas quedaban del tamaño del original (una foto de celular: 4160×3120 y 2 MB).
             previewMaxWidth: PREVIEW_MAX_SIZE,
             previewMaxHeight: PREVIEW_MAX_SIZE,
-            // ECOMM-102: carpeta por taller; originales reducidos y sin metadatos; Cloudinary si hay CLOUDINARY_URL.
+            // ECOMM-102: carpeta por taller; originales reducidos y sin metadatos. ECOMM-135: en disco; Cloudinary solo
+            // en la cuenta propia de cada taller.
             namingStrategy: new ChannelAssetNamingStrategy(),
-            storageStrategyFactory: mediaStorageFactory({
-                cloudinaryUrl: process.env.CLOUDINARY_URL,
-                cloudinaryFolder,
-            }),
+            storageStrategyFactory: mediaStorageFactory({ legacyCloudinaryUrl: process.env.CLOUDINARY_URL }),
         }),
         DefaultSchedulerPlugin.init(),
         BullMQJobQueuePlugin.init({ connection: redis, concurrency: 1, queueOptions: { prefix: queuePrefix }, workerOptions: { prefix: queuePrefix } }),
@@ -223,7 +220,7 @@ export const config: VendureConfig = {
             autoApproveSellers: false,
         }),
         LabelingPlugin.init({ privateFiles }),
-        MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl(process.env.CLOUDINARY_URL)?.cloudName, workshopQuotaBytes: workshopImageQuotaBytes }),
+        MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, workshopQuotaBytes: workshopImageQuotaBytes }),
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,
         ReviewsPlugin,

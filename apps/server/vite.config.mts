@@ -4,6 +4,10 @@ import { pathToFileURL } from 'url';
 import { createRequire } from 'node:module';
 import { defineConfig } from 'vite';
 import { dashboardSessionGuardScript } from './src/plugins/security/dashboard/session-guard';
+import { DASHBOARD_BUNDLE_PATCHES, isDashboardBundleChunk, patchDashboardBundle } from './src/plugins/shared/dashboard/bundle-patches';
+
+/** ECOMM-135: ajustes aplicados al bundle del dashboard; en la compilación deben aplicarse todos. */
+const appliedBundlePatches = new Set<string>();
 
 export default defineConfig({
     base: '/dashboard',
@@ -71,6 +75,22 @@ export default defineConfig({
                 additionalStylesheets: [resolve(__dirname, 'src/plugins/multivendor/dashboard/administration.css')],
             },
         }),
+        {
+            // ECOMM-135: selector de imágenes sin SVG y con los formatos permitidos; interfaz en español de Ecuador.
+            name: 'cevallos-dashboard-bundle-patches',
+            transform(code, id) {
+                if (!isDashboardBundleChunk(id)) return;
+                const result = patchDashboardBundle(code);
+                if (!result.applied.length) return;
+                result.applied.forEach(patch => appliedBundlePatches.add(patch));
+                return { code: result.code, map: null };
+            },
+            buildEnd(error) {
+                if (error || this.meta.watchMode) return;
+                const missing = DASHBOARD_BUNDLE_PATCHES.map(patch => patch.id).filter(id => !appliedBundlePatches.has(id));
+                if (missing.length) throw new Error(`Revisar los ajustes del bundle de Vendure (${missing.join(', ')}): el código del dashboard cambió.`);
+            },
+        },
         {
             name: 'cevallos-themed-dashboard-entry',
             transform(code, id) {

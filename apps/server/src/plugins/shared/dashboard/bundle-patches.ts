@@ -1,0 +1,62 @@
+import { RASTER_EXTENSIONS, RASTER_FORMATS_LABEL, RASTER_MIME_TYPES } from '../../media/raster-types';
+
+/**
+ * ECOMM-135: ajustes al bundle del dashboard de Vendure 3.7 que no tienen punto de extensión. Se aplican en la
+ * compilación (vite.config.mts) sobre el código sin minificar del paquete, y cada uno exige encontrar su fragmento:
+ * si una actualización de Vendure lo cambia, la compilación falla en lugar de perder el ajuste sin avisar.
+ *
+ * - Selector de imágenes: la ventana de archivos solo muestra los formatos permitidos (sin SVG), al arrastrar se
+ *   descartan los demás y el modal «Seleccionar imagen/asset» dice qué formatos se aceptan. El servidor los vuelve a
+ *   comprobar (`assertRasterImage`).
+ * - Idioma: la interfaz arranca en español de Ecuador (es-EC) en lugar del inglés.
+ */
+export const ASSET_ACCEPT = [...RASTER_MIME_TYPES, ...RASTER_EXTENSIONS].join(',');
+export const ASSET_TYPES_HINT = `Formatos permitidos: ${RASTER_FORMATS_LABEL}. No se aceptan SVG ni otros archivos.`;
+
+/** Tipos para react-dropzone: tipo MIME → extensiones. */
+const DROPZONE_ACCEPT: Record<string, string[]> = {
+    'image/jpeg': ['.jpg', '.jpeg'],
+    'image/png': ['.png'],
+    'image/webp': ['.webp'],
+    'image/gif': ['.gif'],
+    'image/avif': ['.avif'],
+};
+
+type Patch = { id: string; find: RegExp; replace: string };
+
+export const DASHBOARD_BUNDLE_PATCHES: Patch[] = [
+    {
+        id: 'asset-file-dialog',
+        find: /(fileInput\.multiple = true;)/,
+        replace: `$1 fileInput.accept = ${JSON.stringify(ASSET_ACCEPT)};`,
+    },
+    {
+        id: 'asset-dropzone',
+        find: /useDropzone\(\{\s*onDrop,\s*noClick: true\s*\}\)/,
+        replace: `useDropzone({ onDrop, noClick: true, accept: ${JSON.stringify(DROPZONE_ACCEPT)} })`,
+    },
+    {
+        id: 'asset-picker-hint',
+        find: /\{ className: "sr-only", children: multiSelect \? "Browse and select one or more assets" : "Browse and select an asset" \}/,
+        replace: `{ className: "text-sm text-muted-foreground", children: ${JSON.stringify(ASSET_TYPES_HINT)} }`,
+    },
+    {
+        id: 'default-language',
+        find: /const defaultSettings = \{\s*displayLanguage: "en",\s*displayLocale: void 0,\s*contentLanguage: "en",/,
+        replace: 'const defaultSettings = {\n  displayLanguage: "es",\n  displayLocale: "EC",\n  contentLanguage: "es",',
+    },
+];
+
+/** Aplica los ajustes que encuentra en un archivo del bundle y devuelve cuáles aplicó. */
+export function patchDashboardBundle(code: string): { code: string; applied: string[] } {
+    const applied: string[] = [];
+    for (const patch of DASHBOARD_BUNDLE_PATCHES) {
+        if (!patch.find.test(code)) continue;
+        code = code.replace(patch.find, patch.replace);
+        applied.push(patch.id);
+    }
+    return { code, applied };
+}
+
+/** Archivos del bundle del dashboard (chunks sin minificar de `@vendure/dashboard/dist/bundle`). */
+export const isDashboardBundleChunk = (id: string) => /\/@vendure\/dashboard\/dist\/bundle\/chunks\/[^/?]+\.js(?:\?.*)?$/.test(id.replaceAll('\\', '/'));

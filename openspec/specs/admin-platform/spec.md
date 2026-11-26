@@ -98,16 +98,21 @@ Las vistas previas de las imágenes subidas SHALL tener como máximo 1600 px en 
 - **THEN** se guarda el original y su vista previa mide 1600×1200
 
 ### Requirement: Almacenamiento de imágenes
-Con Cloudinary configurado, las imágenes SHALL guardarse en la cuenta del marketplace, en una carpeta por taller, y servirse desde su CDN con formato y calidad automáticos. Sin esa configuración SHALL guardarse en el disco del servidor. Antes de guardar un original, el sistema SHALL girarlo según su orientación, reducirlo a 2000 px como máximo y quitarle los metadatos, incluida la ubicación GPS.
+El sistema SHALL guardar las imágenes en el disco del servidor, en una carpeta por taller; el marketplace MUST NOT usar una cuenta de Cloudinary general, aunque `CLOUDINARY_URL` esté definida. Antes de guardar un original, el sistema SHALL girarlo según su orientación, reducirlo a 2000 px como máximo y quitarle los metadatos, incluida la ubicación GPS.
 
 #### Scenario: Foto de celular de un taller
-- **GIVEN** Cloudinary configurado
 - **WHEN** un taller sube una foto de 4160×3120 con ubicación GPS
-- **THEN** el original queda en la carpeta del taller, mide como máximo 2000 px y no conserva el GPS
+- **THEN** el original queda en la carpeta del taller en el disco, mide como máximo 2000 px y no conserva el GPS
 
 #### Scenario: Imágenes existentes
-- **WHEN** se migran a Cloudinary las imágenes guardadas en disco
-- **THEN** la tienda y el dashboard las muestran desde el CDN sin cambiar la base de datos
+- **GIVEN** imágenes guardadas en disco y fotos ya trasladadas a la cuenta de un taller
+- **WHEN** la tienda y el dashboard las muestran
+- **THEN** se ven sin cambiar la base de datos
+
+#### Scenario: Variable heredada
+- **GIVEN** `CLOUDINARY_URL` definida en el servidor
+- **WHEN** arranca la API
+- **THEN** avisa que la variable ya no se usa y guarda las imágenes en disco
 
 ### Requirement: Cuenta de Cloudinary propia del taller
 Un taller SHALL poder elegir entre el almacenamiento del sistema, por defecto, y su propia cuenta de Cloudinary, verificada antes de guardarla y con el secreto cifrado. Con la cuenta conectada, las fotos de sus productos SHALL trasladarse a ella; el logo, los QR de cobro, el fondo de la tienda y las fotos del personal MUST NOT trasladarse. Si la cuenta falla, la foto SHALL quedarse en el sistema y el taller SHALL ver un aviso.
@@ -165,3 +170,10 @@ El menú lateral contraído SHALL mostrar solo íconos centrados, sin etiquetas 
 #### Scenario: Perspectivas
 - **WHEN** el superadministrador abre Perspectivas
 - **THEN** «Resumen de pedidos» y «Últimos pedidos» ocupan cada uno una fila completa, y la tabla no tiene una barra de desplazamiento propia
+
+### Requirement: Idioma del dashboard
+El dashboard SHALL mostrarse por defecto en español de Ecuador (es-EC), con fechas y monedas en ese formato. Los usuarios que tenían el inglés solo porque era el valor por defecto SHALL pasar a español; cualquier usuario SHALL poder cambiar el idioma después.
+
+#### Scenario: Primer ingreso
+- **WHEN** un almacenista abre el dashboard por primera vez
+- **THEN** la interfaz está en español de Ecuador

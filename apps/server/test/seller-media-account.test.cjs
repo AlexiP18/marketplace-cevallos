@@ -63,7 +63,7 @@ function service(db, request, extra = {}) {
     const storage = { readFileToBuffer: async id => Buffer.from(`bytes:${id}`), deleteFile: async id => { deleted.push(id); } };
     const quota = { usedBytes: async () => 1234, quotaBytes: 5 * 1024 ** 3 };
     const instance = new SellerMediaAccountService(db.connection, { publish: async event => { events.push(event); } }, {}, { assetOptions: { assetStorageStrategy: storage } }, quota,
-        { folder: 'calzarte', credentials: cipher, fetch: request, systemCloudName: 'marketplace-cloud', ...extra });
+        { folder: 'calzarte', credentials: cipher, fetch: request, ...extra });
     return { instance, events, deleted };
 }
 
@@ -142,11 +142,10 @@ test('sin cuenta conectada, o con un producto de varios talleres, no se traslada
     assert.equal(cloud.calls.length, 0);
 });
 
-test('conectar verifica con Cloudinary, cifra el secreto y rechaza la cuenta del marketplace', async () => {
+test('conectar verifica con Cloudinary y cifra el secreto', async () => {
     const ok = fakeCloudinary({ '/ping': { body: { status: 'ok' } } });
     const db = fakeDb({});
     const { instance, events } = service(db, ok.request);
-    await assert.rejects(instance.save(ctx, { cloudName: 'Marketplace-Cloud', apiKey: '123456789012345', apiSecret: 'abcdefghijklmnop' }), /cuenta de Cloudinary del marketplace/);
     await assert.rejects(instance.save(ctx, { cloudName: 'taller nike', apiKey: '123456789012345', apiSecret: 'abcdefghijklmnop' }), /cloud name/);
     await assert.rejects(instance.save(ctx, { cloudName: 'taller-nike', apiKey: 'abc', apiSecret: 'abcdefghijklmnop' }), /API key/);
     const rejected = fakeCloudinary({ '/ping': { status: 401, body: { error: { message: 'Invalid' } } } });

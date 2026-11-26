@@ -9,7 +9,7 @@ const sharp = require('sharp');
 const { normalizeSourceImage, SOURCE_MAX_SIZE } = require('../src/plugins/media/image-normalization');
 const { ChannelAssetNamingStrategy, channelAssetFolder } = require('../src/plugins/media/channel-asset-naming-strategy');
 const { CloudinaryAssetStorageStrategy, parseCloudinaryUrl } = require('../src/plugins/media/cloudinary-asset-storage-strategy');
-const { MediaStorageStrategy } = require('../src/plugins/media/asset-storage');
+const { MediaStorageStrategy, mediaStorageFactory } = require('../src/plugins/media/asset-storage');
 
 const credentials = { cloudName: 'demo', apiKey: '1234', apiSecret: 'secreto' };
 
@@ -159,12 +159,20 @@ test('borrar elimina el archivo de Cloudinary y la copia local anterior', async 
     await assert.rejects(new CloudinaryAssetStorageStrategy(credentials, 'calzarte', memoryStorage(), refused.request).deleteFile('a/source/b.jpg'), /no eliminó/);
 });
 
-test('la configuración usa Cloudinary solo con CLOUDINARY_URL, y las etiquetas leen del almacenamiento', () => {
+test('ECOMM-135: el sistema guarda en disco; CLOUDINARY_URL solo se avisa, y las etiquetas leen del almacenamiento', async () => {
     const config = fs.readFileSync(path.join(__dirname, '../src/vendure-config.ts'), 'utf8');
     assert.match(config, /namingStrategy: new ChannelAssetNamingStrategy\(\)/);
-    assert.match(config, /cloudinaryUrl: process\.env\.CLOUDINARY_URL,/);
+    assert.match(config, /storageStrategyFactory: mediaStorageFactory\(\{ legacyCloudinaryUrl: process\.env\.CLOUDINARY_URL \}\)/);
     assert.match(config, /const cloudinaryFolder = process\.env\.CLOUDINARY_FOLDER \|\| \(IS_DEV \? 'calzarte-dev' : 'calzarte'\);/);
-    assert.match(config, /MediaPlugin\.init\(\{ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl\(process\.env\.CLOUDINARY_URL\)\?\.cloudName,/, 'las cuentas de los talleres usan la misma carpeta y no pueden ser la del sistema');
+    assert.match(config, /MediaPlugin\.init\(\{ folder: cloudinaryFolder, credentials: paymentCredentials, workshopQuotaBytes/, 'las cuentas de los talleres usan la carpeta');
+    assert.doesNotMatch(config, /systemCloudName|parseCloudinaryUrl/);
+    assert.ok(!fs.existsSync(path.join(__dirname, '../src/migrate-assets-to-cloudinary.ts')), 'sin migración al Cloudinary general');
+    const os = require('node:os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assets-'));
+    const storage = await mediaStorageFactory({ legacyCloudinaryUrl: 'cloudinary://1234:secreto@marketplace' })({ assetUploadDir: dir, route: 'assets' });
+    assert.ok(storage instanceof MediaStorageStrategy);
+    assert.ok(!(storage.inner instanceof CloudinaryAssetStorageStrategy), 'aunque la variable exista, no se usa una cuenta general');
+    fs.rmSync(dir, { recursive: true, force: true });
     const labels = fs.readFileSync(path.join(__dirname, '../src/plugins/labeling/services/label-pdf.service.ts'), 'utf8');
     assert.match(labels, /assetStorageStrategy\.readFileToBuffer\(asset\.preview\)/);
     assert.doesNotMatch(labels, /options\.assets/);

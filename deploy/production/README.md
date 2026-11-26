@@ -74,7 +74,7 @@ No van en `server.env`, porque ese archivo también lo usa el Worker, que genera
 
 ## Imágenes (ECOMM-102, 103 y 105)
 
-**Almacenamiento del sistema: el disco del servidor** (`/home/boxd/cevallos-shared/assets`). En producción **no se define `CLOUDINARY_URL`**: la cuenta de Cloudinary del marketplace no se usa como almacenamiento general.
+**Almacenamiento del sistema: el disco del servidor** (`/home/boxd/cevallos-shared/assets`). Desde ECOMM-135 el marketplace **no tiene una cuenta de Cloudinary general**: `CLOUDINARY_URL` se ignora (el servidor avisa si sigue definida) y Cloudinary solo se usa en la cuenta propia de cada taller.
 
 **Al guardar:**
 - las imágenes nuevas van a `talleres/<código del canal>/…`, o a `marketplace/…` si las sube el superadministrador;
@@ -94,8 +94,6 @@ No van en `server.env`, porque ese archivo también lo usa el Worker, que genera
 - **Carpeta en la cuenta del taller:** `CLOUDINARY_FOLDER` (en producción `calzarte`, el valor por defecto si no se define; en desarrollo `calzarte-dev`).
 
 **Optimizador de la tienda:** acepta imágenes de cualquier cuenta de `res.cloudinary.com`, porque cada taller puede usar la suya, pero solo la ruta de entrega de imágenes (`/<cuenta>/image/upload/…`).
-
-**Modo Cloudinary general (no usado):** con `CLOUDINARY_URL`, el sistema guardaría todo en esa cuenta, y `node dist/migrate-assets-to-cloudinary.js [--apply]` copiaría el disco a ella. Se conserva por si cambia la decisión.
 
 ## Actualizaciones automáticas desde GitLab
 

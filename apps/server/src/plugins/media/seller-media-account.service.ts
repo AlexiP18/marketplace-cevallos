@@ -122,11 +122,6 @@ export class SellerMediaAccountService implements OnModuleInit {
         if (!CLOUD_NAME.test(credentials.cloudName)) throw new UserInputError('El cloud name solo tiene letras, números, «-» y «_».');
         if (!API_KEY.test(credentials.apiKey)) throw new UserInputError('La API key de Cloudinary es un número.');
         if (!API_SECRET.test(credentials.apiSecret)) throw new UserInputError('El API secret no tiene el formato de Cloudinary.');
-        // Con la misma cuenta, la foto «trasladada» y su copia del sistema serían el mismo archivo, y el borrado diferido de
-        // la copia la eliminaría.
-        if (this.options.systemCloudName && credentials.cloudName.toLowerCase() === this.options.systemCloudName.toLowerCase()) {
-            throw new UserInputError('Esa es la cuenta de Cloudinary del marketplace. Conecta la cuenta propia del taller o usa el almacenamiento del sistema.');
-        }
         let valid = false;
         try { valid = await verifyCloudinaryCredentials(credentials, this.options.fetch); } catch { /* sin conexión: se informa abajo */ }
         if (!valid) throw new UserInputError('Cloudinary rechazó estas credenciales. Copia el cloud name, la API key y el API secret de la misma cuenta (Settings → API Keys).');
