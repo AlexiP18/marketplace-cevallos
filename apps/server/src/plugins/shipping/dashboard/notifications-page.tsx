@@ -2,6 +2,7 @@ import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
 import { Link } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type Notification = { id: string; createdAt: string; kind: string; title: string; body: string; communityShipmentId: string | null; orderId: string | null; readAt: string | null };
 /** ECOMM-144: los avisos de pedidos se consultan cada 15 s, también la campana. */
@@ -37,6 +38,7 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
     const [tracking, setTracking] = useState('');
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
+    useActionToast(failure, setFailure, 'error');
     if (isLoading) return <p className="text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="text-sm text-destructive">{reason(error, 'No se pudo cargar el envío.')}</p>;
     const shipment = data.communityShipment;
@@ -95,7 +97,6 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
                 <Button type="submit" variant="outline" disabled={busy || !message.trim()}>Enviar mensaje</Button>
             </form>}
         </section>
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
     </div>;
 }
 

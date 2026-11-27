@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, Button, Card, CardContent, CardHeader, CardTitle, DashboardRouteDefinition, PermissionGuard } from '@vendure/dashboard';
 import { graphql } from '@/gql';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 export type Institution = { id: string; name: string; kind: string; ruc: string | null; active: boolean };
 export const institutionsQuery = graphql(`query FinancialInstitutions { financialInstitutions { id name kind ruc active } }`);
@@ -15,6 +16,7 @@ function InstitutionsPage() {
     const [search, setSearch] = useState('');
     const [draft, setDraft] = useState<Partial<Institution> & typeof empty>(empty);
     const [error, setError] = useState('');
+    useActionToast(error, setError, 'error');
     const [busy, setBusy] = useState(false);
     const [page, setPage] = useState(0);
     const normalize = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -35,7 +37,6 @@ function InstitutionsPage() {
                 <label className="text-sm">Tipo *<select className={field} value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value })}>{Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label className="text-sm">RUC (opcional)<input className={field} inputMode="numeric" pattern="[0-9]{13}" maxLength={13} value={draft.ruc} onChange={e => setDraft({ ...draft, ruc: e.target.value.replace(/\D/g, '').slice(0, 13) })} /></label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.active} onChange={e => setDraft({ ...draft, active: e.target.checked })} /> Disponible en el selector</label>
-                {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
                 <div className="flex gap-2 sm:col-span-2"><Button disabled={busy} type="submit">{busy ? 'Guardando…' : 'Guardar institución'}</Button>{draft.id && <Button type="button" variant="outline" onClick={() => { setDraft(empty); setError(''); }}>Cancelar edición</Button>}</div>
             </form>
         </CardContent></Card>

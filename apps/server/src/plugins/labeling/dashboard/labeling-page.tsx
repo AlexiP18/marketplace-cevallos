@@ -10,6 +10,7 @@ import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
 import { FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, validLabelLink, type LabelField } from '../shared/label-fields';
 import { areaContentBox, barcodeImage, labelFields, labelColors, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type SavedTemplate = LabelTemplateDraft & { id: string };
 type ProductChoice = { id: string; name: string; customFields?: { codigo?: string | null } | null };
@@ -294,6 +295,7 @@ export function LabelingPage() {
     const [manualColumns, setManualColumns] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
+    useActionToast(message, setMessage);
 
     useEffect(() => { setLogoSellerId(''); }, [activeChannel?.id]);
 
@@ -839,6 +841,5 @@ export function LabelingPage() {
                 </div>
             </DialogContent>
         </Dialog>
-        {message && <p role="status" className="rounded-md border p-3 text-sm">{message}</p>}
     </div>;
 }

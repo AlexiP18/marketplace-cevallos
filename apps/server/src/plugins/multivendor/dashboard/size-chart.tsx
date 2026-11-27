@@ -2,6 +2,7 @@ import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
 import { Check, Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { checkSizeBlocks, normalizeSize, SIZE_BLOCKS, SIZE_CHART_LIMITS, sizeBlockOf, validateSizeChart, type SizeBlockId, type WorkshopSize } from '../size-chart';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type Chart = { sizes: WorkshopSize[]; productSizes: string[]; configured: boolean };
 type Unit = 'cm' | 'mm';
@@ -80,6 +81,8 @@ function SizeChartForm({ chart }: { chart: Chart }) {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(error, setError, 'error');
     const missing = chart.productSizes.filter(size => !rows.some(row => normalizeSize(row.size) === size));
     const full = rows.length >= SIZE_CHART_LIMITS.maxEntries;
 
@@ -157,8 +160,6 @@ function SizeChartForm({ chart }: { chart: Chart }) {
                 onRemove={key => setRows(current => current.filter(row => row.key !== key))}
                 onAdd={() => setRows(current => [...current, { key: nextKey++, size: '', length: '', block: block.id }])} />)}
         </div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
         <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : chart.configured ? 'Guardar tabla' : 'Guardar como mi tabla'}</Button>
             {chart.configured && <Button type="button" variant="outline" disabled={busy} onClick={() => void reset()}>Volver a la tabla de referencia</Button>}

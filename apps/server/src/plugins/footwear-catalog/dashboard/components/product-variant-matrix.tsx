@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ResultOf } from 'gql.tada';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { routeParams } from '../../../shared/dashboard/routes';
+import { useActionToast } from '../../../shared/dashboard/action-toast';
 
 const variantMatrixDocument = graphql(`
     query FootwearVariantMatrix($productId: ID, $options: ProductVariantListOptions) {
@@ -304,6 +305,7 @@ function CreateFootwearVariant({ pendingVariants, setPendingVariants, saving }: 
     const [configuringOptions, setConfiguringOptions] = useState(false);
     const [syncError, setSyncError] = useState('');
     const [message, setMessage] = useState('');
+    useActionToast(message, setMessage);
     const lastSyncAttempt = useRef('');
 
     const optionSetups = product ? [
@@ -498,7 +500,6 @@ function CreateFootwearVariant({ pendingVariants, setPendingVariants, saving }: 
             })}
         </div>
         <Button type="button" disabled={saving} onClick={addVariant}>Agregar a la tabla</Button>
-        {message && <p role="status" className="text-sm">{message}</p>}
     </div>;
 }
 
@@ -625,6 +626,7 @@ export function ManageFootwearVariants() {
     const [pendingVariants, setPendingVariants] = useState<PendingVariant[]>([]);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
+    useActionToast(message, setMessage);
 
     async function savePendingVariants() {
         if (!pendingVariants.length) return;
@@ -678,6 +680,7 @@ function EditableFootwearVariantMatrix({ pendingVariants, setPendingVariants, cr
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [message, setMessage] = useState('');
+    useActionToast(message, setMessage);
 
     if (isLoading) return <p className="py-6 text-sm text-muted-foreground">Cargando variantes…</p>;
     if (error) return <p className="py-6 text-sm text-destructive">No se pudieron cargar las variantes: {error instanceof Error ? error.message : 'Error desconocido.'}</p>;
@@ -790,7 +793,6 @@ function EditableFootwearVariantMatrix({ pendingVariants, setPendingVariants, cr
             {pendingVariants.length > 0 && <Button type="button" disabled={saving || deleting || creatingVariants} onClick={() => void onSavePending()}>{creatingVariants ? 'Guardando…' : `Guardar variantes (${pendingVariants.length})`}</Button>}
             <Link to="/warehouse/receipts" className="text-sm underline">Gestionar stock por percha</Link>
             <Button type="button" variant="destructive" disabled={!selectedRows.size || saving || deleting || creatingVariants} onClick={() => void removeSelected()}>{deleting ? 'Eliminando…' : `Eliminar seleccionadas (${selectedRows.size})`}</Button>
-            {(message || saveMessage) && <p role="status" className="text-sm">{message || saveMessage}</p>}
         </div>
     </section>;
 }

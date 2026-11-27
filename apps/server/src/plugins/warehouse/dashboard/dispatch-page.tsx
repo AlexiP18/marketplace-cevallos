@@ -1,4 +1,6 @@
 import { api, Badge, Button, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { showActionToast } from '../../shared/dashboard/action-toast';
+import { markHandled } from './handled-orders';
 import { CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
@@ -47,6 +49,7 @@ const proofLabel = (order: DispatchOrder) => order.operation.status === 'PENDING
     : order.operation.status ? PROOF_LABELS[order.operation.status] ?? order.operation.status : 'Sin comprobante';
 const awaitingReview = (order: DispatchOrder) => order.state === 'ArrangingPayment' && order.operation.status === 'PENDING';
 const DOCUMENT_LABELS = { GUIA_REMISION: 'Guía de remisión', GUIA_ENVIO: 'Guía de envío', FACTURA: 'Factura electrónica' } as const;
+const DOCUMENT_KINDS = ['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'] as const;
 const initialOrder = () => { try { return new URLSearchParams(window.location.search).get('pedido') ?? ''; } catch { return ''; } };
 
 function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
@@ -152,17 +155,17 @@ export function DispatchPage() {
     </div>;
 }
 
+/** ECOMM-148: el resultado de cada acción es un mensaje flotante arriba a la derecha (antes, un aviso en la página). */
 function useAction(refetch: () => Promise<unknown>) {
     const [busy, setBusy] = useState(false);
-    const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-    async function action(run: () => Promise<unknown>, success = 'Operación registrada correctamente.') {
-        setBusy(true); setMessage(null);
-        try { await run(); await refetch(); setMessage({ text: success, error: false }); }
-        catch (error) { setMessage({ text: errorText(error), error: true }); }
+    /** Devuelve si la acción se completó. Con `success` en null no avisa: lo hace quien llama. */
+    async function action(run: () => Promise<unknown>, success: string | null = 'Operación registrada correctamente.') {
+        setBusy(true);
+        try { await run(); await refetch(); if (success) showActionToast(success, 'success'); return true; }
+        catch (error) { showActionToast(errorText(error), 'error'); return false; }
         finally { setBusy(false); }
     }
-    const notice = message && <p role={message.error ? 'alert' : 'status'} aria-live="polite" className={`rounded-md border p-3 text-sm ${message.error ? 'border-destructive/50 text-destructive' : ''}`}>{message.text}</p>;
-    return { busy, action, notice, clear: () => setMessage(null) };
+    return { busy, action };
 }
 
 // ---------- Revisión de pagos ----------
@@ -183,8 +186,8 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
     const [reason, setReason] = useState('');
     // ECOMM-146: el motivo aparece al pulsar «Rechazar y liberar reserva»; luego se confirma.
     const [rejecting, setRejecting] = useState(false);
-    const { busy, action, notice, clear } = useAction(refetch);
-    useEffect(() => { setReason(''); setRejecting(false); clear(); }, [order?.id]);
+    const { busy, action } = useAction(refetch);
+    useEffect(() => { setReason(''); setRejecting(false); }, [order?.id]);
 
     async function upload(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -238,7 +241,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
             </Section>
             {awaitingReview(order) && <div className="space-y-3 rounded-md border border-amber-400 p-4" data-review-actions>
                 <div className="flex flex-wrap gap-3">
-                    <Button disabled={busy || rejecting} onClick={() => void action(() => api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }), 'Pago aprobado: el pedido pasó a Despacho.')}><CheckCircle2 className="mr-1 size-4" />Aprobar pago</Button>
+                    <Button disabled={busy || rejecting} onClick={() => void action(async () => { await api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }); markHandled(order.id); }, `Pago del pedido ${order.code} aprobado: pasó a Despacho.`)}><CheckCircle2 className="mr-1 size-4" />Aprobar pago</Button>
                     {!rejecting && <Button variant="outline" className="text-destructive" disabled={busy} onClick={() => setRejecting(true)}><XCircle className="mr-1 size-4" />Rechazar y liberar reserva</Button>}
                 </div>
                 {rejecting && <div className="flex flex-wrap items-end gap-3 rounded-md bg-destructive/5 p-3" data-reject-reason>
@@ -269,7 +272,6 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                 <label className="text-sm">Referencia bancaria<input name="reference" className={field} required minLength={3} maxLength={100} /></label><label className="text-sm">Entidad emisora<input name="institution" className={field} required minLength={3} maxLength={150} /></label>
                 <label className="text-sm">Importe ({order.currency})<input name="amount" type="number" min="0.01" step="0.01" defaultValue={order.total / 100} key={order.id} className={field} required /></label><label className="text-sm">Comprobante (máximo 512 KB)<input name="file" type="file" accept="image/jpeg,image/png,application/pdf" required className="mt-2 block" /></label><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar comprobante'}</Button>
             </form>}
-            {notice}
         </div> : <p className="text-sm text-muted-foreground">Elige un comprobante de la lista.</p>}
     </div>;
 }
@@ -311,7 +313,7 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
     const details = useQuery({ queryKey: ['warehouse-dispatch-details', order.id], queryFn: () => api.query<{ warehouseDispatchDetails: DispatchDetails }>(detailsQuery, { id: order.id }) });
     const info = details.data?.warehouseDispatchDetails;
     const delivery = order.operation.delivery;
-    const { busy, action, notice } = useAction(async () => { await refetch(); await client.invalidateQueries({ queryKey: ['warehouse-dispatch-details', order.id] }); });
+    const { busy, action } = useAction(async () => { await refetch(); await client.invalidateQueries({ queryKey: ['warehouse-dispatch-details', order.id] }); });
     const [carrierId, setCarrierId] = useState('');
     const [carrierName, setCarrierName] = useState('');
     const [tracking, setTracking] = useState('');
@@ -335,14 +337,12 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
     async function dispatch(event: FormEvent) {
         event.preventDefault();
         const pounds = Number(weight.replace(',', '.'));
-        let done = false;
-        await action(async () => {
+        const done = await action(async () => {
             await api.mutate(`mutation Dispatch($id: ID!, $carrier: String!, $tracking: String!, $details: WarehouseDispatchInput) { dispatchWarehouseOrder(orderId: $id, carrier: $carrier, trackingCode: $tracking, details: $details) }`, {
                 id: order.id, carrier: carrierName, tracking,
                 details: { carrierId: carrierId || null, shippingCost: cents(cost), packageValue: cents(value), weightKg: weight.trim() && Number.isFinite(pounds) ? lbToKg(pounds) : null, sendToCustomer: send },
             });
-            done = true;
-        }, send ? 'Pedido despachado. Le enviamos al cliente los datos y los documentos.' : 'Pedido despachado.');
+        }, null);
         // ECOMM-146: aviso visible aunque la lista cambie, y el pedido queda abierto en «Despachados».
         if (done) {
             toast.success(`Pedido ${order.code} despachado correctamente`, { description: `${carrierName} · guía ${tracking}${send ? ' · se avisó al cliente por correo' : ''}` });
@@ -425,22 +425,29 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             </div>
         </Section>}
         <Section icon={<FileText className="size-4" />} title="Guías de remisión y de envío, y factura electrónica">
-            {(info?.documents ?? []).length
-                ? <ul className="divide-y rounded-md border text-sm" data-dispatch-documents>{info!.documents.map(document => <li key={document.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    <button type="button" className="min-w-0 text-left underline" onClick={() => void openDocument(document)}><span className="font-medium">{DOCUMENT_LABELS[document.kind]}</span> · <span className="break-all">{document.fileName}</span> <span className="text-xs text-muted-foreground">({Math.ceil(document.size / 1024)} KB)</span></button>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Quitar ${document.fileName}`} disabled={busy} onClick={() => void action(() => api.mutate(`mutation RemoveDocument($id: ID!) { removeWarehouseDispatchDocument(id: $id) }`, { id: document.id }), 'Documento quitado.')}><Trash2 className="size-4" /></Button>
-                </li>)}</ul>
-                : <p className="text-sm text-muted-foreground">Aún no adjuntas documentos.</p>}
-            <div className="flex flex-wrap gap-2 pt-2">
-                {(['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'] as const).map(kind => <label key={kind} className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
-                    <Upload className="size-4" />Adjuntar {DOCUMENT_LABELS[kind].toLowerCase()}
-                    <input type="file" className="sr-only" accept={kind === 'FACTURA' ? 'application/pdf,.xml,application/xml,text/xml' : 'application/pdf,image/png,image/jpeg'} disabled={busy}
-                        onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void addDocument(kind, file); }} />
-                </label>)}
-            </div>
-            <p className="text-xs text-muted-foreground">Guía de remisión y guía de envío del transportista: PDF, PNG o JPG. Factura: PDF (RIDE) o XML del SRI. Hasta 1 MB cada uno y 6 por pedido.</p>
+            {/* ECOMM-148: un documento de cada tipo. Para cambiarlo, se quita el anterior y se adjunta el nuevo. */}
+            <ul className="divide-y rounded-md border text-sm" data-dispatch-documents>
+                {DOCUMENT_KINDS.map(kind => {
+                    const document = (info?.documents ?? []).find(item => item.kind === kind);
+                    return <li key={kind} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2" data-document-slot={kind}>
+                        <span className="min-w-0">
+                            <span className="block font-medium">{DOCUMENT_LABELS[kind]}</span>
+                            {document
+                                ? <button type="button" className="text-left text-xs underline" onClick={() => void openDocument(document)}><span className="break-all">{document.fileName}</span> ({Math.ceil(document.size / 1024)} KB)</button>
+                                : <span className="text-xs text-muted-foreground">Sin adjuntar · {kind === 'FACTURA' ? 'PDF (RIDE) o XML del SRI' : 'PDF, PNG o JPG'}</span>}
+                        </span>
+                        {document
+                            ? <Button type="button" variant="ghost" size="sm" aria-label={`Quitar ${document.fileName}`} disabled={busy} onClick={() => void action(() => api.mutate(`mutation RemoveDocument($id: ID!) { removeWarehouseDispatchDocument(id: $id) }`, { id: document.id }), `${DOCUMENT_LABELS[kind]} quitada.`)}><Trash2 className="mr-1 size-4" />Quitar</Button>
+                            : <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+                                <Upload className="size-4" />Adjuntar
+                                <input type="file" className="sr-only" accept={kind === 'FACTURA' ? 'application/pdf,.xml,application/xml,text/xml' : 'application/pdf,image/png,image/jpeg'} disabled={busy}
+                                    onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void addDocument(kind, file); }} />
+                            </label>}
+                    </li>;
+                })}
+            </ul>
+            <p className="text-xs text-muted-foreground">Uno de cada tipo, de hasta 1 MB. Para cambiar un documento, quítalo y adjunta el nuevo.</p>
         </Section>
         {order.state === 'PaymentSettled' && !delivery && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" />Los documentos que adjuntes antes de despachar se envían con el aviso al cliente.</p>}
-        {notice}
     </div>;
 }

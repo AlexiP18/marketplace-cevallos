@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, LifeBuoy, Pencil, Plus, Trash2 } from 
 import { type FormEvent, useEffect, useState } from 'react';
 import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { hasSupportContact, SUPPORT_LIMITS, type SupportAudience, validateContactInput, validateFaqInput } from '../support-rules';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type Faq = { id: string; audience: SupportAudience; category: string; question: string; answer: string; position: number; published: boolean };
 type Contact = { email: string | null; phone: string | null; whatsapp: string | null; hours: string | null };
@@ -24,6 +25,8 @@ function ContactEditor({ contact, onSaved }: { contact: Contact | null; onSaved:
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(failure, setFailure, 'error');
     useEffect(() => { setDraft({ email: contact?.email ?? '', phone: contact?.phone ?? '', whatsapp: contact?.whatsapp ?? '', hours: contact?.hours ?? '' }); }, [contact]);
     async function save(event: FormEvent) {
         event.preventDefault();
@@ -50,8 +53,6 @@ function ContactEditor({ contact, onSaved }: { contact: Contact | null; onSaved:
                 <label className="text-sm">Horario de atención<input placeholder="Lunes a viernes, 08:00 a 17:00" maxLength={SUPPORT_LIMITS.hoursMax} className={field} value={draft.hours ?? ''} onChange={set('hours')} /></label>
                 <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
                     <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar contactos'}</Button>
-                    {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-                    {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
                 </div>
             </form>
         </CardContent>
@@ -64,6 +65,7 @@ function FaqForm({ draft, onCancel, onSaved }: { draft: Draft; onCancel: () => v
     const [value, setValue] = useState(draft);
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
+    useActionToast(failure, setFailure, 'error');
     async function save(event: FormEvent) {
         event.preventDefault();
         setFailure('');
@@ -86,7 +88,6 @@ function FaqForm({ draft, onCancel, onSaved }: { draft: Draft; onCancel: () => v
         <label className="block text-sm">Pregunta<input className={field} maxLength={SUPPORT_LIMITS.questionMax} value={value.question} onChange={event => setValue(current => ({ ...current, question: event.target.value }))} /></label>
         <label className="block text-sm">Respuesta ({value.answer.length}/{SUPPORT_LIMITS.answerMax})<textarea className={`${field} min-h-28`} maxLength={SUPPORT_LIMITS.answerMax} value={value.answer} onChange={event => setValue(current => ({ ...current, answer: event.target.value }))} /></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={value.published} onChange={event => setValue(current => ({ ...current, published: event.target.checked }))} />Publicada</label>
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
         <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar pregunta'}</Button><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button></div>
     </form>;
 }
@@ -97,6 +98,7 @@ function FaqEditor() {
     const [audience, setAudience] = useState<SupportAudience>('BUYER');
     const [editing, setEditing] = useState<Draft | null>(null);
     const [failure, setFailure] = useState('');
+    useActionToast(failure, setFailure, 'error');
     const refresh = async () => { setEditing(null); await client.invalidateQueries({ queryKey: ['support-faq-list'] }); await client.invalidateQueries({ queryKey: ['support-center'] }); };
     const run = async (action: () => Promise<unknown>) => { setFailure(''); try { await action(); await refresh(); } catch (cause) { setFailure(reason(cause, 'No se pudo actualizar la pregunta.')); } };
     const faqs = (data?.supportFaqList ?? []).filter(faq => faq.audience === audience);
@@ -113,7 +115,6 @@ function FaqEditor() {
             {editing && !editing.id && <FaqForm draft={editing} onCancel={() => setEditing(null)} onSaved={refresh} />}
             {isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
             {error && <p role="alert" className="text-sm text-destructive">{reason(error, 'No se pudieron cargar las preguntas.')}</p>}
-            {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
             {!isLoading && !faqs.length && <p className="text-sm text-muted-foreground">No hay preguntas para este público.</p>}
             <ol className="space-y-2">
                 {faqs.map((faq, index) => editing?.id === faq.id

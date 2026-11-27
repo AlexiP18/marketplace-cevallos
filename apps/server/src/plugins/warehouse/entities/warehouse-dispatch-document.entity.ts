@@ -1,5 +1,5 @@
 import { DeepPartial, VendureEntity } from '@vendure/core';
-import { Column, Entity } from 'typeorm';
+import { Column, Entity, Index } from 'typeorm';
 import type { DispatchDocumentKind } from '../services/dispatch-document';
 
 /**
@@ -7,6 +7,8 @@ import type { DispatchDocumentKind } from '../services/dispatch-document';
  * guarda como data URL en `data` (no se selecciona por defecto), igual que el comprobante de pago.
  */
 @Entity('warehouse_dispatch_document')
+/** ECOMM-148: un documento de cada tipo por pedido. */
+@Index('UQ_warehouse_dispatch_document_order_kind', ['orderId', 'kind'], { unique: true })
 export class WarehouseDispatchDocument extends VendureEntity {
     constructor(input?: DeepPartial<WarehouseDispatchDocument>) { super(input); }
 

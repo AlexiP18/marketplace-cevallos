@@ -19,7 +19,7 @@ import { PaymentProofSubmittedEvent } from '../events/payment-proof-submitted.ev
 import { DispatchDocumentsSentEvent } from '../events/dispatch-documents-sent.event';
 import { orderProgress, type WorkshopOrderRow } from './order-progress';
 import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-document.entity';
-import { DISPATCH_DOCUMENT_LIMITS, validateDispatchDocument } from './dispatch-document';
+import { DISPATCH_DOCUMENT_LABELS, DISPATCH_DOCUMENT_LIMITS, validateDispatchDocument } from './dispatch-document';
 import { MarketplaceShippingService } from '../../shipping/services/marketplace-shipping.service';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
@@ -350,14 +350,23 @@ export class WarehouseService {
         return this.connection.getRepository(ctx, WarehouseDispatchDocument).find({ where: { channelId: Number(ctx.channelId), orderId: Number(orderId) }, order: { id: 'ASC' } });
     }
 
-    /** Guía de remisión, guía de envío (ECOMM-146) o factura electrónica del pedido (hasta 6, de 1 MB cada una). */
+    /** Guía de remisión, guía de envío (ECOMM-146) o factura electrónica del pedido: una de cada tipo (ECOMM-148), de hasta 1 MB. */
     async addDispatchDocument(ctx: RequestContext, input: { orderId: ID; kind: string; fileName: string; file: string }) {
         const order = await this.operationalOrder(ctx, input.orderId, true);
         if (!['PaymentSettled', 'PartiallyFulfilled', 'Shipped', 'PartiallyShipped', 'Delivered'].includes(order.state)) throw new UserInputError('Los documentos del despacho se adjuntan con el pago confirmado.');
         const checked = validateDispatchDocument(input);
         const repo = this.connection.getRepository(ctx, WarehouseDispatchDocument);
-        if (await repo.count({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } }) >= DISPATCH_DOCUMENT_LIMITS.perOrder) throw new UserInputError(`Cada pedido admite hasta ${DISPATCH_DOCUMENT_LIMITS.perOrder} documentos.`);
-        const saved = await repo.save(new WarehouseDispatchDocument({ channelId: Number(ctx.channelId), orderId: Number(order.id), ...checked, uploadedBy: String(ctx.activeUserId), data: input.file }));
+        // ECOMM-148: uno de cada tipo. Para cambiarlo, primero se quita el anterior. El índice único lo asegura ante dos
+        // subidas a la vez.
+        const taken = `Ya adjuntaste la ${DISPATCH_DOCUMENT_LABELS[checked.kind].toLowerCase()} de este pedido. Quítala para adjuntar otra.`;
+        if (await repo.count({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id), kind: checked.kind } }) >= DISPATCH_DOCUMENT_LIMITS.perKind) throw new UserInputError(taken);
+        let saved: WarehouseDispatchDocument;
+        try {
+            saved = await repo.save(new WarehouseDispatchDocument({ channelId: Number(ctx.channelId), orderId: Number(order.id), ...checked, uploadedBy: String(ctx.activeUserId), data: input.file }));
+        } catch (error) {
+            if ((error as { code?: string }).code === '23505') throw new UserInputError(taken);
+            throw error;
+        }
         return { id: saved.id, kind: saved.kind, fileName: saved.fileName, mimeType: saved.mimeType, size: saved.size, createdAt: saved.createdAt };
     }
 

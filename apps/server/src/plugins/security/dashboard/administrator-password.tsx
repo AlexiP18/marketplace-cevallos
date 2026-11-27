@@ -1,6 +1,7 @@
 import { api, Button } from '@vendure/dashboard';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { passwordChangeProblem, type PasswordChangeForm } from './password-change-rules';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 const changePasswordMutation = `mutation ChangeActiveAdministratorPassword($currentPassword: String!, $newPassword: String!) {
     changeActiveAdministratorPassword(currentPassword: $currentPassword, newPassword: $newPassword) { success errorCode message }
@@ -17,6 +18,7 @@ export function AdministratorPasswordBlock() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failed, setFailed] = useState(false);
+    useActionToast(message, setMessage, failed ? 'error' : 'success');
 
     // El campo «Contraseña» del formulario de Vendure la cambia sin pedir la actual; mientras este bloque esté en
     // pantalla se oculta (administrator-password.css) y la API rechaza ese camino.
@@ -74,7 +76,6 @@ export function AdministratorPasswordBlock() {
         <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={visible} onChange={event => setVisible(event.target.checked)} /> Mostrar contraseñas
         </label>
-        {message && <p role={failed ? 'alert' : 'status'} className={`text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{message}</p>}
         <Button type="button" disabled={busy} onClick={() => void save()}>{busy ? 'Cambiando…' : 'Cambiar contraseña'}</Button>
     </div>;
 }

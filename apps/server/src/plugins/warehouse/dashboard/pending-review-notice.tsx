@@ -1,5 +1,7 @@
-import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useAuth, useChannel, useQueryClient } from '@vendure/dashboard';
-import { Link } from '@tanstack/react-router';
+import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, toast, useAuth, useChannel, useQueryClient } from '@vendure/dashboard';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ACTION_TOAST_MS } from '../../shared/dashboard/action-toast';
+import { wasHandled } from './handled-orders';
 import { BellRing, ClipboardCheck, CreditCard, ShoppingBag } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -12,6 +14,8 @@ export const NOTICE_POLL_MS = 15_000;
 /** Último aviso ya mostrado, por usuario y almacén, durante la sesión del navegador. */
 export const noticeKey = (userId: string, channelId: string) => `calzarte:order-notices:${userId}:${channelId}`;
 const ICONS: Record<string, typeof ShoppingBag> = { NEW_ORDER: ShoppingBag, PAYMENT_PROOF: ClipboardCheck, PAYMENT_CONFIRMED: CreditCard };
+/** ECOMM-148: piden una acción del almacén y abren el modal; «Pago confirmado» es informativo y va como mensaje flotante. */
+export const MODAL_KINDS = ['NEW_ORDER', 'PAYMENT_PROOF'];
 
 function readSeen(key: string) { try { return sessionStorage.getItem(key); } catch { return null; } }
 function writeSeen(key: string, value: string) { try { sessionStorage.setItem(key, value); } catch { /* sin almacenamiento: dura esta carga */ } }
@@ -27,6 +31,7 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
     const { user, isAuthenticated } = useAuth();
     const { activeChannel } = useChannel();
     const client = useQueryClient();
+    const navigate = useNavigate();
     const [notices, setNotices] = useState<Notice[]>([]);
     const [pending, setPending] = useState(0);
     const [open, setOpen] = useState(false);
@@ -53,9 +58,18 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
                 void client.invalidateQueries({ queryKey: ['warehouse-dispatch'] });
                 void client.invalidateQueries({ queryKey: ['shipping-notifications'] });
             }
-            const showOnEntry = initial && firstVisit && ((count ?? 0) > 0 || fresh.length > 0);
-            if ((fresh.length && !initial) || showOnEntry) {
-                setNotices(fresh);
+            const forModal = fresh.filter(item => MODAL_KINDS.includes(item.kind));
+            // ECOMM-148: un pago que el usuario acaba de aprobar en esta pestaña ya se avisó con el mensaje de la acción.
+            const confirmations = fresh.filter(item => !MODAL_KINDS.includes(item.kind) && !wasHandled(item.orderId));
+            if (!initial) for (const item of confirmations) {
+                toast.success(item.title, {
+                    description: item.body, duration: ACTION_TOAST_MS.success * 2,
+                    ...(item.orderId ? { action: { label: 'Ver pedido', onClick: () => void navigate({ to: '/warehouse/dispatch', search: { pedido: item.orderId } as never }) } } : {}),
+                });
+            }
+            const showOnEntry = initial && firstVisit && ((count ?? 0) > 0 || forModal.length > 0);
+            if ((forModal.length && !initial) || showOnEntry) {
+                setNotices(forModal);
                 setPending(count ?? 0);
                 setOpen(true);
             }
@@ -67,7 +81,7 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
         void check(true);
         const timer = window.setInterval(() => void check(false), NOTICE_POLL_MS);
         return () => { cancelled = true; window.clearInterval(timer); };
-    }, [isAuthenticated, userId, channelId, client]);
+    }, [isAuthenticated, userId, channelId, client, navigate]);
 
     const proofs = notices.filter(item => item.kind === 'PAYMENT_PROOF').length;
     const title = notices.length === 1 ? notices[0].title

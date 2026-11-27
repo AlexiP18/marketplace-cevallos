@@ -1,6 +1,7 @@
 import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardAlertDefinition, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { type FormEvent, useState } from 'react';
 import { Images } from 'lucide-react';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 export type CloudinaryStatus = {
     available: boolean; workshop: boolean; connected: boolean;
@@ -63,6 +64,8 @@ function ImageStoragePage() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(failure, setFailure, 'error');
     const status = data?.currentSellerCloudinary;
 
     async function refresh() {
@@ -152,8 +155,6 @@ function ImageStoragePage() {
                 </CardContent>
             </Card>
         </div>}
-        {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
     </div>;
 }
 

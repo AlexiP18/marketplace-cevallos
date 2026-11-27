@@ -29,7 +29,7 @@ function dispatchService({ record = { details: {} }, docs = [] } = {}) {
         WarehousePickScan: { count: async () => 2 },
         WarehouseOrderOperation: { findOne: async () => record, save: async value => { calls.push(['save', value]); return value; } },
         WarehouseDispatchDocument: {
-            count: async () => docs.length,
+            count: async ({ where } = {}) => docs.filter(doc => !where?.kind || doc.kind === where.kind).length,
             save: async value => { docs.push({ ...value, id: docs.length + 1, createdAt: new Date() }); return docs.at(-1); },
             createQueryBuilder: () => { const q = { addSelect: () => q, where: () => q, orderBy: () => q, getMany: async () => docs }; return q; },
         },
@@ -56,12 +56,12 @@ test('ECOMM-141: el despacho guarda transportista de la lista, costo, peso y val
     assert.deepEqual(events[0].documents, [{ fileName: 'guia.pdf', mimeType: 'application/pdf', base64: pdf.split(',')[1] }]);
 });
 
-test('ECOMM-141: documentos solo con el pago confirmado, hasta 6 por pedido, y el envío exige el despacho', async () => {
+test('ECOMM-141/148: documentos solo con el pago confirmado, uno de cada tipo, y el envío exige el despacho', async () => {
     const { service, docs } = dispatchService();
     const saved = await service.addDispatchDocument(ctx, { orderId: 5, kind: 'FACTURA', fileName: 'factura.xml', file: xml });
     assert.deepEqual([saved.kind, saved.fileName, saved.mimeType], ['FACTURA', 'factura.xml', 'text/xml']);
-    while (docs.length < 6) docs.push({ id: docs.length + 1 });
-    await assert.rejects(service.addDispatchDocument(ctx, { orderId: 5, kind: 'FACTURA', fileName: 'otra.xml', file: xml }), /hasta 6/);
+    await assert.rejects(service.addDispatchDocument(ctx, { orderId: 5, kind: 'FACTURA', fileName: 'otra.xml', file: xml }), /Ya adjuntaste la factura electrónica de este pedido\. Quítala para adjuntar otra\./);
+    assert.equal((await service.addDispatchDocument(ctx, { orderId: 5, kind: 'GUIA_REMISION', fileName: 'guia.pdf', file: pdf })).kind, 'GUIA_REMISION', 'otro tipo sí');
     await assert.rejects(service.sendDispatchDocuments(ctx, 5), /Primero confirma el despacho/);
     service.operationalOrder = async () => ({ id: 5, state: 'ArrangingPayment' });
     await assert.rejects(service.addDispatchDocument(ctx, { orderId: 5, kind: 'FACTURA', fileName: 'f.xml', file: xml }), /pago confirmado/);
@@ -100,7 +100,7 @@ test('ECOMM-141: aviso al iniciar sesión y API del despacho', () => {
     assert.match(index, /customProviders: \[\{ id: 'warehouse-pending-review-notice', location: 'layout', component: PendingReviewNotice \}\]/);
     const notice = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/dashboard/pending-review-notice.tsx'), 'utf8');
     // ECOMM-144: el modal ya no se marca como visto si no había nada; consulta en vivo (ver order-notices-ecomm144).
-    assert.match(notice, /const showOnEntry = initial && firstVisit && \(\(count \?\? 0\) > 0 \|\| fresh\.length > 0\);/);
+    assert.match(notice, /const showOnEntry = initial && firstVisit && \(\(count \?\? 0\) > 0 \|\| forModal\.length > 0\);/);
     const schema = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/api/warehouse.graphql.ts'), 'utf8');
     for (const operation of ['warehouseDispatchDetails(orderId: ID!)', 'addWarehouseDispatchDocument(', 'removeWarehouseDispatchDocument(', 'sendWarehouseDispatchDocuments(', 'details: WarehouseDispatchInput']) assert.ok(schema.includes(operation), operation);
     const plugin = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/warehouse.plugin.ts'), 'utf8');

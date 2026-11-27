@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Search, X } from 'lucide-react';
 import { matchesPickLine, pickLineLabel } from './pick-line-search';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number };
 type Stock = { variantId: string; sku: string; variantName: string; shelfId: string; shelfCode: string; onHand: number; allocated: number; available: number };
@@ -51,6 +52,7 @@ function Receipts() {
     const [selectedVariant, setSelectedVariant] = useState('');
     const { data: variantsData } = useWarehouseQuery<{ productVariants: { items: Array<{ id: string; sku: string; name: string }> } }>('warehouse-variants', variantsQuery, { search: variantSearch });
     const [message, setMessage] = useState('');
+    useActionToast(message, setMessage);
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState<'receive' | 'adjust'>('receive');
     const [placeSource, setPlaceSource] = useState('');
@@ -147,7 +149,6 @@ function Receipts() {
 
     return <div className="mx-auto max-w-7xl space-y-5 p-6">
         <div><h1 className="text-2xl font-semibold">Recepción física y perchas</h1><p className="text-sm text-muted-foreground">Canal: {activeChannel?.code || 'Selecciona tu almacén'}. El ingreso se suma al stock físico de la percha elegida.</p></div>
-        {message && <p role="status" className="rounded-md border p-3 text-sm">{message}</p>}
         {shelvesError && <p role="alert" className="text-destructive">No se pudieron cargar las perchas. Selecciona el canal de tu almacén.</p>}
         {shelvesData && !shelvesData.warehouseShelves.length && <p role="alert" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
             <strong>Este almacén aún no tiene perchas.</strong> La tienda solo vende los pares ubicados en una percha activa: crea la primera en «Perchas y ubicaciones» y después registra o ubica tu stock en ella.

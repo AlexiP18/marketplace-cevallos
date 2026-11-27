@@ -17,6 +17,7 @@ import {
     type WorkshopBackgroundType,
     type WorkshopStorefrontSettings,
 } from '../workshop-theme';
+import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
 
 type Storefront = Omit<WorkshopStorefrontSettings, 'backgroundImageId'> & { backgroundImage: SellerLogo | null; configured: boolean };
 type Current = { sellerProfileId: string; slug: string; businessName: string; storefront: Storefront };
@@ -72,7 +73,6 @@ function MyWarehousePage() {
     const isOwner = !!data?.administrator && String(data.administrator.id) === String(user?.id);
 
     return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />}>
-        {saved > 0 && <p role="status" className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Datos guardados.</p>}
         {loading ? <p>Cargando datos…</p> : failed ? <p role="alert">{reason(failed, 'No se pudieron cargar los datos del almacén.')}</p> : data ? <>
             {!isOwner && <p className="text-sm text-muted-foreground">La cuenta de acceso del dueño ({data.adminEmail}) solo la cambia el propio dueño.</p>}
             <EditForm key={saved} profile={data} institutions={options} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null} editAdministrator={isOwner}
@@ -80,6 +80,7 @@ function MyWarehousePage() {
                     await client.invalidateQueries({ queryKey: ['current-workshop-storefront'] });
                     await profile.refetch();
                     setSaved(value => value + 1);
+                    showActionToast('Datos guardados.', 'success');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 }} />
         </> : <p>No se encontró el perfil de tu almacén.</p>}
@@ -153,6 +154,8 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(error, setError, 'error');
     const set = <K extends keyof WorkshopStorefrontSettings>(key: K, value: WorkshopStorefrontSettings[K]) => { setSettings(previous => ({ ...previous, [key]: value })); setMessage(''); };
     // ECOMM-139: con horario por días se envían las reglas; si no, el texto anterior (vacío si se quitó).
     const { scheduleRules, schedule, ...rest } = settings;
@@ -234,8 +237,6 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
                     </fieldset>
                 </CardContent>
             </Card>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
             <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar página'}</Button>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => { setSettings({ ...DEFAULT_WORKSHOP_STOREFRONT }); setImage(null); setMessage(''); setError(''); }}>Restablecer valores</Button>

@@ -3,6 +3,7 @@ import { EyeOff, Eye, MessageSquareText, Star, Store, Footprints } from 'lucide-
 import { useState } from 'react';
 import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { REVIEW_LIMITS, type ReviewKind, type ReviewStatus } from '../review-rules';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type AdminReview = {
     id: string; kind: ReviewKind; rating: number; title: string; body: string; authorName: string; status: ReviewStatus;
@@ -32,6 +33,7 @@ function ReviewCard({ review, canRespond, onChanged }: { review: AdminReview; ca
     const [hideReason, setHideReason] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    useActionToast(error, setError, 'error');
     const run = async (action: () => Promise<unknown>) => {
         setBusy(true); setError('');
         try { await action(); await onChanged(); setMode('idle'); }
@@ -87,7 +89,6 @@ function ReviewCard({ review, canRespond, onChanged }: { review: AdminReview; ca
                     ? <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run(() => api.mutate(statusMutation, { id: review.id, status: 'PUBLISHED' }))}><Eye className="mr-1 size-4" aria-hidden="true" />Volver a publicar</Button>
                     : <Button type="button" size="sm" variant="outline" onClick={() => setMode('hide')}><EyeOff className="mr-1 size-4" aria-hidden="true" />Ocultar</Button>}
             </div>}
-            {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </CardContent>
     </Card>;
 }

@@ -9,6 +9,8 @@ import { RASTER_EXTENSIONS, RASTER_FORMATS_LABEL, RASTER_MIME_TYPES } from '../.
  *   descartan los demás y el modal «Seleccionar imagen/asset» dice qué formatos se aceptan. El servidor los vuelve a
  *   comprobar (`assertRasterImage`).
  * - Idioma: la interfaz arranca en español de Ecuador (es-EC) en lugar del inglés.
+ * - Mensajes (ECOMM-148): los avisos flotantes (sonner) salen arriba a la derecha, con colores por tipo y botón para
+ *   cerrarlos, y se cierran solos (5 s; los de error, el tiempo que indique cada aviso).
  */
 export const ASSET_ACCEPT = [...RASTER_MIME_TYPES, ...RASTER_EXTENSIONS].join(',');
 export const ASSET_TYPES_HINT = `Formatos permitidos: ${RASTER_FORMATS_LABEL}. No se aceptan SVG ni otros archivos.`;
@@ -39,6 +41,11 @@ export const DASHBOARD_BUNDLE_PATCHES: Patch[] = [
         id: 'asset-picker-hint',
         find: /\{ className: "sr-only", children: multiSelect \? "Browse and select one or more assets" : "Browse and select an asset" \}/,
         replace: `{ className: "text-sm text-muted-foreground", children: ${JSON.stringify(ASSET_TYPES_HINT)} }`,
+    },
+    {
+        id: 'toaster-top-right',
+        find: /(const Toaster = \(\{ \.\.\.props \}\) => \{[\s\S]{0,200}?theme,\s*)position: "top-center",/,
+        replace: '$1position: "top-right", richColors: true, closeButton: true, duration: 5000, visibleToasts: 5, expand: true,',
     },
     {
         id: 'default-language',

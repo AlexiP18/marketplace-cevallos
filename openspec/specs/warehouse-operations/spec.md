@@ -97,7 +97,7 @@ El despachador o administrador SHALL adjuntar un comprobante JPG, PNG o PDF de h
 - **THEN** ve «Aprobar pago» y «Rechazar y liberar reserva», sin el campo del motivo hasta elegir rechazar
 
 ### Requirement: Despacho y nota de entrega RF-09
-El despacho SHALL tener transportista, guía, costo, peso, valor del paquete y guías de remisión y de envío y factura adjuntas, que SHALL poder enviarse al comprador. «Por despachar» SHALL mostrar primero los pedidos alistados, en el orden en que se terminaron, con «Listo». El servidor SHALL exigir pago confirmado y todos los pares escaneados. Al despachar SHALL avisarse el éxito. El dashboard SHALL generar una nota PDF de entrega.
+El despacho SHALL tener transportista, guía, costo, peso, valor del paquete y una guía de remisión, una de envío y una factura adjuntas, como máximo una de cada tipo, que SHALL poder enviarse al comprador. «Por despachar» SHALL mostrar primero los alistados, en el orden en que se terminaron, con «Listo». El servidor SHALL exigir pago confirmado y todos los pares escaneados. Al despachar SHALL avisarse el éxito. El dashboard SHALL generar la nota PDF de entrega.
 
 #### Scenario: Despacho incompleto
 - **GIVEN** un pedido pagado con pares sin validar
@@ -122,6 +122,11 @@ El despacho SHALL tener transportista, guía, costo, peso, valor del paquete y g
 #### Scenario: Despacho confirmado
 - **WHEN** el despachador confirma el despacho del pedido X
 - **THEN** ve «Pedido X despachado correctamente» y el pedido queda abierto en «Despachados»
+
+#### Scenario: Segundo documento del mismo tipo
+- **GIVEN** un pedido con su factura electrónica adjunta
+- **WHEN** el despachador intenta adjuntar otra factura
+- **THEN** el servidor la rechaza con «Ya adjuntaste la factura electrónica de este pedido. Quítala para adjuntar otra.»
 
 ### Requirement: Etiquetas individuales
 Cada etiqueta QR generada SHALL tener un identificador individual. Una etiqueta ya escaneada SHALL rechazarse en lecturas posteriores, incluso para otro pedido. Las etiquetas antiguas sin identificador individual SHALL requerir reimpresión para nuevas validaciones.
@@ -158,7 +163,7 @@ Los apartados de Bodega SHALL leer con la cámara el QR `SBX1:` o el código de 
 - **THEN** se informa que no pertenece a su almacén y no se selecciona nada
 
 ### Requirement: Aviso de comprobantes por revisar
-Cada compra nueva, comprobante enviado y pago confirmado SHALL crear un aviso para el almacén en Notificaciones, con enlace al pedido. El dashboard SHALL consultar los avisos cada pocos segundos y abrir un modal con cada aviso nuevo, también si ya estaba abierto. La campana, Notificaciones y Pagos y despacho SHALL actualizarse sin recargar. La revisión SHALL listar los comprobantes en pestañas, con una vista previa.
+Cada compra nueva, comprobante enviado y pago confirmado SHALL crear un aviso en Notificaciones con enlace al pedido. El dashboard SHALL consultarlos cada pocos segundos: compras y comprobantes SHALL abrir un modal, también con el dashboard abierto; un pago confirmado, un mensaje flotante, salvo que lo aprobara el mismo usuario. La campana, Notificaciones y Pagos y despacho SHALL actualizarse sin recargar. Los comprobantes SHALL listarse en pestañas con vista previa.
 
 #### Scenario: Comprobante recibido
 - **GIVEN** un pedido del taller pendiente de pago
@@ -182,6 +187,10 @@ Cada compra nueva, comprobante enviado y pago confirmado SHALL crear un aviso pa
 #### Scenario: Otro taller o comprobante resuelto
 - **WHEN** el comprobante es de otro almacén, o ya fue aprobado o rechazado
 - **THEN** no cuenta en la alerta
+
+#### Scenario: Aprobar el pago
+- **WHEN** el despachador aprueba el pago del pedido X
+- **THEN** arriba a la derecha aparece «Pago del pedido X aprobado: pasó a Despacho» y no se abre el modal «Pago confirmado»
 
 ### Requirement: Extensión del plazo de pago por acuerdo
 El administrador o despachador del almacén dueño de un pedido pendiente de pago SHALL poder extender el plazo de su reserva cuando lo acuerda con el comprador: de 1 a 72 horas desde ese momento, antes de que venza y con el acuerdo escrito. El sistema SHALL registrar quién, cuándo, desde qué plazo, hasta cuál y por qué, y SHALL reprogramar el vencimiento. Un pedido ya vencido o cancelado no SHALL reabrirse.

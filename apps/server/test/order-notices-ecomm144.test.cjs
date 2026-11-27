@@ -51,7 +51,7 @@ test('ECOMM-144: el dashboard consulta en vivo y abre el modal con lo nuevo', ()
     const notice = read('src/plugins/warehouse/dashboard/pending-review-notice.tsx');
     assert.match(notice, /export const NOTICE_POLL_MS = 15_000;/);
     assert.match(notice, /window\.setInterval\(\(\) => void check\(false\), NOTICE_POLL_MS\)/);
-    assert.match(notice, /if \(\(fresh\.length && !initial\) \|\| showOnEntry\) \{/, 'lo nuevo abre el modal aunque el dashboard ya estuviera abierto');
+    assert.match(notice, /if \(\(forModal\.length && !initial\) \|\| showOnEntry\) \{/, 'lo nuevo abre el modal aunque el dashboard ya estuviera abierto');
     assert.match(notice, /void client\.invalidateQueries\(\{ queryKey: \['warehouse-dispatch'\] \}\);/, 'y actualiza Pagos y despacho');
     assert.doesNotMatch(notice, /sessionStorage\.setItem\(key, '1'\)/, 'ya no se marca como visto sin haber mostrado nada');
     const page = read('src/plugins/shipping/dashboard/notifications-page.tsx');

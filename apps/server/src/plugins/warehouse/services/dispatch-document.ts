@@ -6,7 +6,8 @@ import { UserInputError } from '@vendure/core';
  */
 export const DISPATCH_DOCUMENT_KINDS = ['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'] as const;
 export type DispatchDocumentKind = typeof DISPATCH_DOCUMENT_KINDS[number];
-export const DISPATCH_DOCUMENT_LIMITS = { maxBytes: 1024 * 1024, perOrder: 6 } as const;
+/** ECOMM-148: un documento de cada tipo por pedido (antes, hasta 6 en total). */
+export const DISPATCH_DOCUMENT_LIMITS = { maxBytes: 1024 * 1024, perKind: 1 } as const;
 export const DISPATCH_DOCUMENT_LABELS: Record<DispatchDocumentKind, string> = { GUIA_REMISION: 'Guía de remisión', GUIA_ENVIO: 'Guía de envío', FACTURA: 'Factura electrónica' };
 
 const ALLOWED: Record<DispatchDocumentKind, string[]> = {

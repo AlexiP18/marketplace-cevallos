@@ -1,6 +1,7 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { type FormEvent, useState } from 'react';
 import { Users } from 'lucide-react';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type WarehouseRole = 'ADMINISTRADOR' | 'BODEGUERO' | 'DESPACHADOR';
 type User = { id: string; firstName: string; lastName: string; emailAddress: string; role: WarehouseRole; owner: boolean };
@@ -25,6 +26,7 @@ function WarehouseUsersPage() {
     const [adding, setAdding] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
+    useActionToast(message, setMessage);
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -64,7 +66,6 @@ function WarehouseUsersPage() {
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Usuarios del almacén</h1><p className="text-sm text-muted-foreground">{data?.warehouseUsers.businessName || 'Cuentas de gestión del canal activo'}</p></div><Button disabled={busy} onClick={() => { setEditing(null); setAdding(true); setMessage(''); }}>Agregar usuario</Button></div>
         {isLoading && <p>Cargando usuarios…</p>}
         {error && <p role="alert" className="text-destructive">No se pudieron cargar los usuarios. Selecciona el canal de tu almacén.</p>}
-        {message && <p role="status" className="text-sm">{message}</p>}
         {data && <Card><CardHeader><CardTitle>Personal con acceso</CardTitle></CardHeader><CardContent className="space-y-3">
             {[...(data.warehouseUsers.owner ? [data.warehouseUsers.owner] : []), ...data.warehouseUsers.users].map(user => <div key={user.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                 <div><p className="font-medium">{user.firstName} {user.lastName} {user.owner && <span className="text-xs text-muted-foreground">· Titular</span>}</p><p className="text-sm text-muted-foreground">{user.emailAddress} · {roles.find(role => role.value === user.role)?.label}</p></div>

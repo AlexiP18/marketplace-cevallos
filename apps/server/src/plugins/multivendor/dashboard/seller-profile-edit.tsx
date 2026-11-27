@@ -8,6 +8,7 @@ import { formatEcuadorianMobile, InstitutionPicker, isEcuadorianIdentityDocument
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
 import { routeParams } from '../../shared/dashboard/routes';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type Profile = NonNullable<ResultOf<typeof sellerProfileDetailDocument>['sellerProfile']>;
 const updateProfile = `mutation UpdateSellerProfile($input: UpdateSellerProfileInput!) {
@@ -33,6 +34,7 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
     const [hasSecondary, setHasSecondary] = useState(profile.hasSecondaryAccount);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    useActionToast(error, setError, 'error');
     const availableInstitutions = institutions.filter(item => item.active || item.name === profile.primaryBankAccount.bankName || item.name === profile.secondaryBankAccount?.bankName);
     const paymentLabels = [['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const;
 
@@ -117,7 +119,6 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasSecondary} onChange={event => setHasSecondary(event.target.checked)} />Cuenta secundaria</label>
             {hasSecondary && <><h3 className="font-medium">Cuenta secundaria</h3>{bankFields('secondary', profile.secondaryBankAccount)}</>}
         </CardContent></Card>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>{cancel}</div>
     </form>;
 }

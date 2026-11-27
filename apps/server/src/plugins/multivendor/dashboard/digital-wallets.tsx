@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
 import { PAYMENT_URL_MAX_LENGTH, safePaymentUrl } from '../digital-wallets';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type Option = { code: string; name: string };
 type Wallet = { wallet: string; name: string; qr: SellerLogo | null; paymentUrl: string | null };
@@ -31,6 +32,8 @@ function SellerPayPalCard() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(failure, setFailure, 'error');
     const status = data?.currentSellerPayPal;
 
     async function save(event: FormEvent<HTMLFormElement>) {
@@ -84,8 +87,6 @@ function SellerPayPalCard() {
                 <label className="block">Secret<input name="clientSecret" required type="password" autoComplete="new-password" spellCheck={false} className={`${inputClass} font-mono`} /></label>
                 <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{busy ? 'Verificando con PayPal…' : 'Verificar y guardar'}</Button>{editing && <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={busy}>Cancelar</Button>}</div>
             </form>}
-            {message && <p role="status" className="text-muted-foreground">{message}</p>}
-            {failure && <p role="alert" className="text-destructive">{failure}</p>}
         </CardContent>
     </Card>;
 }
@@ -99,6 +100,8 @@ function DigitalWalletsPage() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(failure, setFailure, 'error');
 
     useEffect(() => {
         if (data) setDrafts(Object.fromEntries(data.currentSellerDigitalWallets.map(wallet => [wallet.wallet, { qr: wallet.qr, url: wallet.paymentUrl ?? '' }])));
@@ -165,8 +168,6 @@ function DigitalWalletsPage() {
                 })}
                 <div className="flex flex-wrap items-center gap-3">
                     <Button type="button" onClick={save} disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
-                    {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-                    {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
                 </div>
             </CardContent>
         </Card>
