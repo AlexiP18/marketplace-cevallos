@@ -56,7 +56,7 @@ export const shippingAdminApi = gql`
         rates: [ShippingCarrierRateInput!]!
     }
     input WarehouseShippingSettingsInput { originProvince: String originCanton: String! defaultPairWeightKg: Float! communityShipping: Boolean }
-    type ShippingNotification { id: ID! createdAt: DateTime! kind: String! title: String! body: String! communityShipmentId: ID readAt: DateTime }
+    type ShippingNotification { id: ID! createdAt: DateTime! kind: String! title: String! body: String! communityShipmentId: ID "Pedido del taller (ECOMM-144)." orderId: ID readAt: DateTime }
     type CommunityShipmentParticipant { channelId: ID! workshop: String! weightKg: Float! share: Int! handedOver: Boolean! }
     type CommunityShipmentMessage { id: ID! createdAt: DateTime! channelId: ID! author: String! body: String! }
     type CommunityShipment {
@@ -82,6 +82,8 @@ export const shippingAdminApi = gql`
         "Avisos del almacén activo (los 100 más recientes)."
         shippingNotifications: [ShippingNotification!]!
         unreadShippingNotifications: Int!
+        "Avisos de pedidos sin leer posteriores a afterId (compra nueva, comprobante, pago), para el modal del dashboard (ECOMM-144)."
+        warehouseOrderNotices(afterId: ID): [ShippingNotification!]!
         "Envíos comunitarios en los que participa el almacén activo."
         communityShipments: [CommunityShipment!]!
         communityShipment(id: ID!): CommunityShipment!

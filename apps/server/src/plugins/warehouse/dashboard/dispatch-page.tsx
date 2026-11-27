@@ -113,7 +113,7 @@ function CustomerInfo({ order }: { order: DispatchOrder }) {
 
 export function DispatchPage() {
     const { activeChannel } = useChannel();
-    const result = useQuery({ queryKey: ['warehouse-dispatch', activeChannel?.id], queryFn: () => api.query<{ warehouseDispatchOrders: DispatchOrder[] }>(query), enabled: Boolean(activeChannel?.id), refetchInterval: 60_000 });
+    const result = useQuery({ queryKey: ['warehouse-dispatch', activeChannel?.id], queryFn: () => api.query<{ warehouseDispatchOrders: DispatchOrder[] }>(query), enabled: Boolean(activeChannel?.id), refetchInterval: 15_000 });
     const orders = result.data?.warehouseDispatchOrders ?? [];
     const [view, setView] = useState<'review' | 'dispatch'>('review');
     const pending = orders.filter(awaitingReview).length;

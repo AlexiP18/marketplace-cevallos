@@ -23,6 +23,7 @@ export const pendingProofsAlert: DashboardAlertDefinition<number> = {
         catch { return 0; }
     },
     shouldShow: count => count > 0,
-    recheckInterval: 60_000,
+    // ECOMM-144: cada 15 s, para enterarse sin recargar.
+    recheckInterval: 15_000,
     actions: [{ component: ReviewLink }],
 };

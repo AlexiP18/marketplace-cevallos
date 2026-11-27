@@ -145,7 +145,7 @@ Los apartados de Bodega SHALL permitir leer con la cámara del celular o de la c
 - **THEN** se informa que no pertenece a su almacén y no se selecciona nada
 
 ### Requirement: Aviso de comprobantes por revisar
-Cuando un cliente envía el comprobante de la parte de un taller, el dashboard de ese almacén SHALL avisarlo en la campana y, al iniciar sesión, en un modal, a quienes validan pagos. La revisión SHALL listar los comprobantes a la izquierda, en pestañas «Por revisar» (en orden de llegada), «Revisado» y «Cancelado», y mostrar a la derecha el seleccionado (por defecto el primero) con el cliente, sus datos y su imagen.
+Cada compra nueva, comprobante enviado y pago confirmado SHALL crear un aviso para el almacén en Notificaciones, con enlace al pedido. El dashboard SHALL consultar los avisos cada pocos segundos y abrir un modal con cada aviso nuevo, también si ya estaba abierto. La campana, Notificaciones y Pagos y despacho SHALL actualizarse sin recargar. La revisión SHALL listar los comprobantes en pestañas, con una vista previa.
 
 #### Scenario: Comprobante recibido
 - **GIVEN** un pedido del taller pendiente de pago
@@ -156,6 +156,11 @@ Cuando un cliente envía el comprobante de la parte de un taller, el dashboard d
 - **GIVEN** dos comprobantes por revisar
 - **WHEN** el administrador del almacén inicia sesión
 - **THEN** un modal le avisa «Tienes 2 pagos por revisar» y lo lleva a Pagos y despacho; no vuelve a aparecer en esa sesión
+
+#### Scenario: Compra con el dashboard abierto
+- **GIVEN** el almacenista con el dashboard abierto en cualquier página
+- **WHEN** un comprador reserva un pedido de su taller
+- **THEN** en menos de 20 segundos se abre el modal «Nueva compra · pedido …» con «Ver pedido», y el aviso aparece en Notificaciones sin recargar
 
 #### Scenario: Encontrar el pedido
 - **WHEN** el despachador abre Pagos y despacho, o el enlace del correo

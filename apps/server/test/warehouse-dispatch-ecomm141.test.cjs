@@ -99,8 +99,8 @@ test('ECOMM-141: aviso al iniciar sesión y API del despacho', () => {
     const index = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/dashboard/index.tsx'), 'utf8');
     assert.match(index, /customProviders: \[\{ id: 'warehouse-pending-review-notice', location: 'layout', component: PendingReviewNotice \}\]/);
     const notice = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/dashboard/pending-review-notice.tsx'), 'utf8');
-    assert.match(notice, /if \(pending > 0\) \{ setCount\(pending\); setOpen\(true\); \}/);
-    assert.match(notice, /sessionStorage\.setItem\(key, '1'\)/, 'una vez por sesión');
+    // ECOMM-144: el modal ya no se marca como visto si no había nada; consulta en vivo (ver order-notices-ecomm144).
+    assert.match(notice, /const showOnEntry = initial && firstVisit && \(\(count \?\? 0\) > 0 \|\| fresh\.length > 0\);/);
     const schema = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/api/warehouse.graphql.ts'), 'utf8');
     for (const operation of ['warehouseDispatchDetails(orderId: ID!)', 'addWarehouseDispatchDocument(', 'removeWarehouseDispatchDocument(', 'sendWarehouseDispatchDocuments(', 'details: WarehouseDispatchInput']) assert.ok(schema.includes(operation), operation);
     const plugin = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/warehouse.plugin.ts'), 'utf8');

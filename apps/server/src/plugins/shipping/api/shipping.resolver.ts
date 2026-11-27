@@ -1,6 +1,7 @@
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, ID, Order, Permission, RequestContext, Transaction } from '@vendure/core';
 import { CommunityShipmentService } from '../services/community-shipment.service';
+import { WarehouseNoticeService } from '../services/warehouse-notice.service';
 import { MarketplaceShippingService, type CarrierInput, type SettingsInput, type ShippingChoices, type ShippingQuote } from '../services/marketplace-shipping.service';
 
 const present = (quote: ShippingQuote | null) => quote && { ...quote, hasDestination: Boolean(quote.destination) };
@@ -39,7 +40,10 @@ export class AdminShippingResolver {
 /** Coordinación de envíos comunitarios y avisos del almacén (ECOMM-118). */
 @Resolver()
 export class AdminCommunityShipmentResolver {
-    constructor(private community: CommunityShipmentService) {}
+    constructor(private community: CommunityShipmentService, private notices: WarehouseNoticeService) {}
+
+    @Query() @Allow(Permission.ReadOrder)
+    warehouseOrderNotices(@Ctx() ctx: RequestContext, @Args('afterId') afterId?: ID | null) { return this.notices.latest(ctx, afterId); }
 
     @Query() @Allow(Permission.ReadOrder)
     shippingNotifications(@Ctx() ctx: RequestContext) { return this.community.notifications(ctx); }

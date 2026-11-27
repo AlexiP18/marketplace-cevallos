@@ -9,7 +9,7 @@ test('ECOMM-120: la campana del dashboard avisa de los comprobantes pendientes d
     const alert = read('warehouse/dashboard/pending-proofs-alert.tsx');
     assert.match(alert, /warehousePendingProofCount/);
     assert.match(alert, /shouldShow: count => count > 0/);
-    assert.match(alert, /recheckInterval: 60_000/);
+    assert.match(alert, /recheckInterval: 15_000/, 'ECOMM-144: se revisa cada 15 s');
     assert.match(alert, /to="\/warehouse\/dispatch"/);
     assert.match(read('warehouse/dashboard/index.tsx'), /alerts: \[pendingProofsAlert\]/);
 });
@@ -39,7 +39,7 @@ test('ECOMM-120: Pagos y despacho muestra estados en español, pendientes primer
     assert.match(page, /PENDING: sortForTab\(orders\.filter\(order => reviewTab\(order\) === 'PENDING'\), 'PENDING'\)/);
     assert.match(read('warehouse/dashboard/dispatch-tabs.ts'), /const waiting = \(order: T\) => \(order\.operation\.status === 'PENDING' \? 0 : 1\);/);
     assert.match(page, /get\('pedido'\)/);
-    assert.match(page, /refetchInterval: 60_000/);
+    assert.match(page, /refetchInterval: 15_000/, 'ECOMM-144: la lista se actualiza sola');
     const { emailLinks } = (require('ts-node').register({ transpileOnly: true, project: path.join(__dirname, '../tsconfig.json') }), require('../src/plugins/notifications/email-format'));
     assert.equal(emailLinks({ storefrontUrl: 'https://t.invalid', dashboardUrl: 'https://d.invalid/dashboard' }).dispatchOrder(48), 'https://d.invalid/dashboard/warehouse/dispatch?pedido=48');
     assert.match(read('notifications/email-content.ts'), /actionUrl: links\.dispatchOrder\(proof\.orderId\)/);

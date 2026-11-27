@@ -1,6 +1,9 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
 import { OrderType } from '@vendure/common/lib/generated-types';
 import { EventBus, LanguageCode, Logger, OrderStateTransitionEvent, PluginCommonModule, VendurePlugin } from '@vendure/core';
+import { MarketplaceOrderReservedEvent } from '../marketplace/events/order-reserved.event';
+import { PaymentProofSubmittedEvent } from '../warehouse/events/payment-proof-submitted.event';
+import { WarehouseNoticeService } from './services/warehouse-notice.service';
 import { shippingAdminApi, shippingShopApi } from './api/shipping.graphql';
 import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopOrderShippingResolver, ShopShippingResolver } from './api/shipping.resolver';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification } from './entities/community-shipment.entity';
@@ -20,7 +23,7 @@ import { MarketplaceShippingService } from './services/marketplace-shipping.serv
 @VendurePlugin({
     imports: [PluginCommonModule],
     entities: [ShippingCarrier, WarehouseShippingSettings, CommunityShipment, CommunityShipmentMessage, ShippingNotification, CommunityShippingTurn],
-    providers: [MarketplaceShippingService, CommunityShipmentService],
+    providers: [MarketplaceShippingService, CommunityShipmentService, WarehouseNoticeService],
     exports: [MarketplaceShippingService],
     configuration: config => {
         config.shippingOptions.shippingCalculators.push(marketplaceShippingCalculator);
@@ -42,9 +45,16 @@ import { MarketplaceShippingService } from './services/marketplace-shipping.serv
     compatibility: '^3.0.0',
 })
 export class ShippingPlugin implements OnApplicationBootstrap {
-    constructor(private events: EventBus, private community: CommunityShipmentService) {}
+    constructor(private events: EventBus, private community: CommunityShipmentService, private notices: WarehouseNoticeService) {}
 
     onApplicationBootstrap() {
+        // ECOMM-144: avisos de pedidos para el almacén (compra nueva, comprobante por revisar y pago confirmado).
+        const warn = (what: string) => (error: unknown) => Logger.error(`No se pudo crear el aviso de ${what}: ${error instanceof Error ? error.message : String(error)}`, 'ShippingPlugin');
+        this.events.ofType(MarketplaceOrderReservedEvent).subscribe(event => void this.notices.newOrder(event.ctx, event.aggregateOrderId, event.expiresAt).catch(warn('compra nueva')));
+        this.events.ofType(PaymentProofSubmittedEvent).subscribe(event => void this.notices.paymentProof(event.ctx, event.proof.orderId, event.proof.channelId, event.proof.amount, event.proof.currencyCode, event.proof.expiresAt).catch(warn('comprobante')));
+        this.events.ofType(OrderStateTransitionEvent).subscribe(event => {
+            if (event.toState === 'PaymentSettled' && event.order.type === OrderType.Seller) void this.notices.paymentConfirmed(event.ctx, event.order.id).catch(warn('pago confirmado'));
+        });
         // Si el pedido se cancela (por ejemplo, venció la reserva), su envío comunitario tampoco se hace.
         this.events.ofType(OrderStateTransitionEvent).subscribe(event => {
             if (event.toState === 'Cancelled' && event.order.type === OrderType.Aggregate) void this.community.cancelForOrder(event.ctx, event.order.id).catch(error =>

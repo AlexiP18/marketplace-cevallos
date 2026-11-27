@@ -1,50 +1,105 @@
-import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useAuth, useChannel } from '@vendure/dashboard';
+import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useAuth, useChannel, useQueryClient } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
-import { ClipboardCheck } from 'lucide-react';
+import { BellRing, ClipboardCheck, CreditCard, ShoppingBag } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
+type Notice = { id: string; createdAt: string; kind: 'NEW_ORDER' | 'PAYMENT_PROOF' | 'PAYMENT_CONFIRMED' | string; title: string; body: string; orderId: string | null };
+
+const noticesQuery = `query WarehouseOrderNotices($afterId: ID) { warehouseOrderNotices(afterId: $afterId) { id createdAt kind title body orderId } }`;
 const countQuery = `query WarehousePendingProofCount { warehousePendingProofCount }`;
-/** Una vez por sesión del navegador, por usuario y almacén: no vuelve a aparecer al cambiar de página. */
-export const noticeKey = (userId: string, channelId: string) => `calzarte:pending-review-notice:${userId}:${channelId}`;
+/** Cada cuánto se consulta si llegó algo nuevo mientras el dashboard está abierto. */
+export const NOTICE_POLL_MS = 15_000;
+/** Último aviso ya mostrado, por usuario y almacén, durante la sesión del navegador. */
+export const noticeKey = (userId: string, channelId: string) => `calzarte:order-notices:${userId}:${channelId}`;
+const ICONS: Record<string, typeof ShoppingBag> = { NEW_ORDER: ShoppingBag, PAYMENT_PROOF: ClipboardCheck, PAYMENT_CONFIRMED: CreditCard };
+
+function readSeen(key: string) { try { return sessionStorage.getItem(key); } catch { return null; } }
+function writeSeen(key: string, value: string) { try { sessionStorage.setItem(key, value); } catch { /* sin almacenamiento: dura esta carga */ } }
 
 /**
- * ECOMM-141: al iniciar sesión (o elegir su almacén), si hay comprobantes de pago por revisar, el administrador o el
- * despachador ve un modal que lo lleva a Pagos y despacho. Sin permiso de despacho la consulta falla y no se muestra.
+ * ECOMM-144: avisos de pedidos en vivo. Al entrar, si hay avisos sin leer o comprobantes por revisar, se muestra un modal
+ * (una vez por sesión). Con el dashboard abierto, cada 15 s se consultan los avisos nuevos (compra, comprobante, pago) y,
+ * si llega alguno, se abre el modal y se actualizan Pagos y despacho y Notificaciones sin recargar.
+ *
+ * Antes (ECOMM-141) se marcaba como mostrado aunque no hubiera nada por revisar y ya no volvía a aparecer en la sesión.
  */
 export function PendingReviewNotice({ children }: { children: ReactNode }) {
     const { user, isAuthenticated } = useAuth();
     const { activeChannel } = useChannel();
-    const [count, setCount] = useState(0);
+    const client = useQueryClient();
+    const [notices, setNotices] = useState<Notice[]>([]);
+    const [pending, setPending] = useState(0);
     const [open, setOpen] = useState(false);
     const userId = user?.id ? String(user.id) : '';
     const channelId = activeChannel?.id ? String(activeChannel.id) : '';
+
     useEffect(() => {
         if (!isAuthenticated || !userId || !channelId) return;
         const key = noticeKey(userId, channelId);
-        try { if (sessionStorage.getItem(key)) return; } catch { /* sin almacenamiento: se muestra una vez por carga */ }
         let cancelled = false;
-        void (api.query(countQuery) as Promise<{ warehousePendingProofCount: number }>).then(result => {
-            if (cancelled) return;
-            const pending = result.warehousePendingProofCount;
-            try { sessionStorage.setItem(key, '1'); } catch { /* la preferencia dura esta visita */ }
-            if (pending > 0) { setCount(pending); setOpen(true); }
-        }).catch(() => {});
-        return () => { cancelled = true; };
-    }, [isAuthenticated, userId, channelId]);
+        let lastSeen = readSeen(key);
+        const firstVisit = lastSeen === null;
+        const check = async (initial: boolean) => {
+            if (document.hidden && !initial) return;
+            const [list, count] = await Promise.all([
+                (api.query(noticesQuery, { afterId: lastSeen || undefined }) as Promise<{ warehouseOrderNotices: Notice[] }>).then(result => result.warehouseOrderNotices).catch(() => null),
+                (api.query(countQuery) as Promise<{ warehousePendingProofCount: number }>).then(result => result.warehousePendingProofCount).catch(() => null),
+            ]);
+            if (cancelled || list === null) return;
+            const fresh = list.filter(item => !lastSeen || Number(item.id) > Number(lastSeen));
+            const newest = list.reduce((max, item) => Math.max(max, Number(item.id)), Number(lastSeen || 0));
+            if (fresh.length) {
+                // Lo nuevo actualiza las páginas abiertas (Pagos y despacho, Notificaciones) y la campana.
+                void client.invalidateQueries({ queryKey: ['warehouse-dispatch'] });
+                void client.invalidateQueries({ queryKey: ['shipping-notifications'] });
+            }
+            const showOnEntry = initial && firstVisit && ((count ?? 0) > 0 || fresh.length > 0);
+            if ((fresh.length && !initial) || showOnEntry) {
+                setNotices(fresh);
+                setPending(count ?? 0);
+                setOpen(true);
+            }
+            if (newest > Number(lastSeen || 0) || lastSeen === null) {
+                lastSeen = String(newest);
+                writeSeen(key, lastSeen);
+            }
+        };
+        void check(true);
+        const timer = window.setInterval(() => void check(false), NOTICE_POLL_MS);
+        return () => { cancelled = true; window.clearInterval(timer); };
+    }, [isAuthenticated, userId, channelId, client]);
+
+    const proofs = notices.filter(item => item.kind === 'PAYMENT_PROOF').length;
+    const title = notices.length === 1 ? notices[0].title
+        : notices.length > 1 ? `${notices.length} avisos nuevos de pedidos`
+            : pending === 1 ? 'Tienes 1 pago por revisar' : `Tienes ${pending} pagos por revisar`;
     return <>
         {children}
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent data-pending-review-notice>
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2"><ClipboardCheck className="size-5 text-amber-600" aria-hidden="true" />{count === 1 ? 'Tienes 1 pago por revisar' : `Tienes ${count} pagos por revisar`}</DialogTitle>
+                    <DialogTitle className="flex items-center gap-2"><BellRing className="size-5 text-amber-600" aria-hidden="true" />{title}</DialogTitle>
                     <DialogDescription>
-                        {count === 1 ? 'Un cliente envió el comprobante de su pedido.' : `${count} clientes enviaron el comprobante de su pedido.`} Revísalos antes de que venza la
-                        reserva: al aprobar el pago, el pedido pasa a Despacho; si lo rechazas, se liberan los pares.
+                        {pending > 0 ? `${pending === 1 ? 'Hay 1 comprobante' : `Hay ${pending} comprobantes`} por revisar antes de que venza la reserva. ` : ''}
+                        {proofs || pending ? 'Al aprobar el pago, el pedido pasa a Despacho; si lo rechazas, se liberan los pares.' : 'Revísalo en Pagos y despacho.'}
                     </DialogDescription>
                 </DialogHeader>
+                {notices.length > 0 && <ul className="max-h-72 space-y-2 overflow-y-auto" data-order-notices>
+                    {notices.map(item => {
+                        const Icon = ICONS[item.kind] ?? BellRing;
+                        return <li key={item.id} className="flex gap-3 rounded-md border p-3 text-sm">
+                            <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                            <div className="min-w-0 flex-1">
+                                <p className="font-medium">{item.title}</p>
+                                <p className="text-muted-foreground">{item.body}</p>
+                                {item.orderId && <Link className="text-primary underline" to="/warehouse/dispatch" search={{ pedido: item.orderId } as never} onClick={() => setOpen(false)}>Ver pedido</Link>}
+                            </div>
+                        </li>;
+                    })}
+                </ul>}
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setOpen(false)}>Más tarde</Button>
-                    <Button render={<Link to="/warehouse/dispatch" onClick={() => setOpen(false)} />}>Revisar ahora</Button>
+                    <Button render={<Link to="/warehouse/dispatch" onClick={() => setOpen(false)} />}>Ir a Pagos y despacho</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
