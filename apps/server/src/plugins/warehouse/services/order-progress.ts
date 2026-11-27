@@ -6,8 +6,14 @@
 export const ORDER_STAGES = ['PENDING_PAYMENT', 'PAYMENT_REVIEW', 'PAYMENT_APPROVED', 'PICKING', 'SHIPPED', 'DELIVERED'] as const;
 export type OrderStage = typeof ORDER_STAGES[number] | 'CANCELLED';
 
-export type WorkshopOrderRow = { code: string; state: string; workshop: string | null; pairs: number; scanned: number; proof: string | null };
-export type WorkshopProgress = { orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number };
+export type WorkshopOrderRow = {
+    code: string; state: string; workshop: string | null; pairs: number; scanned: number; proof: string | null;
+    /** ECOMM-147: taller y motivo del rechazo del comprobante, si lo hubo. */
+    channelId?: number | null; reason?: string | null; reviewedAt?: string | null;
+};
+/** ECOMM-147: comprobante rechazado por el taller. `sellerChannelId` es interno (no está en el esquema GraphQL). */
+export type ProofRejection = { reason: string; reviewedAt: string | null; sellerChannelId: number | null; rebuy: Array<{ productVariantId: string; quantity: number }> };
+export type WorkshopProgress = { orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection: ProofRejection | null };
 
 export function workshopStage(row: Pick<WorkshopOrderRow, 'state' | 'scanned' | 'proof'>): OrderStage {
     switch (row.state) {
@@ -26,9 +32,16 @@ export function overallStage(stages: OrderStage[]): OrderStage {
     return live.reduce((slowest, stage) => (ORDER_STAGES.indexOf(stage as typeof ORDER_STAGES[number]) < ORDER_STAGES.indexOf(slowest as typeof ORDER_STAGES[number]) ? stage : slowest));
 }
 
+/** ECOMM-147: solo un comprobante rechazado que canceló el pedido del taller (no uno vencido sin revisar). */
+export function proofRejection(row: WorkshopOrderRow): ProofRejection | null {
+    if (row.state !== 'Cancelled' || row.proof !== 'REJECTED') return null;
+    return { reason: (row.reason ?? '').trim() || 'El taller no indicó el motivo.', reviewedAt: row.reviewedAt ?? null, sellerChannelId: row.channelId ?? null, rebuy: [] };
+}
+
 export function orderProgress(rows: WorkshopOrderRow[]) {
     const workshops: WorkshopProgress[] = rows.map(row => ({
         orderCode: row.code, workshop: row.workshop ?? '', stage: workshopStage(row), pairs: Number(row.pairs) || 0, scanned: Math.min(Number(row.scanned) || 0, Number(row.pairs) || 0),
+        rejection: proofRejection(row),
     }));
     return { stage: overallStage(workshops.map(item => item.stage)), workshops };
 }

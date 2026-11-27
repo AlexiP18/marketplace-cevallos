@@ -47,6 +47,26 @@
     "CANCELLED": "Storniert",
     "byWorkshop": "Fortschritt je Werkstatt",
     "pairs": "{scanned} von {pairs} Paaren kommissioniert",
-    "live": "Aktualisiert sich automatisch, während die Werkstatt fortschreitet."
+    "live": "Aktualisiert sich automatisch, während die Werkstatt fortschreitet.",
+    "rejectedTitle": "Dein Zahlungsbeleg wurde abgelehnt",
+    "rejectedTitleMany": "{count} Zahlungsbelege deiner Bestellung wurden abgelehnt",
+    "rejectedBody": "{workshop} hat den Zahlungsbeleg der Bestellung {orderCode} geprüft und abgelehnt. Die Paare wurden freigegeben: Du kannst sie erneut kaufen.",
+    "rejectedReason": "Grund der Werkstatt",
+    "rejectedActions": "Was kannst du tun?",
+    "rebuy": "Erneut kaufen",
+    "rebuyHint": "Wir legen dieselben Paare in den Warenkorb, damit du mit einem gültigen Beleg erneut bezahlst.",
+    "rebuyBusy": "Wird in den Warenkorb gelegt…",
+    "rebuyFailed": "Die Paare konnten nicht in den Warenkorb gelegt werden: {error}",
+    "rebuyPartial": "{added} von {total} Produkten sind im Warenkorb; die übrigen sind nicht vorrätig.",
+    "rebuyNone": "Diese Paare sind nicht mehr vorrätig. Schreib der Werkstatt.",
+    "contactWhatsapp": "Per WhatsApp schreiben",
+    "contactEmail": "E-Mail senden",
+    "contactPhone": "{phone} anrufen",
+    "workshopPage": "Seite der Werkstatt ansehen",
+    "whatsappMessage": "Hallo {workshop}. Der Zahlungsbeleg meiner Bestellung {orderCode} wurde abgelehnt und ich möchte das klären.",
+    "emailSubject": "Abgelehnter Zahlungsbeleg der Bestellung {orderCode}",
+    "close": "Schließen",
+    "rejectedShort": "Zahlungsbeleg abgelehnt",
+    "seeReason": "Grund und Optionen ansehen"
   }
 }

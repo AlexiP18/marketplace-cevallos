@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Asset, AssetType, ForbiddenError, ID, Permission, RequestContext, RequestContextCacheService, TransactionalConnection, UserInputError } from '@vendure/core';
+import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { WorkshopStorefront } from '../entities/workshop-storefront.entity';
 import {
@@ -114,5 +115,23 @@ export class WorkshopStorefrontService {
         // tienda no puede sumar destinatarios ni asunto.
         if (!email || email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email)) return null;
         return (await this.visibility(ctx, profile.id)).showEmail ? email : null;
+    }
+
+    /**
+     * ECOMM-147: contacto público de un taller activo para el comprador de un pedido rechazado: WhatsApp (5939…), correo y
+     * teléfono, con las mismas reglas de visibilidad que su página en la tienda.
+     */
+    async publicContact(ctx: RequestContext, channelId: ID) {
+        const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: channelId }, status: 'ACTIVE' as SellerProfile['status'] } });
+        if (!profile) return null;
+        const visible = await this.visibility(ctx, profile.id);
+        const mobile = [profile.socialLinks?.whatsapp, profile.contactPhone].map(value => (value ? formatEcuadorMobile(String(value)) : null)).find(Boolean) ?? null;
+        const phone = profile.contactPhone ? formatEcuadorMobile(profile.contactPhone) ?? profile.contactPhone.trim().slice(0, 20) : null;
+        return {
+            slug: profile.slug,
+            whatsapp: visible.showWhatsapp && mobile ? `593${mobile.replace(/\D/g, '').slice(1)}` : null,
+            email: await this.publicEmail(ctx, profile),
+            phone: visible.showPhone ? phone || null : null,
+        };
     }
 }

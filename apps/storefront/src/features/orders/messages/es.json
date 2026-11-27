@@ -47,6 +47,26 @@
     "CANCELLED": "Cancelado",
     "byWorkshop": "Avance por taller",
     "pairs": "{scanned} de {pairs} pares alistados",
-    "live": "Se actualiza solo según avance el taller."
+    "live": "Se actualiza solo según avance el taller.",
+    "rejectedTitle": "Tu comprobante fue rechazado",
+    "rejectedTitleMany": "Se rechazaron {count} comprobantes de tu pedido",
+    "rejectedBody": "{workshop} revisó el comprobante del pedido {orderCode} y lo rechazó. Se liberaron esos pares: si quieres, puedes volver a comprarlos.",
+    "rejectedReason": "Motivo del taller",
+    "rejectedActions": "¿Qué puedes hacer?",
+    "rebuy": "Volver a comprar",
+    "rebuyHint": "Agregamos los mismos pares al carrito para que pagues de nuevo con un comprobante válido.",
+    "rebuyBusy": "Agregando al carrito…",
+    "rebuyFailed": "No pudimos agregar los pares al carrito: {error}",
+    "rebuyPartial": "Agregamos {added} de {total} productos al carrito; los demás ya no tienen stock.",
+    "rebuyNone": "Esos pares ya no tienen stock. Escríbele al taller para consultar.",
+    "contactWhatsapp": "Escribir por WhatsApp",
+    "contactEmail": "Enviar un correo",
+    "contactPhone": "Llamar al {phone}",
+    "workshopPage": "Ver la página del taller",
+    "whatsappMessage": "Hola, {workshop}. Rechazaron el comprobante de mi pedido {orderCode} y quiero resolverlo.",
+    "emailSubject": "Comprobante rechazado del pedido {orderCode}",
+    "close": "Cerrar",
+    "rejectedShort": "Comprobante rechazado",
+    "seeReason": "Ver motivo y opciones"
   }
 }

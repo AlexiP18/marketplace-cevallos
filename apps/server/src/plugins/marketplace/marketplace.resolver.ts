@@ -1,4 +1,6 @@
 import { WarehouseService } from '../warehouse/services/warehouse.service';
+import type { ProofRejection } from '../warehouse/services/order-progress';
+import { WorkshopStorefrontService } from '../multivendor/services/workshop-storefront.service';
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Controller, Get, Param, Res } from '@nestjs/common';
 import { Allow, Ctx, ID, Logger, Order, OrderLine, Permission, RequestContext, Transaction, UserInputError } from '@vendure/core';
@@ -18,6 +20,16 @@ export class MarketplaceOrderResolver {
     /** ECOMM-143: avance del pedido para el comprador (Shop API), por taller. */
     @ResolveField()
     marketplaceProgress(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.warehouseProgress.customerProgress(ctx, order); }
+}
+
+/** ECOMM-147: contacto del taller que rechazó el comprobante; solo se consulta si hubo rechazo. */
+@Resolver('MarketplaceProofRejection')
+export class MarketplaceProofRejectionResolver {
+    constructor(private storefronts: WorkshopStorefrontService) {}
+    @ResolveField()
+    workshopContact(@Ctx() ctx: RequestContext, @Parent() rejection: ProofRejection) {
+        return rejection.sellerChannelId == null ? null : this.storefronts.publicContact(ctx, rejection.sellerChannelId);
+    }
 }
 
 @Resolver()

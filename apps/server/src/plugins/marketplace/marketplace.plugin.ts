@@ -2,7 +2,7 @@ import { PluginCommonModule, VendurePlugin } from '@vendure/core';
 import gql from 'graphql-tag';
 import { ReservationService } from './reservation.service';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
-import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver, SellerPaymentInstructionResolver } from './marketplace.resolver';
+import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, SellerPaymentInstructionResolver } from './marketplace.resolver';
 import { MarketplaceFileService } from './marketplace-file.service';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
 import { StatisticsPlugin } from '../statistics/statistics.plugin';
@@ -12,6 +12,7 @@ import { SellerPayPalService } from './seller-paypal.service';
 import { SellerPayPalAccount } from './seller-paypal-account.entity';
 import { MarketplaceCheckoutHold } from './marketplace-checkout-hold.entity';
 import { WarehousePlugin } from '../warehouse/warehouse.plugin';
+import { MultivendorPlugin } from '../multivendor/multivendor.plugin';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CheckoutHoldInterceptor } from './checkout-hold.interceptor';
 import { CustomerPhoneInterceptor } from './customer-phone.interceptor';
@@ -25,13 +26,18 @@ const reservationSchema = gql`
     type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! }
     extend type OrderLine { marketplaceWorkshop: JSON }
     extend type Order { marketplaceReservations: [MarketplaceOrderReservation!]! }
+    "Contacto público del taller (ECOMM-147), según lo que publica en su página."
+    type MarketplaceWorkshopContact { slug: String! whatsapp: String email: String phone: String }
+    type MarketplaceRebuyLine { productVariantId: ID! quantity: Int! }
+    "Comprobante rechazado por el taller (ECOMM-147): motivo, contacto y pares para volver a comprar."
+    type MarketplaceProofRejection { reason: String! reviewedAt: DateTime workshopContact: MarketplaceWorkshopContact rebuy: [MarketplaceRebuyLine!]! }
     "Avance de un taller del pedido (ECOMM-143): PENDING_PAYMENT, PAYMENT_REVIEW, PAYMENT_APPROVED, PICKING, SHIPPED, DELIVERED o CANCELLED."
-    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! }
+    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! rejection: MarketplaceProofRejection }
     type MarketplaceOrderProgress { stage: String! workshops: [MarketplaceWorkshopProgress!]! }
     extend type Order { marketplaceProgress: MarketplaceOrderProgress! }
 `;
 @VendurePlugin({
-    imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin],
+    imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin, MultivendorPlugin],
     entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
     providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
     controllers: [MarketplaceFilesController],
@@ -52,7 +58,7 @@ const reservationSchema = gql`
         "Provincia de Ecuador (código ISO 3166-2) con sus cantones, para el formulario de dirección (ECOMM-122)."
         type EcuadorProvince { code: String! name: String! cities: [String!]! }
         extend type Query { ecuadorProvinces: [EcuadorProvince!]! }
-    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
+    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
         type MarketplaceFileJob { id: ID! state: String! "Avance de 0 a 100 (ECOMM-142)." progress: Int message: String result: JSON downloadUrl: String }
@@ -66,7 +72,7 @@ const reservationSchema = gql`
         type SellerPayPalStatus { available: Boolean! configured: Boolean! clientId: String environment: String verifiedAt: DateTime }
         input SellerPayPalInput { clientId: String! clientSecret: String! environment: String! }
         extend type Mutation { setCurrentSellerPayPal(input: SellerPayPalInput!): SellerPayPalStatus! removeCurrentSellerPayPal: SellerPayPalStatus! }
-    `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver] },
+    `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver] },
     configuration: config => {
         // ECOMM-82: cédula o RUC del cliente y marca de las líneas que vienen de una curva mayorista.
         for (const entity of ['Customer', 'OrderLine'] as const) {

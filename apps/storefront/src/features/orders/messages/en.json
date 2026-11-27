@@ -47,6 +47,26 @@
     "CANCELLED": "Cancelled",
     "byWorkshop": "Progress by workshop",
     "pairs": "{scanned} of {pairs} pairs picked",
-    "live": "Updates automatically as the workshop progresses."
+    "live": "Updates automatically as the workshop progresses.",
+    "rejectedTitle": "Your payment proof was rejected",
+    "rejectedTitleMany": "{count} payment proofs of your order were rejected",
+    "rejectedBody": "{workshop} reviewed the payment proof for order {orderCode} and rejected it. Those pairs were released: you can buy them again if you like.",
+    "rejectedReason": "Workshop's reason",
+    "rejectedActions": "What can you do?",
+    "rebuy": "Buy again",
+    "rebuyHint": "We add the same pairs to your cart so you can pay again with a valid proof.",
+    "rebuyBusy": "Adding to cart…",
+    "rebuyFailed": "We couldn't add the pairs to your cart: {error}",
+    "rebuyPartial": "We added {added} of {total} products to your cart; the rest are out of stock.",
+    "rebuyNone": "Those pairs are out of stock. Message the workshop to ask.",
+    "contactWhatsapp": "Message on WhatsApp",
+    "contactEmail": "Send an email",
+    "contactPhone": "Call {phone}",
+    "workshopPage": "View the workshop page",
+    "whatsappMessage": "Hello, {workshop}. The payment proof for my order {orderCode} was rejected and I'd like to sort it out.",
+    "emailSubject": "Rejected payment proof for order {orderCode}",
+    "close": "Close",
+    "rejectedShort": "Payment proof rejected",
+    "seeReason": "See reason and options"
   }
 }

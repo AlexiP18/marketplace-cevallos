@@ -43,7 +43,8 @@ import { SellerStatusAuthenticationStrategy } from './seller-status-authenticati
             useFactory: () => MultivendorPlugin.options,
         },
     ],
-    exports: [SellerProfileService],
+    // ECOMM-147: el contacto público del taller se usa en el avance del pedido (Marketplace).
+    exports: [SellerProfileService, WorkshopStorefrontService],
     shopApiExtensions: {
         schema: shopApiExtensions,
         resolvers: [PaymentModalitiesResolver, ShopSellerRegistrationResolver, ShopProductWorkshopResolver, ShopWorkshopStorefrontResolver, ShopWorkshopSizeChartResolver],

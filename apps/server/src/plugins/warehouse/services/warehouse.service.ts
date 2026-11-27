@@ -311,16 +311,28 @@ export class WarehouseService {
      */
     async customerProgress(ctx: RequestContext, order: Pick<Order, 'id' | 'type'>) {
         const rows: WorkshopOrderRow[] = await this.connection.getRepository(ctx, Order).query(`
-            SELECT o.code, o.state, sp."businessName" AS workshop,
+            SELECT o.code, o.state, sp."businessName" AS workshop, line."sellerChannelId" AS "channelId",
                    (SELECT coalesce(sum(l.quantity), 0) FROM order_line l WHERE l."orderId" = o.id)::int AS pairs,
                    (SELECT count(*) FROM warehouse_pick_scan s WHERE s."orderId" = o.id)::int AS scanned,
-                   (SELECT op.details ->> 'status' FROM warehouse_order_operation op WHERE op."orderId" = o.id LIMIT 1) AS proof
+                   op.details ->> 'status' AS proof, op.details ->> 'reason' AS reason, op.details ->> 'reviewedAt' AS "reviewedAt"
               FROM "order" o
+              LEFT JOIN LATERAL (SELECT details FROM warehouse_order_operation w WHERE w."orderId" = o.id LIMIT 1) op ON true
               LEFT JOIN LATERAL (SELECT l."sellerChannelId" FROM order_line l WHERE l."orderId" = o.id LIMIT 1) line ON true
               LEFT JOIN seller_profile sp ON sp."channelId" = line."sellerChannelId"
              WHERE ${order.type === 'Aggregate' ? 'o."aggregateOrderId" = $1' : 'o.id = $1'}
              ORDER BY o.id`, [Number(order.id)]);
-        return orderProgress(rows);
+        const progress = orderProgress(rows);
+        // ECOMM-147: para «Volver a comprar», los pares del taller rechazado. Al cancelarse, su pedido queda con cantidad 0;
+        // el pedido del comprador (Aggregate) conserva las líneas originales.
+        const rejected = progress.workshops.filter(item => item.rejection?.sellerChannelId != null);
+        if (rejected.length && order.type === 'Aggregate') {
+            const lines: Array<{ productVariantId: number; quantity: number; sellerChannelId: number }> = await this.connection.getRepository(ctx, Order).query(
+                `SELECT "productVariantId", quantity, "sellerChannelId" FROM order_line WHERE "orderId" = $1 AND quantity > 0 AND "sellerChannelId" = ANY($2::int[]) ORDER BY id`,
+                [Number(order.id), rejected.map(item => item.rejection!.sellerChannelId)]);
+            for (const item of rejected) item.rejection!.rebuy = lines.filter(line => line.sellerChannelId === item.rejection!.sellerChannelId)
+                .map(line => ({ productVariantId: String(line.productVariantId), quantity: line.quantity }));
+        }
+        return progress;
     }
 
     /** ECOMM-141: datos para el formulario de despacho: lo que eligió el comprador, el peso y los documentos. */

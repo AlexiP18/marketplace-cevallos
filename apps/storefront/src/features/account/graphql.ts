@@ -276,6 +276,7 @@ export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
     orderByCode(code: $code) {
         lines { id marketplaceWorkshop }
         marketplaceShippingDetails { channelId workshop carrier kind logo { preview } price community consolidator }
-        marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned } }
+        marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned
+            rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } }
     }
 }`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress: import('@/features/orders/progress-actions').OrderProgress} | null}, {code: string}>;

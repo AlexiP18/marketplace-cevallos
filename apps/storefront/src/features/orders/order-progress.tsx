@@ -1,11 +1,15 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, useTransition} from 'react';
 import {useTranslations} from 'next-intl';
-import {CheckCircle, Clock, CreditCard, PackageCheck, ScanLine, Search, Truck, XCircle, type LucideIcon} from 'lucide-react';
+import {AlertTriangle, CheckCircle, Clock, CreditCard, Mail, PackageCheck, Phone, ScanLine, Search, ShoppingCart, Store, Truck, XCircle, type LucideIcon} from 'lucide-react';
 import {Badge} from '@/components/ui/badge';
-import {useRouter} from '@/platform/i18n/navigation';
-import {readOrderProgress, type OrderProgress, type OrderStage} from './progress-actions';
+import {Button} from '@/components/ui/button';
+import {buttonVariants} from '@/components/ui/button-variants';
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
+import {Link, useRouter} from '@/platform/i18n/navigation';
+import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
+import {readOrderProgress, rebuyLines, type OrderProgress, type OrderStage, type WorkshopProgress} from './progress-actions';
 
 const STAGES: Record<OrderStage, {color: string; icon: LucideIcon}> = {
     PENDING_PAYMENT: {color: 'bg-yellow-100 text-yellow-800', icon: CreditCard},
@@ -16,6 +20,19 @@ const STAGES: Record<OrderStage, {color: string; icon: LucideIcon}> = {
     DELIVERED: {color: 'bg-emerald-100 text-emerald-800', icon: PackageCheck},
     CANCELLED: {color: 'bg-red-100 text-red-800', icon: XCircle},
 };
+/** ECOMM-147: rechazos ya mostrados en este navegador, para no repetir el modal en cada visita. */
+export const rejectionSeenKey = (orderCode: string) => `calzarte:proof-rejected:${orderCode}`;
+type Rejected = WorkshopProgress & {rejection: NonNullable<WorkshopProgress['rejection']>};
+export function rejectedWorkshops(progress: OrderProgress | null): Rejected[] {
+    return (progress?.workshops ?? []).filter((item): item is Rejected => Boolean(item.rejection));
+}
+function readSeen(code: string): string[] {
+    try { return JSON.parse(window.localStorage.getItem(rejectionSeenKey(code)) ?? '[]') as string[]; } catch { return []; }
+}
+function writeSeen(code: string, seen: string[]) {
+    try { window.localStorage.setItem(rejectionSeenKey(code), JSON.stringify(seen)); } catch { /* sin almacenamiento: se vuelve a mostrar */ }
+}
+
 /** Cada cuánto se consulta el avance; con el pedido ya entregado o cancelado no hace falta seguir. */
 export const PROGRESS_POLL_MS = 15000;
 const FINAL: OrderStage[] = ['DELIVERED', 'CANCELLED'];
@@ -49,6 +66,18 @@ export function OrderProgressBadge({code, initial, initialState}: {code: string;
         }, PROGRESS_POLL_MS);
         return () => window.clearInterval(timer);
     }, [code, stage, router]);
+    const rejected = rejectedWorkshops(progress);
+    const [rejectionOpen, setRejectionOpen] = useState(false);
+    // ECOMM-147: un rechazo nuevo (al cargar o mientras la página está abierta) abre el modal una vez.
+    const rejectedKey = rejected.map(item => item.orderCode).join(',');
+    useEffect(() => {
+        if (!rejectedKey) return;
+        const seen = readSeen(code);
+        const fresh = rejectedKey.split(',').filter(item => !seen.includes(item));
+        if (!fresh.length) return;
+        writeSeen(code, [...seen, ...fresh]);
+        setRejectionOpen(true);
+    }, [code, rejectedKey]);
     const several = (progress?.workshops.length ?? 0) > 1;
     return <div className="flex flex-col items-end gap-2" data-order-progress>
         <span role="status" aria-live="polite"><StageBadge stage={stage}/></span>
@@ -61,5 +90,71 @@ export function OrderProgressBadge({code, initial, initialState}: {code: string;
         </ul>}
         {!several && progress?.workshops[0]?.stage === 'PICKING' && <span className="text-xs text-muted-foreground">{t('pairs', {scanned: progress.workshops[0].scanned, pairs: progress.workshops[0].pairs})}</span>}
         {!FINAL.includes(stage) && <span className="text-[11px] text-muted-foreground">{t('live')}</span>}
+        {rejected.length > 0 && <button type="button" onClick={() => setRejectionOpen(true)} data-proof-rejected
+            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-100">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true"/>{t('rejectedShort')} · {t('seeReason')}
+        </button>}
+        {rejected.length > 0 && <ProofRejectedDialog open={rejectionOpen} onOpenChange={setRejectionOpen} rejected={rejected}/>}
     </div>;
+}
+
+/**
+ * ECOMM-147: el taller rechazó el comprobante. Muestra el motivo y lo que puede hacer el comprador: volver a comprar los
+ * mismos pares o contactar al taller (WhatsApp, correo, teléfono o su página, según lo que publique).
+ */
+const linkButton = buttonVariants({variant: 'outline', size: 'sm', className: 'min-h-11 no-underline hover:no-underline'});
+
+export function ProofRejectedDialog({open, onOpenChange, rejected}: {open: boolean; onOpenChange: (open: boolean) => void; rejected: Rejected[]}) {
+    const t = useTranslations('OrderProgress');
+    const router = useRouter();
+    const [pending, start] = useTransition();
+    const [busy, setBusy] = useState('');
+    const [feedback, setFeedback] = useState<{orderCode: string; text: string} | null>(null);
+    function rebuy(item: Rejected) {
+        setBusy(item.orderCode); setFeedback(null);
+        start(async () => {
+            const result = await rebuyLines(item.rejection.rebuy);
+            setBusy('');
+            if (result.requiresLogin) { router.push('/sign-in'); return; }
+            if (!result.added) { setFeedback({orderCode: item.orderCode, text: result.error ? t('rebuyFailed', {error: result.error}) : t('rebuyNone')}); return; }
+            if (result.added < result.total) { setFeedback({orderCode: item.orderCode, text: t('rebuyPartial', {added: result.added, total: result.total})}); return; }
+            onOpenChange(false);
+            router.push('/cart');
+        });
+    }
+    return <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-proof-rejected-dialog>
+            <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-red-800"><XCircle className="h-5 w-5" aria-hidden="true"/>{rejected.length > 1 ? t('rejectedTitleMany', {count: rejected.length}) : t('rejectedTitle')}</DialogTitle>
+                <DialogDescription>{t('rejectedActions')}</DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-4">
+                {rejected.map(item => {
+                    const contact = item.rejection.workshopContact;
+                    const whatsapp = whatsappPayHref(contact?.whatsapp, t('whatsappMessage', {workshop: item.workshop, orderCode: item.orderCode}));
+                    return <li key={item.orderCode} className="space-y-3 rounded-lg border p-3 text-sm">
+                        <p>{t('rejectedBody', {workshop: item.workshop, orderCode: item.orderCode})}</p>
+                        <div className="rounded-md bg-red-50 p-3 text-red-900">
+                            <p className="text-xs font-semibold uppercase tracking-wide">{t('rejectedReason')}</p>
+                            <p className="mt-1">«{item.rejection.reason}»</p>
+                        </div>
+                        {item.rejection.rebuy.length > 0 && <div className="space-y-1">
+                            <Button type="button" className="w-full" disabled={pending} onClick={() => rebuy(item)}>
+                                <ShoppingCart className="mr-2 h-4 w-4" aria-hidden="true"/>{busy === item.orderCode ? t('rebuyBusy') : t('rebuy')}
+                            </Button>
+                            <p className="text-xs text-muted-foreground">{t('rebuyHint')}</p>
+                        </div>}
+                        {feedback?.orderCode === item.orderCode && <p role="alert" className="text-xs text-red-700">{feedback.text}</p>}
+                        <div className="flex flex-wrap gap-2">
+                            {whatsapp && <WhatsappPayLink href={whatsapp} label={t('contactWhatsapp')}/>}
+                            {contact?.email && <a className={linkButton} href={`mailto:${contact.email}?subject=${encodeURIComponent(t('emailSubject', {orderCode: item.orderCode}))}`}><Mail className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactEmail')}</a>}
+                            {contact?.phone && <a className={linkButton} href={`tel:${contact.phone.replace(/\s/g, '')}`}><Phone className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactPhone', {phone: contact.phone})}</a>}
+                            {contact?.slug && <Link className={linkButton} href={`/workshops/${encodeURIComponent(contact.slug)}`}><Store className="mr-1 h-4 w-4" aria-hidden="true"/>{t('workshopPage')}</Link>}
+                        </div>
+                    </li>;
+                })}
+            </ul>
+            <DialogFooter><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t('close')}</Button></DialogFooter>
+        </DialogContent>
+    </Dialog>;
 }
