@@ -1,6 +1,7 @@
 import { Button } from '@vendure/dashboard';
 import { useEffect, useRef, useState } from 'react';
 import { createLocatingDecoder, detectionBox, formatsFor, toLuminance, type ScanKind, type ScanPoint } from './code-scan';
+import { scanOk, scanRejected } from './scan-feedback';
 
 type NativeDetection = { rawValue: string; cornerPoints?: ScanPoint[]; boundingBox?: { x: number; y: number; width: number; height: number } };
 type NativeDetector = { detect: (source: HTMLVideoElement) => Promise<NativeDetection[]> };
@@ -31,12 +32,19 @@ const BOX_COLORS: Record<BoxState, string> = { tracking: '#facc15', valid: '#22c
  * ECOMM-145: dibuja un recuadro que sigue al código detectado (amarillo mientras lee, verde si se validó, rojo si no
  * correspondía). Con `closeOnSuccess`, al validarse una lectura (`onCode` devuelve `true`) muestra el aviso y cierra la
  * cámara.
+ *
+ * ECOMM-149: `autoStart` abre la cámara al montarse (desde un botón con icono de QR). Si la lectura no corresponde, toda
+ * la imagen se marca en rojo con «No corresponde», suena un aviso y vibra; `rejectedText` dice por qué.
  */
-export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = false, closeOnSuccess = false, label = 'Escanear con la cámara', hint }: {
+export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = false, closeOnSuccess = false, autoStart = false, onClose, rejectedText, label = 'Escanear con la cámara', hint }: {
     onCode: (code: string) => ScanOutcome | Promise<ScanOutcome>;
     kinds?: ScanKind[];
     continuous?: boolean;
     closeOnSuccess?: boolean;
+    autoStart?: boolean;
+    /** Se llama cuando la cámara se cierra sola tras una lectura validada. */
+    onClose?: () => void;
+    rejectedText?: string;
     label?: string;
     hint?: string;
 }) {
@@ -44,7 +52,10 @@ export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = fa
     const overlay = useRef<HTMLCanvasElement>(null);
     const callback = useRef(onCode);
     useEffect(() => { callback.current = onCode; }, [onCode]);
-    const [enabled, setEnabled] = useState(false);
+    const [enabled, setEnabled] = useState(autoStart);
+    const closeRef = useRef(onClose);
+    useEffect(() => { closeRef.current = onClose; }, [onClose]);
+    const [flash, setFlash] = useState(false);
     const [error, setError] = useState('');
     const [last, setLast] = useState('');
     const [result, setResult] = useState<{ state: BoxState; text: string } | null>(null);
@@ -146,14 +157,20 @@ export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = fa
                             if (!active) return;
                             if (outcome === true || outcome === false) {
                                 boxState = outcome ? 'valid' : 'invalid';
-                                boxUntil = performance.now() + 900;
+                                boxUntil = performance.now() + (outcome ? 900 : 1600);
                                 lastSeen = performance.now();
                                 setResult({ state: boxState, text: outcome ? 'Validado' : 'No corresponde' });
+                                if (outcome) scanOk();
+                                else {
+                                    scanRejected();
+                                    setFlash(true);
+                                    window.setTimeout(() => { if (active) setFlash(false); }, 1600);
+                                }
                             }
                             if (outcome === true && closeOnSuccess) {
                                 draw();
                                 // Se deja ver el recuadro verde un momento y se cierra la cámara.
-                                window.setTimeout(() => { if (active) setEnabled(false); }, 900);
+                                window.setTimeout(() => { if (active) { setEnabled(false); closeRef.current?.(); } }, 900);
                                 return;
                             }
                             if (!continuous && outcome !== false) { setEnabled(false); return; }
@@ -184,6 +201,10 @@ export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = fa
             <video ref={video} muted playsInline className="max-h-72 w-full object-contain" />
             <canvas ref={overlay} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-detection-overlay />
             {result && <span role="status" className={`absolute left-2 top-2 rounded px-2 py-1 text-xs font-semibold text-white ${result.state === 'valid' ? 'bg-green-600' : 'bg-red-600'}`}>{result.state === 'valid' ? '✓ ' : '✗ '}{result.text}</span>}
+            {flash && <div role="alert" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-red-600/45 p-4 text-center text-white ring-8 ring-inset ring-red-600 animate-pulse" data-scan-rejected>
+                <span className="text-3xl font-black drop-shadow">✗ NO CORRESPONDE</span>
+                {rejectedText && <span className="max-w-md rounded bg-red-900/80 px-3 py-1 text-sm font-medium">{rejectedText}</span>}
+            </div>}
             <p className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1 text-center text-xs text-white">{hint ?? (closeOnSuccess ? 'Apunta al QR de la caja: al validarse, la cámara se cierra' : continuous ? 'Apunta a cada caja; la cámara sigue abierta' : 'Apunta al código; el recuadro lo sigue')}</p>
         </div>}
         {last && <p role="status" className="break-all text-xs text-muted-foreground">Última lectura: <span className="font-mono">{last}</span></p>}

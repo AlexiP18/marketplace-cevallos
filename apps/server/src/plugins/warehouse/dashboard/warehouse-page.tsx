@@ -1,9 +1,9 @@
-import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Search, X } from 'lucide-react';
-import { matchesPickLine, pickLineLabel } from './pick-line-search';
+import { QrCode, Search, XCircle } from 'lucide-react';
+import { matchesPickOrder, PICK_STATUS_LABELS, pickSummary, pickTarget, sortPickOrders, type PickStatus } from './pick-orders';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
-import { useActionToast } from '../../shared/dashboard/action-toast';
+import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
 
 type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number };
 type Stock = { variantId: string; sku: string; variantName: string; shelfId: string; shelfCode: string; onHand: number; allocated: number; available: number };
@@ -183,106 +183,159 @@ function Receipts() {
     </div>;
 }
 
-type PickLineOption = PickOrder['lines'][number] & { orderCode: string };
+/** ECOMM-149: pares de un pedido por estado, para la tarjeta. */
+const STATUS_STYLES: Record<PickStatus, string> = {
+    READY: 'bg-emerald-600 text-white', IN_PROGRESS: 'bg-blue-100 text-blue-900', PENDING: 'bg-muted text-foreground', BLOCKED: 'bg-amber-100 text-amber-950',
+};
 
-/**
- * ECOMM-145: buscador de líneas por código del pedido, nombre o código del producto, variante o SKU. Sin elegir una, cada
- * QR se asigna solo a la línea pendiente de su variante.
- */
-function LineSearch({ orders, value, onChange }: { orders: PickOrder[]; value: string; onChange: (id: string) => void }) {
-    const options = useMemo<PickLineOption[]>(() => orders.flatMap(order => order.lines.filter(line => line.scanned < line.quantity || line.id === value).map(line => ({ ...line, orderCode: order.code }))), [orders, value]);
-    const selected = options.find(option => option.id === value);
-    const [text, setText] = useState('');
-    const [open, setOpen] = useState(false);
-    const [active, setActive] = useState(0);
-    const box = useRef<HTMLDivElement>(null);
-    const matches = options.filter(option => matchesPickLine(option, text)).slice(0, 30);
-    useEffect(() => {
-        const close = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
-        document.addEventListener('pointerdown', close);
-        return () => document.removeEventListener('pointerdown', close);
-    }, []);
-    const choose = (option: PickLineOption) => { onChange(option.id); setText(''); setOpen(false); };
-    return <div ref={box} className="relative text-sm" data-line-search>
-        <label htmlFor="pick-line-search" className="block">Línea de pedido</label>
-        <div className="relative mt-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <input id="pick-line-search" role="combobox" aria-expanded={open} aria-controls="pick-line-options" aria-autocomplete="list" autoComplete="off"
-                className={`${fieldClass} pl-8 pr-8`} placeholder={selected ? pickLineLabel(selected) : 'Busca por pedido, producto, código o SKU'}
-                value={text} onFocus={() => setOpen(true)} onChange={event => { setText(event.target.value); setOpen(true); setActive(0); }}
-                onKeyDown={event => {
-                    if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); setActive(index => Math.min(index + 1, matches.length - 1)); }
-                    if (event.key === 'ArrowUp') { event.preventDefault(); setActive(index => Math.max(index - 1, 0)); }
-                    if (event.key === 'Enter' && open && matches[active]) { event.preventDefault(); choose(matches[active]); }
-                    if (event.key === 'Escape') setOpen(false);
-                }} />
-            {(selected || text) && <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Quitar la línea elegida" onClick={() => { onChange(''); setText(''); }}><X className="size-4" /></button>}
-        </div>
-        {selected && !text && <p className="mt-1 truncate text-xs text-muted-foreground" title={pickLineLabel(selected)}>Elegida: {pickLineLabel(selected)}</p>}
-        {open && <ul id="pick-line-options" role="listbox" className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
-            {matches.length ? matches.map((option, index) => <li key={option.id} role="option" aria-selected={option.id === value}
-                className={`cursor-pointer rounded px-2 py-1.5 ${index === active ? 'bg-muted' : ''} ${option.id === value ? 'font-semibold' : ''}`}
-                onMouseEnter={() => setActive(index)} onMouseDown={event => { event.preventDefault(); choose(option); }}>
-                <span className="block font-mono text-xs text-muted-foreground">{option.orderCode} · {option.sku}</span>
-                <span className="block">{option.productName}{option.productCode ? ` (${option.productCode})` : ''} · {option.variantName}</span>
-                <span className="block text-xs text-muted-foreground">{option.scanned} de {option.quantity} pares validados</span>
-            </li>) : <li className="px-2 py-1.5 text-muted-foreground">No hay líneas pendientes que coincidan.</li>}
-        </ul>}
-    </div>;
+function PickCard({ order, selected, onSelect, onScan }: { order: PickOrder; selected: boolean; onSelect: () => void; onScan: () => void }) {
+    const summary = pickSummary(order);
+    const products = [...new Set(order.lines.map(line => line.productName || line.sku))];
+    return <li className={`flex items-stretch gap-2 rounded-lg border bg-card transition ${selected ? 'border-primary ring-2 ring-primary/30' : 'hover:border-primary/50'}`} data-pick-order={order.code}>
+        <button type="button" onClick={onSelect} aria-pressed={selected} className="min-w-0 flex-1 space-y-2 p-3 text-left">
+            <span className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-sm font-semibold">{order.code}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[summary.status]}`} data-pick-status={summary.status}>
+                    {summary.status === 'IN_PROGRESS' ? `${PICK_STATUS_LABELS.IN_PROGRESS} ${summary.scanned}/${summary.pairs}` : PICK_STATUS_LABELS[summary.status]}
+                </span>
+            </span>
+            <span className="block truncate text-xs text-muted-foreground" title={products.join(', ')}>{products.join(', ')}</span>
+            <span className="flex items-center gap-2 text-xs">
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${summary.percent}%` }} /></span>
+                <span className="tabular-nums text-muted-foreground">{summary.scanned}/{summary.pairs} pares</span>
+            </span>
+        </button>
+        <button type="button" onClick={onScan} disabled={summary.status === 'READY' || summary.status === 'BLOCKED'} aria-label={`Escanear pares del pedido ${order.code} con la cámara`}
+            title={summary.status === 'READY' ? 'Pedido alistado' : summary.status === 'BLOCKED' ? 'Regulariza las perchas antes de alistar' : 'Escanear con la cámara'}
+            className="flex w-14 shrink-0 items-center justify-center rounded-r-lg border-l text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent">
+            <QrCode className="size-6" aria-hidden="true" />
+        </button>
+    </li>;
 }
 
+/**
+ * ECOMM-149: Alistamiento. A la izquierda, los pedidos por alistar en tarjetas (una columna) con un botón de QR que abre la
+ * cámara para ese pedido; a la derecha, el detalle del pedido elegido con sus perchas y el ingreso con lector USB. Un par
+ * que no corresponde se marca en rojo sobre la cámara, con sonido y vibración.
+ */
 function Picking() {
     const { activeChannel } = useChannel();
     const client = useQueryClient();
     const { data, error } = useWarehouseQuery<{ warehousePickOrders: PickOrder[] }>('warehouse-picking', pickQuery);
-    const [lineId, setLineId] = useState('');
-    const [shelfId, setShelfId] = useState('');
+    const orders = useMemo(() => sortPickOrders(data?.warehousePickOrders ?? []), [data]);
+    const [search, setSearch] = useState('');
+    const [selectedId, setSelectedId] = useState('');
+    const [scanningId, setScanningId] = useState('');
+    const [fixed, setFixed] = useState<{ lineId: string; shelfId: string } | null>(null);
     const [code, setCode] = useState('');
-    const [message, setMessage] = useState('');
-    const [success, setSuccess] = useState(false);
     const [busy, setBusy] = useState(false);
-    const selectedLine = data?.warehousePickOrders.flatMap(order => order.lines).find(line => line.id === lineId);
+    const [rejected, setRejected] = useState('');
+    const shown = orders.filter(order => matchesPickOrder(order, search));
+    const selected = orders.find(order => order.id === selectedId) ?? shown[0];
+    const scanning = orders.find(order => order.id === scanningId);
+    useEffect(() => { setFixed(null); setRejected(''); }, [selected?.id]);
 
-    /** Sin línea elegida, el QR selecciona la primera línea y percha pendientes de su variante. */
-    async function target(value: string) {
-        if (lineId && shelfId) return { line: lineId, shelf: shelfId };
-        const found = await lookupScan(value);
-        for (const order of data?.warehousePickOrders ?? []) for (const line of order.lines) {
-            const shelf = line.variantId === found.variantId ? line.shelves.find(item => item.scanned < item.quantity) : undefined;
-            if (shelf) { setLineId(line.id); setShelfId(shelf.shelfId); return { line: line.id, shelf: shelf.shelfId }; }
-        }
-        throw new Error(`${found.sku} no está pendiente en ningún pedido por alistar.`);
-    }
-
-    /** ECOMM-145: devuelve si el par se validó, para que la cámara marque el recuadro en verde y se cierre. */
-    async function scan(value: string): Promise<boolean> {
-        setBusy(true); setMessage('');
+    /** Valida un par del pedido; devuelve si se validó, para que la cámara marque verde (y se cierre) o rojo. */
+    async function scan(order: PickOrder, value: string): Promise<boolean> {
+        setBusy(true); setRejected('');
         try {
-            const { line, shelf } = await target(value);
-            const response = await api.mutate(scanMutation, { input: { orderLineId: line, shelfId: shelf, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
+            const found = await lookupScan(value);
+            const target = pickTarget(order, found.variantId, order.id === selected?.id ? fixed : null);
+            if (!target) throw new Error(`${found.sku} (${found.variantName}) no corresponde a un par pendiente del pedido ${order.code}.`);
+            const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
             const done = response.scanWarehousePair.scanned >= response.scanWarehousePair.expected;
-            const text = `✓ Par validado. ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected} pares en ${response.scanWarehousePair.shelfCode}.${done ? ' Línea completa.' : ''}`;
-            setSuccess(true); setMessage(text);
-            toast.success(text);
-            setCode(''); if (done) { setLineId(''); setShelfId(''); }
+            showActionToast(`Par validado en ${response.scanWarehousePair.shelfCode}: ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected}.${done ? ' Percha completa.' : ''}`, 'success');
+            setCode('');
+            if (done) setFixed(null);
             await client.invalidateQueries({ queryKey: ['warehouse-picking', activeChannel?.id] });
             return true;
-        } catch (error) { setSuccess(false); setMessage(`✗ ${messageOf(error)}`); return false; } finally { setBusy(false); }
+        } catch (cause) {
+            const text = messageOf(cause);
+            setRejected(text);
+            showActionToast(`Pedido ${order.code}: ${text}`, 'error');
+            return false;
+        } finally { setBusy(false); }
     }
 
     return <div className="mx-auto max-w-7xl space-y-5 p-6">
-        <div><h1 className="text-2xl font-semibold">Alistamiento con QR</h1><p className="text-sm text-muted-foreground">El pedido indica las perchas asignadas. Escanea cada caja antes del despacho, con un lector o con la cámara del celular. Usa etiquetas nuevas con QR individual.</p></div>
+        <div><h1 className="text-2xl font-semibold">Alistamiento con QR</h1><p className="text-sm text-muted-foreground">Elige un pedido y pulsa el botón de QR para escanear cada caja con la cámara, o usa un lector conectado en el detalle. Usa etiquetas nuevas con QR individual.</p></div>
         {error && <p role="alert" className="text-destructive">No se pudieron cargar los pedidos del almacén.</p>}
-        <PermissionGuard requires="ReadProduct"><Card><CardHeader><CardTitle>Validar par físico</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-3">
-                <LineSearch orders={data?.warehousePickOrders ?? []} value={lineId} onChange={id => { setLineId(id); setShelfId(''); }} />
-                <label className="block text-sm">Percha<select className={fieldClass} value={shelfId} onChange={event => setShelfId(event.target.value)}><option value="">Selecciona la ubicación</option>{selectedLine?.shelves.map(shelf => <option key={shelf.shelfId} value={shelf.shelfId}>{shelf.code} · {shelf.scanned}/{shelf.quantity}</option>)}</select></label>
+        <PermissionGuard requires="ReadProduct">
+            <div className="grid gap-4 lg:grid-cols-[24rem_minmax(0,1fr)]">
+                <section className="space-y-3" aria-label="Pedidos por alistar">
+                    <label className="relative block">
+                        <span className="sr-only">Buscar pedido</span>
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                        <input className={`${fieldClass} pl-8`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Busca por pedido, producto, código o SKU" />
+                    </label>
+                    {shown.length
+                        ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" data-pick-orders>{shown.map(order => <PickCard key={order.id} order={order} selected={order.id === selected?.id}
+                            onSelect={() => setSelectedId(order.id)} onScan={() => { setSelectedId(order.id); setRejected(''); setScanningId(order.id); }} />)}</ul>
+                        : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{orders.length ? 'Ningún pedido coincide con la búsqueda.' : 'No hay pedidos pagados pendientes de alistamiento en este canal.'}</p>}
+                </section>
+                {selected ? <PickDetail order={selected} fixed={fixed} onFix={setFixed} code={code} onCode={setCode} busy={busy} rejected={rejected}
+                    onSubmit={() => void scan(selected, code)} onCamera={() => { setRejected(''); setScanningId(selected.id); }} />
+                    : <p className="text-sm text-muted-foreground">Elige un pedido de la lista.</p>}
             </div>
-            <div className="space-y-3"><CodeScanner kinds={['qr']} continuous closeOnSuccess onCode={scan} label="Escanear caja con la cámara" /><p className="text-xs text-muted-foreground">Sin elegir línea, cada QR se asigna solo a la línea y percha pendientes de su variante.</p><form onSubmit={event => { event.preventDefault(); void scan(code); }} className="flex gap-2"><input className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="QR individual de la caja" aria-label="Código QR leído" /><Button type="submit" disabled={busy || !code.trim()}>Validar</Button></form>{message && <p role={success ? 'status' : 'alert'} className={`flex items-start gap-2 rounded-md p-2 text-sm ${success ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'}`}>{success && <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}{message}</p>}</div>
-        </CardContent></Card></PermissionGuard>
-        <div className="space-y-4">{data?.warehousePickOrders.map(order => <Card key={order.id}><CardHeader><CardTitle>Pedido {order.code}</CardTitle></CardHeader><CardContent>{order.lines.filter(line => line.unlocated > 0).map(line => <p key={line.id} role="alert" className="mb-3 rounded-md bg-amber-100 p-3 text-sm text-amber-950">{line.sku}: {line.unlocated} pares reservados sin percha activa. El administrador debe regularizar esta reserva antes del alistamiento y despacho.</p>)}<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Variante</th><th className="p-2">Percha</th><th className="p-2 text-right">Requeridos</th><th className="p-2 text-right">Validados</th><th className="p-2">Estado</th></tr></thead><tbody>{order.lines.flatMap(line => line.shelves.map(shelf => <tr key={`${line.id}-${shelf.shelfId}`} className="border-t"><td className="p-2">{line.sku}</td><td className="p-2 font-medium">{shelf.code}</td><td className="p-2 text-right">{shelf.quantity}</td><td className="p-2 text-right">{shelf.scanned}</td><td className={`p-2 ${shelf.scanned >= shelf.quantity ? 'text-green-700' : 'text-amber-700'}`}>{shelf.scanned >= shelf.quantity ? '✓ Validado' : 'Pendiente'}</td></tr>))}</tbody></table></div><p className="mt-3 text-sm">{order.lines.every(line => line.unlocated === 0 && line.shelves.every(shelf => shelf.scanned >= shelf.quantity)) ? 'Pedido validado. Ya puedes registrar el despacho en el pedido.' : 'El despacho queda bloqueado hasta validar todos los pares.'}</p></CardContent></Card>)}</div>
-        {!data?.warehousePickOrders.length && <p className="text-sm text-muted-foreground">No hay pedidos pagados pendientes de alistamiento en este canal.</p>}
+        </PermissionGuard>
+        <Dialog open={Boolean(scanning)} onOpenChange={open => { if (!open) setScanningId(''); }}>
+            <DialogContent className="sm:max-w-xl" data-pick-scanner>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2"><QrCode className="size-5" aria-hidden="true" />Escanear pares · Pedido {scanning?.code}</DialogTitle>
+                    <DialogDescription>Apunta al QR de cada caja. Al validarse un par, la cámara se cierra; si no corresponde al pedido, se marca en rojo.</DialogDescription>
+                </DialogHeader>
+                {scanning && <>
+                    <CodeScanner kinds={['qr']} continuous closeOnSuccess autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} onClose={() => setScanningId('')} label="Abrir la cámara" />
+                    {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900" data-pick-rejected>
+                        <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}
+                    </p>}
+                </>}
+            </DialogContent>
+        </Dialog>
     </div>;
+}
+
+function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmit, onCamera }: {
+    order: PickOrder; fixed: { lineId: string; shelfId: string } | null; onFix: (value: { lineId: string; shelfId: string } | null) => void;
+    code: string; onCode: (value: string) => void; busy: boolean; rejected: string; onSubmit: () => void; onCamera: () => void;
+}) {
+    const summary = pickSummary(order);
+    return <Card data-pick-detail>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+            <div>
+                <CardTitle>Pedido {order.code}</CardTitle>
+                <p className="text-sm text-muted-foreground">{summary.scanned} de {summary.pairs} pares validados</p>
+            </div>
+            <Button type="button" onClick={onCamera} disabled={summary.status === 'READY' || summary.status === 'BLOCKED'}><QrCode className="mr-1 size-4" />Escanear con la cámara</Button>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            {order.lines.filter(line => line.unlocated > 0).map(line => <p key={line.id} role="alert" className="rounded-md bg-amber-100 p-3 text-sm text-amber-950">{line.sku}: {line.unlocated} pares reservados sin percha activa. El administrador debe regularizar esta reserva antes del alistamiento y despacho.</p>)}
+            <div className="overflow-x-auto rounded-md border">
+                <table className="w-full min-w-[560px] text-sm">
+                    <thead className="bg-muted/50 text-left"><tr><th className="p-2">Producto</th><th className="p-2">Percha</th><th className="p-2 text-right">Requeridos</th><th className="p-2 text-right">Validados</th><th className="p-2">Estado</th></tr></thead>
+                    <tbody>{order.lines.flatMap(line => line.shelves.map(shelf => {
+                        const isFixed = fixed?.lineId === line.id && fixed.shelfId === shelf.shelfId;
+                        const done = shelf.scanned >= shelf.quantity;
+                        return <tr key={`${line.id}-${shelf.shelfId}`} className={`border-t ${isFixed ? 'bg-primary/10' : ''} ${done ? '' : 'cursor-pointer hover:bg-muted/50'}`}
+                            onClick={() => { if (!done) onFix(isFixed ? null : { lineId: line.id, shelfId: shelf.shelfId }); }} aria-selected={isFixed}>
+                            <td className="p-2"><span className="block font-medium">{line.productName || line.sku}{line.productCode ? ` (${line.productCode})` : ''}</span><span className="block text-xs text-muted-foreground">{line.variantName} · {line.sku}</span></td>
+                            <td className="p-2 font-medium">{shelf.code}{isFixed && <span className="ml-1 text-xs text-primary">(fijada)</span>}</td>
+                            <td className="p-2 text-right">{shelf.quantity}</td>
+                            <td className="p-2 text-right">{shelf.scanned}</td>
+                            <td className={`p-2 ${done ? 'text-green-700' : 'text-amber-700'}`}>{done ? '✓ Validado' : 'Pendiente'}</td>
+                        </tr>;
+                    }))}</tbody>
+                </table>
+            </div>
+            <p className="text-xs text-muted-foreground">Cada QR se asigna solo a la percha pendiente de su variante. Para fijar otra percha, pulsa su fila.</p>
+            <form onSubmit={event => { event.preventDefault(); onSubmit(); }} className="flex gap-2">
+                <input className={fieldClass} value={code} onChange={event => onCode(event.target.value)} placeholder="QR individual de la caja (lector conectado)" aria-label="Código QR leído" />
+                <Button type="submit" disabled={busy || !code.trim()}>Validar</Button>
+            </form>
+            {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900"><XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}</p>}
+            <p className={`text-sm ${summary.status === 'READY' ? 'font-medium text-green-700' : ''}`}>{summary.status === 'READY' ? '✓ Pedido alistado. Ya puedes despacharlo en Pagos y despacho.' : 'El despacho queda bloqueado hasta validar todos los pares.'}</p>
+        </CardContent>
+    </Card>;
 }
 
 function Kardex() {

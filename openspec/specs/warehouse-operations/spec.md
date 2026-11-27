@@ -153,14 +153,19 @@ Los apartados de Bodega SHALL leer con la cámara el QR `SBX1:` o el código de 
 - **THEN** la tabla se filtra por la variante e indica sus perchas y pares libres, sin marcar la etiqueta como usada
 
 #### Scenario: Alistamiento continuo
-- **GIVEN** un pedido pagado con una línea pendiente en `P-A02` y ninguna línea elegida
-- **WHEN** el bodeguero escanea con la cámara el QR de una caja de esa variante
-- **THEN** se selecciona la línea y la percha, el recuadro se pone verde, se avisa «Par validado» y la cámara se cierra
+- **GIVEN** un pedido pagado con una línea pendiente en `P-A02`
+- **WHEN** el bodeguero pulsa el botón de QR de su tarjeta y escanea el QR de una caja de esa variante
+- **THEN** se valida el par en `P-A02`, el recuadro se pone verde, se avisa «Par validado» y la cámara se cierra
 
 #### Scenario: Código de otro almacén
 - **GIVEN** un usuario del almacén A
 - **WHEN** escanea el SKU o el QR de una variante del almacén B
 - **THEN** se informa que no pertenece a su almacén y no se selecciona nada
+
+#### Scenario: Par que no corresponde al pedido
+- **GIVEN** la cámara abierta para el pedido A
+- **WHEN** el bodeguero escanea la caja de una variante que el pedido A no tiene pendiente
+- **THEN** toda la imagen se marca en rojo con «NO CORRESPONDE» y el motivo, suena un aviso, vibra el celular y no se registra el par
 
 ### Requirement: Aviso de comprobantes por revisar
 Cada compra nueva, comprobante enviado y pago confirmado SHALL crear un aviso en Notificaciones con enlace al pedido. El dashboard SHALL consultarlos cada pocos segundos: compras y comprobantes SHALL abrir un modal, también con el dashboard abierto; un pago confirmado, un mensaje flotante, salvo que lo aprobara el mismo usuario. La campana, Notificaciones y Pagos y despacho SHALL actualizarse sin recargar. Los comprobantes SHALL listarse en pestañas con vista previa.
@@ -205,8 +210,13 @@ El administrador o despachador del almacén dueño de un pedido pendiente de pag
 - **THEN** la operación se rechaza y la reserva no cambia
 
 ### Requirement: Buscador de líneas de alistamiento
-«Línea de pedido» SHALL ser un buscador por código del pedido, nombre del producto, código del producto, variante o SKU, que muestre los pares validados de cada línea pendiente.
+Alistamiento SHALL listar los pedidos por alistar en tarjetas de una columna, con su estado, su avance y un botón con el icono de QR que abra la cámara para ese pedido. Un buscador SHALL filtrar por código del pedido, nombre o código del producto, variante o SKU. El pedido elegido SHALL mostrar sus perchas y permitir el ingreso con un lector.
 
 #### Scenario: Buscar por producto
-- **WHEN** el bodeguero escribe «botin 38» en «Línea de pedido»
-- **THEN** ve las líneas pendientes del Botín Urban talla 38, con su pedido y los pares validados
+- **WHEN** el bodeguero escribe «botin 38» en el buscador de Alistamiento
+- **THEN** ve solo las tarjetas de los pedidos con el Botín Urban talla 38 pendiente
+
+#### Scenario: Elegir la percha
+- **GIVEN** un pedido con la variante en `P-A01` y `P-A02`
+- **WHEN** el bodeguero pulsa la fila de `P-A02` y escanea una caja de esa variante
+- **THEN** el par se valida en `P-A02`

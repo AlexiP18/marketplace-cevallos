@@ -39,12 +39,13 @@ test('ECOMM-145: busca líneas por pedido, producto, código o SKU, sin tildes',
     assert.equal(pickLineLabel(line), 'RRSS3MDLAQQ2HUER · Botín Urban (BOT-01) · Botín Urban 38 Café · 1/2');
 });
 
-test('ECOMM-145: la cámara de alistamiento se cierra al validar y la línea se elige con el buscador', () => {
+test('ECOMM-145/149: la cámara de alistamiento se cierra al validar; el buscador filtra los pedidos', () => {
     const page = read('src/plugins/warehouse/dashboard/warehouse-page.tsx');
-    assert.match(page, /<CodeScanner kinds=\{\['qr'\]\} continuous closeOnSuccess onCode=\{scan\}/);
-    assert.match(page, /async function scan\(value: string\): Promise<boolean>/);
-    assert.match(page, /toast\.success\(text\)/);
-    assert.match(page, /<LineSearch orders=\{data\?\.warehousePickOrders \?\? \[\]\}/);
+    // ECOMM-149: la cámara se abre desde el botón de QR de cada pedido, en un diálogo.
+    assert.match(page, /<CodeScanner kinds=\{\['qr'\]\} continuous closeOnSuccess autoStart rejectedText=\{rejected\} onCode=\{value => scan\(scanning, value\)\}/);
+    assert.match(page, /async function scan\(order: PickOrder, value: string\): Promise<boolean>/);
+    assert.match(page, /showActionToast\(`Par validado en/);
+    assert.match(page, /const shown = orders\.filter\(order => matchesPickOrder\(order, search\)\);/);
     assert.doesNotMatch(page, /<option value="">Selecciona pedido y variante<\/option>/, 'ya no es un desplegable');
     const scanner = read('src/plugins/shared/dashboard/code-scanner.tsx');
     assert.match(scanner, /if \(outcome === true && closeOnSuccess\) \{/);
