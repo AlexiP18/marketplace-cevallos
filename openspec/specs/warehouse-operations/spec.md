@@ -81,7 +81,7 @@ Las consultas y mutaciones de bodega SHALL exigir sesión y SHALL limitar percha
 - **THEN** la operación se rechaza sin cambiar ninguna existencia
 
 ### Requirement: Validación de comprobantes RF-07
-El despachador o administrador del almacén SHALL adjuntar un comprobante JPG, PNG o PDF de hasta 512 KB, referencia, institución e importe exacto del pedido pendiente. El archivo SHALL conservarse en la base de datos con acceso autorizado por canal, sin URL pública. La aprobación SHALL registrar un pago manual confirmado en Vendure y comprometer la reserva para que deje de expirar.
+El despachador o administrador SHALL adjuntar un comprobante JPG, PNG o PDF de hasta 512 KB, con referencia, institución e importe exacto del pedido. El archivo SHALL guardarse en la base de datos con acceso por canal, sin URL pública. Aprobar SHALL registrar un pago manual confirmado y comprometer la reserva. El motivo de rechazo SHALL pedirse solo al elegir «Rechazar y liberar reserva», con confirmación.
 
 #### Scenario: Aprobación y liberación de reservas
 - **WHEN** se intenta registrar, aprobar o rechazar un pago del almacén
@@ -89,11 +89,15 @@ El despachador o administrador del almacén SHALL adjuntar un comprobante JPG, P
 
 #### Scenario: Rechazo de comprobante
 - **GIVEN** un comprobante pendiente en el canal del almacén
-- **WHEN** el despachador lo rechaza indicando un motivo
+- **WHEN** el despachador pulsa «Rechazar y liberar reserva», escribe el motivo y confirma
 - **THEN** el pedido se cancela, se libera la reserva mediante Vendure y se conserva el comprobante y la decisión
 
+#### Scenario: Revisión sin rechazar
+- **WHEN** el despachador abre un comprobante por revisar
+- **THEN** ve «Aprobar pago» y «Rechazar y liberar reserva», sin el campo del motivo hasta elegir rechazar
+
 ### Requirement: Despacho y nota de entrega RF-09
-El despacho SHALL ser una sección aparte con transportista (de la lista del almacén), guía, costo, peso y valor del paquete, y guías de remisión y factura electrónica adjuntas, que SHALL poder enviarse al comprador. El servidor SHALL exigir pago confirmado y todos los pares escaneados antes de crear el fulfillment. El dashboard SHALL generar una nota PDF con cliente, dirección, pedido, pares, importes, transportista, guía y firma de recepción.
+El despacho SHALL tener transportista, guía, costo, peso, valor del paquete y guías de remisión y de envío y factura adjuntas, que SHALL poder enviarse al comprador. «Por despachar» SHALL mostrar primero los pedidos alistados, en el orden en que se terminaron, con «Listo». El servidor SHALL exigir pago confirmado y todos los pares escaneados. Al despachar SHALL avisarse el éxito. El dashboard SHALL generar una nota PDF de entrega.
 
 #### Scenario: Despacho incompleto
 - **GIVEN** un pedido pagado con pares sin validar
@@ -106,9 +110,18 @@ El despacho SHALL ser una sección aparte con transportista (de la lista del alm
 - **THEN** el PDF muestra el cliente, la dirección, el pedido, la tabla de pares con el total, el transportista, la guía y las líneas «Entregado por» y «Recibí conforme (nombre y cédula)»
 
 #### Scenario: Documentos al cliente
-- **GIVEN** un pedido pagado con su guía de remisión y la factura en XML adjuntas
+- **GIVEN** un pedido pagado con su guía de remisión, la guía de envío del transportista y la factura en XML adjuntas
 - **WHEN** el despachador confirma el despacho con «Enviar al cliente»
-- **THEN** el comprador recibe un correo con los dos documentos adjuntos, y la ficha registra cuándo se envió
+- **THEN** el comprador recibe un correo con los tres documentos adjuntos, y la ficha registra cuándo se envió
+
+#### Scenario: Orden de «Por despachar»
+- **GIVEN** el pedido A alistado a las 11:00, el pedido B alistado a las 12:00 y el pedido C con 1 de 3 pares
+- **WHEN** el despachador abre «Por despachar»
+- **THEN** ve A y B con el chip «Listo», en ese orden, y después C con «Alistando 1/3»
+
+#### Scenario: Despacho confirmado
+- **WHEN** el despachador confirma el despacho del pedido X
+- **THEN** ve «Pedido X despachado correctamente» y el pedido queda abierto en «Despachados»
 
 ### Requirement: Etiquetas individuales
 Cada etiqueta QR generada SHALL tener un identificador individual. Una etiqueta ya escaneada SHALL rechazarse en lecturas posteriores, incluso para otro pedido. Las etiquetas antiguas sin identificador individual SHALL requerir reimpresión para nuevas validaciones.

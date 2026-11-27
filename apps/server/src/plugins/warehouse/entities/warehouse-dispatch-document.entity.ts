@@ -3,7 +3,7 @@ import { Column, Entity } from 'typeorm';
 import type { DispatchDocumentKind } from '../services/dispatch-document';
 
 /**
- * ECOMM-141: documento del despacho de un pedido de taller: guía de remisión o factura electrónica. El archivo se
+ * ECOMM-141: documento del despacho de un pedido de taller: guía de remisión, guía de envío (ECOMM-146) o factura electrónica. El archivo se
  * guarda como data URL en `data` (no se selecciona por defecto), igual que el comprobante de pago.
  */
 @Entity('warehouse_dispatch_document')

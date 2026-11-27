@@ -99,7 +99,10 @@ export class MarketplaceShippingService {
         const cantons = [...TUNGURAHUA_CANTONS];
         if (channelId == null) return { isBase: true, settings: null, carriers: base.map(carrier => Object.assign(carrier, { offered: carrier.active, customRates: false })), baseCarriers: base, cantons };
         const carriers = this.effective(base, await this.preferences(ctx, channelId));
-        return { isBase: false, settings: { ...(await this.settingsFor(ctx, channelId)), communityShipping: profile!.allowsCombinedShipping }, carriers, baseCarriers: base, cantons };
+        // ECOMM-146: la lista base también lleva `offered` y `customRates` (no nulos en GraphQL); antes la vista del almacén
+        // fallaba con «Cannot return null for non-nullable field ShippingCarrier.offered».
+        const baseCarriers = base.map(carrier => Object.assign(Object.create(Object.getPrototypeOf(carrier)), carrier, { offered: carrier.active, customRates: false }));
+        return { isBase: false, settings: { ...(await this.settingsFor(ctx, channelId)), communityShipping: profile!.allowsCombinedShipping }, carriers, baseCarriers, cantons };
     }
 
     private async ownWarehouse(ctx: RequestContext) {

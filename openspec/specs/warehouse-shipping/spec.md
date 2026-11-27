@@ -20,6 +20,10 @@ El marketplace SHALL tener una lista de transportistas del tipo operadora de cou
 - **WHEN** un almacén cambia el costo local de su entrega propia a $1,50
 - **THEN** el checkout cobra $1,50 por la entrega propia de ese almacén, y los demás conservan el costo de la lista
 
+#### Scenario: Envíos del almacén
+- **WHEN** el administrador de un almacén abre Multivendedor → Envíos
+- **THEN** ve la lista de transportistas con los que ofrece, sin errores, aunque la lista base tenga transportistas inactivos
+
 ### Requirement: Costo por distancia y peso
 El costo de un envío SHALL calcularse con la zona entre el origen del almacén y la dirección de entrega (local, provincial, regional, nacional o Galápagos) y con el peso de los pares (peso por par del producto o del almacén). Un transportista sin tarifa para la zona no SHALL ofrecerse.
 

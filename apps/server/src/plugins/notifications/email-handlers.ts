@@ -122,7 +122,7 @@ export const orderShippedHandler = new EmailEventListener('order-shipped')
     .setSubject('Tu pedido {{ orderCode }} va en camino')
     .setTemplateVars((event, globals) => orderShippedVars(event.data, links(globals)));
 
-/** ECOMM-141: el taller envía al comprador la guía de remisión y la factura electrónica, adjuntas. */
+/** ECOMM-141: el taller envía al comprador las guías (de remisión y de envío, ECOMM-146) y la factura electrónica, adjuntas. */
 export const dispatchDocumentsHandler = new EmailEventListener('dispatch-documents')
     .on(DispatchDocumentsSentEvent)
     .loadData(({ event, injector }) => data(injector).sellerOrder(event.ctx, event.orderId))

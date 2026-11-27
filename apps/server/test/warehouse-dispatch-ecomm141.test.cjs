@@ -18,7 +18,7 @@ test('ECOMM-141: guía en PDF o imagen y factura en PDF o XML del SRI, con conte
     assert.equal(validateDispatchDocument({ kind: 'FACTURA', fileName: '../../factura.xml', file: xml }).fileName, '..-..-factura.xml', 'sin rutas en el nombre');
     assert.throws(() => validateDispatchDocument({ kind: 'FACTURA', fileName: 'f.png', file: 'data:image/png;base64,AAAA' }), /PDF o el XML/);
     assert.throws(() => validateDispatchDocument({ kind: 'GUIA_REMISION', fileName: 'g.pdf', file: 'data:application/pdf;base64,SG9sYQ==' }), /contenido/);
-    assert.throws(() => validateDispatchDocument({ kind: 'OTRO', fileName: 'g.pdf', file: pdf }), /guía de remisión o una factura/);
+    assert.throws(() => validateDispatchDocument({ kind: 'OTRO', fileName: 'g.pdf', file: pdf }), /guía de remisión, guía de envío o factura/);
     const big = `data:application/pdf;base64,${Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(1024 * 1024)]).toString('base64')}`;
     assert.throws(() => validateDispatchDocument({ kind: 'GUIA_REMISION', fileName: 'g.pdf', file: big }), /1 MB/);
 });

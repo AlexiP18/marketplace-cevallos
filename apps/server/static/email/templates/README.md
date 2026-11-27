@@ -34,7 +34,7 @@ con el `<title>`.
 | `seller-rejected` | Taller: solicitud no aprobada, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-suspended` | Taller: cuenta suspendida, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
 | `reservation-extended` | Comprador: el taller extendió el plazo de pago (ECOMM-127) | generado desde `seller-rejected` |
-| `dispatch-documents` | Comprador: documentos del envío, con la guía de remisión y la factura adjuntas (ECOMM-141) | generado desde `order-shipped` |
+| `dispatch-documents` | Comprador: documentos del envío, con las guías de remisión y de envío y la factura adjuntas (ECOMM-141, ECOMM-146) | generado desde `order-shipped` |
 
 Las cinco plantillas de talleres (ECOMM-99) usan los bloques de `seller-proof-review`: encabezado con logo, título,
 texto, tabla de datos, botón, notas y pie. Conservan su diseño y su marcado; aún no están guardadas en RGE Studio. El

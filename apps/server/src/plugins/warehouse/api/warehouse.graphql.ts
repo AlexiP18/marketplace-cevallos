@@ -51,7 +51,7 @@ export const warehouseAdminApi = gql`
         saveWarehousePaymentProof(orderId: ID!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean!
         reviewWarehousePayment(orderId: ID!, approve: Boolean!, reason: String): Boolean!
         dispatchWarehouseOrder(orderId: ID!, carrier: String!, trackingCode: String!, details: WarehouseDispatchInput): Boolean!
-        "Guía de remisión (PDF, PNG o JPG) o factura electrónica (PDF o XML), como data URL de hasta 1 MB."
+        "Guía de remisión o guía de envío (PDF, PNG o JPG), o factura electrónica (PDF o XML), como data URL de hasta 1 MB."
         addWarehouseDispatchDocument(orderId: ID!, kind: String!, fileName: String!, file: String!): WarehouseDispatchDocument!
         removeWarehouseDispatchDocument(id: ID!): Boolean!
         "Envía al comprador, por correo, los datos del despacho y sus documentos."

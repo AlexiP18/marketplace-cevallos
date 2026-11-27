@@ -1,27 +1,29 @@
 import { UserInputError } from '@vendure/core';
 
 /**
- * ECOMM-141: documentos del despacho. Guía de remisión (PDF o imagen) y factura electrónica del SRI (PDF del RIDE o
- * XML del comprobante). Se comprueba el contenido real del archivo, no solo el tipo declarado.
+ * ECOMM-141: documentos del despacho. Guía de remisión y guía de envío del transportista (ECOMM-146), en PDF o imagen, y
+ * factura electrónica del SRI (PDF del RIDE o XML del comprobante). Se comprueba el contenido real del archivo, no solo el tipo declarado.
  */
-export const DISPATCH_DOCUMENT_KINDS = ['GUIA_REMISION', 'FACTURA'] as const;
+export const DISPATCH_DOCUMENT_KINDS = ['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'] as const;
 export type DispatchDocumentKind = typeof DISPATCH_DOCUMENT_KINDS[number];
 export const DISPATCH_DOCUMENT_LIMITS = { maxBytes: 1024 * 1024, perOrder: 6 } as const;
-export const DISPATCH_DOCUMENT_LABELS: Record<DispatchDocumentKind, string> = { GUIA_REMISION: 'Guía de remisión', FACTURA: 'Factura electrónica' };
+export const DISPATCH_DOCUMENT_LABELS: Record<DispatchDocumentKind, string> = { GUIA_REMISION: 'Guía de remisión', GUIA_ENVIO: 'Guía de envío', FACTURA: 'Factura electrónica' };
 
 const ALLOWED: Record<DispatchDocumentKind, string[]> = {
     GUIA_REMISION: ['application/pdf', 'image/png', 'image/jpeg'],
+    // ECOMM-146: la guía que entrega el transportista (Servientrega, Tramaco…), en PDF o foto.
+    GUIA_ENVIO: ['application/pdf', 'image/png', 'image/jpeg'],
     FACTURA: ['application/pdf', 'application/xml', 'text/xml'],
 };
 const EXTENSIONS: Record<string, string> = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'application/xml': 'xml', 'text/xml': 'xml' };
 
 /** Valida el documento y devuelve su tipo, tamaño y un nombre de archivo limpio. */
 export function validateDispatchDocument(input: { kind: string; fileName: string; file: string }) {
-    if (!DISPATCH_DOCUMENT_KINDS.includes(input.kind as DispatchDocumentKind)) throw new UserInputError('Elige si es una guía de remisión o una factura electrónica.');
+    if (!DISPATCH_DOCUMENT_KINDS.includes(input.kind as DispatchDocumentKind)) throw new UserInputError('Elige el tipo de documento: guía de remisión, guía de envío o factura electrónica.');
     const kind = input.kind as DispatchDocumentKind;
     const match = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(input.file ?? '');
     if (!match || !ALLOWED[kind].includes(match[1])) {
-        throw new UserInputError(kind === 'FACTURA' ? 'La factura electrónica debe ser un PDF o el XML del SRI.' : 'La guía de remisión debe ser un PDF, PNG o JPG.');
+        throw new UserInputError(kind === 'FACTURA' ? 'La factura electrónica debe ser un PDF o el XML del SRI.' : `La ${DISPATCH_DOCUMENT_LABELS[kind].toLowerCase()} debe ser un PDF, PNG o JPG.`);
     }
     const mimeType = match[1];
     const bytes = Buffer.from(match[2], 'base64');

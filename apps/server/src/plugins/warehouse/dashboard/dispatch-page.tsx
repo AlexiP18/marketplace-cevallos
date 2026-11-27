@@ -1,11 +1,12 @@
-import { api, Badge, Button, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { api, Badge, Button, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
 import { DeliveryNotePdf } from './delivery-note-pdf';
 import { ReservationCountdown } from './reservation-countdown';
-import { dispatchTab, reviewTab, sortForTab, type DispatchTab, type ReviewTab } from './dispatch-tabs';
+import { dispatchTab, isPicked, reviewTab, sectionFor, sortForTab, sortReadyToShip, type DispatchFocus, type DispatchTab, type ReviewTab } from './dispatch-tabs';
+import { useRouterState } from '@tanstack/react-router';
 
 type Operation = {
     status?: string; reference?: string; institution?: string; amount?: number; reason?: string; uploadedAt?: string; uploadedBy?: string; reviewedAt?: string;
@@ -14,8 +15,9 @@ type Operation = {
 export type DispatchOrder = {
     id: string; code: string; state: string; total: number; currency: string; customer: string; email: string; phone?: string; placedAt?: string;
     address: Record<string, string>; lines: Array<{ id: string; sku: string; name: string; quantity: number; total: number }>; operation: Operation;
+    picking?: { scanned: number; total: number; completedAt: string | null };
 };
-type DocumentRow = { id: string; createdAt: string; kind: 'GUIA_REMISION' | 'FACTURA'; fileName: string; mimeType: string; size: number };
+type DocumentRow = { id: string; createdAt: string; kind: 'GUIA_REMISION' | 'GUIA_ENVIO' | 'FACTURA'; fileName: string; mimeType: string; size: number };
 type DispatchDetails = {
     shipping: { weightKg: number; carrierId: string | null; carrier: string | null; price: number | null; community: boolean; consolidator: string | null } | null;
     packageValue: number; carriers: Array<{ id: string; name: string; kind: string; trackingUrl: string }>; documents: DocumentRow[];
@@ -44,7 +46,7 @@ const proofLabel = (order: DispatchOrder) => order.operation.status === 'PENDING
     ? 'Comprobante sin revisar (el pedido ya no espera pago)'
     : order.operation.status ? PROOF_LABELS[order.operation.status] ?? order.operation.status : 'Sin comprobante';
 const awaitingReview = (order: DispatchOrder) => order.state === 'ArrangingPayment' && order.operation.status === 'PENDING';
-const DOCUMENT_LABELS = { GUIA_REMISION: 'Guía de remisión', FACTURA: 'Factura electrónica' } as const;
+const DOCUMENT_LABELS = { GUIA_REMISION: 'Guía de remisión', GUIA_ENVIO: 'Guía de envío', FACTURA: 'Factura electrónica' } as const;
 const initialOrder = () => { try { return new URLSearchParams(window.location.search).get('pedido') ?? ''; } catch { return ''; } };
 
 function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
@@ -118,12 +120,18 @@ export function DispatchPage() {
     const [view, setView] = useState<'review' | 'dispatch'>('review');
     const pending = orders.filter(awaitingReview).length;
     const toShip = orders.filter(order => dispatchTab(order) === 'READY').length;
-    // ECOMM-141: el enlace del correo abre el pedido en la sección que le corresponde.
+    // ECOMM-141/146: el enlace del correo, del modal o de Notificaciones abre el pedido en su sección y pestaña, también
+    // con la página ya abierta (se sigue `?pedido=` de la URL).
+    const search = useRouterState({ select: state => state.location.searchStr });
+    const wanted = useMemo(() => { try { return new URLSearchParams(search).get('pedido') ?? ''; } catch { return ''; } }, [search]);
+    // Se aplica una vez por enlace: si después el pedido cambia de sección (p. ej. al aprobarlo), no se mueve la vista.
+    const [focus, setFocus] = useState<(DispatchFocus & { id: string }) | null>(null);
     useEffect(() => {
-        const wanted = initialOrder();
-        const order = wanted && orders.find(item => item.id === wanted);
-        if (order && dispatchTab(order) && !reviewTab(order)) setView('dispatch');
-    }, [orders.length]);
+        if (!wanted || focus?.id === wanted) return;
+        const target = orders.find(item => item.id === wanted);
+        const section = target && sectionFor(target);
+        if (section) { setFocus({ ...section, id: wanted }); setView(section.view); }
+    }, [wanted, orders]);
 
     return <div className="space-y-5 p-4 sm:p-6">
         <header className="flex flex-wrap items-end justify-between gap-3">
@@ -139,8 +147,8 @@ export function DispatchPage() {
         {result.error && <p role="alert">No se pudieron cargar los pedidos. Comprueba tus permisos y el canal.</p>}
         {result.isSuccess && !orders.length && <p className="text-sm text-muted-foreground">Todavía no hay pedidos en este almacén.</p>}
         {result.isSuccess && orders.length > 0 && (view === 'review'
-            ? <ReviewSection orders={orders} refetch={() => result.refetch()} />
-            : <DispatchSection orders={orders} refetch={() => result.refetch()} workshop={activeChannel?.code || ''} />)}
+            ? <ReviewSection orders={orders} refetch={() => result.refetch()} focus={focus?.view === 'review' ? { id: focus.id, tab: focus.tab } : null} />
+            : <DispatchSection orders={orders} refetch={() => result.refetch()} workshop={activeChannel?.code || ''} focus={focus?.view === 'dispatch' ? { id: focus.id, tab: focus.tab } : null} />)}
     </div>;
 }
 
@@ -159,7 +167,7 @@ function useAction(refetch: () => Promise<unknown>) {
 
 // ---------- Revisión de pagos ----------
 
-function ReviewSection({ orders, refetch }: { orders: DispatchOrder[]; refetch: () => Promise<unknown> }) {
+function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; refetch: () => Promise<unknown>; focus: { id: string; tab: ReviewTab } | null }) {
     const client = useQueryClient();
     const [tab, setTab] = useState<ReviewTab>('PENDING');
     const lists = useMemo(() => ({
@@ -169,11 +177,14 @@ function ReviewSection({ orders, refetch }: { orders: DispatchOrder[]; refetch: 
     }), [orders]);
     const list = lists[tab];
     const [selected, setSelected] = useState(initialOrder);
+    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); } }, [focus?.id, focus?.tab]);
     // Por defecto se muestra el primero de la pestaña (el que llegó antes).
     const order = list.find(item => item.id === selected) ?? list[0];
     const [reason, setReason] = useState('');
+    // ECOMM-146: el motivo aparece al pulsar «Rechazar y liberar reserva»; luego se confirma.
+    const [rejecting, setRejecting] = useState(false);
     const { busy, action, notice, clear } = useAction(refetch);
-    useEffect(() => { setReason(''); clear(); }, [order?.id]);
+    useEffect(() => { setReason(''); setRejecting(false); clear(); }, [order?.id]);
 
     async function upload(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -225,10 +236,17 @@ function ReviewSection({ orders, refetch }: { orders: DispatchOrder[]; refetch: 
             <Section icon={<FileText className="size-4" />} title="Imagen del comprobante">
                 <ProofViewer key={`${order.id}-${order.operation.uploadedAt ?? ''}`} orderId={order.id} code={order.code} />
             </Section>
-            {awaitingReview(order) && <div className="flex flex-wrap items-end gap-3 rounded-md border border-amber-400 p-4">
-                <Button disabled={busy} onClick={() => void action(() => api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }), 'Pago aprobado: el pedido pasó a Despacho.')}><CheckCircle2 className="mr-1 size-4" />Aprobar pago</Button>
-                <label className="min-w-56 flex-1 text-sm">Motivo de rechazo<input className={field} value={reason} onChange={event => setReason(event.target.value)} maxLength={500} placeholder="Ej.: el importe no coincide con el pedido" /></label>
-                <Button variant="destructive" disabled={busy || reason.trim().length < 5} onClick={() => void action(() => api.mutate(`mutation Reject($id: ID!, $reason: String!) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason) }`, { id: order.id, reason }), 'Comprobante rechazado y reserva liberada.')}><XCircle className="mr-1 size-4" />Rechazar y liberar reserva</Button>
+            {awaitingReview(order) && <div className="space-y-3 rounded-md border border-amber-400 p-4" data-review-actions>
+                <div className="flex flex-wrap gap-3">
+                    <Button disabled={busy || rejecting} onClick={() => void action(() => api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }), 'Pago aprobado: el pedido pasó a Despacho.')}><CheckCircle2 className="mr-1 size-4" />Aprobar pago</Button>
+                    {!rejecting && <Button variant="outline" className="text-destructive" disabled={busy} onClick={() => setRejecting(true)}><XCircle className="mr-1 size-4" />Rechazar y liberar reserva</Button>}
+                </div>
+                {rejecting && <div className="flex flex-wrap items-end gap-3 rounded-md bg-destructive/5 p-3" data-reject-reason>
+                    <label className="min-w-56 flex-1 text-sm">Motivo de rechazo *<input className={field} value={reason} autoFocus onChange={event => setReason(event.target.value)} maxLength={500} placeholder="Ej.: el importe no coincide con el pedido" /></label>
+                    <Button variant="destructive" disabled={busy || reason.trim().length < 5} onClick={() => void action(() => api.mutate(`mutation Reject($id: ID!, $reason: String!) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason) }`, { id: order.id, reason }), 'Comprobante rechazado y reserva liberada.')}>Confirmar rechazo</Button>
+                    <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(false); setReason(''); }}>Cancelar</Button>
+                    <p className="w-full text-xs text-muted-foreground">Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo.</p>
+                </div>}
             </div>}
             {/* ECOMM-127: con un acuerdo con el comprador, el taller extiende el plazo antes de que venza la reserva. */}
             {order.state === 'ArrangingPayment' && <form className="flex flex-wrap items-end gap-3 rounded-md border border-dashed p-4" data-extend-reservation onSubmit={event => {
@@ -258,14 +276,15 @@ function ReviewSection({ orders, refetch }: { orders: DispatchOrder[]; refetch: 
 
 // ---------- Despacho ----------
 
-function DispatchSection({ orders, refetch, workshop }: { orders: DispatchOrder[]; refetch: () => Promise<unknown>; workshop: string }) {
+function DispatchSection({ orders, refetch, workshop, focus }: { orders: DispatchOrder[]; refetch: () => Promise<unknown>; workshop: string; focus: { id: string; tab: DispatchTab } | null }) {
     const [tab, setTab] = useState<DispatchTab>('READY');
     const lists = useMemo(() => ({
-        READY: sortForTab(orders.filter(order => dispatchTab(order) === 'READY'), 'PENDING'),
+        READY: sortReadyToShip(orders.filter(order => dispatchTab(order) === 'READY')),
         SHIPPED: sortForTab(orders.filter(order => dispatchTab(order) === 'SHIPPED'), 'REVIEWED'),
     }), [orders]);
     const list = lists[tab];
     const [selected, setSelected] = useState(initialOrder);
+    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); } }, [focus?.id, focus?.tab]);
     const order = list.find(item => item.id === selected) ?? list[0];
     return <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" data-dispatch-section>
         <aside className="space-y-3">
@@ -275,16 +294,19 @@ function DispatchSection({ orders, refetch, workshop }: { orders: DispatchOrder[
             </div>
             {list.length
                 ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" aria-label="Pedidos para despachar">{list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
-                    <Badge variant="secondary">{stateLabel(item.state)}</Badge>
+                    {tab === 'READY' && (isPicked(item)
+                        ? <Badge className="bg-emerald-600 text-white hover:bg-emerald-600" data-picked>Listo</Badge>
+                        : <Badge variant="outline">{item.picking?.scanned ? `Alistando ${item.picking.scanned}/${item.picking.total}` : 'Por alistar'}</Badge>)}
+                    {tab === 'SHIPPED' && <Badge variant="secondary">{stateLabel(item.state)}</Badge>}
                     {item.operation.delivery && <Badge variant="outline">{item.operation.delivery.carrier} · {item.operation.delivery.trackingCode}</Badge>}
                 </>} />)}</ul>
                 : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tab === 'READY' ? 'No hay pedidos pagados por despachar.' : 'Aún no despachaste pedidos.'}</p>}
         </aside>
-        {order ? <DispatchPanel key={order.id} order={order} refetch={refetch} workshop={workshop} /> : <p className="text-sm text-muted-foreground">Elige un pedido de la lista.</p>}
+        {order ? <DispatchPanel key={order.id} order={order} refetch={refetch} workshop={workshop} onDispatched={() => { setTab('SHIPPED'); setSelected(order.id); }} /> : <p className="text-sm text-muted-foreground">Elige un pedido de la lista.</p>}
     </div>;
 }
 
-function DispatchPanel({ order, refetch, workshop }: { order: DispatchOrder; refetch: () => Promise<unknown>; workshop: string }) {
+function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: DispatchOrder; refetch: () => Promise<unknown>; workshop: string; onDispatched: () => void }) {
     const client = useQueryClient();
     const details = useQuery({ queryKey: ['warehouse-dispatch-details', order.id], queryFn: () => api.query<{ warehouseDispatchDetails: DispatchDetails }>(detailsQuery, { id: order.id }) });
     const info = details.data?.warehouseDispatchDetails;
@@ -313,10 +335,19 @@ function DispatchPanel({ order, refetch, workshop }: { order: DispatchOrder; ref
     async function dispatch(event: FormEvent) {
         event.preventDefault();
         const pounds = Number(weight.replace(',', '.'));
-        await action(() => api.mutate(`mutation Dispatch($id: ID!, $carrier: String!, $tracking: String!, $details: WarehouseDispatchInput) { dispatchWarehouseOrder(orderId: $id, carrier: $carrier, trackingCode: $tracking, details: $details) }`, {
-            id: order.id, carrier: carrierName, tracking,
-            details: { carrierId: carrierId || null, shippingCost: cents(cost), packageValue: cents(value), weightKg: weight.trim() && Number.isFinite(pounds) ? lbToKg(pounds) : null, sendToCustomer: send },
-        }), send ? 'Pedido despachado. Le enviamos al cliente los datos y los documentos.' : 'Pedido despachado.');
+        let done = false;
+        await action(async () => {
+            await api.mutate(`mutation Dispatch($id: ID!, $carrier: String!, $tracking: String!, $details: WarehouseDispatchInput) { dispatchWarehouseOrder(orderId: $id, carrier: $carrier, trackingCode: $tracking, details: $details) }`, {
+                id: order.id, carrier: carrierName, tracking,
+                details: { carrierId: carrierId || null, shippingCost: cents(cost), packageValue: cents(value), weightKg: weight.trim() && Number.isFinite(pounds) ? lbToKg(pounds) : null, sendToCustomer: send },
+            });
+            done = true;
+        }, send ? 'Pedido despachado. Le enviamos al cliente los datos y los documentos.' : 'Pedido despachado.');
+        // ECOMM-146: aviso visible aunque la lista cambie, y el pedido queda abierto en «Despachados».
+        if (done) {
+            toast.success(`Pedido ${order.code} despachado correctamente`, { description: `${carrierName} · guía ${tracking}${send ? ' · se avisó al cliente por correo' : ''}` });
+            onDispatched();
+        }
     }
     async function addDocument(kind: DocumentRow['kind'], file: File | undefined) {
         if (!file) return;
@@ -393,7 +424,7 @@ function DispatchPanel({ order, refetch, workshop }: { order: DispatchOrder; ref
                 <Button onClick={() => void action(() => api.mutate(`mutation SendDocuments($id: ID!) { sendWarehouseDispatchDocuments(orderId: $id) }`, { id: order.id }), 'Enviamos al cliente los datos del despacho y los documentos.')} disabled={busy}><Send className="mr-1 size-4" />Enviar al cliente</Button>
             </div>
         </Section>}
-        <Section icon={<FileText className="size-4" />} title="Guías de remisión y factura electrónica">
+        <Section icon={<FileText className="size-4" />} title="Guías de remisión y de envío, y factura electrónica">
             {(info?.documents ?? []).length
                 ? <ul className="divide-y rounded-md border text-sm" data-dispatch-documents>{info!.documents.map(document => <li key={document.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                     <button type="button" className="min-w-0 text-left underline" onClick={() => void openDocument(document)}><span className="font-medium">{DOCUMENT_LABELS[document.kind]}</span> · <span className="break-all">{document.fileName}</span> <span className="text-xs text-muted-foreground">({Math.ceil(document.size / 1024)} KB)</span></button>
@@ -401,13 +432,13 @@ function DispatchPanel({ order, refetch, workshop }: { order: DispatchOrder; ref
                 </li>)}</ul>
                 : <p className="text-sm text-muted-foreground">Aún no adjuntas documentos.</p>}
             <div className="flex flex-wrap gap-2 pt-2">
-                {(['GUIA_REMISION', 'FACTURA'] as const).map(kind => <label key={kind} className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+                {(['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'] as const).map(kind => <label key={kind} className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
                     <Upload className="size-4" />Adjuntar {DOCUMENT_LABELS[kind].toLowerCase()}
                     <input type="file" className="sr-only" accept={kind === 'FACTURA' ? 'application/pdf,.xml,application/xml,text/xml' : 'application/pdf,image/png,image/jpeg'} disabled={busy}
                         onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void addDocument(kind, file); }} />
                 </label>)}
             </div>
-            <p className="text-xs text-muted-foreground">Guía: PDF, PNG o JPG. Factura: PDF (RIDE) o XML del SRI. Hasta 1 MB cada uno y 6 por pedido.</p>
+            <p className="text-xs text-muted-foreground">Guía de remisión y guía de envío del transportista: PDF, PNG o JPG. Factura: PDF (RIDE) o XML del SRI. Hasta 1 MB cada uno y 6 por pedido.</p>
         </Section>
         {order.state === 'PaymentSettled' && !delivery && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" />Los documentos que adjuntes antes de despachar se envían con el aviso al cliente.</p>}
         {notice}

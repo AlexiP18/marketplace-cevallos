@@ -81,6 +81,9 @@ export class WarehouseService {
         const orders = [...(missing.length ? await query().andWhere('o.id IN (:...missing)', { missing }).getMany() : []), ...recent];
         // Auditoría (P3): solo las operaciones de los pedidos listados, no todas las del canal.
         const records = orders.length ? await this.connection.getRepository(ctx, WarehouseOrderOperation).find({ where: { channelId: Number(ctx.channelId), orderId: In(orders.map(order => Number(order.id))) } }) : [];
+        // ECOMM-146: pares escaneados y cuándo se terminó el alistamiento, para ordenar «Por despachar».
+        const scans: Array<{ orderId: number; scanned: number; lastAt: Date }> = orders.length ? await this.connection.getRepository(ctx, WarehousePickScan).query(
+            `SELECT "orderId", count(*)::int AS scanned, max("createdAt") AS "lastAt" FROM warehouse_pick_scan WHERE "orderId" = ANY($1::int[]) GROUP BY "orderId"`, [orders.map(order => Number(order.id))]) : [];
         return orders.filter(order => !order.lines.some(line => line.sellerChannelId && String(line.sellerChannelId) !== String(ctx.channelId))).map(order => ({
             id: String(order.id), code: order.code, state: order.state, total: order.totalWithTax, currency: order.currencyCode,
             customer: order.customer ? `${order.customer.firstName} ${order.customer.lastName}` : '',
@@ -89,6 +92,12 @@ export class WarehouseService {
             phone: order.customer?.phoneNumber || order.shippingAddress?.phoneNumber || '', placedAt: order.orderPlacedAt ?? order.createdAt,
             lines: order.lines.map(line => ({ id: String(line.id), sku: line.productVariant.sku, name: line.productVariant.translations?.[0]?.name || line.productVariant.sku, quantity: line.quantity, total: line.proratedLinePriceWithTax })),
             operation: records.find(record => record.orderId === Number(order.id))?.details || {},
+            picking: (() => {
+                const total = order.lines.reduce((sum, line) => sum + line.quantity, 0);
+                const row = scans.find(scan => Number(scan.orderId) === Number(order.id));
+                const scanned = Math.min(total, row?.scanned ?? 0);
+                return { scanned, total, completedAt: total > 0 && scanned >= total && row ? new Date(row.lastAt).toISOString() : null };
+            })(),
         }));
     }
 
@@ -329,7 +338,7 @@ export class WarehouseService {
         return this.connection.getRepository(ctx, WarehouseDispatchDocument).find({ where: { channelId: Number(ctx.channelId), orderId: Number(orderId) }, order: { id: 'ASC' } });
     }
 
-    /** Guía de remisión o factura electrónica del pedido (hasta 6, de 1 MB cada una). */
+    /** Guía de remisión, guía de envío (ECOMM-146) o factura electrónica del pedido (hasta 6, de 1 MB cada una). */
     async addDispatchDocument(ctx: RequestContext, input: { orderId: ID; kind: string; fileName: string; file: string }) {
         const order = await this.operationalOrder(ctx, input.orderId, true);
         if (!['PaymentSettled', 'PartiallyFulfilled', 'Shipped', 'PartiallyShipped', 'Delivered'].includes(order.state)) throw new UserInputError('Los documentos del despacho se adjuntan con el pago confirmado.');
