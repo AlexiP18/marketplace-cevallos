@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ActiveOrderService, Asset, AssetType, ForbiddenError, ID, isGraphQlErrorResult, Order, OrderService, Permission, RequestContext, ShippingMethod, TransactionalConnection, UserInputError } from '@vendure/core';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
 import { ShippingCarrier } from '../entities/shipping-carrier.entity';
 import { WarehouseShippingSettings } from '../entities/warehouse-shipping-settings.entity';
@@ -328,6 +328,27 @@ export class MarketplaceShippingService {
             carriers.set(group.channelId, option.carrierId);
         }
         return { total: [...shares.values()].reduce((sum, amount) => sum + amount, 0), shares, consolidatorChannelId: null, community: false, carriers };
+    }
+
+    /**
+     * ECOMM-140: envío de un pedido ya reservado, para «Mis pedidos»: transportista y parte de cada taller tal como se
+     * congelaron al reservar. Antes de reservar no hay detalle.
+     */
+    async orderDetails(ctx: RequestContext, order: Order) {
+        const locked = this.readChoices(order)?.locked;
+        if (!locked) return [];
+        const channelIds = Object.keys(locked.shares);
+        const names = await this.workshops(ctx, [...channelIds, ...(locked.consolidatorChannelId ? [locked.consolidatorChannelId] : [])]);
+        const carrierIds = [...new Set(Object.values(locked.carriers))].filter(id => /^\d+$/.test(id)).map(Number);
+        const carriers = carrierIds.length ? await this.connection.getRepository(ctx, ShippingCarrier).find({ where: { id: In(carrierIds) }, relations: { logo: true } }) : [];
+        const consolidator = locked.consolidatorChannelId ? names.get(locked.consolidatorChannelId)?.name ?? null : null;
+        return channelIds.map(channelId => {
+            const carrier = carriers.find(item => String(item.id) === locked.carriers[channelId]);
+            return {
+                channelId, workshop: names.get(channelId)?.name ?? '', carrier: carrier?.name ?? 'Transportista', kind: carrier?.kind ?? 'COURIER',
+                logo: carrier?.logo ?? null, price: locked.shares[channelId] ?? 0, community: locked.community, consolidator,
+            };
+        });
     }
 
     async isComplete(ctx: RequestContext, order: Order) {

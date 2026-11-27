@@ -1,5 +1,5 @@
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { Allow, Ctx, ID, Permission, RequestContext, Transaction } from '@vendure/core';
+import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
+import { Allow, Ctx, ID, Order, Permission, RequestContext, Transaction } from '@vendure/core';
 import { CommunityShipmentService } from '../services/community-shipment.service';
 import { MarketplaceShippingService, type CarrierInput, type SettingsInput, type ShippingChoices, type ShippingQuote } from '../services/marketplace-shipping.service';
 
@@ -75,4 +75,13 @@ export class ShopShippingResolver {
 
     @Transaction() @Mutation() @Allow(Permission.Owner)
     async setMarketplaceShipping(@Ctx() ctx: RequestContext, @Args('input') input: ShippingChoices) { return present(await this.shipping.choose(ctx, input)); }
+}
+
+/** ECOMM-140: transportista y costo de cada taller en el detalle del pedido («Mis pedidos»). */
+@Resolver('Order')
+export class ShopOrderShippingResolver {
+    constructor(private shipping: MarketplaceShippingService) {}
+
+    @ResolveField()
+    marketplaceShippingDetails(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.shipping.orderDetails(ctx, order); }
 }

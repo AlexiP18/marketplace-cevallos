@@ -22,8 +22,9 @@ test('ECOMM-131: sin nada por pagar, el servidor lleva al pedido en «Mis pedido
     assert.match(actions, /if \(current\.error \|\| everyPartSubmitted\(current\.instructions \?\? \[\]\)\) \{\s*redirect\(\{href: `\/account\/orders\/\$\{encodeURIComponent\(orderCode\)\}\?pago=enviado`/);
     assert.match(actions, /item\.paid \|\| item\.proofStatus === 'PENDING' \|\| item\.proofStatus === 'APPROVED'/);
     const detail = read('features/account/routes/orders/[code]/order-detail.tsx');
-    assert.match(detail, /order\.state === 'ArrangingPayment' && \(/);
-    assert.match(detail, /<OrderPaymentPanel orderCode=\{order\.code\} \/>/);
+    assert.match(detail, /const awaitingPayment = order\.state === 'ArrangingPayment';/);
+    // ECOMM-140: en «Mis pedidos» el panel muestra solo el estado si ya no queda nada por pagar.
+    assert.match(detail, /<OrderPaymentPanel orderCode=\{order\.code\} variant="order" paymentSent=\{paymentSent\} \/>/);
     assert.match(detail, /import \{OrderPaymentPanel\} from '@\/features\/checkout\/order-payment';/, 'solo el módulo público de checkout');
     assert.match(read('features/account/routes/orders/[code]/page.tsx'), /params\.pago === 'enviado'/);
 });

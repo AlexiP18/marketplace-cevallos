@@ -53,6 +53,23 @@
     "paymentStatus": "Status",
     "transactionId": "Transaction ID",
     "shippingMethod": "Shipping Method",
+    "sameAsShipping": "Same as the shipping address.",
+    "communityShipping": "Community shipping: one parcel shipped by {consolidator}.",
+    "workshopOnDuty": "the workshop on duty",
+    "shippingFromWorkshop": "From {workshop}",
+    "paymentMethods": {
+      "transferencia-validada": "Transfer or wallet (receipt approved)",
+      "paypal": "PayPal",
+      "payphone": "Payphone"
+    },
+    "paymentStates": {
+      "Created": "Pending",
+      "Authorized": "Authorized",
+      "Settled": "Confirmed",
+      "Declined": "Declined",
+      "Cancelled": "Cancelled",
+      "Error": "Error"
+    },
     "qty": "Qty: {quantity}",
     "skuLabel": "SKU: {sku}",
     "addresses": "Addresses",

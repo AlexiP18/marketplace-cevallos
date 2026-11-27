@@ -49,7 +49,11 @@ export class MarketplaceCheckoutResolver {
     @Allow(Permission.Owner) @Query()
     async activeOrderPaymentInstructions(@Ctx() ctx: RequestContext, @Args('orderCode') orderCode?: string | null) {
         const orderId = await this.reservations.customerCheckoutOrderId(ctx, orderCode);
-        await this.activeReservationDeadline(ctx, orderId);
+        // ECOMM-140: con todas las reservas pagadas ya no hay plazo vigente, pero «Mis pedidos» sigue mostrando el estado
+        // del pago de cada taller (sin opciones para pagar).
+        const reservations = await this.reservations.forOrder(ctx, orderId);
+        const settled = reservations.length > 0 && reservations.every(reservation => reservation.status === 'PAID');
+        if (!settled) await this.activeReservationDeadline(ctx, orderId);
         return this.warehouse.paymentInstructions(ctx, orderId);
     }
     /**

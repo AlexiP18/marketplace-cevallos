@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import {Suspense} from 'react';
 import {query} from '@/platform/vendure/api';
-import {GetOrderDetailQuery} from '@/features/account/graphql';
+import {GetOrderDetailQuery, GetOrderExtrasQuery} from '@/features/account/graphql';
 import {getTranslations} from 'next-intl/server';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {OrderDetail} from './order-detail';
@@ -25,12 +25,16 @@ export default async function OrderDetailPage(props: OrderDetailPageProps) {
     const orderPromise = props.params.then(({code}) =>
         query(GetOrderDetailQuery, {code}, {useAuthToken: true, fetch: {}})
     );
+    // ECOMM-140: taller de cada línea y envío por taller; si falla, el detalle se muestra sin ellos.
+    const extrasPromise = props.params.then(({code}) =>
+        query(GetOrderExtrasQuery, {code}, {useAuthToken: true, fetch: {}}).then(result => result.data.orderByCode).catch(() => null)
+    );
     // ECOMM-131: el checkout llega aquí con `?pago=enviado` cuando ya no queda nada por pagar.
     const paymentSentPromise = props.searchParams.then(params => params.pago === 'enviado');
 
     return (
         <Suspense fallback={<div className="p-8 text-center">{t('loading')}</div>}>
-            <OrderDetail orderPromise={orderPromise} paymentSentPromise={paymentSentPromise} />
+            <OrderDetail orderPromise={orderPromise} extrasPromise={extrasPromise} paymentSentPromise={paymentSentPromise} />
         </Suspense>
     );
 }

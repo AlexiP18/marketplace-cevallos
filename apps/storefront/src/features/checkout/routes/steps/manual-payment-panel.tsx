@@ -28,7 +28,13 @@ import { whatsappPayHref, WhatsappPayLink } from "../../whatsapp-pay-link";
  * ECOMM-131: en el checkout llega `jobId` (la reserva recién hecha); en «Mis pedidos», `orderCode`. Una vez conocido
  * el código, todo se hace sobre ese pedido, porque deja de ser el carrito al pagar o enviar cada comprobante.
  */
-export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationLost }: { jobId?: string; orderCode?: string; kind?: WorkshopPaymentKind | null; onReservationLost?: () => void }) {
+export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationLost, variant = "checkout", paymentSent = false }: {
+  jobId?: string; orderCode?: string; kind?: WorkshopPaymentKind | null; onReservationLost?: () => void;
+  /** ECOMM-140: en «Mis pedidos», con todo enviado o pagado solo se muestra el estado del pago de cada taller. */
+  variant?: "checkout" | "order";
+  /** El comprador viene de enviar su último comprobante (`?pago=enviado`). */
+  paymentSent?: boolean;
+}) {
   const t = useTranslations("Checkout");
   const client = useQueryClient();
   const queryKey = ["payment-instructions", jobId || orderCode];
@@ -49,6 +55,8 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationL
       </p>
     );
   }
+  // ECOMM-140: en «Mis pedidos» un pedido sin reserva vigente (vencido o cancelado) no tiene nada que pagar aquí.
+  if (variant === "order" && (instructions.error || !instructions.data?.instructions)) return null;
   if (instructions.error || !instructions.data?.instructions) {
     // Si la reserva venció o ya no está disponible, el comprador puede volver a reservar sin recargar la página.
     return (
@@ -61,6 +69,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationL
   const { instructions: items = [], ...details } = instructions.data;
   const done = items.every((item) => item.paid || item.proofStatus === "PENDING" || item.proofStatus === "APPROVED");
   const allPaid = items.every((item) => item.paid);
+  if (variant === "order" && done && items.length) return <OrderPaymentStatus items={items} allPaid={allPaid} paymentSent={paymentSent} />;
   // ECOMM-123: «cada taller» solo con varios talleres.
   const title = items.length > 1 ? t("manualInstructionsTitle") : t("payToSingleTitle", { workshop: items[0]?.workshop ?? "" });
   return (
@@ -122,6 +131,8 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
   const status = instruction.proofStatus;
   const paid = instruction.paid;
   const canSend = !paid && (status === null || status === "REJECTED");
+  // ECOMM-140: con el comprobante en revisión o aprobado ya no se ofrecen los medios de pago; solo su estado.
+  const showOptions = canSend;
   const offered: WorkshopPaymentKind[] = [
     ...(instruction.paypal ? ["paypal" as const] : []),
     ...(instruction.wallets.length ? ["wallet" as const] : []),
@@ -167,7 +178,7 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
       {!instruction.acceptsManualPayment && !instruction.paypal && !paid && <p role="alert" className="text-sm text-destructive">{t("workshopNoManualPayment")}</p>}
 
       {/* ECOMM-123: coordinar el pago y la entrega con el taller por WhatsApp (app en el celular, WhatsApp Web en la computadora). */}
-      {whatsapp && (
+      {whatsapp && showOptions && (
         <div className="flex flex-col gap-2 rounded-xl border border-[#128C4A]/30 bg-[#128C4A]/5 p-3 sm:flex-row sm:items-center sm:justify-between" data-whatsapp-pay>
           <p className="text-sm">{t("whatsappPayHint", { workshop: instruction.workshop })}</p>
           <WhatsappPayLink href={whatsapp} label={t("whatsappPayButton")} className="shrink-0" />
@@ -179,7 +190,7 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
       )}
 
       {/* ECOMM-116: un bloque numerado por cada medio que ofrece el taller, separados por «o». */}
-      {!paid && options.length > 0 && (
+      {showOptions && options.length > 0 && (
         <ol className="space-y-0" aria-label={t("paymentOptionsFor", { workshop: instruction.workshop })}>
           {options.map((option, index) => (
             <li key={option}>
@@ -325,5 +336,49 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
         </div>
       )}
     </Card>
+  );
+}
+
+/**
+ * ECOMM-140: estado del pago de un pedido en «Mis pedidos» cuando no queda nada por pagar: cada taller con su
+ * comprobante en revisión o su pago confirmado, sin los medios de pago.
+ */
+function OrderPaymentStatus({ items, allPaid, paymentSent }: { items: PaymentInstruction[]; allPaid: boolean; paymentSent: boolean }) {
+  const t = useTranslations("Checkout");
+  return (
+    <section
+      role="status"
+      data-order-payment-status={allPaid ? "paid" : "review"}
+      className={`space-y-3 rounded-xl border p-4 text-sm ${allPaid ? "border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/30" : "border-amber-500/40 bg-amber-50 dark:bg-amber-950/20"}`}
+    >
+      <div className="flex gap-3">
+        {allPaid
+          ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+          : <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />}
+        <div>
+          <p className="font-semibold">{t(allPaid ? "orderPaidTitle" : "orderReviewTitle")}</p>
+          <p className="text-muted-foreground">{t(allPaid ? "orderPaidBody" : "orderReviewBody")}</p>
+        </div>
+      </div>
+      <ul className="divide-y rounded-lg border bg-background">
+        {items.map((item) => (
+          <li key={item.channelCode} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <span className="min-w-0 font-medium">{item.workshop}</span>
+            <span className="flex items-center gap-3">
+              <span className="font-mono"><Price value={item.amount} currencyCode={item.currencyCode} /></span>
+              {item.paid || item.proofStatus === "APPROVED"
+                ? <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{t("statusPaid")}</span>
+                : <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400"><Clock3 className="h-4 w-4" aria-hidden="true" />{t("statusInReview")}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!allPaid && paymentSent && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-muted-foreground">{t("keepShoppingWhileReview")}</p>
+          <Button render={<Link href="/" />} nativeButton={false} variant="outline" className="shrink-0">{t("keepShopping")}</Button>
+        </div>
+      )}
+    </section>
   );
 }

@@ -125,6 +125,12 @@ export const shippingShopApi = gql`
         community: MarketplaceCommunityShipping
         selected: MarketplaceShippingSelection
     }
+    "Envío de un pedido reservado por taller (ECOMM-140): transportista y parte del costo."
+    type OrderShippingDetail { channelId: ID! workshop: String! carrier: String! kind: String! logo: Asset price: Int! community: Boolean! consolidator: String }
+    extend type Order {
+        "Transportista y costo de cada taller del pedido, desde que se reservó; vacío antes."
+        marketplaceShippingDetails: [OrderShippingDetail!]!
+    }
     input MarketplaceShippingChoiceInput { channelId: ID! carrierId: ID! }
     input MarketplaceShippingInput { community: Boolean! choices: [MarketplaceShippingChoiceInput!]! }
     extend type Query {

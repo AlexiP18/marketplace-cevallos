@@ -2,7 +2,7 @@ import { OnApplicationBootstrap } from '@nestjs/common';
 import { OrderType } from '@vendure/common/lib/generated-types';
 import { EventBus, LanguageCode, Logger, OrderStateTransitionEvent, PluginCommonModule, VendurePlugin } from '@vendure/core';
 import { shippingAdminApi, shippingShopApi } from './api/shipping.graphql';
-import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopShippingResolver } from './api/shipping.resolver';
+import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopOrderShippingResolver, ShopShippingResolver } from './api/shipping.resolver';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification } from './entities/community-shipment.entity';
 import { CommunityShipmentService } from './services/community-shipment.service';
 import { CommunityShippingTurn } from './entities/community-shipping-turn.entity';
@@ -37,7 +37,7 @@ import { MarketplaceShippingService } from './services/marketplace-shipping.serv
         return config;
     },
     adminApiExtensions: { schema: shippingAdminApi, resolvers: [AdminShippingResolver, AdminCommunityShipmentResolver] },
-    shopApiExtensions: { schema: shippingShopApi, resolvers: [ShopShippingResolver] },
+    shopApiExtensions: { schema: shippingShopApi, resolvers: [ShopShippingResolver, ShopOrderShippingResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
 })
