@@ -16,6 +16,10 @@ import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
 import { PaymentProofSubmittedEvent } from '../events/payment-proof-submitted.event';
+import { DispatchDocumentsSentEvent } from '../events/dispatch-documents-sent.event';
+import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-document.entity';
+import { DISPATCH_DOCUMENT_LIMITS, validateDispatchDocument } from './dispatch-document';
+import { MarketplaceShippingService } from '../../shipping/services/marketplace-shipping.service';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
 type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string };
@@ -23,6 +27,8 @@ type PlacementInput = { variantId: ID; sourceLocationId: ID; shelfId: ID; quanti
 type MoveInput = { variantId: ID; fromShelfId: ID; toShelfId: ID; quantity: number; reason: string };
 type ScanInput = { orderLineId: ID; shelfId: ID; code: string };
 type WarehouseScope = { channel: Channel; slug: string };
+/** ECOMM-141: datos opcionales del despacho. Importes en centavos. */
+export type DispatchDetailsInput = { carrierId?: ID | null; shippingCost?: number | null; packageValue?: number | null; weightKg?: number | null; sendToCustomer?: boolean | null };
 
 @Injectable()
 export class WarehouseService {
@@ -37,6 +43,7 @@ export class WarehouseService {
         private reservations: WarehouseReservation,
         private sellerProfiles: SellerProfileService,
         private events: EventBus,
+        private shipping: MarketplaceShippingService,
     ) {}
 
     private async operationalOrder(ctx: RequestContext, orderId: ID, lock = false) {
@@ -77,6 +84,8 @@ export class WarehouseService {
             id: String(order.id), code: order.code, state: order.state, total: order.totalWithTax, currency: order.currencyCode,
             customer: order.customer ? `${order.customer.firstName} ${order.customer.lastName}` : '',
             email: order.customer?.emailAddress || '', address: order.shippingAddress,
+            // ECOMM-141: para el visor del comprobante.
+            phone: order.customer?.phoneNumber || order.shippingAddress?.phoneNumber || '', placedAt: order.orderPlacedAt ?? order.createdAt,
             lines: order.lines.map(line => ({ id: String(line.id), sku: line.productVariant.sku, name: line.productVariant.translations?.[0]?.name || line.productVariant.sku, quantity: line.quantity, total: line.proratedLinePriceWithTax })),
             operation: records.find(record => record.orderId === Number(order.id))?.details || {},
         }));
@@ -247,22 +256,105 @@ export class WarehouseService {
         return true;
     }
 
-    async dispatch(ctx: RequestContext, orderId: ID, carrier: string, trackingCode: string) {
+    /**
+     * ECOMM-141: despacho del pedido de un taller. Además del transportista y la guía, guarda el costo del envío, el peso
+     * y el valor del paquete; si se pide, envía al comprador los documentos adjuntos.
+     */
+    async dispatch(ctx: RequestContext, orderId: ID, carrier: string, trackingCode: string, details: DispatchDetailsInput = {}) {
         const order = await this.operationalOrder(ctx, orderId, true);
         if (order.state !== 'PaymentSettled' || order.payments.filter(payment => payment.state === 'Settled').reduce((sum, payment) => sum + payment.amount, 0) < order.totalWithTax) throw new UserInputError('El pago debe estar confirmado por el total antes de despachar.');
         if (carrier.trim().length < 3 || carrier.length > 150 || trackingCode.trim().length < 3 || trackingCode.length > 100) throw new UserInputError('Ingresa el transportista y número de guía válidos.');
+        const money = (value: number | null | undefined, label: string) => {
+            if (value == null) return null;
+            if (!Number.isSafeInteger(value) || value < 0 || value > 10_000_000) throw new UserInputError(`Revisa ${label}.`);
+            return value;
+        };
+        const shippingCost = money(details.shippingCost, 'el costo del envío');
+        const packageValue = money(details.packageValue, 'el valor del paquete');
+        if (details.weightKg != null && (!Number.isFinite(details.weightKg) || details.weightKg <= 0 || details.weightKg > 200)) throw new UserInputError('El peso del paquete debe estar entre 0 y 200 kg.');
         for (const line of order.lines) {
             const scanned = await this.connection.getRepository(ctx, WarehousePickScan).count({ where: { orderLineId: Number(line.id) } });
             if (scanned < line.quantity) throw new UserInputError('Faltan pares por validar en el alistamiento.');
         }
+        const carriers = await this.shipping.offeredCarriers(ctx).catch(() => []);
+        const chosen = details.carrierId ? carriers.find(item => item.id === String(details.carrierId)) : undefined;
+        if (details.carrierId && !chosen) throw new UserInputError('El transportista elegido no está en la lista de tu almacén.');
         const fulfillment = await this.orderService.createFulfillment(ctx, { lines: order.lines.map(line => ({ orderLineId: line.id, quantity: line.quantity })), handler: { code: 'manual-fulfillment', arguments: [{ name: 'method', value: carrier.trim() }, { name: 'trackingCode', value: trackingCode.trim() }] } });
         if (isGraphQlErrorResult(fulfillment)) throw new UserInputError(fulfillment.message);
         const transition = await this.fulfillments.transitionToState(ctx, fulfillment.id, 'Shipped');
         if (isGraphQlErrorResult(transition)) throw new UserInputError(transition.message);
         const repo = this.connection.getRepository(ctx, WarehouseOrderOperation);
         const record = await repo.findOne({ where: { channelId: Number(ctx.channelId), orderId: Number(orderId) } }) || new WarehouseOrderOperation({ channelId: Number(ctx.channelId), orderId: Number(orderId), details: {} });
-        record.details = { ...record.details, delivery: { carrier: carrier.trim(), trackingCode: trackingCode.trim(), date: new Date().toISOString(), actor: String(ctx.activeUserId), fulfillmentId: String(fulfillment.id), code: `NE-${ctx.channelId}-${order.code}` } };
+        record.details = { ...record.details, delivery: {
+            carrier: carrier.trim(), trackingCode: trackingCode.trim(), date: new Date().toISOString(), actor: String(ctx.activeUserId), fulfillmentId: String(fulfillment.id), code: `NE-${ctx.channelId}-${order.code}`,
+            carrierId: chosen?.id ?? null, trackingUrl: chosen?.trackingUrl ? chosen.trackingUrl.replace('{guia}', encodeURIComponent(trackingCode.trim())) : '',
+            shippingCost, packageValue, weightKg: details.weightKg ?? null,
+        } };
         await repo.save(record);
+        if (details.sendToCustomer) await this.sendDispatchDocuments(ctx, orderId);
+        return true;
+    }
+
+    /** ECOMM-141: datos para el formulario de despacho: lo que eligió el comprador, el peso y los documentos. */
+    async dispatchDetails(ctx: RequestContext, orderId: ID) {
+        const order = await this.operationalOrder(ctx, orderId);
+        const shipping = await this.shipping.sellerOrderShipping(ctx, order).catch(() => null);
+        return {
+            shipping, packageValue: order.subTotalWithTax,
+            carriers: await this.shipping.offeredCarriers(ctx).catch(() => []),
+            documents: await this.dispatchDocuments(ctx, order.id),
+        };
+    }
+
+    private dispatchDocuments(ctx: RequestContext, orderId: ID) {
+        return this.connection.getRepository(ctx, WarehouseDispatchDocument).find({ where: { channelId: Number(ctx.channelId), orderId: Number(orderId) }, order: { id: 'ASC' } });
+    }
+
+    /** Guía de remisión o factura electrónica del pedido (hasta 6, de 1 MB cada una). */
+    async addDispatchDocument(ctx: RequestContext, input: { orderId: ID; kind: string; fileName: string; file: string }) {
+        const order = await this.operationalOrder(ctx, input.orderId, true);
+        if (!['PaymentSettled', 'PartiallyFulfilled', 'Shipped', 'PartiallyShipped', 'Delivered'].includes(order.state)) throw new UserInputError('Los documentos del despacho se adjuntan con el pago confirmado.');
+        const checked = validateDispatchDocument(input);
+        const repo = this.connection.getRepository(ctx, WarehouseDispatchDocument);
+        if (await repo.count({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } }) >= DISPATCH_DOCUMENT_LIMITS.perOrder) throw new UserInputError(`Cada pedido admite hasta ${DISPATCH_DOCUMENT_LIMITS.perOrder} documentos.`);
+        const saved = await repo.save(new WarehouseDispatchDocument({ channelId: Number(ctx.channelId), orderId: Number(order.id), ...checked, uploadedBy: String(ctx.activeUserId), data: input.file }));
+        return { id: saved.id, kind: saved.kind, fileName: saved.fileName, mimeType: saved.mimeType, size: saved.size, createdAt: saved.createdAt };
+    }
+
+    private async ownDocument(ctx: RequestContext, id: ID, withData = false) {
+        await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
+        const query = this.connection.getRepository(ctx, WarehouseDispatchDocument).createQueryBuilder('doc').where('doc.id = :id AND doc.channelId = :channel', { id: Number(id), channel: ctx.channelId });
+        if (withData) query.addSelect('doc.data');
+        const document = await query.getOne();
+        if (!document) throw new ForbiddenError();
+        return document;
+    }
+
+    async removeDispatchDocument(ctx: RequestContext, id: ID) {
+        const document = await this.ownDocument(ctx, id);
+        await this.connection.getRepository(ctx, WarehouseDispatchDocument).delete({ id: document.id });
+        return true;
+    }
+
+    async dispatchDocument(ctx: RequestContext, id: ID) {
+        return (await this.ownDocument(ctx, id, true)).data;
+    }
+
+    /** ECOMM-141: envía al comprador los documentos del despacho por correo (también se puede repetir después). */
+    async sendDispatchDocuments(ctx: RequestContext, orderId: ID) {
+        const order = await this.operationalOrder(ctx, orderId);
+        const record = await this.connection.getRepository(ctx, WarehouseOrderOperation).findOne({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } });
+        const delivery = record?.details?.delivery;
+        if (!delivery) throw new UserInputError('Primero confirma el despacho.');
+        if (!order.customer?.emailAddress) throw new UserInputError('El pedido no tiene el correo del comprador.');
+        const documents = await this.connection.getRepository(ctx, WarehouseDispatchDocument).createQueryBuilder('doc').addSelect('doc.data')
+            .where('doc.channelId = :channel AND doc.orderId = :order', { channel: ctx.channelId, order: order.id }).orderBy('doc.id', 'ASC').getMany();
+        await this.events.publish(new DispatchDocumentsSentEvent(ctx, order.id, {
+            carrier: delivery.carrier, trackingCode: delivery.trackingCode, trackingUrl: delivery.trackingUrl ?? '',
+            shippingCost: delivery.shippingCost ?? null, weightKg: delivery.weightKg ?? null, packageValue: delivery.packageValue ?? null,
+        }, documents.map(document => ({ fileName: document.fileName, mimeType: document.mimeType, base64: document.data.slice(document.data.indexOf(',') + 1) }))));
+        record!.details = { ...record!.details, delivery: { ...delivery, sentToCustomerAt: new Date().toISOString(), sentDocuments: documents.length } };
+        await this.connection.getRepository(ctx, WarehouseOrderOperation).save(record!);
         return true;
     }
 

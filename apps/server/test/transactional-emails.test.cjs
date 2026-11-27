@@ -36,7 +36,7 @@ test('convierte los marcadores de RGE Studio en Handlebars y falla si queda algu
 
 test('cada manejador tiene su plantilla de RGE y el asunto coincide con el título del correo', () => {
     const types = handlers.calzarteEmailHandlers.map(handler => handler.type);
-    assert.equal(new Set(types).size, 18);
+    assert.equal(new Set(types).size, 19, 'ECOMM-141 agrega «dispatch-documents»');
     assert.deepEqual(fs.readdirSync(templatesDir).filter(name => !name.includes('.')).sort(), [...types].sort(), 'sin plantillas huérfanas (MJML de Vendure eliminado)');
     for (const type of types) {
         const html = template(type);

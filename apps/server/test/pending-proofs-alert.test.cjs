@@ -35,7 +35,9 @@ test('ECOMM-120: Pagos y despacho muestra estados en español, pendientes primer
     const page = read('warehouse/dashboard/dispatch-page.tsx');
     assert.doesNotMatch(page, /<select[^>]*value=\{selected\}/, 'los pedidos ya no van en un desplegable');
     assert.match(page, /ArrangingPayment: 'Pendiente de pago'/);
-    assert.match(page, /awaitingReview\(order\) \? 0/);
+    // ECOMM-141: el orden (comprobantes por revisar primero, en orden de llegada) vive en dispatch-tabs.ts.
+    assert.match(page, /PENDING: sortForTab\(orders\.filter\(order => reviewTab\(order\) === 'PENDING'\), 'PENDING'\)/);
+    assert.match(read('warehouse/dashboard/dispatch-tabs.ts'), /const waiting = \(order: T\) => \(order\.operation\.status === 'PENDING' \? 0 : 1\);/);
     assert.match(page, /get\('pedido'\)/);
     assert.match(page, /refetchInterval: 60_000/);
     const { emailLinks } = (require('ts-node').register({ transpileOnly: true, project: path.join(__dirname, '../tsconfig.json') }), require('../src/plugins/notifications/email-format'));

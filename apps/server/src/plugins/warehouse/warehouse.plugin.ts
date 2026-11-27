@@ -10,21 +10,25 @@ import { WarehouseService } from './services/warehouse.service';
 import { WarehouseOrderOperation } from './entities/warehouse-order-operation.entity';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
 import { MultivendorPlugin } from '../multivendor/multivendor.plugin';
+import { ShippingPlugin } from '../shipping/shipping.plugin';
+import { WarehouseDispatchDocument } from './entities/warehouse-dispatch-document.entity';
 import { APP_GUARD } from '@nestjs/core';
 import { WarehouseManualPaymentGuard } from './api/warehouse-manual-payment.guard';
 import { WarehouseReservation } from './services/warehouse-reservation';
 
 @VendurePlugin({
-    imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin],
-    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation],
+    imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
+    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument],
     providers: [WarehouseService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],
     adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
     configuration: config => {
-        // A 512 KB receipt needs up to 700 KB as base64 inside GraphQL JSON.
-        config.apiOptions.middleware = [...(config.apiOptions.middleware || []), ...[config.apiOptions.shopApiPath || 'shop-api', config.apiOptions.adminApiPath || 'admin-api'].map(route => ({route: '/' + route, beforeListen: true, handler: json({limit: '1mb'})}))];
+        // A 512 KB receipt needs up to 700 KB as base64 inside GraphQL JSON. ECOMM-141: the Admin API also takes dispatch
+        // documents of up to 1 MB (about 1.4 MB as base64); the public Shop API keeps 1 MB.
+        const limits: Array<[string, string]> = [[config.apiOptions.shopApiPath || 'shop-api', '1mb'], [config.apiOptions.adminApiPath || 'admin-api', '2mb']];
+        config.apiOptions.middleware = [...(config.apiOptions.middleware || []), ...limits.map(([route, limit]) => ({route: '/' + route, beforeListen: true, handler: json({limit})}))];
         config.authOptions.customPermissions.push(new PermissionDefinition({ name: 'ManageWarehouseDispatch', description: 'Validar pagos y despachar pedidos del almacén' }));
         return config;
     },

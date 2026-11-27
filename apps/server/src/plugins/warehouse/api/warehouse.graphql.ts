@@ -17,6 +17,13 @@ export const warehouseAdminApi = gql`
     type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! }
     type WarehouseKardex { totalItems: Int! items: [WarehouseKardexEntry!]! }
     type WarehouseKardexActor { id: ID! name: String! }
+    type WarehouseDispatchDocument { id: ID! createdAt: DateTime! kind: String! fileName: String! mimeType: String! size: Int! }
+    type WarehouseDispatchCarrier { id: ID! name: String! kind: String! trackingUrl: String! }
+    type WarehouseDispatchShipping { weightKg: Float! carrierId: ID carrier: String price: Int community: Boolean! consolidator: String }
+    "ECOMM-141: datos para despachar un pedido: lo elegido por el comprador, los transportistas del almacén y los documentos."
+    type WarehouseDispatchDetails { shipping: WarehouseDispatchShipping packageValue: Int! carriers: [WarehouseDispatchCarrier!]! documents: [WarehouseDispatchDocument!]! }
+    "Importes en centavos y peso en kg."
+    input WarehouseDispatchInput { carrierId: ID shippingCost: Int packageValue: Int weightKg: Float sendToCustomer: Boolean }
     input CreateWarehouseShelfInput { code: String! description: String sourceLocationId: ID }
     input WarehouseStockInput { variantId: ID! shelfId: ID! quantity: Int! reason: String }
     input WarehousePlacementInput { variantId: ID! sourceLocationId: ID! shelfId: ID! quantity: Int! }
@@ -28,6 +35,9 @@ export const warehouseAdminApi = gql`
         warehousePaymentProof(orderId: ID!): String!
         "Comprobantes de clientes del almacén activo pendientes de revisión."
         warehousePendingProofCount: Int!
+        warehouseDispatchDetails(orderId: ID!): WarehouseDispatchDetails!
+        "Archivo de un documento del despacho, como data URL."
+        warehouseDispatchDocument(id: ID!): String!
         warehouseShelves: [WarehouseShelf!]!
         warehouseInventory(search: String): [WarehouseStock!]!
         "Variante del almacén activo para un QR individual SBX1 o un código de barras con el SKU (solo lectura)."
@@ -40,7 +50,12 @@ export const warehouseAdminApi = gql`
     extend type Mutation {
         saveWarehousePaymentProof(orderId: ID!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean!
         reviewWarehousePayment(orderId: ID!, approve: Boolean!, reason: String): Boolean!
-        dispatchWarehouseOrder(orderId: ID!, carrier: String!, trackingCode: String!): Boolean!
+        dispatchWarehouseOrder(orderId: ID!, carrier: String!, trackingCode: String!, details: WarehouseDispatchInput): Boolean!
+        "Guía de remisión (PDF, PNG o JPG) o factura electrónica (PDF o XML), como data URL de hasta 1 MB."
+        addWarehouseDispatchDocument(orderId: ID!, kind: String!, fileName: String!, file: String!): WarehouseDispatchDocument!
+        removeWarehouseDispatchDocument(id: ID!): Boolean!
+        "Envía al comprador, por correo, los datos del despacho y sus documentos."
+        sendWarehouseDispatchDocuments(orderId: ID!): Boolean!
         createWarehouseShelf(input: CreateWarehouseShelfInput!): WarehouseShelf!
         receiveWarehouseStock(input: WarehouseStockInput!): WarehouseReceipt!
         placeWarehouseStock(input: WarehousePlacementInput!): WarehouseReceipt!

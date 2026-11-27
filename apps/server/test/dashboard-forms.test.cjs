@@ -28,5 +28,7 @@ test('Pagos y despacho envía el comprobante y el despacho, y muestra el resulta
     const page = fs.readFileSync(path.join(root, 'warehouse/dashboard/dispatch-page.tsx'), 'utf8');
     assert.match(page, /<Button type="submit" disabled=\{busy\}>\{busy \? 'Guardando…' : 'Guardar comprobante'\}<\/Button>/);
     assert.match(page, /<Button type="submit"[^>]*>[^<]*Confirmar despacho/);
-    assert.ok(page.indexOf('role="status"') > page.indexOf('Confirmar despacho'), 'el mensaje va después de las acciones');
+    // ECOMM-141: cada sección muestra su mensaje (`notice`) al final, después de sus acciones.
+    const panel = page.slice(page.indexOf('function DispatchPanel'));
+    assert.ok(panel.lastIndexOf('{notice}') > panel.indexOf('Confirmar despacho'), 'el mensaje va después de las acciones');
 });

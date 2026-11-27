@@ -6,8 +6,9 @@ import {
 import { EmailEventListener } from '@vendure/email-plugin';
 import { MarketplaceOrderReservedEvent } from '../marketplace/events/order-reserved.event';
 import { PaymentProofSubmittedEvent } from '../warehouse/events/payment-proof-submitted.event';
+import { DispatchDocumentsSentEvent } from '../warehouse/events/dispatch-documents-sent.event';
 import { MarketplaceReservationExtendedEvent } from '../marketplace/events/reservation-extended.event';
-import { orderCancelledVars, orderPlacedVars, reservationExtendedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
+import { dispatchDocumentsVars, orderCancelledVars, orderPlacedVars, reservationExtendedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
 import { SellerRegisteredEvent } from '../multivendor/events/seller-registered.event';
 import { SellerProfileStatusChangedEvent } from '../multivendor/events/seller-profile-status-changed.event';
 import { SellerProfileStatus } from '../multivendor/types';
@@ -121,6 +122,16 @@ export const orderShippedHandler = new EmailEventListener('order-shipped')
     .setSubject('Tu pedido {{ orderCode }} va en camino')
     .setTemplateVars((event, globals) => orderShippedVars(event.data, links(globals)));
 
+/** ECOMM-141: el taller envía al comprador la guía de remisión y la factura electrónica, adjuntas. */
+export const dispatchDocumentsHandler = new EmailEventListener('dispatch-documents')
+    .on(DispatchDocumentsSentEvent)
+    .loadData(({ event, injector }) => data(injector).sellerOrder(event.ctx, event.orderId))
+    .setRecipient(event => event.data.recipient)
+    .setFrom(FROM)
+    .setSubject('Documentos del envío de tu pedido {{ orderCode }}')
+    .setAttachments(event => event.documents.map(document => ({ filename: document.fileName, content: document.base64, encoding: 'base64', contentType: document.mimeType })))
+    .setTemplateVars((event, globals) => dispatchDocumentsVars(event.data, event.dispatch, event.documents, links(globals)));
+
 /** Comprobante rechazado, reserva vencida o pedido completo cancelado, con el motivo que quedó en el historial. */
 export const orderCancelledHandler = new EmailEventListener('order-cancelled')
     .on(OrderStateTransitionEvent)
@@ -208,6 +219,6 @@ export const sellerSuspendedHandler = new EmailEventListener('seller-suspended')
 
 export const calzarteEmailHandlers = [
     emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler, administratorPasswordResetHandler,
-    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler,
+    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, dispatchDocumentsHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler,
     sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler,
 ];

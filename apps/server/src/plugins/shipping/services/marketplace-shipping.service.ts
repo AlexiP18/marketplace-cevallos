@@ -351,6 +351,29 @@ export class MarketplaceShippingService {
         });
     }
 
+    /**
+     * ECOMM-141: datos para despachar el pedido de un taller: el transportista y el costo que eligió el comprador (del
+     * pedido principal) y el peso de sus pares. Lo usa Bodega para precargar el despacho.
+     */
+    async sellerOrderShipping(ctx: RequestContext, sellerOrder: Order) {
+        const channelId = String(sellerOrder.lines?.[0]?.sellerChannelId ?? ctx.channelId);
+        const settings = await this.settingsFor(ctx, channelId);
+        const lines = (await this.groups(ctx, sellerOrder)).get(channelId) ?? [];
+        const weightKg = linesWeight(lines, settings.defaultPairWeightKg);
+        const aggregate = sellerOrder.aggregateOrderId ? await this.connection.getRepository(ctx, Order).findOne({ where: { id: sellerOrder.aggregateOrderId } }) : null;
+        const detail = aggregate ? (await this.orderDetails(ctx, aggregate)).find(item => item.channelId === channelId) ?? null : null;
+        const locked = aggregate ? this.readChoices(aggregate)?.locked : null;
+        return { weightKg, carrierId: locked?.carriers?.[channelId] ?? null, carrier: detail?.carrier ?? null, price: detail?.price ?? null, community: detail?.community ?? false, consolidator: detail?.consolidator ?? null };
+    }
+
+    /** ECOMM-141: transportistas que ofrece el almacén activo, para elegir con cuál despacha. */
+    async offeredCarriers(ctx: RequestContext) {
+        const { channelId } = await this.scope(ctx, false);
+        if (channelId == null) return [];
+        return this.effective(await this.baseCarriers(ctx), await this.preferences(ctx, channelId)).filter(carrier => carrier.offered)
+            .map(carrier => ({ id: String(carrier.id), name: carrier.name, kind: carrier.kind, trackingUrl: carrier.trackingUrl }));
+    }
+
     async isComplete(ctx: RequestContext, order: Order) {
         try { await this.breakdown(ctx, order); return true; } catch { return false; }
     }

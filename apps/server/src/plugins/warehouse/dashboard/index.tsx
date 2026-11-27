@@ -4,9 +4,12 @@ import { WarehousePage } from './warehouse-page';
 import { DispatchPage } from './dispatch-page';
 import { ReservationCountdown } from './reservation-countdown';
 import { pendingProofsAlert } from './pending-proofs-alert';
+import { PendingReviewNotice } from './pending-review-notice';
 
 defineDashboardExtension({
     alerts: [pendingProofsAlert],
+    // ECOMM-141: aviso al iniciar sesión cuando hay pagos por revisar.
+    customProviders: [{ id: 'warehouse-pending-review-notice', location: 'layout', component: PendingReviewNotice }],
     pageBlocks: [{ id: 'warehouse-order-reservation-clock', title: 'Reserva de existencias', location: { pageId: 'order-detail', column: 'side', position: { blockId: 'state', order: 'after' } }, component: ({ context }) => <ReservationCountdown orderId={String(context.entity.id)} /> }],
     navSections: [{ id: 'warehouse', title: 'Bodega', icon: Boxes, order: 56 }],
     routes: [
