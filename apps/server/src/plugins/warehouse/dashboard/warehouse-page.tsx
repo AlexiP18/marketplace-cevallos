@@ -1,17 +1,19 @@
-import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { type FormEvent, useState } from 'react';
+import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Search, X } from 'lucide-react';
+import { matchesPickLine, pickLineLabel } from './pick-line-search';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 
 type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number };
 type Stock = { variantId: string; sku: string; variantName: string; shelfId: string; shelfCode: string; onHand: number; allocated: number; available: number };
 type Unlocated = { variantId: string; sourceLocationId: string; sku: string; sourceName: string; onHand: number; allocated: number };
-type PickOrder = { id: string; code: string; state: string; lines: Array<{ id: string; variantId: string; sku: string; quantity: number; scanned: number; unlocated: number; shelves: Array<{ shelfId: string; code: string; quantity: number; scanned: number }> }> };
+type PickOrder = { id: string; code: string; state: string; lines: Array<{ id: string; variantId: string; sku: string; productName: string; productCode: string; variantName: string; quantity: number; scanned: number; unlocated: number; shelves: Array<{ shelfId: string; code: string; quantity: number; scanned: number }> }> };
 type KardexEntry = { id: string; createdAt: string; type: string; quantity: number; sku: string; modelCode?: string; locationCode: string; actorUserId?: string; actorName?: string; operation?: string; reason?: string; onHandAfter: number; allocatedAfter: number };
 
 const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs } }`;
 const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
 const unlocatedQuery = `query WarehouseUnlocated { warehouseUnlocatedStock { variantId sourceLocationId sku sourceName onHand allocated } }`;
-const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state lines { id variantId sku quantity scanned unlocated shelves { shelfId code quantity scanned } } } }`;
+const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } } } }`;
 const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason onHandAfter allocatedAfter } } }`;
 const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors { id name } }`;
 const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
@@ -180,6 +182,54 @@ function Receipts() {
     </div>;
 }
 
+type PickLineOption = PickOrder['lines'][number] & { orderCode: string };
+
+/**
+ * ECOMM-145: buscador de líneas por código del pedido, nombre o código del producto, variante o SKU. Sin elegir una, cada
+ * QR se asigna solo a la línea pendiente de su variante.
+ */
+function LineSearch({ orders, value, onChange }: { orders: PickOrder[]; value: string; onChange: (id: string) => void }) {
+    const options = useMemo<PickLineOption[]>(() => orders.flatMap(order => order.lines.filter(line => line.scanned < line.quantity || line.id === value).map(line => ({ ...line, orderCode: order.code }))), [orders, value]);
+    const selected = options.find(option => option.id === value);
+    const [text, setText] = useState('');
+    const [open, setOpen] = useState(false);
+    const [active, setActive] = useState(0);
+    const box = useRef<HTMLDivElement>(null);
+    const matches = options.filter(option => matchesPickLine(option, text)).slice(0, 30);
+    useEffect(() => {
+        const close = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+        document.addEventListener('pointerdown', close);
+        return () => document.removeEventListener('pointerdown', close);
+    }, []);
+    const choose = (option: PickLineOption) => { onChange(option.id); setText(''); setOpen(false); };
+    return <div ref={box} className="relative text-sm" data-line-search>
+        <label htmlFor="pick-line-search" className="block">Línea de pedido</label>
+        <div className="relative mt-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input id="pick-line-search" role="combobox" aria-expanded={open} aria-controls="pick-line-options" aria-autocomplete="list" autoComplete="off"
+                className={`${fieldClass} pl-8 pr-8`} placeholder={selected ? pickLineLabel(selected) : 'Busca por pedido, producto, código o SKU'}
+                value={text} onFocus={() => setOpen(true)} onChange={event => { setText(event.target.value); setOpen(true); setActive(0); }}
+                onKeyDown={event => {
+                    if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); setActive(index => Math.min(index + 1, matches.length - 1)); }
+                    if (event.key === 'ArrowUp') { event.preventDefault(); setActive(index => Math.max(index - 1, 0)); }
+                    if (event.key === 'Enter' && open && matches[active]) { event.preventDefault(); choose(matches[active]); }
+                    if (event.key === 'Escape') setOpen(false);
+                }} />
+            {(selected || text) && <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Quitar la línea elegida" onClick={() => { onChange(''); setText(''); }}><X className="size-4" /></button>}
+        </div>
+        {selected && !text && <p className="mt-1 truncate text-xs text-muted-foreground" title={pickLineLabel(selected)}>Elegida: {pickLineLabel(selected)}</p>}
+        {open && <ul id="pick-line-options" role="listbox" className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
+            {matches.length ? matches.map((option, index) => <li key={option.id} role="option" aria-selected={option.id === value}
+                className={`cursor-pointer rounded px-2 py-1.5 ${index === active ? 'bg-muted' : ''} ${option.id === value ? 'font-semibold' : ''}`}
+                onMouseEnter={() => setActive(index)} onMouseDown={event => { event.preventDefault(); choose(option); }}>
+                <span className="block font-mono text-xs text-muted-foreground">{option.orderCode} · {option.sku}</span>
+                <span className="block">{option.productName}{option.productCode ? ` (${option.productCode})` : ''} · {option.variantName}</span>
+                <span className="block text-xs text-muted-foreground">{option.scanned} de {option.quantity} pares validados</span>
+            </li>) : <li className="px-2 py-1.5 text-muted-foreground">No hay líneas pendientes que coincidan.</li>}
+        </ul>}
+    </div>;
+}
+
 function Picking() {
     const { activeChannel } = useChannel();
     const client = useQueryClient();
@@ -203,23 +253,31 @@ function Picking() {
         throw new Error(`${found.sku} no está pendiente en ningún pedido por alistar.`);
     }
 
-    async function scan(value: string) {
+    /** ECOMM-145: devuelve si el par se validó, para que la cámara marque el recuadro en verde y se cierre. */
+    async function scan(value: string): Promise<boolean> {
         setBusy(true); setMessage('');
         try {
             const { line, shelf } = await target(value);
             const response = await api.mutate(scanMutation, { input: { orderLineId: line, shelfId: shelf, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
-            setSuccess(true); setMessage(`✓ Coincide. ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected} pares validados en ${response.scanWarehousePair.shelfCode}.`);
-            setCode(''); if (response.scanWarehousePair.scanned >= response.scanWarehousePair.expected) { setLineId(''); setShelfId(''); }
+            const done = response.scanWarehousePair.scanned >= response.scanWarehousePair.expected;
+            const text = `✓ Par validado. ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected} pares en ${response.scanWarehousePair.shelfCode}.${done ? ' Línea completa.' : ''}`;
+            setSuccess(true); setMessage(text);
+            toast.success(text);
+            setCode(''); if (done) { setLineId(''); setShelfId(''); }
             await client.invalidateQueries({ queryKey: ['warehouse-picking', activeChannel?.id] });
-        } catch (error) { setSuccess(false); setMessage(`✗ ${messageOf(error)}`); } finally { setBusy(false); }
+            return true;
+        } catch (error) { setSuccess(false); setMessage(`✗ ${messageOf(error)}`); return false; } finally { setBusy(false); }
     }
 
     return <div className="mx-auto max-w-7xl space-y-5 p-6">
         <div><h1 className="text-2xl font-semibold">Alistamiento con QR</h1><p className="text-sm text-muted-foreground">El pedido indica las perchas asignadas. Escanea cada caja antes del despacho, con un lector o con la cámara del celular. Usa etiquetas nuevas con QR individual.</p></div>
         {error && <p role="alert" className="text-destructive">No se pudieron cargar los pedidos del almacén.</p>}
         <PermissionGuard requires="ReadProduct"><Card><CardHeader><CardTitle>Validar par físico</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-3"><label className="block text-sm">Línea de pedido<select className={fieldClass} value={lineId} onChange={event => { setLineId(event.target.value); setShelfId(''); }}><option value="">Selecciona pedido y variante</option>{data?.warehousePickOrders.flatMap(order => order.lines.map(line => <option key={line.id} value={line.id}>{order.code} · {line.sku} · {line.scanned}/{line.quantity}</option>))}</select></label><label className="block text-sm">Percha<select className={fieldClass} value={shelfId} onChange={event => setShelfId(event.target.value)}><option value="">Selecciona la ubicación</option>{selectedLine?.shelves.map(shelf => <option key={shelf.shelfId} value={shelf.shelfId}>{shelf.code} · {shelf.scanned}/{shelf.quantity}</option>)}</select></label></div>
-            <div className="space-y-3"><CodeScanner kinds={['qr']} continuous onCode={value => void scan(value)} label="Escanear cajas con la cámara" /><p className="text-xs text-muted-foreground">Sin elegir línea, cada QR se asigna solo a la línea y percha pendientes de su variante.</p><form onSubmit={event => { event.preventDefault(); void scan(code); }} className="flex gap-2"><input className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="QR individual de la caja" aria-label="Código QR leído" /><Button type="submit" disabled={busy || !code.trim()}>Validar</Button></form>{message && <p role="status" className={`rounded-md p-2 text-sm ${success ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'}`}>{message}</p>}</div>
+            <div className="space-y-3">
+                <LineSearch orders={data?.warehousePickOrders ?? []} value={lineId} onChange={id => { setLineId(id); setShelfId(''); }} />
+                <label className="block text-sm">Percha<select className={fieldClass} value={shelfId} onChange={event => setShelfId(event.target.value)}><option value="">Selecciona la ubicación</option>{selectedLine?.shelves.map(shelf => <option key={shelf.shelfId} value={shelf.shelfId}>{shelf.code} · {shelf.scanned}/{shelf.quantity}</option>)}</select></label>
+            </div>
+            <div className="space-y-3"><CodeScanner kinds={['qr']} continuous closeOnSuccess onCode={scan} label="Escanear caja con la cámara" /><p className="text-xs text-muted-foreground">Sin elegir línea, cada QR se asigna solo a la línea y percha pendientes de su variante.</p><form onSubmit={event => { event.preventDefault(); void scan(code); }} className="flex gap-2"><input className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="QR individual de la caja" aria-label="Código QR leído" /><Button type="submit" disabled={busy || !code.trim()}>Validar</Button></form>{message && <p role={success ? 'status' : 'alert'} className={`flex items-start gap-2 rounded-md p-2 text-sm ${success ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-900'}`}>{success && <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}{message}</p>}</div>
         </CardContent></Card></PermissionGuard>
         <div className="space-y-4">{data?.warehousePickOrders.map(order => <Card key={order.id}><CardHeader><CardTitle>Pedido {order.code}</CardTitle></CardHeader><CardContent>{order.lines.filter(line => line.unlocated > 0).map(line => <p key={line.id} role="alert" className="mb-3 rounded-md bg-amber-100 p-3 text-sm text-amber-950">{line.sku}: {line.unlocated} pares reservados sin percha activa. El administrador debe regularizar esta reserva antes del alistamiento y despacho.</p>)}<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Variante</th><th className="p-2">Percha</th><th className="p-2 text-right">Requeridos</th><th className="p-2 text-right">Validados</th><th className="p-2">Estado</th></tr></thead><tbody>{order.lines.flatMap(line => line.shelves.map(shelf => <tr key={`${line.id}-${shelf.shelfId}`} className="border-t"><td className="p-2">{line.sku}</td><td className="p-2 font-medium">{shelf.code}</td><td className="p-2 text-right">{shelf.quantity}</td><td className="p-2 text-right">{shelf.scanned}</td><td className={`p-2 ${shelf.scanned >= shelf.quantity ? 'text-green-700' : 'text-amber-700'}`}>{shelf.scanned >= shelf.quantity ? '✓ Validado' : 'Pendiente'}</td></tr>))}</tbody></table></div><p className="mt-3 text-sm">{order.lines.every(line => line.unlocated === 0 && line.shelves.every(shelf => shelf.scanned >= shelf.quantity)) ? 'Pedido validado. Ya puedes registrar el despacho en el pedido.' : 'El despacho queda bloqueado hasta validar todos los pares.'}</p></CardContent></Card>)}</div>
         {!data?.warehousePickOrders.length && <p className="text-sm text-muted-foreground">No hay pedidos pagados pendientes de alistamiento en este canal.</p>}

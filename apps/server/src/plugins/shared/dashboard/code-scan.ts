@@ -33,12 +33,22 @@ export function toLuminance(rgba: Uint8ClampedArray, width: number, height: numb
     return gray;
 }
 
+/** Punto en coordenadas de una imagen (px). */
+export type ScanPoint = { x: number; y: number };
+export type LocatedCode = { text: string; points: ScanPoint[] };
+
 /**
  * Decodificador ZXing reutilizable para cuadros sucesivos; devuelve `undefined` si el cuadro no tiene código.
  * Usa los lectores de QR y de códigos 1D directamente: `MultiFormatReader` escribe un aviso en consola por
  * cada cuadro sin código.
  */
 export async function createLuminanceDecoder(kinds: readonly ScanKind[]) {
+    const locate = await createLocatingDecoder(kinds);
+    return (gray: Uint8ClampedArray, width: number, height: number): string | undefined => locate(gray, width, height)?.text;
+}
+
+/** ECOMM-145: como `createLuminanceDecoder`, pero también devuelve dónde está el código (para dibujar el recuadro). */
+export async function createLocatingDecoder(kinds: readonly ScanKind[]) {
     const loaded = await import('@zxing/library');
     // Vite expone las exportaciones con nombre; la importación dinámica de CommonJS en Node, bajo `default`.
     const zxing = ('BarcodeFormat' in loaded ? loaded : (loaded as unknown as { default: typeof loaded }).default);
@@ -51,11 +61,12 @@ export async function createLuminanceDecoder(kinds: readonly ScanKind[]) {
         ...(kinds.includes('qr') ? [new QRCodeReader()] : []),
         ...(oneD.length ? [new MultiFormatOneDReader(hints)] : []),
     ];
-    return (gray: Uint8ClampedArray, width: number, height: number): string | undefined => {
+    return (gray: Uint8ClampedArray, width: number, height: number): LocatedCode | undefined => {
         const bitmap = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(gray, width, height)));
         for (const reader of readers) {
             try {
-                return reader.decode(bitmap, hints).getText();
+                const result = reader.decode(bitmap, hints);
+                return { text: result.getText(), points: (result.getResultPoints() ?? []).filter(Boolean).map(point => ({ x: point.getX(), y: point.getY() })) };
             } catch {
                 // Sin código en este cuadro para este lector.
             } finally {
@@ -64,4 +75,24 @@ export async function createLuminanceDecoder(kinds: readonly ScanKind[]) {
         }
         return undefined;
     };
+}
+
+/**
+ * ECOMM-145: recuadro del código detectado, en px del elemento de video mostrado. `points` está en px de la imagen
+ * analizada (`frame`), que puede ser más chica que el video; el video se muestra con `object-contain` en `display`.
+ * Los puntos de ZXing son los centros de los patrones del QR: el recuadro se agranda para cubrir el código entero.
+ */
+export function detectionBox(points: ScanPoint[], frame: { width: number; height: number }, video: { width: number; height: number }, display: { width: number; height: number }, padding = 0.18) {
+    if (!points.length || !frame.width || !frame.height || !video.width || !video.height || !display.width || !display.height) return null;
+    const xs = points.map(point => point.x * video.width / frame.width);
+    const ys = points.map(point => point.y * video.height / frame.height);
+    let left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+    const grow = Math.max(right - left, bottom - top) * padding + 6;
+    left -= grow; right += grow; top -= grow; bottom += grow;
+    const scale = Math.min(display.width / video.width, display.height / video.height);
+    const offsetX = (display.width - video.width * scale) / 2;
+    const offsetY = (display.height - video.height * scale) / 2;
+    const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
+    const x = clamp(offsetX + left * scale, display.width), y = clamp(offsetY + top * scale, display.height);
+    return { x, y, width: clamp(offsetX + right * scale, display.width) - x, height: clamp(offsetY + bottom * scale, display.height) - y };
 }

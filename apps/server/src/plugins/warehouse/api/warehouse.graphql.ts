@@ -6,7 +6,7 @@ export const warehouseAdminApi = gql`
     type WarehouseUnlocatedStock { variantId: ID! sourceLocationId: ID! sku: String! sourceName: String! onHand: Int! allocated: Int! }
     type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! }
     type WarehousePickShelf { shelfId: ID! code: String! quantity: Int! scanned: Int! }
-    type WarehousePickLine { id: ID! variantId: ID! sku: String! quantity: Int! scanned: Int! unlocated: Int! shelves: [WarehousePickShelf!]! }
+    type WarehousePickLine { id: ID! variantId: ID! sku: String! "ECOMM-145" productName: String! productCode: String! variantName: String! quantity: Int! scanned: Int! unlocated: Int! shelves: [WarehousePickShelf!]! }
     type WarehousePickOrder { id: ID! code: String! state: String! lines: [WarehousePickLine!]! }
     type WarehouseScanResult { id: ID! scanned: Int! expected: Int! shelfCode: String! }
     type WarehouseKardexEntry {

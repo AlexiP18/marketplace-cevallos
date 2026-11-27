@@ -127,7 +127,7 @@ El administrador SHALL poder vincular una ubicación anterior exclusiva del alma
 - **THEN** conserva stock, reserva y referencias de ubicación, y el pedido puede alistarse con las mismas asignaciones y controles QR
 
 ### Requirement: Lectura con la cámara del dispositivo
-Los apartados de Bodega SHALL permitir leer con la cámara del celular o de la computadora el QR individual `SBX1:` o el código de barras con el SKU. Esto aplica a recepción y ajuste, ubicación del stock anterior, traslado entre perchas, consulta de existencias, kardex y alistamiento. La lectura SHALL resolverse en el servidor solo con variantes y etiquetas emitidas del canal activo y no SHALL consumir la etiqueta. Solo la validación del alistamiento SHALL registrarla.
+Los apartados de Bodega SHALL leer con la cámara el QR `SBX1:` o el código de barras con el SKU, con un recuadro que sigue al código detectado. Esto aplica a recepción y ajuste, ubicación del stock anterior, traslados, existencias, kardex y alistamiento. La lectura SHALL resolverse en el servidor solo con variantes y etiquetas del canal activo y no SHALL consumir la etiqueta; solo la validación del alistamiento SHALL registrarla.
 
 #### Scenario: Ubicar un par escaneando su etiqueta
 - **GIVEN** un bodeguero en Existencias con su celular
@@ -137,7 +137,7 @@ Los apartados de Bodega SHALL permitir leer con la cámara del celular o de la c
 #### Scenario: Alistamiento continuo
 - **GIVEN** un pedido pagado con una línea pendiente en `P-A02` y ninguna línea elegida
 - **WHEN** el bodeguero escanea con la cámara el QR de una caja de esa variante
-- **THEN** se selecciona la línea y la percha, se valida el par y la cámara sigue abierta para la siguiente caja
+- **THEN** se selecciona la línea y la percha, el recuadro se pone verde, se avisa «Par validado» y la cámara se cierra
 
 #### Scenario: Código de otro almacén
 - **GIVEN** un usuario del almacén A
@@ -181,3 +181,10 @@ El administrador o despachador del almacén dueño de un pedido pendiente de pag
 #### Scenario: Reserva vencida u otro taller
 - **WHEN** se intenta extender una reserva ya vencida, o la de un pedido de otro almacén
 - **THEN** la operación se rechaza y la reserva no cambia
+
+### Requirement: Buscador de líneas de alistamiento
+«Línea de pedido» SHALL ser un buscador por código del pedido, nombre del producto, código del producto, variante o SKU, que muestre los pares validados de cada línea pendiente.
+
+#### Scenario: Buscar por producto
+- **WHEN** el bodeguero escribe «botin 38» en «Línea de pedido»
+- **THEN** ve las líneas pendientes del Botín Urban talla 38, con su pedido y los pares validados

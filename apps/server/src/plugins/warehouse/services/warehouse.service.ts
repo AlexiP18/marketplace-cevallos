@@ -625,6 +625,8 @@ export class WarehouseService {
         const orders = await this.connection.getRepository(ctx, Order).createQueryBuilder('ord')
             .innerJoin('ord.channels', 'channel', 'channel.id = :channelId', { channelId: profile.channel.id })
             .leftJoinAndSelect('ord.lines', 'line').leftJoinAndSelect('line.productVariant', 'variant')
+            // ECOMM-145: nombres y código del producto para el buscador de líneas.
+            .leftJoinAndSelect('variant.translations', 'variantTranslation').leftJoinAndSelect('variant.product', 'product').leftJoinAndSelect('product.translations', 'productTranslation')
             .where('ord.state IN (:...states)', { states: ['PaymentSettled', 'PartiallyFulfilled'] })
             .orderBy('ord.createdAt', 'DESC').take(40).getMany();
         const allocations = await this.connection.getRepository(ctx, Allocation).createQueryBuilder('movement')
@@ -641,7 +643,10 @@ export class WarehouseService {
                     quantity: allocations.filter(a => String(a.orderLine.id) === String(line.id) && String(a.stockLocationId) === String(shelf.stockLocation.id)).reduce((n, a) => n + a.quantity, 0),
                     scanned: scanRows.filter(s => s.orderLineId === Number(line.id) && s.stockLocationId === Number(shelf.stockLocation.id)).length,
                 })).filter(shelf => shelf.quantity > 0);
+                const translated = <T extends { languageCode: string; name: string }>(items?: T[]) => items?.find(item => item.languageCode === ctx.languageCode)?.name ?? items?.[0]?.name ?? '';
+                const product = line.productVariant.product as (typeof line.productVariant.product & { customFields?: { codigo?: string | null } }) | undefined;
                 return { id: line.id, variantId: line.productVariantId, sku: line.productVariant.sku, quantity: line.quantity,
+                    productName: translated(product?.translations), productCode: product?.customFields?.codigo ?? '', variantName: translated(line.productVariant.translations) || line.productVariant.sku,
                     scanned: scanRows.filter(s => s.orderLineId === Number(line.id)).length, shelves,
                     unlocated: Math.max(0, line.quantity - shelves.reduce((sum, shelf) => sum + shelf.quantity, 0)),
                 };
