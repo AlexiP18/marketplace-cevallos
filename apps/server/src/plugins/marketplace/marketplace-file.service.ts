@@ -28,7 +28,8 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
                 await job.updateData(job.data);
             }
             const ctx = RequestContext.deserialize(job.data.ctx);
-            return job.name === 'labels' ? this.labelPdf.build(ctx, job.data.input) : this.reports.build(ctx, job.data.input);
+            // ECOMM-142: el avance del PDF de etiquetas se ve en la barra de la vista previa.
+            return job.name === 'labels' ? this.labelPdf.build(ctx, job.data.input, percent => job.updateProgress(percent)) : this.reports.build(ctx, job.data.input);
         }, { connection: this.options.redis, prefix: this.options.queuePrefix, concurrency: 1 });
         this.worker.on('error', error => console.error('File worker:', error.message));
         await this.cleanup();
@@ -62,7 +63,7 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
     }
     async status(ctx: RequestContext, id: string) {
         const job = await this.ownedJob(ctx, id);
-        return { id, state: await job.getState(), message: job.failedReason || null, result: job.returnvalue, downloadUrl: `${this.options.apiOrigin}/admin-api/marketplace-files/${id}` };
+        return { id, state: await job.getState(), progress: typeof job.progress === 'number' ? job.progress : 0, message: job.failedReason || null, result: job.returnvalue, downloadUrl: `${this.options.apiOrigin}/admin-api/marketplace-files/${id}` };
     }
     async download(ctx: RequestContext, id: string) {
         const job = await this.ownedJob(ctx, id);

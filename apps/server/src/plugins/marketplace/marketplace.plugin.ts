@@ -51,7 +51,7 @@ const reservationSchema = gql`
     `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
-        type MarketplaceFileJob { id: ID! state: String! message: String result: JSON downloadUrl: String }
+        type MarketplaceFileJob { id: ID! state: String! "Avance de 0 a 100 (ECOMM-142)." progress: Int message: String result: JSON downloadUrl: String }
         extend type Mutation {
             generateMarketplaceLabels(input: JSON!): MarketplaceFileJob!
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!

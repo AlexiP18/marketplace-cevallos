@@ -51,7 +51,9 @@ test('la vista previa usa el mismo Code128 que el Worker y no imprime texto infe
     assert.equal(options.bcid, 'code128');
     assert.equal(options.includetext, false);
     const svg = decodeURIComponent(barcodeImage(value).split(',')[1]);
-    assert.equal(svg, bwip.toSVG(options));
+    // ECOMM-142: el mismo SVG de bwip-js, con el ancho y el alto de su viewBox para que el navegador lo dibuje.
+    assert.equal(svg.replace(/^<svg width="\d+" height="\d+" /, '<svg '), bwip.toSVG(options));
+    assert.match(svg, /^<svg width="\d+" height="\d+" viewBox="0 0 \d+ \d+"/);
     assert.ok(!svg.includes('<text'));
 });
 

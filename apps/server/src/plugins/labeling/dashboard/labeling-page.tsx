@@ -1,16 +1,18 @@
-import { generateWorkerFile } from '../../shared/dashboard/file-jobs';
+import { generateWorkerFile, type WorkerFileProgress } from '../../shared/dashboard/file-jobs';
 import { api, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
 import { fabric } from 'fabric';
-import { Barcode, CircleDollarSign, Footprints, Hash, ImageIcon, Layers, Package, Palette, Ruler, ScanLine, Store, Type, type LucideIcon } from 'lucide-react';
+import { Award, Barcode, Building2, Camera, CircleDollarSign, Footprints, Globe, Hash, Heart, ImageIcon, Layers, Leaf, Link2, Mail, MapPin, Music2, Package, Palette, Pencil, Phone, QrCode, Ruler, ScanLine, ShieldCheck, Shapes, Sparkles, Star, Store, Trash2, Truck, Type, Users, type LucideIcon } from 'lucide-react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
+import { FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, validLabelLink, type LabelField } from '../shared/label-fields';
 import { areaContentBox, barcodeImage, labelFields, labelColors, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
 
 type SavedTemplate = LabelTemplateDraft & { id: string };
 type ProductChoice = { id: string; name: string; customFields?: { codigo?: string | null } | null };
-type LabelField = 'producto' | 'codigo' | 'sku' | 'talla' | 'color' | 'capellada' | 'suela' | 'precio' | 'codigoBarras' | 'foto' | 'logoNegocio' | 'barcode' | 'qr';
 type GridBounds = { fromColumn: number; toColumn: number; fromRow: number; toRow: number };
 type BorderStyle = 'none' | 'solid' | 'dashed' | 'dotted';
 type HorizontalAlign = 'left' | 'center' | 'right';
@@ -19,7 +21,7 @@ type Rotation = 0 | 90 | 180 | 270;
 type ColorShape = 'circle' | 'square' | 'star' | 'heart';
 type AreaStyle = { marginMm: number; paddingMm: number; rotation: Rotation; colorShape: ColorShape; backgroundColor: string; borderColor: string; borderWidthMm: number; borderStyle: BorderStyle; contentScale: number; textColor: string; fontFamily: string; fontWeight: 'normal' | 'bold'; fontStyle: 'normal' | 'italic'; horizontalAlign: HorizontalAlign; verticalAlign: VerticalAlign; textSizeMm: number | null };
 type AreaContent =
-    | { kind: 'field'; field: LabelField }
+    | { kind: 'field'; field: LabelField; link?: string }
     | { kind: 'text'; text: string }
     | { kind: 'image'; image: string };
 type GridArea = GridBounds & AreaStyle & { id: string } & AreaContent;
@@ -30,7 +32,7 @@ const templatesQuery = `query FootwearLabelTemplates { labelTemplates { id name 
 const saveTemplateMutation = `mutation SaveFootwearLabelTemplate($input: SaveLabelTemplateInput!) { saveLabelTemplate(input: $input) { id name widthMm heightMm design } }`;
 const deleteTemplateMutation = `mutation DeleteFootwearLabelTemplate($id: ID!) { deleteLabelTemplate(id: $id) { result message } }`;
 const productsQuery = `query FootwearLabelProducts($search: String!) { products(options: { take: 30, filter: { _or: [{ name: { contains: $search } }, { codigo: { contains: $search } }] } }) { items { id name customFields { codigo } } } }`;
-const businessLogoQuery = `query FootwearLabelBusinessLogo($productId: ID!, $sellerProfileId: ID) { labelProductBusinessLogo(productId: $productId, sellerProfileId: $sellerProfileId) { status logo { preview } candidates { id name hasLogo } } }`;
+const businessLogoQuery = `query FootwearLabelBusinessLogo($productId: ID!, $sellerProfileId: ID) { labelProductBusinessLogo(productId: $productId, sellerProfileId: $sellerProfileId) { status logo { preview } candidates { id name hasLogo } business { name phone email website storefrontUrl instagram facebook tiktok } } }`;
 const variantsQuery = `query FootwearLabelVariants($productId: ID!, $skip: Int!, $take: Int!) {
     productVariants(productId: $productId, options: { take: $take, skip: $skip }) {
         totalItems
@@ -47,21 +49,31 @@ const variantsQuery = `query FootwearLabelVariants($productId: ID!, $skip: Int!,
 const columns = 12;
 const rows = 8;
 const scale = 4;
-const fields: Array<{ key: LabelField; label: string; description: string; icon: LucideIcon }> = [
-    { key: 'producto', label: 'Producto', description: 'Nombre del modelo', icon: Package },
-    { key: 'codigo', label: 'Código', description: 'Código general del producto', icon: Hash },
-    { key: 'sku', label: 'SKU', description: 'Identificador de la variante', icon: ScanLine },
-    { key: 'talla', label: 'Talla', description: 'Número de calzado', icon: Ruler },
-    { key: 'color', label: 'Color', description: 'Combinación y muestras de color', icon: Palette },
-    { key: 'capellada', label: 'Capellada', description: 'Material de la capellada', icon: Layers },
-    { key: 'suela', label: 'Suela', description: 'Material o tipo de suela', icon: Footprints },
-    { key: 'precio', label: 'Precio', description: 'Precio final de la variante', icon: CircleDollarSign },
-    { key: 'foto', label: 'Foto del producto', description: 'Imagen asignada al producto', icon: ImageIcon },
-    { key: 'logoNegocio', label: 'Logo de negocio', description: 'Logo del almacén asociado al producto', icon: Store },
-    { key: 'barcode', label: 'Código de barras', description: 'Imagen del código de barras', icon: Barcode },
-    { key: 'qr', label: 'QR de alistamiento', description: 'El QR real se emite al generar el PDF; el del lienzo es solo un ejemplo', icon: ScanLine },
+/** ECOMM-142: ícono de cada variable; las variables y sus pestañas viven en `shared/label-fields.ts`. */
+const FIELD_ICONS: Record<LabelField, LucideIcon> = {
+    producto: Package, codigo: Hash, sku: ScanLine, talla: Ruler, color: Palette, capellada: Layers, suela: Footprints, precio: CircleDollarSign,
+    codigoBarras: Hash, foto: ImageIcon, logoNegocio: Store, nombreNegocio: Building2, paginaWeb: Globe, celular: Phone, email: Mail,
+    qrInstagram: Camera, qrFacebook: Users, qrTiktok: Music2, barcode: Barcode, qr: ScanLine, qrTaller: QrCode, qrLink: Link2,
+};
+const fields = LABEL_FIELDS.map(field => ({ ...field, icon: FIELD_ICONS[field.key] }));
+const fieldLabels = FIELD_LABELS;
+/** Íconos para la pestaña General: se incorporan como imagen PNG, como una imagen fija. */
+const LABEL_ICONS: Array<{ id: string; label: string; icon: LucideIcon }> = [
+    { id: 'footprints', label: 'Calzado', icon: Footprints }, { id: 'heart', label: 'Corazón', icon: Heart }, { id: 'star', label: 'Estrella', icon: Star },
+    { id: 'award', label: 'Calidad', icon: Award }, { id: 'leaf', label: 'Natural', icon: Leaf }, { id: 'sparkles', label: 'Nuevo', icon: Sparkles },
+    { id: 'shield', label: 'Garantía', icon: ShieldCheck }, { id: 'truck', label: 'Envío', icon: Truck }, { id: 'phone', label: 'Teléfono', icon: Phone },
+    { id: 'mail', label: 'Correo', icon: Mail }, { id: 'map', label: 'Ubicación', icon: MapPin }, { id: 'store', label: 'Tienda', icon: Store },
 ];
-const fieldLabels: Record<LabelField, string> = { producto: 'Producto', codigo: 'Código', sku: 'SKU', talla: 'Talla', color: 'Color', capellada: 'Capellada', suela: 'Suela', precio: 'Precio', codigoBarras: 'Texto de barras', foto: 'Foto del producto', logoNegocio: 'Logo de negocio', barcode: 'Código de barras', qr: 'QR de alistamiento' };
+/** Dibuja un ícono de lucide en PNG de 256 px (el Worker solo acepta imágenes PNG, JPEG o WebP). */
+async function iconImage(icon: LucideIcon, color: string) {
+    const markup = renderToStaticMarkup(createElement(icon, { size: 256, color, strokeWidth: 2 }));
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('No se pudo dibujar el ícono.')); image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`; });
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    canvas.getContext('2d')!.drawImage(image, 0, 0, 256, 256);
+    return canvas.toDataURL('image/png');
+}
 const defaultAreaStyle: AreaStyle = { marginMm: 0, paddingMm: 0.5, rotation: 0, colorShape: 'circle', backgroundColor: '#ffffff', borderColor: '#111827', borderWidthMm: 0.25, borderStyle: 'solid', contentScale: 100, textColor: '#111827', fontFamily: 'Arial', fontWeight: 'normal', fontStyle: 'normal', horizontalAlign: 'center', verticalAlign: 'middle', textSizeMm: null };
 const initialSheetLayout: LabelSheetLayout = { paper: 'a4', columns: 2, rows: 5, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 };
 
@@ -82,7 +94,7 @@ function areaLabel(area: GridArea) {
 }
 
 function isTextArea(area: GridArea) {
-    return area.kind === 'text' || (area.kind === 'field' && !['foto', 'logoNegocio', 'barcode', 'qr'].includes(area.field));
+    return area.kind === 'text' || (area.kind === 'field' && !isImageField(area.field));
 }
 
 function textSizing(area: GridArea, widthMm: number, heightMm: number, density: number, labelMargin: number, sample?: ReturnType<typeof labelFields>, sampleColors: ReturnType<typeof labelColors> = []) {
@@ -155,7 +167,7 @@ function overlaps(first: GridArea, second: GridBounds) {
 
 function gridAreasFromDesign(design: string): GridArea[] {
     try {
-        const parsed = JSON.parse(design) as { objects?: Array<{ data?: { field?: unknown; grid?: unknown; kind?: unknown; text?: unknown; image?: unknown; marginMm?: unknown; paddingMm?: unknown; rotation?: unknown; colorShape?: unknown; backgroundColor?: unknown; borderColor?: unknown; borderWidthMm?: unknown; borderStyle?: unknown; contentScale?: unknown; textColor?: unknown; fontFamily?: unknown; fontWeight?: unknown; fontStyle?: unknown; horizontalAlign?: unknown; verticalAlign?: unknown; textSizeMm?: unknown } }> };
+        const parsed = JSON.parse(design) as { objects?: Array<{ data?: { field?: unknown; grid?: unknown; kind?: unknown; text?: unknown; image?: unknown; marginMm?: unknown; paddingMm?: unknown; rotation?: unknown; colorShape?: unknown; backgroundColor?: unknown; borderColor?: unknown; borderWidthMm?: unknown; borderStyle?: unknown; contentScale?: unknown; textColor?: unknown; fontFamily?: unknown; fontWeight?: unknown; fontStyle?: unknown; horizontalAlign?: unknown; verticalAlign?: unknown; textSizeMm?: unknown; link?: unknown } }> };
         return (parsed.objects || []).flatMap<GridArea>((object, index) => {
             const data = object.data;
             const grid = data?.grid;
@@ -183,7 +195,7 @@ function gridAreasFromDesign(design: string): GridArea[] {
             };
             if (data.kind === 'text' && typeof data.text === 'string') return [{ ...bounds, kind: 'text' as const, text: data.text }];
             if (data.kind === 'image' && typeof data.image === 'string') return [{ ...bounds, kind: 'image' as const, image: data.image }];
-            if (typeof data.field === 'string' && data.field in fieldLabels) return [{ ...bounds, kind: 'field' as const, field: data.field as LabelField }];
+            if (typeof data.field === 'string' && data.field in fieldLabels) return [{ ...bounds, kind: 'field' as const, field: data.field as LabelField, ...(data.field === 'qrLink' ? { link: typeof data.link === 'string' ? data.link : '' } : {}) }];
             return [];
         });
     } catch {
@@ -202,8 +214,8 @@ function createDesign(areas: GridArea[], widthMm: number, heightMm: number, dens
             left: box.borderLeft, top: box.borderTop, width: box.borderWidth, height: box.borderHeight, fill: 'transparent', stroke: area.borderColor, strokeWidth: area.borderWidthMm * scale,
             strokeDashArray: area.borderStyle === 'dashed' ? [8, 5] : area.borderStyle === 'dotted' ? [2, 3] : undefined,
         }).toObject();
-        if (area.kind === 'image' || (area.kind === 'field' && ['foto', 'logoNegocio', 'barcode', 'qr'].includes(area.field))) {
-            const data = area.kind === 'image' ? { kind: 'image', image: area.image, ...style } : { field: area.field, ...style };
+        if (area.kind === 'image' || (area.kind === 'field' && isImageField(area.field))) {
+            const data = area.kind === 'image' ? { kind: 'image', image: area.image, ...style } : { field: area.field, ...(area.field === 'qrLink' ? { link: area.link ?? '' } : {}), ...style };
             const content = new fabric.Group([new fabric.Rect({ width: box.width, height: box.height, fill: 'transparent', strokeWidth: 0 })], { left: box.left, top: box.top, data }).toObject(['data']);
             return border ? [background, content, border] : [background, content];
         }
@@ -245,6 +257,11 @@ export function LabelingPage() {
     const replaceImageInput = useRef<HTMLInputElement>(null);
     const productPicker = useRef<HTMLDivElement>(null);
     const labelCanvas = useRef<HTMLDivElement>(null);
+    const areaPanel = useRef<HTMLDivElement>(null);
+    const [areaTab, setAreaTab] = useState<'area' | 'variable' | 'texto'>('area');
+    const [variableTab, setVariableTab] = useState<string>('PRODUCT');
+    const [iconColor, setIconColor] = useState('#111827');
+    const [pdfProgress, setPdfProgress] = useState<WorkerFileProgress | null>(null);
     const [labelCanvasWidth, setLabelCanvasWidth] = useState(0);
     const [renderedLabel, setRenderedLabel] = useState<string | null>(null);
     const [qrPreview, setQrPreview] = useState('');
@@ -284,7 +301,8 @@ export function LabelingPage() {
     const searchTerm = selectedProduct && productSearch === productLabel(selectedProduct) ? '' : productSearch.trim();
     const products = useQuery({ queryKey: ['footwear-label-products', activeChannel?.id, searchTerm], queryFn: () => api.query<{ products: { items: ProductChoice[] } }>(productsQuery, { search: searchTerm }), placeholderData: undefined, refetchOnMount: 'always' });
     const productChoices = products.isFetching ? [] : products.data?.products.items || [];
-    const needsBusinessLogo = areas.some(area => area.kind === 'field' && area.field === 'logoNegocio');
+    // ECOMM-142: cualquier variable de «Mi negocio» necesita los datos del negocio (antes, solo el logo).
+    const needsBusinessLogo = areas.some(area => area.kind === 'field' && LABEL_FIELDS.some(field => field.key === area.field && field.group === 'BUSINESS'));
     const variants = useQuery({ queryKey: ['footwear-label-variants', activeChannel?.id, productId, logoSellerId, needsBusinessLogo], queryFn: () => fetchVariants(productId, logoSellerId, needsBusinessLogo), enabled: Boolean(productId) });
     const exampleProductId = productId || products.data?.products.items[0]?.id || '';
     const exampleVariant = useQuery({ queryKey: ['footwear-label-example', activeChannel?.id, exampleProductId, logoSellerId, needsBusinessLogo], queryFn: () => fetchSampleVariant(exampleProductId, logoSellerId, needsBusinessLogo), enabled: Boolean(exampleProductId) });
@@ -350,8 +368,9 @@ export function LabelingPage() {
         setPdfBusy(true);
         setPdfError('');
         setPdfPreview(null);
+        setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout } }, () => !active)
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout } }, () => !active, progress => { if (active) setPdfProgress(progress); })
                 .then(result => {
                     if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
                 })
@@ -414,7 +433,7 @@ export function LabelingPage() {
         if (area.kind === 'field' && area.field === 'color' && exampleVariant.data) return <span className="inline-flex max-h-full max-w-full flex-col justify-center">{labelColors(exampleVariant.data).map((color, index) => <span key={index} className="inline-flex items-center gap-[0.35em] whitespace-nowrap"><span className="inline-block h-[0.9em] w-[0.9em] shrink-0 border border-slate-800" style={{ backgroundColor: color.fill, borderRadius: area.colorShape === 'circle' ? '50%' : 0, clipPath: area.colorShape === 'star' ? 'polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)' : area.colorShape === 'heart' ? 'polygon(50% 90%,5% 45%,5% 20%,25% 5%,50% 22%,75% 5%,95% 20%,95% 45%)' : undefined }} />{color.name}</span>)}</span>;
         if (area.kind === 'text') return area.text;
         if (area.kind === 'image') return 'Imagen fija';
-        if (area.field === 'barcode' || area.field === 'logoNegocio' || area.field === 'qr') return fieldLabels[area.field];
+        if (isImageField(area.field)) return fieldLabels[area.field];
         return exampleFields ? exampleFields[area.field] : `{{${area.field}}}`;
     }
 
@@ -457,8 +476,24 @@ export function LabelingPage() {
     }
 
     function assign(field: LabelField) {
-        addArea({ kind: 'field', field, ...defaultAreaStyle });
-        setMessage(`${fieldLabels[field]} asignado al área seleccionada.`);
+        addArea({ kind: 'field', field, ...(field === 'qrLink' ? { link: '' } : {}), ...defaultAreaStyle } as NewArea);
+        setMessage(field === 'qrLink' ? 'Escribe el enlace del QR en «Variable», a la derecha.' : `${fieldLabels[field]} asignado al área seleccionada.`);
+        if (field === 'qrLink') window.setTimeout(() => editSelectedArea('variable'), 0);
+    }
+
+    /** ECOMM-142: «Editar» junto a «Guardar plantilla» lleva a las propiedades del área seleccionada. */
+    function editSelectedArea(tab: 'area' | 'variable' | 'texto' = 'area') {
+        setAreaTab(tab);
+        areaPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.setTimeout(() => areaPanel.current?.querySelector<HTMLElement>('input, select, textarea')?.focus(), 150);
+    }
+
+    async function addIcon(icon: LucideIcon, label: string) {
+        if (!selectedRange) { setMessage('Primero selecciona un área para el ícono.'); return; }
+        try {
+            addArea({ kind: 'image', image: await iconImage(icon, iconColor), ...defaultAreaStyle });
+            setMessage(`Ícono «${label}» asignado al área seleccionada.`);
+        } catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo agregar el ícono.'); }
     }
 
     function addText() {
@@ -480,7 +515,7 @@ export function LabelingPage() {
         reader.readAsDataURL(file);
     }
 
-    function updateSelectedArea(update: Partial<AreaStyle> & { text?: string; image?: string; field?: LabelField }) {
+    function updateSelectedArea(update: Partial<AreaStyle> & { text?: string; image?: string; field?: LabelField; link?: string }) {
         if (!selectedAreaId) return;
         setAreas(current => current.map(area => area.id === selectedAreaId ? { ...area, ...update } as GridArea : area));
     }
@@ -508,6 +543,7 @@ export function LabelingPage() {
         if (![widthMm, heightMm].every(Number.isFinite) || widthMm < 20 || heightMm < 15 || widthMm > 200 || heightMm > 287) throw new Error('La etiqueta debe tener entre 20 × 15 y 200 × 287 unidades.');
         if (!Number.isFinite(labelMargin) || labelMargin < 0 || labelMargin >= Math.min(widthMm, heightMm) / 2) throw new Error('El margen de la etiqueta debe dejar espacio para el contenido.');
         if (!areas.length) throw new Error('Asigna al menos una variable en la cuadrícula.');
+        if (areas.some(area => area.kind === 'field' && area.field === 'qrLink' && !validLabelLink(area.link))) throw new Error('Escribe un enlace https para el QR de un enlace.');
         return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, widthMm, heightMm, gridDensity, labelMargin, cutMarks) };
     }
 
@@ -592,15 +628,30 @@ export function LabelingPage() {
         <div className="grid min-w-0 items-start gap-5 @[900px]:grid-cols-[minmax(0,1fr)_300px] @[1400px]:grid-cols-[minmax(0,1fr)_330px]">
 
             <section className="min-w-0 space-y-4 rounded-md border p-4">
-                <div className="space-y-2 rounded-md border p-3">
-                    <h2 className="font-medium">Variables y contenido</h2>
-                    <div className="flex flex-wrap gap-1">{fields.map(field => { const Icon = field.icon; return <span key={field.key} title={field.description}><Button size="sm" variant="secondary" type="button" disabled={!selectedRange} onClick={() => assign(field.key)}><Icon aria-hidden="true" className="mr-1 h-4 w-4" />{field.label}</Button></span>; })}
-                        <span title="Contenido escrito manualmente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={addText}><Type aria-hidden="true" className="mr-1 h-4 w-4" />Texto fijo</Button></span>
-                        <span title="Logotipo u otra imagen permanente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={() => imageInput.current?.click()}><ImageIcon aria-hidden="true" className="mr-1 h-4 w-4" />Imagen fija</Button></span>
-                        <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { addImage(event.target.files?.[0]); event.target.value = ''; }} />
-                    </div>
+                <div className="space-y-2 rounded-md border p-3" data-label-variables>
+                    <h2 className="font-medium">Variables de contenido</h2>
+                    {/* ECOMM-142: variables en pestañas: Mi negocio, Producto, Códigos y General. */}
+                    <Tabs value={variableTab} onValueChange={value => setVariableTab(String(value))}>
+                        <TabsList className="grid w-full grid-cols-4">{LABEL_FIELD_GROUPS.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}</TabsTrigger>)}</TabsList>
+                        {LABEL_FIELD_GROUPS.filter(group => group.id !== 'GENERAL').map(group => <TabsContent key={group.id} value={group.id} className="mt-2">
+                            <div className="flex flex-wrap gap-1">{fields.filter(field => field.group === group.id).map(field => { const Icon = field.icon; return <span key={field.key} title={field.description}><Button size="sm" variant="secondary" type="button" disabled={!selectedRange} onClick={() => assign(field.key)}><Icon aria-hidden="true" className="mr-1 h-4 w-4" />{field.label}</Button></span>; })}</div>
+                        </TabsContent>)}
+                        <TabsContent value="GENERAL" className="mt-2 space-y-2">
+                            <div className="flex flex-wrap gap-1">
+                                <span title="Contenido escrito manualmente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={addText}><Type aria-hidden="true" className="mr-1 h-4 w-4" />Texto</Button></span>
+                                <span title="Logotipo u otra imagen permanente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={() => imageInput.current?.click()}><ImageIcon aria-hidden="true" className="mr-1 h-4 w-4" />Imagen</Button></span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1" data-label-icons>
+                                <span className="mr-1 flex items-center gap-1 text-xs text-muted-foreground"><Shapes className="h-4 w-4" aria-hidden="true" />Ícono</span>
+                                {LABEL_ICONS.map(item => { const Icon = item.icon; return <Button key={item.id} size="icon" variant="outline" type="button" title={item.label} aria-label={`Ícono ${item.label}`} disabled={!selectedRange} onClick={() => void addIcon(item.icon, item.label)}><Icon className="h-4 w-4" aria-hidden="true" /></Button>; })}
+                                <label className="ml-1 flex items-center gap-1 text-xs">Color<input type="color" value={iconColor} onChange={event => setIconColor(event.target.value)} className="h-8 w-10 rounded border p-0.5" /></label>
+                            </div>
+                        </TabsContent>
+                    </Tabs>
+                    <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { addImage(event.target.files?.[0]); event.target.value = ''; }} />
+                    {!selectedRange && <p className="text-xs text-muted-foreground">Selecciona celdas en el lienzo para asignarles una variable.</p>}
                 </div>
-                <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-medium">Áreas de la etiqueta</h2><p className="text-sm text-muted-foreground">Arrastra sobre las celdas para seleccionar un área. Luego elige qué variable debe ocuparla.</p></div><div className="flex flex-wrap items-end gap-2"><label className="w-48 text-sm">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value={1}>Normal · 12 × 8</option><option value={2}>Fina · 24 × 16</option><option value={3}>Muy fina · 36 × 24</option><option value={4}>Máxima · 48 × 32</option></select></label><div className="mb-0.5 flex gap-2"><Button disabled={busy} onClick={() => void save()}>Guardar plantilla</Button>{templateId && <Button disabled={busy} variant="destructive" onClick={() => void removeTemplate()}>Eliminar plantilla</Button>}</div></div></div>
+                <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-medium">Áreas de la etiqueta</h2><p className="text-sm text-muted-foreground">Arrastra sobre las celdas para seleccionar un área. Luego elige qué variable debe ocuparla.</p></div><div className="flex flex-wrap items-end gap-2"><label className="w-48 text-sm">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value={1}>Normal · 12 × 8</option><option value={2}>Fina · 24 × 16</option><option value={3}>Muy fina · 36 × 24</option><option value={4}>Máxima · 48 × 32</option></select></label><div className="mb-0.5 flex flex-wrap gap-2">{selectedArea && <><Button type="button" variant="outline" onClick={() => editSelectedArea()}><Pencil aria-hidden="true" className="mr-1 h-4 w-4" />Editar área</Button><Button type="button" variant="outline" className="text-destructive" onClick={removeSelectedArea}><Trash2 aria-hidden="true" className="mr-1 h-4 w-4" />Eliminar área</Button></>}<Button disabled={busy} onClick={() => void save()}>Guardar plantilla</Button>{templateId && <Button disabled={busy} variant="destructive" onClick={() => void removeTemplate()}>Eliminar plantilla</Button>}</div></div></div>
                 <div className="overflow-auto rounded-md border bg-slate-100 p-4"><div ref={labelCanvas} className="relative mx-auto w-full bg-white shadow" style={{ aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>{renderedLabel && <img src={renderedLabel} alt="Vista previa de la etiqueta" className="pointer-events-none absolute inset-0 h-full w-full" />}<div className="absolute grid select-none" style={{ left: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, right: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, top: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, bottom: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, gridTemplateColumns: `repeat(${columns * gridDensity}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows * gridDensity}, minmax(0, 1fr))` }}>
                     {Array.from({ length: columns * rows * gridDensity * gridDensity }, (_, index) => {
                         const point = { column: index % (columns * gridDensity), row: Math.floor(index / (columns * gridDensity)) };
@@ -648,10 +699,10 @@ export function LabelingPage() {
                     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label>
                 </div>
                 {!selectedArea && <div className="rounded-md border p-4 text-sm text-muted-foreground">Selecciona un área del lienzo para editarla.</div>}
-                {selectedArea && <div className="rounded-md border p-4 text-sm">
+                {selectedArea && <div ref={areaPanel} className="scroll-mt-4 rounded-md border p-4 text-sm" data-area-panel>
                     <div className="font-medium">{areaLabel(selectedArea)}</div>
                     <p className="text-xs text-muted-foreground">Columnas {selectedArea.fromColumn + 1}–{selectedArea.toColumn + 1} · filas {selectedArea.fromRow + 1}–{selectedArea.toRow + 1}</p>
-                    <Tabs key={`${selectedArea.id}-${isTextArea(selectedArea)}`} defaultValue="area" className="mt-3">
+                    <Tabs key={`${selectedArea.id}-${isTextArea(selectedArea)}`} value={areaTab === 'texto' && !isTextArea(selectedArea) ? 'area' : areaTab} onValueChange={value => setAreaTab(value as 'area' | 'variable' | 'texto')} className="mt-3">
                         <TabsList className={`grid w-full ${isTextArea(selectedArea) ? 'grid-cols-3' : 'grid-cols-2'}`}>
                             <TabsTrigger value="area">Área</TabsTrigger>
                             <TabsTrigger value="variable">Variable</TabsTrigger>
@@ -668,13 +719,14 @@ export function LabelingPage() {
                         </TabsContent>
                         <TabsContent value="variable" className="mt-3 space-y-3">
                             {selectedArea.kind === 'field' && <label className="block text-xs">Variable<select value={selectedArea.field} onChange={event => updateSelectedArea({ field: event.target.value as LabelField })} className="mt-1 h-9 w-full rounded-md border bg-background px-2">{fields.map(field => <option key={field.key} value={field.key}>{field.label}</option>)}</select></label>}
+                            {selectedArea.kind === 'field' && selectedArea.field === 'qrLink' && <label className="block text-xs">Enlace del QR<input type="url" inputMode="url" placeholder="https://…" value={selectedArea.link ?? ''} maxLength={300} onChange={event => updateSelectedArea({ link: event.target.value })} aria-invalid={!validLabelLink(selectedArea.link)} className="mt-1 h-9 w-full rounded-md border px-2" />{!validLabelLink(selectedArea.link) && <span className="mt-1 block text-destructive">Escribe una dirección que empiece con https://.</span>}</label>}
                             {selectedArea.kind === 'text' && <p className="text-xs text-muted-foreground">Texto fijo · edita su contenido y estilo en la pestaña Texto.</p>}
                             {selectedArea.kind === 'image' && <div className="space-y-2"><p className="text-xs">Imagen fija</p><Button type="button" size="sm" variant="outline" onClick={() => replaceImageInput.current?.click()}>Cambiar imagen</Button><input ref={replaceImageInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { replaceSelectedImage(event.target.files?.[0]); event.target.value = ''; }} /></div>}
                             <div><p className="text-xs">Orientación · {selectedArea.rotation}°</p><div className="mt-1 grid grid-cols-2 gap-2"><Button type="button" size="sm" variant="outline" onClick={() => updateSelectedArea({ rotation: ((selectedArea.rotation + 270) % 360) as Rotation })}>↶ Antihorario</Button><Button type="button" size="sm" variant="outline" onClick={() => updateSelectedArea({ rotation: ((selectedArea.rotation + 90) % 360) as Rotation })}>↷ Horario</Button></div></div>
                             <div><p className="text-xs">Alineación horizontal</p><div className="mt-1 grid grid-cols-3 gap-1">{([['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha']] as const).map(([value, label]) => <Button key={value} type="button" size="sm" variant={selectedArea.horizontalAlign === value ? 'default' : 'outline'} aria-pressed={selectedArea.horizontalAlign === value} onClick={() => updateSelectedArea({ horizontalAlign: value })} className="px-1 text-xs">{label}</Button>)}</div></div>
                             <div><p className="text-xs">Alineación vertical</p><div className="mt-1 grid grid-cols-3 gap-1">{([['top', 'Arriba'], ['middle', 'Centro'], ['bottom', 'Abajo']] as const).map(([value, label]) => <Button key={value} type="button" size="sm" variant={selectedArea.verticalAlign === value ? 'default' : 'outline'} aria-pressed={selectedArea.verticalAlign === value} onClick={() => updateSelectedArea({ verticalAlign: value })} className="px-1 text-xs">{label}</Button>)}</div></div>
                             {selectedArea.kind === 'field' && selectedArea.field === 'color' && <label className="block text-xs">Forma de la muestra<select value={selectedArea.colorShape} onChange={event => updateSelectedArea({ colorShape: event.target.value as ColorShape })} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value="circle">Círculo</option><option value="square">Cuadrado</option><option value="star">Estrella</option><option value="heart">Corazón</option></select></label>}
-                            {(selectedArea.kind === 'image' || (selectedArea.kind === 'field' && ['foto', 'logoNegocio', 'barcode', 'qr', 'color'].includes(selectedArea.field))) && <label className="block text-xs">Escala de contenido (%)<input type="number" min="25" max={selectedArea.kind === 'field' && ['qr', 'barcode'].includes(selectedArea.field) ? 100 : 200} step="5" value={selectedArea.contentScale} onChange={event => updateSelectedArea({ contentScale: Math.max(25, Math.min(selectedArea.kind === 'field' && ['qr', 'barcode'].includes(selectedArea.field) ? 100 : 200, Number(event.target.value) || 25)) })} className="mt-1 h-9 w-full rounded-md border px-2" /></label>}
+                            {(selectedArea.kind === 'image' || (selectedArea.kind === 'field' && (isImageField(selectedArea.field) || selectedArea.field === 'color'))) && <label className="block text-xs">Escala de contenido (%)<input type="number" min="25" max={selectedArea.kind === 'field' && (selectedArea.field === 'barcode' || selectedArea.field.startsWith('qr')) ? 100 : 200} step="5" value={selectedArea.contentScale} onChange={event => updateSelectedArea({ contentScale: Math.max(25, Math.min(selectedArea.kind === 'field' && (selectedArea.field === 'barcode' || selectedArea.field.startsWith('qr')) ? 100 : 200, Number(event.target.value) || 25)) })} className="mt-1 h-9 w-full rounded-md border px-2" /></label>}
                         </TabsContent>
                         <TabsContent value="texto" className="mt-3 space-y-3">
                             {selectedArea.kind === 'text' && <label className="block text-xs">Texto fijo<input value={selectedArea.text} onChange={event => updateSelectedArea({ text: event.target.value })} maxLength={200} className="mt-1 h-9 w-full rounded-md border px-2" /></label>}
@@ -774,7 +826,13 @@ export function LabelingPage() {
                         }}>Descargar PDF</Button><Button disabled={!pdfPreview || pdfBusy} variant="outline" onClick={printPdf}>Imprimir</Button></div>
                     </div>
                     <div className="flex min-h-0 flex-col overflow-hidden rounded-md border bg-muted/40">
-                        {pdfBusy && <p className="p-4 text-sm">Generando vista previa del PDF…</p>}
+                        {/* ECOMM-142: avance de la generación, que informa el Worker. */}
+                        {pdfBusy && <div className="space-y-2 p-4 text-sm" data-label-progress>
+                            <p>{!pdfProgress || pdfProgress.state === 'waiting' || pdfProgress.state === 'delayed' ? 'En cola para generar las etiquetas…' : pdfProgress.state === 'completed' ? 'Descargando la vista previa…' : `Generando ${totalLabels} etiquetas… ${pdfProgress.progress} %`}</p>
+                            <div role="progressbar" aria-label="Avance de la generación de etiquetas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pdfProgress?.progress ?? 0} className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                <div className={`h-full rounded-full bg-primary transition-all ${!pdfProgress || pdfProgress.state === 'waiting' ? 'w-1/12 animate-pulse' : ''}`} style={pdfProgress && pdfProgress.state !== 'waiting' ? { width: `${Math.max(4, pdfProgress.progress)}%` } : undefined} />
+                            </div>
+                        </div>}
                         {pdfError && <p role="alert" className="p-4 text-sm text-destructive">{pdfError}</p>}
                         {pdfPreview && !pdfBusy && <iframe title="Vista previa del PDF de etiquetas" src={pdfPreview.url} className="min-h-0 w-full flex-1 bg-white" />}
                     </div>

@@ -92,10 +92,11 @@ const workshopImageQuotaBytes = Math.round(workshopImageQuotaGb * 1024 ** 3);
 /** Lado mayor de las vistas previas de imágenes (ECOMM-101). */
 export const PREVIEW_MAX_SIZE = 1600;
 
+// En producción la tienda y la API comparten origen (deploy/production/nginx.conf).
+const storefrontUrl = process.env.STOREFRONT_URL || (IS_DEV ? 'http://localhost:3001' : publicApiOrigin);
 const emailTemplateVars = emailGlobals({
     fromAddress: process.env.EMAIL_FROM?.trim() || '"CalzArte" <no-reply@calzarte.local>',
-    // En producción la tienda y la API comparten origen (deploy/production/nginx.conf).
-    storefrontUrl: process.env.STOREFRONT_URL || (IS_DEV ? 'http://localhost:3001' : publicApiOrigin),
+    storefrontUrl,
     dashboardUrl: process.env.DASHBOARD_URL || `${publicApiOrigin}/dashboard`,
 });
 
@@ -219,7 +220,7 @@ export const config: VendureConfig = {
         MultivendorPlugin.init({
             autoApproveSellers: false,
         }),
-        LabelingPlugin.init({ privateFiles }),
+        LabelingPlugin.init({ privateFiles, storefrontUrl }),
         MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, workshopQuotaBytes: workshopImageQuotaBytes }),
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,

@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ID, Permission, ProductService, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import { In } from 'typeorm';
 import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
 import { LabelTemplate } from '../entities/label-template.entity';
+import { LABELING_OPTIONS, type LabelingOptions } from '../labeling.options';
+import { labelBusiness } from './label-business';
 
 export interface SaveLabelTemplateInput {
     id?: ID;
@@ -14,7 +16,7 @@ export interface SaveLabelTemplateInput {
 
 @Injectable()
 export class LabelTemplateService {
-    constructor(private connection: TransactionalConnection, private products: ProductService) {}
+    constructor(private connection: TransactionalConnection, private products: ProductService, @Optional() @Inject(LABELING_OPTIONS) private options?: LabelingOptions) {}
 
     async businessLogo(ctx: RequestContext, productId: ID, sellerProfileId?: ID) {
         const product = await this.products.findOne(ctx, productId, ['channels']);
@@ -42,8 +44,8 @@ export class LabelTemplateService {
             throw new UserInputError('Selecciona un negocio disponible para este producto.');
         }
         const choices = candidates.map(candidate => ({ id: candidate.id, name: candidate.businessName, hasLogo: Boolean(candidate.logo) }));
-        if (!profile) return { status: profiles.length > 1 && superadmin ? 'AMBIGUOUS' : 'NO_SELLER', logo: null, candidates: choices };
-        return { status: profile.logo ? 'AVAILABLE' : 'MISSING', logo: profile.logo ?? null, candidates: choices };
+        if (!profile) return { status: profiles.length > 1 && superadmin ? 'AMBIGUOUS' : 'NO_SELLER', logo: null, candidates: choices, business: null };
+        return { status: profile.logo ? 'AVAILABLE' : 'MISSING', logo: profile.logo ?? null, candidates: choices, business: labelBusiness(profile, this.options?.storefrontUrl) };
     }
 
 

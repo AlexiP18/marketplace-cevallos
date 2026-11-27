@@ -16,7 +16,9 @@ const seller = (id, logo) => ({ id, businessName: `Negocio ${id}`, channel: { id
 
 test('usa el logo del almacén activo, incluso si el producto está en varios canales', async () => {
     const { resolver, ctx } = setup({ channelId: '2', profiles: [seller('2', '/logo-a'), seller('3', '/logo-b')] });
-    assert.deepEqual(await resolver.labelProductBusinessLogo(ctx, '10'), { status: 'AVAILABLE', logo: { preview: '/logo-a' }, candidates: [] });
+    const result = await resolver.labelProductBusinessLogo(ctx, '10');
+    assert.deepEqual({ ...result, business: undefined }, { status: 'AVAILABLE', logo: { preview: '/logo-a' }, candidates: [], business: undefined });
+    assert.equal(result.business.name, 'Negocio 2', 'ECOMM-142: con los datos de «Mi negocio»');
 });
 
 test('el canal general solo identifica el logo cuando hay un único vendedor', async () => {

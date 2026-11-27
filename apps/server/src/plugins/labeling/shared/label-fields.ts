@@ -1,0 +1,63 @@
+/**
+ * ECOMM-142: variables de las etiquetas, agrupadas en las pestañas del editor. Módulo puro: lo usan el editor del
+ * dashboard, el renderizador y el Worker que genera el PDF.
+ */
+export type LabelField =
+    | 'producto' | 'codigo' | 'sku' | 'talla' | 'color' | 'capellada' | 'suela' | 'precio' | 'codigoBarras' | 'foto'
+    | 'logoNegocio' | 'nombreNegocio' | 'paginaWeb' | 'celular' | 'email' | 'qrInstagram' | 'qrFacebook' | 'qrTiktok'
+    | 'barcode' | 'qr' | 'qrTaller' | 'qrLink';
+
+export type LabelFieldGroup = 'BUSINESS' | 'PRODUCT' | 'CODES';
+export const LABEL_FIELD_GROUPS: Array<{ id: LabelFieldGroup | 'GENERAL'; label: string }> = [
+    { id: 'BUSINESS', label: 'Mi negocio' },
+    { id: 'PRODUCT', label: 'Producto' },
+    { id: 'CODES', label: 'Códigos' },
+    { id: 'GENERAL', label: 'General' },
+];
+
+export const LABEL_FIELDS: Array<{ key: LabelField; label: string; description: string; group: LabelFieldGroup }> = [
+    { key: 'logoNegocio', label: 'Logo del negocio', description: 'Logo del almacén dueño del producto', group: 'BUSINESS' },
+    { key: 'nombreNegocio', label: 'Nombre del negocio', description: 'Nombre comercial del almacén', group: 'BUSINESS' },
+    { key: 'paginaWeb', label: 'Página web', description: 'Sitio web del almacén o su página en la tienda', group: 'BUSINESS' },
+    { key: 'celular', label: 'N.° de celular', description: 'Celular de contacto del negocio', group: 'BUSINESS' },
+    { key: 'email', label: 'Correo', description: 'Correo visible del negocio', group: 'BUSINESS' },
+    { key: 'qrInstagram', label: 'QR de Instagram', description: 'QR al Instagram del negocio', group: 'BUSINESS' },
+    { key: 'qrFacebook', label: 'QR de Facebook', description: 'QR al Facebook del negocio', group: 'BUSINESS' },
+    { key: 'qrTiktok', label: 'QR de TikTok', description: 'QR al TikTok del negocio', group: 'BUSINESS' },
+    { key: 'producto', label: 'Nombre', description: 'Nombre del modelo', group: 'PRODUCT' },
+    { key: 'codigo', label: 'Código', description: 'Código general del producto', group: 'PRODUCT' },
+    { key: 'sku', label: 'SKU', description: 'Identificador de la variante', group: 'PRODUCT' },
+    { key: 'talla', label: 'Talla', description: 'Número de calzado', group: 'PRODUCT' },
+    { key: 'color', label: 'Color', description: 'Combinación y muestras de color', group: 'PRODUCT' },
+    { key: 'capellada', label: 'Capellada', description: 'Material de la capellada', group: 'PRODUCT' },
+    { key: 'suela', label: 'Suela', description: 'Material o tipo de suela', group: 'PRODUCT' },
+    { key: 'precio', label: 'Precio', description: 'Precio final de la variante', group: 'PRODUCT' },
+    { key: 'foto', label: 'Foto del producto', description: 'Imagen asignada al producto', group: 'PRODUCT' },
+    { key: 'qrLink', label: 'QR de un enlace', description: 'QR a cualquier enlace https que escribas', group: 'CODES' },
+    { key: 'qrTaller', label: 'QR del taller', description: 'QR a la página del taller en la tienda', group: 'CODES' },
+    { key: 'barcode', label: 'Código de barras', description: 'Imagen del código de barras', group: 'CODES' },
+    { key: 'codigoBarras', label: 'Texto de barras', description: 'Número del código de barras, como texto', group: 'CODES' },
+    { key: 'qr', label: 'QR de alistamiento', description: 'El QR real se emite al generar el PDF; el del lienzo es solo un ejemplo', group: 'CODES' },
+];
+
+export const FIELD_LABELS = Object.fromEntries(LABEL_FIELDS.map(field => [field.key, field.label])) as Record<LabelField, string>;
+/** Variables que se dibujan como imagen (foto, logo y códigos); el resto son texto. */
+export const IMAGE_FIELDS: readonly LabelField[] = ['foto', 'logoNegocio', 'barcode', 'qr', 'qrInstagram', 'qrFacebook', 'qrTiktok', 'qrTaller', 'qrLink'];
+/** QR que no cambian entre etiquetas: se generan con el enlace del negocio o el escrito en el área. */
+export const LINK_QR_FIELDS: readonly LabelField[] = ['qrInstagram', 'qrFacebook', 'qrTiktok', 'qrTaller', 'qrLink'];
+export const isImageField = (field: string) => (IMAGE_FIELDS as readonly string[]).includes(field);
+export const isLabelField = (field: unknown): field is LabelField => typeof field === 'string' && field in FIELD_LABELS;
+
+/** Enlace del QR libre: solo https, hasta 300 caracteres. */
+export function validLabelLink(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const link = value.trim();
+    if (!link || link.length > 300) return null;
+    try { return new URL(link).protocol === 'https:' ? link : null; } catch { return null; }
+}
+
+/** Datos del negocio para las variables de «Mi negocio». */
+export type LabelBusiness = {
+    name: string; phone: string; email: string; website: string; storefrontUrl: string;
+    instagram: string; facebook: string; tiktok: string;
+};

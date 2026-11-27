@@ -38,7 +38,7 @@ Cada área SHALL admitir fondo, margen exterior, padding interior y borde config
 - **THEN** el lienzo distingue visualmente el espacio del margen y del padding
 
 ### Requirement: Variables de calzado
-La etiqueta SHALL admitir producto, código, SKU, talla, color, capellada, suela, precio, foto, logo del negocio, código de barras y QR de alistamiento como contenido variable.
+La etiqueta SHALL ofrecer sus variables en pestañas: «Mi negocio» (logo, nombre, página web, celular, correo y QR de Instagram, Facebook y TikTok), «Producto» (nombre, código, SKU, talla, color, capellada, suela, precio y foto), «Códigos» (QR de un enlace https, QR del taller, código de barras y QR de alistamiento) y «General» (texto, imagen e ícono).
 
 #### Scenario: Vista con datos de variante
 - **GIVEN** un producto con variantes y una plantilla que usa código, talla y foto
@@ -65,13 +65,18 @@ La etiqueta SHALL admitir producto, código, SKU, talla, color, capellada, suela
 - **WHEN** se genera el PDF de etiquetas
 - **THEN** cada etiqueta muestra la talla, la capellada y la suela de su variante en el idioma de la petición
 
+#### Scenario: QR del taller y de un enlace
+- **GIVEN** una plantilla con «QR del taller» y «QR de un enlace» con `https://wa.me/593991234567`
+- **WHEN** se genera el PDF
+- **THEN** cada etiqueta lleva un QR a la página del taller en la tienda y otro al enlace; un enlace sin https no se acepta
+
 ### Requirement: Presentación de color y barras
-El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la imagen del código de barras SHALL mostrarse sin una línea de texto debajo.
+El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la imagen del código de barras SHALL verse en el lienzo y en el PDF, sin una línea de texto debajo.
 
 #### Scenario: Etiqueta con color y código de barras
 - **GIVEN** una plantilla con ambos contenidos
 - **WHEN** se renderiza para una variante
-- **THEN** se ve la muestra de color con su nombre y el código de barras sin texto inferior
+- **THEN** se ve la muestra de color con su nombre y el código de barras sin texto inferior, también en el lienzo del editor
 
 ### Requirement: Selección de producto y cantidades
 «Generar etiquetas» SHALL ofrecer búsqueda y selección de producto, una tabla de cantidades por variante, una o dos etiquetas por par y la acción de usar el stock físico como cantidades.
@@ -82,12 +87,16 @@ El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la
 - **THEN** cada cantidad de la tabla toma el stock de su variante
 
 ### Requirement: Vista previa y salida PDF
-La vista previa SHALL abrir un modal con el PDF, elección de tamaño y márgenes de hoja, columnas y filas automáticas o ajustables, medida de etiqueta en mm y cm, total de etiquetas, etiquetas por hoja y acciones de descarga e impresión.
+La vista previa SHALL abrir un modal con el PDF, tamaño y márgenes de hoja, columnas y filas automáticas o ajustables, medida de etiqueta, total y etiquetas por hoja, y acciones de descarga e impresión. Mientras se genera SHALL mostrar una barra con su avance. La etiqueta de cada variante SHALL dibujarse una sola vez.
 
 #### Scenario: Distribución en la hoja
 - **GIVEN** una plantilla y cantidades seleccionadas
 - **WHEN** el administrador abre la vista previa y cambia el número de columnas
 - **THEN** se recalculan filas, medidas físicas y etiquetas por hoja y se actualiza el PDF
+
+#### Scenario: Lote grande
+- **WHEN** el administrador genera 200 etiquetas
+- **THEN** ve una barra de avance y el PDF tarda segundos, no minutos
 
 ### Requirement: Plantillas arriba del editor
 El editor de etiquetas SHALL mostrar las plantillas guardadas arriba del lienzo y de las propiedades del área, en una sola fila con desplazamiento horizontal y controles para avanzar y retroceder. La plantilla abierta SHALL quedar resaltada y visible en la fila.
@@ -114,3 +123,10 @@ El editor de etiquetas SHALL mostrar «Propiedades de la etiqueta» (nombre, anc
 - **GIVEN** el bloque «Propiedades de la etiqueta» en la columna derecha
 - **WHEN** el almacén cambia el ancho o el alto
 - **THEN** el lienzo actualiza su proporción como antes
+
+### Requirement: Acciones del área seleccionada
+Con un área seleccionada en el lienzo, el editor SHALL mostrar «Editar área» y «Eliminar área» junto a «Guardar plantilla». «Editar área» SHALL llevar a sus propiedades.
+
+#### Scenario: Eliminar un área
+- **WHEN** el administrador selecciona un área y pulsa «Eliminar área»
+- **THEN** el área se quita del lienzo

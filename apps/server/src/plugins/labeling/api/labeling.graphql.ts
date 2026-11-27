@@ -11,7 +11,9 @@ export const labelingAdminApi = gql`
 
     enum LabelBusinessLogoStatus { AVAILABLE MISSING AMBIGUOUS NO_SELLER }
     type LabelBusinessLogoCandidate { id: ID! name: String! hasLogo: Boolean! }
-    type LabelBusinessLogo { status: LabelBusinessLogoStatus! logo: Asset candidates: [LabelBusinessLogoCandidate!]! }
+    "ECOMM-142: datos del negocio para las variables «Mi negocio» de la etiqueta."
+    type LabelBusinessInfo { name: String! phone: String! email: String! website: String! storefrontUrl: String! instagram: String! facebook: String! tiktok: String! }
+    type LabelBusinessLogo { status: LabelBusinessLogoStatus! logo: Asset candidates: [LabelBusinessLogoCandidate!]! business: LabelBusinessInfo }
 
     input SaveLabelTemplateInput {
         id: ID
