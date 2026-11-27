@@ -35,6 +35,8 @@
     "src/plugins/multivendor/segment-one-cooperatives.ts",
     "src/plugins/support/support-rules.ts",
     "src/plugins/shipping/shipping-rules.ts",
+    "src/plugins/shipping/ecuador-places.ts",
+    "src/plugins/marketplace/ecuador-regions.ts",
     "src/plugins/shared/ecuador-mobile.ts",
     "src/plugins/shared/google-maps.ts",
     "src/plugins/media/raster-types.ts",

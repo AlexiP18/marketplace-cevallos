@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ForbiddenError, ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
-import { randomInt } from 'node:crypto';
 import { In, IsNull } from 'typeorm';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification, type CommunityParticipant } from '../entities/community-shipment.entity';
 import { CommunityShippingTurn } from '../entities/community-shipping-turn.entity';
+import { nextInRotation } from '../shipping-rules';
 
 /** Bloqueo de la asignación de turnos (pg_advisory_xact_lock): dos pedidos a la vez no toman el mismo turno. */
 const TURN_LOCK = 1791779100;
@@ -34,8 +34,9 @@ export class CommunityShipmentService {
     }
 
     /**
-     * ECOMM-138: almacén que consolida el envío comunitario de un pedido. Rota entre los almacenes adscritos: se elige al
-     * azar entre los que aún no tuvieron turno en el ciclo y, cuando todos lo tuvieron, empieza otro. El turno de un
+     * ECOMM-138: almacén que consolida el envío comunitario de un pedido. Rota entre los almacenes adscritos: ECOMM-150, el
+     * primero en orden estable que aún no tuvo turno en el ciclo (antes, al azar), así se sabe quién va después; cuando
+     * todos lo tuvieron, empieza otro. El turno de un
      * pedido se guarda una vez; si su envío se recalcula, se reutiliza. Sin almacenes adscritos, consolida `fallback`.
      */
     async assignTurn(ctx: RequestContext, aggregateOrderId: ID, fallback: AttachedWorkshop): Promise<AttachedWorkshop> {
@@ -51,9 +52,9 @@ export class CommunityShipmentService {
         const last: Array<{ round: number | null }> = await repo.query(`SELECT max(round) AS round FROM community_shipping_turn`);
         let round = Number(last[0]?.round ?? 0) || 1;
         const served = new Set((await repo.find({ where: { round }, select: { channelId: true } })).map(turn => String(turn.channelId)));
-        let candidates = attached.filter(item => !served.has(item.channelId));
-        if (!candidates.length) { round += 1; candidates = attached; }
-        const chosen = candidates[randomInt(candidates.length)];
+        const next = nextInRotation(attached, served)!;
+        if (next.newRound) round += 1;
+        const chosen = next.member;
         await repo.save(new CommunityShippingTurn({ round, channelId: Number(chosen.channelId), aggregateOrderId: Number(aggregateOrderId) }));
         return chosen;
     }
@@ -65,13 +66,13 @@ export class CommunityShipmentService {
         const round = Number(last[0]?.round ?? 0) || 1;
         const turns = await repo.find({ where: { round }, order: { createdAt: 'ASC' } });
         const attached = await this.attached(ctx);
-        return {
-            round,
-            members: attached.map(item => {
-                const turn = turns.find(entry => String(entry.channelId) === item.channelId);
-                return { ...item, servedThisRound: Boolean(turn), lastTurnAt: turn?.createdAt ?? null, isCurrentChannel: item.channelId === String(ctx.channelId) };
-            }),
-        };
+        const members = attached.map(item => {
+            const turn = turns.find(entry => String(entry.channelId) === item.channelId);
+            return { ...item, servedThisRound: Boolean(turn), lastTurnAt: turn?.createdAt ?? null, isCurrentChannel: item.channelId === String(ctx.channelId) };
+        });
+        // ECOMM-150: a quién le toca el siguiente envío comunitario.
+        const next = nextInRotation(members, new Set(members.filter(item => item.servedThisRound).map(item => item.channelId)));
+        return { round, members, next: next ? { ...next.member, servedThisRound: false } : null };
     }
 
     /** Registra el envío comunitario de un pedido recién dividido y avisa a cada taller. */

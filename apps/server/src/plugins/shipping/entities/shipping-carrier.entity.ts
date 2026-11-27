@@ -1,6 +1,6 @@
 import { Asset, DeepPartial, VendureEntity } from '@vendure/core';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
-import type { CarrierKind, CarrierRate } from '../shipping-rules';
+import type { CarrierKind, CarrierRate, CoverageArea } from '../shipping-rules';
 
 /**
  * ECOMM-118: transportista con sus datos y sus tarifas por zona. Sin canal (`channelId` nulo) pertenece a la lista
@@ -30,6 +30,8 @@ export class ShippingCarrier extends VendureEntity {
     @Column({ type: 'boolean', default: true }) active: boolean;
     @Column({ type: 'int', default: 0 }) position: number;
     @Column({ type: 'jsonb', default: () => `'[]'` }) rates: CarrierRate[];
+    /** ECOMM-150: en la entrega propia de un almacén, las provincias o cantones a los que entrega y su costo. */
+    @Column({ type: 'jsonb', nullable: true }) coverage: CoverageArea[] | null;
     /** ECOMM-138: logo del transportista (solo en la lista base). */
     @ManyToOne(() => Asset, { nullable: true, onDelete: 'SET NULL' })
     @JoinColumn({ name: 'logoId' })

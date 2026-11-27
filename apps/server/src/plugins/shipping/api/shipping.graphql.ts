@@ -25,6 +25,8 @@ export const shippingAdminApi = gql`
         offered: Boolean!
         "En un almacén: entrega propia con las tarifas del almacén."
         customRates: Boolean!
+        "Entrega propia de un almacén (ECOMM-150): destinos a los que entrega y su costo. Sin destinos, usa la tarifa por zona."
+        coverage: [ShippingCoverageArea!]
     }
     type WarehouseShippingSettings { originProvince: String! originCanton: String! defaultPairWeightKg: Float! communityShipping: Boolean! }
     type WarehouseShipping {
@@ -39,7 +41,10 @@ export const shippingAdminApi = gql`
     }
     type CommunityRotationMember { channelId: ID! workshop: String! servedThisRound: Boolean! lastTurnAt: DateTime isCurrentChannel: Boolean! }
     "Rotación del envío comunitario: ciclo actual y almacenes adscritos (ECOMM-138)."
-    type CommunityShippingRotation { round: Int! members: [CommunityRotationMember!]! }
+    type CommunityShippingRotation { round: Int! members: [CommunityRotationMember!]! "Almacén al que le toca el siguiente turno (ECOMM-150)." next: CommunityRotationMember }
+    "Destino de la entrega propia (ECOMM-150): la provincia entera si canton es nulo. Costo en centavos (0 = gratis)."
+    type ShippingCoverageArea { province: String! provinceLabel: String! canton: String price: Int! days: String! }
+    input ShippingCoverageAreaInput { province: String! canton: String price: Int! days: String }
     input ShippingCarrierRateInput { zone: String! includedKg: Float! basePrice: Int! extraKgPrice: Int! days: String! }
     input ShippingCarrierInput {
         id: ID
@@ -97,6 +102,8 @@ export const shippingAdminApi = gql`
         setShippingCarrierOffered(carrierId: ID!, offered: Boolean!): WarehouseShipping!
         "Tarifas de la entrega propia del almacén; una lista vacía vuelve a las de la lista base."
         saveOwnDeliveryRates(carrierId: ID!, rates: [ShippingCarrierRateInput!]!): WarehouseShipping!
+        "ECOMM-150: provincias o cantones a los que el almacén entrega por su cuenta, con su costo o gratis."
+        saveOwnDeliveryCoverage(carrierId: ID!, coverage: [ShippingCoverageAreaInput!]!): WarehouseShipping!
         "Marca como leídos los avisos indicados, o todos si no se indica ninguno. Devuelve los no leídos."
         markShippingNotificationsRead(ids: [ID!]): Int!
         sendCommunityShipmentMessage(id: ID!, body: String!): CommunityShipment!

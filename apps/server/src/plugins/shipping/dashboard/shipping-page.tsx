@@ -1,5 +1,7 @@
-import { api, AssetPickerDialog, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, Switch, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { Bus, Calculator, Minus, Plus, RotateCw, Store, Truck } from 'lucide-react';
+import { api, AssetPickerDialog, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, Switch, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { Bus, Calculator, Info, MapPin, Minus, Plus, RotateCw, Store, Trash2, Truck } from 'lucide-react';
+import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
+import { cantonsOf } from '../ecuador-places';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
     CARRIER_KIND_LABELS,
@@ -16,27 +18,33 @@ import {
     shippingCostDetail,
     shippingZone,
     ZONE_LABELS,
+    coverageMatch,
+    normalizePlace,
     type CarrierKind,
+    type CoverageArea,
     type CarrierRate,
     type ShippingZone,
 } from '../shipping-rules';
 
 type Logo = { id: string; preview: string };
+type Coverage = CoverageArea & { provinceLabel?: string };
 type Carrier = {
     id: string; baseCarrierId: string | null; kind: CarrierKind; logo: Logo | null; name: string; service: string; phone: string; email: string; website: string;
-    trackingUrl: string; notes: string; active: boolean; offered: boolean; customRates: boolean; rates: CarrierRate[];
+    trackingUrl: string; notes: string; active: boolean; offered: boolean; customRates: boolean; rates: CarrierRate[]; coverage: Coverage[] | null;
 };
 type Settings = { originProvince: string; originCanton: string; defaultPairWeightKg: number; communityShipping: boolean };
 type Data = { warehouseShipping: { isBase: boolean; settings: Settings | null; carriers: Carrier[]; baseCarriers: Carrier[]; cantons: string[] } };
-type Rotation = { communityShippingRotation: { round: number; members: Array<{ channelId: string; workshop: string; servedThisRound: boolean; lastTurnAt: string | null; isCurrentChannel: boolean }> } };
+type RotationMember = { channelId: string; workshop: string; servedThisRound: boolean; lastTurnAt: string | null; isCurrentChannel: boolean };
+type Rotation = { communityShippingRotation: { round: number; members: RotationMember[]; next: RotationMember | null } };
 
-const carrierFields = 'id baseCarrierId kind logo { id preview } name service phone email website trackingUrl notes active offered customRates rates { zone includedKg basePrice extraKgPrice days }';
+const carrierFields = 'id baseCarrierId kind logo { id preview } name service phone email website trackingUrl notes active offered customRates rates { zone includedKg basePrice extraKgPrice days } coverage { province provinceLabel canton price days }';
 const query = `query WarehouseShipping { warehouseShipping { isBase cantons settings { originProvince originCanton defaultPairWeightKg communityShipping } carriers { ${carrierFields} } baseCarriers { ${carrierFields} } } }`;
-const rotationQuery = `query CommunityShippingRotation { communityShippingRotation { round members { channelId workshop servedThisRound lastTurnAt isCurrentChannel } } }`;
+const rotationQuery = `query CommunityShippingRotation { communityShippingRotation { round members { channelId workshop servedThisRound lastTurnAt isCurrentChannel } next { channelId workshop servedThisRound lastTurnAt isCurrentChannel } } }`;
 const saveSettings = `mutation SaveWarehouseShippingSettings($input: WarehouseShippingSettingsInput!) { saveWarehouseShippingSettings(input: $input) { isBase } }`;
 const setCommunity = `mutation SetCommunityShipping($enabled: Boolean!) { setCommunityShipping(enabled: $enabled) { isBase } }`;
 const setOffered = `mutation SetShippingCarrierOffered($carrierId: ID!, $offered: Boolean!) { setShippingCarrierOffered(carrierId: $carrierId, offered: $offered) { isBase } }`;
 const saveOwnRates = `mutation SaveOwnDeliveryRates($carrierId: ID!, $rates: [ShippingCarrierRateInput!]!) { saveOwnDeliveryRates(carrierId: $carrierId, rates: $rates) { isBase } }`;
+const saveCoverage = `mutation SaveOwnDeliveryCoverage($carrierId: ID!, $coverage: [ShippingCoverageAreaInput!]!) { saveOwnDeliveryCoverage(carrierId: $carrierId, coverage: $coverage) { isBase } }`;
 const saveCarrier = `mutation SaveShippingCarrier($input: ShippingCarrierInput!) { saveShippingCarrier(input: $input) { id } }`;
 const deleteCarrier = `mutation DeleteShippingCarrier($id: ID!) { deleteShippingCarrier(id: $id) }`;
 
@@ -51,6 +59,7 @@ const KIND_HINTS: Record<CarrierKind, string> = {
     OWN_DELIVERY: 'El taller entrega en persona. Cada almacén ajusta su costo.',
 };
 const PROVINCES = [...ECUADOR_PROVINCES].sort((a, b) => PROVINCE_LABELS[a].localeCompare(PROVINCE_LABELS[b], 'es'));
+const ORIGIN_KEY = normalizePlace(ORIGIN_PROVINCE);
 
 function CarrierLogo({ carrier, size = 'size-10' }: { carrier: Pick<Carrier, 'logo' | 'kind' | 'name'>; size?: string }) {
     const Icon = KIND_ICONS[carrier.kind] ?? Truck;
@@ -148,7 +157,7 @@ function RatesSummary({ rates }: { rates: CarrierRate[] }) {
 
 // ---------- Superadministrador: lista de transportistas ----------
 
-type CarrierDraft = Omit<Carrier, 'rates' | 'baseCarrierId' | 'id' | 'offered' | 'customRates'> & { id?: string; zones: ZonesDraft };
+type CarrierDraft = Omit<Carrier, 'rates' | 'baseCarrierId' | 'id' | 'offered' | 'customRates' | 'coverage'> & { id?: string; zones: ZonesDraft };
 
 function toDraft(kind: CarrierKind, carrier?: Carrier): CarrierDraft {
     return {
@@ -163,6 +172,7 @@ function CarrierEditor({ kind, initial, onDone }: { kind: CarrierKind; initial?:
     const [picking, setPicking] = useState(false);
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
+    useActionToast(failure, setFailure, 'error');
     const set = (patch: Partial<CarrierDraft>) => setDraft(current => ({ ...current, ...patch }));
 
     async function save() {
@@ -175,6 +185,7 @@ function CarrierEditor({ kind, initial, onDone }: { kind: CarrierKind; initial?:
             const { zones: _zones, logo, ...fields } = draft;
             await api.mutate(saveCarrier, { input: { ...fields, logoAssetId: logo?.id ?? null, rates } });
             await client.invalidateQueries({ queryKey: ['warehouse-shipping'] });
+            showActionToast(`${draft.name.trim()} guardado.`, 'success');
             onDone();
         } catch (cause) { setFailure(reason(cause, 'No se pudo guardar el transportista.')); } finally { setBusy(false); }
     }
@@ -213,7 +224,6 @@ function CarrierEditor({ kind, initial, onDone }: { kind: CarrierKind; initial?:
         </label>
         <RatesEditor zones={draft.zones} onChange={zones => set({ zones })} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.active} onChange={event => set({ active: event.target.checked })} /> Disponible para los almacenes</label>
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
         <div className="flex gap-2">
             <Button type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Guardando…' : 'Guardar transportista'}</Button>
             <Button type="button" variant="outline" onClick={onDone} disabled={busy}>Cancelar</Button>
@@ -221,34 +231,8 @@ function CarrierEditor({ kind, initial, onDone }: { kind: CarrierKind; initial?:
     </div>;
 }
 
-/** Tarifas de la entrega propia del almacén (lo único que edita un almacén, ECOMM-138). */
-function OwnDeliveryEditor({ carrier, onDone }: { carrier: Carrier; onDone: () => void }) {
-    const client = useQueryClient();
-    const [zones, setZones] = useState(() => toZones(carrier.rates));
-    const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState('');
-    async function save(rates: CarrierRate[] | string) {
-        setFailure('');
-        if (typeof rates === 'string') { setFailure(rates); return; }
-        setBusy(true);
-        try {
-            await api.mutate(saveOwnRates, { carrierId: carrier.id, rates });
-            await client.invalidateQueries({ queryKey: ['warehouse-shipping'] });
-            onDone();
-        } catch (cause) { setFailure(reason(cause, 'No se pudo guardar el costo.')); } finally { setBusy(false); }
-    }
-    return <div className="space-y-3 rounded-md border bg-muted/30 p-3" data-own-delivery-editor>
-        <RatesEditor zones={zones} onChange={setZones} />
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
-        <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => void save(draftRates({ zones }))} disabled={busy}>{busy ? 'Guardando…' : 'Guardar costo'}</Button>
-            {carrier.customRates && <Button type="button" size="sm" variant="outline" onClick={() => void save([])} disabled={busy}>Usar el costo de la lista</Button>}
-            <Button type="button" size="sm" variant="ghost" onClick={onDone} disabled={busy}>Cancelar</Button>
-        </div>
-    </div>;
-}
-
 function CarrierCard({ carrier, isBase, actions, children }: { carrier: Carrier; isBase: boolean; actions: ReactNode; children?: ReactNode }) {
+    const coverage = carrier.coverage ?? [];
     return <div className={`space-y-2 rounded-md border p-4 ${!isBase && !carrier.offered ? 'opacity-70' : ''}`} data-carrier={carrier.id}>
         <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex min-w-0 items-start gap-3">
@@ -256,7 +240,7 @@ function CarrierCard({ carrier, isBase, actions, children }: { carrier: Carrier;
                 <div className="min-w-0">
                     <p className="font-semibold">{carrier.name}
                         {isBase && !carrier.active && <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs font-normal">No disponible</span>}
-                        {!isBase && carrier.customRates && <span className="ml-2 rounded bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">Tu costo</span>}
+                        {!isBase && carrier.customRates && !coverage.length && <span className="ml-2 rounded bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">Tu costo</span>}
                     </p>
                     {carrier.service && <p className="text-sm text-muted-foreground">{carrier.service}</p>}
                     {(carrier.phone || carrier.email) && <p className="text-xs text-muted-foreground">{[carrier.phone, carrier.email].filter(Boolean).join(' · ')}</p>}
@@ -264,57 +248,167 @@ function CarrierCard({ carrier, isBase, actions, children }: { carrier: Carrier;
             </div>
             <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </div>
-        <RatesSummary rates={carrier.rates} />
+        {!(carrier.kind === 'OWN_DELIVERY' && coverage.length) && <RatesSummary rates={carrier.rates} />}
         {carrier.notes && <p className="text-xs text-muted-foreground">{carrier.notes}</p>}
         {children}
     </div>;
 }
 
-function CarrierSections({ carriers, isBase, onChanged }: { carriers: Carrier[]; isBase: boolean; onChanged: () => Promise<unknown> }) {
+const KIND_INTROS: Record<CarrierKind, { base: string; seller: string }> = {
+    COURIER: { base: 'Operadoras de courier de la lista del marketplace, con sus tarifas por zona y peso.', seller: 'Elige qué operadoras de courier ofreces en el checkout. Sus tarifas las fija la administración del marketplace.' },
+    BUS: { base: 'Cooperativas de bus que hacen encomiendas, con sus tarifas.', seller: 'Elige qué cooperativas de bus, de las que estableció el marketplace, usas para tus envíos. El comprador retira en la terminal.' },
+    OWN_DELIVERY: { base: 'Entrega propia de cada taller. Cada almacén define a qué destinos llega y su costo.', seller: '' },
+};
+
+/** ECOMM-150: los transportistas de un tipo (una pestaña). El superadministrador los edita; el almacén elige cuáles ofrece. */
+function CarrierKindSection({ kind, carriers, isBase, onChanged }: { kind: CarrierKind; carriers: Carrier[]; isBase: boolean; onChanged: () => Promise<unknown> }) {
     const [editing, setEditing] = useState<string | null>(null);
-    const [failure, setFailure] = useState('');
     const [busy, setBusy] = useState('');
-    async function run(key: string, action: () => Promise<unknown>, fallback: string) {
-        setFailure(''); setBusy(key);
-        try { await action(); await onChanged(); } catch (cause) { setFailure(reason(cause, fallback)); } finally { setBusy(''); }
+    const list = carriers.filter(carrier => carrier.kind === kind);
+    async function run(key: string, action: () => Promise<unknown>, success: string, fallback: string) {
+        setBusy(key);
+        try { await action(); await onChanged(); showActionToast(success, 'success'); } catch (cause) { showActionToast(reason(cause, fallback), 'error'); } finally { setBusy(''); }
     }
-    return <div className="space-y-4">
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
-        {CARRIER_KINDS.map(kind => {
-            const list = carriers.filter(carrier => carrier.kind === kind);
-            if (!isBase && !list.length) return null;
-            const Icon = KIND_ICONS[kind];
-            return <Card key={kind} data-carrier-kind={kind}>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Icon className="size-5 text-muted-foreground" aria-hidden="true" />{CARRIER_KIND_LABELS[kind]}</CardTitle>
-                    <CardDescription>{KIND_HINTS[kind]}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                    {list.map(carrier => isBase && editing === carrier.id
-                        ? <CarrierEditor key={carrier.id} kind={kind} initial={carrier} onDone={() => setEditing(null)} />
-                        : <CarrierCard key={carrier.id} carrier={carrier} isBase={isBase} actions={isBase
-                            ? <>
-                                <Button type="button" variant="outline" size="sm" onClick={() => setEditing(carrier.id)}>Editar</Button>
-                                <Button type="button" variant="outline" size="sm" disabled={busy === carrier.id} onClick={() => { if (window.confirm(`¿Eliminar ${carrier.name}? Los almacenes dejarán de ofrecerlo.`)) void run(carrier.id, () => api.mutate(deleteCarrier, { id: carrier.id }), 'No se pudo eliminar.'); }}>Eliminar</Button>
-                            </>
-                            : <>
-                                {kind === 'OWN_DELIVERY' && carrier.offered && editing !== carrier.id && <Button type="button" variant="outline" size="sm" onClick={() => setEditing(carrier.id)}>Editar costo</Button>}
-                                <label className="flex items-center gap-2 text-sm">
-                                    <Switch checked={carrier.offered} disabled={busy === carrier.id} aria-label={`Ofrecer ${carrier.name}`}
-                                        onCheckedChange={(offered: boolean) => void run(carrier.id, () => api.mutate(setOffered, { carrierId: carrier.id, offered }), 'No se pudo cambiar.')} />
-                                    {carrier.offered ? 'Lo ofrezco' : 'No lo ofrezco'}
-                                </label>
-                            </>}>
-                            {!isBase && editing === carrier.id && <OwnDeliveryEditor carrier={carrier} onDone={() => setEditing(null)} />}
-                        </CarrierCard>)}
-                    {isBase && !list.length && editing !== `new-${kind}` && <p className="text-sm text-muted-foreground">Aún no hay transportistas de este tipo.</p>}
-                    {isBase && (editing === `new-${kind}`
-                        ? <CarrierEditor kind={kind} onDone={() => setEditing(null)} />
-                        : <Button type="button" variant="outline" onClick={() => setEditing(`new-${kind}`)}><Plus className="mr-1 size-4" />{kind === 'COURIER' ? 'Agregar operadora' : kind === 'BUS' ? 'Agregar cooperativa' : 'Agregar entrega propia'}</Button>)}
-                </CardContent>
-            </Card>;
-        })}
+    const Icon = KIND_ICONS[kind];
+    return <Card data-carrier-kind={kind}>
+        <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Icon className="size-5 text-muted-foreground" aria-hidden="true" />{CARRIER_KIND_LABELS[kind]}</CardTitle>
+            <CardDescription>{isBase ? KIND_INTROS[kind].base : KIND_INTROS[kind].seller || KIND_HINTS[kind]}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+            {list.map(carrier => isBase && editing === carrier.id
+                ? <CarrierEditor key={carrier.id} kind={kind} initial={carrier} onDone={() => setEditing(null)} />
+                : <CarrierCard key={carrier.id} carrier={carrier} isBase={isBase} actions={isBase
+                    ? <>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(carrier.id)}>Editar</Button>
+                        <Button type="button" variant="outline" size="sm" disabled={busy === carrier.id} onClick={() => { if (window.confirm(`¿Eliminar ${carrier.name}? Los almacenes dejarán de ofrecerlo.`)) void run(carrier.id, () => api.mutate(deleteCarrier, { id: carrier.id }), `${carrier.name} eliminado.`, 'No se pudo eliminar.'); }}>Eliminar</Button>
+                    </>
+                    : <label className="flex items-center gap-2 text-sm">
+                        <Switch checked={carrier.offered} disabled={busy === carrier.id} aria-label={`Ofrecer ${carrier.name}`}
+                            onCheckedChange={(offered: boolean) => void run(carrier.id, () => api.mutate(setOffered, { carrierId: carrier.id, offered }), offered ? `Ahora ofreces ${carrier.name}.` : `Ya no ofreces ${carrier.name}.`, 'No se pudo cambiar.')} />
+                        {carrier.offered ? 'Lo ofrezco' : 'No lo ofrezco'}
+                    </label>} />)}
+            {!list.length && editing !== `new-${kind}` && <p className="text-sm text-muted-foreground">{isBase ? 'Aún no hay transportistas de este tipo.' : 'La administración del marketplace aún no agregó transportistas de este tipo.'}</p>}
+            {isBase && (editing === `new-${kind}`
+                ? <CarrierEditor kind={kind} onDone={() => setEditing(null)} />
+                : <Button type="button" variant="outline" onClick={() => setEditing(`new-${kind}`)}><Plus className="mr-1 size-4" />{kind === 'COURIER' ? 'Agregar operadora' : kind === 'BUS' ? 'Agregar cooperativa' : 'Agregar entrega propia'}</Button>)}
+        </CardContent>
+    </Card>;
+}
+
+// ---------- Entrega propia: cobertura ----------
+
+type CoverageDraft = { key: number; province: string; canton: string; price: string; free: boolean; days: string };
+let draftKey = 0;
+const toCoverageDraft = (area: Coverage): CoverageDraft => ({ key: ++draftKey, province: area.province, canton: area.canton ?? '', price: area.price ? (area.price / 100).toFixed(2) : '', free: area.price === 0, days: area.days });
+
+/** Borrador a cobertura; devuelve un mensaje si falta algo. El servidor repite la validación. */
+export function draftCoverage(rows: Array<Omit<CoverageDraft, 'key'>>): CoverageArea[] | string {
+    const result: CoverageArea[] = [];
+    const seen = new Set<string>();
+    for (const row of rows) {
+        const place = row.canton ? `${row.canton} (${PROVINCE_LABELS[row.province] ?? row.province})` : `Toda la provincia de ${PROVINCE_LABELS[row.province] ?? row.province}`;
+        const key = `${row.province}|${row.canton || '*'}`;
+        if (seen.has(key)) return `${place} está repetido.`;
+        seen.add(key);
+        const cents = row.free ? 0 : Math.round(Number(row.price.replace(',', '.')) * 100);
+        if (!row.free && (!row.price.trim() || !Number.isFinite(cents) || cents < 0 || cents > 100000)) return `Escribe el costo de ${place} (hasta $1000) o márcalo como gratis.`;
+        result.push({ province: row.province, canton: row.canton || null, price: cents, days: row.days.trim() });
+    }
+    return result;
+}
+
+function CoverageSummary({ coverage }: { coverage: Coverage[] }) {
+    return <ul className="grid gap-1 text-sm @md:grid-cols-2" data-coverage-summary>
+        {coverage.map(area => <li key={`${area.province}-${area.canton ?? '*'}`} className="flex items-center gap-2">
+            <MapPin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span><strong>{area.canton ?? `Toda ${area.provinceLabel ?? PROVINCE_LABELS[area.province]}`}</strong>{area.canton ? ` (${area.provinceLabel ?? PROVINCE_LABELS[area.province]})` : ''}: {area.price === 0 ? <span className="font-medium text-emerald-700">Gratis</span> : money(area.price)}{area.days ? ` · ${area.days}` : ''}</span>
+        </li>)}
+    </ul>;
+}
+
+function CoverageEditor({ carrier, defaultProvince, defaultCanton, onDone }: { carrier: Carrier; defaultProvince: string; defaultCanton: string; onDone: () => void }) {
+    const client = useQueryClient();
+    const [rows, setRows] = useState<CoverageDraft[]>(() => (carrier.coverage?.length ? carrier.coverage.map(toCoverageDraft) : [{ key: ++draftKey, province: defaultProvince, canton: defaultCanton, price: '', free: true, days: 'El mismo día' }]));
+    const [busy, setBusy] = useState(false);
+    const set = (key: number, patch: Partial<CoverageDraft>) => setRows(current => current.map(row => (row.key === key ? { ...row, ...patch } : row)));
+    async function save(next: CoverageArea[] | string) {
+        if (typeof next === 'string') { showActionToast(next, 'error'); return; }
+        setBusy(true);
+        try {
+            await api.mutate(saveCoverage, { carrierId: carrier.id, coverage: next });
+            await client.invalidateQueries({ queryKey: ['warehouse-shipping'] });
+            showActionToast(next.length ? `Cobertura guardada: ${next.length === 1 ? '1 destino' : `${next.length} destinos`}.` : 'Sin destinos: la entrega propia usa la tarifa por zona.', 'success');
+            onDone();
+        } catch (cause) { showActionToast(reason(cause, 'No se pudo guardar la cobertura.'), 'error'); } finally { setBusy(false); }
+    }
+    return <div className="space-y-3 rounded-md border bg-muted/30 p-3" data-coverage-editor>
+        <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+                <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Provincia</th><th>Cantón</th><th>Costo ($)</th><th>Entrega</th><th /></tr></thead>
+                <tbody>
+                    {rows.map(row => <tr key={row.key} className="border-t">
+                        <td className="py-2 pr-2"><select aria-label="Provincia" value={row.province} onChange={event => set(row.key, { province: event.target.value, canton: '' })} className="h-9 w-44 rounded-md border bg-background px-2">
+                            {PROVINCES.map(item => <option key={item} value={item}>{PROVINCE_LABELS[item]}</option>)}
+                        </select></td>
+                        <td className="pr-2"><select aria-label="Cantón" value={row.canton} onChange={event => set(row.key, { canton: event.target.value })} className="h-9 w-48 rounded-md border bg-background px-2">
+                            <option value="">Toda la provincia</option>
+                            {cantonsOf(row.province).map(item => <option key={item} value={item}>{item}</option>)}
+                        </select></td>
+                        <td className="pr-2"><div className="flex items-center gap-2">
+                            <input aria-label="Costo" inputMode="decimal" disabled={row.free} value={row.free ? '' : row.price} placeholder={row.free ? 'Gratis' : '0,00'} onChange={event => set(row.key, { price: event.target.value })} className="h-9 w-20 rounded-md border bg-background px-2 disabled:opacity-60" />
+                            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={row.free} onChange={event => set(row.key, { free: event.target.checked })} />Gratis</label>
+                        </div></td>
+                        <td className="pr-2"><input aria-label="Tiempo de entrega" value={row.days} onChange={event => set(row.key, { days: event.target.value })} placeholder="1 a 2 días" className="h-9 w-32 rounded-md border bg-background px-2" /></td>
+                        <td><Button type="button" variant="ghost" size="icon" aria-label="Quitar destino" onClick={() => setRows(current => current.filter(item => item.key !== row.key))}><Trash2 className="size-4" /></Button></td>
+                    </tr>)}
+                </tbody>
+            </table>
+        </div>
+        {!rows.length && <p className="text-sm text-muted-foreground">Sin destinos, la entrega propia usa la tarifa por zona de la lista.</p>}
+        <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setRows(current => [...current, { key: ++draftKey, province: current.at(-1)?.province ?? defaultProvince, canton: '', price: '', free: false, days: '' }])}><Plus className="mr-1 size-4" />Agregar destino</Button>
+            <Button type="button" size="sm" disabled={busy} onClick={() => void save(draftCoverage(rows))}>{busy ? 'Guardando…' : 'Guardar cobertura'}</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onDone}>Cancelar</Button>
+        </div>
     </div>;
+}
+
+/** ECOMM-150: entrega propia del almacén: si la ofrece y a qué provincias o cantones llega, con su costo o gratis. */
+function OwnDeliveryTab({ carriers, settings, onChanged }: { carriers: Carrier[]; settings: Settings; onChanged: () => Promise<unknown> }) {
+    const client = useQueryClient();
+    const [editing, setEditing] = useState<string | null>(null);
+    const [busy, setBusy] = useState('');
+    const own = carriers.filter(carrier => carrier.kind === 'OWN_DELIVERY');
+    async function run(key: string, action: () => Promise<unknown>, success: string, fallback: string) {
+        setBusy(key);
+        try { await action(); await onChanged(); showActionToast(success, 'success'); } catch (cause) { showActionToast(reason(cause, fallback), 'error'); } finally { setBusy(''); }
+    }
+    return <Card data-own-delivery>
+        <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Store className="size-5 text-muted-foreground" aria-hidden="true" />Entrega propia del taller</CardTitle>
+            <CardDescription>Define a qué provincias o cantones entregas por tus medios y cuánto cuesta, o márcalo como gratis. En el checkout solo se ofrece en esos destinos.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+            {own.map(carrier => <CarrierCard key={carrier.id} carrier={carrier} isBase={false} actions={<>
+                {carrier.offered && editing !== carrier.id && <Button type="button" variant="outline" size="sm" onClick={() => setEditing(carrier.id)}>{carrier.coverage?.length ? 'Editar destinos' : 'Definir destinos'}</Button>}
+                <label className="flex items-center gap-2 text-sm">
+                    <Switch checked={carrier.offered} disabled={busy === carrier.id} aria-label={`Ofrecer ${carrier.name}`}
+                        onCheckedChange={(offered: boolean) => void run(carrier.id, () => api.mutate(setOffered, { carrierId: carrier.id, offered }), offered ? 'Ofreces tu entrega propia.' : 'Ya no ofreces tu entrega propia.', 'No se pudo cambiar.')} />
+                    {carrier.offered ? 'La ofrezco' : 'No la ofrezco'}
+                </label>
+            </>}>
+                {editing === carrier.id
+                    ? <CoverageEditor carrier={carrier} defaultProvince={ORIGIN_KEY} defaultCanton={settings.originCanton} onDone={() => setEditing(null)} />
+                    : carrier.coverage?.length
+                        ? <CoverageSummary coverage={carrier.coverage} />
+                        : <p className="text-sm text-muted-foreground">Aún no defines destinos: se cobra la tarifa por zona{carrier.customRates ? ' que ajustaste' : ' de la lista'}.
+                            {carrier.customRates && <Button type="button" variant="link" size="sm" disabled={busy === carrier.id} onClick={() => void run(carrier.id, async () => { await api.mutate(saveOwnRates, { carrierId: carrier.id, rates: [] }); await client.invalidateQueries({ queryKey: ['warehouse-shipping'] }); }, 'Vuelves al costo de la lista.', 'No se pudo cambiar.')}>Usar el costo de la lista</Button>}
+                        </p>}
+            </CarrierCard>)}
+            {!own.length && <p className="text-sm text-muted-foreground">La administración del marketplace aún no habilitó la entrega propia.</p>}
+        </CardContent>
+    </Card>;
 }
 
 // ---------- Almacén: origen y peso ----------
@@ -324,23 +418,20 @@ function SettingsCard({ settings, cantons }: { settings: Settings; cantons: stri
     const [canton, setCanton] = useState(settings.originCanton);
     const [weight, setWeight] = useState(kgToLb(settings.defaultPairWeightKg).toFixed(2));
     const [busy, setBusy] = useState(false);
-    const [message, setMessage] = useState('');
-    const [failure, setFailure] = useState('');
     useEffect(() => { setCanton(settings.originCanton); setWeight(kgToLb(settings.defaultPairWeightKg).toFixed(2)); }, [settings]);
     async function save() {
-        setMessage(''); setFailure('');
         const kg = parsePairWeightLb(weight);
-        if (kg == null) { setFailure(`El peso por par debe estar entre ${PAIR_WEIGHT_LIMITS_LB.min.toFixed(2)} y ${PAIR_WEIGHT_LIMITS_LB.max} lb, con hasta dos decimales.`); return; }
+        if (kg == null) { showActionToast(`El peso por par debe estar entre ${PAIR_WEIGHT_LIMITS_LB.min.toFixed(2)} y ${PAIR_WEIGHT_LIMITS_LB.max} lb, con hasta dos decimales.`, 'error'); return; }
         setBusy(true);
         try {
             await api.mutate(saveSettings, { input: { originProvince: ORIGIN_PROVINCE, originCanton: canton, defaultPairWeightKg: kg } });
             await client.invalidateQueries({ queryKey: ['warehouse-shipping'] });
-            setMessage('Ajustes guardados.');
-        } catch (cause) { setFailure(reason(cause, 'No se pudieron guardar los ajustes.')); } finally { setBusy(false); }
+            showActionToast('Ajustes de envío guardados.', 'success');
+        } catch (cause) { showActionToast(reason(cause, 'No se pudieron guardar los ajustes.'), 'error'); } finally { setBusy(false); }
     }
     return <Card>
         <CardHeader>
-            <CardTitle>Origen y peso</CardTitle>
+            <CardTitle>Tu origen y peso por par</CardTitle>
             <CardDescription>Los talleres envían desde Tungurahua. El peso por par se usa en los productos que no tienen el suyo.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -359,70 +450,143 @@ function SettingsCard({ settings, cantons }: { settings: Settings; cantons: stri
                     <span className="mt-1 block text-xs font-normal text-muted-foreground">{(() => { const kg = parsePairWeightLb(weight); return kg == null ? 'Hasta dos decimales.' : `Equivale a ${kg.toFixed(2)} kg.`; })()}</span>
                 </label>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-                <Button type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Guardando…' : 'Guardar ajustes'}</Button>
-                {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-                {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
-            </div>
+            <Button type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Guardando…' : 'Guardar ajustes'}</Button>
         </CardContent>
     </Card>;
 }
 
-function CommunitySwitch({ enabled }: { enabled: boolean }) {
+// ---------- Envío comunitario: interruptor y turno ----------
+
+/** Información del turno rotativo: aparece al pasar el cursor o al enfocar el icono. */
+function RotationInfo({ round, pending }: { round: number; pending: number }) {
+    return <span className="group relative inline-flex">
+        <button type="button" className="rounded-full p-1 text-muted-foreground hover:text-foreground focus-visible:outline-2" aria-describedby="rotation-help" aria-label="Cómo funciona el turno rotativo">
+            <Info className="size-4" aria-hidden="true" />
+        </button>
+        <span id="rotation-help" role="tooltip" className="pointer-events-none invisible absolute right-0 top-full z-30 mt-2 w-72 rounded-md border bg-popover p-3 text-left text-xs font-normal text-popover-foreground opacity-0 shadow-md transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100" data-rotation-help>
+            <strong className="mb-1 flex items-center gap-1"><RotateCw className="size-3.5" aria-hidden="true" />Turno rotativo del envío comunitario</strong>
+            Si todos los talleres del carrito tienen el envío comunitario activado, el comprador paga un solo envío. Lo consolida y despacha el taller de turno: cada pedido lo toma el siguiente taller adscrito que aún no tuvo turno en el ciclo. Cuando todos lo tuvieron, empieza un ciclo nuevo.
+            <span className="mt-1 block text-muted-foreground">Ciclo {round}: {pending === 1 ? 'falta 1 taller' : `faltan ${pending} talleres`}.</span>
+        </span>
+    </span>;
+}
+
+function CommunityHeader({ enabled }: { enabled: boolean | null }) {
     const client = useQueryClient();
+    const { activeChannel } = useChannel();
+    const { data } = useQuery({ queryKey: ['community-rotation', activeChannel?.id], queryFn: () => api.query(rotationQuery) as Promise<Rotation> });
+    const rotation = data?.communityShippingRotation;
     const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState('');
     async function change(value: boolean) {
-        setBusy(true); setFailure('');
+        setBusy(true);
         try {
             await api.mutate(setCommunity, { enabled: value });
             await client.invalidateQueries({ queryKey: ['warehouse-shipping'] });
             await client.invalidateQueries({ queryKey: ['community-rotation'] });
-        } catch (cause) { setFailure(reason(cause, 'No se pudo cambiar el envío comunitario.')); } finally { setBusy(false); }
+            showActionToast(value ? 'Envío comunitario activado.' : 'Envío comunitario desactivado.', 'success');
+        } catch (cause) { showActionToast(reason(cause, 'No se pudo cambiar el envío comunitario.'), 'error'); } finally { setBusy(false); }
     }
-    return <div className="flex flex-col items-end gap-1" data-community-switch>
-        <label className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm font-medium">
-            <Switch checked={enabled} disabled={busy} onCheckedChange={(value: boolean) => void change(value)} aria-describedby="community-switch-hint" />
-            Envío comunitario {enabled ? 'activado' : 'desactivado'}
-        </label>
-        <p id="community-switch-hint" className="max-w-xs text-right text-xs text-muted-foreground">Si todos los talleres del carrito lo tienen activado, el comprador paga un solo envío y lo despacha el taller de turno.</p>
-        {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
+    const next = rotation?.next;
+    const pending = rotation ? rotation.members.filter(member => !member.servedThisRound).length || rotation.members.length : 0;
+    return <div className="flex flex-col items-end gap-2" data-community-switch>
+        <div className="flex flex-wrap items-center justify-end gap-2 rounded-md border px-3 py-2 text-sm font-medium">
+            {enabled != null && <label className="flex items-center gap-3">
+                <Switch checked={enabled} disabled={busy} onCheckedChange={(value: boolean) => void change(value)} />
+                Envío comunitario {enabled ? 'activado' : 'desactivado'}
+            </label>}
+            {enabled == null && <span>Envío comunitario</span>}
+            {rotation && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${next?.isCurrentChannel ? 'bg-primary text-primary-foreground' : 'bg-muted'}`} data-next-turn>
+                {next ? `Siguiente turno: ${next.workshop}${next.isCurrentChannel ? ' (tú)' : ''}` : 'Sin talleres adscritos'}
+            </span>}
+            {rotation && <RotationInfo round={rotation.round} pending={pending} />}
+        </div>
     </div>;
 }
 
-function RotationCard() {
-    const { activeChannel } = useChannel();
-    const { data } = useQuery({ queryKey: ['community-rotation', activeChannel?.id], queryFn: () => api.query(rotationQuery) as Promise<Rotation> });
-    const rotation = data?.communityShippingRotation;
-    if (!rotation) return null;
-    const pending = rotation.members.filter(member => !member.servedThisRound).length;
-    return <Card data-community-rotation>
+// ---------- Calculadora y costos referenciales ----------
+
+type Place = { province: string; canton: string };
+
+function PlaceSelect({ id, label, value, onChange, provinces = PROVINCES }: { id: string; label: string; value: Place; onChange: (value: Place) => void; provinces?: string[] }) {
+    const cantons = cantonsOf(value.province);
+    return <fieldset className="grid gap-2 @md:grid-cols-2" data-place={id}>
+        <legend className="mb-1 text-sm font-semibold">{label}</legend>
+        <label className="block text-sm">Provincia
+            <select value={value.province} onChange={event => onChange({ province: event.target.value, canton: cantonsOf(event.target.value)[0] ?? '' })} className={inputClass}>
+                {provinces.map(item => <option key={item} value={item}>{PROVINCE_LABELS[item]}</option>)}
+            </select>
+        </label>
+        <label className="block text-sm">Cantón
+            <select value={value.canton} onChange={event => onChange({ ...value, canton: event.target.value })} className={inputClass}>
+                {cantons.map(item => <option key={item} value={item}>{item}</option>)}
+            </select>
+        </label>
+    </fieldset>;
+}
+
+/** Costo de un transportista hacia un destino: la cobertura de la entrega propia o la tarifa por zona y peso. */
+function quoteFor(carrier: Carrier, origin: Place, destination: Place, weightKg: number) {
+    const zone = shippingZone({ province: origin.province, canton: origin.canton }, { province: destination.province, city: destination.canton });
+    if (carrier.kind === 'OWN_DELIVERY' && carrier.coverage?.length) {
+        const area = coverageMatch(carrier.coverage, { province: destination.province, city: destination.canton });
+        return area ? { total: area.price, days: area.days, detail: area.canton ? `Entrega propia en ${area.canton}` : `Entrega propia en toda la provincia` } : null;
+    }
+    const detail = shippingCostDetail(carrier.rates, zone, weightKg);
+    return detail ? { total: detail.total, days: detail.days, detail: `${money(detail.basePrice)} hasta ${detail.includedKg} kg${detail.extraKg ? ` + ${detail.extraKg} kg × ${money(detail.extraKgPrice)}` : ''}` } : null;
+}
+
+function ShippingCalculator({ carriers, origin, onOrigin, pairWeightKg }: { carriers: Carrier[]; origin: Place; onOrigin: (value: Place) => void; pairWeightKg: number }) {
+    const [destination, setDestination] = useState<Place>({ province: 'pichincha', canton: 'Quito' });
+    const [mode, setMode] = useState<'pairs' | 'weight'>('weight');
+    const [pairs, setPairs] = useState('1');
+    const [weight, setWeight] = useState(kgToLb(pairWeightKg).toFixed(2));
+    const zone = shippingZone({ province: origin.province, canton: origin.canton }, { province: destination.province, city: destination.canton });
+    const weightKg = mode === 'pairs'
+        ? Math.round(Math.max(1, Math.trunc(Number(pairs)) || 1) * pairWeightKg * 1000) / 1000
+        : parsePairWeightLb(weight) ?? 0;
+    const results = carriers.map(carrier => ({ carrier, quote: quoteFor(carrier, origin, destination, weightKg) }))
+        .sort((a, b) => (a.quote?.total ?? Infinity) - (b.quote?.total ?? Infinity));
+    return <Card data-shipping-calculator>
         <CardHeader>
-            <CardTitle className="flex items-center gap-2"><RotateCw className="size-5 text-muted-foreground" aria-hidden="true" />Turnos del envío comunitario</CardTitle>
-            <CardDescription>
-                Cada envío comunitario lo consolida un taller adscrito elegido al azar entre los que aún no tuvieron turno en el ciclo.
-                Cuando todos lo tuvieron, empieza un ciclo nuevo. Ciclo {rotation.round}: {pending === 1 ? 'falta 1 taller' : `faltan ${pending} talleres`}.
-            </CardDescription>
+            <CardTitle className="flex items-center gap-2"><Calculator className="size-5 text-muted-foreground" aria-hidden="true" />Calculadora de envío</CardTitle>
+            <CardDescription>Así se calcula el costo en el checkout: zona entre el origen y el destino, y peso del envío.</CardDescription>
         </CardHeader>
-        <CardContent>
-            {rotation.members.length
-                ? <ul className="flex flex-wrap gap-2 text-xs">{rotation.members.map(member => <li key={member.channelId}
-                    className={`rounded-full border px-3 py-1 ${member.servedThisRound ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'bg-background'} ${member.isCurrentChannel ? 'font-semibold' : ''}`}>
-                    {member.workshop}{member.isCurrentChannel ? ' (tú)' : ''} · {member.servedThisRound ? 'ya consolidó' : 'pendiente'}
-                </li>)}</ul>
-                : <p className="text-sm text-muted-foreground">Ningún taller activo tiene el envío comunitario activado.</p>}
+        <CardContent className="space-y-4">
+            <div className="grid gap-4 @lg:grid-cols-2">
+                <PlaceSelect id="origin" label="Origen" value={origin} onChange={onOrigin} />
+                <PlaceSelect id="destination" label="Destino" value={destination} onChange={setDestination} />
+            </div>
+            <div className="grid gap-3 @md:grid-cols-[auto_minmax(0,16rem)] @md:items-end">
+                <div className="flex gap-3 text-sm">
+                    {(['weight', 'pairs'] as const).map(option => <label key={option} className="flex items-center gap-1"><input type="radio" name="calculator-mode" checked={mode === option} onChange={() => setMode(option)} />{option === 'pairs' ? 'Por pares' : 'Por peso (lb)'}</label>)}
+                </div>
+                {mode === 'pairs'
+                    ? <input aria-label="Pares" type="number" min={1} max={50} step={1} value={pairs} onChange={event => setPairs(event.target.value)} className={inputClass} />
+                    : <WeightCounter id="calculator-weight" valueLb={weight} onChange={setWeight} />}
+            </div>
+            <p className="text-sm">Zona: <strong>{ZONE_LABELS[zone]}</strong> · Peso: <strong>{lb(weightKg)}</strong> ({weightKg} kg)</p>
+            <ul className="divide-y rounded-md border text-sm">
+                {results.map(({ carrier, quote }) => <li key={carrier.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <span className="flex min-w-0 items-center gap-2"><CarrierLogo carrier={carrier} size="size-7" /><span className="truncate">{carrier.name}</span></span>
+                    {quote
+                        ? <span className="text-right"><strong className="tabular-nums">{quote.total === 0 ? 'Gratis' : money(quote.total)}</strong>
+                            <span className="block text-xs text-muted-foreground">{quote.detail}{quote.days ? ` · ${quote.days}` : ''}</span></span>
+                        : <span className="text-xs text-muted-foreground">No llega a este destino</span>}
+                </li>)}
+                {!results.length && <li className="px-3 py-2 text-muted-foreground">No ofreces transportistas todavía.</li>}
+            </ul>
         </CardContent>
     </Card>;
 }
 
-// ---------- Tablas referenciales y calculadora ----------
-
-function ReferenceTable({ carriers, origin, pairWeightKg }: { carriers: Carrier[]; origin: { province: string; canton: string }; pairWeightKg: number }) {
+function ReferenceTable({ carriers, origin, pairWeightKg }: { carriers: Carrier[]; origin: Place; pairWeightKg: number }) {
     const [pairs, setPairs] = useState<number>(REFERENCE_PAIRS[0]);
     const [kind, setKind] = useState<CarrierKind | 'ALL'>('ALL');
-    const shown = carriers.filter(carrier => kind === 'ALL' || carrier.kind === kind);
+    // La entrega propia con destinos no tiene tarifa por zona: no entra en la tabla.
+    const shown = carriers.filter(carrier => (kind === 'ALL' || carrier.kind === kind) && !(carrier.kind === 'OWN_DELIVERY' && carrier.coverage?.length));
     const weightKg = Math.round(pairs * pairWeightKg * 1000) / 1000;
-    const rows = useMemo(() => provinceRateTable(shown, origin, weightKg), [shown, origin, weightKg]);
+    const from = { province: PROVINCE_LABELS[origin.province] ?? origin.province, canton: origin.canton };
+    const rows = useMemo(() => provinceRateTable(shown, from, weightKg), [shown, from.province, from.canton, weightKg]);
     return <Card data-reference-table>
         <CardHeader>
             <CardTitle>Costos referenciales por provincia</CardTitle>
@@ -455,69 +619,37 @@ function ReferenceTable({ carriers, origin, pairWeightKg }: { carriers: Carrier[
                         </tbody>
                     </table>
                 </div>
-                : <p className="text-sm text-muted-foreground">No hay transportistas de este tipo.</p>}
+                : <p className="text-sm text-muted-foreground">No hay transportistas de este tipo con tarifa por zona.</p>}
             <p className="text-xs text-muted-foreground">«—»: el transportista no llega a esa zona.</p>
         </CardContent>
     </Card>;
 }
 
-function ShippingCalculator({ carriers, origin, pairWeightKg }: { carriers: Carrier[]; origin: { province: string; canton: string }; pairWeightKg: number }) {
-    const [province, setProvince] = useState('pichincha');
-    const [city, setCity] = useState('Quito');
-    const [mode, setMode] = useState<'pairs' | 'weight'>('pairs');
-    const [pairs, setPairs] = useState('1');
-    const [weight, setWeight] = useState(kgToLb(pairWeightKg).toFixed(2));
-    const zone = shippingZone(origin, { province, city });
-    const weightKg = mode === 'pairs'
-        ? Math.round(Math.max(1, Math.trunc(Number(pairs)) || 1) * pairWeightKg * 1000) / 1000
-        : parsePairWeightLb(weight) ?? 0;
-    const results = carriers.map(carrier => ({ carrier, detail: shippingCostDetail(carrier.rates, zone, weightKg) }))
-        .sort((a, b) => (a.detail?.total ?? Infinity) - (b.detail?.total ?? Infinity));
-    return <Card data-shipping-calculator>
-        <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Calculator className="size-5 text-muted-foreground" aria-hidden="true" />Calculadora de envío</CardTitle>
-            <CardDescription>Así se calcula el costo en el checkout: zona según el destino y peso de los pares.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-            <div className="grid gap-3 @md:grid-cols-3">
-                <label className="block text-sm font-medium">Provincia de entrega
-                    <select value={province} onChange={event => setProvince(event.target.value)} className={inputClass}>{PROVINCES.map(item => <option key={item} value={item}>{PROVINCE_LABELS[item]}</option>)}</select>
-                </label>
-                <label className="block text-sm font-medium">Cantón o ciudad<input value={city} onChange={event => setCity(event.target.value)} className={inputClass} /></label>
-                <div className="text-sm font-medium">
-                    <div className="flex gap-3">
-                        {(['pairs', 'weight'] as const).map(option => <label key={option} className="flex items-center gap-1 font-normal"><input type="radio" name="calculator-mode" checked={mode === option} onChange={() => setMode(option)} />{option === 'pairs' ? 'Por pares' : 'Por peso'}</label>)}
-                    </div>
-                    {mode === 'pairs'
-                        ? <input aria-label="Pares" type="number" min={1} max={50} step={1} value={pairs} onChange={event => setPairs(event.target.value)} className={inputClass} />
-                        : <WeightCounter id="calculator-weight" valueLb={weight} onChange={setWeight} />}
-                </div>
-            </div>
-            <p className="text-sm">Zona: <strong>{ZONE_LABELS[zone]}</strong> · Peso: <strong>{lb(weightKg)}</strong> ({weightKg} kg)</p>
-            <ul className="divide-y rounded-md border text-sm">
-                {results.map(({ carrier, detail }) => <li key={carrier.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    <span className="flex min-w-0 items-center gap-2"><CarrierLogo carrier={carrier} size="size-7" /><span className="truncate">{carrier.name}</span></span>
-                    {detail
-                        ? <span className="text-right"><strong className="tabular-nums">{money(detail.total)}</strong>
-                            <span className="block text-xs text-muted-foreground">{money(detail.basePrice)} hasta {detail.includedKg} kg{detail.extraKg ? ` + ${detail.extraKg} kg × ${money(detail.extraKgPrice)}` : ''}{detail.days ? ` · ${detail.days}` : ''}</span></span>
-                        : <span className="text-xs text-muted-foreground">No llega a esta zona</span>}
-                </li>)}
-            </ul>
-        </CardContent>
-    </Card>;
-}
+// ---------- Página ----------
 
+type ShippingTab = 'calculator' | 'courier' | 'bus' | 'own';
+const TAB_LABELS: Record<ShippingTab, string> = { calculator: 'Calculadora', courier: 'Operadoras courier', bus: 'Cooperativas de bus', own: 'Entrega propia' };
+
+/**
+ * ECOMM-150: Envíos por pestañas. Calculadora (origen y destino por provincia y cantón, peso, y la tabla referencial),
+ * operadoras courier, cooperativas de bus y entrega propia (cobertura con costo o gratis). El turno comunitario se ve en el
+ * interruptor del encabezado.
+ */
 function ShippingPage() {
     const { activeChannel } = useChannel();
     const client = useQueryClient();
     const { data, error, isLoading } = useQuery({ queryKey: ['warehouse-shipping', activeChannel?.id], queryFn: () => api.query(query) as Promise<Data> });
+    const [tab, setTab] = useState<ShippingTab>('calculator');
+    const [origin, setOrigin] = useState<Place | null>(null);
+    const settings = data?.warehouseShipping.settings ?? null;
+    const defaultOrigin: Place = { province: ORIGIN_KEY, canton: settings?.originCanton ?? 'Cevallos' };
+    useEffect(() => { setOrigin(null); }, [settings?.originCanton]);
 
     if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{reason(error, 'No se pudieron cargar los envíos.')}</p>;
-    const { isBase, settings, carriers, cantons } = data.warehouseShipping;
+    const { isBase, carriers, cantons } = data.warehouseShipping;
     const refresh = () => client.invalidateQueries({ queryKey: ['warehouse-shipping'] });
     const offered = carriers.filter(carrier => isBase ? carrier.active : carrier.offered);
-    const origin = { province: ORIGIN_PROVINCE, canton: settings?.originCanton ?? 'Cevallos' };
     const pairWeightKg = settings?.defaultPairWeightKg ?? 1;
 
     return <div className="mx-auto max-w-5xl space-y-4 p-4">
@@ -525,16 +657,28 @@ function ShippingPage() {
             <div className="min-w-0">
                 <h1 className="text-2xl font-semibold">{isBase ? 'Transportistas' : 'Envíos'}</h1>
                 <p className="max-w-2xl text-sm text-muted-foreground">{isBase
-                    ? 'Operadoras de courier, encomiendas en cooperativas de bus y entrega propia, con su logo y sus tarifas por zona y peso. Solo tú los agregas y editas; cada almacén elige cuáles ofrece y el costo de su entrega propia.'
-                    : 'Elige los transportistas que ofreces en el checkout. Las tarifas las fija la administración del marketplace; tú solo ajustas el costo de tu entrega propia.'}</p>
+                    ? 'Operadoras de courier, cooperativas de bus y entrega propia, con su logo y sus tarifas. Solo tú los agregas y editas; cada almacén elige cuáles ofrece y define su entrega propia.'
+                    : 'Calcula el costo de un envío, elige las operadoras y cooperativas que ofreces y define tu entrega propia.'}</p>
             </div>
-            {settings && <CommunitySwitch enabled={settings.communityShipping} />}
+            <CommunityHeader enabled={settings ? settings.communityShipping : null} />
         </header>
-        {settings && <SettingsCard settings={settings} cantons={cantons} />}
-        <CarrierSections carriers={carriers} isBase={isBase} onChanged={refresh} />
-        <RotationCard />
-        <ReferenceTable carriers={offered} origin={origin} pairWeightKg={pairWeightKg} />
-        <ShippingCalculator carriers={offered} origin={origin} pairWeightKg={pairWeightKg} />
+        <Tabs value={tab} onValueChange={value => setTab(String(value) as ShippingTab)}>
+            <TabsList className="grid w-full grid-cols-2 @md:grid-cols-4" data-shipping-tabs>
+                {(Object.keys(TAB_LABELS) as ShippingTab[]).map(item => <TabsTrigger key={item} value={item}>{TAB_LABELS[item]}</TabsTrigger>)}
+            </TabsList>
+            <TabsContent value="calculator" className="mt-4 space-y-4">
+                {settings && <SettingsCard settings={settings} cantons={cantons} />}
+                <ShippingCalculator carriers={offered} origin={origin ?? defaultOrigin} onOrigin={setOrigin} pairWeightKg={pairWeightKg} />
+                <ReferenceTable carriers={offered} origin={origin ?? defaultOrigin} pairWeightKg={pairWeightKg} />
+            </TabsContent>
+            <TabsContent value="courier" className="mt-4"><CarrierKindSection kind="COURIER" carriers={carriers} isBase={isBase} onChanged={refresh} /></TabsContent>
+            <TabsContent value="bus" className="mt-4"><CarrierKindSection kind="BUS" carriers={carriers} isBase={isBase} onChanged={refresh} /></TabsContent>
+            <TabsContent value="own" className="mt-4">
+                {isBase || !settings
+                    ? <CarrierKindSection kind="OWN_DELIVERY" carriers={carriers} isBase={isBase} onChanged={refresh} />
+                    : <OwnDeliveryTab carriers={carriers} settings={settings} onChanged={refresh} />}
+            </TabsContent>
+        </Tabs>
     </div>;
 }
 

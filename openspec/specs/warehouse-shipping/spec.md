@@ -6,7 +6,7 @@ Definir cómo cada almacén gestiona sus transportistas y tarifas, cómo se calc
 ## Requirements
 
 ### Requirement: Transportistas y tarifas de cada almacén
-El marketplace SHALL tener una lista de transportistas del tipo operadora de courier, cooperativa de bus o entrega propia del taller, con logo, contacto y tarifas por zona: precio base hasta un peso incluido, valor por kg adicional y plazo. Solo el superadministrador SHALL agregarlos y editar sus datos y tarifas. Cada almacén SHALL elegir cuáles ofrece y solo SHALL editar el costo de su entrega propia.
+El marketplace SHALL tener una lista de transportistas del tipo operadora de courier, cooperativa de bus o entrega propia del taller, con logo, contacto y tarifas por zona: precio base hasta un peso incluido, valor por kg adicional y plazo. Solo el superadministrador SHALL agregarlos y editar sus datos y tarifas. Cada almacén SHALL elegir cuáles ofrece y solo SHALL editar su entrega propia.
 
 #### Scenario: Copiar desde la lista base
 - **WHEN** un almacén ofrece Servientrega de la lista
@@ -51,8 +51,24 @@ El origen de los envíos SHALL ser la provincia de Tungurahua, fija, y un cantó
 - **THEN** el servidor lo rechaza
 
 ### Requirement: Tablas referenciales y calculadora de envío
-La página de Envíos SHALL mostrar, por transportista, el costo referencial hacia cada provincia y al propio cantón para 1 y 2 pares, y una calculadora con el destino y los pares o el peso, con el detalle del precio base y los kg adicionales.
+Envíos SHALL organizarse en pestañas: Calculadora, Operadoras courier, Cooperativas de bus y Entrega propia. La calculadora SHALL pedir provincia y cantón de origen y de destino, con los cantones de la provincia elegida, y el peso o los pares, y SHALL mostrar el costo de cada transportista. En esa pestaña SHALL estar la tabla de costos referenciales hacia cada provincia para 1 y 2 pares.
 
 #### Scenario: Calculadora
 - **WHEN** un almacén calcula un envío de 2 pares a Pichincha
 - **THEN** ve la zona, el peso en libras y kg, y el costo de cada transportista ordenado de menor a mayor
+
+#### Scenario: Cantones del destino
+- **WHEN** el almacenista elige Pichincha como provincia de destino
+- **THEN** el cantón de destino es un select con los cantones de Pichincha
+
+### Requirement: Cobertura de la entrega propia
+Cada almacén SHALL definir a qué provincias enteras o cantones llega con su entrega propia, con un costo o gratis. El checkout SHALL ofrecerla solo en esos destinos, con el costo del cantón exacto o, si no lo tiene, el de la provincia entera. Sin destinos definidos SHALL usar la tarifa por zona.
+
+#### Scenario: Gratis en su cantón
+- **GIVEN** un almacén de Cevallos con la entrega propia gratis en Cevallos y a $2,50 en toda Tungurahua
+- **WHEN** un comprador de Cevallos y otro de Ambato eligen su envío
+- **THEN** al de Cevallos se le ofrece gratis y al de Ambato por $2,50
+
+#### Scenario: Fuera de la cobertura
+- **WHEN** un comprador de Quito elige el envío de ese almacén
+- **THEN** la entrega propia no se ofrece

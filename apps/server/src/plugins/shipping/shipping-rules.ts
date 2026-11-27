@@ -198,3 +198,52 @@ export function provinceRateTable(carriers: ReadonlyArray<{ id: string; rates: r
         ...provinces.map(province => row(province, PROVINCE_LABELS[province], shippingZone(origin, { province, city: '' }))),
     ];
 }
+
+// ----- ECOMM-150 -----
+
+/**
+ * Destino al que el taller entrega por su cuenta: una provincia entera (`canton` nulo) o un cantón, con su costo en
+ * centavos (0 = gratis) y el plazo.
+ */
+export type CoverageArea = { province: string; canton: string | null; price: number; days: string };
+export const COVERAGE_LIMIT = 300;
+
+/** Cobertura válida: provincias y cantones del Ecuador, sin repetidos y con precios de 0 a 1000 dólares. */
+export function validCoverage(value: unknown, cantonsOf: (province: string) => readonly string[]): CoverageArea[] {
+    if (!Array.isArray(value)) throw new Error('La cobertura debe ser una lista.');
+    if (value.length > COVERAGE_LIMIT) throw new Error(`La cobertura admite hasta ${COVERAGE_LIMIT} destinos.`);
+    const seen = new Set<string>();
+    return value.map(item => {
+        const area = item as Partial<CoverageArea>;
+        const province = normalizePlace(area?.province);
+        if (!ECUADOR_PROVINCES.includes(province)) throw new Error('Elige una provincia del Ecuador.');
+        const wanted = area?.canton == null || String(area.canton).trim() === '' ? null : normalizePlace(area.canton);
+        const canton = wanted == null ? null : cantonsOf(province).find(name => normalizePlace(name) === wanted) ?? null;
+        if (wanted != null && !canton) throw new Error(`El cantón no es de ${PROVINCE_LABELS[province]}.`);
+        const key = `${province}|${canton ?? '*'}`;
+        if (seen.has(key)) throw new Error(`${canton ? `${canton} (${PROVINCE_LABELS[province]})` : `Toda la provincia de ${PROVINCE_LABELS[province]}`} está repetido.`);
+        seen.add(key);
+        const price = area?.price;
+        if (typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > 100000) throw new Error('Cada costo debe estar entre 0 (gratis) y 1000 dólares.');
+        return { province, canton, price, days: String(area?.days ?? '').trim().slice(0, 60) };
+    });
+}
+
+/** Costo de la entrega propia hacia un destino: primero el cantón exacto y, si no, la provincia entera. */
+export function coverageMatch(coverage: readonly CoverageArea[] | null | undefined, destination: { province?: string | null; city?: string | null }) {
+    if (!coverage?.length) return null;
+    const province = normalizePlace(destination.province);
+    const city = normalizePlace(destination.city);
+    const inProvince = coverage.filter(area => normalizePlace(area.province) === province);
+    return inProvince.find(area => area.canton != null && normalizePlace(area.canton) === city) ?? inProvince.find(area => area.canton == null) ?? null;
+}
+
+/**
+ * Turno rotativo del envío comunitario: consolida el primer almacén adscrito (en orden estable) que aún no tuvo turno en
+ * el ciclo. Cuando todos lo tuvieron, empieza un ciclo nuevo. Así se sabe quién va después.
+ */
+export function nextInRotation<T extends { channelId: string }>(attached: readonly T[], served: ReadonlySet<string>): { member: T; newRound: boolean } | null {
+    if (!attached.length) return null;
+    const pending = attached.find(item => !served.has(item.channelId));
+    return pending ? { member: pending, newRound: false } : { member: attached[0], newRound: true };
+}

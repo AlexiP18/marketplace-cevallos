@@ -164,7 +164,8 @@ test('ECOMM-138: migración, API, dashboard y peso del producto en libras', () =
     assert.match(schema, /setShippingCarrierOffered\(carrierId: ID!, offered: Boolean!\): WarehouseShipping!/);
     assert.match(schema, /consolidatorChannelId: ID\n/);
     const page = read('src/plugins/shipping/dashboard/shipping-page.tsx');
-    assert.match(page, /\{settings && <CommunitySwitch enabled=\{settings\.communityShipping\} \/>\}/, 'interruptor en la cabecera');
+    // ECOMM-150: el interruptor va en la cabecera con el siguiente turno.
+    assert.match(page, /<CommunityHeader enabled=\{settings \? settings\.communityShipping : null\} \/>/, 'interruptor en la cabecera');
     assert.match(page, /<select value=\{ORIGIN_PROVINCE\} disabled/);
     assert.match(page, /\{cantons\.map\(item => <option key=\{item\} value=\{item\}>\{item\}<\/option>\)\}/);
     assert.match(page, /<WeightCounter id="pair-weight"/);

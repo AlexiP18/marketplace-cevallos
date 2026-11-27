@@ -33,6 +33,9 @@ export class AdminShippingResolver {
     @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
     saveOwnDeliveryRates(@Ctx() ctx: RequestContext, @Args('carrierId') carrierId: ID, @Args('rates') rates: unknown) { return this.shipping.saveOwnDeliveryRates(ctx, carrierId, rates); }
 
+    @Transaction() @Mutation() @Allow(Permission.UpdateSeller)
+    saveOwnDeliveryCoverage(@Ctx() ctx: RequestContext, @Args('carrierId') carrierId: ID, @Args('coverage') coverage: unknown) { return this.shipping.saveOwnDeliveryCoverage(ctx, carrierId, coverage); }
+
     @Query() @Allow(Permission.ReadSeller)
     communityShippingRotation(@Ctx() ctx: RequestContext) { return this.shipping.rotation(ctx); }
 }

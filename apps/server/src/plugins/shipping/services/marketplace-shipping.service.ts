@@ -5,7 +5,8 @@ import { SellerProfile } from '../../multivendor/entities/seller-profile.entity'
 import { ShippingCarrier } from '../entities/shipping-carrier.entity';
 import { WarehouseShippingSettings } from '../entities/warehouse-shipping-settings.entity';
 import { CommunityShipmentService } from './community-shipment.service';
-import { apportionByWeight, isCarrierKind, linesWeight, ORIGIN_PROVINCE, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, usesCommunityShipping, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type ShippingZone } from '../shipping-rules';
+import { apportionByWeight, coverageMatch, isCarrierKind, linesWeight, ORIGIN_PROVINCE, PROVINCE_LABELS, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, usesCommunityShipping, validCoverage, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type CoverageArea, type ShippingZone } from '../shipping-rules';
+import { cantonsOf } from '../ecuador-places';
 
 export const MARKETPLACE_SHIPPING_CODE = 'envio-por-taller';
 
@@ -24,7 +25,10 @@ export type CarrierInput = {
 export type SettingsInput = { originProvince?: string | null; originCanton: string; defaultPairWeightKg: number; communityShipping?: boolean | null };
 
 /** Transportista como lo ve un almacén: el de la lista base con su preferencia (ECOMM-138). */
-export type EffectiveCarrier = ShippingCarrier & { offered: boolean; customRates: boolean };
+export type EffectiveCarrier = ShippingCarrier & { offered: boolean; customRates: boolean; coverage: Array<CoverageArea & { provinceLabel: string }> };
+
+/** ECOMM-150: cobertura con el nombre de la provincia, para el dashboard. */
+const labeled = (coverage: CoverageArea[] | null | undefined) => (coverage ?? []).map(area => ({ ...area, provinceLabel: PROVINCE_LABELS[area.province] ?? area.province }));
 
 type Workshop = { channelId: string; name: string; slug: string; communityShipping: boolean };
 type Option = {
@@ -85,7 +89,10 @@ export class MarketplaceShippingService {
         return base.filter(carrier => carrier.active).map(carrier => {
             const preference = own.find(row => row.baseCarrierId != null && String(row.baseCarrierId) === String(carrier.id));
             const custom = carrier.kind === 'OWN_DELIVERY' && !!preference?.rates?.length;
-            return Object.assign(Object.create(Object.getPrototypeOf(carrier)), carrier, { offered: preference ? preference.active : true, customRates: custom, rates: custom ? preference!.rates : carrier.rates });
+            return Object.assign(Object.create(Object.getPrototypeOf(carrier)), carrier, {
+                offered: preference ? preference.active : true, customRates: custom, rates: custom ? preference!.rates : carrier.rates,
+                coverage: carrier.kind === 'OWN_DELIVERY' ? labeled(preference?.coverage) : [],
+            });
         });
     }
 
@@ -207,6 +214,19 @@ export class MarketplaceShippingService {
         return this.overview(ctx);
     }
 
+    /**
+     * ECOMM-150: provincias o cantones a los que el almacén entrega por su cuenta, con su costo (0 = gratis). En el checkout,
+     * la entrega propia solo se ofrece en esos destinos. Sin destinos, vuelve a la tarifa por zona.
+     */
+    async saveOwnDeliveryCoverage(ctx: RequestContext, carrierId: ID, input: unknown) {
+        const { channelId } = await this.ownWarehouse(ctx);
+        const { base, row } = await this.preferenceFor(ctx, channelId, carrierId);
+        if (base.kind !== 'OWN_DELIVERY') throw new UserInputError(SELLER_ONLY);
+        try { row.coverage = validCoverage(input, cantonsOf); } catch (error) { throw new UserInputError((error as Error).message); }
+        await this.connection.getRepository(ctx, ShippingCarrier).save(row);
+        return this.overview(ctx);
+    }
+
     /** Turnos del envío comunitario: ciclo actual y almacenes adscritos (ECOMM-138). */
     rotation(ctx: RequestContext) {
         return this.community.rotation(ctx);
@@ -264,8 +284,11 @@ export class MarketplaceShippingService {
             const zone = destination ? shippingZone({ province: settings.originProvince, canton: settings.originCanton }, destination) : null;
             const carriers = await this.carriersFor(ctx, channelId, base);
             const options = (zone ? carriers : []).flatMap(carrier => {
-                const price = shippingCost(carrier.rates, zone!, weightKg);
-                const days = carrier.rates.find(rate => rate.zone === zone)?.days ?? '';
+                // ECOMM-150: la entrega propia con destinos definidos solo llega ahí, con su costo (o gratis).
+                const area = carrier.kind === 'OWN_DELIVERY' && carrier.coverage.length ? coverageMatch(carrier.coverage, destination!) : undefined;
+                if (area === null) return [];
+                const price = area ? area.price : shippingCost(carrier.rates, zone!, weightKg);
+                const days = area ? area.days : carrier.rates.find(rate => rate.zone === zone)?.days ?? '';
                 return price == null ? [] : [{ carrierId: String(carrier.id), name: carrier.name, service: carrier.service, days, price, kind: carrier.kind, logo: carrier.logo ?? null, consolidatorChannelId: channelId, consolidator: workshop?.name ?? '' }];
             });
             groups.push({ channelId, workshop: workshop?.name ?? '', communityShipping: Boolean(workshop?.communityShipping), weightKg, zone, zoneLabel: zone ? ZONE_LABELS[zone] : '', options });
