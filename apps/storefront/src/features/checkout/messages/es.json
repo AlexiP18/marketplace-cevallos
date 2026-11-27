@@ -153,6 +153,8 @@
     "orderPaidBody": "Cada taller confirmó tu pago. Te avisaremos por correo cuando despachen tu pedido.",
     "orderReviewTitle": "Tu pago está en revisión",
     "orderReviewBody": "Recibimos tus comprobantes. Cada taller los revisará y te avisaremos por correo. No tienes que volver a pagar.",
+    "orderPaidBodySingle": "El taller confirmó tu pago. Te avisaremos por correo cuando despache tu pedido.",
+    "orderReviewBodySingle": "Recibimos tu comprobante. El taller lo revisará y te avisaremos por correo. No tienes que volver a pagar.",
     "statusPaid": "Pago confirmado",
     "statusInReview": "Comprobante en revisión",
     "proofStatusApproved": "Pago aprobado por el taller.",

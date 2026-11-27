@@ -153,6 +153,8 @@
     "orderPaidBody": "Jede Werkstatt hat deine Zahlung bestätigt. Wir benachrichtigen dich per E-Mail, wenn deine Bestellung versendet wird.",
     "orderReviewTitle": "Deine Zahlung wird geprüft",
     "orderReviewBody": "Wir haben deine Belege erhalten. Jede Werkstatt prüft sie und wir benachrichtigen dich per E-Mail. Du musst nicht erneut bezahlen.",
+    "orderPaidBodySingle": "Die Werkstatt hat deine Zahlung bestätigt. Wir benachrichtigen dich per E-Mail, wenn sie deine Bestellung versendet.",
+    "orderReviewBodySingle": "Wir haben deinen Beleg erhalten. Die Werkstatt prüft ihn und wir benachrichtigen dich per E-Mail. Du musst nicht erneut bezahlen.",
     "statusPaid": "Zahlung bestätigt",
     "statusInReview": "Beleg wird geprüft",
     "proofStatusApproved": "Zahlung von der Werkstatt bestätigt.",

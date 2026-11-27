@@ -12,9 +12,12 @@ import type { CurveLine } from './wholesale-rules';
 
 @Resolver('Order')
 export class MarketplaceOrderResolver {
-    constructor(private reservations: ReservationService) {}
+    constructor(private reservations: ReservationService, private warehouseProgress: WarehouseService) {}
     @ResolveField()
     marketplaceReservations(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.reservations.forOrder(ctx, order.id); }
+    /** ECOMM-143: avance del pedido para el comprador (Shop API), por taller. */
+    @ResolveField()
+    marketplaceProgress(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.warehouseProgress.customerProgress(ctx, order); }
 }
 
 @Resolver()

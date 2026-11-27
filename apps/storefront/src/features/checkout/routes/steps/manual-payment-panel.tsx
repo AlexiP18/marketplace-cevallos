@@ -357,7 +357,8 @@ function OrderPaymentStatus({ items, allPaid, paymentSent }: { items: PaymentIns
           : <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />}
         <div>
           <p className="font-semibold">{t(allPaid ? "orderPaidTitle" : "orderReviewTitle")}</p>
-          <p className="text-muted-foreground">{t(allPaid ? "orderPaidBody" : "orderReviewBody")}</p>
+          {/* ECOMM-143: «Cada taller…» solo con varios talleres; con uno, «El taller…». */}
+          <p className="text-muted-foreground">{t(allPaid ? (items.length > 1 ? "orderPaidBody" : "orderPaidBodySingle") : (items.length > 1 ? "orderReviewBody" : "orderReviewBodySingle"))}</p>
         </div>
       </div>
       <ul className="divide-y rounded-lg border bg-background">

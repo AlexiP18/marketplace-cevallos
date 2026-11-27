@@ -271,9 +271,11 @@ export const UpdateCustomerEmailAddressMutation = graphql(`
 /** ECOMM-140: datos del marketplace para el detalle del pedido: taller de cada línea y envío por taller. */
 export type OrderLineWorkshop = {code: string; name: string} | null;
 export type OrderShippingDetail = {channelId: string; workshop: string; carrier: string; kind: string; logo: {preview: string} | null; price: number; community: boolean; consolidator: string | null};
+export type {OrderProgress} from '@/features/orders/progress-actions';
 export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
     orderByCode(code: $code) {
         lines { id marketplaceWorkshop }
         marketplaceShippingDetails { channelId workshop carrier kind logo { preview } price community consolidator }
+        marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned } }
     }
-}`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]} | null}, {code: string}>;
+}`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress: import('@/features/orders/progress-actions').OrderProgress} | null}, {code: string}>;

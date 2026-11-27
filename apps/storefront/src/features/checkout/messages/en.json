@@ -153,6 +153,8 @@
     "orderPaidBody": "Each workshop confirmed your payment. We'll email you when they ship your order.",
     "orderReviewTitle": "Your payment is under review",
     "orderReviewBody": "We received your receipts. Each workshop will review them and we'll email you. You don't need to pay again.",
+    "orderPaidBodySingle": "The workshop confirmed your payment. We'll email you when it ships your order.",
+    "orderReviewBodySingle": "We received your receipt. The workshop will review it and we'll email you. You don't need to pay again.",
     "statusPaid": "Payment confirmed",
     "statusInReview": "Receipt under review",
     "proofStatusApproved": "Payment approved by the workshop.",

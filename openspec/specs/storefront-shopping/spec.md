@@ -533,11 +533,11 @@ Mientras haya una reserva pendiente, el contador del plazo de pago SHALL verse e
 - **THEN** ve un círculo con el tiempo restante y su borde se vacía; al abrirlo, «Ir a pagar» lo lleva al paso «Pago» del checkout
 
 ### Requirement: Dirección de envío en Ecuador
-La tienda SHALL vender solo en Ecuador: Vendure SHALL tener a Ecuador como único país habilitado y a sus 24 provincias como regiones `Province` hijas del país. En la dirección de envío, el comprador SHALL elegir primero la provincia y, a su lado, una ciudad (cantón) de esa provincia, y el país SHALL mostrarse fijo en Ecuador. El modal de dirección SHALL tener una cabecera fija (ícono, título y cerrar) y un pie fijo (indicación, cancelar y guardar).
+La tienda SHALL vender solo en Ecuador: Vendure SHALL tener a Ecuador como único país habilitado y a sus 24 provincias como regiones `Province` hijas del país. En la dirección de envío, el comprador SHALL elegir la provincia y una ciudad (cantón) de esa provincia, y el país SHALL mostrarse fijo en Ecuador, sin poder enfocarse ni seleccionarse. El modal de dirección SHALL tener una cabecera fija y un pie fijo.
 
 #### Scenario: Elegir provincia y ciudad
 - **WHEN** el comprador elige la provincia Tungurahua
-- **THEN** la lista de ciudades muestra solo sus 9 cantones, entre ellos Cevallos, y el país dice «Ecuador» sin poder cambiarse
+- **THEN** la lista de ciudades muestra solo sus 9 cantones, entre ellos Cevallos, y el país dice «Ecuador» sin poder cambiarse ni enfocarse
 
 #### Scenario: Cambiar de provincia
 - **GIVEN** un comprador que eligió Tungurahua y Ambato
@@ -631,3 +631,15 @@ El detalle de un pedido SHALL mostrar los productos sin desbordarse, con el tall
 #### Scenario: Pedido de dos talleres
 - **WHEN** el comprador abre un pedido reservado de dos talleres
 - **THEN** ve el transportista y el costo del envío de cada taller
+
+### Requirement: Avance del pedido en vivo
+El detalle de un pedido SHALL mostrar junto a su código el avance registrado por el taller: Pendiente de pago, Pago en revisión, Pago aprobado, Alistamiento, Despachado, Entregado o Cancelado. Con varios talleres SHALL mostrar el de cada uno y, en general, el del más atrasado. SHALL actualizarse sin recargar la página, y los avisos de pago SHALL hablar de «el taller» cuando sea uno solo.
+
+#### Scenario: El taller empieza a alistar
+- **GIVEN** un comprador con su pedido abierto en «Mis pedidos» y el pago aprobado
+- **WHEN** el taller escanea el primer par en Alistamiento
+- **THEN** en pocos segundos el distintivo pasa a «Alistamiento» con los pares alistados, sin recargar
+
+#### Scenario: Un solo taller
+- **WHEN** el taller de un pedido de un solo taller aprueba el pago
+- **THEN** el aviso dice «El taller confirmó tu pago», no «Cada taller»

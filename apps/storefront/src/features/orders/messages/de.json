@@ -36,5 +36,17 @@
     "floatingExpand": "Zeit zum Bezahlen: {clock}. Timer anzeigen",
     "floatingMinimize": "Timer minimieren",
     "floatingGoPay": "Zur Zahlung"
+  },
+  "OrderProgress": {
+    "PENDING_PAYMENT": "Zahlung ausstehend",
+    "PAYMENT_REVIEW": "Zahlung wird geprüft",
+    "PAYMENT_APPROVED": "Zahlung bestätigt",
+    "PICKING": "Kommissionierung",
+    "SHIPPED": "Versendet",
+    "DELIVERED": "Zugestellt",
+    "CANCELLED": "Storniert",
+    "byWorkshop": "Fortschritt je Werkstatt",
+    "pairs": "{scanned} von {pairs} Paaren kommissioniert",
+    "live": "Aktualisiert sich automatisch, während die Werkstatt fortschreitet."
   }
 }

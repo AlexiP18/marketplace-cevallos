@@ -36,5 +36,17 @@
     "floatingExpand": "Tiempo para pagar: {clock}. Mostrar el contador",
     "floatingMinimize": "Minimizar el contador",
     "floatingGoPay": "Ir a pagar"
+  },
+  "OrderProgress": {
+    "PENDING_PAYMENT": "Pendiente de pago",
+    "PAYMENT_REVIEW": "Pago en revisión",
+    "PAYMENT_APPROVED": "Pago aprobado",
+    "PICKING": "Alistamiento",
+    "SHIPPED": "Despachado",
+    "DELIVERED": "Entregado",
+    "CANCELLED": "Cancelado",
+    "byWorkshop": "Avance por taller",
+    "pairs": "{scanned} de {pairs} pares alistados",
+    "live": "Se actualiza solo según avance el taller."
   }
 }

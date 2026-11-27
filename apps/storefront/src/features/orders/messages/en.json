@@ -36,5 +36,17 @@
     "floatingExpand": "Time to pay: {clock}. Show the timer",
     "floatingMinimize": "Minimize the timer",
     "floatingGoPay": "Go to payment"
+  },
+  "OrderProgress": {
+    "PENDING_PAYMENT": "Pending payment",
+    "PAYMENT_REVIEW": "Payment under review",
+    "PAYMENT_APPROVED": "Payment approved",
+    "PICKING": "Picking",
+    "SHIPPED": "Shipped",
+    "DELIVERED": "Delivered",
+    "CANCELLED": "Cancelled",
+    "byWorkshop": "Progress by workshop",
+    "pairs": "{scanned} of {pairs} pairs picked",
+    "live": "Updates automatically as the workshop progresses."
   }
 }

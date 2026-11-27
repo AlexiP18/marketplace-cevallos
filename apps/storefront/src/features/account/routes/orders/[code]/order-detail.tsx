@@ -9,13 +9,13 @@ import {Badge} from '@/components/ui/badge';
 import Image from 'next/image';
 import {Link} from '@/platform/i18n/navigation';
 import {Price} from '@/features/pricing/price';
-import {OrderStatusBadge} from '@/features/orders/order-status-badge';
+import {OrderProgressBadge} from '@/features/orders/order-progress';
 import {ReservationCountdown, ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
 import {OrderPaymentPanel} from '@/features/checkout/order-payment';
 import {formatDate} from '@/platform/i18n/format';
 import {useLocale, useTranslations} from 'next-intl';
 import type {ResultOf} from '@/platform/vendure/graphql';
-import type {GetOrderDetailQuery, OrderLineWorkshop, OrderShippingDetail} from '@/features/account/graphql';
+import type {GetOrderDetailQuery, OrderLineWorkshop, OrderProgress, OrderShippingDetail} from '@/features/account/graphql';
 
 type OrderByCode = NonNullable<ResultOf<typeof GetOrderDetailQuery>['orderByCode']>;
 type OrderLineItem = OrderByCode['lines'][number];
@@ -23,7 +23,7 @@ type OrderDiscount = OrderByCode['discounts'][number];
 type OrderPayment = NonNullable<OrderByCode['payments']>[number];
 type OrderShippingLine = NonNullable<OrderByCode['shippingLines']>[number];
 type OrderAddress = NonNullable<OrderByCode['shippingAddress']>;
-type OrderExtras = {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]} | null;
+type OrderExtras = {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress?: OrderProgress} | null;
 
 interface OrderDetailProps {
     orderPromise: Promise<{ data: ResultOf<typeof GetOrderDetailQuery>; token?: string }>;
@@ -98,7 +98,8 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                             {t('placedOn', {date: formatDate(order.createdAt, 'long', locale)})}
                         </p>
                     </div>
-                    <OrderStatusBadge state={order.state}/>
+                    {/* ECOMM-143: avance según lo que registra el taller (pago, alistamiento, despacho), sin recargar. */}
+                    <OrderProgressBadge code={order.code} initial={extras?.marketplaceProgress ?? null} initialState={order.state}/>
                 </div>
             </div>
 

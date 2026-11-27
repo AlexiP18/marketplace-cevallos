@@ -125,7 +125,8 @@ export function AddressFields({form, provinces, countryName, disabled, required 
             <Field>
                 <FieldLabel htmlFor="countryName">{t('country')}</FieldLabel>
                 <div className="relative">
-                    <Input id="countryName" value={countryName} readOnly aria-readonly="true" aria-describedby="country-locked" className="bg-muted pr-9"/>
+                    {/* ECOMM-143: bloqueado del todo: ni se enfoca ni se selecciona (el país lo fija la tienda). */}
+                    <Input id="countryName" value={countryName} readOnly disabled tabIndex={-1} aria-readonly="true" aria-describedby="country-locked" className="pointer-events-none cursor-not-allowed select-none bg-muted pr-9 disabled:opacity-100"/>
                     <Lock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/>
                 </div>
                 <input type="hidden" {...register('countryCode')}/>

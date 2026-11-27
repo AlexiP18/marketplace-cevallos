@@ -25,6 +25,10 @@ const reservationSchema = gql`
     type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! }
     extend type OrderLine { marketplaceWorkshop: JSON }
     extend type Order { marketplaceReservations: [MarketplaceOrderReservation!]! }
+    "Avance de un taller del pedido (ECOMM-143): PENDING_PAYMENT, PAYMENT_REVIEW, PAYMENT_APPROVED, PICKING, SHIPPED, DELIVERED o CANCELLED."
+    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! }
+    type MarketplaceOrderProgress { stage: String! workshops: [MarketplaceWorkshopProgress!]! }
+    extend type Order { marketplaceProgress: MarketplaceOrderProgress! }
 `;
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin],

@@ -17,6 +17,7 @@ import { WarehouseReservation } from './warehouse-reservation';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
 import { PaymentProofSubmittedEvent } from '../events/payment-proof-submitted.event';
 import { DispatchDocumentsSentEvent } from '../events/dispatch-documents-sent.event';
+import { orderProgress, type WorkshopOrderRow } from './order-progress';
 import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-document.entity';
 import { DISPATCH_DOCUMENT_LIMITS, validateDispatchDocument } from './dispatch-document';
 import { MarketplaceShippingService } from '../../shipping/services/marketplace-shipping.service';
@@ -293,6 +294,24 @@ export class WarehouseService {
         await repo.save(record);
         if (details.sendToCustomer) await this.sendDispatchDocuments(ctx, orderId);
         return true;
+    }
+
+    /**
+     * ECOMM-143: avance del pedido de un comprador por taller (pago, alistamiento y despacho). `order` ya viene autorizado
+     * por la Shop API (`orderByCode` o el carrito); con un pedido principal se leen sus pedidos de taller.
+     */
+    async customerProgress(ctx: RequestContext, order: Pick<Order, 'id' | 'type'>) {
+        const rows: WorkshopOrderRow[] = await this.connection.getRepository(ctx, Order).query(`
+            SELECT o.code, o.state, sp."businessName" AS workshop,
+                   (SELECT coalesce(sum(l.quantity), 0) FROM order_line l WHERE l."orderId" = o.id)::int AS pairs,
+                   (SELECT count(*) FROM warehouse_pick_scan s WHERE s."orderId" = o.id)::int AS scanned,
+                   (SELECT op.details ->> 'status' FROM warehouse_order_operation op WHERE op."orderId" = o.id LIMIT 1) AS proof
+              FROM "order" o
+              LEFT JOIN LATERAL (SELECT l."sellerChannelId" FROM order_line l WHERE l."orderId" = o.id LIMIT 1) line ON true
+              LEFT JOIN seller_profile sp ON sp."channelId" = line."sellerChannelId"
+             WHERE ${order.type === 'Aggregate' ? 'o."aggregateOrderId" = $1' : 'o.id = $1'}
+             ORDER BY o.id`, [Number(order.id)]);
+        return orderProgress(rows);
     }
 
     /** ECOMM-141: datos para el formulario de despacho: lo que eligió el comprador, el peso y los documentos. */
