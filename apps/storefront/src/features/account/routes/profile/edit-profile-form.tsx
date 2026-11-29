@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { updateCustomerAction } from './actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,13 +27,6 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
     const [phoneNumber, setPhoneNumber] = useState(formatEcuadorianMobile(contact?.phoneNumber ?? ''));
     const [identificacion, setIdentificacion] = useState(contact?.identificacion ?? '');
 
-    useEffect(() => {
-        if (state?.success) {
-            const form = document.getElementById('edit-profile-form') as HTMLFormElement;
-            form?.reset();
-        }
-    }, [state?.success]);
-
     return (
         <Card>
             <CardHeader>
@@ -50,7 +43,7 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
                             id="firstName"
                             name="firstName"
                             type="text"
-                            placeholder="John"
+                            placeholder={t('firstNamePlaceholder')}
                             defaultValue={customer?.firstName || ''}
                             required
                             disabled={isPending}
@@ -62,7 +55,7 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
                             id="lastName"
                             name="lastName"
                             type="text"
-                            placeholder="Doe"
+                            placeholder={t('lastNamePlaceholder')}
                             defaultValue={customer?.lastName || ''}
                             required
                             disabled={isPending}
@@ -106,7 +99,7 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
                         </div>
                     )}
                     {state?.success && (
-                        <div className="text-sm text-green-600">
+                        <div className="text-sm text-green-700 dark:text-green-400" role="status">
                             {t('profileUpdated')}
                         </div>
                     )}

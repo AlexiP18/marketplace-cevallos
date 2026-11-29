@@ -11,8 +11,9 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from '@/components/ui/pagination';
-import {ArrowRightIcon} from "lucide-react";
+import {ArrowRightIcon, Package} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {buttonVariants} from "@/components/ui/button-variants";
 import {Price} from '@/features/pricing/price';
 import {OrderStatusBadge} from '@/features/orders/order-status-badge';
 import {formatDate} from '@/platform/i18n/format';
@@ -67,8 +68,12 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
             <h1 className="text-3xl font-bold mb-6">{t('myOrders')}</h1>
 
             {orders.length === 0 ? (
-                <div className="text-center py-12">
-                    <p className="text-gray-500">{t('noOrders')}</p>
+                <div className="py-12 text-center">
+                    <Package className="mx-auto mb-3 size-10 text-muted-foreground" aria-hidden="true"/>
+                    <p className="text-muted-foreground">{t('noOrders')}</p>
+                    <Link href="/search" className={buttonVariants({variant: 'outline', className: 'mt-4'})}>
+                        {t('browseProducts')}
+                    </Link>
                 </div>
             ) : (
                 <>

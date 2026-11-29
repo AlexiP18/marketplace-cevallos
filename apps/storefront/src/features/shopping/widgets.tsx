@@ -2,7 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import {useTranslations} from 'next-intl';
-import {m, useReducedMotion} from 'motion/react';
+import {AnimatePresence, m, useReducedMotion} from 'motion/react';
 import {Heart, ArrowRight, Footprints, Ruler, Store, Volume2, VolumeX, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetClose} from '@/components/ui/sheet';
@@ -28,7 +28,13 @@ export function SaveProductButton({product}: {product: SavableProduct}) {
         <Button type="button" variant="outline" size="icon" className="save-product" aria-pressed={active}
             aria-label={t(active ? 'removeNamed' : 'saveNamed', {name: product.name})}
             onClick={() => signedIn ? toggleSavedProduct({...product, image: product.image ?? undefined}) : requireLogin()}>
-            <m.span animate={{scale: active && !reduced ? [1, 1.25, 1] : 1}} transition={{duration: 0.25}}>
+            <m.span
+                key={active ? 'saved' : 'unsaved'}
+                initial={false}
+                animate={active && !reduced ? {scale: [1, 1.24, 1]} : {scale: 1}}
+                transition={{duration: reduced ? 0 : 0.24}}
+                className="inline-flex items-center justify-center"
+            >
                 <Heart className={active ? 'size-4 fill-current text-primary' : 'size-4'} aria-hidden="true"/>
             </m.span>
         </Button>
@@ -39,10 +45,22 @@ export function SaveProductButton({product}: {product: SavableProduct}) {
 export function SoundToggle() {
     const t = useTranslations('Shopping');
     const {sound} = useShoppingPreferences();
+    const reduced = useReducedMotion();
     const Icon = sound ? Volume2 : VolumeX;
     return <Button type="button" variant="ghost" size="icon" aria-pressed={sound} aria-label={t(sound ? 'disableSound' : 'enableSound')}
         title={t(sound ? 'disableSound' : 'enableSound')} onClick={toggleSound}>
-        <Icon className="size-4" aria-hidden="true"/>
+        <AnimatePresence mode="wait" initial={false}>
+            <m.span
+                key={sound ? 'on' : 'off'}
+                initial={reduced ? false : {opacity: 0, scale: 0.82}}
+                animate={{opacity: 1, scale: 1}}
+                exit={reduced ? undefined : {opacity: 0, scale: 0.82}}
+                transition={{duration: reduced ? 0 : 0.14}}
+                className="inline-flex items-center justify-center"
+            >
+                <Icon className="size-4" aria-hidden="true"/>
+            </m.span>
+        </AnimatePresence>
     </Button>;
 }
 
@@ -68,6 +86,7 @@ export function SavedProducts() {
     const signedIn = useSignedIn() === true;
     const {requireLogin, dialog} = useLoginRequired('favorites');
     const [open, setOpen] = useState(false);
+    const reduced = useReducedMotion();
     const details = useFavoriteDetails(saved.map(product => product.id), open && signedIn);
     if (!signedIn) return <>
         <Button variant="ghost" size="icon" aria-label={t('savedTitle')} onClick={requireLogin}>
@@ -78,7 +97,21 @@ export function SavedProducts() {
     return <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger render={<Button variant="ghost" size="icon" className="relative"/>} aria-label={t('savedCount', {count: saved.length})}>
             <Heart className="size-5" aria-hidden="true"/>
-            {saved.length > 0 && <span className="shopping-count" aria-hidden="true">{saved.length}</span>}
+            <AnimatePresence initial={false}>
+                {saved.length > 0 && (
+                    <m.span
+                        key={saved.length}
+                        initial={reduced ? false : {scale: 0.75, opacity: 0}}
+                        animate={{scale: 1, opacity: 1}}
+                        exit={reduced ? undefined : {scale: 0.75, opacity: 0}}
+                        transition={reduced ? {duration: 0} : {type: 'spring', stiffness: 460, damping: 24}}
+                        className="shopping-count"
+                        aria-hidden="true"
+                    >
+                        {saved.length}
+                    </m.span>
+                )}
+            </AnimatePresence>
         </SheetTrigger>
         <SheetContent className="w-full sm:max-w-md" showCloseButton={false}>
             <SheetHeader className="border-b p-6 pr-14">

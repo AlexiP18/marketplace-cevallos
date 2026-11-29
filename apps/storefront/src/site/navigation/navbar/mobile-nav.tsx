@@ -85,6 +85,19 @@ export function MobileNav({collections}: MobileNavProps) {
                             <LayoutGrid className="h-5 w-5" aria-hidden="true" />
                             {t('shopAll')}
                         </SheetClose>
+                        <SheetClose
+                            render={
+                                <Link
+                                    href="/workshops"
+                                    className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-md hover:bg-accent transition-colors"
+                                />
+                            }
+                            nativeButton={false}
+                            onClick={handleLinkClick}
+                        >
+                            <Store className="h-5 w-5" aria-hidden="true" />
+                            {t('workshops')}
+                        </SheetClose>
                     </div>
 
                     {/* Collections */}
@@ -93,7 +106,7 @@ export function MobileNav({collections}: MobileNavProps) {
                             <p className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 {t('collections')}
                             </p>
-                            <nav className="flex flex-col gap-0.5">
+                            <nav aria-label={t('collections')} className="flex flex-col gap-0.5">
                                 {collections.map((collection) => (
                                     <SheetClose
                                         key={collection.slug}
@@ -119,7 +132,7 @@ export function MobileNav({collections}: MobileNavProps) {
                         <p className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             {t('account')}
                         </p>
-                        <nav className="flex flex-col gap-0.5">
+                        <nav aria-label={t('account')} className="flex flex-col gap-0.5">
                             <SheetClose
                                 render={
                                     <Link

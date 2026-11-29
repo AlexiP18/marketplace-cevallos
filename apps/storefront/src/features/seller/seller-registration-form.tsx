@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, useTransition, type FormEvent } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -107,6 +108,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
 
     // Current step in the multi-step form (1 to 4)
     const [currentStep, setCurrentStep] = useState<number>(1);
+    const reduced = useReducedMotion();
 
     const form = useForm<SellerFormData>({
         resolver: zodResolver(schema),
@@ -376,10 +378,20 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                             </Alert>
                         )}
 
-                        {currentStep === 1 && <BusinessStep form={form} onBusinessNameChange={handleBusinessNameChange} />}
-                        {currentStep === 2 && <TaxStep form={form} />}
-                        {currentStep === 3 && <AdminStep form={form} />}
-                        {currentStep === 4 && <PaymentsStep form={form} institutions={institutions} />}
+                        <AnimatePresence mode="wait" initial={false}>
+                            <m.div
+                                key={currentStep}
+                                initial={reduced ? false : { opacity: 0, y: 6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={reduced ? undefined : { opacity: 0, y: -4 }}
+                                transition={{ duration: reduced ? 0 : 0.18 }}
+                            >
+                                {currentStep === 1 && <BusinessStep form={form} onBusinessNameChange={handleBusinessNameChange} />}
+                                {currentStep === 2 && <TaxStep form={form} />}
+                                {currentStep === 3 && <AdminStep form={form} />}
+                                {currentStep === 4 && <PaymentsStep form={form} institutions={institutions} />}
+                            </m.div>
+                        </AnimatePresence>
                     </CardContent>
 
                     <CardFooter className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 sm:p-8 border-t bg-muted/15">

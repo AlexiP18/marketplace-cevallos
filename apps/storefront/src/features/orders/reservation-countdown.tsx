@@ -133,7 +133,7 @@ export function ReservationFloatingTimer({orderCode, activeOrder = false, payHre
         </aside>;
     }
 
-    const tone = seconds === 0 ? 'border-destructive bg-destructive text-white' : low ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-primary bg-card text-foreground';
+    const tone = seconds === 0 ? 'border-red-700 bg-red-700 text-white dark:border-red-600 dark:bg-red-900 dark:text-red-50' : low ? 'border-amber-500 bg-amber-100 text-amber-950 dark:border-amber-400 dark:bg-amber-950/90 dark:text-amber-100' : 'border-primary bg-card text-foreground';
     return <aside aria-label={t('floatingLabel')} className={`fixed bottom-4 right-4 z-30 max-w-[calc(100vw-2rem)] rounded-2xl border-2 px-3 py-2 shadow-lg sm:px-4 sm:py-3 ${tone}`} data-reservation-timer>
         <div className="flex items-start justify-between gap-3">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide"><Clock3 className="size-4" aria-hidden="true"/>{t('floatingLabel')}</p>

@@ -6,6 +6,8 @@
     "siteDescription": "Descubre el calzado de los talleres de Cevallos en {siteName}. Explora modelos, tallas y colores.",
     "skipToContent": "Saltar al contenido",
     "close": "Cerrar",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
     "ecuadorIdPlaceholder": "10 o 13 dígitos"
   },
   "Errors": {

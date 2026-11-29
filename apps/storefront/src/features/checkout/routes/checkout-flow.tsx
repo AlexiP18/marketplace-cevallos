@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import ContactStep from './steps/contact-step';
@@ -37,6 +38,7 @@ function storeJob(orderCode: string, job: StoredJob | undefined) {
 
 export default function CheckoutFlow() {
   const t = useTranslations('Checkout');
+  const reduced = useReducedMotion();
   const { order, isGuest, selectedPaymentMethodCode, setSelectedPaymentMethodCode } = useCheckout();
   const paymentKind = paymentKindOf(selectedPaymentMethodCode);
 
@@ -155,17 +157,28 @@ export default function CheckoutFlow() {
                   <div
                     className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition-all duration-300 ${
                       completedSteps.has(step)
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'bg-emerald-700 text-white'
                         : currentStep === step
                         ? 'bg-primary text-primary-foreground ring-4 ring-primary/20'
                         : 'bg-muted text-muted-foreground'
                     }`}
                   >
-                    {completedSteps.has(step) ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      getStepNumber(step)
-                    )}
+                    <AnimatePresence mode="wait" initial={false}>
+                      <m.span
+                        key={completedSteps.has(step) ? 'done' : 'num'}
+                        initial={reduced ? false : {scale: 0.78, opacity: 0}}
+                        animate={{scale: 1, opacity: 1}}
+                        exit={reduced ? undefined : {scale: 0.78, opacity: 0}}
+                        transition={{duration: reduced ? 0 : 0.14}}
+                        className="inline-flex items-center justify-center"
+                      >
+                        {completedSteps.has(step) ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          getStepNumber(step)
+                        )}
+                      </m.span>
+                    </AnimatePresence>
                   </div>
                   <span className={`text-[10px] font-medium sm:text-xs ${
                     completedSteps.has(step) || currentStep === step
@@ -203,7 +216,7 @@ export default function CheckoutFlow() {
                 <div className="flex items-center gap-3">
                   <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                     completedSteps.has('contact')
-                      ? 'bg-green-500 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : currentStep === 'contact'
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted text-muted-foreground'
@@ -233,7 +246,7 @@ export default function CheckoutFlow() {
               <div className="flex items-center gap-3">
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                   completedSteps.has('shipping')
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : currentStep === 'shipping'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
@@ -262,7 +275,7 @@ export default function CheckoutFlow() {
               <div className="flex items-center gap-3">
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                   completedSteps.has('delivery')
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : currentStep === 'delivery'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
@@ -291,7 +304,7 @@ export default function CheckoutFlow() {
               <div className="flex items-center gap-3">
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                   completedSteps.has('payment')
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : currentStep === 'payment'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
@@ -321,7 +334,7 @@ export default function CheckoutFlow() {
                 {/* ECOMM-133: con la reserva hecha y el paso 5 abierto, la revisión queda completada como los anteriores. */}
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                   completedSteps.has('review')
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : currentStep === 'review'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'

@@ -2,6 +2,9 @@
   "Product": {
     "inStock": "Auf Lager",
     "outOfStock": "Nicht verfügbar",
+    "quantity": "Menge",
+    "decreaseQuantity": "Menge verringern",
+    "increaseQuantity": "Menge erhöhen",
     "optionUnavailable": "Ausverkauft",
     "clearSelection": "Auswahl zurücksetzen",
     "addToCart": "In den Warenkorb",
@@ -21,6 +24,9 @@
     "notFound": "Produkt nicht gefunden",
     "home": "Startseite",
     "noProductsFound": "Keine Produkte gefunden",
+    "pagination": "Seitennavigation",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
     "shopProductAt": "{name} bei {siteName} kaufen",
     "productCount": "{count, plural, one {# Produkt} other {# Produkte}}",
     "trustBadges": {

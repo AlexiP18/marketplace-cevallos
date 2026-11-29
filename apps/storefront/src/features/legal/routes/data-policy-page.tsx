@@ -31,10 +31,10 @@ async function PolicyContent({locale}: {locale: string}) {
 export default async function DataPolicyPage() {
     const locale = await getRouteLocale();
     const t = await getTranslations({locale, namespace: 'Legal'});
-    return <main className="container mx-auto max-w-3xl px-4 py-12">
+    return <article className="container mx-auto max-w-3xl px-4 py-12">
         <h1 className="text-3xl font-bold tracking-tight">{t('policyTitle')}</h1>
         <Suspense fallback={<div className="mt-8 space-y-3"><Skeleton className="h-4 w-1/2"/><Skeleton className="h-24 w-full"/><Skeleton className="h-24 w-full"/></div>}>
             <PolicyContent locale={locale}/>
         </Suspense>
-    </main>;
+    </article>;
 }

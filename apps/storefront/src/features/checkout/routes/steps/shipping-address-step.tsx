@@ -2,6 +2,8 @@
 
 import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
 import { useState } from 'react';
+import { toast } from 'sonner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -42,6 +44,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
   const [dialogOpen, setDialogOpen] = useState(addresses.length === 0 && !isGuest);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [useSameForBilling, setUseSameForBilling] = useState(true);
 
   const getDefaultFormValues = (): Partial<AddressFormData> => {
@@ -79,6 +82,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
     if (!selectedAddressId) return;
 
     setLoading(true);
+    setErrorMessage(null);
     try {
       const selectedAddress = addresses.find(a => a.id === selectedAddressId);
       if (!selectedAddress) return;
@@ -100,6 +104,9 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
     } catch (error) {
       if (handleStale(error)) return;
       console.error('Error setting address:', error);
+      const message = `${t('addressSetError')}${error instanceof Error && error.message ? `: ${error.message}` : ''}`;
+      setErrorMessage(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -107,6 +114,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
 
   const onSaveNewAddress = async (data: AddressFormData) => {
     setSaving(true);
+    setErrorMessage(null);
     try {
       const newAddress = await createCustomerAddress(toAddressInput(data));
       setDialogOpen(false);
@@ -116,7 +124,9 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
     } catch (error) {
       if (handleStale(error)) return;
       console.error('Error creating address:', error);
-      alert(`${t('addressCreateError')}: ${error instanceof Error ? error.message : ''}`);
+      const message = `${t('addressCreateError')}${error instanceof Error && error.message ? `: ${error.message}` : ''}`;
+      setErrorMessage(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -124,6 +134,7 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
 
   const onSubmitGuestAddress = async (data: AddressFormData) => {
     setLoading(true);
+    setErrorMessage(null);
     try {
       await setShippingAddress(toAddressInput(data), useSameForBilling);
       router.refresh();
@@ -131,6 +142,9 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
     } catch (error) {
       if (handleStale(error)) return;
       console.error('Error setting address:', error);
+      const message = `${t('addressSetError')}${error instanceof Error && error.message ? `: ${error.message}` : ''}`;
+      setErrorMessage(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -139,6 +153,11 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
   if (isGuest) {
     return (
       <div className="space-y-6">
+        {errorMessage && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        )}
         <form onSubmit={handleSubmit(onSubmitGuestAddress)}>
           <AddressFields form={form} provinces={provinces} countryName={countryName} disabled={loading} required/>
 
@@ -233,14 +252,27 @@ export default function ShippingAddressStep({ onComplete }: ShippingAddressStepP
       )}
 
       {/* ECOMM-122: un solo modal, con cabecera y pie fijos, para la primera dirección y las siguientes. */}
+      {errorMessage && !dialogOpen && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      )}
       <AddressDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          if (open) setErrorMessage(null);
+          setDialogOpen(open);
+        }}
         title={addresses.length ? t('addNewAddress') : t('addShippingAddress')}
         description={addresses.length ? t('addNewAddressDescription') : t('addShippingAddressDescription')}
         saving={saving}
         onSubmit={handleSubmit(onSaveNewAddress)}
       >
+        {errorMessage && dialogOpen && (
+          <Alert variant="destructive" role="alert" className="mb-4">
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        )}
         <AddressFields form={form} provinces={provinces} countryName={countryName} disabled={saving} />
       </AddressDialog>
     </div>

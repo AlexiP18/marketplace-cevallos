@@ -138,8 +138,24 @@ export function CartDrawer({
                 {t("retry")}
               </button>
             </p>
+          ) : q.isLoading ? (
+            <div className="space-y-3" aria-busy="true" role="status">
+              <div className="h-20 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+              <div className="h-20 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+              <span className="sr-only">{t("loading")}</span>
+            </div>
           ) : !order?.lines.length ? (
-            <p>{t("cartEmpty")}</p>
+            <div className="py-8 text-center">
+              <ShoppingBag className="mx-auto mb-3 size-10 text-muted-foreground" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">{t("cartEmpty")}</p>
+              <Link
+                href="/search"
+                className="catalog-cta mt-4 inline-flex items-center justify-center"
+                onClick={() => setOpen(false)}
+              >
+                {t("browseFootwear")}
+              </Link>
+            </div>
           ) : (
             <>
               {[...groups].map(([id, lines]) => (

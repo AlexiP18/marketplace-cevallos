@@ -65,7 +65,7 @@ export function ReviewComposer({kind, reviewKey, eligibility}: {kind: ReviewKind
                 <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setConfirmDelete(false)}>{t('cancel')}</Button>
             </div> : <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}><PenLine className="size-4" aria-hidden="true"/>{t('edit')}</Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDelete(true)}><Trash2 className="size-4" aria-hidden="true"/>{t('delete')}</Button>
+                <Button type="button" size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 className="size-4" aria-hidden="true"/>{t('delete')}</Button>
             </div>}
         </div>;
     }
@@ -131,7 +131,7 @@ function ReviewForm({kind, initial, isUpdate, pending, onCancel, onSubmit}: {
         <div className="space-y-1">
             <div className="flex items-baseline justify-between gap-2">
                 <label htmlFor={`${id}-body`} className="text-sm font-medium">{t('bodyLabel')}</label>
-                <span className="text-xs text-muted-foreground" aria-live="polite">{t('charCount', {count: draft.body.trim().length, max: REVIEW_LIMITS.bodyMax})}</span>
+                <span className="text-xs text-muted-foreground">{t('charCount', {count: draft.body.trim().length, max: REVIEW_LIMITS.bodyMax})}</span>
             </div>
             <Textarea id={`${id}-body`} value={draft.body} rows={5} className="min-h-28" aria-describedby={`${id}-hint`}
                       aria-invalid={showError && (error === 'bodyShort' || error === 'bodyLong') ? true : undefined}

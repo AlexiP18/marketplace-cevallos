@@ -1,6 +1,6 @@
 'use client';
 
-import {useState, useTransition} from 'react';
+import {useMemo, useState, useTransition} from 'react';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -20,12 +20,10 @@ import {
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
 
-const loginSchema = z.object({
-    username: z.email('Please enter a valid email address'),
-    password: z.string().min(1, 'Password is required'),
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
+interface LoginFormData {
+    username: string;
+    password: string;
+}
 
 interface LoginFormProps {
     redirectTo?: string;
@@ -35,6 +33,10 @@ export function LoginForm({redirectTo}: LoginFormProps) {
     const t = useTranslations('Auth');
     const [isPending, startTransition] = useTransition();
     const [serverError, setServerError] = useState<string | null>(null);
+    const loginSchema = useMemo(() => z.object({
+        username: z.email(t('emailValidation')),
+        password: z.string().min(1, t('passwordRequired')),
+    }), [t]);
 
     const form = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
@@ -80,7 +82,7 @@ export function LoginForm({redirectTo}: LoginFormProps) {
                                     <FormControl>
                                         <Input
                                             type="email"
-                                            placeholder="you@example.com"
+                                            placeholder={t('emailPlaceholder')}
                                             disabled={isPending}
                                             {...field}
                                         />
@@ -118,7 +120,7 @@ export function LoginForm({redirectTo}: LoginFormProps) {
                         />
 
                         {serverError && (
-                            <div className="text-sm text-destructive">
+                            <div className="text-sm text-destructive" role="alert">
                                 {serverError}
                             </div>
                         )}

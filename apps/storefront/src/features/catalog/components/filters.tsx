@@ -1,11 +1,20 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Share2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { type CatalogData, type CatalogFilters } from "../model";
 import { Measurement } from "./measurement";
 import { sizes, materialLabels, soleLabels } from "./footwear-options";
 import { swatchBackground, swatchColors } from "@/features/products/option-visuals";
+
+const ALL_WORKSHOPS = "__all__";
 
 /** Tallas sin repetir y de menor a mayor («38,5» como 38.5); las que no son números, al final en orden alfabético. */
 export function sortSizes(values: string[]) {
@@ -31,6 +40,11 @@ export function Filters({
 }) {
   const t = useTranslations("Catalog");
   const [shared, setShared] = useState("");
+  const workshopLabelId = useId();
+  const workshopOptions = [
+    { value: ALL_WORKSHOPS, label: t("allWorkshops") },
+    ...data.workshops.map((w) => ({ value: w.code, label: w.name })),
+  ];
   // ECOMM-117: de menor a mayor, también las que añade el servidor (antes iban al final de la lista fija).
   const allSizes = sortSizes([...sizes, ...(data.filters.talla || [])]);
   const colors = (data.colors || []).filter((color) => color.value).sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -128,21 +142,28 @@ export function Filters({
           </div>
         </section>
       ))}
-      <label className="block">
-        <span className="catalog-label">{t("workshopHeading")}</span>
-        <select
-          className="mt-3 min-h-11 w-full border bg-background p-2 text-sm"
-          value={filters.taller}
-          onChange={(e) => change("taller", e.target.value)}
+      <div>
+        <span id={workshopLabelId} className="catalog-label">{t("workshopHeading")}</span>
+        <Select
+          value={filters.taller || ALL_WORKSHOPS}
+          onValueChange={(value) => change("taller", !value || value === ALL_WORKSHOPS ? "" : value)}
+          items={workshopOptions}
         >
-          <option value="">{t("allWorkshops")}</option>
-          {data.workshops.map((w) => (
-            <option key={w.code} value={w.code}>
-              {w.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          <SelectTrigger
+            aria-labelledby={workshopLabelId}
+            className="mt-3 min-h-11 w-full bg-background text-sm"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {workshopOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <label className="flex min-h-11 items-center gap-3 text-sm">
         <input
           type="checkbox"

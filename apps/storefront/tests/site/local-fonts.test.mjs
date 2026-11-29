@@ -17,3 +17,10 @@ test('Plus Jakarta Sans se carga desde el repositorio, sin descargarla de Google
     }
     assert.match(readFileSync(src('site/fonts/OFL.txt'), 'utf8'), /SIL Open Font License, Version 1\.1/, 'licencia incluida');
 });
+
+test('Inter y JetBrains Mono se cargan autoalojadas con Fontsource sin pedirlas a Google Fonts', () => {
+    const layout = readFileSync(src('site/locale-layout.tsx'), 'utf8');
+    assert.doesNotMatch(layout, /next\/font\/google/, 'no usa next/font/google');
+    assert.match(layout, /@fontsource-variable\/inter/);
+    assert.match(layout, /@fontsource-variable\/jetbrains-mono/);
+});

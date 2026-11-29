@@ -35,7 +35,6 @@ import {
     SITE_NAME,
     truncateDescription,
     buildCanonicalUrl,
-    buildOgImages,
 } from '@/config/metadata';
 import {getTranslations} from 'next-intl/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
@@ -72,9 +71,9 @@ export async function generateMetadata({
 
     const description = truncateDescription(product.description);
     const fallbackDescription = t('shopProductAt', {name: product.name, siteName: SITE_NAME});
-    const ogImage = product.assets?.[0]?.preview;
     const ogLocale = toOgLocale(locale);
     const productPath = `/product/${product.slug}`;
+    const ogImageUrl = buildCanonicalUrl(`/${locale}${productPath}/opengraph-image`);
 
     return {
         title: product.name,
@@ -91,13 +90,20 @@ export async function generateMetadata({
             type: 'website',
             locale: ogLocale,
             url: buildCanonicalUrl(`/${locale}${productPath}`),
-            images: buildOgImages(ogImage, product.name),
+            images: [
+                {
+                    url: ogImageUrl,
+                    width: 1200,
+                    height: 630,
+                    alt: product.name,
+                },
+            ],
         },
         twitter: {
             card: 'summary_large_image',
             title: product.name,
             description: description || fallbackDescription,
-            images: ogImage ? [ogImage] : undefined,
+            images: [ogImageUrl],
         },
     };
 }

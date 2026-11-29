@@ -84,6 +84,7 @@
     "demoOperations": "Der Demomodus erlaubt keine echten Transaktionen.",
     "cartError": "Der Warenkorb konnte nicht geladen werden.",
     "cartEmpty": "Dein Warenkorb ist noch leer.",
+    "browseFootwear": "Schuhe entdecken",
     "cartReserveHelp": "Die Reservierung von bis zu 45 Minuten beginnt nach Bestätigung der Kunden- und Versanddaten. Das Hinzufügen zum Warenkorb blockiert noch keinen Bestand.",
     "total": "Gesamt",
     "checkout": "Daten ergänzen und reservieren",

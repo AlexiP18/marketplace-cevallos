@@ -185,6 +185,7 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "addressCreateError": "Die Adresse konnte nicht erstellt werden",
+    "addressSetError": "Die Lieferadresse konnte nicht gespeichert werden",
     "paymentIntroSingle": "Wähle, wie du deine Bestellung in USD bezahlst.",
     "paymentIntroMultiple": "Dein Warenkorb enthält Produkte von {count} Werkstätten. Wähle die Zahlart; jede Werkstatt erhält ihren Anteil.",
     "payEachWorkshopNote": "Du bezahlst jede Werkstatt separat: {workshops}.",

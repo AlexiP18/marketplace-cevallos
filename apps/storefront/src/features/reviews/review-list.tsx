@@ -37,7 +37,7 @@ export function ReviewList({kind, reviewKey, initialItems, total}: {kind: Review
                         <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><BadgeCheck className="size-3.5" aria-hidden="true"/>{t('verified')}</span>
                     </p>
                     <p className="whitespace-pre-line break-words leading-relaxed">{review.body}</p>
-                    {review.response && <div className="mt-3 rounded-lg border-l-4 border-primary bg-muted/50 px-3 py-2 text-sm">
+                    {review.response && <div className="mt-3 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm">
                         <p className="flex items-center gap-1.5 text-xs font-semibold"><Store className="size-3.5" aria-hidden="true"/>{t('responseFrom', {workshop: review.workshopName})}</p>
                         <p className="mt-1 whitespace-pre-line break-words">{review.response}</p>
                     </div>}

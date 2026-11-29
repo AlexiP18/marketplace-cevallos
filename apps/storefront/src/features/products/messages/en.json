@@ -2,6 +2,9 @@
   "Product": {
     "inStock": "In Stock",
     "outOfStock": "Out of Stock",
+    "quantity": "Quantity",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity",
     "optionUnavailable": "Sold out",
     "clearSelection": "Clear selection",
     "addToCart": "Add to Cart",
@@ -21,6 +24,9 @@
     "notFound": "Product Not Found",
     "home": "Home",
     "noProductsFound": "No products found",
+    "pagination": "Pagination",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
     "shopProductAt": "Shop {name} at {siteName}",
     "productCount": "{count, plural, one {# product} other {# products}}",
     "trustBadges": {

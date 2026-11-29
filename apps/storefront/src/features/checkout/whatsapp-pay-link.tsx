@@ -16,7 +16,7 @@ export function whatsappPayHref(number: string | null | undefined, message: stri
 /** Botón verde de WhatsApp para coordinar el pago con el taller (ECOMM-123). */
 export function WhatsappPayLink({href, label, className = ''}: {href: string; label: string; className?: string}) {
     return <a href={href} target="_blank" rel="noopener noreferrer"
-              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#128C4A] no-underline hover:no-underline px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0E6F3A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C4A] ${className}`}>
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#0E6F3A] no-underline hover:no-underline px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0A562C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6F3A] ${className}`}>
         <WhatsappGlyph/>
         <span>{label}</span>
     </a>;

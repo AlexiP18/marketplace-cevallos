@@ -2,6 +2,7 @@
 
 import { useStaleDeploymentHandler } from '@/platform/stale-deployment';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -90,7 +91,7 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
         } catch (error) {
             if (handleStale(error)) return;
             console.error('Error setting default shipping address:', error);
-            alert(`${t('addressDefaultError')}: ${error instanceof Error ? error.message : ''}`);
+            toast.error(`${t('addressDefaultError')}${error instanceof Error && error.message ? `: ${error.message}` : ''}`);
         } finally {
             setSettingDefault(null);
         }
@@ -104,7 +105,7 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
         } catch (error) {
             if (handleStale(error)) return;
             console.error('Error setting default billing address:', error);
-            alert(`${t('addressDefaultError')}: ${error instanceof Error ? error.message : ''}`);
+            toast.error(`${t('addressDefaultError')}${error instanceof Error && error.message ? `: ${error.message}` : ''}`);
         } finally {
             setSettingDefault(null);
         }
@@ -122,7 +123,7 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
         } catch (error) {
             if (handleStale(error)) return;
             console.error('Error deleting address:', error);
-            alert(`${t('addressDeleteError')}: ${error instanceof Error ? error.message : ''}`);
+            toast.error(`${t('addressDeleteError')}${error instanceof Error && error.message ? `: ${error.message}` : ''}`);
         } finally {
             setIsDeleting(false);
         }
@@ -143,7 +144,7 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
         } catch (error) {
             if (handleStale(error)) return;
             console.error('Error saving address:', error);
-            alert(`${t('addressSaveError')}: ${error instanceof Error ? error.message : ''}`);
+            toast.error(`${t('addressSaveError')}${error instanceof Error && error.message ? `: ${error.message}` : ''}`);
         } finally {
             setIsSubmitting(false);
         }
@@ -282,7 +283,7 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={isDeleting}>{t('cancel')}</AlertDialogCancel>
-                        <AlertDialogAction onClick={confirmDelete} disabled={isDeleting}>
+                        <AlertDialogAction variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
                             {isDeleting ? t('deleting') : t('delete')}
                         </AlertDialogAction>
                     </AlertDialogFooter>

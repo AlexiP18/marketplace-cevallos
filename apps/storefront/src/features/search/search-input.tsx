@@ -33,7 +33,16 @@ export function SearchInput({className = "w-64"}: {className?: string}) {
             startTransition(() => router.push(`${pathname}?${params.toString()}`, {scroll: false}));
             return;
         }
-        if (!term) return;
+        if (!term) {
+            if (pathname === '/search' && searchParams.get('q')) {
+                const params = new URLSearchParams(searchParams.toString());
+                params.delete('q');
+                params.delete('page');
+                const qs = params.toString();
+                startTransition(() => router.push(qs ? `/search?${qs}` : '/search'));
+            }
+            return;
+        }
         startTransition(() => {
             router.push(`/search?q=${encodeURIComponent(term)}`);
         });

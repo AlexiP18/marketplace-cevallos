@@ -185,6 +185,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "addressCreateError": "Could not create the address",
+    "addressSetError": "Could not set the shipping address",
     "paymentIntroSingle": "Choose how you will pay for your order in USD.",
     "paymentIntroMultiple": "Your cart has products from {count} workshops. Choose how you will pay; each workshop receives its share.",
     "payEachWorkshopNote": "You will pay each workshop separately: {workshops}.",

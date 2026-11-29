@@ -1,9 +1,12 @@
 {
   "NotFound": {
+    "eyebrow": "Fehler 404",
     "title": "Seite nicht gefunden",
     "message": "Die gesuchte Seite existiert nicht, wurde verschoben oder ist vorübergehend nicht verfügbar.",
     "goHome": "Zur Startseite",
     "browseProducts": "Produkte durchsuchen",
+    "exploreWorkshops": "Werkstätten ansehen",
+    "quickLinksLabel": "Schnellzugriffe",
     "popularCollections": "Beliebte Kategorien"
   },
   "Footer": {
@@ -11,6 +14,7 @@
     "categories": "Kategorien",
     "customer": "Kunde",
     "shopAll": "Alle Produkte",
+    "workshops": "Werkstätten",
     "orders": "Bestellungen",
     "account": "Konto",
     "vendure": "Vendure",

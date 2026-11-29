@@ -6,6 +6,8 @@
     "siteDescription": "Discover footwear from the workshops of Cevallos at {siteName}. Explore models, sizes and colors.",
     "skipToContent": "Skip to content",
     "close": "Close",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "ecuadorIdPlaceholder": "10 or 13 digits"
   },
   "Errors": {

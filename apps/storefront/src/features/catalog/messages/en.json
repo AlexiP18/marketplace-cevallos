@@ -84,6 +84,7 @@
     "demoOperations": "Demo mode does not allow real transactions.",
     "cartError": "Could not load the cart.",
     "cartEmpty": "Your cart is still empty.",
+    "browseFootwear": "Browse footwear",
     "cartReserveHelp": "Your reservation of up to 45 minutes starts after confirming customer and delivery details. Adding to cart does not hold stock.",
     "total": "Total",
     "checkout": "Complete details and reserve",

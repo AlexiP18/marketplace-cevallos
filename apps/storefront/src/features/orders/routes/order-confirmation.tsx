@@ -102,7 +102,7 @@ export async function OrderConfirmation({paramsPromise}: OrderConfirmationProps)
                                             alt={line.productVariant.name}
                                             width={80}
                                             height={80}
-                                            className="rounded-lg object-cover h-20 w-20 object-center"
+                                            className="rounded-lg bg-white p-1 object-contain h-20 w-20 object-center"
                                         />
                                     </div>
                                 )}

@@ -4,6 +4,9 @@ import {ProductCard} from './components/product-card';
 import {Pagination} from './components/pagination';
 import {SortDropdown} from '@/features/search/sort-dropdown';
 import {SearchProductsQuery} from '@/features/search/graphql';
+import {Search} from 'lucide-react';
+import {Link} from '@/platform/i18n/navigation';
+import {buttonVariants} from '@/components/ui/button-variants';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
 import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller/workshops/data';
@@ -29,8 +32,12 @@ export async function ProductGrid({productDataPromise, currentPage, take}: Produ
 
     if (!searchResult.items.length) {
         return (
-            <div className="text-center py-12">
+            <div className="py-12 text-center">
+                <Search className="mx-auto mb-3 size-10 text-muted-foreground" aria-hidden="true"/>
                 <p className="text-muted-foreground">{t('noProductsFound')}</p>
+                <Link href="/search" className={buttonVariants({variant: 'outline', className: 'mt-4'})}>
+                    {t('viewAllProducts')}
+                </Link>
             </div>
         );
     }

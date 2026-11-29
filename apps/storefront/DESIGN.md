@@ -1,36 +1,42 @@
 ---
-name: CalzArte — GAD Cevallos HUB
-description: Sistema visual del marketplace de calzado de talleres de Cevallos, Ecuador.
+name: CalzArte - GAD Cevallos HUB
+description: Sistema visual del marketplace de calzado de talleres de Cevallos, Ecuador (Swiss Industrial Craft).
 colors:
   background: '#FAF8F5'
   foreground: '#0F172A'
   card: '#ffffff'
   primary: '#A04018'
   primary-foreground: '#ffffff'
-  secondary: '#e8edf1'
-  muted: '#edf1f4'
+  secondary: '#EFECE6'
+  muted: '#EFECE6'
   muted-foreground: '#475569'
-  accent: '#f9e7bd'
+  accent: '#F3E4D8'
+  accent-foreground: '#843210'
   destructive: '#b42331'
+  whatsapp: '#0E6F3A'
+  whatsapp-hover: '#0A562C'
   border: '#E2DDD5'
-  input: '#a2b1bc'
-  ring: '#426e86'
+  input: '#C3BAB0'
+  ring: '#A04018'
   header: '#0F172A'
-  header-foreground: '#f5f8fa'
+  header-foreground: '#FAF8F5'
   hero: '#f7e8c8'
   honey: '#f2c46d'
   hover-border: '#859fae'
-  dark-background: '#101b25'
-  dark-foreground: '#edf3f8'
-  dark-card: '#192a38'
-  dark-primary: '#f2c46d'
-  dark-secondary: '#253b4b'
-  dark-muted-foreground: '#bac9d5'
-  dark-accent: '#30485a'
-  dark-accent-foreground: '#ffffff'
+  dark-background: '#181C23'
+  dark-foreground: '#F4EFE7'
+  dark-card: '#222833'
+  dark-primary: '#E49A70'
+  dark-primary-foreground: '#181C23'
+  dark-secondary: '#2E3440'
+  dark-muted-foreground: '#C5C0B9'
+  dark-accent: '#48362D'
+  dark-accent-foreground: '#F3C6A8'
   dark-destructive: '#ff9ba4'
-  dark-border: '#3c5263'
-  dark-input: '#5a7183'
+  dark-border: '#48505D'
+  dark-input: '#646C78'
+  dark-hero: '#1c2836'
+  dark-hero-foreground: '#f2f5f7'
   search-action: oklch(87.9% 0.169 91.605)
   search-ink: oklch(20.8% 0.042 265.755)
   search-muted: oklch(55.4% 0.046 257.417)
@@ -39,37 +45,38 @@ colors:
   nav-link: oklch(92.4% 0.12 95.746)
 typography:
   display:
-    fontFamily: Inter, sans-serif
+    fontFamily: 'Plus Jakarta Sans, Inter Variable, sans-serif'
     fontSize: 1.875rem
+    fontWeight: 800
+    lineHeight: 1.07
+    letterSpacing: -0.035em
+  headline:
+    fontFamily: 'Plus Jakarta Sans, Inter Variable, sans-serif'
+    fontSize: 1.5rem
     fontWeight: 700
     lineHeight: 1.25
-    letterSpacing: -0.025em
-  headline:
-    fontFamily: Inter, sans-serif
-    fontSize: 1.5rem
-    fontWeight: 600
-    lineHeight: 1.3333333333333333
   title:
-    fontFamily: Inter, sans-serif
+    fontFamily: 'Inter Variable, sans-serif'
     fontSize: 1.25rem
     fontWeight: 600
     lineHeight: 1.4
   body:
-    fontFamily: Inter, sans-serif
+    fontFamily: 'Inter Variable, sans-serif'
     fontSize: 1rem
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: Inter, sans-serif
+    fontFamily: 'Inter Variable, sans-serif'
     fontSize: 0.875rem
     fontWeight: 500
     lineHeight: 1.4285714285714286
-  caption:
-    fontFamily: Inter, sans-serif
+  mono:
+    fontFamily: 'JetBrains Mono Variable, monospace'
     fontSize: 0.75rem
-    fontWeight: 400
-    lineHeight: 1.3333333333333333
+    fontWeight: 600
+    fontVariantNumeric: tabular-nums
 rounded:
+  base: 0.25rem
   sm: 0.5rem
   md: 0.625rem
   lg: 0.75rem
@@ -124,13 +131,13 @@ components:
     rounded: '{rounded.md}'
     padding: 0 0.625rem
     height: 2.25rem
-  button-link:
-    backgroundColor: transparent
-    textColor: '{colors.primary}'
+  button-whatsapp:
+    backgroundColor: '{colors.whatsapp}'
+    hoverBackgroundColor: '{colors.whatsapp-hover}'
+    textColor: '{colors.primary-foreground}'
     typography: '{typography.label}'
-    rounded: '{rounded.md}'
-    padding: 0 0.625rem
-    height: 2.25rem
+    rounded: '{rounded.lg}'
+    height: 2.5rem
   search-input:
     backgroundColor: '{colors.card}'
     textColor: '{colors.search-ink}'
@@ -143,172 +150,62 @@ components:
     textColor: '{colors.header-foreground}'
     typography: '{typography.label}'
     padding: 0.25rem 1rem
-  badge-secondary:
-    backgroundColor: '{colors.secondary}'
-    textColor: '{colors.foreground}'
-    rounded: '{rounded.badge}'
-    padding: 0.125rem 0.5rem
-    height: 1.25rem
   product-card:
     backgroundColor: '{colors.card}'
     textColor: '{colors.foreground}'
     rounded: '{rounded.lg}'
 ---
 
-# Design System: Calzado Cevallos
+# Design System: CalzArte (GAD Cevallos HUB)
 
-## Dirección vigente — ECOMM-53
+## Direccion vigente: Swiss Industrial Craft
 
-El catálogo usa **Swiss Industrial Craft**: cuadrícula técnica de 1 px, fondo alabastro, CTA terracota, títulos Plus Jakarta Sans, texto Inter y datos JetBrains Mono tabulares. La composición es 3/9 en escritorio y filtros en hoja inferior en móvil. Catálogo B2C/B2B, tarjetas de variantes reales, carrito por taller, sin promociones ni sellos inventados. [Contrato y decisiones actuales](../../docs/calzarte-catalog.md).
+El storefront utiliza la direccion **Swiss Industrial Craft** definida en `apps/storefront/src/app/[locale]/globals.css` y documentada junto a [los contratos del catalogo](../../docs/calzarte-catalog.md) y [la gobernanza frontend](../../docs/frontend-tooling-governance.md): cuadrícula tecnica de 1 px, fondo alabastro (`#FAF8F5`), tinta oscura (`#0F172A`), acento principal terracota (`#A04018` en claro, `#E49A70` en oscuro), titulos en **Plus Jakarta Sans**, lectura general en **Inter** y cifras o etiquetas tecnicas tabulares en **JetBrains Mono**. La composicion del catalogo es 3/9 en escritorio con barra de filtros pegajosa y hoja desplegable en movil.
 
-El contenido posterior registra la dirección anterior ECOMM-48/52; no sustituye esta definición vigente. Sus métricas históricas no son evidencia de la nueva vista.
+## Identidad y proposito comercial
 
-## Overview
+**Estrella norte: "El mercado de Cevallos"**
 
-**Creative North Star: "El mercado de Cevallos"**
+CalzArte conecta directamente a talleres de calzado locales de Cevallos (Tungurahua, Ecuador) con compradores al detalle (B2C) y mayoristas (B2B). La jerarquia privilegia la busqueda inmediata, la identificacion del taller productor, las tallas y variantes reales en inventario, el carrito agrupado por taller y las reservas con plazo visible, sin promociones ficticias ni reseñas o insignias inventadas. Español es el idioma base; ingles y aleman comparten exactamente los mismos tokens, componentes y estados.
 
-Un mercado de calzado local con lectura de compra familiar: cabecera azul tinta, búsqueda visible, producto real y acciones reconocibles. La claridad solicitada de MercadoLibre y Amazon se expresa en la jerarquía comercial; la identidad visible conserva el nombre y la procedencia de Cevallos.
+## Paleta y contraste por rol
 
-Geist sostiene títulos, controles y cifras. Las superficies neutras, los bordes suaves y el acento miel organizan una densidad práctica tanto en móvil como en escritorio. El modo oscuro conserva la jerarquía y mantiene claras las placas fotográficas. Español es el idioma principal; inglés y alemán usan los mismos componentes y estados.
+* **Cabecera estructural**: azul tinta oscuro (`#0F172A`) sobre texto alabastro (`#FAF8F5`) en ambos temas, con pildoras interactivas ambar (`#f2c46d`) al enfocar o pasar el puntero.
+* **Accion primaria**: terracota (`#A04018` con texto `#ffffff`) en modo claro; cobre calido (`#E49A70` con tinta `#181C23`) en modo oscuro.
+* **Hero de portada**: lino calido (`#f7e8c8`) en modo claro y pizarra oscura (`#1c2836` con texto `#f2f5f7`) en modo oscuro, preservando contraste WCAG AA.
+* **Canal directo WhatsApp**: verde de alto contraste (`#0E6F3A`, hover `#0A562C`, contraste medido `6.26:1` con texto blanco) para consultas de producto, cotizaciones B2B y coordinacion de pagos.
+* **Superficies y bordes**: papel alabastro (`#FAF8F5`) y tarjetas blancas (`#ffffff`) delimitadas por bordes finos (`#E2DDD5`) en claro; pizarra profunda (`#181C23` / `#222833`) con bordes `#48505D` en oscuro.
+* **Estados semanticos**: rojo destructivo (`#b42331` en claro, `#ff9ba4` en oscuro) reservado a errores y confirmaciones destructivas; nunca usar bordes de color en un solo lado ni comunicar estado unicamente con color.
 
-**Key Characteristics:**
+## Tipografia 100% autoalojada
 
-- Búsqueda y recorrido de compra reconocibles.
-- Azul tinta estructural y miel para orientación y respuesta.
-- Fotografías reales con el calzado completo.
-- Superficies delimitadas con profundidad ligera.
-- Movimiento contenido y sonido voluntario.
+Ninguna tipografia depende de descargas remotas en tiempo de compilacion (`next/font/google` esta prohibido):
 
-## Colors
+* **Display (`--font-jakarta`)**: **Plus Jakarta Sans** (pesos `700` y `800`) cargada mediante `next/font/local` desde `src/site/fonts/plus-jakarta-sans-{700,800}-latin.woff2`.
+* **Cuerpo (`--font-inter`)**: **Inter Variable** cargada con `@fontsource-variable/inter` desde `src/site/locale-layout.tsx`.
+* **Monoespaciada (`--font-jetbrains-mono`)**: **JetBrains Mono Variable** cargada con `@fontsource-variable/jetbrains-mono` para precios tabulares (`tabular-nums`), SKUs, contadores de reserva y etiquetas tecnicas.
 
-Azul tinta y neutros fríos sostienen la información; la miel aporta orientación cálida. El frontmatter conserva los valores CSS de origen: hex para los tokens propios y OKLCH para los colores de Tailwind usados en búsqueda y navegación.
+## Primitivos UI, composicion y movimiento
 
-### Primary
+* **Componentes Base UI (`@base-ui/react`)**: el sistema usa `shadcn/ui` (`base-vega`) sobre `@base-ui/react`. La composicion de botones y enlaces emplea `render={...}` (nunca `asChild` exclusivo de Radix) y evita `<select>` nativos en el storefront.
+* **Geometria y tarjetas**: base `--radius: 0.25rem` (4px) con tarjetas de producto redondeadas, foto completa de calzado con `object-contain` sobre fondo blanco limpio, nombre visible sin `aria-label` duplicado que rompa `label-content-name-mismatch`, precio tabular y boton de guardado o consulta fuera del `<Link>` principal.
+* **Layout responsivo**: diseño mobile-first (`min-width`), objetivos tactiles minimos de `44px` en catalogo y botones principales de tienda, opciones de talla/color en PDP con `min-w-0` y ajuste de texto (`break-words`) para no desbordar ni siquiera a zoom de texto `1.25x` en `375px`.
+* **Movimiento y audio**: microtransiciones CSS breves (`150ms` a `250ms`) y animaciones complejas unicamente con `motion/react` v14 bajo `<LazyMotion features={domAnimation}>`, respetando `useReducedMotion()` y `@media (prefers-reduced-motion: reduce)`. Sonido de compra estrictamente opt-in y complementario al feedback visual.
 
-- **Azul de taller** (`primary`): acciones principales del contenido en modo claro y bloque de invitación a vendedores.
-- **Miel de interacción** (`honey`, `dark-primary`): contadores y selección de texto; acción principal y foco en modo oscuro.
-- **Amarillo de búsqueda** (`search-action`): botón integrado en el campo de búsqueda. Es el color existente de Tailwind, distinto del token miel.
-- **Tinta de cabecera** (`header`) y **blanco de cabecera** (`header-foreground`): navegación persistente en ambos temas; `nav-link` destaca el acceso al catálogo.
+## Reglas editoriales (Do / Don't)
 
-### Secondary
+### Hacer (Do)
+* Mantener la busqueda de cabecera visible y accesible en escritorio y movil.
+* Garantizar los 8 estados interactivos (default, hover, focus, active, disabled, loading, error, selected) y foco visible de `2px` en claro y oscuro.
+* Conservar etiquetas, ayudas y mensajes traducidos en español (`es`), ingles (`en`) y aleman (`de`).
+* Confirmar cero desbordamiento horizontal y cero violaciones `axe-core` WCAG 2.2 A/AA antes de aprobar cambios de interfaz.
 
-- **Lino miel** (`hero`): franja de presentación; conserva texto tinta y placa blanca en los dos temas.
-- **Miel suave** (`accent`): respuesta de categorías en claro. En oscuro, el acento semántico usa **azul de apoyo** (`dark-accent`) y texto blanco (`dark-accent-foreground`).
-
-### Neutral
-
-- **Papel frío** (`background`) y **blanco de producto** (`card`): fondo general y paneles claros.
-- **Tinta de lectura** (`foreground`) y **gris de ayuda** (`muted-foreground`): texto principal y descripciones secundarias.
-- **Grises de superficie** (`secondary`, `muted`): controles secundarios, ayudas y estados inactivos.
-- **Líneas frías** (`border`, `input`, `hover-border`): separación de paneles, campos y contorno de tarjeta al pasar el puntero; `ring` marca el foco en claro.
-- **Noche de mercado** (`dark-background`), **panel nocturno** (`dark-card`) y **blanco de lectura** (`dark-foreground`): equivalentes de fondo, tarjeta y texto en oscuro. `dark-secondary` sirve también como fondo muted; `dark-muted-foreground`, `dark-border` y `dark-input` mantienen las capas de lectura y controles.
-- **Neutros de búsqueda** (`search-ink`, `search-muted`, `search-border`): campo siempre blanco y legible, también en oscuro. `search-ring` es su aro específico.
-- **Rojo de error** (`destructive`, `dark-destructive`): mensajes y acciones destructivas. Su función es de estado, no de marca.
-
-`primary-foreground` coincide con el blanco de tarjeta en claro; el texto sobre la acción miel en oscuro usa la tinta de lectura clara. Popovers siguen los colores de tarjeta. Los colores repetidos por roles del CSS no crean una nueva paleta.
-
-### Named Rules
-
-**The Contraste por función Rule.** La cabecera conserva su azul tinta en ambos temas; las superficies y acciones del contenido usan los tokens semánticos del tema activo. La miel señala búsqueda, contadores y orientación; el botón principal del contenido es azul en claro y miel en oscuro.
-
-## Typography
-
-**Display Font:** Geist, con fallback sans-serif.
-**Body Font:** Geist, con fallback sans-serif.
-
-Geist se carga con `next/font/google`, subconjunto latino. Geist Mono está disponible en el layout, pero no se eleva a rol visual de compra porque las superficies muestreadas usan Geist Sans. La jerarquía emplea peso y tamaño; no necesita una segunda voz ornamental.
-
-### Hierarchy
-
-- **Display**: título de presentación; parte del token móvil, pasa a (2.25rem) desde `sm` y a (3rem) desde `lg`, manteniendo interlínea estrecha y tracking del token.
-- **Headline**: títulos de sección amplios; las secciones alternan entre este rol y Title según su jerarquía. La ficha usa título en (1.875rem), ampliado a (2.25rem) desde `md`, con peso (700).
-- **Title**: encabezados de sección y precios de tarjeta. El precio usa cifras tabulares; en ficha sube a (1.875rem).
-- **Body**: lectura general; descripciones compactas usan (0.875rem) y las de presentación interlínea relajada (1.625). Los bloques introductorios limitan el ancho con contenedores de lectura, no con una longitud universal de caracteres.
-- **Label**: botones, navegación y nombres de producto compactos. Los nombres de tarjeta pasan a Body desde `sm` y admiten hasta dos líneas.
-- **Caption**: ayuda, metadatos y enlaces de detalle. Los contadores y las etiquetas del progreso tienen tamaños específicos menores; no son texto de lectura general.
-
-### Named Rules
-
-**The Precio legible Rule.** Presentar las cifras comerciales con números tabulares y una jerarquía clara respecto al nombre y la ayuda; el precio mostrado procede de los datos y la variante disponibles.
-
-## Layout
-
-El contenedor se centra y añade margen interior lateral de (1rem). El ancho máximo sigue el contenedor nativo de Tailwind en cada breakpoint, hasta (96rem); no hay un ancho fijo adicional de marca. La escala de espaciado del frontmatter conserva los pasos de las utilidades: por ejemplo, `4` representa (1rem), no cuatro píxeles. Paneles y tarjetas usan habitualmente (0.75–1.5rem) de separación o padding; secciones usan (2–3rem) y algunos bloques amplios llegan a (4rem).
-
-Los cambios observados usan `sm` (40rem), `md` (48rem), `lg` (64rem), `xl` (80rem) y `2xl` (96rem). En móvil, la búsqueda ocupa una fila propia de la cabecera. Desde `lg` comparte fila con marca y acciones; la franja de procedencia aparece desde `md`. Los accesos secundarios se muestran según espacio disponible y el menú móvil conserva navegación accesible.
-
-Las categorías pasan de dos a cuatro columnas desde `md`. La oferta destacada de uno o dos productos usa una cuadrícula de dos columnas, con tarjeta horizontal desde `md`; el catálogo más amplio puede usar carrusel con dos, tres o cuatro elementos visibles según ancho. Son respuestas a la cantidad disponible, no un número permanente de productos del negocio.
-
-El catálogo coloca filtros plegables sobre los resultados en móvil y una columna de filtros pegajosa desde `lg`. La ficha pasa de una columna a dos desde `lg`; el checkout usa dos tercios para pasos y un tercio para resumen desde ese mismo ancho. El offset pegajoso de filtros e imagen de ficha es (10rem). La página reserva desplazamiento superior de (12rem) para la cabecera persistente.
-
-## Elevation & Depth
-
-La separación se apoya en fondos, bordes y espacios. La cabecera lleva una sombra de separación constante; la tarjeta de producto añade una sombra difusa al pasar el puntero. Los campos, botones outline y tarjetas genéricas heredan la sombra mínima de la biblioteca. Los paneles superpuestos sí usan una sombra mayor y un fondo atenuado con desenfoque cuando el navegador lo permite.
-
-### Shadow Vocabulary
-
-- **Separación de cabecera** (`0 2px 8px #10233118`): bajo la navegación persistente.
-- **Respuesta de producto** (`0 5px 18px #142f400c`): tarjeta al pasar el puntero.
-- **Mínima de biblioteca** (`0 1px 2px 0 rgb(0 0 0 / 0.05)`): campos, botones outline y tarjetas genéricas.
-- **Panel superpuesto** (`0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): sheets laterales.
-
-### Named Rules
-
-**The Contorno antes que sombra Rule.** Delimitar productos y paneles con superficie y borde; reservar la sombra leve para interacción o separación funcional y la sombra elevada para paneles superpuestos.
-
-## Shapes
-
-Las esquinas son suaves: controles canónicos usan el radio `md`, tarjetas de producto y categorías usan `lg`, y paneles de ficha, filtros y checkout usan `xl`. Los valores proceden de la base de radio del CSS (0.75rem) y sus derivados; el token `xl` y la utilidad de panel grande coinciden en (1rem). Contadores y badges son cápsulas; guardar un par usa un botón circular. El borde corriente es de (1px), mientras que las opciones de variante refuerzan su contorno a (2px).
-
-Las fotos se contienen sobre blanco para conservar silueta, punta y suela. Las imágenes cuadradas de tarjeta mantienen padding interior. El destacado solicita al AssetServer un derivado (960 × 640) con recorte por entropía y lo presenta con `contain`: esos parámetros pertenecen a ese componente, no obligan a recortar el resto de fotografías.
-
-## Components
-
-### Buttons
-
-Controles compactos y reconocibles. El botón canónico mide (2.25rem) de alto; la variante grande mide (2.5rem) y la acción de añadir al carrito (3rem). Sus variantes son primary, outline, secondary, ghost, destructive y link. El botón principal usa los colores semánticos; hover reduce el fondo a un (80%) de opacidad. Outline y ghost reciben fondo muted al pasar el puntero; destructive usa rojo atenuado y link se subraya. El foco tiene borde y aro semánticos; la regla global conserva también contorno visible de (2px), separado (3px). El estado presionado baja (1px); deshabilitado reduce la opacidad a (50%) y bloquea la interacción.
-
-### Chips
-
-Badges pequeños con forma de cápsula, borde transparente y variantes de color de la biblioteca. Los indicadores de cabecera usan miel con texto tinta. Las opciones de talla y color de la ficha son etiquetas de radio más grandes: muestran selección con borde primary, aro y fondo tenue; el foco de teclado conserva contorno. Selección y estado requieren su semántica accesible además del color.
-
-### Cards / Containers
-
-La tarjeta de producto combina placa fotográfica blanca, nombre, precio tabular y ayuda; el botón de guardar queda fuera del enlace principal. Borde de (1px), radio `lg`, padding de información de (0.75rem) y (1rem) desde `sm`. El hover cambia contorno y sombra; la imagen puede aumentar ligeramente solo si se permite movimiento. Los paneles de ficha, filtros y checkout delimitan una sola unidad de información, sin envolverla en otra tarjeta redundante. Las tarjetas genéricas de biblioteca conservan su padding y sombra propios; no sustituyen automáticamente la composición de producto.
-
-### Inputs / Fields
-
-Los campos canónicos tienen borde input, fondo transparente, radio `md` y altura de (2.25rem). En móvil usan texto de (1rem), reducido a (0.875rem) desde `md`. Foco con borde ring y aro, errores con texto/borde destructive y mensaje asociado; deshabilitado reduce opacidad. La búsqueda de cabecera es una variante de (3rem), siempre blanca, con icono a la izquierda y botón amarillo a la derecha. Su placeholder y foco usan los colores específicos de búsqueda.
-
-### Navigation
-
-Cabecera azul tinta, pegajosa y por capas horizontales. Marca con icono de huellas, nombre Calzado Cevallos, búsqueda amplia y accesos a favoritos, carrito y cuenta. Catálogo se distingue con amarillo claro y peso reforzado; los enlaces añaden subrayado al pasar el puntero. Las preferencias de idioma, tema y sonido permanecen agrupadas. Menú y favoritos se abren en sheets con cierre visible y manejo de foco de Base UI. El enlace para saltar al contenido aparece al recibir foco.
-
-### Respuesta de compra
-
-Guardar usa corazón con relleno y `aria-pressed`, contador sincronizado y un pulso de escala (1 → 1.25 → 1) durante (0.25s). Añadir al carrito cambia el texto y el icono tras éxito y muestra confirmación. El sonido breve requiere activación voluntaria previa; nunca reemplaza la confirmación visual. Motion usa la preferencia del usuario y el CSS reduce animaciones y transiciones a (.01ms) cuando se solicita movimiento reducido. Las transiciones ordinarias de producto/categoría duran (.18s); la imagen de tarjeta usa (.5s), el progreso de checkout (.3s) y los sheets (.2s).
-
-## Do's and Don'ts
-
-### Do:
-
-- **Do** mantener la búsqueda visible y los controles principales accesibles en móvil y escritorio.
-- **Do** reutilizar los colores semánticos y comprobar los dos temas, incluido el foco visible.
-- **Do** mostrar el calzado completo sobre una placa clara, con nombre y precio próximos a la imagen.
-- **Do** adaptar la distribución a la cantidad real de productos y ocultar controles de carrusel que no pueden desplazarse.
-- **Do** conservar etiquetas, errores y estados traducidos en español, inglés y alemán.
-- **Do** respetar movimiento reducido y activar el sonido únicamente mediante la preferencia voluntaria.
-
-### Don't:
-
-- **Don't** inventar descuentos, opiniones, garantías ni promesas comerciales para completar una composición.
-- **Don't** sustituir las fotos reales por imágenes que alteren el producto ofrecido.
-- **Don't** duplicar tarjetas contenedoras alrededor de una ficha o grupo de filtros que ya tiene su propio panel.
-- **Don't** recortar el zapato para llenar el encuadre ni mantener flechas de carrusel inactivas como decoración.
-- **Don't** usar el color como única señal de selección, error o avance.
-
-La evidencia visual y los límites de comprobación de esta entrega quedan en `.impeccable/review/qa-notes.md`; los resultados de revisión no convierten condiciones comerciales ni datos del catálogo de ejemplo en reglas visuales. Las capturas locales son material de revisión ignorado y no son assets publicados.
+### Evitar (Don't)
+* No usar emojis ni guiones tipograficos largos o medios (em dash o en dash) en texto de interfaz, documentacion o mensajes.
+* No inventar descuentos, reseñas, metricas falsas ni insignias promocionales.
+* No recortar el calzado en miniaturas de catálogo ni envolver paneles ya delimitados con tarjetas redundantes.
+* No usar `next/font/google`, motores 3D/WebGL ni un segundo motor de animacion distinto a `motion/react`.
 
 ## Logos oficiales de CalzArte
 
-La cabecera utiliza la variante horizontal (caja compacta por debajo de 360 px) y el pie la marca tipográfica originales, sobre superficies blancas en ambos temas. La caja completa genera favicon SVG/ICO y pantalla de inicio PNG, centrada con margen. No aplicar filtros, recortes o recoloreado a los SVG. Se conservan los colores del resto de la interfaz y las marcas de talleres. Procedencia, dimensiones y usos en [la guía de marca](../../docs/calzarte-brand.md).
+La cabecera utiliza la variante horizontal (compacta por debajo de 360px) y el pie la marca tipografica original sobre placas blancas limpias en ambos temas, sin aplicar filtros ni recoloreado a los SVG. Procedencia y medidas en [la guia de marca](../../docs/calzarte-brand.md).

@@ -84,6 +84,7 @@
     "demoOperations": "El modo demo no permite operaciones reales.",
     "cartError": "No se pudo consultar el carrito.",
     "cartEmpty": "Tu carrito todavía está vacío.",
+    "browseFootwear": "Explorar calzado",
     "cartReserveHelp": "La reserva de hasta 45 minutos empieza al confirmar cliente y envío. Añadir al carrito todavía no bloquea existencias.",
     "total": "Total",
     "checkout": "Completar datos y reservar",

@@ -75,6 +75,14 @@ export async function Footer() {
                             </li>
                             <li>
                                 <NavigationLink
+                                    href="/workshops"
+                                    className="hover:text-foreground transition-colors"
+                                >
+                                    {t('workshops')}
+                                </NavigationLink>
+                            </li>
+                            <li>
+                                <NavigationLink
                                     href="/account/orders"
                                     className="hover:text-foreground transition-colors"
                                 >
@@ -103,15 +111,6 @@ export async function Footer() {
                                     className="hover:text-foreground transition-colors"
                                 >
                                     {t('dataPolicy')}
-                                </NavigationLink>
-                            </li>
-                            <li>
-                                <NavigationLink
-                                    href="/seller-registration"
-                                    className="hover:text-foreground transition-colors text-primary font-medium flex items-center gap-1.5"
-                                >
-                                    <Store className="h-3.5 w-3.5" />
-                                    {t('joinMarketplace')}
                                 </NavigationLink>
                             </li>
                         </ul>

@@ -185,6 +185,7 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "addressCreateError": "No se pudo crear la dirección",
+    "addressSetError": "No se pudo guardar la dirección de envío",
     "paymentIntroSingle": "Elige cómo pagarás tu pedido en USD.",
     "paymentIntroMultiple": "Tu carrito tiene productos de {count} talleres. Elige cómo pagarás; cada taller recibe su parte.",
     "payEachWorkshopNote": "Pagarás a cada taller por separado: {workshops}.",

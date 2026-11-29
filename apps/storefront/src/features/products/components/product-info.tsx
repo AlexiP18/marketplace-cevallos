@@ -4,14 +4,14 @@ import {primeFeedback, playFeedback} from '@/features/shopping/preferences';
 import {SaveProductButton} from '@/features/shopping/widgets';
 import {safeHtml} from '@/lib/safe-html';
 
-import {useState, useMemo, useTransition} from 'react';
+import {useEffect, useMemo, useState, useTransition} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {usePathname, useRouter} from '@/platform/i18n/navigation';
 import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {Separator} from '@/components/ui/separator';
-import {ShoppingCart, CheckCircle2, Ruler, Palette, Layers, Footprints, Tag, type LucideIcon} from 'lucide-react';
+import {ShoppingCart, CheckCircle2, Minus, Plus, Ruler, Palette, Layers, Footprints, Tag, type LucideIcon} from 'lucide-react';
 import {optionGroupKind, swatchBackground, swatchColors, type OptionColor, type OptionGroupKind} from '@/features/products/option-visuals';
 import {addToCart} from '@/features/products/add-to-cart';
 import {useLoginRequired} from '@/features/authentication/login-required';
@@ -133,6 +133,12 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
         router.push(query ? `${pathname}?${query}` : pathname, {scroll: false});
     };
 
+    const [quantity, setQuantity] = useState(1);
+
+    useEffect(() => {
+        setQuantity(1);
+    }, [selectedVariant?.id]);
+
     const handleOptionChange = (groupId: string, optionId: string) => {
         if (!selectableOptionIds.has(optionId)) return;
         setSelectedOptions((prev) => ({
@@ -157,7 +163,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
 
         primeFeedback();
         startTransition(async () => {
-            const result = await addToCart(selectedVariant.id, 1);
+            const result = await addToCart(selectedVariant.id, quantity);
 
             if (!result.success && result.requiresLogin) {
                 requireLogin();
@@ -175,6 +181,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                 // Reset the added state after 2 seconds
                 setTimeout(() => setIsAdded(false), 2000);
             } else {
+                playFeedback('error');
                 toast.error(t('errorTitle'), {
                     description: result.error || t('errorAddToCart'),
                 });
@@ -187,7 +194,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
     const displayPrice = selectedVariant?.priceWithTax ?? (product.variants.length ? Math.min(...product.variants.map(v => v.priceWithTax)) : null);
 
     return (
-        <div className="space-y-6 rounded-2xl border bg-card p-5 sm:p-7">
+        <div className="min-w-0 space-y-6 rounded-2xl border bg-card p-4 sm:p-7">
             {/* Product Title & Price */}
             <div className="relative space-y-2">
                 <SaveProductButton product={{id: product.id, name: product.name, slug: product.slug, image: product.assets?.[0]?.preview}}/>
@@ -202,7 +209,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             <Separator />
 
             {/* Product Description */}
-            <div className="prose prose-sm max-w-none text-muted-foreground">
+            <div className="product-description max-w-none text-sm leading-relaxed text-muted-foreground">
                 <div dangerouslySetInnerHTML={{__html: safeHtml(product.description)}}/>
             </div>
 
@@ -210,7 +217,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             {product.optionGroups.length > 0 && (
                 <div className="space-y-5">
                     {product.optionGroups.map((group) => (
-                        <fieldset key={group.id} className="space-y-3">
+                        <fieldset key={group.id} className="min-w-0 space-y-3">
                             <legend className="flex items-center gap-2 text-base font-semibold">
                                 {(() => { const Icon = GROUP_ICONS[optionGroupKind(group.code)]; return <Icon className="size-5 text-primary" aria-hidden="true"/>; })()}
                                 {group.name}
@@ -228,11 +235,11 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                 value={selectedOptions[group.id] || ''}
                                 onValueChange={(value) => handleOptionChange(group.id, value)}
                             >
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
                                     {group.options.map((option) => {
                                         const unavailable = !selectableOptionIds.has(option.id);
                                         return (
-                                        <div key={option.id}>
+                                        <div key={option.id} className="min-w-0">
                                             <RadioGroupItem
                                                 value={option.id}
                                                 id={option.id}
@@ -243,7 +250,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                             <Label
                                                 htmlFor={option.id}
                                                 data-unavailable={unavailable || undefined}
-                                                className="relative flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-4 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring data-[unavailable]:cursor-not-allowed data-[unavailable]:border-dashed data-[unavailable]:bg-muted/40 data-[unavailable]:text-muted-foreground data-[unavailable]:opacity-60 data-[unavailable]:line-through data-[unavailable]:hover:bg-muted/40 data-[unavailable]:hover:text-muted-foreground"
+                                                className="relative flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-2.5 sm:px-4 py-3 text-center break-words text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring data-[unavailable]:cursor-not-allowed data-[unavailable]:border-dashed data-[unavailable]:bg-muted/40 data-[unavailable]:text-muted-foreground data-[unavailable]:opacity-60 data-[unavailable]:line-through data-[unavailable]:hover:bg-muted/40 data-[unavailable]:hover:text-muted-foreground"
                                             >
                                                 {(() => {
                                                     if (optionGroupKind(group.code) === 'color') {
@@ -284,8 +291,8 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             {selectedVariant && (
                 <div className="text-sm">
                     {isInStock ? (
-                        <span className="inline-flex items-center gap-1.5 text-green-600 font-medium">
-                            <span className="h-2 w-2 rounded-full bg-green-600" />
+                        <span className="inline-flex items-center gap-1.5 font-medium text-green-700 dark:text-green-400">
+                            <span className="h-2 w-2 rounded-full bg-green-700 dark:bg-green-400" />
                             {t('inStock')}
                         </span>
                     ) : (
@@ -299,6 +306,32 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
 
             {/* Add to Cart Button */}
             <div className="pt-2 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium">{t('quantity')}</span>
+                    <div className="inline-flex items-center gap-1 rounded-lg border bg-background p-1">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('decreaseQuantity')}
+                            disabled={!canAddToCart || isPending || quantity <= 1}
+                            onClick={() => setQuantity(current => Math.max(1, current - 1))}
+                        >
+                            <Minus className="size-4" aria-hidden="true"/>
+                        </Button>
+                        <span className="w-10 text-center font-semibold tabular-nums">{quantity}</span>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('increaseQuantity')}
+                            disabled={!canAddToCart || isPending || quantity >= 99}
+                            onClick={() => setQuantity(current => Math.min(99, current + 1))}
+                        >
+                            <Plus className="size-4" aria-hidden="true"/>
+                        </Button>
+                    </div>
+                </div>
                 <Button
                     size="lg"
                     className="w-full h-12 text-base font-semibold rounded-lg"

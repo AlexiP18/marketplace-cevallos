@@ -63,7 +63,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                 alt={line.productVariant.name}
                                 width={120}
                                 height={120}
-                                className="rounded-xl object-contain bg-muted p-2 w-full sm:w-[120px] h-[120px]"
+                                className="rounded-xl object-contain bg-white p-2 w-full sm:w-[120px] h-[120px]"
                             />
                         </Link>
                     )}

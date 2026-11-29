@@ -6,6 +6,8 @@
     "siteDescription": "Entdecke Schuhe aus den Werkstätten von Cevallos bei {siteName}. Finde Modelle, Größen und Farben.",
     "skipToContent": "Zum Inhalt springen",
     "close": "Schließen",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
     "ecuadorIdPlaceholder": "10 oder 13 Ziffern"
   },
   "Errors": {

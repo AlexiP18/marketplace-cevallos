@@ -12,13 +12,13 @@ import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay
 import {readOrderProgress, rebuyLines, type OrderProgress, type OrderStage, type WorkshopProgress} from './progress-actions';
 
 const STAGES: Record<OrderStage, {color: string; icon: LucideIcon}> = {
-    PENDING_PAYMENT: {color: 'bg-yellow-100 text-yellow-800', icon: CreditCard},
-    PAYMENT_REVIEW: {color: 'bg-amber-100 text-amber-900', icon: Search},
-    PAYMENT_APPROVED: {color: 'bg-green-100 text-green-800', icon: CheckCircle},
-    PICKING: {color: 'bg-blue-100 text-blue-800', icon: ScanLine},
-    SHIPPED: {color: 'bg-purple-100 text-purple-800', icon: Truck},
-    DELIVERED: {color: 'bg-emerald-100 text-emerald-800', icon: PackageCheck},
-    CANCELLED: {color: 'bg-red-100 text-red-800', icon: XCircle},
+    PENDING_PAYMENT: {color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950/60 dark:text-yellow-200', icon: CreditCard},
+    PAYMENT_REVIEW: {color: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200', icon: Search},
+    PAYMENT_APPROVED: {color: 'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-200', icon: CheckCircle},
+    PICKING: {color: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200', icon: ScanLine},
+    SHIPPED: {color: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200', icon: Truck},
+    DELIVERED: {color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200', icon: PackageCheck},
+    CANCELLED: {color: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200', icon: XCircle},
 };
 /** ECOMM-147: rechazos ya mostrados en este navegador, para no repetir el modal en cada visita. */
 export const rejectionSeenKey = (orderCode: string) => `calzarte:proof-rejected:${orderCode}`;
@@ -91,7 +91,7 @@ export function OrderProgressBadge({code, initial, initialState}: {code: string;
         {!several && progress?.workshops[0]?.stage === 'PICKING' && <span className="text-xs text-muted-foreground">{t('pairs', {scanned: progress.workshops[0].scanned, pairs: progress.workshops[0].pairs})}</span>}
         {!FINAL.includes(stage) && <span className="text-[11px] text-muted-foreground">{t('live')}</span>}
         {rejected.length > 0 && <button type="button" onClick={() => setRejectionOpen(true)} data-proof-rejected
-            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-100">
+            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200 dark:hover:bg-red-950/70">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true"/>{t('rejectedShort')} · {t('seeReason')}
         </button>}
         {rejected.length > 0 && <ProofRejectedDialog open={rejectionOpen} onOpenChange={setRejectionOpen} rejected={rejected}/>}
@@ -125,7 +125,7 @@ export function ProofRejectedDialog({open, onOpenChange, rejected}: {open: boole
     return <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-proof-rejected-dialog>
             <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-red-800"><XCircle className="h-5 w-5" aria-hidden="true"/>{rejected.length > 1 ? t('rejectedTitleMany', {count: rejected.length}) : t('rejectedTitle')}</DialogTitle>
+                <DialogTitle className="flex items-center gap-2 text-red-800 dark:text-red-400"><XCircle className="h-5 w-5" aria-hidden="true"/>{rejected.length > 1 ? t('rejectedTitleMany', {count: rejected.length}) : t('rejectedTitle')}</DialogTitle>
                 <DialogDescription>{t('rejectedActions')}</DialogDescription>
             </DialogHeader>
             <ul className="space-y-4">
@@ -134,7 +134,7 @@ export function ProofRejectedDialog({open, onOpenChange, rejected}: {open: boole
                     const whatsapp = whatsappPayHref(contact?.whatsapp, t('whatsappMessage', {workshop: item.workshop, orderCode: item.orderCode}));
                     return <li key={item.orderCode} className="space-y-3 rounded-lg border p-3 text-sm">
                         <p>{t('rejectedBody', {workshop: item.workshop, orderCode: item.orderCode})}</p>
-                        <div className="rounded-md bg-red-50 p-3 text-red-900">
+                        <div className="rounded-md bg-red-50 p-3 text-red-900 dark:bg-red-950/50 dark:text-red-200">
                             <p className="text-xs font-semibold uppercase tracking-wide">{t('rejectedReason')}</p>
                             <p className="mt-1">«{item.rejection.reason}»</p>
                         </div>
@@ -144,7 +144,7 @@ export function ProofRejectedDialog({open, onOpenChange, rejected}: {open: boole
                             </Button>
                             <p className="text-xs text-muted-foreground">{t('rebuyHint')}</p>
                         </div>}
-                        {feedback?.orderCode === item.orderCode && <p role="alert" className="text-xs text-red-700">{feedback.text}</p>}
+                        {feedback?.orderCode === item.orderCode && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{feedback.text}</p>}
                         <div className="flex flex-wrap gap-2">
                             {whatsapp && <WhatsappPayLink href={whatsapp} label={t('contactWhatsapp')}/>}
                             {contact?.email && <a className={linkButton} href={`mailto:${contact.email}?subject=${encodeURIComponent(t('emailSubject', {orderCode: item.orderCode}))}`}><Mail className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactEmail')}</a>}

@@ -1,9 +1,12 @@
 {
   "NotFound": {
+    "eyebrow": "Error 404",
     "title": "Página no encontrada",
     "message": "La página que buscas no existe, cambió de dirección o no está disponible temporalmente.",
     "goHome": "Ir al inicio",
     "browseProducts": "Explorar calzado",
+    "exploreWorkshops": "Ver talleres",
+    "quickLinksLabel": "Accesos rápidos",
     "popularCollections": "Categorías populares"
   },
   "Footer": {
@@ -11,6 +14,7 @@
     "categories": "Categorías",
     "customer": "Tu cuenta",
     "shopAll": "Ver todo el calzado",
+    "workshops": "Talleres",
     "orders": "Mis pedidos",
     "account": "Mi cuenta",
     "vendure": "Vendure",

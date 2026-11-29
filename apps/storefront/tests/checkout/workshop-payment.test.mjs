@@ -51,7 +51,7 @@ test('ECOMM-123: al reservar se pasa al paso 5, «Pago», con el medio elegido y
     assert.match(panel, /<WhatsappPayLink href=\{whatsapp\}/);
     const link = read('features/checkout/whatsapp-pay-link.tsx');
     assert.match(link, /https:\/\/wa\.me\/\$\{number\}\?text=\$\{encodeURIComponent\(message\)\}/);
-    assert.match(link, /bg-\[#128C4A\]/);
+    assert.match(link, /bg-\[#0E6F3A\]/);
 });
 
 test('ECOMM-123: el contador sigue en toda la tienda y se minimiza a un círculo con el tiempo en su borde', () => {
