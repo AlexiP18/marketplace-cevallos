@@ -112,6 +112,9 @@
     "sizeChartReferenceNote": "{workshop} hat die Maße seines Leistens noch nicht veröffentlicht: Es werden durchschnittliche Referenzmaße angezeigt. Frag im Zweifel vor dem Kauf nach.",
     "recommendedFromReference": "Empfohlene Größe laut Referenztabelle",
     "sizeLengthApprox": "≈ {length} Fuß",
-    "sizeLength": "{length} Fuß"
+    "sizeLength": "{length} Fuß",
+    "decreaseFootLength": "Fußlänge verringern",
+    "increaseFootLength": "Fußlänge erhöhen",
+    "footLengthDirectInput": "Fußlänge in gewählter Einheit"
   }
 }

@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { UseFormReturn } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     FormControl,
     FormDescription,
@@ -20,11 +20,17 @@ import { formatEcuadorianMobile } from '../ruc';
 
 export function TaxStep({ form }: { form: UseFormReturn<SellerFormData> }) {
     const t = useTranslations('SellerRegistration');
+    const regimenOptions = [
+        { value: 'RIMPE_EMPRENDEDOR', label: t('regimenRimpeEntrepreneur') },
+        { value: 'RIMPE_NEGOCIO_POPULAR', label: t('regimenRimpePopular') },
+        { value: 'GENERAL', label: t('regimenGeneral') },
+        { value: 'OTRO', label: t('regimenOther') },
+    ];
     return (
-            <div className="space-y-5 animate-in fade-in-50 duration-200">
+            <div className="space-y-5 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
                 <div className="border-b pb-3">
                     <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-                        <FileText className="h-5 w-5 text-primary" />
+                        <FileText className="h-5 w-5 text-primary" aria-hidden="true" />
                         {t("step2Title")}
                     </h3>
                     <p className="text-xs text-muted-foreground">
@@ -43,7 +49,9 @@ export function TaxStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                                 <FormControl>
                                     <Input
                                         placeholder={t("rucPlaceholder")}
+                                        inputMode="numeric"
                                         maxLength={13}
+                                        data-openreplay-obscured=""
                                         value={field.value}
                                         onChange={(e) => {
                                             const digits = e.target.value.replace(/\D/g, '').slice(0, 13);
@@ -53,13 +61,13 @@ export function TaxStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                                 </FormControl>
                                 {field.value && field.value.length === 13 ? (
                                     rucValidation?.valid ? (
-                                        <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-1">
-                                            <CheckCircle2 className="h-3.5 w-3.5" />
+                                        <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mt-1">
+                                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                             {t('rucValid', { type: t(`rucType_${rucValidation.type}`) })}
                                         </p>
                                     ) : (
                                         <p className="text-xs font-medium text-destructive flex items-center gap-1.5 mt-1">
-                                            <AlertCircle className="h-3.5 w-3.5" />
+                                            <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                             {rucValidation && !rucValidation.valid ? t(`rucError_${rucValidation.error}`) : t('rucInvalidFallback')}
                                         </p>
                                     )
@@ -85,26 +93,24 @@ export function TaxStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>{t("regimenLabel")}</FormLabel>
-                                <FormControl>
-                                    <NativeSelect
-                                        value={field.value}
-                                        onChange={(e) => field.onChange(e.target.value)}
-                                        className="w-full"
-                                    >
-                                        <NativeSelectOption value="RIMPE_EMPRENDEDOR">
-                                            {t("regimenRimpeEntrepreneur")}
-                                        </NativeSelectOption>
-                                        <NativeSelectOption value="RIMPE_NEGOCIO_POPULAR">
-                                            {t("regimenRimpePopular")}
-                                        </NativeSelectOption>
-                                        <NativeSelectOption value="GENERAL">
-                                            {t("regimenGeneral")}
-                                        </NativeSelectOption>
-                                        <NativeSelectOption value="OTRO">
-                                            {t("regimenOther")}
-                                        </NativeSelectOption>
-                                    </NativeSelect>
-                                </FormControl>
+                                <Select
+                                    value={field.value}
+                                    onValueChange={(v) => field.onChange(v ?? 'RIMPE_EMPRENDEDOR')}
+                                    items={regimenOptions}
+                                >
+                                    <FormControl>
+                                        <SelectTrigger className="min-h-11 w-full">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {regimenOptions.map((item) => (
+                                            <SelectItem key={item.value} value={item.value}>
+                                                {item.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -119,7 +125,9 @@ export function TaxStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                                 <FormControl>
                                     <Input
                                         placeholder="096 264 6958"
+                                        inputMode="tel"
                                         maxLength={12}
+                                        data-openreplay-obscured=""
                                         value={field.value}
                                         onChange={(e) => field.onChange(formatEcuadorianMobile(e.target.value))}
                                     />

@@ -38,3 +38,18 @@ test('ECOMM-121: la galería de la ficha se fija bajo el encabezado visible, con
     const bar = read('site/navigation/navbar/menu-bar.tsx');
     assert.match(bar, /'--header-offset', `\$\{\(header\?\.offsetHeight \?\? 0\) \+ \(state\.current\.hidden \? 0 : bar\.offsetHeight\)\}px`/);
 });
+
+test('Opcion 2: el medidor ofrece control numerico directo y botones de ajuste fino accesibles', () => {
+    const dialog = read('features/products/foot-measure-dialog.tsx');
+    assert.match(dialog, /type="number"/);
+    assert.match(dialog, /aria-label=\{t\('footLengthDirectInput'\)\}/);
+    assert.match(dialog, /aria-label=\{t\('decreaseFootLength'\)\}/);
+    assert.match(dialog, /aria-label=\{t\('increaseFootLength'\)\}/);
+    assert.match(dialog, /min-h-11 min-w-11/);
+    for (const locale of ['es', 'en', 'de']) {
+        const messages = JSON.parse(read(`features/products/messages/${locale}.json`)).Product;
+        for (const key of ['decreaseFootLength', 'increaseFootLength', 'footLengthDirectInput']) {
+            assert.ok(messages[key], `${locale}: ${key}`);
+        }
+    }
+});

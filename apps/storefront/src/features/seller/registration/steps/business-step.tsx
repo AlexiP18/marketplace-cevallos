@@ -19,10 +19,10 @@ import { sanitizeSlugInput } from '../slug';
 export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormReturn<SellerFormData>; onBusinessNameChange: (value: string) => void }) {
     const t = useTranslations('SellerRegistration');
     return (
-            <div className="space-y-5 animate-in fade-in-50 duration-200">
+            <div className="space-y-5 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
                 <div className="border-b pb-3">
                     <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-                        <Building2 className="h-5 w-5 text-primary" />
+                        <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
                         {t("step1Title")}
                     </h3>
                     <p className="text-xs text-muted-foreground">
@@ -91,7 +91,7 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormItem className="sm:col-span-2">
                                     <FormLabel className="text-xs">{t("addressMainLabel")}</FormLabel>
                                     <FormControl>
-                                        <Input placeholder={t("addressMainPlaceholder")} maxLength={100} autoComplete="address-line1" {...field} />
+                                        <Input placeholder={t("addressMainPlaceholder")} maxLength={100} autoComplete="address-line1" data-openreplay-obscured="" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -104,7 +104,7 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormItem>
                                     <FormLabel className="text-xs">{t("addressNumberLabel")}</FormLabel>
                                     <FormControl>
-                                        <Input placeholder={t("addressNumberPlaceholder")} maxLength={20} {...field} value={field.value ?? ""} />
+                                        <Input placeholder={t("addressNumberPlaceholder")} maxLength={20} data-openreplay-obscured="" {...field} value={field.value ?? ""} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -117,7 +117,7 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormItem>
                                     <FormLabel className="text-xs">{t("addressCrossLabel")}</FormLabel>
                                     <FormControl>
-                                        <Input placeholder={t("addressCrossPlaceholder")} maxLength={100} {...field} value={field.value ?? ""} />
+                                        <Input placeholder={t("addressCrossPlaceholder")} maxLength={100} data-openreplay-obscured="" {...field} value={field.value ?? ""} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -134,7 +134,9 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormControl>
                                     <Input
                                         placeholder="096 264 6958"
+                                        inputMode="tel"
                                         maxLength={12}
+                                        data-openreplay-obscured=""
                                         value={field.value}
                                         onChange={(e) => field.onChange(formatEcuadorianMobile(e.target.value))}
                                     />
@@ -156,6 +158,7 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 <FormControl>
                                     <Input
                                         placeholder="096 264 6958"
+                                        inputMode="tel"
                                         maxLength={12}
                                         value={field.value || ''}
                                         onChange={(e) => field.onChange(formatEcuadorianMobile(e.target.value))}

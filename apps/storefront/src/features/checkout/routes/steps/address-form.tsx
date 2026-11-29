@@ -6,7 +6,7 @@ import type {UseFormReturn} from 'react-hook-form';
 import {Loader2, Lock, MapPinHouse, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
-import {NativeSelect, NativeSelectOption} from '@/components/ui/native-select';
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {Field, FieldError, FieldGroup, FieldLabel} from '@/components/ui/field';
 import type {EcuadorProvince} from '@/features/checkout/countries';
@@ -56,11 +56,15 @@ export function AddressFields({form, provinces, countryName, disabled, required 
     const t = useTranslations('Checkout');
     const {register, watch, setValue, formState: {errors}} = form;
     const province = watch('province');
+    const city = watch('city');
     const cities = citiesFor(provinces, province);
+    const provinceItems = provinces.map(item => ({value: item.name, label: item.name}));
+    const cityItems = cities.map(item => ({value: item, label: item}));
     const provinceField = register('province', {
         required: t('provinceRequired'),
         onChange: () => setValue('city', '', {shouldValidate: false}),
     });
+    const cityField = register('city', {required: t('cityRequired')});
 
     return <FieldGroup>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -77,44 +81,66 @@ export function AddressFields({form, provinces, countryName, disabled, required 
 
             <Field>
                 <FieldLabel htmlFor="province">{t('provinceLabel')}</FieldLabel>
-                <NativeSelect id="province" className="w-full" disabled={disabled || !provinces.length} aria-invalid={!!errors.province} {...provinceField}>
-                    <NativeSelectOption value="">{t('selectProvince')}</NativeSelectOption>
-                    {provinces.map(item => <NativeSelectOption key={item.code} value={item.name}>{item.name}</NativeSelectOption>)}
-                </NativeSelect>
+                <input type="hidden" {...provinceField}/>
+                <Select
+                    value={province || ''}
+                    onValueChange={(next) => {
+                        setValue('province', next ?? '', {shouldValidate: true, shouldDirty: true});
+                        setValue('city', '', {shouldValidate: false});
+                    }}
+                    items={provinceItems}
+                    disabled={disabled || !provinces.length}
+                >
+                    <SelectTrigger id="province" className="min-h-11 w-full" aria-invalid={!!errors.province}>
+                        <SelectValue placeholder={t('selectProvince')}/>
+                    </SelectTrigger>
+                    <SelectContent>
+                        {provinces.map(item => <SelectItem key={item.code} value={item.name}>{item.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
                 <FieldError>{errors.province?.message}</FieldError>
             </Field>
 
             <Field>
                 <FieldLabel htmlFor="city">{t('city')}</FieldLabel>
-                <NativeSelect id="city" className="w-full" disabled={disabled || !cities.length} aria-invalid={!!errors.city}
-                              {...register('city', {required: t('cityRequired')})}>
-                    <NativeSelectOption value="">{cities.length ? t('selectCity') : t('selectProvinceFirst')}</NativeSelectOption>
-                    {cities.map(city => <NativeSelectOption key={city} value={city}>{city}</NativeSelectOption>)}
-                </NativeSelect>
+                <input type="hidden" {...cityField}/>
+                <Select
+                    value={city || ''}
+                    onValueChange={(next) => setValue('city', next ?? '', {shouldValidate: true, shouldDirty: true})}
+                    items={cityItems}
+                    disabled={disabled || !cities.length}
+                >
+                    <SelectTrigger id="city" className="min-h-11 w-full" aria-invalid={!!errors.city}>
+                        <SelectValue placeholder={cities.length ? t('selectCity') : t('selectProvinceFirst')}/>
+                    </SelectTrigger>
+                    <SelectContent>
+                        {cities.map(item => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+                    </SelectContent>
+                </Select>
                 <FieldError>{errors.city?.message}</FieldError>
             </Field>
 
             {/* ECOMM-133: calle principal, número y calle secundaria, como se escriben las direcciones en Ecuador. */}
             <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="mainStreet">{t('mainStreet')}</FieldLabel>
-                <Input id="mainStreet" autoComplete="address-line1" placeholder={t('mainStreetPlaceholder')} maxLength={STREET_LIMITS.mainStreet} disabled={disabled}
+                <Input id="mainStreet" autoComplete="address-line1" placeholder={t('mainStreetPlaceholder')} maxLength={STREET_LIMITS.mainStreet} disabled={disabled} data-openreplay-obscured=""
                        aria-invalid={!!errors.mainStreet} {...register('mainStreet', {validate: value => value.trim().length > 0 || t('streetRequired')})}/>
                 <FieldError>{errors.mainStreet?.message}</FieldError>
             </Field>
 
             <Field>
                 <FieldLabel htmlFor="streetNumber">{t('streetNumber')}</FieldLabel>
-                <Input id="streetNumber" placeholder={t('streetNumberPlaceholder')} maxLength={STREET_LIMITS.streetNumber} disabled={disabled} {...register('streetNumber')}/>
+                <Input id="streetNumber" placeholder={t('streetNumberPlaceholder')} maxLength={STREET_LIMITS.streetNumber} disabled={disabled} data-openreplay-obscured="" {...register('streetNumber')}/>
             </Field>
 
             <Field>
                 <FieldLabel htmlFor="crossStreet">{t('crossStreet')}</FieldLabel>
-                <Input id="crossStreet" placeholder={t('crossStreetPlaceholder')} maxLength={STREET_LIMITS.crossStreet} disabled={disabled} {...register('crossStreet')}/>
+                <Input id="crossStreet" placeholder={t('crossStreetPlaceholder')} maxLength={STREET_LIMITS.crossStreet} disabled={disabled} data-openreplay-obscured="" {...register('crossStreet')}/>
             </Field>
 
             <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="streetLine2">{t('apartment')}</FieldLabel>
-                <Input id="streetLine2" autoComplete="address-line2" disabled={disabled} {...register('streetLine2')}/>
+                <Input id="streetLine2" autoComplete="address-line2" disabled={disabled} data-openreplay-obscured="" {...register('streetLine2')}/>
             </Field>
 
             <Field>
@@ -135,7 +161,7 @@ export function AddressFields({form, provinces, countryName, disabled, required 
 
             <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="phoneNumber">{required ? t('phoneNumber') : t('phoneNumberLabel')}</FieldLabel>
-                <Input id="phoneNumber" type="tel" autoComplete="tel" disabled={disabled} {...register('phoneNumber', required ? {required: t('phoneRequired')} : {})}/>
+                <Input id="phoneNumber" type="tel" autoComplete="tel" disabled={disabled} data-openreplay-obscured="" {...register('phoneNumber', required ? {required: t('phoneRequired')} : {})}/>
                 <FieldError>{errors.phoneNumber?.message}</FieldError>
             </Field>
         </div>

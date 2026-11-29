@@ -132,7 +132,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         const step = [1, 2, 3].find(index => STEP_FIELDS[index]!.some(name => name in errors));
         if (step) {
             setCurrentStep(step);
-            window.scrollTo({ top: 150, behavior: 'smooth' });
+            window.scrollTo({ top: 150, behavior: reduced ? 'auto' : 'smooth' });
         }
     };
 
@@ -153,7 +153,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         }
         if (isValid) {
             setCurrentStep((prev) => Math.min(prev + 1, 4));
-            window.scrollTo({ top: 150, behavior: 'smooth' });
+            window.scrollTo({ top: 150, behavior: reduced ? 'auto' : 'smooth' });
         }
     };
 
@@ -169,7 +169,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
 
     const prevStep = () => {
         setCurrentStep((prev) => Math.max(prev - 1, 1));
-        window.scrollTo({ top: 150, behavior: 'smooth' });
+        window.scrollTo({ top: 150, behavior: reduced ? 'auto' : 'smooth' });
     };
 
     /**
@@ -321,7 +321,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                     <div className="space-y-1">
                         <div className="flex items-center gap-2">
                             <span className="p-2 rounded-lg bg-primary/10 text-primary">
-                                <Store className="h-5 w-5" />
+                                <Store className="h-5 w-5" aria-hidden="true" />
                             </span>
                             <CardTitle className="text-2xl font-bold tracking-tight">
                                 {t('formTitle')}
@@ -337,34 +337,38 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                 </div>
 
                 {/* Stepper indicator */}
-                <div className="grid grid-cols-4 gap-2 pt-2">
-                    {steps.map((s) => {
-                        const Icon = s.icon;
-                        const isCurrent = currentStep === s.id;
-                        const isPassed = currentStep > s.id;
-                        return (
-                            <button
-                                key={s.id}
-                                type="button"
-                                onClick={() => {
-                                    if (isPassed) setCurrentStep(s.id);
-                                }}
-                                disabled={!isPassed && !isCurrent}
-                                className={`flex flex-col items-center gap-1.5 p-2 rounded-lg text-xs font-medium transition-all text-center ${
-                                    isCurrent
-                                        ? 'bg-primary text-primary-foreground shadow-xs'
-                                        : isPassed
-                                        ? 'bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer'
-                                        : 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed'
-                                }`}
-                            >
-                                <Icon className="h-4 w-4" />
-                                <span className="hidden sm:inline">{s.label}</span>
-                                <span className="sm:hidden">{t('stepShort', { step: s.id })}</span>
-                            </button>
-                        );
-                    })}
-                </div>
+                <nav aria-label={t('formTitle')}>
+                    <ol className="grid grid-cols-4 gap-2 pt-2">
+                        {steps.map((s) => {
+                            const Icon = s.icon;
+                            const isCurrent = currentStep === s.id;
+                            const isPassed = currentStep > s.id;
+                            return (
+                                <li key={s.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (isPassed) setCurrentStep(s.id);
+                                        }}
+                                        disabled={!isPassed && !isCurrent}
+                                        aria-current={isCurrent ? 'step' : undefined}
+                                        className={`flex min-h-11 w-full flex-col items-center gap-1.5 p-2 rounded-lg text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary text-center ${
+                                            isCurrent
+                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                : isPassed
+                                                ? 'bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer'
+                                                : 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed'
+                                        }`}
+                                    >
+                                        <Icon className="h-4 w-4" aria-hidden="true" />
+                                        <span className="hidden sm:inline">{s.label}</span>
+                                        <span className="sm:hidden">{t('stepShort', { step: s.id })}</span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ol>
+                </nav>
             </CardHeader>
 
             <Form {...form}>
@@ -372,7 +376,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                     <CardContent className="p-6 sm:p-8 space-y-6">
                         {serverError && (
                             <Alert variant="destructive">
-                                <AlertCircle className="h-4 w-4" />
+                                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                                 <AlertTitle>{t('serverErrorTitle')}</AlertTitle>
                                 <AlertDescription>{serverError}</AlertDescription>
                             </Alert>
@@ -404,7 +408,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                                     disabled={isPending}
                                     className="w-full sm:w-auto"
                                 >
-                                    <ArrowLeft className="h-4 w-4 mr-1.5" />
+                                    <ArrowLeft className="h-4 w-4 mr-1.5" aria-hidden="true" />
                                     {t('previous')}
                                 </Button>
                             )}
@@ -423,7 +427,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                                     className="w-full sm:w-auto"
                                 >
                                     {t('next')}
-                                    <ArrowRight className="h-4 w-4 ml-1.5" />
+                                    <ArrowRight className="h-4 w-4 ml-1.5" aria-hidden="true" />
                                 </Button>
                             ) : (
                                 <Button
@@ -434,12 +438,12 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                                 >
                                     {isPending || checkingAccounts ? (
                                         <>
-                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
                                             {t('submitting')}
                                         </>
                                     ) : (
                                         <>
-                                            <CheckCircle2 className="h-4 w-4 mr-2" />
+                                            <CheckCircle2 className="h-4 w-4 mr-2" aria-hidden="true" />
                                             {t('submit')}
                                         </>
                                     )}

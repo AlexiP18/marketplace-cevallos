@@ -112,6 +112,9 @@
     "sizeChartReferenceNote": "{workshop} aún no publicó las medidas de su horma: se muestran medidas promedio de referencia. Si dudas, consúltale antes de comprar.",
     "recommendedFromReference": "Número recomendado según la tabla de referencia",
     "sizeLengthApprox": "≈ {length} de pie",
-    "sizeLength": "{length} de pie"
+    "sizeLength": "{length} de pie",
+    "decreaseFootLength": "Reducir largo del pie",
+    "increaseFootLength": "Aumentar largo del pie",
+    "footLengthDirectInput": "Largo del pie en la unidad elegida"
   }
 }

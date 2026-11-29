@@ -112,6 +112,9 @@
     "sizeChartReferenceNote": "{workshop} has not published its last's measurements yet: average reference measurements are shown. If in doubt, ask before buying.",
     "recommendedFromReference": "Recommended size according to the reference chart",
     "sizeLengthApprox": "≈ {length} foot",
-    "sizeLength": "{length} foot"
+    "sizeLength": "{length} foot",
+    "decreaseFootLength": "Decrease foot length",
+    "increaseFootLength": "Increase foot length",
+    "footLengthDirectInput": "Foot length in selected unit"
   }
 }

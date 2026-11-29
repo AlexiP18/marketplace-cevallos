@@ -17,6 +17,7 @@ import { proofProblems } from "@/features/catalog/proof-rules.mjs";
 import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
 import { PayPalButton } from "./paypal-button";
 import { Link } from "@/platform/i18n/navigation";
+import { playFeedback } from "@/features/shopping/preferences";
 import type { WorkshopPaymentKind } from "../../payment-choice.mjs";
 import { whatsappPayHref, WhatsappPayLink } from "../../whatsapp-pay-link";
 
@@ -51,7 +52,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationL
   if (instructions.isLoading) {
     return (
       <p role="status" className="flex items-center gap-2 rounded-md border p-3 text-sm">
-        <Loader2 className="h-4 w-4 animate-spin" /> {t("loadingInstructions")}
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {t("loadingInstructions")}
       </p>
     );
   }
@@ -146,7 +147,10 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
   async function send() {
     const problems = proofProblems(proof) as ("file" | "reference" | "institution")[];
     setFieldErrors(Object.fromEntries(problems.map((problem) => [problem, true])));
-    if (problems.length || !proof) return;
+    if (problems.length || !proof) {
+      playFeedback("error");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -158,9 +162,11 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
         file: proof.file,
       }, orderCode);
       setProof(null);
+      playFeedback("success");
       onSent();
     } catch (cause) {
       if (handleStale(cause)) return;
+      playFeedback("error");
       setError(cause instanceof Error ? cause.message : t("unexpectedError"));
     } finally {
       setBusy(false);
@@ -171,7 +177,7 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
     <Card className="space-y-4 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold">{t("payTo", { workshop: instruction.workshop })}</p>
-        <p className="font-mono text-lg font-bold">
+        <p className="font-mono text-lg font-bold tabular-nums">
           <Price value={instruction.amount} currencyCode={instruction.currencyCode} />
         </p>
       </div>
@@ -179,14 +185,14 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
 
       {/* ECOMM-123: coordinar el pago y la entrega con el taller por WhatsApp (app en el celular, WhatsApp Web en la computadora). */}
       {whatsapp && showOptions && (
-        <div className="flex flex-col gap-2 rounded-xl border border-[#128C4A]/30 bg-[#128C4A]/5 p-3 sm:flex-row sm:items-center sm:justify-between" data-whatsapp-pay>
+        <div className="flex flex-col gap-2 rounded-xl border border-[#0E6F3A]/30 bg-[#0E6F3A]/5 p-3 sm:flex-row sm:items-center sm:justify-between" data-whatsapp-pay>
           <p className="text-sm">{t("whatsappPayHint", { workshop: instruction.workshop })}</p>
           <WhatsappPayLink href={whatsapp} label={t("whatsappPayButton")} className="shrink-0" />
         </div>
       )}
 
       {paid && (
-        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> {t("workshopPaid")}</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("workshopPaid")}</p>
       )}
 
       {/* ECOMM-116: un bloque numerado por cada medio que ofrece el taller, separados por «o». */}
@@ -219,9 +225,11 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
                           setError("");
                           try {
                             await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId, orderCode);
+                            playFeedback("success");
                             onSent();
                           } catch (cause) {
                             if (handleStale(cause)) return;
+                            playFeedback("error");
                             setError(cause instanceof Error ? cause.message : t("paypalError"));
                           } finally {
                             setBusy(false);
@@ -238,7 +246,7 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
                       // ECOMM-84: QR, enlace de pago que abre la app de la billetera, o ambos. El enlace se vuelve a validar aquí.
                       const link = safeHttpsUrl(wallet.paymentUrl);
                       return (
-                        <div key={wallet.wallet} className="flex w-48 flex-col items-center gap-2 text-center">
+                        <div key={wallet.wallet} className="flex w-full max-w-52 flex-col items-center gap-2 text-center sm:w-48">
                           {wallet.qr && (
                             <img
                               src={wallet.qr.preview}
@@ -288,7 +296,7 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
                         ].join("\n")}
                       />
                     </div>
-                    <dl className="divide-y rounded-md border bg-background text-sm">
+                    <dl data-openreplay-obscured="" className="divide-y rounded-md border bg-background text-sm">
                       <TransferRow label={t("bankName")} value={instruction.bankAccount.bankName} />
                       <TransferRow label={t("accountType")} value={t(instruction.bankAccount.accountType === "CORRIENTE" ? "accountChecking" : "accountSavings")} />
                       <TransferRow label={t("accountNumber")} value={instruction.bankAccount.accountNumber} copy={instruction.bankAccount.accountNumber} mono />
@@ -308,13 +316,13 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
       )}
 
       {!paid && status === "PENDING" && (
-        <p role="status" className="flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4" /> {t("proofStatusPending")}</p>
+        <p role="status" className="flex items-center gap-2 text-sm"><Clock3 className="h-4 w-4" aria-hidden="true" /> {t("proofStatusPending")}</p>
       )}
       {status === "APPROVED" && (
-        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> {t("proofStatusApproved")}</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("proofStatusApproved")}</p>
       )}
       {!paid && status === "REJECTED" && (
-        <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><XCircle className="h-4 w-4" /> {t("proofStatusRejected")}</p>
+        <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><XCircle className="h-4 w-4" aria-hidden="true" /> {t("proofStatusRejected")}</p>
       )}
 
       {/* Errores de PayPal o del comprobante: se muestran siempre, también en talleres que solo cobran con PayPal. */}
@@ -330,7 +338,7 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
             errors={fieldErrors}
           />
           <Button type="button" onClick={send} disabled={busy}>
-            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
             {t("proofSendWorkshop")}
           </Button>
         </div>
