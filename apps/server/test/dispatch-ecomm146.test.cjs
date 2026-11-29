@@ -64,7 +64,7 @@ test('ECOMM-146: rechazo en dos pasos, aviso al despachar y chip «Listo»', () 
     assert.match(page, /\{rejecting && <div className="flex flex-wrap items-end gap-3 rounded-md bg-destructive\/5 p-3" data-reject-reason>/, 'el motivo solo aparece al elegir rechazar');
     assert.match(page, /toast\.success\(`Pedido \$\{order\.code\} despachado correctamente`/);
     assert.match(page, /onDispatched=\{\(\) => \{ setTab\('SHIPPED'\); setSelected\(order\.id\); \}\}/);
-    assert.match(page, /<Badge className="bg-emerald-600 text-white hover:bg-emerald-600" data-picked>Listo<\/Badge>/);
+    assert.match(page, /<Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-picked>Listo<\/Badge>/);
     assert.match(page, /const DOCUMENT_KINDS = \['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'\] as const;/);
     assert.match(page, /useRouterState\(\{ select: state => state\.location\.searchStr \}\)/, 'sigue ?pedido= con la página abierta');
 });

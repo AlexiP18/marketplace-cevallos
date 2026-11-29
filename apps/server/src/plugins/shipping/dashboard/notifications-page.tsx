@@ -2,7 +2,7 @@ import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
 import { Link } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
-import { useActionToast } from '../../shared/dashboard/action-toast';
+import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
 
 type Notification = { id: string; createdAt: string; kind: string; title: string; body: string; communityShipmentId: string | null; orderId: string | null; readAt: string | null };
 /** ECOMM-144: los avisos de pedidos se consultan cada 15 s, también la campana. */
@@ -109,12 +109,20 @@ function NotificationsPage() {
         refetchInterval: LIVE_MS,
     });
     const [open, setOpen] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
     if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{reason(error, 'No se pudieron cargar las notificaciones.')}</p>;
     const unread = data.shippingNotifications.filter(item => !item.readAt);
     const read = async (ids: string[] | null) => {
-        await api.mutate(markRead, { ids });
-        await client.invalidateQueries({ queryKey: ['shipping-notifications'] });
+        setBusy(true);
+        try {
+            await api.mutate(markRead, { ids });
+            await client.invalidateQueries({ queryKey: ['shipping-notifications'] });
+        } catch (cause) {
+            showActionToast(reason(cause, 'No se pudieron actualizar las notificaciones.'), 'error');
+        } finally {
+            setBusy(false);
+        }
     };
 
     return <div className="mx-auto max-w-4xl space-y-4 p-4">
@@ -143,7 +151,7 @@ function NotificationsPage() {
                 <CardTitle>Avisos {unread.length > 0 && <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{unread.length} sin leer</span>}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-                {unread.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => void read(null)}>Marcar todo como leído</Button>}
+                {unread.length > 0 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void read(null)}>Marcar todo como leído</Button>}
                 {data.shippingNotifications.length === 0 && <p className="text-sm text-muted-foreground">No tienes avisos.</p>}
                 <ul className="space-y-2">
                     {data.shippingNotifications.map(item => <li key={item.id} className={`rounded-md border p-3 text-sm ${item.readAt ? '' : 'border-primary bg-primary/5'}`}>
@@ -155,7 +163,7 @@ function NotificationsPage() {
                         <div className="mt-2 flex gap-2">
                             {item.communityShipmentId && <Button type="button" variant="outline" size="sm" onClick={() => { setOpen(item.communityShipmentId); if (!item.readAt) void read([item.id]); }}>Ver envío</Button>}
                             {item.orderId && <Button type="button" variant="outline" size="sm" render={<Link to="/warehouse/dispatch" search={{ pedido: item.orderId } as never} onClick={() => { if (!item.readAt) void read([item.id]); }} />}>Ver pedido</Button>}
-                            {!item.readAt && <Button type="button" variant="ghost" size="sm" onClick={() => void read([item.id])}>Marcar como leído</Button>}
+                            {!item.readAt && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void read([item.id])}>Marcar como leído</Button>}
                         </div>
                     </li>)}
                 </ul>
@@ -171,6 +179,10 @@ export const notificationsRoute: DashboardRouteDefinition = {
     component: NotificationsPage,
 };
 
+function NotificationsLink({ dismiss }: { dismiss: () => void }) {
+    return <Button size="sm" variant="outline" render={<Link to="/notifications" onClick={dismiss} />}>Ver notificaciones</Button>;
+}
+
 /** Aviso en la campana del dashboard cuando hay notificaciones sin leer (ECOMM-118). */
 export const unreadNotificationsAlert: DashboardAlertDefinition<number> = {
     id: 'warehouse-unread-notifications',
@@ -183,5 +195,5 @@ export const unreadNotificationsAlert: DashboardAlertDefinition<number> = {
     },
     shouldShow: count => count > 0,
     recheckInterval: LIVE_MS,
-    actions: [{ label: 'Ver notificaciones', onClick: () => { window.location.assign(`${window.location.pathname.split('/').slice(0, 2).join('/')}/notifications`); } }],
+    actions: [{ component: NotificationsLink }],
 };

@@ -22,11 +22,9 @@ export function PriceAdjustedMultiInput({ value, onChange, disabled, name, optio
         if (!checked) form.setValue(path, adjustments.filter(item => item[optionField] !== option), { shouldDirty: true });
     }
 
-    function changeAdjustment(option: string, input: string) {
-        const amount = Number(input.replace(',', '.'));
-        if (!Number.isFinite(amount)) return;
+    function changeAdjustmentCents(option: string, cents: number) {
         const next = adjustments.filter(item => item[optionField] !== option);
-        next.push({ [optionField]: option, ajuste: Math.round(amount * 100) } as PriceAdjustment);
+        next.push({ [optionField]: option, ajuste: cents } as PriceAdjustment);
         form.setValue(path, next, { shouldDirty: true, shouldValidate: true });
     }
 
@@ -41,7 +39,14 @@ export function PriceAdjustedMultiInput({ value, onChange, disabled, name, optio
                 </label>
                 {checked && <label className="flex items-center gap-2 text-sm">
                     Ajuste de precio
-                    <input type="number" step="0.01" disabled={disabled} defaultValue={(adjustment / 100).toFixed(2)} onChange={event => changeAdjustment(option.value, event.target.value)} className="h-9 w-28 rounded-md border bg-background px-2 text-right" aria-label={`Ajuste de precio de ${option.label}`} />
+                    <DecimalCentsInput
+                        value={adjustment}
+                        allowNegative
+                        disabled={disabled}
+                        onChange={cents => changeAdjustmentCents(option.value, cents)}
+                        ariaLabel={`Ajuste de precio de ${option.label}`}
+                        className="h-9 w-28 rounded-md border bg-background px-2 text-right"
+                    />
                 </label>}
             </div>;
         })}
@@ -61,16 +66,53 @@ export function HiddenDashboardField() {
     return <span ref={field} className="hidden-dashboard-field" />;
 }
 
-export function ProductBasePriceInput({ value, onChange, disabled }: PriceFieldProps) {
+type DecimalCentsInputProps = {
+    value: unknown;
+    onChange: (cents: number) => void;
+    disabled?: boolean;
+    min?: string;
+    allowNegative?: boolean;
+    ariaLabel?: string;
+    className?: string;
+};
+
+export function DecimalCentsInput({
+    value,
+    onChange,
+    disabled,
+    min,
+    allowNegative = false,
+    ariaLabel,
+    className = 'h-9 w-full rounded-md border bg-background px-3',
+}: DecimalCentsInputProps) {
     const input = useRef<HTMLInputElement>(null);
     const [draft, setDraft] = useState('');
-    useEffect(() => {
-        if (document.activeElement !== input.current) setDraft(typeof value === 'number' ? (value / 100).toFixed(2) : '');
-    }, [value]);
+    const formatted = typeof value === 'number' && Number.isFinite(value) ? (value / 100).toFixed(2) : '';
 
-    return <input ref={input} type="number" min="0" step="0.01" disabled={disabled} value={draft} onBlur={() => setDraft(typeof value === 'number' ? (value / 100).toFixed(2) : '')} onChange={event => {
-        setDraft(event.target.value);
-        const amount = Number(event.target.value.replace(',', '.'));
-        if (Number.isFinite(amount) && amount >= 0) onChange(Math.round(amount * 100));
-    }} className="h-9 w-full rounded-md border bg-background px-3" aria-label="Precio base" />;
+    useEffect(() => {
+        if (document.activeElement !== input.current) setDraft(formatted);
+    }, [formatted]);
+
+    return (
+        <input
+            ref={input}
+            type="number"
+            min={min}
+            step="0.01"
+            disabled={disabled}
+            value={draft}
+            onBlur={() => setDraft(formatted)}
+            onChange={event => {
+                setDraft(event.target.value);
+                const amount = Number(event.target.value.replace(',', '.'));
+                if (Number.isFinite(amount) && (allowNegative || amount >= 0)) onChange(Math.round(amount * 100));
+            }}
+            className={className}
+            aria-label={ariaLabel}
+        />
+    );
+}
+
+export function ProductBasePriceInput({ value, onChange, disabled }: PriceFieldProps) {
+    return <DecimalCentsInput value={value} onChange={onChange} disabled={disabled} min="0" ariaLabel="Precio base" />;
 }

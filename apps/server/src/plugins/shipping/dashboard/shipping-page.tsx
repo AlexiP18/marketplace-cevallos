@@ -1,6 +1,7 @@
 import { api, AssetPickerDialog, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, Switch, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { Bus, Calculator, Info, MapPin, Minus, Plus, RotateCw, Store, Trash2, Truck } from 'lucide-react';
 import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { cantonsOf } from '../ecuador-places';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -69,7 +70,7 @@ function CarrierLogo({ carrier, size = 'size-10' }: { carrier: Pick<Carrier, 'lo
 }
 
 /** Contador de libras con dos decimales: botones − y + de 0,05 lb y el campo para escribir el valor. */
-export function WeightCounter({ id, valueLb, onChange, disabled }: { id: string; valueLb: string; onChange: (value: string) => void; disabled?: boolean }) {
+export function WeightCounter({ id, valueLb, onChange, disabled, ariaLabel }: { id: string; valueLb: string; onChange: (value: string) => void; disabled?: boolean; ariaLabel?: string }) {
     const step = (delta: number) => {
         const current = Number(valueLb.replace(',', '.'));
         const next = Math.min(PAIR_WEIGHT_LIMITS_LB.max, Math.max(PAIR_WEIGHT_LIMITS_LB.min, (Number.isFinite(current) ? current : 0) + delta));
@@ -77,7 +78,7 @@ export function WeightCounter({ id, valueLb, onChange, disabled }: { id: string;
     };
     return <div className="mt-1 flex h-9 items-stretch overflow-hidden rounded-md border bg-background" data-weight-counter>
         <button type="button" className="px-2 hover:bg-muted disabled:opacity-50" onClick={() => step(-PAIR_WEIGHT_LIMITS_LB.step)} disabled={disabled} aria-label="Restar 0,05 lb"><Minus className="size-4" /></button>
-        <input id={id} type="number" inputMode="decimal" min={PAIR_WEIGHT_LIMITS_LB.min} max={PAIR_WEIGHT_LIMITS_LB.max} step={0.01} value={valueLb} disabled={disabled}
+        <input id={id} aria-label={ariaLabel} type="number" inputMode="decimal" min={PAIR_WEIGHT_LIMITS_LB.min} max={PAIR_WEIGHT_LIMITS_LB.max} step={0.01} value={valueLb} disabled={disabled}
             onChange={event => onChange(event.target.value)} onBlur={() => { const value = Number(valueLb.replace(',', '.')); if (Number.isFinite(value) && value > 0) onChange(value.toFixed(2)); }}
             className="w-full min-w-0 border-x bg-transparent px-2 text-center text-sm tabular-nums outline-none" />
         <span className="flex items-center px-2 text-xs text-muted-foreground">lb</span>
@@ -124,6 +125,12 @@ export function draftRates(draft: { zones: ZonesDraft }): CarrierRate[] | string
     return rates.length ? rates : 'Activa al menos una zona con su precio.';
 }
 
+const RATE_FIELD_LABELS = {
+    includedKg: 'Peso incluido (kg)',
+    basePrice: 'Precio base ($)',
+    extraKgPrice: 'Kg adicional ($)',
+} as const;
+
 function RatesEditor({ zones, onChange }: { zones: ZonesDraft; onChange: (zones: ZonesDraft) => void }) {
     const setZone = (zone: ShippingZone, patch: Partial<ZoneDraft>) => onChange({ ...zones, [zone]: { ...zones[zone], ...patch } });
     return <fieldset className="space-y-2">
@@ -138,7 +145,7 @@ function RatesEditor({ zones, onChange }: { zones: ZonesDraft; onChange: (zones:
                         return <tr key={zone} className="border-t">
                             <td className="py-2 pr-2"><label className="flex items-center gap-2"><input type="checkbox" checked={item.enabled} onChange={event => setZone(zone, { enabled: event.target.checked })} />{ZONE_LABELS[zone]}</label></td>
                             {(['includedKg', 'basePrice', 'extraKgPrice'] as const).map(key => <td key={key} className="pr-2">
-                                <input aria-label={`${key} ${ZONE_LABELS[zone]}`} disabled={!item.enabled} inputMode="decimal" value={item[key]} onChange={event => setZone(zone, { [key]: event.target.value })} className="h-9 w-24 rounded-md border bg-background px-2" />
+                                <input aria-label={`${RATE_FIELD_LABELS[key]} ${ZONE_LABELS[zone]}`} disabled={!item.enabled} inputMode="decimal" value={item[key]} onChange={event => setZone(zone, { [key]: event.target.value })} className="h-9 w-24 rounded-md border bg-background px-2" />
                             </td>)}
                             <td><input aria-label={`Entrega ${ZONE_LABELS[zone]}`} disabled={!item.enabled} value={item.days} onChange={event => setZone(zone, { days: event.target.value })} className="h-9 w-40 rounded-md border bg-background px-2" /></td>
                         </tr>;
@@ -264,6 +271,7 @@ const KIND_INTROS: Record<CarrierKind, { base: string; seller: string }> = {
 function CarrierKindSection({ kind, carriers, isBase, onChanged }: { kind: CarrierKind; carriers: Carrier[]; isBase: boolean; onChanged: () => Promise<unknown> }) {
     const [editing, setEditing] = useState<string | null>(null);
     const [busy, setBusy] = useState('');
+    const [deletingCarrier, setDeletingCarrier] = useState<Carrier | null>(null);
     const list = carriers.filter(carrier => carrier.kind === kind);
     async function run(key: string, action: () => Promise<unknown>, success: string, fallback: string) {
         setBusy(key);
@@ -281,7 +289,7 @@ function CarrierKindSection({ kind, carriers, isBase, onChanged }: { kind: Carri
                 : <CarrierCard key={carrier.id} carrier={carrier} isBase={isBase} actions={isBase
                     ? <>
                         <Button type="button" variant="outline" size="sm" onClick={() => setEditing(carrier.id)}>Editar</Button>
-                        <Button type="button" variant="outline" size="sm" disabled={busy === carrier.id} onClick={() => { if (window.confirm(`¿Eliminar ${carrier.name}? Los almacenes dejarán de ofrecerlo.`)) void run(carrier.id, () => api.mutate(deleteCarrier, { id: carrier.id }), `${carrier.name} eliminado.`, 'No se pudo eliminar.'); }}>Eliminar</Button>
+                        <Button type="button" variant="destructive" size="sm" disabled={busy === carrier.id} onClick={() => setDeletingCarrier(carrier)}>Eliminar</Button>
                     </>
                     : <label className="flex items-center gap-2 text-sm">
                         <Switch checked={carrier.offered} disabled={busy === carrier.id} aria-label={`Ofrecer ${carrier.name}`}
@@ -293,6 +301,21 @@ function CarrierKindSection({ kind, carriers, isBase, onChanged }: { kind: Carri
                 ? <CarrierEditor kind={kind} onDone={() => setEditing(null)} />
                 : <Button type="button" variant="outline" onClick={() => setEditing(`new-${kind}`)}><Plus className="mr-1 size-4" />{kind === 'COURIER' ? 'Agregar operadora' : kind === 'BUS' ? 'Agregar cooperativa' : 'Agregar entrega propia'}</Button>)}
         </CardContent>
+        <ConfirmDialog
+            open={Boolean(deletingCarrier)}
+            onOpenChange={open => { if (!open) setDeletingCarrier(null); }}
+            title={deletingCarrier ? `Eliminar ${deletingCarrier.name}` : 'Eliminar transportista'}
+            description="Los almacenes dejarán de ofrecer este transportista."
+            confirmLabel={busy ? 'Eliminando…' : 'Eliminar'}
+            variant="destructive"
+            busy={Boolean(busy)}
+            onConfirm={async () => {
+                if (!deletingCarrier) return;
+                const target = deletingCarrier;
+                await run(target.id, () => api.mutate(deleteCarrier, { id: target.id }), `${target.name} eliminado.`, 'No se pudo eliminar.');
+                setDeletingCarrier(null);
+            }}
+        />
     </Card>;
 }
 
@@ -322,7 +345,7 @@ function CoverageSummary({ coverage }: { coverage: Coverage[] }) {
     return <ul className="grid gap-1 text-sm @md:grid-cols-2" data-coverage-summary>
         {coverage.map(area => <li key={`${area.province}-${area.canton ?? '*'}`} className="flex items-center gap-2">
             <MapPin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span><strong>{area.canton ?? `Toda ${area.provinceLabel ?? PROVINCE_LABELS[area.province]}`}</strong>{area.canton ? ` (${area.provinceLabel ?? PROVINCE_LABELS[area.province]})` : ''}: {area.price === 0 ? <span className="font-medium text-emerald-700">Gratis</span> : money(area.price)}{area.days ? ` · ${area.days}` : ''}</span>
+            <span><strong>{area.canton ?? `Toda ${area.provinceLabel ?? PROVINCE_LABELS[area.province]}`}</strong>{area.canton ? ` (${area.provinceLabel ?? PROVINCE_LABELS[area.province]})` : ''}: {area.price === 0 ? <span className="font-medium text-emerald-700 dark:text-emerald-400">Gratis</span> : money(area.price)}{area.days ? ` · ${area.days}` : ''}</span>
         </li>)}
     </ul>;
 }
@@ -562,7 +585,7 @@ function ShippingCalculator({ carriers, origin, onOrigin, pairWeightKg }: { carr
                 </div>
                 {mode === 'pairs'
                     ? <input aria-label="Pares" type="number" min={1} max={50} step={1} value={pairs} onChange={event => setPairs(event.target.value)} className={inputClass} />
-                    : <WeightCounter id="calculator-weight" valueLb={weight} onChange={setWeight} />}
+                    : <WeightCounter id="calculator-weight" ariaLabel="Peso del envío en libras" valueLb={weight} onChange={setWeight} />}
             </div>
             <p className="text-sm">Zona: <strong>{ZONE_LABELS[zone]}</strong> · Peso: <strong>{lb(weightKg)}</strong> ({weightKg} kg)</p>
             <ul className="divide-y rounded-md border text-sm">
@@ -605,7 +628,7 @@ function ReferenceTable({ carriers, origin, pairWeightKg }: { carriers: Carrier[
                 </select>
             </div>
             {shown.length
-                ? <div className="max-h-[28rem] overflow-auto rounded-md border">
+                ? <div tabIndex={0} role="region" aria-label="Costos referenciales por provincia" className="max-h-[28rem] overflow-auto rounded-md border">
                     <table className="w-full min-w-[560px] text-sm">
                         <thead className="sticky top-0 bg-muted text-left text-xs">
                             <tr><th className="px-3 py-2">Destino</th><th className="px-3 py-2">Zona</th>{shown.map(carrier => <th key={carrier.id} className="px-3 py-2 text-right">{carrier.name}</th>)}</tr>

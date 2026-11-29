@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { hasSupportContact, SUPPORT_LIMITS, type SupportAudience, validateContactInput, validateFaqInput } from '../support-rules';
 import { useActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 
 type Faq = { id: string; audience: SupportAudience; category: string; question: string; answer: string; position: number; published: boolean };
 type Contact = { email: string | null; phone: string | null; whatsapp: string | null; hours: string | null };
@@ -97,10 +98,19 @@ function FaqEditor() {
     const { data, error, isLoading } = useQuery({ queryKey: ['support-faq-list'], queryFn: () => api.query(listQuery) as Promise<{ supportFaqList: Faq[] }> });
     const [audience, setAudience] = useState<SupportAudience>('BUYER');
     const [editing, setEditing] = useState<Draft | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [faqToDelete, setFaqToDelete] = useState<Faq | null>(null);
+    const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    useActionToast(message, setMessage, 'success');
     useActionToast(failure, setFailure, 'error');
     const refresh = async () => { setEditing(null); await client.invalidateQueries({ queryKey: ['support-faq-list'] }); await client.invalidateQueries({ queryKey: ['support-center'] }); };
-    const run = async (action: () => Promise<unknown>) => { setFailure(''); try { await action(); await refresh(); } catch (cause) { setFailure(reason(cause, 'No se pudo actualizar la pregunta.')); } };
+    const run = async (action: () => Promise<unknown>, successMessage: string) => {
+        setMessage(''); setFailure(''); setBusy(true);
+        try { await action(); await refresh(); setMessage(successMessage); }
+        catch (cause) { setFailure(reason(cause, 'No se pudo actualizar la pregunta.')); }
+        finally { setBusy(false); }
+    };
     const faqs = (data?.supportFaqList ?? []).filter(faq => faq.audience === audience);
     return <Card>
         <CardHeader>
@@ -109,8 +119,8 @@ function FaqEditor() {
         </CardHeader>
         <CardContent className="space-y-4">
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Público">
-                {(Object.keys(AUDIENCES) as SupportAudience[]).map(code => <Button key={code} type="button" variant={audience === code ? 'default' : 'outline'} aria-pressed={audience === code} onClick={() => { setAudience(code); setEditing(null); }}>{AUDIENCES[code]}</Button>)}
-                <Button type="button" variant="outline" className="ml-auto" onClick={() => setEditing({ audience, category: '', question: '', answer: '', published: true })}><Plus className="mr-1 size-4" aria-hidden="true" />Nueva pregunta</Button>
+                {(Object.keys(AUDIENCES) as SupportAudience[]).map(code => <Button key={code} type="button" variant={audience === code ? 'default' : 'outline'} aria-pressed={audience === code} disabled={busy} onClick={() => { setAudience(code); setEditing(null); }}>{AUDIENCES[code]}</Button>)}
+                <Button type="button" variant="outline" className="ml-auto" disabled={busy} onClick={() => setEditing({ audience, category: '', question: '', answer: '', published: true })}><Plus className="mr-1 size-4" aria-hidden="true" />Nueva pregunta</Button>
             </div>
             {editing && !editing.id && <FaqForm draft={editing} onCancel={() => setEditing(null)} onSaved={refresh} />}
             {isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
@@ -127,16 +137,31 @@ function FaqEditor() {
                                 <p className="line-clamp-2 whitespace-pre-line text-muted-foreground">{faq.answer}</p>
                             </div>
                             <div className="flex flex-wrap gap-1">
-                                <Button type="button" size="sm" variant="ghost" disabled={index === 0} aria-label={`Subir «${faq.question}»`} onClick={() => run(() => api.mutate(moveMutation, { id: faq.id, direction: 'UP' }))}><ArrowUp className="size-4" aria-hidden="true" /></Button>
-                                <Button type="button" size="sm" variant="ghost" disabled={index === faqs.length - 1} aria-label={`Bajar «${faq.question}»`} onClick={() => run(() => api.mutate(moveMutation, { id: faq.id, direction: 'DOWN' }))}><ArrowDown className="size-4" aria-hidden="true" /></Button>
-                                <Button type="button" size="sm" variant="ghost" aria-label={`${faq.published ? 'Ocultar' : 'Publicar'} «${faq.question}»`} onClick={() => run(() => api.mutate(updateMutation, { id: faq.id, input: { audience: faq.audience, category: faq.category, question: faq.question, answer: faq.answer, published: !faq.published } }))}>{faq.published ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}</Button>
-                                <Button type="button" size="sm" variant="ghost" aria-label={`Editar «${faq.question}»`} onClick={() => setEditing({ ...faq })}><Pencil className="size-4" aria-hidden="true" /></Button>
-                                <Button type="button" size="sm" variant="ghost" aria-label={`Eliminar «${faq.question}»`} onClick={() => { if (window.confirm(`¿Eliminar la pregunta «${faq.question}»?`)) void run(() => api.mutate(deleteMutation, { id: faq.id })); }}><Trash2 className="size-4" aria-hidden="true" /></Button>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy || index === 0} aria-label={`Subir «${faq.question}»`} onClick={() => void run(() => api.mutate(moveMutation, { id: faq.id, direction: 'UP' }), 'Orden actualizado.')}><ArrowUp className="size-4" aria-hidden="true" /></Button>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy || index === faqs.length - 1} aria-label={`Bajar «${faq.question}»`} onClick={() => void run(() => api.mutate(moveMutation, { id: faq.id, direction: 'DOWN' }), 'Orden actualizado.')}><ArrowDown className="size-4" aria-hidden="true" /></Button>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy} aria-label={`${faq.published ? 'Ocultar' : 'Publicar'} «${faq.question}»`} onClick={() => void run(() => api.mutate(updateMutation, { id: faq.id, input: { audience: faq.audience, category: faq.category, question: faq.question, answer: faq.answer, published: !faq.published } }), faq.published ? 'Pregunta ocultada.' : 'Pregunta publicada.')}>{faq.published ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}</Button>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy} aria-label={`Editar «${faq.question}»`} onClick={() => setEditing({ ...faq })}><Pencil className="size-4" aria-hidden="true" /></Button>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy} aria-label={`Eliminar «${faq.question}»`} onClick={() => setFaqToDelete(faq)}><Trash2 className="size-4" aria-hidden="true" /></Button>
                             </div>
                         </div>
                     </li>)}
             </ol>
         </CardContent>
+        <ConfirmDialog
+            open={Boolean(faqToDelete)}
+            onOpenChange={open => { if (!open) setFaqToDelete(null); }}
+            title="Eliminar pregunta"
+            description={faqToDelete ? `¿Eliminar la pregunta «${faqToDelete.question}»?` : ''}
+            confirmLabel={busy ? 'Eliminando…' : 'Eliminar'}
+            variant="destructive"
+            busy={busy}
+            onConfirm={async () => {
+                if (!faqToDelete) return;
+                const target = faqToDelete;
+                await run(() => api.mutate(deleteMutation, { id: target.id }), 'Pregunta eliminada.');
+                setFaqToDelete(null);
+            }}
+        />
     </Card>;
 }
 

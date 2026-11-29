@@ -55,6 +55,9 @@ test('ECOMM-148: las páginas ya no pintan el resultado debajo del formulario', 
         const source = read(`src/plugins/${page}`);
         assert.match(source, /useActionToast\(/, page);
         assert.doesNotMatch(source, /\{(message|failure) && <p role="(status|alert)"/, page);
+        const implicitCalls = [...source.matchAll(/useActionToast\(([^)]+)\)/g)]
+            .filter(match => match[1].split(',').length < 3);
+        assert.deepEqual(implicitCalls, [], `${page} debe pasar un tipo explícito a useActionToast`);
     }
 });
 

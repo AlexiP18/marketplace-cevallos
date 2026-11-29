@@ -15,17 +15,20 @@ function InstitutionsPage() {
     const list = useQuery({ queryKey: ['financial-institutions'], queryFn: () => api.query<{ financialInstitutions: Institution[] }>(institutionsQuery) });
     const [search, setSearch] = useState('');
     const [draft, setDraft] = useState<Partial<Institution> & typeof empty>(empty);
+    const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    useActionToast(message, setMessage, 'success');
     useActionToast(error, setError, 'error');
     const [busy, setBusy] = useState(false);
     const [page, setPage] = useState(0);
     const normalize = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const matches = (list.data?.financialInstitutions || []).filter(item => normalize(`${item.name} ${item.ruc || ''} ${kinds[item.kind]}`).includes(normalize(search)));
     async function save(event: React.FormEvent) {
-        event.preventDefault(); setError(''); setBusy(true);
+        event.preventDefault(); setMessage(''); setError(''); setBusy(true);
         try {
             await api.mutate(saveInstitution, { input: { ...draft, id: draft.id || undefined, ruc: draft.ruc.trim() || undefined } });
             await list.refetch(); setDraft(empty);
+            setMessage('Institución guardada.');
         } catch (cause) { setError(cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/i, '') : 'No se pudo guardar la institución.'); }
         finally { setBusy(false); }
     }

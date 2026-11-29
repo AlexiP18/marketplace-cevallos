@@ -134,6 +134,10 @@ function DigitalWalletsPage() {
     if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{error instanceof Error ? error.message : 'No se pudieron cargar las billeteras digitales.'}</p>;
     return <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <div>
+            <h1 className="text-2xl font-semibold">Cobros</h1>
+            <p className="text-sm text-muted-foreground">Configura PayPal y tus billeteras digitales para recibir los pagos de tus pedidos.</p>
+        </div>
         <SellerPayPalCard />
         <Card>
             <CardHeader>

@@ -132,8 +132,8 @@ function SizeChartForm({ chart }: { chart: Chart }) {
 
     return <form onSubmit={event => void save(event)} className="space-y-5">
         {chart.configured
-            ? <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">La tienda muestra tu tabla propia a los compradores.</p>
-            : <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            ? <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200">La tienda muestra tu tabla propia a los compradores.</p>
+            : <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
                 Estás usando la <strong>tabla de referencia general</strong>, con medidas promedio del 20 al 45. La tienda la muestra como referencia.
                 Ajusta las medidas a tu horma y guarda para publicar tu tabla propia.
             </p>}

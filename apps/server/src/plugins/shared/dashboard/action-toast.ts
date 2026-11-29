@@ -22,7 +22,7 @@ export function showActionToast(text: string, kind: ToastKind = 'auto', descript
 
 /**
  * Muestra `message` como mensaje flotante y lo limpia con `clear`, así el mismo texto vuelve a avisarse en la siguiente
- * acción. Para las páginas que guardaban el resultado en un estado y lo pintaban debajo del formulario.
+ * acción. Las pantallas deben pasar explícitamente `'success'` o `'error'` en `kind` en lugar de depender de `'auto'`.
  */
 export function useActionToast(message: string, clear: (value: string) => void, kind: ToastKind = 'auto') {
     useEffect(() => {

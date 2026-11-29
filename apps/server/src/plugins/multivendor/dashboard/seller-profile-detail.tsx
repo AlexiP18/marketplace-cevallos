@@ -21,6 +21,7 @@ import { graphql } from '@/gql';
 import { Link, useParams } from '@tanstack/react-router';
 import { CheckCircle, XCircle, Ban, ExternalLink } from 'lucide-react';
 import { routeParams } from '../../shared/dashboard/routes';
+import { showActionToast } from '../../shared/dashboard/action-toast';
 
 export const sellerPhotoQuery = `query SellerAdministratorPhoto($id: ID!) { sellerProfile(id: $id) { administratorPhoto { id preview } } }`;
 
@@ -223,7 +224,11 @@ function SellerProfileDetailPage() {
     const approveMutation = useMutation({
         mutationFn: () => api.mutate(approveSellerProfileMutation, { id }),
         onSuccess: () => {
+            showActionToast('Perfil de vendedor aprobado.', 'success');
             queryClient.invalidateQueries({ queryKey: ['sellerProfile', id] });
+        },
+        onError: cause => {
+            showActionToast(cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : 'No se pudo aprobar el perfil.', 'error');
         },
     });
 
@@ -321,7 +326,7 @@ function SellerProfileDetailPage() {
                         <CardDescription>Información general del negocio</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <dl className="grid grid-cols-2 gap-4">
+                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <LabeledField label="Nombre" value={profile.businessName} />
                             <LabeledField label="Slug" value={profile.slug} />
                             <LabeledField label="Dirección" value={profile.address} />
@@ -341,7 +346,7 @@ function SellerProfileDetailPage() {
                         <CardDescription>Información tributaria y SRI</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <dl className="grid grid-cols-2 gap-4">
+                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <LabeledField label="RUC" value={profile.ruc} />
                             <LabeledField label="Obligado a llevar contabilidad" value={profile.obligadoContabilidad} />
                             <LabeledField label="Régimen SRI" value={regimenLabels[profile.regimenSri] ?? profile.regimenSri} />
@@ -359,7 +364,7 @@ function SellerProfileDetailPage() {
                     </CardHeader>
                     <CardContent>
                         {photo.data?.sellerProfile?.administratorPhoto && <img src={photo.data.sellerProfile.administratorPhoto.preview} alt="Foto de perfil del administrador" className="mb-4 h-20 w-20 rounded-full border object-cover" />}
-                        <dl className="grid grid-cols-2 gap-4">
+                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <LabeledField label="Nombres" value={profile.adminFirstName} />
                             <LabeledField label="Apellidos" value={profile.adminLastName} />
                             <LabeledField label="Correo Electrónico" value={profile.adminEmail} />
@@ -390,7 +395,7 @@ function SellerProfileDetailPage() {
                         <CardTitle>Cuenta Bancaria Principal</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <dl className="grid grid-cols-2 gap-4">
+                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <LabeledField label="Institución Financiera" value={profile.primaryBankAccount.bankName} />
                             <LabeledField label="Tipo de Cuenta" value={accountTypeLabels[profile.primaryBankAccount.accountType] ?? profile.primaryBankAccount.accountType} />
                             <LabeledField label="Número de Cuenta" value={profile.primaryBankAccount.accountNumber} />
@@ -407,7 +412,7 @@ function SellerProfileDetailPage() {
                             <CardTitle>Cuenta Bancaria Secundaria</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <dl className="grid grid-cols-2 gap-4">
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <LabeledField label="Institución Financiera" value={profile.secondaryBankAccount.bankName} />
                                 <LabeledField label="Tipo de Cuenta" value={accountTypeLabels[profile.secondaryBankAccount.accountType] ?? profile.secondaryBankAccount.accountType} />
                                 <LabeledField label="Número de Cuenta" value={profile.secondaryBankAccount.accountNumber} />
@@ -428,7 +433,7 @@ function SellerProfileDetailPage() {
                         <CardDescription>Recursos asociados en Vendure</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <dl className="grid grid-cols-2 gap-4">
+                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <LabeledField label="Seller" value={profile.seller.name} />
                             <LabeledField label="Canal" value={profile.channel.code} />
                             <LabeledField label="Token Canal" value={profile.channel.token} />

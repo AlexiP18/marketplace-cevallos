@@ -40,7 +40,7 @@ test('ECOMM-145: busca líneas por pedido, producto, código o SKU, sin tildes',
 });
 
 test('ECOMM-145/149: la cámara de alistamiento se cierra al validar; el buscador filtra los pedidos', () => {
-    const page = read('src/plugins/warehouse/dashboard/warehouse-page.tsx');
+    const page = read('src/plugins/warehouse/dashboard/picking-view.tsx');
     // ECOMM-149: la cámara se abre desde el botón de QR de cada pedido, en un diálogo.
     assert.match(page, /<CodeScanner kinds=\{\['qr'\]\} continuous closeOnSuccess autoStart rejectedText=\{rejected\} onCode=\{value => scan\(scanning, value\)\}/);
     assert.match(page, /async function scan\(order: PickOrder, value: string\): Promise<boolean>/);

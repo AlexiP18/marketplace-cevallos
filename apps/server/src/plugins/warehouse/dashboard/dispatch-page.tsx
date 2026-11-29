@@ -1,8 +1,9 @@
 import { api, Badge, Button, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { showActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { markHandled } from './handled-orders';
-import { CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
 import { DeliveryNotePdf } from './delivery-note-pdf';
@@ -240,6 +241,12 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                 <ProofViewer key={`${order.id}-${order.operation.uploadedAt ?? ''}`} orderId={order.id} code={order.code} />
             </Section>
             {awaitingReview(order) && <div className="space-y-3 rounded-md border border-amber-400 p-4" data-review-actions>
+                {order.operation.amount != null && order.operation.amount !== order.total && (
+                    <p role="alert" className="flex items-start gap-2 rounded-md border border-amber-500 bg-amber-50 p-3 text-sm font-medium text-amber-950 dark:bg-amber-950/50 dark:text-amber-200">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                        El importe del comprobante ({money(order.operation.amount, order.currency)}) no coincide con el importe del pedido ({money(order.total, order.currency)}). Revísalo antes de aprobar el pago.
+                    </p>
+                )}
                 <div className="flex flex-wrap gap-3">
                     <Button disabled={busy || rejecting} onClick={() => void action(async () => { await api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }); markHandled(order.id); }, `Pago del pedido ${order.code} aprobado: pasó a Despacho.`)}><CheckCircle2 className="mr-1 size-4" />Aprobar pago</Button>
                     {!rejecting && <Button variant="outline" className="text-destructive" disabled={busy} onClick={() => setRejecting(true)}><XCircle className="mr-1 size-4" />Rechazar y liberar reserva</Button>}
@@ -297,7 +304,7 @@ function DispatchSection({ orders, refetch, workshop, focus }: { orders: Dispatc
             {list.length
                 ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" aria-label="Pedidos para despachar">{list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
                     {tab === 'READY' && (isPicked(item)
-                        ? <Badge className="bg-emerald-600 text-white hover:bg-emerald-600" data-picked>Listo</Badge>
+                        ? <Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-picked>Listo</Badge>
                         : <Badge variant="outline">{item.picking?.scanned ? `Alistando ${item.picking.scanned}/${item.picking.total}` : 'Por alistar'}</Badge>)}
                     {tab === 'SHIPPED' && <Badge variant="secondary">{stateLabel(item.state)}</Badge>}
                     {item.operation.delivery && <Badge variant="outline">{item.operation.delivery.carrier} · {item.operation.delivery.trackingCode}</Badge>}
@@ -322,9 +329,12 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
     const [weight, setWeight] = useState('');
     const [send, setSend] = useState(true);
     const [pdfBusy, setPdfBusy] = useState(false);
+    const [removingDocument, setRemovingDocument] = useState<DocumentRow | null>(null);
+    const initialized = useRef(false);
     // Precarga con lo que eligió el comprador en el checkout.
     useEffect(() => {
-        if (!info) return;
+        if (!info || initialized.current) return;
+        initialized.current = true;
         const chosen = info.carriers.find(item => item.id === info.shipping?.carrierId);
         setCarrierId(chosen?.id ?? (info.carriers[0]?.id ?? ''));
         setCarrierName(chosen?.name ?? info.shipping?.carrier ?? info.carriers[0]?.name ?? '');
@@ -395,7 +405,7 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
         {!delivery && <form onSubmit={event => void dispatch(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2" data-dispatch-form>
             <p className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><Truck className="size-4 text-muted-foreground" />Datos del despacho</p>
             <label className="text-sm">Transportista
-                <select className={field} value={carrierId} onChange={event => { const chosen = info?.carriers.find(item => item.id === event.target.value); setCarrierId(event.target.value); setCarrierName(chosen?.name ?? carrierName); }}>
+                <select className={field} value={carrierId} onChange={event => { const nextId = event.target.value; const chosen = info?.carriers.find(item => item.id === nextId); setCarrierId(nextId); setCarrierName(nextId ? (chosen?.name ?? '') : ''); }}>
                     {(info?.carriers ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                     <option value="">Otro (escríbelo)</option>
                 </select>
@@ -437,8 +447,8 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
                                 : <span className="text-xs text-muted-foreground">Sin adjuntar · {kind === 'FACTURA' ? 'PDF (RIDE) o XML del SRI' : 'PDF, PNG o JPG'}</span>}
                         </span>
                         {document
-                            ? <Button type="button" variant="ghost" size="sm" aria-label={`Quitar ${document.fileName}`} disabled={busy} onClick={() => void action(() => api.mutate(`mutation RemoveDocument($id: ID!) { removeWarehouseDispatchDocument(id: $id) }`, { id: document.id }), `${DOCUMENT_LABELS[kind]} quitada.`)}><Trash2 className="mr-1 size-4" />Quitar</Button>
-                            : <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+                            ? <Button type="button" variant="ghost" size="sm" aria-label={`Quitar ${document.fileName}`} disabled={busy} onClick={() => setRemovingDocument(document)}><Trash2 className="mr-1 size-4" />Quitar</Button>
+                            : <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring focus-within:ring-2 focus-within:ring-ring">
                                 <Upload className="size-4" />Adjuntar
                                 <input type="file" className="sr-only" accept={kind === 'FACTURA' ? 'application/pdf,.xml,application/xml,text/xml' : 'application/pdf,image/png,image/jpeg'} disabled={busy}
                                     onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void addDocument(kind, file); }} />
@@ -449,5 +459,20 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             <p className="text-xs text-muted-foreground">Uno de cada tipo, de hasta 1 MB. Para cambiar un documento, quítalo y adjunta el nuevo.</p>
         </Section>
         {order.state === 'PaymentSettled' && !delivery && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" />Los documentos que adjuntes antes de despachar se envían con el aviso al cliente.</p>}
+        <ConfirmDialog
+            open={Boolean(removingDocument)}
+            onOpenChange={open => { if (!open) setRemovingDocument(null); }}
+            title="Quitar documento adjunto"
+            description={removingDocument ? `Se quitará ${DOCUMENT_LABELS[removingDocument.kind]} (${removingDocument.fileName}). Luego podrás adjuntar un archivo nuevo.` : ''}
+            confirmLabel={busy ? 'Quitando…' : 'Quitar documento'}
+            variant="destructive"
+            busy={busy}
+            onConfirm={async () => {
+                if (!removingDocument) return;
+                const target = removingDocument;
+                const done = await action(() => api.mutate(`mutation RemoveDocument($id: ID!) { removeWarehouseDispatchDocument(id: $id) }`, { id: target.id }), `${DOCUMENT_LABELS[target.kind]} quitada.`);
+                if (done) setRemovingDocument(null);
+            }}
+        />
     </div>;
 }

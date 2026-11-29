@@ -18,6 +18,7 @@ import {
     type WorkshopStorefrontSettings,
 } from '../workshop-theme';
 import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 
 type Storefront = Omit<WorkshopStorefrontSettings, 'backgroundImageId'> & { backgroundImage: SellerLogo | null; configured: boolean };
 type Current = { sellerProfileId: string; slug: string; businessName: string; storefront: Storefront };
@@ -152,6 +153,7 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
     const [settings, setSettings] = useState<WorkshopStorefrontSettings>(() => toSettings(current.storefront));
     const [image, setImage] = useState<SellerLogo | null>(current.storefront.backgroundImage);
     const [busy, setBusy] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     useActionToast(message, setMessage, 'success');
@@ -239,7 +241,7 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
             </Card>
             <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar página'}</Button>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => { setSettings({ ...DEFAULT_WORKSHOP_STOREFRONT }); setImage(null); setMessage(''); setError(''); }}>Restablecer valores</Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReset(true)}>Restablecer valores</Button>
                 <Button variant="outline" render={<a href={storefrontUrl(current.slug)} target="_blank" rel="noopener noreferrer" />}><ExternalLink className="mr-2 size-4" aria-hidden="true" />Ver mi página</Button>
             </div>
         </div>
@@ -247,6 +249,15 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
             <h2 className="text-sm font-medium">Vista previa</h2>
             <StorefrontPreview settings={settings} image={image} name={current.businessName} logo={profile.logo} address={profile.address} phone={profile.phone} />
         </aside>
+        <ConfirmDialog
+            open={confirmReset}
+            onOpenChange={setConfirmReset}
+            title="Restablecer valores de la tienda"
+            description="Se restaurarán los colores, textos y opciones de visibilidad predeterminados en este borrador."
+            confirmLabel="Restablecer"
+            variant="destructive"
+            onConfirm={() => { setSettings({ ...DEFAULT_WORKSHOP_STOREFRONT }); setImage(null); setMessage(''); setError(''); setConfirmReset(false); }}
+        />
     </form>;
 }
 

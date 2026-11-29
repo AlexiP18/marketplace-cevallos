@@ -201,7 +201,7 @@ export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = fa
             <video ref={video} muted playsInline className="max-h-72 w-full object-contain" />
             <canvas ref={overlay} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-detection-overlay />
             {result && <span role="status" className={`absolute left-2 top-2 rounded px-2 py-1 text-xs font-semibold text-white ${result.state === 'valid' ? 'bg-green-600' : 'bg-red-600'}`}>{result.state === 'valid' ? '✓ ' : '✗ '}{result.text}</span>}
-            {flash && <div role="alert" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-red-600/45 p-4 text-center text-white ring-8 ring-inset ring-red-600 animate-pulse" data-scan-rejected>
+            {flash && <div role="alert" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-red-600/45 p-4 text-center text-white ring-8 ring-inset ring-red-600 motion-safe:animate-pulse" data-scan-rejected>
                 <span className="text-3xl font-black drop-shadow">✗ NO CORRESPONDE</span>
                 {rejectedText && <span className="max-w-md rounded bg-red-900/80 px-3 py-1 text-sm font-medium">{rejectedText}</span>}
             </div>}

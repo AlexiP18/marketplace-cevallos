@@ -41,7 +41,7 @@ function ReviewCard({ review, canRespond, onChanged }: { review: AdminReview; ca
         finally { setBusy(false); }
     };
     const hidden = review.status === 'HIDDEN';
-    return <Card className={hidden ? 'opacity-80' : ''}>
+    return <Card className={hidden ? 'bg-muted/30' : ''}>
         <CardContent className="space-y-3 pt-5 text-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
@@ -55,12 +55,12 @@ function ReviewCard({ review, canRespond, onChanged }: { review: AdminReview; ca
                         {review.kind === 'PRODUCT' && <span>· {review.workshopName}</span>}
                     </p>
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${hidden ? 'bg-muted text-muted-foreground' : 'bg-emerald-100 text-emerald-800'}`}>{hidden ? 'Oculta' : 'Publicada'}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${hidden ? 'bg-muted text-muted-foreground' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'}`}>{hidden ? 'Oculta' : 'Publicada'}</span>
             </div>
             {review.title && <p className="font-semibold">{review.title}</p>}
             <p className="whitespace-pre-line">{review.body}</p>
             {hidden && review.hiddenReason && <p className="rounded-md bg-muted px-3 py-2 text-xs">Motivo de ocultarla: {review.hiddenReason}</p>}
-            {review.response && mode !== 'respond' && <div className="rounded-md border-l-4 border-primary bg-muted/50 px-3 py-2">
+            {review.response && mode !== 'respond' && <div className="rounded-md border border-border bg-muted/50 px-3 py-2">
                 <p className="text-xs font-semibold">Respuesta de {review.workshopName}</p>
                 <p className="mt-1 whitespace-pre-line">{review.response}</p>
             </div>}

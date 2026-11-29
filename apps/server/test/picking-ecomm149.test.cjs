@@ -35,7 +35,7 @@ test('ECOMM-149: el QR va a la percha fijada si es de su variante; si no corresp
 });
 
 test('ECOMM-149: tarjetas con botón de QR, cámara en un diálogo y alerta visible si no corresponde', () => {
-    const page = read('src/plugins/warehouse/dashboard/warehouse-page.tsx');
+    const page = read('src/plugins/warehouse/dashboard/picking-view.tsx');
     assert.match(page, /aria-label=\{`Escanear pares del pedido \$\{order\.code\} con la cámara`\}/);
     assert.match(page, /<QrCode className="size-6" aria-hidden="true" \/>/);
     assert.match(page, /<Dialog open=\{Boolean\(scanning\)\}/);
