@@ -42,3 +42,25 @@ Thumbs.db
 .vscode/
 *.tsbuildinfo
 next-env.d.ts
+
+# Local session notes & sensitive exports
+/HANDOVER.md
+/2026-11-20-130630-this-session-is-being-continued-from-a-previous-c.txt
+
+# Local UX/UI design kit tooling (not part of product repo)
+/GEMINI.md
+/.claude/
+/accessibility/
+/components/
+/content/
+/design-systems/
+/examples/
+/frameworks/
+/scripts/
+/taste/
+/templates/
+/tokens/
+/workflows/
+/.agents/skills/*
+!/.agents/skills/.openspec-target
+!/.agents/skills/openspec-*/
