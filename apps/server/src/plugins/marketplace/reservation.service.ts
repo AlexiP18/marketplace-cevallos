@@ -473,6 +473,12 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
      * ECOMM-131: pedido sobre el que paga el comprador. Sin código, su carrito; con código, un pedido agregado suyo de
      * este canal, para pagar o reenviar un comprobante desde «Mis pedidos» cuando ya no es su carrito.
      */
+    /** ECOMM-157: cliente del pedido, para los límites de uso por cliente de un cupón. */
+    async customerIdOfOrder(ctx: RequestContext, orderId: ID): Promise<ID | null> {
+        const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT "customerId" FROM "order" WHERE id = $1`, [orderId]);
+        return row?.customerId ?? null;
+    }
+
     async customerCheckoutOrderId(ctx: RequestContext, orderCode?: string | null): Promise<ID> {
         if (!orderCode) {
             const id = ctx.session?.activeOrderId;

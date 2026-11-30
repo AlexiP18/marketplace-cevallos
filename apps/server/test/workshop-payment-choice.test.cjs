@@ -17,6 +17,6 @@ test('ECOMM-123: WhatsApp del taller para coordinar el pago, en formato wa.me', 
     assert.equal(service.paymentWhatsapp({ socialLinks: {}, contactPhone: '099 111 2222' }), '593991112222');
     assert.equal(service.paymentWhatsapp({ socialLinks: null, contactPhone: '032 123 456' }), null, 'un fijo no sirve para WhatsApp');
     const plugin = fs.readFileSync(path.join(__dirname, '../src/plugins/marketplace/marketplace.plugin.ts'), 'utf8');
-    assert.match(plugin, /whatsapp: String \}/);
+    assert.match(plugin, /whatsapp: String "Cupones aplicados/);
     assert.match(fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/services/warehouse.service.ts'), 'utf8'), /whatsapp: this\.sellerProfiles\.paymentWhatsapp\(seller\)/);
 });

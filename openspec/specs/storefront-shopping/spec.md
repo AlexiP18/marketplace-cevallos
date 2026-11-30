@@ -737,3 +737,10 @@ En el paso de envío, el checkout SHALL avisar qué talleres no tienen el envío
 - **GIVEN** Rossy sin envío comunitario en un carrito de tres talleres
 - **WHEN** el comprador llega al paso de envío
 - **THEN** ve «Rossy no tiene activado el envío comunitario: su envío va por separado» y, al elegir, el costo de cada parte y el total
+
+### Requirement: Campo de cupón por taller en el pago
+El bloque de cada taller del paso «Pago» SHALL ofrecer «¿Tienes un cupón de {taller}?» mientras esa parte se puede pagar. Con el cupón aplicado, SHALL mostrar el código, el descuento y la opción de quitarlo. Si el cupón no vale, SHALL mostrar el motivo junto al campo.
+
+#### Scenario: Cupón de otro taller
+- **WHEN** el comprador escribe en el bloque de Rossy un cupón de Wonderland
+- **THEN** ve que el cupón no es de Rossy o no existe, y el importe no cambia

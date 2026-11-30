@@ -38,7 +38,8 @@
     "test:support": "node --test test/support.test.cjs",
     "test:pdf": "node --test test/pdf-documents.test.cjs",
     "test:shipping": "node --test test/warehouse-shipping.test.cjs test/combined-shipping-preference.test.cjs",
-    "test:security": "node --test test/jwt-token.test.cjs test/administrator-password.test.cjs"
+    "test:security": "node --test test/jwt-token.test.cjs test/administrator-password.test.cjs",
+    "test:coupons": "node test/run-isolated.cjs coupons.integration.ts"
   },
   "dependencies": {
     "@formepdf/core": "0.25.0",

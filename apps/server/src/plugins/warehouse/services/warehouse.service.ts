@@ -234,6 +234,9 @@ export class WarehouseService {
                     whatsapp: this.sellerProfiles.paymentWhatsapp(seller),
                     proofStatus: record?.details?.status ?? null,
                     paid: child.payments.some(payment => ['Settled', 'Authorized'].includes(payment.state)),
+                    // ECOMM-157: cupones del taller aplicados en el paso «Pago» y su descuento (ya incluido en `amount`).
+                    couponCodes: child.couponCodes ?? [],
+                    discount: (child.discounts ?? []).reduce((sum, discount) => sum + discount.amountWithTax, 0),
                 });
             }
             return result;

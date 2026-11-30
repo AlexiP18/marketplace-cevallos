@@ -241,6 +241,9 @@ export interface PaymentInstruction {
     paypal: {clientId: string; environment: string} | null;
     /** WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123). */
     whatsapp?: string | null;
+    /** ECOMM-157: cupones del taller aplicados y su descuento (negativo, ya incluido en `amount`). */
+    couponCodes: string[];
+    discount: number;
 }
 
 export interface PaymentInstructionsResult {
@@ -255,7 +258,7 @@ export interface PaymentInstructionsResult {
 }
 
 type InstructionsData = {activeOrderPaymentInstructions: PaymentInstruction[]; order: {code: string; marketplaceReservations: {expiresAt: string; status: string}[]} | null; financialInstitutionNames: string[]};
-const INSTRUCTION_FIELDS = 'channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment} whatsapp';
+const INSTRUCTION_FIELDS = 'channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment} whatsapp couponCodes discount';
 const activeInstructions = parse(`query PaymentInstructions{activeOrderPaymentInstructions{${INSTRUCTION_FIELDS}} order: activeOrder{code marketplaceReservations{expiresAt status}} financialInstitutionNames}`) as unknown as TadaDocumentNode<InstructionsData, Record<string, never>>;
 // ECOMM-131: el pedido por su código, porque deja de ser el carrito cuando se pagó o se envió el comprobante de cada parte.
 const orderInstructions = parse(`query OrderPaymentInstructions($code:String!){activeOrderPaymentInstructions(orderCode:$code){${INSTRUCTION_FIELDS}} order: orderByCode(code:$code){code marketplaceReservations{expiresAt status}} financialInstitutionNames}`) as unknown as TadaDocumentNode<InstructionsData, {code: string}>;
@@ -348,4 +351,20 @@ export async function captureSellerPayPalOrder(channelCode: string, paypalOrderI
     const result = await mutate(document, {channelCode, paypalOrderId, orderCode: orderCode ?? null}, {useAuthToken: true});
     await afterPayment(orderCode);
     return result.data.captureSellerPayPalOrder;
+}
+
+/**
+ * ECOMM-157: aplica o quita un cupón del taller a su parte del pedido. El servidor comprueba que el cupón sea de ese
+ * taller, que la parte siga sin pagar ni con comprobante enviado, y recalcula el importe.
+ */
+export async function setWorkshopCoupon(input: {channelCode: string; couponCode: string; remove?: boolean}, orderCode?: string | null): Promise<{error?: string}> {
+    const name = input.remove ? 'removeWorkshopCoupon' : 'applyWorkshopCoupon';
+    const document = parse(`mutation($channelCode:String!,$couponCode:String!,$orderCode:String){${name}(channelCode:$channelCode,couponCode:$couponCode,orderCode:$orderCode){applied code}}`) as unknown as TadaDocumentNode<Record<string, {applied: boolean; code: string}>, {channelCode: string; couponCode: string; orderCode: string | null}>;
+    try {
+        await mutate(document, {channelCode: input.channelCode, couponCode: input.couponCode, orderCode: orderCode ?? null}, {useAuthToken: true});
+    } catch (cause) {
+        return {error: cause instanceof Error ? cause.message : String(cause)};
+    }
+    updateTag('cart'); updateTag('active-order');
+    return {};
 }

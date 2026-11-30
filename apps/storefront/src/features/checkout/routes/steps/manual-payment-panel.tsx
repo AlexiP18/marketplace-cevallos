@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
-import { BadgePercent, CheckCircle2, Clock3, ExternalLink, Globe, Hourglass, Landmark, LifeBuoy, Loader2, QrCode, XCircle } from "lucide-react";
+import { BadgePercent, CheckCircle2, Clock3, ExternalLink, Globe, Hourglass, Landmark, LifeBuoy, Loader2, QrCode, TicketPercent, XCircle } from "lucide-react";
 import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,9 +14,10 @@ import { CopyButton } from "../../copy-button";
 import { ProofUpload } from "@/features/catalog/proof-upload";
 import type { ProofDraft } from "@/features/catalog/purchase";
 import { proofProblems } from "@/features/catalog/proof-rules.mjs";
-import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
+import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, setWorkshopCoupon, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
 import { PayPalButton } from "./paypal-button";
-import { Link } from "@/platform/i18n/navigation";
+import { Link, useRouter } from "@/platform/i18n/navigation";
+import { Input } from "@/components/ui/input";
 import { playFeedback } from "@/features/shopping/preferences";
 import type { WorkshopPaymentKind } from "../../payment-choice.mjs";
 import { whatsappPayHref, WhatsappPayLink, WhatsappQuickLink } from "../../whatsapp-pay-link";
@@ -40,6 +41,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
 }) {
   const t = useTranslations("Checkout");
   const client = useQueryClient();
+  const router = useRouter();
   const queryKey = ["payment-instructions", jobId || orderCode];
   const instructions = useQuery({
     queryKey,
@@ -90,6 +92,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
           details={details}
           kind={kinds[item.channelCode] ?? kind ?? null}
           onSent={() => client.invalidateQueries({ queryKey })}
+          onCouponChanged={() => { void client.invalidateQueries({ queryKey }); void client.invalidateQueries({ queryKey: ["catalog-cart"] }); router.refresh(); }}
         />
       ))}
       {done && (
@@ -120,7 +123,58 @@ function TransferRow({ label, value, copy, mono }: { label: string; value: React
   );
 }
 
-function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent }: { jobId: string; orderCode: string | null; instruction: PaymentInstruction; details: PaymentDetails; kind: WorkshopPaymentKind | null; onSent: () => void }) {
+/**
+ * ECOMM-157: cupón del taller. Se aplica antes de pagar o enviar el comprobante: baja el importe a pagar a ese taller
+ * (el descuento va a cada producto del cupón). Con el cupón aplicado, se puede quitar.
+ */
+function WorkshopCoupon({ instruction, orderCode, onChanged }: { instruction: PaymentInstruction; orderCode: string | null; onChanged: () => void }) {
+  const t = useTranslations("Checkout");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const applied = instruction.couponCodes ?? [];
+  async function run(couponCode: string, remove = false) {
+    setBusy(true); setError("");
+    const result = await setWorkshopCoupon({ channelCode: instruction.channelCode, couponCode, remove }, orderCode);
+    setBusy(false);
+    if (result.error) { playFeedback("error"); setError(result.error.replace(/^GraphQL Request Error:\s*/i, "")); return; }
+    playFeedback("success");
+    setCode(""); setOpen(false);
+    onChanged();
+  }
+  return (
+    <div className="space-y-2 rounded-xl border border-dashed p-3" data-workshop-coupon={instruction.channelCode}>
+      {applied.map((item) => (
+        <p key={item} className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
+          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400"><TicketPercent className="size-4" aria-hidden="true" />{t("couponApplied", { code: item })}
+            {instruction.discount < 0 && <span className="font-normal"> · <Price value={instruction.discount} currencyCode={instruction.currencyCode} /></span>}
+          </span>
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void run(item, true)}>{t("couponRemove")}</Button>
+        </p>
+      ))}
+      {!open && !applied.length && (
+        <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={() => setOpen(true)} aria-expanded={false}>
+          <TicketPercent className="mr-1 size-4" aria-hidden="true" />{t("couponAsk", { workshop: instruction.workshop })}
+        </Button>
+      )}
+      {open && !applied.length && (
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (code.trim() && !busy) void run(code.trim()); }}>
+          <label className="min-w-40 flex-1 text-sm">
+            {t("couponLabel", { workshop: instruction.workshop })}
+            <Input className="mt-1 font-mono uppercase" value={code} maxLength={30} autoFocus autoComplete="off" onChange={(event) => { setCode(event.target.value.toUpperCase()); setError(""); }}
+              aria-invalid={Boolean(error) || undefined} aria-describedby={error ? `coupon-error-${instruction.channelCode}` : undefined} />
+          </label>
+          <Button type="submit" variant="outline" disabled={busy || !code.trim()}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}{t("couponApply")}</Button>
+        </form>
+      )}
+      {error && <p id={`coupon-error-${instruction.channelCode}`} role="alert" className="text-sm text-destructive">{error}</p>}
+      <p className="text-xs text-muted-foreground">{t("couponHint")}</p>
+    </div>
+  );
+}
+
+function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent, onCouponChanged }: { jobId: string; orderCode: string | null; instruction: PaymentInstruction; details: PaymentDetails; kind: WorkshopPaymentKind | null; onSent: () => void; onCouponChanged: () => void }) {
   const t = useTranslations("Checkout");
   const handleStale = useStaleDeploymentHandler();
   const intlLocale = toIntlLocale(useLocale());
@@ -209,6 +263,9 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
           )}
         </div>
       )}
+
+      {/* ECOMM-157: cupón del taller, mientras esa parte sigue sin pagar ni con comprobante enviado. */}
+      {canSend && <WorkshopCoupon instruction={instruction} orderCode={orderCode} onChanged={onCouponChanged} />}
 
       {paid && (
         <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("workshopPaid")}</p>

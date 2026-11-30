@@ -253,6 +253,12 @@
     "payBlockTitleSingle": "How you will pay {workshop}",
     "payChooseEach": "Choose how you will pay: {workshops}.",
     "workshopNoPaymentMethods": "{workshops} has no payment methods set up yet. Remove its products or message them to arrange it.",
-    "payKindsByWorkshop": "{kind} to {workshop}"
+    "payKindsByWorkshop": "{kind} to {workshop}",
+    "couponAsk": "Do you have a coupon from {workshop}?",
+    "couponLabel": "{workshop} coupon",
+    "couponApply": "Apply",
+    "couponApplied": "Coupon {code} applied",
+    "couponRemove": "Remove",
+    "couponHint": "The discount applies to the coupon’s products and lowers what you pay this workshop. Apply it before paying or sending the proof."
   }
 }

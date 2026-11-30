@@ -10,6 +10,7 @@ import { ReservationService } from './reservation.service';
 import { MarketplaceFileService } from './marketplace-file.service';
 import { SellerPayPalService } from './seller-paypal.service';
 import { WholesalePurchaseService } from './wholesale-purchase.service';
+import { CouponService } from '../coupons/services/coupon.service';
 import type { CurveLine } from './wholesale-rules';
 
 @Resolver('Order')
@@ -34,7 +35,33 @@ export class MarketplaceProofRejectionResolver {
 
 @Resolver()
 export class MarketplaceCheckoutResolver {
-    constructor(private reservations: ReservationService, private warehouse: WarehouseService, private paypal: SellerPayPalService, private wholesale: WholesalePurchaseService) {}
+    constructor(private reservations: ReservationService, private warehouse: WarehouseService, private paypal: SellerPayPalService, private wholesale: WholesalePurchaseService, private coupons: CouponService) {}
+
+    /**
+     * ECOMM-157: la parte de un taller a la que se aplica o quita un cupón: debe seguir con la reserva vigente, sin pagar
+     * y sin comprobante en revisión o aprobado.
+     */
+    private async couponTarget(ctx: RequestContext, channelCode: string, orderCode?: string | null) {
+        const orderId = await this.reservations.customerCheckoutOrderId(ctx, orderCode);
+        await this.activeReservationDeadline(ctx, orderId, channelCode);
+        const part = (await this.warehouse.paymentInstructions(ctx, orderId)).find(item => item.channelCode === channelCode);
+        if (!part) throw new UserInputError('Tu pedido no tiene productos de este taller.');
+        if (part.paid || part.proofStatus === 'PENDING' || part.proofStatus === 'APPROVED') {
+            throw new UserInputError(`Ya pagaste o enviaste el comprobante a ${part.workshop}: el cupón ya no se puede cambiar.`);
+        }
+        return { orderId, part };
+    }
+    @Transaction() @Allow(Permission.Owner) @Mutation()
+    async applyWorkshopCoupon(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('couponCode') couponCode: string, @Args('orderCode') orderCode?: string | null) {
+        const { orderId, part } = await this.couponTarget(ctx, channelCode, orderCode);
+        const customerId = (await this.reservations.customerIdOfOrder(ctx, orderId)) ?? undefined;
+        return this.coupons.applyToOrder(ctx, { aggregateId: orderId, channelId: part.channelId, workshop: part.workshop, code: couponCode, customerId });
+    }
+    @Transaction() @Allow(Permission.Owner) @Mutation()
+    async removeWorkshopCoupon(@Ctx() ctx: RequestContext, @Args('channelCode') channelCode: string, @Args('couponCode') couponCode: string, @Args('orderCode') orderCode?: string | null) {
+        const { orderId, part } = await this.couponTarget(ctx, channelCode, orderCode);
+        return this.coupons.removeFromOrder(ctx, { aggregateId: orderId, channelId: part.channelId, code: couponCode });
+    }
     /** Curva del catálogo Mayorista B2B (ECOMM-82): solo con cédula o RUC válidos. */
     @Transaction() @Allow(Permission.UpdateOrder, Permission.Owner) @Mutation()
     addWholesaleItemsToOrder(@Ctx() ctx: RequestContext, @Args('inputs') inputs: CurveLine[]) { return this.wholesale.addCurve(ctx, inputs); }

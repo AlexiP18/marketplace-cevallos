@@ -5,6 +5,7 @@ import { MarketplaceReservation } from './marketplace-reservation.entity';
 import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, SellerPaymentInstructionResolver } from './marketplace.resolver';
 import { MarketplaceFileService } from './marketplace-file.service';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
+import { CouponsPlugin } from '../coupons/coupons.plugin';
 import { StatisticsPlugin } from '../statistics/statistics.plugin';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { CheckoutStockService } from './checkout-stock.service';
@@ -38,7 +39,7 @@ const reservationSchema = gql`
     extend type Order { marketplaceProgress: MarketplaceOrderProgress! }
 `;
 @VendurePlugin({
-    imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin, MultivendorPlugin],
+    imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin, MultivendorPlugin, CouponsPlugin],
     entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
     providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
     controllers: [MarketplaceFilesController],
@@ -53,7 +54,10 @@ const reservationSchema = gql`
         extend type Mutation { createSellerPayPalOrder(channelCode: String!, orderCode: String): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!, orderCode: String): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!, orderCode: String): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
         type SellerPaymentBankAccount { bankName: String! accountType: String! accountNumber: String! accountHolderName: String accountHolderId: String }
         type SellerPaymentWallet { wallet: String! name: String! qr: Asset paymentUrl: String }
-        type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal "WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123)." whatsapp: String }
+        type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal "WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123)." whatsapp: String "Cupones aplicados a la parte del taller (ECOMM-157)." couponCodes: [String!]! "Descuento de esos cupones, en negativo (ECOMM-157)." discount: Money! }
+        "Resultado de aplicar o quitar un cupón del taller (ECOMM-157)."
+        type WorkshopCouponResult { applied: Boolean! code: String! }
+        extend type Mutation { applyWorkshopCoupon(channelCode: String!, couponCode: String!, orderCode: String): WorkshopCouponResult! removeWorkshopCoupon(channelCode: String!, couponCode: String!, orderCode: String): WorkshopCouponResult! }
         type SellerPaymentPayPal { clientId: String! environment: String! }
         extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions(orderCode: String): [SellerPaymentInstruction!]! }
         "Provincia de Ecuador (código ISO 3166-2) con sus cantones, para el formulario de dirección (ECOMM-122)."

@@ -253,6 +253,12 @@
     "payBlockTitleSingle": "Cómo pagarás a {workshop}",
     "payChooseEach": "Elige cómo pagarás a: {workshops}.",
     "workshopNoPaymentMethods": "{workshops} todavía no tiene medios de pago configurados. Quita sus productos o escríbele para coordinar.",
-    "payKindsByWorkshop": "{kind} a {workshop}"
+    "payKindsByWorkshop": "{kind} a {workshop}",
+    "couponAsk": "¿Tienes un cupón de {workshop}?",
+    "couponLabel": "Cupón de {workshop}",
+    "couponApply": "Aplicar",
+    "couponApplied": "Cupón {code} aplicado",
+    "couponRemove": "Quitar",
+    "couponHint": "El descuento se aplica a los productos del cupón y baja lo que pagas a este taller. Aplícalo antes de pagar o enviar el comprobante."
   }
 }

@@ -42,6 +42,7 @@
     "src/plugins/media/raster-types.ts",
     "src/plugins/reviews/review-rules.ts",
     "src/plugins/reputation/reputation-rules.ts",
+    "src/plugins/coupons/coupon-rules.ts",
     "src/gql/**/*.ts",
     "vite.*.*ts"
   ]

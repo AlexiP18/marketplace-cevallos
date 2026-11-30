@@ -253,6 +253,12 @@
     "payBlockTitleSingle": "So bezahlst du {workshop}",
     "payChooseEach": "Wähle, wie du bezahlst: {workshops}.",
     "workshopNoPaymentMethods": "{workshops} hat noch keine Zahlungsmittel eingerichtet. Entferne die Produkte oder schreib der Werkstatt.",
-    "payKindsByWorkshop": "{kind} an {workshop}"
+    "payKindsByWorkshop": "{kind} an {workshop}",
+    "couponAsk": "Hast du einen Gutschein von {workshop}?",
+    "couponLabel": "Gutschein von {workshop}",
+    "couponApply": "Einlösen",
+    "couponApplied": "Gutschein {code} eingelöst",
+    "couponRemove": "Entfernen",
+    "couponHint": "Der Rabatt gilt für die Produkte des Gutscheins und senkt den Betrag an diese Werkstatt. Löse ihn vor dem Bezahlen oder dem Senden des Belegs ein."
   }
 }

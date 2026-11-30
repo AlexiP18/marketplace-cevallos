@@ -27,6 +27,7 @@ import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';
 import { SupportPlugin } from './plugins/support/support.plugin';
 import { ReputationPlugin } from './plugins/reputation/reputation.plugin';
+import { CouponsPlugin } from './plugins/coupons/coupons.plugin';
 import { ShippingPlugin } from './plugins/shipping/shipping.plugin';
 import { NotificationsPlugin } from './plugins/notifications/notifications.plugin';
 import { calzarteEmailHandlers } from './plugins/notifications/email-handlers';
@@ -229,6 +230,8 @@ export const config: VendureConfig = {
         SupportPlugin,
         // ECOMM-152: después de multivendedor, del que usa el perfil de taller.
         ReputationPlugin,
+        // ECOMM-157: cupones del taller; el checkout del marketplace los aplica.
+        CouponsPlugin,
         ShippingPlugin,
         NotificationsPlugin,
         MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: publicApiOrigin, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),
