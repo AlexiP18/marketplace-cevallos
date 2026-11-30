@@ -167,6 +167,10 @@
     "headerWorkshops": "{count, plural, one {Workshop} other {Workshops}}",
     "headerShipping": "Shipping",
     "headerShippingFree": "Free",
-    "headerCommunity": "Community shipping"
+    "headerCommunity": "Community shipping",
+    "itemsFromWorkshop": "Items from {workshop}",
+    "workshopPairs": "{count, plural, one {# pair} other {# pairs}}",
+    "communityTurnWhatsapp": "Message {workshop} on WhatsApp",
+    "communityTurnMessage": "Hi {workshop}, I have a question about the community shipment of my order {code} on CalzArte."
   }
 }

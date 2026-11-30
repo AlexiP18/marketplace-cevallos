@@ -270,12 +270,13 @@ export const UpdateCustomerEmailAddressMutation = graphql(`
 
 /** ECOMM-140: datos del marketplace para el detalle del pedido: taller de cada línea y envío por taller. */
 export type OrderLineWorkshop = {code: string; name: string} | null;
-export type OrderShippingDetail = {channelId: string; workshop: string; carrier: string; kind: string; logo: {preview: string} | null; price: number; community: boolean; consolidator: string | null};
+/** ECOMM-160: `consolidatorWhatsapp`, el WhatsApp del taller de turno del envío comunitario. */
+export type OrderShippingDetail = {channelId: string; workshop: string; carrier: string; kind: string; logo: {preview: string} | null; price: number; community: boolean; consolidator: string | null; consolidatorWhatsapp: string | null};
 export type {OrderProgress} from '@/features/orders/progress-actions';
 export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
     orderByCode(code: $code) {
         lines { id marketplaceWorkshop }
-        marketplaceShippingDetails { channelId workshop carrier kind logo { preview } price community consolidator }
+        marketplaceShippingDetails { channelId workshop carrier kind logo { preview } price community consolidator consolidatorWhatsapp }
         marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned
             rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } }
     }

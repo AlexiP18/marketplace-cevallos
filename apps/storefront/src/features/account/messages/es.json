@@ -167,6 +167,10 @@
     "headerWorkshops": "{count, plural, one {Taller} other {Talleres}}",
     "headerShipping": "Envío",
     "headerShippingFree": "Sin costo",
-    "headerCommunity": "Envío comunitario"
+    "headerCommunity": "Envío comunitario",
+    "itemsFromWorkshop": "Productos de {workshop}",
+    "workshopPairs": "{count, plural, one {# par} other {# pares}}",
+    "communityTurnWhatsapp": "Escribir a {workshop} por WhatsApp",
+    "communityTurnMessage": "Hola {workshop}, tengo una consulta sobre el envío comunitario de mi pedido {code} en CalzArte."
   }
 }

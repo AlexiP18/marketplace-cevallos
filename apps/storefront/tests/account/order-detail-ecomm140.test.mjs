@@ -20,7 +20,7 @@ test('ECOMM-140: el detalle del pedido no repite avisos de pago y muestra tarjet
     assert.match(detail, /\{awaitingPayment && <>\s*<ReservationCountdown/);
     for (const card of ['shipping-address', 'billing-address', 'shipping-method', 'payment']) assert.match(detail, new RegExp(`testId="${card}"`));
     assert.match(detail, /grid-cols-\[4\.5rem_minmax\(0,1fr\)\] gap-x-4 gap-y-2 py-4/, 'las líneas no se desbordan');
-    assert.match(read('features/account/graphql.ts'), /marketplaceShippingDetails \{ channelId workshop carrier kind logo \{ preview \} price community consolidator \}/);
+    assert.match(read('features/account/graphql.ts'), /marketplaceShippingDetails \{ channelId workshop carrier kind logo \{ preview \} price community consolidator consolidatorWhatsapp \}/, 'ECOMM-160: con el WhatsApp del taller de turno');
     for (const locale of ['es', 'en', 'de']) {
         const {Account} = JSON.parse(read(`features/account/messages/${locale}.json`));
         assert.ok(Account.paymentStates.Settled && Account.paymentMethods['transferencia-validada'] && Account.sameAsShipping, locale);

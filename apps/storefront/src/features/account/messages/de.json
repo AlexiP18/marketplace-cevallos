@@ -167,6 +167,10 @@
     "headerWorkshops": "{count, plural, one {Werkstatt} other {Werkstätten}}",
     "headerShipping": "Versand",
     "headerShippingFree": "Kostenlos",
-    "headerCommunity": "Gemeinschaftsversand"
+    "headerCommunity": "Gemeinschaftsversand",
+    "itemsFromWorkshop": "Artikel von {workshop}",
+    "workshopPairs": "{count, plural, one {# Paar} other {# Paare}}",
+    "communityTurnWhatsapp": "{workshop} per WhatsApp schreiben",
+    "communityTurnMessage": "Hallo {workshop}, ich habe eine Frage zum Gemeinschaftsversand meiner Bestellung {code} bei CalzArte."
   }
 }
