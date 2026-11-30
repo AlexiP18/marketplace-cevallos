@@ -82,7 +82,7 @@ test('ECOMM-154: en Pagos y despacho el contador y la extensión del plazo van a
     assert.match(read('plugins/warehouse/dashboard/index.tsx'), /<ReservationCountdown orderId=\{String\(context\.entity\.id\)\} \/>/, 'el detalle del pedido no suma tiempo');
     const resolver = read('plugins/marketplace/marketplace.resolver.ts');
     assert.match(resolver, /@Allow\('ManageWarehouseDispatch' as Permission\) @Mutation\(\)\s*async addWarehouseReservationTime[^]*?await this\.warehouse\.assertDispatchOrder\(ctx, orderId\);\s*return this\.reservations\.addTime\(ctx, orderId, minutes\);/);
-    assert.match(read('plugins/marketplace/marketplace.plugin.ts'), /serverTime: DateTime! startedAt: DateTime \}/);
+    assert.match(read('plugins/marketplace/marketplace.plugin.ts'), /serverTime: DateTime! startedAt: DateTime /);
 });
 
 test('ECOMM-154: cada campo de contraseña tiene su icono de ver u ocultar', () => {

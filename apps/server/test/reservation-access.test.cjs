@@ -23,8 +23,11 @@ test('el estado de reserva exige propiedad de la orden y alcance de canal', asyn
     const order = { id: 10, type: 'Aggregate', customer: { user: { id: 7 } } };
     const connection = { findOneInChannel: async ctx => ctx.channelId === 1 ? order : null,
         getRepository: () => ({ find: async () => [{ id: 20, channelId: 2, order: { code: 'SELLER-1' }, status: 'PENDING', expiresAt: new Date() }] }) };
-    const service = new ReservationService(connection, {}, {}, {}, {}, {}, {}, {}, {});
+    // ECOMM-155: el nombre del taller de cada reserva sale del perfil exportado por multivendedor.
+    const sellerProfiles = { findByChannel: async (_ctx, channelId) => (channelId === 2 ? { businessName: 'Wonderland' } : null) };
+    const service = new ReservationService(connection, {}, {}, {}, {}, {}, {}, {}, { reservationTtlMinutes: 45 }, undefined, undefined, undefined, undefined, sellerProfiles);
     assert.equal((await service.forOrder({ apiType: 'shop', channelId: 1, activeUserId: 7 }, 10)).length, 1);
+    assert.equal((await service.forOrder({ apiType: 'shop', channelId: 1, activeUserId: 7 }, 10))[0].workshop, 'Wonderland');
     assert.equal((await service.forOrder({ apiType: 'shop', channelId: 1, session: { activeOrderId: 10 } }, 10))[0].orderCode, 'SELLER-1');
     await assert.rejects(service.forOrder({ apiType: 'shop', channelId: 1, activeUserId: 8 }, 10));
     await assert.rejects(service.forOrder({ apiType: 'shop', channelId: 1 }, 10));
