@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import {ProductImage} from '@/components/product-image';
 import { ChevronDown, ShoppingBag, Store, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -54,7 +54,7 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
                 <div key={line.id} className="flex gap-3">
                   {line.productVariant.product.featuredAsset ? (
                     <div className="flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-muted">
-                      <Image
+                      <ProductImage
                         src={line.productVariant.product.featuredAsset.preview}
                         alt={line.productVariant.name}
                         width={56}

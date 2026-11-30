@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Separator} from '@/components/ui/separator';
 import {Badge} from '@/components/ui/badge';
-import Image from 'next/image';
+import {ProductImage} from '@/components/product-image';
 import {Link} from '@/platform/i18n/navigation';
 import {Price} from '@/features/pricing/price';
 import {OrderProgressBadge} from '@/features/orders/order-progress';
@@ -174,7 +174,7 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                                                     <li key={line.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[5rem_minmax(0,1fr)_auto]">
                                                         <div className="relative row-span-2 size-[4.5rem] overflow-hidden rounded-md border bg-white sm:row-span-1 sm:size-20">
                                                             {line.productVariant.product.featuredAsset && (
-                                                                <Image
+                                                                <ProductImage
                                                                     src={line.productVariant.product.featuredAsset.preview}
                                                                     alt={line.productVariant.name}
                                                                     fill

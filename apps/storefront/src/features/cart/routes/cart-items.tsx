@@ -1,5 +1,5 @@
 import {CartMutation} from '../components/cart-mutation';
-import Image from 'next/image';
+import {ProductImage} from '@/components/product-image';
 import { Link } from '@/platform/i18n/navigation';
 import {Button} from '@/components/ui/button';
 import {Minus, Plus, X} from 'lucide-react';
@@ -58,7 +58,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                             href={`/product/${line.productVariant.product.slug}`}
                             className="flex-shrink-0"
                         >
-                            <Image
+                            <ProductImage
                                 src={line.productVariant.product.featuredAsset.preview}
                                 alt={line.productVariant.name}
                                 width={120}

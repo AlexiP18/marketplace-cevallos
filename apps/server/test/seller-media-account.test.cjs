@@ -215,3 +215,33 @@ test('la cuenta del taller se registra como plugin, con migración y sin exponer
     const entity = fs.readFileSync(path.join(__dirname, '../src/plugins/media/entities/seller-media-account.entity.ts'), 'utf8');
     assert.match(entity, /@Column\(\{ type: 'text', select: false \}\)\s*secretCiphertext/);
 });
+
+test('ECOMM-165: si la foto falta en la cuenta del taller, no se borra la copia del sistema y la imagen vuelve a ella', async () => {
+    const sourceId = 'talleres/nike/source/4c/zapatilla.jpeg';
+    const previewId = 'talleres/nike/preview/7b/zapatilla__preview.jpeg';
+    const moved = { id: 59, source: `cuenta/taller-nike/calzarte/${sourceId}`, preview: `cuenta/taller-nike/calzarte/${previewId}` };
+    const run = async (routes, local = [sourceId, previewId]) => {
+        const db = fakeDb({ due: [{ id: 1, identifier: sourceId }], account: workshopAccount() });
+        db.connection.rawConnection.query = async (sql, params) => { db.state.sql.push({ sql, params }); return /FROM asset/.test(sql) ? [moved] : []; };
+        db.connection.rawConnection.getRepository(Asset).findOne = async () => ({ id: 59 });
+        const { instance, deleted, events } = service(db, fakeCloudinary(routes).request);
+        instance.config.assetOptions.assetStorageStrategy.fileExists = async id => local.includes(id);
+        return { result: await instance.deleteMovedCopies(), deleted, events, db };
+    };
+    const missing = await run({});
+    assert.equal(missing.result, 0);
+    assert.deepEqual(missing.deleted, [], 'la copia del sistema no se borra');
+    assert.deepEqual(missing.db.state.assetUpdates, [{ id: 59, old: moved.source, source: sourceId, preview: previewId }], 'la imagen vuelve a la copia del sistema');
+    assert.match(missing.db.account().lastError, /Faltan fotos en tu cuenta de Cloudinary/);
+    assert.deepEqual(missing.events.map(event => event.type), ['updated'], 'se actualiza el índice de búsqueda');
+    assert.deepEqual(missing.db.state.deletedRows, [1]);
+    const head = missing.db.state.sql.find(entry => /FROM asset/.test(entry.sql));
+    assert.deepEqual(head.params, [`/calzarte/${sourceId}`.length, `/calzarte/${sourceId}`]);
+
+    const present = await run({ [`res.cloudinary.com/taller-nike/image/upload/v1/calzarte/${sourceId}`]: { body: Buffer.from('foto') } });
+    assert.deepEqual(present.deleted, [sourceId], 'con la foto en la cuenta, la copia se borra como antes');
+    assert.deepEqual(present.db.state.assetUpdates, []);
+
+    const unclear = await run({ 'res.cloudinary.com': { status: 503 } });
+    assert.deepEqual([unclear.deleted, unclear.db.state.deletedRows], [[], []], 'sin respuesta clara, se reintenta en la próxima ejecución');
+});

@@ -157,9 +157,11 @@ export function SavedProducts() {
 
 /** Foto del modelo en el panel de favoritos y en el carrito lateral (ECOMM-115). Sin foto, un ícono. */
 export function ProductThumbnail({src, name, size = 'md'}: {src?: string | null; name: string; size?: 'md' | 'lg'}) {
+    // ECOMM-165: si la foto no carga (borrada de la cuenta del taller), el mismo icono que sin foto.
+    const [failed, setFailed] = useState<string | null>(null);
     return <span className={`grid ${size === 'lg' ? 'size-20' : 'size-16'} shrink-0 place-items-center overflow-hidden rounded-lg border bg-white`}>
-        {src
-            ? <img src={src} alt={name} loading="lazy" className="size-full object-contain p-1"/>
-            : <Footprints className="size-6 text-muted-foreground" aria-hidden="true"/>}
+        {src && failed !== src
+            ? <img src={src} alt={name} loading="lazy" className="size-full object-contain p-1" onError={() => setFailed(src)}/>
+            : <><Footprints className="size-6 text-muted-foreground" aria-hidden="true"/>{src && <span className="sr-only">{name}</span>}</>}
     </span>;
 }
