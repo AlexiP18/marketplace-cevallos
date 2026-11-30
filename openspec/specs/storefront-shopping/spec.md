@@ -505,7 +505,7 @@ Los favoritos, el carrito lateral y «Mis pedidos» SHALL estar disponibles solo
 - **THEN** el contador ya muestra el par y el carrito incluye la foto del producto
 
 ### Requirement: Medios de pago del taller en el checkout
-El checkout SHALL ofrecer como medios de pago la transferencia bancaria, la billetera digital y el PayPal del taller, en un bloque por taller con los medios que ofrece ese taller, y el comprador SHALL elegir uno en cada bloque. Si un taller ofrece uno solo, SHALL quedar elegido. El paso «Pago» SHALL mostrar a cada taller el medio elegido para él. No SHALL listar métodos de Vendure como «Standard Payment». Los textos SHALL hablar de pagar «a cada taller» solo cuando el carrito tiene productos de talleres distintos.
+El checkout SHALL ofrecer la transferencia bancaria, la billetera digital y el PayPal del taller en un bloque por taller, con los medios de ese taller, y el comprador SHALL elegir uno por bloque (si hay uno solo, queda elegido). El paso «Pago» SHALL mostrar a cada taller su medio. No SHALL listar métodos de Vendure como «Standard Payment». Los textos SHALL hablar de pagar «a cada taller» solo con talleres distintos en el carrito.
 
 #### Scenario: Un solo taller
 - **GIVEN** un carrito con productos de un solo taller que acepta solo transferencia
