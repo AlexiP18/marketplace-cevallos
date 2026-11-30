@@ -30,6 +30,7 @@
     "src/plugins/multivendor/workshop-schedule.ts",
     "src/plugins/multivendor/size-chart.ts",
     "src/plugins/multivendor/status-reason.ts",
+    "src/plugins/multivendor/active-sales.ts",
     "src/plugins/multivendor/digital-wallets.ts",
     "src/plugins/multivendor/social-links.ts",
     "src/plugins/multivendor/segment-one-cooperatives.ts",
