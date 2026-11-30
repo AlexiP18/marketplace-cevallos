@@ -23,6 +23,8 @@ export const adminApiExtensions = gql`
         administrator: Administrator
         logo: Asset
         administratorPhoto: Asset
+        "ECOMM-162: pedidos del taller que esperan el pago o están pagados sin despachar. Con alguno, no se puede suspender ni editar el taller."
+        activeSales: Int!
 
         # 1. Datos Negocio
         businessName: String!

@@ -38,7 +38,8 @@ test('ECOMM-136: una calificación de otro taller no se acepta; las de talleres 
 test('ECOMM-136: al editar el taller tampoco se puede usar la calificación de otro', async () => {
     const profile = { id: '3', seller: { id: '2' }, channel: { id: '3' }, administrator: { id: '4' }, businessName: 'Taller', calificacionArtesanalJnda: 'A-55' };
     const saved = [];
-    const connection = { getRepository: () => ({ findOne: async () => profile, find: async () => profiles, save: async value => { saved.push(value); return value; } }) };
+    // ECOMM-162: sin ventas en curso, el superadministrador puede editar.
+    const connection = { getRepository: () => ({ findOne: async () => profile, find: async () => profiles, save: async value => { saved.push(value); return value; }, query: async () => [{ count: 0 }] }) };
     const reg = registration();
     reg.connection = connection;
     const service = new SellerProfileService(connection, {}, reg, {}, {}, {}, {});

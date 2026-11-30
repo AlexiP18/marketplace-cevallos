@@ -19,6 +19,7 @@ import {
 import { Asset, SessionService, User } from '@vendure/core';
 import { In } from 'typeorm';
 import { formatEcuadorMobile, whatsappNumber } from '../../shared/ecuador-mobile';
+import { ACTIVE_SALE_STATES, activeSalesBlock, type ActiveSaleAction } from '../active-sales';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, isWalletLinkHost, PAYMENT_URL_MAX_LENGTH, safePaymentUrl, WALLET_LINK_DOMAINS } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
@@ -300,6 +301,8 @@ export class SellerProfileService {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin]) && String(profile.channel.id) !== String(ctx.channelId)) {
             throw new ForbiddenError();
         }
+        // ECOMM-162: el superadministrador no edita los datos de un taller con ventas en curso; el taller sí puede.
+        if (ctx.userHasAllPermissions([Permission.SuperAdmin])) await this.assertNoActiveSales(ctx, profile, 'edit');
         // La cuenta de acceso del dueño (nombre, correo, foto) solo la cambia él mismo o el superadministrador,
         // no otro administrador del almacén con el mismo rol.
         if (input.administrator && profile.administrator && !ctx.userHasAllPermissions([Permission.SuperAdmin])) {
@@ -445,6 +448,25 @@ export class SellerProfileService {
     }
 
     /**
+     * ECOMM-162: pedidos del taller con una venta en curso: esperan el pago, o están pagados y sin despachar. Lee los
+     * pedidos de taller (Marketplace) por el canal de sus líneas.
+     */
+    async activeSales(ctx: RequestContext, channelId: ID): Promise<number> {
+        const [row] = await this.connection.getRepository(ctx, SellerProfile).query(
+            `SELECT count(*)::int AS count FROM "order" o
+              WHERE o.type = 'Seller' AND o.state = ANY($2::text[])
+                AND EXISTS (SELECT 1 FROM order_line l WHERE l."orderId" = o.id AND l."sellerChannelId" = $1)`,
+            [Number(channelId), [...ACTIVE_SALE_STATES]],
+        );
+        return Number(row?.count ?? 0);
+    }
+
+    private async assertNoActiveSales(ctx: RequestContext, profile: SellerProfile, action: ActiveSaleAction) {
+        const blocked = activeSalesBlock(await this.activeSales(ctx, profile.channel.id), action, profile.businessName);
+        if (blocked) throw new UserInputError(blocked);
+    }
+
+    /**
      * Approves a pending seller profile.
      */
     async approve(ctx: RequestContext, id: ID): Promise<SellerProfile> {
@@ -519,6 +541,7 @@ export class SellerProfileService {
         // ECOMM-137: el motivo es obligatorio; el taller lo recibe por correo.
         const checked = validateStatusReason(reason);
         if ('error' in checked) throw new UserInputError(checked.error);
+        await this.assertNoActiveSales(ctx, profile, 'suspend');
         profile.status = SellerProfileStatus.SUSPENDED;
         profile.rejectionReason = checked.value;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);

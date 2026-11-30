@@ -19,7 +19,8 @@ import {
 } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import { Link, useParams } from '@tanstack/react-router';
-import { CheckCircle, XCircle, Ban, ExternalLink, ShieldAlert } from 'lucide-react';
+import { CheckCircle, XCircle, Ban, ExternalLink, Lock, ShieldAlert } from 'lucide-react';
+import { activeSalesBlock } from '../active-sales';
 import { routeParams } from '../../shared/dashboard/routes';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 
@@ -75,6 +76,7 @@ export const sellerProfileDetailDocument = graphql(`
             }
             status
             rejectionReason
+            activeSales
             logo {
                 id
                 preview
@@ -256,6 +258,10 @@ function SellerProfileDetailPage() {
         return <div className="p-6">Perfil de vendedor no encontrado</div>;
     }
 
+    // ECOMM-162: con ventas en curso no se puede suspender ni editar el taller; el servidor también lo rechaza.
+    const editBlocked = activeSalesBlock(profile.activeSales, 'edit', profile.businessName);
+    const suspendBlocked = activeSalesBlock(profile.activeSales, 'suspend', profile.businessName);
+
     return (
         <div className="space-y-6 p-6">
             {/* Encabezado */}
@@ -275,7 +281,9 @@ function SellerProfileDetailPage() {
                     <StatusBadge status={profile.status} />
                 </div>
                 <div className="flex gap-2">
-                    <PermissionGuard requires="SuperAdmin"><Button variant="outline" render={<Link to="/seller-profiles/$id/edit" params={routeParams({ id: String(id) })} />}>Editar datos</Button></PermissionGuard>
+                    <PermissionGuard requires="SuperAdmin">{editBlocked
+                        ? <Button variant="outline" disabled title={editBlocked} aria-describedby="active-sales-notice"><Lock className="mr-2 h-4 w-4" />Editar datos</Button>
+                        : <Button variant="outline" render={<Link to="/seller-profiles/$id/edit" params={routeParams({ id: String(id) })} />}>Editar datos</Button>}</PermissionGuard>
                     {profile.status === 'PENDING_APPROVAL' && (
                         <>
                             <Button
@@ -307,14 +315,28 @@ function SellerProfileDetailPage() {
                         <Button
                             variant="outline"
                             onClick={() => openStatus('suspend')}
-                            disabled={statusMutation.isPending}
+                            disabled={statusMutation.isPending || Boolean(suspendBlocked)}
+                            title={suspendBlocked ?? undefined}
+                            aria-describedby={suspendBlocked ? 'active-sales-notice' : undefined}
                         >
-                            <Ban className="mr-2 h-4 w-4" />
+                            {suspendBlocked ? <Lock className="mr-2 h-4 w-4" /> : <Ban className="mr-2 h-4 w-4" />}
                             Suspender
                         </Button>
                     )}
                 </div>
             </div>
+
+            {profile.activeSales > 0 && (
+                <PermissionGuard requires="SuperAdmin">
+                    <div id="active-sales-notice" role="note" className="flex items-start gap-3 rounded-md border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" data-active-sales-notice>
+                        <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <div>
+                            <p className="font-medium">{profile.activeSales === 1 ? '1 venta en curso' : `${profile.activeSales} ventas en curso`}: suspender y editar datos están bloqueados.</p>
+                            <p className="mt-0.5">{profile.status === 'ACTIVE' ? suspendBlocked : editBlocked}</p>
+                        </div>
+                    </div>
+                </PermissionGuard>
+            )}
 
             <SellerStatusDialog action={statusAction} businessName={profile.businessName} busy={statusMutation.isPending} failure={statusFailure}
                 onClose={() => setStatusAction(null)} onConfirm={reason => statusAction && statusMutation.mutate({ action: statusAction, reason })} />

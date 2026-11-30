@@ -6,13 +6,14 @@ const { AssetType } = require('@vendure/core');
 const { SellerProfileService } = require('../src/plugins/multivendor/services/seller-profile.service');
 const { SellerRegistrationService } = require('../src/plugins/multivendor/services/seller-registration.service');
 
-function setup({ sameChannel = true, superAdmin = false, assetType = AssetType.IMAGE, actorId = '4' } = {}) {
+function setup({ sameChannel = true, superAdmin = false, assetType = AssetType.IMAGE, actorId = '4', activeSales = 0 } = {}) {
     const profile = { id: '1', seller: { id: '2' }, channel: { id: '3' }, administrator: { id: '4' }, businessName: 'Taller', primaryBankAccount: { bankName: 'Banco', accountNumber: '1234', accountType: 'AHORROS' } };
     const saved = [];
     const administratorUpdates = [];
     const sellerUpdates = [];
     const personalUpdates = [];
-    const connection = { getRepository: () => ({ findOne: async () => profile, save: async value => { saved.push(value); return value; } }) };
+    const queries = [];
+    const connection = { getRepository: () => ({ findOne: async () => profile, save: async value => { saved.push(value); return value; }, query: async (sql, params) => { queries.push({ sql, params }); return [{ count: activeSales }]; } }) };
     const registration = Object.create(SellerRegistrationService.prototype);
     registration.isEmailAvailable = async () => true;
     const service = new SellerProfileService(connection, {}, registration,
@@ -21,7 +22,7 @@ function setup({ sameChannel = true, superAdmin = false, assetType = AssetType.I
         { findOne: async () => ({ id: '9', type: assetType, preview: '/logo' }) },
         { save: async (_ctx, _administrator, input) => personalUpdates.push(input) });
     const ctx = { channelId: sameChannel ? '3' : '5', activeUserId: 'u1', userHasAllPermissions: () => superAdmin };
-    return { service, profile, ctx, saved, administratorUpdates, sellerUpdates, personalUpdates };
+    return { service, profile, ctx, saved, administratorUpdates, sellerUpdates, personalUpdates, queries };
 }
 
 test('actualiza perfil, cuenta de acceso y logo en el canal autorizado', async () => {
@@ -120,4 +121,39 @@ test('no permite asociar activos del administrador desde el registro público', 
     service.validateRegistrationInput = async () => {};
     service.consents = { verify: () => [] }; // ECOMM-134: aceptaciones válidas; aquí se prueba solo la foto.
     await assert.rejects(service.registerSeller({ apiType: 'shop' }, { administrator: { photoAssetId: '9' } }), /desde el administrador/);
+});
+
+test('ECOMM-162: con ventas en curso el superadministrador no edita ni suspende el taller; el propio taller sí edita', async () => {
+    const { activeSalesBlock, ACTIVE_SALE_STATES } = require('../src/plugins/multivendor/active-sales');
+    assert.deepEqual([...ACTIVE_SALE_STATES], ['ArrangingPayment', 'PaymentAuthorized', 'PaymentSettled', 'PartiallyFulfilled']);
+    assert.equal(activeSalesBlock(0, 'edit'), null);
+    assert.match(activeSalesBlock(2, 'suspend', 'Wonderland'), /^Wonderland tiene 2 ventas en curso .* Podrás suspenderlo cuando las termine\.$/);
+    assert.match(activeSalesBlock(1, 'edit', 'Wonderland'), /1 venta en curso .* editar sus datos/);
+
+    const superadmin = setup({ superAdmin: true, activeSales: 1 });
+    await assert.rejects(superadmin.service.update(superadmin.ctx, { id: '1', business: { name: 'Taller Nuevo' } }), /1 venta en curso/);
+    assert.equal(superadmin.saved.length, 0);
+    assert.deepEqual(superadmin.queries[0].params, [3, [...ACTIVE_SALE_STATES]], 'cuenta los pedidos del canal del taller');
+    await assert.rejects(superadmin.service.suspend(superadmin.ctx, '1', 'Incumplimiento de normas del marketplace'), /Podrás suspenderlo/);
+    assert.equal(superadmin.saved.length, 0);
+
+    const owner = setup({ activeSales: 3 });
+    await owner.service.update(owner.ctx, { id: '1', business: { name: 'Taller Propio' } });
+    assert.equal(owner.saved.length, 1, 'el taller edita «Mi almacén» aunque tenga ventas en curso');
+
+    const free = setup({ superAdmin: true });
+    await free.service.update(free.ctx, { id: '1', business: { name: 'Taller Libre' } });
+    assert.equal(free.saved.length, 1);
+});
+
+test('ECOMM-162: el dashboard bloquea «Editar datos» y «Suspender» con ventas en curso y lo explica', () => {
+    const fs = require('node:fs');
+    const read = file => fs.readFileSync(path.join(__dirname, '../src/plugins/multivendor', file), 'utf8');
+    const detail = read('dashboard/seller-profile-detail.tsx');
+    assert.match(detail, /activeSales\n/, 'la consulta pide las ventas en curso');
+    assert.match(detail, /disabled=\{statusMutation\.isPending \|\| Boolean\(suspendBlocked\)\}/);
+    assert.match(detail, /editBlocked\n\s+\? <Button variant="outline" disabled/);
+    assert.match(detail, /data-active-sales-notice/);
+    assert.match(read('dashboard/seller-profile-edit.tsx'), /activeSales > 0 \? <div role="note"/, 'la edición por enlace directo también se bloquea');
+    assert.match(read('api/admin.graphql.ts'), /activeSales: Int!/);
 });

@@ -1,5 +1,6 @@
 import { DIGITAL_WALLETS } from '../digital-wallets';
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
+import { activeSalesBlock } from '../active-sales';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ResultOf } from 'gql.tada';
 import { type FormEvent, type ReactElement, useState } from 'react';
@@ -131,7 +132,11 @@ function SellerProfileEditPage() {
     const institutions = useQuery({ queryKey: ['financial-institutions'], queryFn: () => api.query<{ financialInstitutions: Institution[] }>(institutionsQuery) });
     return <PermissionGuard requires="SuperAdmin"><div className="mx-auto max-w-4xl space-y-5 p-6">
         <h1 className="text-2xl font-semibold">Editar vendedor / almacenista</h1>
-        {(profile.isLoading || institutions.isLoading || photo.isLoading) ? <p>Cargando datos…</p> : profile.error || institutions.error || photo.error ? <p role="alert">No se pudieron cargar los datos del vendedor o las instituciones.</p> : profile.data?.sellerProfile ? <EditForm profile={profile.data.sellerProfile} institutions={institutions.data?.financialInstitutions || []} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null}
+        {(profile.isLoading || institutions.isLoading || photo.isLoading) ? <p>Cargando datos…</p> : profile.error || institutions.error || photo.error ? <p role="alert">No se pudieron cargar los datos del vendedor o las instituciones.</p> : profile.data?.sellerProfile && profile.data.sellerProfile.activeSales > 0 ? <div role="note" className="space-y-3 rounded-md border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" data-active-sales-notice>
+            {/* ECOMM-162: con ventas en curso no se editan los datos del taller (el servidor también lo rechaza). */}
+            <p>{activeSalesBlock(profile.data.sellerProfile.activeSales, 'edit', profile.data.sellerProfile.businessName)}</p>
+            <Button variant="outline" render={<Link to="/seller-profiles/$id" params={routeParams({ id })} />}>Volver al vendedor</Button>
+        </div> : profile.data?.sellerProfile ? <EditForm profile={profile.data.sellerProfile} institutions={institutions.data?.financialInstitutions || []} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null}
             afterSave={() => navigate({ to: '/seller-profiles/$id', params: routeParams({ id }) })}
             cancel={<Button variant="outline" render={<Link to="/seller-profiles/$id" params={routeParams({ id })} />}>Cancelar</Button>} /> : <p>Perfil de vendedor no encontrado.</p>}
     </div></PermissionGuard>;
