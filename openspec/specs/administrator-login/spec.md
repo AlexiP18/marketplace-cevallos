@@ -90,3 +90,10 @@ El inicio de sesión del dashboard SHALL ofrecer «¿Olvidaste tu contraseña?»
 #### Scenario: Muchos intentos
 - **WHEN** se piden más de 3 enlaces por hora para el mismo correo, o más de 10 desde la misma conexión
 - **THEN** el sistema rechaza los siguientes con «Demasiados intentos»
+
+### Requirement: Ver u ocultar cada contraseña
+Los campos de contraseña de «Nueva contraseña» (restablecer), de «Cambiar contraseña» y de la contraseña del personal del almacén SHALL tener cada uno su propio botón para ver u ocultar lo escrito, con su nombre accesible y su estado.
+
+#### Scenario: Ver solo la confirmación
+- **WHEN** el usuario pulsa el icono de ver en «Confirmar nueva contraseña»
+- **THEN** solo ese campo muestra el texto y el botón pasa a «Ocultar contraseña»

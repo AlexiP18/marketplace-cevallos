@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { Users } from 'lucide-react';
 import { useActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
+import { PasswordField } from '../../shared/dashboard/password-field';
 
 type WarehouseRole = 'ADMINISTRADOR' | 'BODEGUERO' | 'DESPACHADOR';
 type User = { id: string; firstName: string; lastName: string; emailAddress: string; role: WarehouseRole; owner: boolean };
@@ -79,7 +80,7 @@ function WarehouseUsersPage() {
         {(adding || editing) && <Card><CardHeader><CardTitle>{editing ? 'Editar usuario' : 'Agregar usuario'}</CardTitle></CardHeader><CardContent>
             <form key={editing?.id || 'new'} onSubmit={event => void save(event)} className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm">Nombre<input name="firstName" className={inputClass} defaultValue={editing?.firstName} required minLength={2} /></label><label className="text-sm">Apellido<input name="lastName" className={inputClass} defaultValue={editing?.lastName} required minLength={2} /></label></div>
-                <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm">Correo<input name="emailAddress" type="email" className={inputClass} defaultValue={editing?.emailAddress} required /></label><label className="text-sm">{editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}<input name="password" type="password" autoComplete="new-password" className={inputClass} required={!editing} minLength={8} /></label></div>
+                <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm">Correo<input name="emailAddress" type="email" className={inputClass} defaultValue={editing?.emailAddress} required /></label><div className="text-sm"><label htmlFor="warehouse-user-password">{editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}</label><PasswordField id="warehouse-user-password" name="password" autoComplete="new-password" className="text-sm" required={!editing} minLength={8} /></div></div>
                 <label className="block text-sm">Perfil<select name="role" className={inputClass} defaultValue={editing?.role || 'BODEGUERO'}>{roles.map(role => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
                 <p className="text-xs text-muted-foreground">Los permisos se limitan al canal de este almacén. Los perfiles operativos tienen acceso de consulta; sus acciones específicas de inventario y despacho requieren controles propios.</p>
                 <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar usuario'}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { setAdding(false); setEditing(null); }}>Cancelar</Button></div>

@@ -23,7 +23,8 @@ import { EcuadorRegionsService } from './ecuador-regions.service';
 
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
-    type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! }
+    "startedAt: cuándo empezó el plazo de pago, para la barra del contador del despacho (ECOMM-154)."
+    type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! startedAt: DateTime }
     extend type OrderLine { marketplaceWorkshop: JSON }
     extend type Order { marketplaceReservations: [MarketplaceOrderReservation!]! }
     "Contacto público del taller (ECOMM-147), según lo que publica en su página."
@@ -67,6 +68,8 @@ const reservationSchema = gql`
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!
             "Extiende el plazo de pago de un pedido del almacén activo por acuerdo con el comprador (1 a 72 horas, ECOMM-127)."
             extendWarehouseReservation(orderId: ID!, hours: Int!, reason: String!): DateTime!
+            "ECOMM-154: suma 10, 30 o 60 minutos al plazo actual desde el contador del despacho, sin correo al comprador."
+            addWarehouseReservationTime(orderId: ID!, minutes: Int!): DateTime!
         }
         extend type Query { marketplaceFileJob(id: ID!): MarketplaceFileJob! currentSellerPayPal: SellerPayPalStatus! }
         type SellerPayPalStatus { available: Boolean! configured: Boolean! clientId: String environment: String verifiedAt: DateTime }

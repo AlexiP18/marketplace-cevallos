@@ -15,6 +15,18 @@ import { jobContext } from './job-context';
 import { MarketplaceOrderReservedEvent } from './events/order-reserved.event';
 import { MarketplaceReservationExtendedEvent } from './events/reservation-extended.event';
 import { AGGREGATE_CANCELLED_REASON, RESERVATION_EXPIRED_REASON } from './order-cancellation';
+
+/**
+ * Cuándo empezó el plazo de pago (ECOMM-154): el primer vencimiento menos la duración de la reserva. No usa `createdAt`,
+ * que es un `timestamp` sin zona horaria y se lee corrido según la zona del proceso.
+ */
+export function reservationStart(row: Pick<MarketplaceReservation, 'expiresAt' | 'extensions'>, ttlMinutes: number): Date {
+    const first = row.extensions?.[0]?.from ? new Date(row.extensions[0].from) : row.expiresAt;
+    return new Date(first.getTime() - ttlMinutes * 60_000);
+}
+
+/** ECOMM-154: botones del contador del despacho. */
+export const QUICK_EXTENSION_MINUTES: readonly number[] = [10, 30, 60];
 const stockTiming=channel('marketplace.stock-admission');
 export function checkoutStockDecision(job:Pick<Job,'data'|'progress'>):StockDecision|undefined {
     return (typeof job.progress==='object' ? (job.progress as {stockDecision?:StockDecision})?.stockDecision : undefined) || job.data.stockDecision;
@@ -243,7 +255,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime}];
         }
         return rows.filter(row => ctx.apiType !== 'admin' || ctx.userHasAllPermissions([Permission.SuperAdmin]) || row.channelId === Number(ctx.channelId))
-            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId }));
+            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId, startedAt: reservationStart(row, this.options.reservationTtlMinutes) }));
     }
     private async orderLock(ctx: RequestContext, id: ID) {
         await this.connection.getRepository(ctx, Order).query('SELECT id FROM "order" WHERE id = $1 FOR UPDATE', [id]);
@@ -396,6 +408,32 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         if (!Number.isInteger(hours) || hours < 1 || hours > 72) throw new UserInputError('Elige un plazo de 1 a 72 horas.');
         const note = (reason ?? '').trim();
         if (note.length < 5 || note.length > 300) throw new UserInputError('Indica el acuerdo con el comprador (entre 5 y 300 caracteres).');
+        return this.reschedule(ctx, orderId, (current, now) => {
+            const next = new Date(now.getTime() + hours * 3_600_000);
+            if (next <= current) throw new UserInputError('El nuevo plazo debe terminar después del actual.');
+            return { next, entry: { hours, reason: note }, notify: true };
+        });
+    }
+
+    /**
+     * ECOMM-154: el contador del despacho suma 10, 30 o 60 minutos al plazo actual. Queda en el historial de extensiones,
+     * pero no envía correo: el comprador ve el plazo nuevo en su contador. El total no pasa de 72 horas desde ahora.
+     */
+    async addTime(ctx: RequestContext, orderId: ID, minutes: number) {
+        if (!QUICK_EXTENSION_MINUTES.includes(minutes)) throw new UserInputError('Elige +10 min, +30 min o +1 h.');
+        return this.reschedule(ctx, orderId, (current, now) => {
+            const next = new Date(current.getTime() + minutes * 60_000);
+            if (next.getTime() > now.getTime() + 72 * 3_600_000) throw new UserInputError('El plazo no puede pasar de 72 horas desde ahora.');
+            return { next, entry: { hours: Math.round((minutes / 60) * 100) / 100, minutes, reason: `Tiempo adicional desde el contador (+${minutes} min)` }, notify: false };
+        });
+    }
+
+    /** Cambia el vencimiento de una reserva pendiente del canal, lo registra y reprograma su trabajo de vencimiento. */
+    private async reschedule(
+        ctx: RequestContext,
+        orderId: ID,
+        plan: (current: Date, now: Date) => { next: Date; entry: { hours: number; minutes?: number; reason: string }; notify: boolean },
+    ) {
         const expiresAt = await this.connection.withTransaction(ctx, async tx => {
             await this.orderLock(tx, orderId);
             const repo = this.connection.getRepository(tx, MarketplaceReservation);
@@ -403,13 +441,12 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             if (!record || String(record.channelId) !== String(ctx.channelId)) throw new ForbiddenError();
             const now = new Date();
             if (record.status !== 'PENDING' || record.expiresAt <= now) throw new UserInputError('La reserva ya terminó y no se puede extender. El comprador debe hacer un pedido nuevo.');
-            const next = new Date(now.getTime() + hours * 3_600_000);
-            if (next <= record.expiresAt) throw new UserInputError('El nuevo plazo debe terminar después del actual.');
             const previous = record.expiresAt;
-            record.extensions = [...(record.extensions ?? []), { from: previous.toISOString(), to: next.toISOString(), hours, reason: note, by: String(ctx.activeUserId ?? ''), at: now.toISOString() }];
+            const { next, entry, notify } = plan(previous, now);
+            record.extensions = [...(record.extensions ?? []), { from: previous.toISOString(), to: next.toISOString(), ...entry, by: String(ctx.activeUserId ?? ''), at: now.toISOString() }];
             record.expiresAt = next;
             await repo.save(record);
-            await this.events.publish(new MarketplaceReservationExtendedEvent(tx, { orderId: record.orderId, channelId: record.channelId, previousExpiresAt: previous, expiresAt: next, hours, reason: note }));
+            if (notify) await this.events.publish(new MarketplaceReservationExtendedEvent(tx, { orderId: record.orderId, channelId: record.channelId, previousExpiresAt: previous, expiresAt: next, hours: entry.hours, reason: entry.reason }));
             return next;
         });
         // Revisión de la MR: un trabajo con su propio id por extensión. Si el anterior no se puede quitar (está corriendo),

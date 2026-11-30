@@ -1,6 +1,7 @@
 import { api, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@vendure/dashboard';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { looksLikeEmail, passwordResetProblem, resetTokenFromHash } from './password-change-rules';
+import { PasswordField } from '../../shared/dashboard/password-field';
 
 const requestMutation = `mutation RequestAdministratorPasswordReset($emailAddress: String!) {
     requestAdministratorPasswordReset(emailAddress: $emailAddress)
@@ -30,7 +31,6 @@ export function AdministratorPasswordRecovery() {
     const [email, setEmail] = useState('');
     const [next, setNext] = useState('');
     const [confirmation, setConfirmation] = useState('');
-    const [visible, setVisible] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failed, setFailed] = useState(false);
@@ -112,19 +112,19 @@ export function AdministratorPasswordRecovery() {
                 </DialogHeader>
                 {token ? (
                     <form className="space-y-4" onSubmit={handled(() => { if (!busy) void saveNew(); })} noValidate>
-                        <label className="block text-sm font-medium" htmlFor={`${id}-next`}>Nueva contraseña
-                            <input id={`${id}-next`} type={visible ? 'text' : 'password'} autoComplete="new-password" value={next} maxLength={72} autoFocus
-                                onChange={event => { setNext(event.target.value); setMessage(''); }} className={inputClass} />
-                        </label>
-                        <label className="block text-sm font-medium" htmlFor={`${id}-confirmation`}>Confirmar nueva contraseña
-                            <input id={`${id}-confirmation`} type={visible ? 'text' : 'password'} autoComplete="new-password" value={confirmation} maxLength={72}
-                                onChange={event => { setConfirmation(event.target.value); setMessage(''); }} className={inputClass}
+                        {/* ECOMM-154: cada campo con su icono de ver u ocultar. */}
+                        <div className="text-sm font-medium">
+                            <label htmlFor={`${id}-next`}>Nueva contraseña</label>
+                            <PasswordField id={`${id}-next`} autoComplete="new-password" value={next} maxLength={72} autoFocus
+                                onChange={event => { setNext(event.target.value); setMessage(''); }} />
+                        </div>
+                        <div className="text-sm font-medium">
+                            <label htmlFor={`${id}-confirmation`}>Confirmar nueva contraseña</label>
+                            <PasswordField id={`${id}-confirmation`} autoComplete="new-password" value={confirmation} maxLength={72}
+                                onChange={event => { setConfirmation(event.target.value); setMessage(''); }}
                                 aria-invalid={mismatch || undefined} aria-describedby={mismatch ? `${id}-mismatch` : undefined} />
-                        </label>
+                        </div>
                         {mismatch && <p id={`${id}-mismatch`} className="text-sm text-destructive">Las contraseñas no coinciden.</p>}
-                        <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={visible} onChange={event => setVisible(event.target.checked)} /> Mostrar contraseñas
-                        </label>
                         {message && <p role={failed ? 'alert' : 'status'} className={`text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{message}</p>}
                         <div className="flex justify-end gap-2">
                             <Button type="button" variant="outline" onClick={() => setMode('closed')}>Cancelar</Button>

@@ -117,6 +117,12 @@ export class MarketplaceAdminResolver {
         await this.warehouse.assertDispatchOrder(ctx, orderId);
         return this.reservations.extend(ctx, orderId, hours, reason);
     }
+    /** ECOMM-154: +10 min, +30 min o +1 h desde el contador del despacho. */
+    @Allow('ManageWarehouseDispatch' as Permission) @Mutation()
+    async addWarehouseReservationTime(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('minutes') minutes: number) {
+        await this.warehouse.assertDispatchOrder(ctx, orderId);
+        return this.reservations.addTime(ctx, orderId, minutes);
+    }
     @Allow(Permission.UpdateSeller) @Query()
     currentSellerPayPal(@Ctx() ctx: RequestContext) { return this.paypal.status(ctx); }
     @Allow(Permission.UpdateSeller) @Transaction() @Mutation()
