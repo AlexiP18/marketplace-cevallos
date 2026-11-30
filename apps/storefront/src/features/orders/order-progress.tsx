@@ -2,11 +2,11 @@
 
 import {useEffect, useRef, useState, useTransition} from 'react';
 import {useTranslations} from 'next-intl';
-import {AlertTriangle, CheckCircle, Clock, CreditCard, Mail, PackageCheck, Phone, ScanLine, Search, ShoppingCart, Store, Truck, XCircle, type LucideIcon} from 'lucide-react';
+import {AlertTriangle, CheckCircle, Clock, CreditCard, Mail, PackageCheck, Phone, ScanLine, Search, ShoppingCart, Store, Truck, X, XCircle, type LucideIcon} from 'lucide-react';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {buttonVariants} from '@/components/ui/button-variants';
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {Link, useRouter} from '@/platform/i18n/navigation';
 import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
 import {readOrderProgress, rebuyLines, type OrderProgress, type OrderStage, type WorkshopProgress} from './progress-actions';
@@ -123,38 +123,50 @@ export function ProofRejectedDialog({open, onOpenChange, rejected}: {open: boole
         });
     }
     return <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-proof-rejected-dialog>
-            <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-red-800 dark:text-red-400"><XCircle className="h-5 w-5" aria-hidden="true"/>{rejected.length > 1 ? t('rejectedTitleMany', {count: rejected.length}) : t('rejectedTitle')}</DialogTitle>
-                <DialogDescription>{t('rejectedActions')}</DialogDescription>
-            </DialogHeader>
-            <ul className="space-y-4">
-                {rejected.map(item => {
-                    const contact = item.rejection.workshopContact;
-                    const whatsapp = whatsappPayHref(contact?.whatsapp, t('whatsappMessage', {workshop: item.workshop, orderCode: item.orderCode}));
-                    return <li key={item.orderCode} className="space-y-3 rounded-lg border p-3 text-sm">
-                        <p>{t('rejectedBody', {workshop: item.workshop, orderCode: item.orderCode})}</p>
-                        <div className="rounded-md bg-red-50 p-3 text-red-900 dark:bg-red-950/50 dark:text-red-200">
-                            <p className="text-xs font-semibold uppercase tracking-wide">{t('rejectedReason')}</p>
-                            <p className="mt-1">«{item.rejection.reason}»</p>
-                        </div>
-                        {item.rejection.rebuy.length > 0 && <div className="space-y-1">
-                            <Button type="button" className="w-full" disabled={pending} onClick={() => rebuy(item)}>
-                                <ShoppingCart className="mr-2 h-4 w-4" aria-hidden="true"/>{busy === item.orderCode ? t('rebuyBusy') : t('rebuy')}
-                            </Button>
-                            <p className="text-xs text-muted-foreground">{t('rebuyHint')}</p>
-                        </div>}
-                        {feedback?.orderCode === item.orderCode && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{feedback.text}</p>}
-                        <div className="flex flex-wrap gap-2">
-                            {whatsapp && <WhatsappPayLink href={whatsapp} label={t('contactWhatsapp')}/>}
-                            {contact?.email && <a className={linkButton} href={`mailto:${contact.email}?subject=${encodeURIComponent(t('emailSubject', {orderCode: item.orderCode}))}`}><Mail className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactEmail')}</a>}
-                            {contact?.phone && <a className={linkButton} href={`tel:${contact.phone.replace(/\s/g, '')}`}><Phone className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactPhone', {phone: contact.phone})}</a>}
-                            {contact?.slug && <Link className={linkButton} href={`/workshops/${encodeURIComponent(contact.slug)}`}><Store className="mr-1 h-4 w-4" aria-hidden="true"/>{t('workshopPage')}</Link>}
-                        </div>
-                    </li>;
-                })}
-            </ul>
-            <DialogFooter><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t('close')}</Button></DialogFooter>
+        {/* ECOMM-153: cabecera y pie fijos con el contenido desplazable entre ellos, como los demás modales de la tienda. */}
+        <DialogContent showCloseButton={false} className="flex max-h-[92svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg" data-proof-rejected-dialog>
+            <header className="flex shrink-0 items-start gap-3 border-b bg-background px-5 py-4" data-dialog-header>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300"><XCircle className="size-5" aria-hidden="true"/></span>
+                <div className="min-w-0 flex-1">
+                    <DialogTitle className="text-lg font-semibold text-red-800 dark:text-red-300">{rejected.length > 1 ? t('rejectedTitleMany', {count: rejected.length}) : t('rejectedTitle')}</DialogTitle>
+                    <DialogDescription className="mt-0.5 text-sm text-muted-foreground">{t('rejectedActions')}</DialogDescription>
+                </div>
+                <DialogClose render={<Button type="button" variant="ghost" size="icon-sm" className="shrink-0"/>}>
+                    <X aria-hidden="true"/><span className="sr-only">{t('close')}</span>
+                </DialogClose>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5" data-dialog-body>
+                <ul className="space-y-4">
+                    {rejected.map(item => {
+                        const contact = item.rejection.workshopContact;
+                        const whatsapp = whatsappPayHref(contact?.whatsapp, t('whatsappMessage', {workshop: item.workshop, orderCode: item.orderCode}));
+                        return <li key={item.orderCode} className="space-y-3 rounded-lg border p-3 text-sm">
+                            <p>{t('rejectedBody', {workshop: item.workshop, orderCode: item.orderCode})}</p>
+                            <div className="rounded-md bg-red-50 p-3 text-red-900 dark:bg-red-950/50 dark:text-red-200">
+                                <p className="text-xs font-semibold uppercase tracking-wide">{t('rejectedReason')}</p>
+                                <p className="mt-1">«{item.rejection.reason}»</p>
+                            </div>
+                            {item.rejection.rebuy.length > 0 && <div className="space-y-1">
+                                <Button type="button" className="w-full" disabled={pending} onClick={() => rebuy(item)}>
+                                    <ShoppingCart className="mr-2 h-4 w-4" aria-hidden="true"/>{busy === item.orderCode ? t('rebuyBusy') : t('rebuy')}
+                                </Button>
+                                <p className="text-xs text-muted-foreground">{t('rebuyHint')}</p>
+                            </div>}
+                            {feedback?.orderCode === item.orderCode && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{feedback.text}</p>}
+                            <div className="flex flex-wrap gap-2">
+                                {whatsapp && <WhatsappPayLink href={whatsapp} label={t('contactWhatsapp')}/>}
+                                {contact?.email && <a className={linkButton} href={`mailto:${contact.email}?subject=${encodeURIComponent(t('emailSubject', {orderCode: item.orderCode}))}`}><Mail className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactEmail')}</a>}
+                                {contact?.phone && <a className={linkButton} href={`tel:${contact.phone.replace(/\s/g, '')}`}><Phone className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactPhone', {phone: contact.phone})}</a>}
+                                {contact?.slug && <Link className={linkButton} href={`/workshops/${encodeURIComponent(contact.slug)}`}><Store className="mr-1 h-4 w-4" aria-hidden="true"/>{t('workshopPage')}</Link>}
+                            </div>
+                        </li>;
+                    })}
+                </ul>
+            </div>
+            <footer className="flex shrink-0 flex-col gap-3 border-t bg-muted/40 px-5 py-3 sm:flex-row sm:items-center sm:justify-between" data-dialog-footer>
+                <p className="text-xs text-muted-foreground">{t('rejectedFooterTip')}</p>
+                <DialogClose render={<Button type="button" variant="outline" className="shrink-0"/>}>{t('close')}</DialogClose>
+            </footer>
         </DialogContent>
     </Dialog>;
 }

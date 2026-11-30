@@ -231,6 +231,16 @@
     "crossStreet": "Querstraße",
     "crossStreetPlaceholder": "Z. B. Av. República",
     "copyAll": "Alles kopieren",
-    "accountDetails": "Kontodaten"
+    "accountDetails": "Kontodaten",
+    "whatsappQuickTitle": "Oder frag direkt:",
+    "whatsappQuick": {
+      "moreTime": "Mehr Zeit anfragen",
+      "discount": "Rabatt anfragen",
+      "help": "Hilfe anfragen"
+    },
+    "whatsappMoreTimeMessage": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben. Meine Zahlungsfrist endet am {deadline}. Könnt ihr mir etwas mehr Zeit geben?",
+    "whatsappMoreTimeMessageNoDeadline": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben. Könnt ihr mir etwas mehr Zeit zum Bezahlen geben?",
+    "whatsappDiscountMessage": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben. Ist ein Preisnachlass möglich?",
+    "whatsappHelpMessage": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben und brauche Hilfe bei der Zahlung oder Lieferung."
   }
 }

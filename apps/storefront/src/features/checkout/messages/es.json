@@ -231,6 +231,16 @@
     "crossStreet": "Calle secundaria",
     "crossStreetPlaceholder": "Ej.: Av. República",
     "copyAll": "Copiar todo",
-    "accountDetails": "Datos de la cuenta"
+    "accountDetails": "Datos de la cuenta",
+    "whatsappQuickTitle": "O pide directamente:",
+    "whatsappQuick": {
+      "moreTime": "Solicitar más tiempo",
+      "discount": "Solicitar una rebaja",
+      "help": "Pedir ayuda"
+    },
+    "whatsappMoreTimeMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount}. Mi plazo para pagar vence el {deadline}. ¿Me pueden dar un poco más de tiempo?",
+    "whatsappMoreTimeMessageNoDeadline": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount}. ¿Me pueden dar un poco más de tiempo para pagar?",
+    "whatsappDiscountMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount}. ¿Es posible una rebaja en el precio?",
+    "whatsappHelpMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount} y necesito ayuda con el pago o la entrega."
   }
 }

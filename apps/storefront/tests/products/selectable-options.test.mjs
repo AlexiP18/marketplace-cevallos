@@ -46,7 +46,7 @@ test('la ficha desactiva las opciones no elegibles y ofrece limpiar la selecció
     const info = read('features/products/components/product-info.tsx');
     assert.match(info, /getSelectableOptionIds\(product\.variants, product\.optionGroups, selectedOptions\)/);
     assert.match(info, /disabled=\{unavailable\}/);
-    assert.match(info, /if \(!selectableOptionIds\.has\(optionId\)\) return;/);
+    assert.match(info, /if \(!deselecting && !selectableOptionIds\.has\(optionId\)\) return;/, 'la opción elegida se puede quitar aunque su fila esté limitada (ECOMM-153)');
     assert.match(info, /t\('clearSelection'\)/);
     // La guía conoce todos los números del producto (para el rango) y aparte los agotados en la combinación elegida.
     assert.match(info, /availableSizes=\{group\.options\.map\(option => normalizeSize\(option\.name\)\)\}/);

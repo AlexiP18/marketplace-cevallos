@@ -7,6 +7,8 @@ import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from
 import {Check, Minus, Plus, Ruler, X} from 'lucide-react';
 import {recommendSize} from '@/features/catalog/model';
 import {formatCm, normalizeSize, recommendSizeFromChart, type WorkshopSize} from './size-guide';
+import {productWhatsappHref, type ProductWhatsappContact} from '@/features/seller/workshops/contact';
+import {WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
 
 /** Desde este número la tabla se muestra en la columna de adultos, como en la guía de tallas de referencia. */
 const ADULT_FROM = 34;
@@ -19,7 +21,7 @@ const ADULT_FROM = 34;
  * ECOMM-121: cabecera (ícono, título, cerrar) y pie fijos con el contenido desplazable entre ellos; en la ficha, la tabla
  * marca los números que tiene el producto y los agotados.
  */
-export function FootMeasureDialog({open, onOpenChange, sizes, source, availableSizes, soldOutSizes, onPick, pickLabel}: {
+export function FootMeasureDialog({open, onOpenChange, sizes, source, availableSizes, soldOutSizes, onPick, pickLabel, whatsapp = null, productName}: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     sizes: WorkshopSize[];
@@ -29,6 +31,9 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
     soldOutSizes?: string[];
     onPick?: (size: string) => void;
     pickLabel?: (size: string) => string;
+    /** ECOMM-153: si el número no está o está agotado, botón para preguntar al taller por WhatsApp. */
+    whatsapp?: ProductWhatsappContact | null;
+    productName?: string;
 }) {
     const t = useTranslations('Product');
     const locale = useLocale();
@@ -58,6 +63,9 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
     const show = (lengthMm: number) => (unit === 'cm' ? formatCm(lengthMm, locale) : `${lengthMm} mm`);
     const offered = new Set(availableSizes?.map(normalizeSize));
     const soldOutSet = new Set(soldOutSizes?.map(normalizeSize));
+    const askHref = whatsapp && size !== null
+        ? productWhatsappHref(whatsapp.whatsapp, t('sizeAskMessage', {workshop: whatsapp.workshopName, product: productName ?? '', size}))
+        : null;
     /** Disponibilidad del número en este producto; sin `availableSizes` (catálogo) no se marca nada. */
     const stock = (entry: string): 'available' | 'soldOut' | 'missing' | null =>
         !availableSizes ? null : !offered.has(entry) ? 'missing' : soldOutSet.has(entry) ? 'soldOut' : 'available';
@@ -166,6 +174,10 @@ export function FootMeasureDialog({open, onOpenChange, sizes, source, availableS
                         {t('sizeNotAvailable', {size, min: availableSizes[0], max: availableSizes[availableSizes.length - 1]})}
                     </p>}
                     {soldOut && <p className="mt-2 text-sm text-destructive">{t('sizeSoldOut', {size})}</p>}
+                    {(soldOut || (!available && availableSizes && availableSizes.length > 0)) && askHref && <div className="mt-3 flex flex-col gap-2 rounded-lg border border-[#0E6F3A]/30 bg-[#0E6F3A]/5 p-3 sm:flex-row sm:items-center sm:justify-between" data-size-whatsapp>
+                        <p className="text-sm">{t('sizeAskHint', {workshop: whatsapp!.workshopName})}</p>
+                        <WhatsappPayLink href={askHref} label={t('sizeAskWhatsapp')} className="shrink-0"/>
+                    </div>}
                 </>}
                 {!hasChart && <p className="mt-2 text-xs text-muted-foreground">{t('chartUnavailable')}</p>}
                 <p className="mt-2 text-xs text-muted-foreground">{t('measureDisclaimer')}</p>

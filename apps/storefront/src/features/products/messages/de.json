@@ -91,7 +91,7 @@
     "sizeStockColumn": "Bei diesem Modell",
     "sizeLegendAvailable": "Verfügbar",
     "sizeLegendSoldOut": "Ausverkauft",
-    "sizeLegendMissing": "Nicht hergestellt",
+    "sizeLegendMissing": "Nicht vorrätig",
     "pickSize": "Größe {size} wählen",
     "measureDialogIntro": "Miss deinen Fuß und finde deine Größe in der Tabelle. Jede Werkstatt nutzt ihren eigenen Leisten: Prüfe ihre Tabelle.",
     "measureStepLabel": "Schritt {step}",
@@ -115,6 +115,10 @@
     "sizeLength": "{length} Fuß",
     "decreaseFootLength": "Fußlänge verringern",
     "increaseFootLength": "Fußlänge erhöhen",
-    "footLengthDirectInput": "Fußlänge in gewählter Einheit"
+    "footLengthDirectInput": "Fußlänge in gewählter Einheit",
+    "sizeAskHint": "Frag {workshop}, welche Größen es gibt oder ob deine angefertigt werden kann.",
+    "sizeAskWhatsapp": "Per WhatsApp fragen",
+    "sizeAskMessage": "Hallo {workshop}, ich habe „{product}“ auf CalzArte gesehen und suche Größe {size}. Welche Größen habt ihr verfügbar?",
+    "optionDeselectHint": "Erneut klicken, um diese Option zu entfernen"
   }
 }

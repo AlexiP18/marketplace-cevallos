@@ -6,14 +6,18 @@ import {Ruler, Info} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {FootMeasureDialog} from './foot-measure-dialog';
 import {formatCm, type ProductSizeChart} from './size-guide';
+import type {ProductWhatsappContact} from '@/features/seller/workshops/contact';
 
 /**
  * Recordatorio y ayuda para elegir el número (ECOMM-73). Cada taller usa su propia horma: se recomienda medir el pie
  * y comparar con la tabla del taller. El modal recomienda con la tabla completa (20 al 45 en la de referencia) e indica
  * si el producto tiene ese número (`availableSizes`) y si está agotado en la combinación elegida (`soldOutSizes`).
  */
-export function SizeGuidePanel({chart, availableSizes, soldOutSizes = [], onPick}: {
+export function SizeGuidePanel({chart, availableSizes, soldOutSizes = [], onPick, whatsapp = null, productName}: {
     chart: ProductSizeChart | null;
+    /** WhatsApp del taller para preguntar por otros números (ECOMM-153). */
+    whatsapp?: ProductWhatsappContact | null;
+    productName?: string;
     availableSizes: string[];
     soldOutSizes?: string[];
     onPick?: (size: string) => void;
@@ -47,6 +51,7 @@ export function SizeGuidePanel({chart, availableSizes, soldOutSizes = [], onPick
 
         <FootMeasureDialog open={open} onOpenChange={setOpen} sizes={chart?.sizes ?? []}
                            source={chart && !chart.isReference ? {kind: 'workshop', workshopName: chart.workshopName} : {kind: 'reference'}}
-                           availableSizes={[...availableSizes].sort((a, b) => Number(a) - Number(b))} soldOutSizes={soldOutSizes} onPick={onPick}/>
+                           availableSizes={[...availableSizes].sort((a, b) => Number(a) - Number(b))} soldOutSizes={soldOutSizes} onPick={onPick}
+                           whatsapp={whatsapp} productName={productName}/>
     </div>;
 }

@@ -73,3 +73,16 @@ export function getSelectableOptionIds(
     }
     return selectable;
 }
+
+/**
+ * Elegir una opción o, si ya estaba elegida, quitarla (ECOMM-153). Al quitarla, las opciones de las otras
+ * características que había desactivado por falta de existencias vuelven a poder elegirse.
+ */
+export function toggleOption(selectedOptions: Record<string, string>, groupId: string, optionId: string): Record<string, string> {
+    if (selectedOptions[groupId] === optionId) {
+        const next = {...selectedOptions};
+        delete next[groupId];
+        return next;
+    }
+    return {...selectedOptions, [groupId]: optionId};
+}

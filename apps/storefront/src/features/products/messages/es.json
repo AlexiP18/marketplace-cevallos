@@ -91,7 +91,7 @@
     "sizeStockColumn": "En este modelo",
     "sizeLegendAvailable": "Disponible",
     "sizeLegendSoldOut": "Agotado",
-    "sizeLegendMissing": "No se fabrica",
+    "sizeLegendMissing": "Sin stock",
     "pickSize": "Elegir el número {size}",
     "measureDialogIntro": "Mide tu pie y busca tu número en la tabla. Cada taller fabrica con su propia horma: confirma con su tabla.",
     "measureStepLabel": "Paso {step}",
@@ -115,6 +115,10 @@
     "sizeLength": "{length} de pie",
     "decreaseFootLength": "Reducir largo del pie",
     "increaseFootLength": "Aumentar largo del pie",
-    "footLengthDirectInput": "Largo del pie en la unidad elegida"
+    "footLengthDirectInput": "Largo del pie en la unidad elegida",
+    "sizeAskHint": "Pregunta a {workshop} qué números tiene o si puede hacer el tuyo.",
+    "sizeAskWhatsapp": "Preguntar por WhatsApp",
+    "sizeAskMessage": "Hola {workshop}, vi «{product}» en CalzArte y busco el número {size}. ¿Qué números tienen disponibles?",
+    "optionDeselectHint": "Vuelve a hacer clic para quitar esta opción"
   }
 }

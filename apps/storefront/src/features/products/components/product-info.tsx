@@ -11,7 +11,7 @@ import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {Separator} from '@/components/ui/separator';
-import {ShoppingCart, CheckCircle2, Minus, Plus, Ruler, Palette, Layers, Footprints, Tag, type LucideIcon} from 'lucide-react';
+import {ShoppingCart, CheckCircle2, Minus, Plus, Ruler, Palette, Layers, Footprints, Tag, RotateCcw, type LucideIcon} from 'lucide-react';
 import {optionGroupKind, swatchBackground, swatchColors, type OptionColor, type OptionGroupKind} from '@/features/products/option-visuals';
 import {addToCart} from '@/features/products/add-to-cart';
 import {useLoginRequired} from '@/features/authentication/login-required';
@@ -21,7 +21,8 @@ import {Price} from '@/features/pricing/price';
 import {useLocale, useTranslations} from 'next-intl';
 import {SizeGuidePanel} from '@/features/products/size-guide-panel';
 import {formatCm, isSizeOptionGroup, lengthForSize, normalizeSize, type ProductSizeChart} from '@/features/products/size-guide';
-import {getSelectableOptionIds} from '@/features/products/product-options';
+import {getSelectableOptionIds, toggleOption} from '@/features/products/product-options';
+import type {ProductWhatsappContact} from '@/features/seller/workshops/contact';
 
 interface ProductInfoProps {
     product: {
@@ -65,12 +66,14 @@ interface ProductInfoProps {
     sizeChart?: ProductSizeChart | null;
     /** Colores registrados de las opciones de color, por id de opción (ECOMM-74). */
     optionColors?: Record<string, OptionColor[]>;
+    /** WhatsApp del taller, para preguntar por otros números desde «Mide tu pie» (ECOMM-153). */
+    whatsapp?: ProductWhatsappContact | null;
 }
 
 /** Ícono de cada característica en la ficha (ECOMM-74). */
 const GROUP_ICONS: Record<OptionGroupKind, LucideIcon> = {size: Ruler, color: Palette, upper: Layers, sole: Footprints, other: Tag};
 
-export function ProductInfo({product, searchParams, currencyCode, sizeChart = null, optionColors = {}}: ProductInfoProps) {
+export function ProductInfo({product, searchParams, currencyCode, sizeChart = null, optionColors = {}, whatsapp = null}: ProductInfoProps) {
     const t = useTranslations('Product');
     const locale = useLocale();
     const pathname = usePathname();
@@ -140,11 +143,10 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
     }, [selectedVariant?.id]);
 
     const handleOptionChange = (groupId: string, optionId: string) => {
-        if (!selectableOptionIds.has(optionId)) return;
-        setSelectedOptions((prev) => ({
-            ...prev,
-            [groupId]: optionId,
-        }));
+        const deselecting = selectedOptions[groupId] === optionId;
+        if (!deselecting && !selectableOptionIds.has(optionId)) return;
+        // ECOMM-153: un segundo clic en la opción elegida la quita y libera las de las otras filas.
+        setSelectedOptions((prev) => toggleOption(prev, groupId, optionId));
 
         // Find the option group and option to get their codes
         const group = product.optionGroups.find((g) => g.id === groupId);
@@ -153,8 +155,10 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
         if (group && option) {
             // Update URL with option code
             const params = new URLSearchParams(currentSearchParams);
-            params.set(group.code, option.code);
-            router.push(`${pathname}?${params.toString()}`, {scroll: false});
+            if (deselecting) params.delete(group.code);
+            else params.set(group.code, option.code);
+            const query = params.toString();
+            router.push(query ? `${pathname}?${query}` : pathname, {scroll: false});
         }
     };
 
@@ -225,6 +229,8 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                             {/* Al elegir el número se recuerda medir el pie: cada taller usa su propia horma (ECOMM-73). */}
                             {isSizeOptionGroup(group.code) && <SizeGuidePanel
                                 chart={sizeChart}
+                                whatsapp={whatsapp}
+                                productName={product.name}
                                 availableSizes={group.options.map(option => normalizeSize(option.name))}
                                 soldOutSizes={group.options.filter(option => !selectableOptionIds.has(option.id)).map(option => normalizeSize(option.name))}
                                 onPick={size => {
@@ -244,12 +250,26 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                                 value={option.id}
                                                 id={option.id}
                                                 disabled={unavailable}
+                                                onKeyDown={(event) => {
+                                                    // Con el teclado, Espacio o Intro sobre la opción elegida también la quita.
+                                                    if ((event.key === ' ' || event.key === 'Enter') && selectedOptions[group.id] === option.id) {
+                                                        event.preventDefault();
+                                                        handleOptionChange(group.id, option.id);
+                                                    }
+                                                }}
                                                 aria-describedby={unavailable ? `${option.id}-unavailable` : undefined}
                                                 className="peer sr-only"
                                             />
                                             <Label
                                                 htmlFor={option.id}
                                                 data-unavailable={unavailable || undefined}
+                                                title={selectedOptions[group.id] === option.id ? t('optionDeselectHint') : undefined}
+                                                onClick={(event) => {
+                                                    // Un radio elegido no avisa del segundo clic: se quita aquí.
+                                                    if (selectedOptions[group.id] !== option.id) return;
+                                                    event.preventDefault();
+                                                    handleOptionChange(group.id, option.id);
+                                                }}
                                                 className="relative flex items-center justify-center rounded-lg border-2 border-muted bg-popover px-2.5 sm:px-4 py-3 text-center break-words text-sm font-medium hover:bg-accent hover:text-accent-foreground peer-data-[checked]:border-primary peer-data-[checked]:ring-2 peer-data-[checked]:ring-primary/20 peer-data-[checked]:bg-primary/5 cursor-pointer transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring data-[unavailable]:cursor-not-allowed data-[unavailable]:border-dashed data-[unavailable]:bg-muted/40 data-[unavailable]:text-muted-foreground data-[unavailable]:opacity-60 data-[unavailable]:line-through data-[unavailable]:hover:bg-muted/40 data-[unavailable]:hover:text-muted-foreground"
                                             >
                                                 {(() => {
@@ -282,7 +302,8 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             )}
 
             {Object.keys(selectedOptions).length > 0 && product.optionGroups.length > 1 && (
-                <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={clearSelection}>
+                <Button type="button" variant="link" size="sm" className="h-auto gap-1.5 px-0" onClick={clearSelection}>
+                    <RotateCcw className="size-4" aria-hidden="true"/>
                     {t('clearSelection')}
                 </Button>
             )}

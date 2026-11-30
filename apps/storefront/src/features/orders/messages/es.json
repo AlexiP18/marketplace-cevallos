@@ -67,6 +67,7 @@
     "emailSubject": "Comprobante rechazado del pedido {orderCode}",
     "close": "Cerrar",
     "rejectedShort": "Comprobante rechazado",
-    "seeReason": "Ver motivo y opciones"
+    "seeReason": "Ver motivo y opciones",
+    "rejectedFooterTip": "Puedes volver a abrir este aviso desde «Comprobante rechazado» en el pedido."
   }
 }

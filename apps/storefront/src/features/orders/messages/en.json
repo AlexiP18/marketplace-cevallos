@@ -67,6 +67,7 @@
     "emailSubject": "Rejected payment proof for order {orderCode}",
     "close": "Close",
     "rejectedShort": "Payment proof rejected",
-    "seeReason": "See reason and options"
+    "seeReason": "See reason and options",
+    "rejectedFooterTip": "You can reopen this notice from “Proof rejected” in the order."
   }
 }

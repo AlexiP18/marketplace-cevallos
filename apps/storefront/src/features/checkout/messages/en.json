@@ -231,6 +231,16 @@
     "crossStreet": "Cross street",
     "crossStreetPlaceholder": "E.g. Av. República",
     "copyAll": "Copy all",
-    "accountDetails": "Account details"
+    "accountDetails": "Account details",
+    "whatsappQuickTitle": "Or ask directly:",
+    "whatsappQuick": {
+      "moreTime": "Ask for more time",
+      "discount": "Ask for a discount",
+      "help": "Get help"
+    },
+    "whatsappMoreTimeMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount}. My payment deadline is {deadline}. Could you give me a little more time?",
+    "whatsappMoreTimeMessageNoDeadline": "Hi {workshop}, I placed order {code} on CalzArte for {amount}. Could you give me a little more time to pay?",
+    "whatsappDiscountMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount}. Is a discount on the price possible?",
+    "whatsappHelpMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount} and I need help with the payment or delivery."
   }
 }

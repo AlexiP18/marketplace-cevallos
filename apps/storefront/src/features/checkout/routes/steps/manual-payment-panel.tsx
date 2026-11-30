@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
-import { CheckCircle2, Clock3, ExternalLink, Globe, Landmark, Loader2, QrCode, XCircle } from "lucide-react";
+import { BadgePercent, CheckCircle2, Clock3, ExternalLink, Globe, Hourglass, Landmark, LifeBuoy, Loader2, QrCode, XCircle } from "lucide-react";
 import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,7 +19,7 @@ import { PayPalButton } from "./paypal-button";
 import { Link } from "@/platform/i18n/navigation";
 import { playFeedback } from "@/features/shopping/preferences";
 import type { WorkshopPaymentKind } from "../../payment-choice.mjs";
-import { whatsappPayHref, WhatsappPayLink } from "../../whatsapp-pay-link";
+import { whatsappPayHref, WhatsappPayLink, WhatsappQuickLink } from "../../whatsapp-pay-link";
 
 /**
  * Pago a cada taller tras reservar: por cada taller muestra el importe exacto de su parte y sus formas
@@ -143,6 +143,13 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
   const options = kind && offered.includes(kind) ? [kind] : offered;
   const methodName = t(`paymentKind.${kind && offered.includes(kind) ? kind : offered[0] ?? "transfer"}`);
   const whatsapp = whatsappPayHref(instruction.whatsapp, t("whatsappPayMessage", { workshop: instruction.workshop, code: details.orderCode ?? "", amount: amountText, method: methodName }));
+  // ECOMM-153: pedidos rápidos al taller con el mensaje ya escrito.
+  const quickVars = { workshop: instruction.workshop, code: details.orderCode ?? "", amount: amountText, deadline: deadline ?? "" };
+  const quickLinks = [
+    { key: "moreTime", icon: <Hourglass className="size-4" aria-hidden="true" />, message: t(deadline ? "whatsappMoreTimeMessage" : "whatsappMoreTimeMessageNoDeadline", quickVars) },
+    { key: "discount", icon: <BadgePercent className="size-4" aria-hidden="true" />, message: t("whatsappDiscountMessage", quickVars) },
+    { key: "help", icon: <LifeBuoy className="size-4" aria-hidden="true" />, message: t("whatsappHelpMessage", quickVars) },
+  ].map((item) => ({ ...item, href: whatsappPayHref(instruction.whatsapp, item.message) })).filter((item): item is typeof item & { href: string } => !!item.href);
 
   async function send() {
     const problems = proofProblems(proof) as ("file" | "reference" | "institution")[];
@@ -185,9 +192,19 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent 
 
       {/* ECOMM-123: coordinar el pago y la entrega con el taller por WhatsApp (app en el celular, WhatsApp Web en la computadora). */}
       {whatsapp && showOptions && (
-        <div className="flex flex-col gap-2 rounded-xl border border-[#0E6F3A]/30 bg-[#0E6F3A]/5 p-3 sm:flex-row sm:items-center sm:justify-between" data-whatsapp-pay>
-          <p className="text-sm">{t("whatsappPayHint", { workshop: instruction.workshop })}</p>
-          <WhatsappPayLink href={whatsapp} label={t("whatsappPayButton")} className="shrink-0" />
+        <div className="space-y-3 rounded-xl border border-[#0E6F3A]/30 bg-[#0E6F3A]/5 p-3" data-whatsapp-pay>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm">{t("whatsappPayHint", { workshop: instruction.workshop })}</p>
+            <WhatsappPayLink href={whatsapp} label={t("whatsappPayButton")} className="shrink-0" />
+          </div>
+          {quickLinks.length > 0 && (
+            <div className="space-y-2 border-t border-[#0E6F3A]/20 pt-3" data-whatsapp-quick>
+              <p className="text-xs font-medium text-muted-foreground">{t("whatsappQuickTitle")}</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {quickLinks.map((item) => <WhatsappQuickLink key={item.key} href={item.href} icon={item.icon} label={t(`whatsappQuick.${item.key}`)} />)}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

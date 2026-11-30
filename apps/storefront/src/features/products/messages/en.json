@@ -91,7 +91,7 @@
     "sizeStockColumn": "In this model",
     "sizeLegendAvailable": "Available",
     "sizeLegendSoldOut": "Sold out",
-    "sizeLegendMissing": "Not made",
+    "sizeLegendMissing": "Out of stock",
     "pickSize": "Choose size {size}",
     "measureDialogIntro": "Measure your foot and find your size in the chart. Each workshop uses its own last: check its chart.",
     "measureStepLabel": "Step {step}",
@@ -115,6 +115,10 @@
     "sizeLength": "{length} foot",
     "decreaseFootLength": "Decrease foot length",
     "increaseFootLength": "Increase foot length",
-    "footLengthDirectInput": "Foot length in selected unit"
+    "footLengthDirectInput": "Foot length in selected unit",
+    "sizeAskHint": "Ask {workshop} which sizes they have or whether they can make yours.",
+    "sizeAskWhatsapp": "Ask on WhatsApp",
+    "sizeAskMessage": "Hi {workshop}, I saw “{product}” on CalzArte and I am looking for size {size}. Which sizes do you have available?",
+    "optionDeselectHint": "Click again to remove this option"
   }
 }

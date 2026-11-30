@@ -67,6 +67,7 @@
     "emailSubject": "Abgelehnter Zahlungsbeleg der Bestellung {orderCode}",
     "close": "Schließen",
     "rejectedShort": "Zahlungsbeleg abgelehnt",
-    "seeReason": "Grund und Optionen ansehen"
+    "seeReason": "Grund und Optionen ansehen",
+    "rejectedFooterTip": "Du kannst diesen Hinweis über „Beleg abgelehnt“ in der Bestellung erneut öffnen."
   }
 }

@@ -7,7 +7,7 @@ import { ProductImageCarousel } from '@/features/products/components/product-ima
 import { ProductInfo } from '@/features/products/components/product-info';
 import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
 import {ProductWhatsappContact} from '@/features/seller/workshops/product-whatsapp-contact';
-import {getProductSizeCharts} from '@/features/seller/workshops/data';
+import {getProductSizeCharts, getProductWhatsappContacts} from '@/features/seller/workshops/data';
 import {getProductOptionColors} from '@/features/products/option-colors';
 import {getDisplayOptionGroups} from '@/features/products/product-options';
 import { RelatedProducts } from '@/features/products/components/related-products';
@@ -132,7 +132,8 @@ export default async function ProductDetailPage({
     // Hide options that belong to a shared option group but have no variant on
     // this product (Vendure 3.6 shared/global option groups).
     const productForDisplay = {...product, optionGroups: getDisplayOptionGroups(product)};
-    const [sizeCharts, optionColors] = await Promise.all([getProductSizeCharts([String(product.id)]), getProductOptionColors(product.slug)]);
+    // ECOMM-153: el WhatsApp del taller también sirve en «Mide tu pie» para preguntar por otros números.
+    const [sizeCharts, optionColors, whatsappContacts] = await Promise.all([getProductSizeCharts([String(product.id)]), getProductOptionColors(product.slug), getProductWhatsappContacts([String(product.id)])]);
     const sizeChart = sizeCharts[String(product.id)] ?? null;
 
     return (
@@ -171,7 +172,7 @@ export default async function ProductDetailPage({
                     <div>
                         <Suspense fallback={null}><ProductWorkshop productSlug={product.slug} /></Suspense>
                         <Suspense fallback={null}><RatingBadge kind="PRODUCT" reviewKey={String(product.id)} className="mb-3" /></Suspense>
-                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} optionColors={optionColors} />
+                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} optionColors={optionColors} whatsapp={whatsappContacts[String(product.id)] ?? null} />
                         {/* Consultar al taller por WhatsApp desde la ficha (ECOMM-91). */}
                         <Suspense fallback={null}><ProductWhatsappContact productId={String(product.id)} productName={product.name} productSlug={product.slug} /></Suspense>
                     </div>
