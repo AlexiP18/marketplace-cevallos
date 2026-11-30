@@ -18,7 +18,7 @@ El sistema SHALL permitir registrar si un almacén participa en el envío comuni
 - **THEN** el sistema no permite modificar la preferencia
 
 ### Requirement: Un solo envío para talleres adscritos
-Si el carrito tiene al menos dos talleres y todos tienen el envío comunitario activado, el comprador SHALL pagar un único envío con el peso total, desde Cevallos, con un transportista de la lista. Su costo SHALL repartirse entre los pedidos de cada taller según el peso de sus pares. Lo SHALL consolidar el almacén de turno.
+Los talleres del carrito con el envío comunitario activado, si son dos o más, SHALL ir en un único envío con su peso total, desde Cevallos, con un transportista de la lista. Los demás talleres SHALL elegir y pagar su envío por separado. El costo del envío comunitario SHALL repartirse solo entre los talleres del grupo, según el peso de sus pares. Lo SHALL consolidar el almacén de turno.
 
 #### Scenario: Envío comunitario
 - **GIVEN** Wonderland (2 kg) y GUSMAR (1 kg) con envío comunitario
@@ -26,8 +26,14 @@ Si el carrito tiene al menos dos talleres y todos tienen el envío comunitario a
 - **THEN** paga un solo envío, Wonderland lleva $4,60 y GUSMAR $2,30, y lo consolida el almacén de turno
 
 #### Scenario: Un taller no adscrito
-- **WHEN** uno de los talleres del carrito no tiene envío comunitario
-- **THEN** el comprador elige y paga el envío de cada taller
+- **GIVEN** un carrito de Wonderland con envío comunitario y Rossy sin él
+- **WHEN** el comprador elige el envío
+- **THEN** elige y paga el envío de cada taller, porque un solo taller con envío comunitario no forma grupo
+
+#### Scenario: Envío mixto
+- **GIVEN** Wonderland y GUSMAR con envío comunitario y Rossy sin él
+- **WHEN** el comprador elige el envío
+- **THEN** Wonderland y GUSMAR van en un solo envío, Rossy elige el suyo por separado y el total suma ambos
 
 ### Requirement: Coordinación y notificaciones
 Cada envío comunitario SHALL avisar a los talleres participantes en «Notificaciones», con la cantidad de no leídas en la campana del dashboard. Los participantes SHALL poder escribirse e indicar que entregaron sus pares. Solo el taller que consolida SHALL registrar la guía y marcar el envío como despachado. Si el pedido se cancela, el envío SHALL quedar cancelado y avisado.
@@ -52,3 +58,11 @@ Cada envío comunitario SHALL consolidarlo el primer almacén adscrito, en orden
 - **GIVEN** los almacenes A, B y C adscritos, y A ya consolidó en el ciclo
 - **WHEN** el almacenista de C abre Envíos
 - **THEN** junto al interruptor ve «Siguiente turno: B» y, al pasar el cursor por el icono de información, cómo funciona la rotación
+
+### Requirement: Entrega propia en el envío comunitario
+La entrega propia del taller SHALL ofrecerse en el envío comunitario solo si todos los talleres del grupo la ofrecen y su cobertura llega a la dirección del comprador. La SHALL hacer el taller del grupo con más peso, al costo de su cobertura, sin turno de la rotación.
+
+#### Scenario: Un taller no llega
+- **GIVEN** Wonderland y GUSMAR con envío comunitario, GUSMAR con entrega propia en Cevallos y Wonderland solo en Ambato
+- **WHEN** el comprador de Cevallos elige el envío
+- **THEN** el envío comunitario no ofrece la entrega propia

@@ -29,8 +29,10 @@ import { whatsappPayHref, WhatsappPayLink, WhatsappQuickLink } from "../../whats
  * ECOMM-131: en el checkout llega `jobId` (la reserva recién hecha); en «Mis pedidos», `orderCode`. Una vez conocido
  * el código, todo se hace sobre ese pedido, porque deja de ser el carrito al pagar o enviar cada comprobante.
  */
-export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationLost, variant = "checkout", paymentSent = false }: {
+export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, onReservationLost, variant = "checkout", paymentSent = false }: {
   jobId?: string; orderCode?: string; kind?: WorkshopPaymentKind | null; onReservationLost?: () => void;
+  /** ECOMM-156: medio elegido para cada taller (código de su canal); manda sobre `kind`. */
+  kinds?: Record<string, WorkshopPaymentKind>;
   /** ECOMM-140: en «Mis pedidos», con todo enviado o pagado solo se muestra el estado del pago de cada taller. */
   variant?: "checkout" | "order";
   /** El comprador viene de enviar su último comprobante (`?pago=enviado`). */
@@ -77,7 +79,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationL
     <section className="space-y-4" aria-label={title}>
       <div>
         <h3 className="font-semibold text-lg">{title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{t(kind ? `payStepHelp.${kind}` : "manualInstructionsHelp")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t(kind && !Object.keys(kinds).length ? `payStepHelp.${kind}` : "manualInstructionsHelp")}</p>
       </div>
       {items.map((item) => (
         <WorkshopPayment
@@ -86,7 +88,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, onReservationL
           orderCode={orderCode ?? details.orderCode ?? null}
           instruction={item}
           details={details}
-          kind={kind ?? null}
+          kind={kinds[item.channelCode] ?? kind ?? null}
           onSent={() => client.invalidateQueries({ queryKey })}
         />
       ))}

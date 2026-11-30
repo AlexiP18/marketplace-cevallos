@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, ReactNode, useState } from 'react';
+import type {WorkshopPaymentKind} from '../payment-choice.mjs';
 import { CheckoutOrder } from './types';
 import type {EcuadorProvince} from '@/features/checkout/countries';
 
@@ -52,6 +53,9 @@ interface CheckoutContextType {
   paymentMethods: PaymentMethod[];
   selectedPaymentMethodCode: string | null;
   setSelectedPaymentMethodCode: (code: string | null) => void;
+  /** ECOMM-156: medio elegido para cada taller, por el código de su canal. */
+  workshopPaymentKinds: Record<string, WorkshopPaymentKind>;
+  setWorkshopPaymentKinds: (kinds: Record<string, WorkshopPaymentKind>) => void;
   isGuest: boolean;
 }
 
@@ -80,6 +84,7 @@ export function CheckoutProvider({
 }: CheckoutProviderProps) {
   // ECOMM-123: el medio de pago (transferencia, billetera o PayPal del taller) lo elige siempre el comprador.
   const [selectedPaymentMethodCode, setSelectedPaymentMethodCode] = useState<string | null>(null);
+  const [workshopPaymentKinds, setWorkshopPaymentKinds] = useState<Record<string, WorkshopPaymentKind>>({});
 
   return (
     <CheckoutContext.Provider
@@ -92,6 +97,8 @@ export function CheckoutProvider({
         paymentMethods,
         selectedPaymentMethodCode,
         setSelectedPaymentMethodCode,
+        workshopPaymentKinds,
+        setWorkshopPaymentKinds,
         isGuest,
       }}
     >

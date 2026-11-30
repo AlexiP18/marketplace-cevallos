@@ -241,6 +241,18 @@
     "whatsappMoreTimeMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount}. Mi plazo para pagar vence el {deadline}. ¿Me pueden dar un poco más de tiempo?",
     "whatsappMoreTimeMessageNoDeadline": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount}. ¿Me pueden dar un poco más de tiempo para pagar?",
     "whatsappDiscountMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount}. ¿Es posible una rebaja en el precio?",
-    "whatsappHelpMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount} y necesito ayuda con el pago o la entrega."
+    "whatsappHelpMessage": "Hola {workshop}, hice el pedido {code} en CalzArte por {amount} y necesito ayuda con el pago o la entrega.",
+    "noCommunityNotice": "{workshop} no tiene activado el envío comunitario: su envío va por separado.",
+    "loneCommunityNotice": "{workshops} tiene envío comunitario, pero hace falta otro taller con él para agruparlo: su envío también va por separado.",
+    "separateFromCommunity": "Va por separado del envío comunitario.",
+    "ownDeliveryBy": "la hace {workshop}",
+    "shippingSummaryTitle": "Costo del envío",
+    "shippingPartCommunity": "Envío comunitario ({workshops})",
+    "shippingPending": "Por elegir",
+    "payBlockTitle": "Pago a {workshop}",
+    "payBlockTitleSingle": "Cómo pagarás a {workshop}",
+    "payChooseEach": "Elige cómo pagarás a: {workshops}.",
+    "workshopNoPaymentMethods": "{workshops} todavía no tiene medios de pago configurados. Quita sus productos o escríbele para coordinar.",
+    "payKindsByWorkshop": "{kind} a {workshop}"
   }
 }

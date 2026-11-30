@@ -118,16 +118,18 @@ export const shippingShopApi = gql`
         "COURIER, BUS u OWN_DELIVERY (ECOMM-138)."
         kind: String!
         logo: Asset
-        "Envío comunitario: nulo, lo consolida el almacén de turno al reservar (ECOMM-138)."
+        "Envío comunitario: nulo, lo consolida el almacén de turno al reservar (ECOMM-138); con la entrega propia, el taller que la hace (ECOMM-156)."
         consolidatorChannelId: ID
         consolidator: String
     }
-    type MarketplaceShippingGroup { channelId: ID! workshop: String! communityShipping: Boolean! weightKg: Float! zone: String zoneLabel: String! options: [MarketplaceShippingOption!]! }
-    type MarketplaceCommunityShipping { weightKg: Float! options: [MarketplaceShippingOption!]! }
+    "inCommunity: el taller va en el envío comunitario del carrito (ECOMM-156)."
+    type MarketplaceShippingGroup { channelId: ID! workshop: String! communityShipping: Boolean! inCommunity: Boolean! weightKg: Float! zone: String zoneLabel: String! options: [MarketplaceShippingOption!]! }
+    "channelIds: talleres del grupo comunitario (ECOMM-156)."
+    type MarketplaceCommunityShipping { weightKg: Float! channelIds: [ID!]! options: [MarketplaceShippingOption!]! }
     type MarketplaceShippingChoice { channelId: ID! carrierId: ID! }
     type MarketplaceShippingSelection { community: Boolean! choices: [MarketplaceShippingChoice!]! }
     type MarketplaceShippingQuote {
-        "PER_WORKSHOP: un envío por taller. COMMUNITY: todos los talleres del carrito tienen envío comunitario."
+        "PER_WORKSHOP: un envío por taller. COMMUNITY: todos los talleres van en el envío comunitario. MIXED: los que lo tienen activado van juntos y los demás por separado (ECOMM-156)."
         mode: String!
         hasDestination: Boolean!
         groups: [MarketplaceShippingGroup!]!

@@ -241,6 +241,18 @@
     "whatsappMoreTimeMessage": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben. Meine Zahlungsfrist endet am {deadline}. Könnt ihr mir etwas mehr Zeit geben?",
     "whatsappMoreTimeMessageNoDeadline": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben. Könnt ihr mir etwas mehr Zeit zum Bezahlen geben?",
     "whatsappDiscountMessage": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben. Ist ein Preisnachlass möglich?",
-    "whatsappHelpMessage": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben und brauche Hilfe bei der Zahlung oder Lieferung."
+    "whatsappHelpMessage": "Hallo {workshop}, ich habe die Bestellung {code} auf CalzArte über {amount} aufgegeben und brauche Hilfe bei der Zahlung oder Lieferung.",
+    "noCommunityNotice": "{workshop} hat den Gemeinschaftsversand nicht aktiviert: Der Versand erfolgt separat.",
+    "loneCommunityNotice": "{workshops} hat Gemeinschaftsversand, aber zum Bündeln braucht es eine weitere Werkstatt damit: Der Versand erfolgt ebenfalls separat.",
+    "separateFromCommunity": "Wird getrennt vom Gemeinschaftsversand verschickt.",
+    "ownDeliveryBy": "liefert {workshop}",
+    "shippingSummaryTitle": "Versandkosten",
+    "shippingPartCommunity": "Gemeinschaftsversand ({workshops})",
+    "shippingPending": "Noch wählen",
+    "payBlockTitle": "Zahlung an {workshop}",
+    "payBlockTitleSingle": "So bezahlst du {workshop}",
+    "payChooseEach": "Wähle, wie du bezahlst: {workshops}.",
+    "workshopNoPaymentMethods": "{workshops} hat noch keine Zahlungsmittel eingerichtet. Entferne die Produkte oder schreib der Werkstatt.",
+    "payKindsByWorkshop": "{kind} an {workshop}"
   }
 }

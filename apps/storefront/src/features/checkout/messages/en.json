@@ -241,6 +241,18 @@
     "whatsappMoreTimeMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount}. My payment deadline is {deadline}. Could you give me a little more time?",
     "whatsappMoreTimeMessageNoDeadline": "Hi {workshop}, I placed order {code} on CalzArte for {amount}. Could you give me a little more time to pay?",
     "whatsappDiscountMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount}. Is a discount on the price possible?",
-    "whatsappHelpMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount} and I need help with the payment or delivery."
+    "whatsappHelpMessage": "Hi {workshop}, I placed order {code} on CalzArte for {amount} and I need help with the payment or delivery.",
+    "noCommunityNotice": "{workshop} does not have community shipping enabled: it ships separately.",
+    "loneCommunityNotice": "{workshops} has community shipping, but another workshop with it is needed to group: it also ships separately.",
+    "separateFromCommunity": "Ships separately from the community shipment.",
+    "ownDeliveryBy": "delivered by {workshop}",
+    "shippingSummaryTitle": "Shipping cost",
+    "shippingPartCommunity": "Community shipping ({workshops})",
+    "shippingPending": "To choose",
+    "payBlockTitle": "Payment to {workshop}",
+    "payBlockTitleSingle": "How you will pay {workshop}",
+    "payChooseEach": "Choose how you will pay: {workshops}.",
+    "workshopNoPaymentMethods": "{workshops} has no payment methods set up yet. Remove its products or message them to arrange it.",
+    "payKindsByWorkshop": "{kind} to {workshop}"
   }
 }

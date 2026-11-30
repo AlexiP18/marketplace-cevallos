@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { ChevronDown, ShoppingBag } from 'lucide-react';
+import { ChevronDown, ShoppingBag, Store } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
@@ -10,45 +10,69 @@ import { OrderLine } from './types';
 import { useCheckout } from './checkout-provider';
 import { Price } from '@/features/pricing/price';
 import {useTranslations} from 'next-intl';
+import {useQuery} from '@tanstack/react-query';
+import {Link} from '@/platform/i18n/navigation';
+import {catalogCart} from '@/features/catalog/actions';
+import {linesByWorkshop} from '../payment-choice.mjs';
 
 function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckout>['order']; t: ReturnType<typeof useTranslations<'Checkout'>> }) {
+  // El taller de cada línea sale del carrito (la misma consulta que el encabezado y el paso de pago).
+  const cart = useQuery({ queryKey: ['catalog-cart'], queryFn: catalogCart });
+  const workshopOf = new Map((cart.data?.lines ?? []).map(line => [line.id, line.marketplaceWorkshop]));
+  const groups = linesByWorkshop(order.lines as OrderLine[], line => workshopOf.get(line.id));
   return (
     <div className="space-y-4">
-      <div className="space-y-3">
-        {order.lines.map((line: OrderLine) => (
-          <div key={line.id} className="flex gap-3">
-            {line.productVariant.product.featuredAsset ? (
-              <div className="flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-muted">
-                <Image
-                  src={line.productVariant.product.featuredAsset.preview}
-                  alt={line.productVariant.name}
-                  width={56}
-                  height={56}
-                  className="object-contain w-full h-full"
-                />
-              </div>
-            ) : (
-              <div className="flex-shrink-0 w-14 h-14 rounded-lg bg-muted flex items-center justify-center">
-                <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+      {/* ECOMM-156: los pares de cada taller juntos, con una línea separadora y el nombre del taller (enlace a su página). */}
+      <div className="space-y-4">
+        {groups.map((group, index) => (
+          <section key={group.workshop?.code ?? `sin-taller-${index}`} className="space-y-3" aria-label={group.workshop?.name ?? t('orderSummary')} data-summary-workshop={group.workshop?.code ?? ''}>
+            {group.workshop && (
+              <div className="flex items-center gap-2">
+                <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                {group.workshop.slug
+                  ? <Link href={`/workshops/${encodeURIComponent(group.workshop.slug)}`} className="inline-flex max-w-[70%] items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold text-primary no-underline hover:bg-accent hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" title={t('summaryWorkshopLink', {workshop: group.workshop.name})}>
+                      <Store className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{group.workshop.name}</span>
+                    </Link>
+                  : <span className="inline-flex max-w-[70%] items-center gap-1.5 px-3 py-1 text-xs font-semibold"><Store className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{group.workshop.name}</span></span>}
+                <span className="h-px flex-1 bg-border" aria-hidden="true" />
               </div>
             )}
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium line-clamp-2">
-                {line.productVariant.product.name}
-              </p>
-              {line.productVariant.name !== line.productVariant.product.name && (
-                <p className="text-xs text-muted-foreground">
-                  {line.productVariant.name}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {t('qty', {quantity: line.quantity})}
-              </p>
-            </div>
-            <div className="text-sm font-medium">
-              <Price value={line.linePriceWithTax} currencyCode={order.currencyCode} />
-            </div>
-          </div>
+            {group.lines.map((line: OrderLine) => (
+                <div key={line.id} className="flex gap-3">
+                  {line.productVariant.product.featuredAsset ? (
+                    <div className="flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-muted">
+                      <Image
+                        src={line.productVariant.product.featuredAsset.preview}
+                        alt={line.productVariant.name}
+                        width={56}
+                        height={56}
+                        className="object-contain w-full h-full"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex-shrink-0 w-14 h-14 rounded-lg bg-muted flex items-center justify-center">
+                      <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium line-clamp-2">
+                      {line.productVariant.product.name}
+                    </p>
+                    {line.productVariant.name !== line.productVariant.product.name && (
+                      <p className="text-xs text-muted-foreground">
+                        {line.productVariant.name}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {t('qty', {quantity: line.quantity})}
+                    </p>
+                  </div>
+                  <div className="text-sm font-medium">
+                    <Price value={line.linePriceWithTax} currencyCode={order.currencyCode} />
+                  </div>
+                </div>
+            ))}
+          </section>
         ))}
       </div>
 

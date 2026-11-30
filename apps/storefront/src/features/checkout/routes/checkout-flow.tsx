@@ -20,13 +20,17 @@ type CheckoutStep = 'contact' | 'shipping' | 'delivery' | 'payment' | 'review' |
 
 /** ECOMM-123: la reserva sigue al volver al checkout desde otra sección (el contador flotante enlaza aquí). */
 const reservationKey = (orderCode: string) => `calzarte:checkout-job:${orderCode}`;
-type StoredJob = {jobId: string; kind: WorkshopPaymentKind | null};
+/** ECOMM-156: `kinds`, el medio de cada taller. */
+type StoredJob = {jobId: string; kind: WorkshopPaymentKind | null; kinds?: Record<string, WorkshopPaymentKind>};
 /** Sin el trabajo de la reserva, las instrucciones salen del pedido activo (ver `waitForReservedOrder` en actions). */
 const ACTIVE_ORDER_JOB = 'active-order';
 function readStoredJob(orderCode: string): StoredJob | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(reservationKey(orderCode)) ?? 'null') as StoredJob | null;
-    return stored?.jobId ? {jobId: String(stored.jobId), kind: paymentKindOf(stored.kind ? paymentCode(stored.kind) : null)} : undefined;
+    return stored?.jobId ? {
+      jobId: String(stored.jobId), kind: paymentKindOf(stored.kind ? paymentCode(stored.kind) : null),
+      kinds: Object.fromEntries(Object.entries(stored.kinds ?? {}).flatMap(([code, value]) => { const valid = paymentKindOf(paymentCode(value)); return valid ? [[code, valid]] : []; })),
+    } : undefined;
   } catch { return undefined; }
 }
 function storeJob(orderCode: string, job: StoredJob | undefined) {
@@ -39,7 +43,7 @@ function storeJob(orderCode: string, job: StoredJob | undefined) {
 export default function CheckoutFlow() {
   const t = useTranslations('Checkout');
   const reduced = useReducedMotion();
-  const { order, isGuest, selectedPaymentMethodCode, setSelectedPaymentMethodCode } = useCheckout();
+  const { order, isGuest, selectedPaymentMethodCode, setSelectedPaymentMethodCode, workshopPaymentKinds, setWorkshopPaymentKinds } = useCheckout();
   const paymentKind = paymentKindOf(selectedPaymentMethodCode);
 
   const getStepOrder = (): CheckoutStep[] => {
@@ -91,12 +95,13 @@ export default function CheckoutFlow() {
     if (!stored) return;
     setJobId(stored.jobId);
     if (stored.kind) setSelectedPaymentMethodCode(paymentCode(stored.kind));
+    if (stored.kinds) setWorkshopPaymentKinds(stored.kinds);
     setCompletedSteps(prev => new Set([...prev, ...stepOrder.filter(step => step !== 'pay')]));
     setCurrentStep('pay');
   }, [order.code]);
 
   const handleReserved = (id: string) => {
-    storeJob(order.code, {jobId: id, kind: paymentKind});
+    storeJob(order.code, {jobId: id, kind: paymentKind, kinds: workshopPaymentKinds});
     setJobId(id);
     setCompletedSteps(prev => new Set([...prev, 'review']));
     setCurrentStep('pay');
@@ -375,7 +380,7 @@ export default function CheckoutFlow() {
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-4">
-              {jobId && <ManualPaymentPanel jobId={jobId} kind={paymentKind} onReservationLost={handleReservationLost} />}
+              {jobId && <ManualPaymentPanel jobId={jobId} kind={paymentKind} kinds={workshopPaymentKinds} onReservationLost={handleReservationLost} />}
             </AccordionContent>
           </AccordionItem>
         </Accordion>

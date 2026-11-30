@@ -99,6 +99,15 @@ export function usesCommunityShipping(workshops: ReadonlyArray<{ communityShippi
 }
 
 /**
+ * ECOMM-156: talleres del carrito que van en el envío comunitario. Se agrupan los que lo tienen activado si son dos o
+ * más; los demás (o uno solo con envío comunitario) envían por separado.
+ */
+export function communityChannelIds(workshops: ReadonlyArray<{ channelId: string; communityShipping: boolean }>): string[] {
+    const members = workshops.filter(workshop => workshop.communityShipping).map(workshop => workshop.channelId);
+    return members.length >= 2 ? members : [];
+}
+
+/**
  * Reparte un importe entre talleres según su peso. Los centavos que sobran por redondeo van al taller que consolida
  * (o al primero), así la suma es exacta.
  */

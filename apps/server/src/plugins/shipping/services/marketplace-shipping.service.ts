@@ -5,7 +5,7 @@ import { SellerProfile } from '../../multivendor/entities/seller-profile.entity'
 import { ShippingCarrier } from '../entities/shipping-carrier.entity';
 import { WarehouseShippingSettings } from '../entities/warehouse-shipping-settings.entity';
 import { CommunityShipmentService } from './community-shipment.service';
-import { apportionByWeight, coverageMatch, isCarrierKind, linesWeight, ORIGIN_PROVINCE, PROVINCE_LABELS, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, usesCommunityShipping, validCoverage, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type CoverageArea, type ShippingZone } from '../shipping-rules';
+import { apportionByWeight, coverageMatch, isCarrierKind, linesWeight, ORIGIN_PROVINCE, PROVINCE_LABELS, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, communityChannelIds, validCoverage, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type CoverageArea, type ShippingZone } from '../shipping-rules';
 import { cantonsOf } from '../ecuador-places';
 
 export const MARKETPLACE_SHIPPING_CODE = 'envio-por-taller';
@@ -15,7 +15,8 @@ export const MARKETPLACE_SHIPPING_CODE = 'envio-por-taller';
  * costo (`locked`): después, ni un cambio de tarifas o de envío comunitario de un taller ni un recálculo de Vendure
  * cambian lo que ya se repartió entre los pedidos de cada taller.
  */
-export type LockedShipping = { total: number; shares: Record<string, number>; consolidatorChannelId: string | null; community: boolean; carriers: Record<string, string> };
+/** ECOMM-156: `communityChannels`, los talleres del envío comunitario; sin él (pedidos anteriores), todos si `community`. */
+export type LockedShipping = { total: number; shares: Record<string, number>; consolidatorChannelId: string | null; community: boolean; carriers: Record<string, string>; communityChannels?: string[] };
 export type ShippingChoices = { community: boolean; choices: Array<{ channelId: string; carrierId: string }>; locked?: LockedShipping | null };
 
 export type CarrierInput = {
@@ -36,14 +37,22 @@ type Option = {
     /** Envío comunitario: nulo, porque lo consolida el almacén de turno al reservar (ECOMM-138). */
     consolidatorChannelId: string | null; consolidator: string | null;
 };
+/**
+ * ECOMM-156: `MIXED` agrupa en el envío comunitario a los talleres que lo tienen activado (dos o más) y deja a los
+ * demás con su envío por separado; `inCommunity` dice en qué parte va cada taller.
+ */
 export type ShippingQuote = {
-    mode: 'PER_WORKSHOP' | 'COMMUNITY';
+    mode: 'PER_WORKSHOP' | 'COMMUNITY' | 'MIXED';
     destination: { province: string; city: string } | null;
-    groups: Array<{ channelId: string; workshop: string; communityShipping: boolean; weightKg: number; zone: ShippingZone | null; zoneLabel: string; options: Option[] }>;
-    community: { weightKg: number; options: Option[] } | null;
+    groups: Array<{ channelId: string; workshop: string; communityShipping: boolean; inCommunity: boolean; weightKg: number; zone: ShippingZone | null; zoneLabel: string; options: Option[] }>;
+    community: { weightKg: number; channelIds: string[]; options: Option[] } | null;
     selected: ShippingChoices | null;
 };
-export type ShippingBreakdown = { total: number; shares: Map<string, number>; consolidatorChannelId: string | null; community: boolean; carriers: Map<string, string> };
+export type ShippingBreakdown = {
+    total: number; shares: Map<string, number>; consolidatorChannelId: string | null; community: boolean; carriers: Map<string, string>;
+    /** ECOMM-156: talleres del envío comunitario y su costo (parte del total). */
+    communityChannels: string[]; communityTotal: number;
+};
 
 const DEFAULT_SETTINGS = { originProvince: ORIGIN_PROVINCE, originCanton: 'Cevallos', defaultPairWeightKg: 1 };
 /** Origen del envío comunitario: lo despacha un almacén de turno de Cevallos. */
@@ -274,13 +283,15 @@ export class MarketplaceShippingService {
         const destination = address?.province || address?.city ? { province: address.province ?? '', city: address.city ?? '' } : null;
         const groups: ShippingQuote['groups'] = [];
         const communityOptions: Option[] = [];
-        let totalWeight = 0;
-        const community = usesCommunityShipping([...workshops.values()]) && workshops.size === lineGroups.size;
+        // ECOMM-156: se agrupan los talleres con envío comunitario (dos o más); los demás envían por separado.
+        const communityIds = workshops.size === lineGroups.size
+            ? communityChannelIds([...lineGroups.keys()].map(channelId => ({ channelId, communityShipping: Boolean(workshops.get(channelId)?.communityShipping) })))
+            : [];
+        const ownDelivery: Array<{ channelId: string; option: Option }> = [];
         for (const [channelId, lines] of lineGroups) {
             const workshop = workshops.get(channelId);
             const settings = await this.settingsFor(ctx, channelId);
             const weightKg = linesWeight(lines, settings.defaultPairWeightKg);
-            totalWeight += weightKg;
             const zone = destination ? shippingZone({ province: settings.originProvince, canton: settings.originCanton }, destination) : null;
             const carriers = await this.carriersFor(ctx, channelId, base);
             const options = (zone ? carriers : []).flatMap(carrier => {
@@ -291,22 +302,34 @@ export class MarketplaceShippingService {
                 const days = area ? area.days : carrier.rates.find(rate => rate.zone === zone)?.days ?? '';
                 return price == null ? [] : [{ carrierId: String(carrier.id), name: carrier.name, service: carrier.service, days, price, kind: carrier.kind, logo: carrier.logo ?? null, consolidatorChannelId: channelId, consolidator: workshop?.name ?? '' }];
             });
-            groups.push({ channelId, workshop: workshop?.name ?? '', communityShipping: Boolean(workshop?.communityShipping), weightKg, zone, zoneLabel: zone ? ZONE_LABELS[zone] : '', options });
+            const inCommunity = communityIds.includes(channelId);
+            const own = options.find(option => option.kind === 'OWN_DELIVERY');
+            if (inCommunity && own) ownDelivery.push({ channelId, option: own });
+            groups.push({ channelId, workshop: workshop?.name ?? '', communityShipping: Boolean(workshop?.communityShipping), inCommunity, weightKg, zone, zoneLabel: zone ? ZONE_LABELS[zone] : '', options });
         }
-        if (community && destination) {
-            // ECOMM-138: un solo envío con el peso total, desde Cevallos. Lo consolida el almacén de turno, que se asigna al
-            // reservar; por eso se ofrecen los transportistas de la lista, sin la entrega propia de un taller.
-            totalWeight = Math.round(totalWeight * 1000) / 1000;
+        const members = groups.filter(group => group.inCommunity);
+        const communityWeight = Math.round(members.reduce((sum, group) => sum + group.weightKg, 0) * 1000) / 1000;
+        if (members.length && destination) {
+            // ECOMM-138: un solo envío con el peso de los talleres del grupo, desde Cevallos. Lo consolida el almacén de turno,
+            // que se asigna al reservar.
             const zone = shippingZone(COMMUNITY_ORIGIN, destination);
             for (const carrier of base.filter(item => item.active && item.kind !== 'OWN_DELIVERY')) {
-                const price = shippingCost(carrier.rates, zone, totalWeight);
+                const price = shippingCost(carrier.rates, zone, communityWeight);
                 if (price == null) continue;
                 communityOptions.push({ carrierId: String(carrier.id), name: carrier.name, service: carrier.service, days: carrier.rates.find(rate => rate.zone === zone)?.days ?? '', price, kind: carrier.kind, logo: carrier.logo ?? null, consolidatorChannelId: null, consolidator: null });
             }
+            // ECOMM-156: la entrega propia del taller solo si todos los del grupo la ofrecen y llegan a la dirección. La hace
+            // el taller con más peso, al costo de su cobertura; no entra en la rotación de turnos.
+            if (ownDelivery.length === members.length) {
+                const heaviest = [...members].sort((a, b) => b.weightKg - a.weightKg)[0];
+                const own = ownDelivery.find(item => item.channelId === heaviest.channelId)!.option;
+                communityOptions.push({ ...own, consolidatorChannelId: heaviest.channelId, consolidator: heaviest.workshop });
+            }
         }
+        const mode: ShippingQuote['mode'] = !members.length ? 'PER_WORKSHOP' : members.length === groups.length ? 'COMMUNITY' : 'MIXED';
         return {
-            mode: community ? 'COMMUNITY' : 'PER_WORKSHOP', destination, groups,
-            community: community ? { weightKg: totalWeight, options: communityOptions } : null,
+            mode, destination, groups,
+            community: members.length ? { weightKg: communityWeight, channelIds: members.map(group => group.channelId), options: communityOptions } : null,
             selected: this.readChoices(order),
         };
     }
@@ -332,28 +355,41 @@ export class MarketplaceShippingService {
         if (!choices) throw new UserInputError('Elige el envío de tu pedido.');
         if (choices.locked && order.state !== 'AddingItems') {
             const locked = choices.locked;
-            return { total: locked.total, shares: new Map(Object.entries(locked.shares)), consolidatorChannelId: locked.consolidatorChannelId, community: locked.community, carriers: new Map(Object.entries(locked.carriers)) };
+            const communityChannels = locked.communityChannels ?? (locked.community ? Object.keys(locked.shares) : []);
+            return {
+                total: locked.total, shares: new Map(Object.entries(locked.shares)), consolidatorChannelId: locked.consolidatorChannelId, community: locked.community,
+                carriers: new Map(Object.entries(locked.carriers)), communityChannels,
+                communityTotal: communityChannels.reduce((sum, channelId) => sum + (locked.shares[channelId] ?? 0), 0),
+            };
         }
         const quote = await this.quote(ctx, order);
         if (!quote.destination) throw new UserInputError('Agrega la dirección de envío antes de elegir el envío.');
-        if (quote.mode === 'COMMUNITY') {
-            const choice = choices.community && choices.choices.length === 1 ? choices.choices[0] : null;
-            const option = choice && quote.community!.options.find(item => item.carrierId === choice.carrierId);
+        const shares = new Map<string, number>(), carriers = new Map<string, string>();
+        let consolidatorChannelId: string | null = null;
+        let communityTotal = 0;
+        const communityChannels = quote.community?.channelIds ?? [];
+        if (quote.community) {
+            const choice = choices.community ? choices.choices.find(item => communityChannels.includes(item.channelId)) : null;
+            const option = choice && quote.community.options.find(item => item.carrierId === choice.carrierId);
             if (!option) throw new UserInputError('Elige el transportista del envío comunitario.');
             // El almacén de turno se asigna al reservar (`sellerShares`); hasta entonces los centavos sobrantes van al primero.
-            const shares = apportionByWeight(option.price, quote.groups.map(group => ({ key: group.channelId, weightKg: group.weightKg })));
-            return { total: option.price, shares, consolidatorChannelId: null, community: true, carriers: new Map(quote.groups.map(group => [group.channelId, option.carrierId])) };
+            // ECOMM-156: con la entrega propia, consolida el taller que la hace.
+            consolidatorChannelId = option.kind === 'OWN_DELIVERY' ? option.consolidatorChannelId : null;
+            const members = quote.groups.filter(group => group.inCommunity);
+            for (const [channelId, amount] of apportionByWeight(option.price, members.map(group => ({ key: group.channelId, weightKg: group.weightKg })), consolidatorChannelId ?? undefined)) shares.set(channelId, amount);
+            for (const group of members) carriers.set(group.channelId, option.carrierId);
+            communityTotal = option.price;
+        } else if (choices.community) {
+            throw new UserInputError('Los talleres de tu carrito no tienen envío comunitario: elige el envío de cada taller.');
         }
-        if (choices.community) throw new UserInputError('Los talleres de tu carrito no tienen envío comunitario: elige el envío de cada taller.');
-        const shares = new Map<string, number>(), carriers = new Map<string, string>();
-        for (const group of quote.groups) {
+        for (const group of quote.groups.filter(item => !item.inCommunity)) {
             const choice = choices.choices.find(item => item.channelId === group.channelId);
             const option = choice && group.options.find(item => item.carrierId === choice.carrierId);
             if (!option) throw new UserInputError(`Elige el envío de ${group.workshop || 'cada taller'}.`);
             shares.set(group.channelId, option.price);
             carriers.set(group.channelId, option.carrierId);
         }
-        return { total: [...shares.values()].reduce((sum, amount) => sum + amount, 0), shares, consolidatorChannelId: null, community: false, carriers };
+        return { total: [...shares.values()].reduce((sum, amount) => sum + amount, 0), shares, consolidatorChannelId, community: communityChannels.length > 0, carriers, communityChannels, communityTotal };
     }
 
     /**
@@ -372,7 +408,10 @@ export class MarketplaceShippingService {
             const carrier = carriers.find(item => String(item.id) === locked.carriers[channelId]);
             return {
                 channelId, workshop: names.get(channelId)?.name ?? '', carrier: carrier?.name ?? 'Transportista', kind: carrier?.kind ?? 'COURIER',
-                logo: carrier?.logo ?? null, price: locked.shares[channelId] ?? 0, community: locked.community, consolidator,
+                logo: carrier?.logo ?? null, price: locked.shares[channelId] ?? 0,
+                // ECOMM-156: en un envío mixto, solo los talleres del grupo van por el envío comunitario.
+                community: locked.communityChannels ? locked.communityChannels.includes(channelId) : locked.community,
+                consolidator: (locked.communityChannels ? locked.communityChannels.includes(channelId) : locked.community) ? consolidator : null,
             };
         });
     }
@@ -443,17 +482,24 @@ export class MarketplaceShippingService {
         const breakdown = await this.breakdown(ctx, aggregate, choices ? { ...choices, locked: null } : null);
         let turn: { channelId: string; workshop: string } | null = null;
         if (breakdown.community) {
-            // ECOMM-138: consolida el almacén de turno de la rotación. Si tiene pares en el pedido, se queda con los centavos
-            // sobrantes del reparto; si no, solo recibe los pares y las partes del envío de los demás.
             const quote = await this.quote(ctx, aggregate);
-            const heaviest = [...quote.groups].sort((a, b) => b.weightKg - a.weightKg)[0];
-            turn = await this.community.assignTurn(ctx, aggregate.id, { channelId: heaviest.channelId, workshop: heaviest.workshop });
+            const members = quote.groups.filter(group => breakdown.communityChannels.includes(group.channelId));
+            if (breakdown.consolidatorChannelId) {
+                // ECOMM-156: entrega propia del grupo: la hace el taller elegido en la cotización, sin turno.
+                turn = { channelId: breakdown.consolidatorChannelId, workshop: members.find(group => group.channelId === breakdown.consolidatorChannelId)?.workshop ?? '' };
+            } else {
+                // ECOMM-138: consolida el almacén de turno de la rotación. Si tiene pares en el pedido, se queda con los centavos
+                // sobrantes del reparto; si no, solo recibe los pares y las partes del envío de los demás.
+                const heaviest = [...members].sort((a, b) => b.weightKg - a.weightKg)[0];
+                turn = await this.community.assignTurn(ctx, aggregate.id, { channelId: heaviest.channelId, workshop: heaviest.workshop });
+            }
             breakdown.consolidatorChannelId = turn.channelId;
-            breakdown.shares = apportionByWeight(breakdown.total, quote.groups.map(group => ({ key: group.channelId, weightKg: group.weightKg })), turn.channelId);
+            const communityShares = apportionByWeight(breakdown.communityTotal, members.map(group => ({ key: group.channelId, weightKg: group.weightKg })), turn.channelId);
+            for (const [channelId, amount] of communityShares) breakdown.shares.set(channelId, amount);
         }
         const locked: LockedShipping = {
             total: breakdown.total, shares: Object.fromEntries(breakdown.shares), consolidatorChannelId: breakdown.consolidatorChannelId,
-            community: breakdown.community, carriers: Object.fromEntries(breakdown.carriers),
+            community: breakdown.community, carriers: Object.fromEntries(breakdown.carriers), communityChannels: breakdown.communityChannels,
         };
         const value = JSON.stringify({ ...choices, locked });
         await this.connection.getRepository(ctx, Order).update(aggregate.id, { customFields: { marketplaceShipping: value } } as never);
@@ -462,21 +508,23 @@ export class MarketplaceShippingService {
         return breakdown;
     }
 
-    /** Envío comunitario: queda registrado para que los talleres lo coordinen en «Notificaciones». */
+    /** Envío comunitario: queda registrado para que los talleres del grupo lo coordinen en «Notificaciones». */
     private async registerCommunityShipment(ctx: RequestContext, aggregate: Order, breakdown: ShippingBreakdown, turn: { channelId: string; workshop: string }) {
         const quote = await this.quote(ctx, aggregate);
-        const carrierId = [...breakdown.carriers.values()][0];
+        const members = quote.groups.filter(group => breakdown.communityChannels.includes(group.channelId));
+        const carrierId = breakdown.carriers.get(members[0]?.channelId ?? '') ?? [...breakdown.carriers.values()][0];
         const carrier = carrierId ? await this.connection.getRepository(ctx, ShippingCarrier).findOne({ where: { id: Number(carrierId) } }) : null;
         const address = aggregate.shippingAddress;
-        const participants = quote.groups.map(group => ({ channelId: group.channelId, workshop: group.workshop, weightKg: group.weightKg, share: breakdown.shares.get(group.channelId) ?? 0, handedOver: false }));
+        const participants = members.map(group => ({ channelId: group.channelId, workshop: group.workshop, weightKg: group.weightKg, share: breakdown.shares.get(group.channelId) ?? 0, handedOver: false }));
         // El almacén de turno participa aunque no tenga pares en el pedido: así ve el envío y registra la guía.
         if (!participants.some(item => item.channelId === turn.channelId)) participants.push({ channelId: turn.channelId, workshop: turn.workshop, weightKg: 0, share: 0, handedOver: true });
         await this.community.create(ctx, {
             aggregateOrderId: aggregate.id, orderCode: aggregate.code, consolidatorChannelId: turn.channelId,
             carrier: { name: carrier?.name ?? 'Transportista', phone: carrier?.phone ?? '', trackingUrl: carrier?.trackingUrl ?? '' },
             destination: [address?.city, address?.province].filter(Boolean).join(', '),
-            totalWeightKg: quote.community?.weightKg ?? quote.groups.reduce((sum, group) => sum + group.weightKg, 0),
-            cost: breakdown.total,
+            totalWeightKg: members.reduce((sum, group) => sum + group.weightKg, 0),
+            // ECOMM-156: en un envío mixto, solo el costo del grupo comunitario.
+            cost: breakdown.communityTotal,
             participants,
         });
     }

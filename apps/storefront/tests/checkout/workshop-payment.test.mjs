@@ -23,7 +23,8 @@ test('ECOMM-123: un medio se puede elegir solo si lo ofrecen todos los talleres 
 test('ECOMM-123: el paso de pago no muestra los métodos de Vendure y habla de «cada taller» solo con varios', () => {
     const step = read('features/checkout/routes/steps/payment-step.tsx');
     assert.doesNotMatch(step, /paymentMethods\.map|method\.name/, 'sin «Standard Payment» ni otros métodos de Vendure');
-    assert.match(step, /\{multiple && \(\s*<p[^>]*data-multiple-workshops/);
+    // ECOMM-156: un bloque por taller; «Pago a {taller}» solo con varios.
+    assert.match(step, /multiple \? t\("payBlockTitle", \{ workshop: workshop\.name \}\) : t\("payBlockTitleSingle"/);
     const review = read('features/checkout/routes/steps/review-step.tsx');
     assert.match(review, /multiple \? t\("payEachWorkshopShort", \{ count: workshops\.length \}\) : t\("payWorkshopShort"/);
     assert.match(review, /multiple \? t\("manualReserve"\) : t\("manualReserveSingle"/);
@@ -38,7 +39,7 @@ test('ECOMM-123: el paso de pago no muestra los métodos de Vendure y habla de �
 test('ECOMM-123: al reservar se pasa al paso 5, «Pago», con el medio elegido y WhatsApp del taller', () => {
     const flow = read('features/checkout/routes/checkout-flow.tsx');
     assert.match(flow, /\['shipping', 'delivery', 'payment', 'review', 'pay'\]/);
-    assert.match(flow, /<ManualPaymentPanel jobId=\{jobId\} kind=\{paymentKind\} onReservationLost=\{handleReservationLost\} \/>/);
+    assert.match(flow, /<ManualPaymentPanel jobId=\{jobId\} kind=\{paymentKind\} kinds=\{workshopPaymentKinds\} onReservationLost=\{handleReservationLost\} \/>/);
     assert.match(flow, /localStorage\.setItem\(reservationKey\(orderCode\), JSON\.stringify\(job\)\)/, 'se retoma al volver de otra sección o pestaña');
     assert.match(flow, /order\.state === 'ArrangingPayment' \? \{jobId: ACTIVE_ORDER_JOB, kind: null\}/);
     const actions = read('features/checkout/routes/actions.ts');

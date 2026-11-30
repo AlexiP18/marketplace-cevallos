@@ -146,10 +146,11 @@ test('ECOMM-138: el almacén de turno sin pares en el pedido también participa,
     service.quote = async () => ({ community: { weightKg: 3 }, groups: [{ channelId: '3', workshop: 'GUSMAR', weightKg: 2 }, { channelId: '4', workshop: 'Wonderland', weightKg: 1 }] });
     service.connection = { getRepository: () => ({ findOne: async () => ({ name: 'Servientrega', phone: '', trackingUrl: '' }) }) };
     service.community = { create: async (_ctx, input) => created.push(input) };
-    const breakdown = { total: 700, shares: new Map([['3', 467], ['4', 233]]), carriers: new Map([['3', '1'], ['4', '1']]) };
+    const breakdown = { total: 700, shares: new Map([['3', 467], ['4', 233]]), carriers: new Map([['3', '1'], ['4', '1']]), communityChannels: ['3', '4'], communityTotal: 700 };
     await service.registerCommunityShipment({}, { id: 1, code: 'ABC', shippingAddress: { city: 'Quito', province: 'Pichincha' } }, breakdown, { channelId: '9', workshop: 'Rossy' });
     assert.equal(created[0].consolidatorChannelId, '9');
     assert.deepEqual(created[0].participants.map(item => [item.channelId, item.weightKg, item.share]), [['3', 2, 467], ['4', 1, 233], ['9', 0, 0]]);
+    assert.equal(created[0].cost, 700);
 });
 
 test('ECOMM-138: migración, API, dashboard y peso del producto en libras', () => {

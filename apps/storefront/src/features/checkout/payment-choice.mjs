@@ -4,7 +4,7 @@
  */
 
 /** @typedef {'transfer' | 'wallet' | 'paypal'} WorkshopPaymentKind */
-/** @typedef {{code: string, name: string, acceptsTransfer?: boolean, acceptsWallet?: boolean, acceptsPayPal?: boolean}} CartWorkshop */
+/** @typedef {{code: string, name: string, slug?: string, acceptsTransfer?: boolean, acceptsWallet?: boolean, acceptsPayPal?: boolean}} CartWorkshop */
 
 /** @type {WorkshopPaymentKind[]} */
 export const PAYMENT_KINDS = ['transfer', 'wallet', 'paypal'];
@@ -57,4 +57,52 @@ export function workshopAccepts(workshop, kind) {
 export function paymentAvailability(workshops, kind) {
     const missing = workshops.filter(workshop => !workshopAccepts(workshop, kind)).map(workshop => workshop.name);
     return {available: workshops.length > 0 && missing.length === 0, missing};
+}
+
+/**
+ * ECOMM-156: líneas del pedido agrupadas por taller, en el orden en que aparecen. Las líneas sin taller conocido (el
+ * carrito todavía no lo leyó) van en un grupo sin nombre.
+ * @template T
+ * @param {T[]} lines
+ * @param {(line: T) => CartWorkshop | null | undefined} workshopOf
+ * @returns {{workshop: CartWorkshop | null, lines: T[]}[]}
+ */
+export function linesByWorkshop(lines, workshopOf) {
+    /** @type {Map<string, {workshop: CartWorkshop | null, lines: T[]}>} */
+    const groups = new Map();
+    for (const line of lines) {
+        const workshop = workshopOf(line) ?? null;
+        const key = workshop?.code ?? '';
+        const group = groups.get(key) ?? {workshop, lines: []};
+        group.lines.push(line);
+        groups.set(key, group);
+    }
+    return [...groups.values()];
+}
+
+/**
+ * ECOMM-156: medios que ofrece un taller, en el orden de la tienda.
+ * @param {CartWorkshop} workshop
+ * @returns {WorkshopPaymentKind[]}
+ */
+export function workshopKinds(workshop) {
+    return PAYMENT_KINDS.filter(kind => workshopAccepts(workshop, kind));
+}
+
+/**
+ * ECOMM-156: el medio elegido para cada taller, si todavía lo ofrece; si un taller ofrece uno solo, ese.
+ * @param {CartWorkshop[]} workshops
+ * @param {Record<string, WorkshopPaymentKind | undefined>} chosen
+ * @returns {Record<string, WorkshopPaymentKind>}
+ */
+export function resolvedWorkshopKinds(workshops, chosen) {
+    /** @type {Record<string, WorkshopPaymentKind>} */
+    const result = {};
+    for (const workshop of workshops) {
+        const kinds = workshopKinds(workshop);
+        const pick = chosen[workshop.code];
+        if (pick && kinds.includes(pick)) result[workshop.code] = pick;
+        else if (kinds.length === 1) result[workshop.code] = kinds[0];
+    }
+    return result;
 }
