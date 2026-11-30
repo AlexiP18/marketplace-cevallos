@@ -60,8 +60,9 @@ test('ECOMM-146: Envíos del almacén devuelve la lista base con «offered» (no
 
 test('ECOMM-146: rechazo en dos pasos, aviso al despachar y chip «Listo»', () => {
     const page = read('src/plugins/warehouse/dashboard/dispatch-page.tsx');
-    assert.match(page, /\{!rejecting && <Button variant="outline" className="text-destructive" disabled=\{busy\} onClick=\{\(\) => setRejecting\(true\)\}>/);
-    assert.match(page, /\{rejecting && <div className="flex flex-wrap items-end gap-3 rounded-md bg-destructive\/5 p-3" data-reject-reason>/, 'el motivo solo aparece al elegir rechazar');
+    // ECOMM-164: dos rechazos (retener o liberar la reserva); el motivo sigue apareciendo solo al elegir uno.
+    assert.match(page, /: setRejecting\(option\.mode\)\}>/);
+    assert.match(page, /\{rejecting && <div className=\{`flex flex-wrap items-end gap-3 rounded-md p-3 \$\{rejecting === 'release' \? 'bg-destructive\/5' : 'bg-amber-50 dark:bg-amber-950\/30'\}`\} data-reject-reason=\{rejecting\}>/, 'el motivo solo aparece al elegir rechazar');
     assert.match(page, /toast\.success\(`Pedido \$\{order\.code\} despachado correctamente`/);
     assert.match(page, /onDispatched=\{\(\) => \{ setTab\('SHIPPED'\); setSelected\(order\.id\); \}\}/);
     assert.match(page, /<Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-picked>Listo<\/Badge>/);

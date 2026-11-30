@@ -9,11 +9,13 @@ test('ECOMM-140: el detalle del pedido muestra el transportista y la parte de ca
     const service = Object.create(MarketplaceShippingService.prototype);
     service.workshops = async () => new Map([['3', { name: 'GUSMAR' }], ['4', { name: 'Wonderland' }], ['9', { name: 'Rossy' }]]);
     service.connection = { getRepository: () => ({ find: async () => [{ id: 1, name: 'Servientrega', kind: 'COURIER', logo: { preview: '/logo' } }] }) };
+    // ECOMM-160: WhatsApp del taller de turno.
+    service.community = { contacts: async () => new Map([['9', { channelId: '9', workshop: 'Rossy', whatsapp: '593962646958' }]]) };
     const locked = { total: 690, shares: { 3: 460, 4: 230 }, consolidatorChannelId: '9', community: true, carriers: { 3: '1', 4: '1' } };
     const order = { customFields: { marketplaceShipping: JSON.stringify({ community: true, choices: [{ channelId: '3', carrierId: '1' }], locked }) } };
     assert.deepEqual(await service.orderDetails({}, order), [
-        { channelId: '3', workshop: 'GUSMAR', carrier: 'Servientrega', kind: 'COURIER', logo: { preview: '/logo' }, price: 460, community: true, consolidator: 'Rossy' },
-        { channelId: '4', workshop: 'Wonderland', carrier: 'Servientrega', kind: 'COURIER', logo: { preview: '/logo' }, price: 230, community: true, consolidator: 'Rossy' },
+        { channelId: '3', workshop: 'GUSMAR', carrier: 'Servientrega', kind: 'COURIER', logo: { preview: '/logo' }, price: 460, community: true, consolidator: 'Rossy', consolidatorWhatsapp: '593962646958' },
+        { channelId: '4', workshop: 'Wonderland', carrier: 'Servientrega', kind: 'COURIER', logo: { preview: '/logo' }, price: 230, community: true, consolidator: 'Rossy', consolidatorWhatsapp: '593962646958' },
     ]);
     assert.deepEqual(await service.orderDetails({}, { customFields: {} }), [], 'antes de reservar no hay detalle');
 });
