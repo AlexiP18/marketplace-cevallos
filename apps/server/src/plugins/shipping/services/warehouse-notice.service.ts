@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ID, Order, RequestContext, TransactionalConnection } from '@vendure/core';
-import { In, IsNull, MoreThan } from 'typeorm';
+import { In } from 'typeorm';
 import { ShippingNotification } from '../entities/community-shipment.entity';
 
 /** Avisos de pedidos para el almacén (ECOMM-144): compra nueva, comprobante por revisar y pago confirmado. */
@@ -9,6 +9,12 @@ export type OrderNoticeKind = typeof ORDER_NOTICE_KINDS[number];
 
 const money = (cents: number, currency = 'USD') => new Intl.NumberFormat('es-EC', { style: 'currency', currency }).format(cents / 100);
 const hour = (date: Date) => new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(date);
+
+/** ECOMM-158: estados en los que una compra sigue activa para el aviso en vivo. */
+export const ACTIVE_NOTICE_STATES = {
+    awaitingPayment: ['ArrangingPayment'],
+    paid: ['PaymentAuthorized', 'PaymentSettled', 'PartiallyShipped'],
+} as const;
 
 type SellerOrderRow = { id: number; code: string; channelId: number | null; pairs: number; total: number; currency: string };
 
@@ -62,11 +68,24 @@ export class WarehouseNoticeService {
             `${order.pairs === 1 ? '1 par listo' : `${order.pairs} pares listos`} para alistar y despachar.`, order.id);
     }
 
-    /** Avisos de pedidos sin leer del almacén activo posteriores a `afterId`, para el modal del dashboard. */
-    latest(ctx: RequestContext, afterId?: ID | null) {
-        return this.connection.getRepository(ctx, ShippingNotification).find({
-            where: { channelId: Number(ctx.channelId), readAt: IsNull(), kind: In([...ORDER_NOTICE_KINDS]), ...(afterId ? { id: MoreThan(Number(afterId)) } : {}) },
-            order: { id: 'DESC' }, take: 20,
-        });
+    /**
+     * Avisos de pedidos sin leer del almacén activo posteriores a `afterId`, para el modal del dashboard. ECOMM-158: solo
+     * de compras que siguen activas. «Nueva compra» y «Comprobante por revisar» mientras el pedido espera el pago;
+     * «Pago confirmado» hasta que se despacha. Los pedidos ya despachados, entregados o cancelados no aparecen; siguen en
+     * Notificaciones.
+     */
+    async latest(ctx: RequestContext, afterId?: ID | null) {
+        const params: unknown[] = [Number(ctx.channelId), [...ORDER_NOTICE_KINDS], ACTIVE_NOTICE_STATES.awaitingPayment, ACTIVE_NOTICE_STATES.paid];
+        if (afterId) params.push(Number(afterId));
+        const ids: Array<{ id: number }> = await this.connection.getRepository(ctx, ShippingNotification).query(
+            `SELECT n.id FROM shipping_notification n JOIN "order" o ON o.id = n."orderId"
+              WHERE n."channelId" = $1 AND n."readAt" IS NULL AND n.kind = ANY($2::text[])
+                AND ((n.kind IN ('NEW_ORDER', 'PAYMENT_PROOF') AND o.state = ANY($3::text[])) OR (n.kind = 'PAYMENT_CONFIRMED' AND o.state = ANY($4::text[])))
+                ${afterId ? 'AND n.id > $5' : ''}
+              ORDER BY n.id DESC LIMIT 20`,
+            params,
+        );
+        if (!ids.length) return [];
+        return this.connection.getRepository(ctx, ShippingNotification).find({ where: { id: In(ids.map(row => row.id)) }, order: { id: 'DESC' } });
     }
 }

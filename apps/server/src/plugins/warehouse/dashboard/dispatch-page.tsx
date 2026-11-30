@@ -74,11 +74,22 @@ function Tabs<T extends string>({ value, options, onChange }: { value: T; option
     </div>;
 }
 
+/** Productos que muestra cada tarjeta de pedido; el resto se resume. */
+const CARD_LINES = 3;
+
 function OrderCard({ order, selected, onSelect, extra }: { order: DispatchOrder; selected: boolean; onSelect: () => void; extra: ReactNode }) {
     return <li><button type="button" aria-pressed={selected} onClick={onSelect}
         className={`w-full rounded-md border p-3 text-left text-sm transition-colors hover:bg-muted ${selected ? 'border-primary ring-2 ring-primary' : ''} ${awaitingReview(order) ? 'border-amber-400 bg-amber-50/60 dark:bg-amber-950/40' : ''}`}>
         <span className="flex items-center justify-between gap-2"><strong className="font-mono">{order.code}</strong><span className="tabular-nums">{money(order.total, order.currency)}</span></span>
         <span className="mt-1 block truncate text-muted-foreground">{order.customer || 'Cliente'} · {pairs(order)} par(es)</span>
+        {/* ECOMM-158: los productos de la compra, para reconocer el pedido sin abrirlo. */}
+        <span className="mt-2 block space-y-0.5 border-t pt-2" data-order-card-lines>
+            {order.lines.slice(0, CARD_LINES).map(line => <span key={line.id} className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="min-w-0 truncate" title={line.name}>{line.name}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">× {line.quantity}</span>
+            </span>)}
+            {order.lines.length > CARD_LINES && <span className="block text-xs text-muted-foreground">y {order.lines.length - CARD_LINES} producto(s) más</span>}
+        </span>
         <span className="mt-2 flex flex-wrap gap-1">{extra}</span>
     </button></li>;
 }

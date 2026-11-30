@@ -78,7 +78,8 @@ export function LabelBatchGenerator({
     onOpenPdfPreview: () => void;
 }) {
     return (
-        <div className="space-y-4 rounded-md border p-4">
+        // `contain: inline-size`: la tabla de cantidades (y la lista de productos) se desplazan dentro del bloque sin ensanchar la página.
+        <div className="min-w-0 space-y-4 rounded-md border p-4 [contain:inline-size]" data-label-batch>
             <div>
                 <h2 className="font-medium">Generar etiquetas</h2>
                 <p className="text-sm text-muted-foreground">Indica cuántos pares etiquetar por variante.</p>

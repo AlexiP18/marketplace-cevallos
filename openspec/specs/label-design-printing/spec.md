@@ -111,22 +111,16 @@ El editor de etiquetas SHALL mostrar las plantillas guardadas arriba del lienzo 
 - **WHEN** el almacén abre una plantilla
 - **THEN** esa plantilla queda resaltada y visible en la fila y se carga en el lienzo
 
-### Requirement: Propiedades de la etiqueta junto a las del área
-El editor de etiquetas SHALL mostrar «Propiedades de la etiqueta» (nombre, ancho, alto, margen y cruces de corte) en la columna derecha, encima de las propiedades del área o variable seleccionada. El lienzo SHALL quedar en la columna izquierda, debajo de «Variables y contenido». En pantallas angostas, el editor SHALL mostrarse en una columna con el lienzo antes de las propiedades.
-
-#### Scenario: Escritorio
-- **GIVEN** el almacén en el editor de etiquetas en una pantalla ancha
-- **WHEN** abre una plantilla y selecciona un área
-- **THEN** ve «Propiedades de la etiqueta» arriba de la columna derecha y, debajo, las propiedades del área seleccionada, con el lienzo a la izquierda
-
-#### Scenario: Cambiar el tamaño
-- **GIVEN** el bloque «Propiedades de la etiqueta» en la columna derecha
-- **WHEN** el almacén cambia el ancho o el alto
-- **THEN** el lienzo actualiza su proporción como antes
-
 ### Requirement: Acciones del área seleccionada
 Con un área seleccionada en el lienzo, el editor SHALL mostrar «Editar área» y «Eliminar área» junto a «Guardar plantilla». «Editar área» SHALL llevar a sus propiedades.
 
 #### Scenario: Eliminar un área
 - **WHEN** el administrador selecciona un área y pulsa «Eliminar área»
 - **THEN** el área se quita del lienzo
+
+### Requirement: Propiedades de la etiqueta en una fila y lienzo estable
+«Propiedades de la etiqueta» (nombre, ancho, alto, margen y cruces de corte) SHALL ir arriba del lienzo, en una sola fila que se acomoda al ancho. Elegir un producto en «Generar etiquetas» no SHALL cambiar el tamaño del lienzo ni el de la página. El aviso de logo faltante SHALL indicar «Multivendedor → Mi almacén».
+
+#### Scenario: Producto con muchas tallas
+- **WHEN** el almacenista elige un producto con 14 tallas para generar etiquetas
+- **THEN** la tabla de cantidades se desplaza dentro de su bloque y el lienzo conserva su tamaño

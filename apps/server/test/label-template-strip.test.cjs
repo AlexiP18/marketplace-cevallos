@@ -24,17 +24,16 @@ test('la fila de plantillas no se parte y se recorre con botones', () => {
     assert.match(strip, /querySelector<HTMLElement>\('\[aria-current="true"\]'\)\?\.scrollIntoView/);
 });
 
-// ECOMM-79: «Propiedades de la etiqueta» en la columna derecha, encima de las propiedades del área o variable.
-test('las propiedades de la etiqueta van en la columna derecha, antes de las del área', () => {
+// ECOMM-158 (antes ECOMM-79, en la columna derecha): «Propiedades de la etiqueta» arriba del lienzo, en una sola fila.
+test('las propiedades de la etiqueta van arriba, en una fila, antes del lienzo', () => {
     const page = read('labeling-page.tsx');
+    const strip = page.indexOf('<TemplateStrip ');
+    const properties = page.indexOf('Propiedades de la etiqueta</h2>');
     const section = page.indexOf('<section className="min-w-0 space-y-4 rounded-md border p-4">');
-    const aside = page.indexOf('<aside className="min-w-0 space-y-4">');
-    const properties = page.indexOf('<h2 className="font-medium">Propiedades de la etiqueta</h2>');
-    const areaPanel = page.indexOf('Selecciona un área del lienzo para editarla.');
     assert.equal(page.split('Propiedades de la etiqueta</h2>').length, 2, 'un solo bloque');
-    assert.ok(section > 0 && section < aside, 'lienzo a la izquierda');
-    assert.ok(aside < properties && properties < areaPanel, 'propiedades de la etiqueta arriba del panel del área');
-    const block = page.slice(properties, areaPanel);
+    assert.ok(strip < properties && properties < section, 'bajo las plantillas y sobre el lienzo');
+    const block = page.slice(page.lastIndexOf('<div', properties), section);
+    assert.match(block, /className="flex flex-wrap items-end gap-3 rounded-md border p-3 text-sm" data-label-properties/);
     for (const field of ['Nombre<input', 'Ancho<input', 'Alto<input', 'Margen (unidades)<input', 'Cruces de corte']) assert.ok(block.includes(field), field);
-    assert.doesNotMatch(block, /min-w-max|overflow-x-auto/, 'los campos se acomodan al ancho de la columna');
+    assert.doesNotMatch(block, /min-w-max|overflow-x-auto/, 'los campos se acomodan al ancho');
 });

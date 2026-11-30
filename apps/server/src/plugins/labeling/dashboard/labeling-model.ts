@@ -182,7 +182,7 @@ export async function iconImage(icon: LucideIcon, color: string) {
 }
 
 export function logoNotice(status: NonNullable<LabelVariant['businessLogo']>['status'], canChoose = false) {
-    if (status === 'MISSING') return 'El negocio asociado no tiene logo. Agrégalo en Multivendedor → Vendedores.';
+    if (status === 'MISSING') return 'El negocio asociado no tiene logo. Agrégalo en Multivendedor → Mi almacén.';
     if (status === 'AMBIGUOUS') return 'El producto pertenece a varios negocios. Selecciona el negocio para esta etiqueta.';
     if (status === 'NO_SELLER') return canChoose ? 'El producto no tiene un negocio asociado. Selecciona el negocio para esta etiqueta.' : 'No se encontró un negocio asociado al producto en este canal.';
     return '';
