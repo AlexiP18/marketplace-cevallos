@@ -269,6 +269,19 @@
     "ownDeliveryContactTitle": "Eigene Lieferung von {workshop}",
     "ownDeliveryContactBody": "{workshop} sammelt die Paare der Gruppe und liefert sie dir. Schreib ihr, um die Lieferung abzustimmen.",
     "communityTurnWhatsapp": "Per WhatsApp schreiben",
-    "communityTurnMessage": "Hallo {workshop}, ich bestelle gleich bei CalzArte mit Gemeinschaftsversand. Kannst du mir ein paar Fragen zum Versand beantworten?"
+    "communityTurnMessage": "Hallo {workshop}, ich bestelle gleich bei CalzArte mit Gemeinschaftsversand. Kannst du mir ein paar Fragen zum Versand beantworten?",
+    "paymentTabsLabel": "Zahlung an jede Werkstatt",
+    "paymentStatus": {
+      "due": "Offen",
+      "review": "In Prüfung",
+      "paid": "Bezahlt",
+      "rejected": "Abgelehnt"
+    },
+    "paymentStatusHint": {
+      "due": "Du hast {workshop} noch nicht bezahlt. Wähle die Zahlungsart und sende den Beleg vor Ablauf der Frist.",
+      "review": "{workshop} prüft deinen Beleg. Wir melden uns, sobald er bestätigt ist.",
+      "paid": "{workshop} hat deine Zahlung bestätigt. Du musst nichts weiter tun.",
+      "rejected": "{workshop} hat deinen Beleg abgelehnt. Prüfe den Grund und sende vor Ablauf der Frist einen neuen."
+    }
   }
 }

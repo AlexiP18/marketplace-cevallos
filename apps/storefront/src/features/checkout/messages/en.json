@@ -269,6 +269,19 @@
     "ownDeliveryContactTitle": "Own delivery by {workshop}",
     "ownDeliveryContactBody": "{workshop} gathers the group’s pairs and delivers them to you. Message them to arrange delivery.",
     "communityTurnWhatsapp": "Message on WhatsApp",
-    "communityTurnMessage": "Hi {workshop}, I’m about to order on CalzArte with community shipping. Could you help me with a few questions about the shipment?"
+    "communityTurnMessage": "Hi {workshop}, I’m about to order on CalzArte with community shipping. Could you help me with a few questions about the shipment?",
+    "paymentTabsLabel": "Payment to each workshop",
+    "paymentStatus": {
+      "due": "To pay",
+      "review": "In review",
+      "paid": "Paid",
+      "rejected": "Rejected"
+    },
+    "paymentStatusHint": {
+      "due": "You haven’t paid {workshop} yet. Choose how to pay and send the receipt before the deadline.",
+      "review": "{workshop} is reviewing your receipt. We’ll let you know when it’s approved.",
+      "paid": "{workshop} confirmed your payment. Nothing else to do.",
+      "rejected": "{workshop} rejected your receipt. Check the reason and send a new one before the deadline."
+    }
   }
 }

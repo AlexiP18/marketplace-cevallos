@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
-import { BadgePercent, CheckCircle2, Clock3, ExternalLink, Globe, Hourglass, Landmark, LifeBuoy, Loader2, QrCode, TicketPercent, XCircle } from "lucide-react";
+import { BadgePercent, CheckCircle2, CircleDashed, Clock3, ExternalLink, Globe, Hourglass, Info, Landmark, LifeBuoy, Loader2, QrCode, Store, TicketPercent, XCircle } from "lucide-react";
 import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,7 +19,9 @@ import { PayPalButton } from "./paypal-button";
 import { Link, useRouter } from "@/platform/i18n/navigation";
 import { Input } from "@/components/ui/input";
 import { playFeedback } from "@/features/shopping/preferences";
-import type { WorkshopPaymentKind } from "../../payment-choice.mjs";
+import { initialPaymentTab, workshopPaymentStatus, type WorkshopPaymentKind, type WorkshopPaymentStatus } from "../../payment-choice.mjs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip } from "@/components/ui/tooltip";
 import { whatsappPayHref, WhatsappPayLink, WhatsappQuickLink } from "../../whatsapp-pay-link";
 
 /**
@@ -43,6 +45,8 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
   const client = useQueryClient();
   const router = useRouter();
   const queryKey = ["payment-instructions", jobId || orderCode];
+  // ECOMM-161: pestaña elegida por el comprador; sin elección, la del primer taller con algo por hacer.
+  const [tab, setTab] = useState("");
   const instructions = useQuery({
     queryKey,
     queryFn: async () => {
@@ -75,6 +79,19 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
   const done = items.every((item) => item.paid || item.proofStatus === "PENDING" || item.proofStatus === "APPROVED");
   const allPaid = items.every((item) => item.paid);
   if (variant === "order" && done && items.length) return <OrderPaymentStatus items={items} allPaid={allPaid} paymentSent={paymentSent} />;
+  const activeTab = items.some((item) => item.channelCode === tab) ? tab : initialPaymentTab(items);
+  const renderPayment = (item: PaymentInstruction) => (
+    <WorkshopPayment
+      key={item.channelCode}
+      jobId={jobId}
+      orderCode={orderCode ?? details.orderCode ?? null}
+      instruction={item}
+      details={details}
+      kind={kinds[item.channelCode] ?? kind ?? null}
+      onSent={() => client.invalidateQueries({ queryKey })}
+      onCouponChanged={() => { void client.invalidateQueries({ queryKey }); void client.invalidateQueries({ queryKey: ["catalog-cart"] }); router.refresh(); }}
+    />
+  );
   // ECOMM-123: «cada taller» solo con varios talleres.
   const title = items.length > 1 ? t("manualInstructionsTitle") : t("payToSingleTitle", { workshop: items[0]?.workshop ?? "" });
   return (
@@ -83,18 +100,35 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
         <h3 className="font-semibold text-lg">{title}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{t(kind && !Object.keys(kinds).length ? `payStepHelp.${kind}` : "manualInstructionsHelp")}</p>
       </div>
-      {items.map((item) => (
-        <WorkshopPayment
-          key={item.channelCode}
-          jobId={jobId}
-          orderCode={orderCode ?? details.orderCode ?? null}
-          instruction={item}
-          details={details}
-          kind={kinds[item.channelCode] ?? kind ?? null}
-          onSent={() => client.invalidateQueries({ queryKey })}
-          onCouponChanged={() => { void client.invalidateQueries({ queryKey }); void client.invalidateQueries({ queryKey: ["catalog-cart"] }); router.refresh(); }}
-        />
-      ))}
+      {items.length > 1 ? (
+        // ECOMM-161: una pestaña por taller con su estado; los paneles siguen montados para no perder un comprobante a medias.
+        <Tabs value={activeTab} onValueChange={(value) => setTab(String(value))} data-payment-tabs>
+          <TabsList aria-label={t("paymentTabsLabel")}>
+            {items.map((item) => {
+              const status = workshopPaymentStatus(item);
+              return (
+                <TabsTrigger key={item.channelCode} value={item.channelCode} data-payment-tab={item.channelCode}>
+                  <Store className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="max-w-40 truncate">{item.workshop}</span>
+                  <Tooltip content={t(`paymentStatusHint.${status}`, { workshop: item.workshop })}>
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[status]}`} data-payment-status={status}>
+                      {STATUS_ICONS[status]}{t(`paymentStatus.${status}`)}
+                    </span>
+                  </Tooltip>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+          {items.map((item) => (
+            <TabsContent key={item.channelCode} value={item.channelCode} keepMounted className="space-y-3">
+              <p className="flex items-start gap-2 text-sm text-muted-foreground" data-payment-status-hint>
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t(`paymentStatusHint.${workshopPaymentStatus(item)}`, { workshop: item.workshop })}
+              </p>
+              {renderPayment(item)}
+            </TabsContent>
+          ))}
+        </Tabs>
+      ) : items.map(renderPayment)}
       {done && (
         <div role="status" className="space-y-3 border border-primary p-4 text-sm">
           {/* ECOMM-133: el aviso de «todos los talleres» solo tiene sentido con varios; con uno basta el estado de su tarjeta. */}
@@ -109,6 +143,20 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
 }
 
 type PaymentDetails = Omit<PaymentInstructionsResult, "instructions" | "error">;
+
+/** ECOMM-161: color e icono de cada estado del pago (el texto del badge dice el estado; el color no es la única pista). */
+const STATUS_STYLES: Record<WorkshopPaymentStatus, string> = {
+  due: "border-amber-500/40 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
+  review: "border-sky-500/40 bg-sky-50 text-sky-900 dark:bg-sky-950/40 dark:text-sky-200",
+  paid: "border-emerald-600/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200",
+  rejected: "border-destructive/40 bg-destructive/10 text-destructive",
+};
+const STATUS_ICONS: Record<WorkshopPaymentStatus, ReactNode> = {
+  due: <CircleDashed className="size-3.5" aria-hidden="true" />,
+  review: <Clock3 className="size-3.5" aria-hidden="true" />,
+  paid: <CheckCircle2 className="size-3.5" aria-hidden="true" />,
+  rejected: <XCircle className="size-3.5" aria-hidden="true" />,
+};
 
 /** Un dato de la cuenta, con botón para copiarlo si sirve para pegarlo en la app del banco. */
 function TransferRow({ label, value, copy, mono }: { label: string; value: ReactNode; copy?: string; mono?: boolean }) {
@@ -244,6 +292,9 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
           <Price value={instruction.amount} currencyCode={instruction.currencyCode} />
         </p>
       </div>
+      {/* ECOMM-157: cupón del taller, mientras esa parte sigue sin pagar ni con comprobante enviado. ECOMM-161: junto al
+          importe de ese taller, dentro de su pestaña. */}
+      {canSend && <WorkshopCoupon instruction={instruction} orderCode={orderCode} onChanged={onCouponChanged} />}
       {!instruction.acceptsManualPayment && !instruction.paypal && !paid && <p role="alert" className="text-sm text-destructive">{t("workshopNoManualPayment")}</p>}
 
       {/* ECOMM-123: coordinar el pago y la entrega con el taller por WhatsApp (app en el celular, WhatsApp Web en la computadora). */}
@@ -263,9 +314,6 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
           )}
         </div>
       )}
-
-      {/* ECOMM-157: cupón del taller, mientras esa parte sigue sin pagar ni con comprobante enviado. */}
-      {canSend && <WorkshopCoupon instruction={instruction} orderCode={orderCode} onChanged={onCouponChanged} />}
 
       {paid && (
         <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("workshopPaid")}</p>

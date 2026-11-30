@@ -106,3 +106,29 @@ export function resolvedWorkshopKinds(workshops, chosen) {
     }
     return result;
 }
+
+/** @typedef {'due' | 'review' | 'paid' | 'rejected'} WorkshopPaymentStatus */
+
+/**
+ * ECOMM-161: estado del pago de un taller para su pestaña del paso «Pago»: por pagar, comprobante en revisión, pagado o
+ * comprobante rechazado (hay que enviar otro).
+ * @param {{paid: boolean, proofStatus: string | null}} instruction
+ * @returns {WorkshopPaymentStatus}
+ */
+export function workshopPaymentStatus(instruction) {
+    if (instruction.paid || instruction.proofStatus === 'APPROVED') return 'paid';
+    if (instruction.proofStatus === 'PENDING') return 'review';
+    if (instruction.proofStatus === 'REJECTED') return 'rejected';
+    return 'due';
+}
+
+/**
+ * ECOMM-161: pestaña que se abre primero: la del primer taller con algo por hacer (rechazado antes que por pagar); si
+ * no queda nada, la del primero.
+ * @param {Array<{channelCode: string, paid: boolean, proofStatus: string | null}>} items
+ * @returns {string}
+ */
+export function initialPaymentTab(items) {
+    const pick = (/** @type {WorkshopPaymentStatus} */ status) => items.find(item => workshopPaymentStatus(item) === status);
+    return (pick('rejected') ?? pick('due') ?? items[0])?.channelCode ?? '';
+}

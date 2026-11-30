@@ -269,6 +269,19 @@
     "ownDeliveryContactTitle": "Entrega propia de {workshop}",
     "ownDeliveryContactBody": "{workshop} junta los pares del grupo y te los entrega. Escríbele para coordinar la entrega.",
     "communityTurnWhatsapp": "Escribir por WhatsApp",
-    "communityTurnMessage": "Hola {workshop}, voy a hacer un pedido en CalzArte con envío comunitario. ¿Me ayudas con unas preguntas sobre el envío?"
+    "communityTurnMessage": "Hola {workshop}, voy a hacer un pedido en CalzArte con envío comunitario. ¿Me ayudas con unas preguntas sobre el envío?",
+    "paymentTabsLabel": "Pago a cada taller",
+    "paymentStatus": {
+      "due": "Por pagar",
+      "review": "En revisión",
+      "paid": "Pagado",
+      "rejected": "Rechazado"
+    },
+    "paymentStatusHint": {
+      "due": "Aún no pagas a {workshop}. Elige cómo pagar y envía el comprobante antes del plazo.",
+      "review": "{workshop} está revisando tu comprobante. Te avisaremos cuando lo apruebe.",
+      "paid": "{workshop} confirmó tu pago. No tienes que hacer nada más.",
+      "rejected": "{workshop} rechazó tu comprobante. Revisa el motivo y envía uno nuevo antes del plazo."
+    }
   }
 }
