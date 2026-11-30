@@ -79,17 +79,24 @@ export function OrderProgressBadge({code, initial, initialState}: {code: string;
         setRejectionOpen(true);
     }, [code, rejectedKey]);
     const several = (progress?.workshops.length ?? 0) > 1;
-    return <div className="flex flex-col items-end gap-2" data-order-progress>
-        <span role="status" aria-live="polite"><StageBadge stage={stage}/></span>
-        {several && <ul className="space-y-1 text-right text-xs" aria-label={t('byWorkshop')}>
-            {progress!.workshops.map(item => <li key={item.orderCode} className="flex flex-wrap items-center justify-end gap-2">
-                <span className="text-muted-foreground">{item.workshop}</span>
-                <StageBadge stage={item.stage}/>
-                {item.stage === 'PICKING' && <span className="text-muted-foreground">{t('pairs', {scanned: item.scanned, pairs: item.pairs})}</span>}
+    // ECOMM-155: el estado general y el «en vivo» en una fila; el avance de cada taller en tarjetas alineadas, debajo.
+    return <div className="flex min-w-0 flex-col gap-2 sm:items-end" data-order-progress>
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <span role="status" aria-live="polite"><StageBadge stage={stage}/></span>
+            {!FINAL.includes(stage) && <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true"/>{t('live')}
+            </span>}
+        </div>
+        {several && <ul className="grid w-full gap-1.5 sm:w-auto" aria-label={t('byWorkshop')} data-progress-workshops>
+            {progress!.workshops.map(item => <li key={item.orderCode} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border bg-background px-2.5 py-1.5 text-xs">
+                <span className="flex min-w-0 items-center gap-1.5 font-medium"><Store className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/><span className="truncate">{item.workshop}</span></span>
+                <span className="flex items-center gap-2">
+                    {item.stage === 'PICKING' && <span className="text-muted-foreground">{t('pairs', {scanned: item.scanned, pairs: item.pairs})}</span>}
+                    <StageBadge stage={item.stage}/>
+                </span>
             </li>)}
         </ul>}
         {!several && progress?.workshops[0]?.stage === 'PICKING' && <span className="text-xs text-muted-foreground">{t('pairs', {scanned: progress.workshops[0].scanned, pairs: progress.workshops[0].pairs})}</span>}
-        {!FINAL.includes(stage) && <span className="text-[11px] text-muted-foreground">{t('live')}</span>}
         {rejected.length > 0 && <button type="button" onClick={() => setRejectionOpen(true)} data-proof-rejected
             className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200 dark:hover:bg-red-950/70">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true"/>{t('rejectedShort')} · {t('seeReason')}

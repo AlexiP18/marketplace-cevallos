@@ -158,6 +158,15 @@
     "reputationStatusANNULLED": "Annulled",
     "reputationStatusRESOLVED": "Resolved",
     "reputationClosed": "{status} on {date}: {reason}",
-    "reputationHelp": "Think it's a mistake? Write to the workshop from your order or to “Help & support”."
+    "reputationHelp": "Think it's a mistake? Write to the workshop from your order or to “Help & support”.",
+    "orderLabel": "Order",
+    "placedOnAt": "Placed on {date} at {time}",
+    "headerTotal": "Total paid or to pay",
+    "headerPairs": "Pairs",
+    "headerPairsValue": "{count, plural, one {# pair} other {# pairs}} · {lines, plural, one {# product} other {# products}}",
+    "headerWorkshops": "{count, plural, one {Workshop} other {Workshops}}",
+    "headerShipping": "Shipping",
+    "headerShippingFree": "Free",
+    "headerCommunity": "Community shipping"
   }
 }

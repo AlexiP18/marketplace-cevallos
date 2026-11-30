@@ -1,7 +1,7 @@
 'use client';
 
 import {use, type ReactNode} from 'react';
-import {ChevronLeft, CreditCard, MapPin, Package, Phone, ReceiptText, Store, Truck, Users} from 'lucide-react';
+import {CalendarDays, ChevronLeft, CreditCard, MapPin, Package, Phone, ReceiptText, Store, Truck, Users} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Separator} from '@/components/ui/separator';
@@ -12,7 +12,7 @@ import {Price} from '@/features/pricing/price';
 import {OrderProgressBadge} from '@/features/orders/order-progress';
 import {ReservationCountdown, ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
 import {OrderPaymentPanel} from '@/features/checkout/order-payment';
-import {formatDate} from '@/platform/i18n/format';
+import {formatDate, formatTime} from '@/platform/i18n/format';
 import {useLocale, useTranslations} from 'next-intl';
 import type {ResultOf} from '@/platform/vendure/graphql';
 import type {GetOrderDetailQuery, OrderLineWorkshop, OrderProgress, OrderShippingDetail} from '@/features/account/graphql';
@@ -35,6 +35,14 @@ const NO_NOTICE = Promise.resolve(false);
 const NO_EXTRAS = Promise.resolve<OrderExtras>(null);
 const PAYMENT_STATES = ['Created', 'Authorized', 'Settled', 'Declined', 'Cancelled', 'Error'] as const;
 const PAYMENT_METHODS = ['transferencia-validada', 'paypal', 'payphone'] as const;
+
+/** ECOMM-155: dato clave de la cabecera del pedido, con su ícono y etiqueta. */
+function HeaderFact({icon, label, children}: {icon: ReactNode; label: string; children: ReactNode}) {
+    return <div className="min-w-0 bg-card px-5 py-3">
+        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="text-primary" aria-hidden="true">{icon}</span>{label}</dt>
+        <dd className="mt-1 font-semibold tabular-nums">{children}</dd>
+    </div>;
+}
 
 /** ECOMM-140: tarjeta lateral con ícono, para direcciones, envío y pago. */
 function InfoCard({icon, title, children, testId}: {icon: ReactNode; title: string; children: ReactNode; testId: string}) {
@@ -82,26 +90,49 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
     const community = shippingDetails.some(detail => detail.community);
     // ECOMM-140: el pago y el plazo solo mientras el pedido espera el pago; con el pago confirmado no se repiten avisos.
     const awaitingPayment = order.state === 'ArrangingPayment';
+    const pairs = order.lines.reduce((sum, line) => sum + line.quantity, 0);
+    const workshops = [...new Set([...workshopOf.values()].filter((name): name is string => Boolean(name)))];
+    const carriers = [...new Set(shippingDetails.map(detail => detail.carrier))];
     const sameAddress = order.billingAddress && order.shippingAddress && JSON.stringify(order.billingAddress) === JSON.stringify(order.shippingAddress);
 
     return (
         <div>
-            <div className="mb-6">
-                <Button render={<Link href="/account/orders" />} nativeButton={false} variant="ghost" size="sm" className="mb-4">
+            {/* ECOMM-155: cabecera con el código, la fecha y hora, el avance y los datos clave del pedido. */}
+            <header className="mb-6 space-y-4">
+                <Button render={<Link href="/account/orders" />} nativeButton={false} variant="ghost" size="sm">
                         <ChevronLeft className="h-4 w-4 mr-2"/>
                         {t('backToOrders')}
                 </Button>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                        <h1 className="break-all text-3xl font-bold">{t('order', {code: order.code})}</h1>
-                        <p className="text-muted-foreground mt-1">
-                            {t('placedOn', {date: formatDate(order.createdAt, 'long', locale)})}
-                        </p>
+                <Card className="gap-0 overflow-hidden py-0" data-order-header>
+                    <div className="flex flex-col gap-4 border-b bg-muted/30 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0 space-y-1">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden="true">{t('orderLabel')}</p>
+                            <h1 className="break-all font-mono text-2xl font-bold sm:text-3xl"><span className="sr-only">{t('orderLabel')} </span>{order.code}</h1>
+                            <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                                <CalendarDays className="size-4 shrink-0" aria-hidden="true"/>
+                                {t('placedOnAt', {date: formatDate(order.createdAt, 'long', locale), time: formatTime(order.createdAt, locale)})}
+                            </p>
+                        </div>
+                        {/* ECOMM-143: avance según lo que registra el taller (pago, alistamiento, despacho), sin recargar. */}
+                        <OrderProgressBadge code={order.code} initial={extras?.marketplaceProgress ?? null} initialState={order.state}/>
                     </div>
-                    {/* ECOMM-143: avance según lo que registra el taller (pago, alistamiento, despacho), sin recargar. */}
-                    <OrderProgressBadge code={order.code} initial={extras?.marketplaceProgress ?? null} initialState={order.state}/>
-                </div>
-            </div>
+                    <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4" data-order-facts>
+                        <HeaderFact icon={<ReceiptText className="size-4"/>} label={t('headerTotal')}>
+                            <Price value={order.totalWithTax} currencyCode={order.currencyCode}/>
+                        </HeaderFact>
+                        <HeaderFact icon={<Package className="size-4"/>} label={t('headerPairs')}>
+                            {t('headerPairsValue', {count: pairs, lines: order.lines.length})}
+                        </HeaderFact>
+                        <HeaderFact icon={<Store className="size-4"/>} label={t('headerWorkshops', {count: workshops.length || 1})}>
+                            <span className="break-words">{workshops.length ? workshops.join(' · ') : '—'}</span>
+                        </HeaderFact>
+                        <HeaderFact icon={community ? <Users className="size-4"/> : <Truck className="size-4"/>} label={t('headerShipping')}>
+                            <span className="block">{order.shippingWithTax > 0 ? <Price value={order.shippingWithTax} currencyCode={order.currencyCode}/> : t('headerShippingFree')}</span>
+                            <span className="block text-xs font-normal text-muted-foreground">{community ? t('headerCommunity') : carriers.length ? carriers.join(' · ') : '—'}</span>
+                        </HeaderFact>
+                    </dl>
+                </Card>
+            </header>
 
             {awaitingPayment && <>
                 <ReservationCountdown orderCode={order.code} />

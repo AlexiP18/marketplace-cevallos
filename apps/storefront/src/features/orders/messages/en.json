@@ -35,7 +35,9 @@
     "floatingEnded": "Time is up",
     "floatingExpand": "Time to pay: {clock}. Show the timer",
     "floatingMinimize": "Minimize the timer",
-    "floatingGoPay": "Go to payment"
+    "floatingGoPay": "Go to payment",
+    "floatingByWorkshop": "Deadline per workshop",
+    "floatingHintSeparate": "Each workshop has its own deadline: pay and upload the proof for each before theirs ends."
   },
   "OrderProgress": {
     "PENDING_PAYMENT": "Pending payment",

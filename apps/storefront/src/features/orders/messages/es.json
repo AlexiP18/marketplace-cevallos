@@ -35,7 +35,9 @@
     "floatingEnded": "Plazo terminado",
     "floatingExpand": "Tiempo para pagar: {clock}. Mostrar el contador",
     "floatingMinimize": "Minimizar el contador",
-    "floatingGoPay": "Ir a pagar"
+    "floatingGoPay": "Ir a pagar",
+    "floatingByWorkshop": "Plazo de cada taller",
+    "floatingHintSeparate": "Cada taller tiene su plazo: paga y sube el comprobante de cada uno antes de que termine el suyo."
   },
   "OrderProgress": {
     "PENDING_PAYMENT": "Pendiente de pago",

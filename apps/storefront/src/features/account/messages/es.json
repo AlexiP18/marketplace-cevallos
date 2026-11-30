@@ -158,6 +158,15 @@
     "reputationStatusANNULLED": "Anulado",
     "reputationStatusRESOLVED": "Resuelto",
     "reputationClosed": "{status} el {date}: {reason}",
-    "reputationHelp": "¿Crees que es un error? Escribe al taller desde tu pedido o a «Ayuda y soporte»."
+    "reputationHelp": "¿Crees que es un error? Escribe al taller desde tu pedido o a «Ayuda y soporte».",
+    "orderLabel": "Pedido",
+    "placedOnAt": "Realizado el {date} a las {time}",
+    "headerTotal": "Total pagado o por pagar",
+    "headerPairs": "Pares",
+    "headerPairsValue": "{count, plural, one {# par} other {# pares}} · {lines, plural, one {# producto} other {# productos}}",
+    "headerWorkshops": "{count, plural, one {Taller} other {Talleres}}",
+    "headerShipping": "Envío",
+    "headerShippingFree": "Sin costo",
+    "headerCommunity": "Envío comunitario"
   }
 }

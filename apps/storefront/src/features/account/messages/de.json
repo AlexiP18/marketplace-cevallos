@@ -158,6 +158,15 @@
     "reputationStatusANNULLED": "Annulliert",
     "reputationStatusRESOLVED": "Erledigt",
     "reputationClosed": "{status} am {date}: {reason}",
-    "reputationHelp": "Glaubst du, das ist ein Fehler? Schreib der Werkstatt aus deiner Bestellung heraus oder an „Hilfe und Support“."
+    "reputationHelp": "Glaubst du, das ist ein Fehler? Schreib der Werkstatt aus deiner Bestellung heraus oder an „Hilfe und Support“.",
+    "orderLabel": "Bestellung",
+    "placedOnAt": "Aufgegeben am {date} um {time}",
+    "headerTotal": "Bezahlt oder zu zahlen",
+    "headerPairs": "Paare",
+    "headerPairsValue": "{count, plural, one {# Paar} other {# Paare}} · {lines, plural, one {# Produkt} other {# Produkte}}",
+    "headerWorkshops": "{count, plural, one {Werkstatt} other {Werkstätten}}",
+    "headerShipping": "Versand",
+    "headerShippingFree": "Kostenlos",
+    "headerCommunity": "Gemeinschaftsversand"
   }
 }

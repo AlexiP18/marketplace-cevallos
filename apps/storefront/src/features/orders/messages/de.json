@@ -35,7 +35,9 @@
     "floatingEnded": "Frist abgelaufen",
     "floatingExpand": "Zeit zum Bezahlen: {clock}. Timer anzeigen",
     "floatingMinimize": "Timer minimieren",
-    "floatingGoPay": "Zur Zahlung"
+    "floatingGoPay": "Zur Zahlung",
+    "floatingByWorkshop": "Frist je Werkstatt",
+    "floatingHintSeparate": "Jede Werkstatt hat ihre eigene Frist: Bezahle und lade den Beleg für jede hoch, bevor ihre abläuft."
   },
   "OrderProgress": {
     "PENDING_PAYMENT": "Zahlung ausstehend",

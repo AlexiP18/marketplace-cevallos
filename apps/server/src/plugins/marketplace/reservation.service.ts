@@ -10,6 +10,7 @@ import { MarketplaceCheckoutHold } from './marketplace-checkout-hold.entity';
 import { WarehouseReservation } from '../warehouse/services/warehouse-reservation';
 import { LessThanOrEqual } from 'typeorm';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
+import { SellerProfileService } from '../multivendor/services/seller-profile.service';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { jobContext } from './job-context';
 import { MarketplaceOrderReservedEvent } from './events/order-reserved.event';
@@ -46,7 +47,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     private pendingCheckout:Array<{id:string;data:{ctx:ReturnType<RequestContext['serialize']>;orderId:ID;sessionId:string};resolve:(job:Job)=>void;reject:(error:unknown)=>void}>=[];
     private flushingCheckout=false;
     private scheduling:Promise<void>=Promise.resolve();
-    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation, private events: EventBus) {}
+    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation, private events: EventBus, private sellerProfiles: SellerProfileService) {}
     async onModuleInit() {
         // Productores con fallo rápido; QueueEvents necesita la conexión bloqueante (maxRetriesPerRequest: null).
         const connection = this.options.redis;
@@ -252,10 +253,16 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         const serverTime = new Date();
         if (!rows.length && this.stock) {
             const hold=await this.stock.get(ctx,Number(orderId));
-            if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime}];
+            if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime,workshop:null}];
+        }
+        // ECOMM-155: nombre del taller de cada reserva, para los contadores separados por taller.
+        const names = new Map<number, string>();
+        for (const channelId of new Set(rows.map(row => row.channelId))) {
+            const profile = await this.sellerProfiles.findByChannel(ctx, channelId).catch(() => null);
+            if (profile) names.set(channelId, profile.businessName);
         }
         return rows.filter(row => ctx.apiType !== 'admin' || ctx.userHasAllPermissions([Permission.SuperAdmin]) || row.channelId === Number(ctx.channelId))
-            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId, startedAt: reservationStart(row, this.options.reservationTtlMinutes) }));
+            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId, startedAt: reservationStart(row, this.options.reservationTtlMinutes), workshop: names.get(row.channelId) ?? null }));
     }
     private async orderLock(ctx: RequestContext, id: ID) {
         await this.connection.getRepository(ctx, Order).query('SELECT id FROM "order" WHERE id = $1 FOR UPDATE', [id]);

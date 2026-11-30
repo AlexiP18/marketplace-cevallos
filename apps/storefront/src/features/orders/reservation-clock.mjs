@@ -40,7 +40,36 @@ export function soonestPendingReservation(rows, elapsedMs) {
     return soonest;
 }
 
-/** @param {number} seconds */
+/**
+ * «4:09» con menos de una hora; «1:05:09» desde una hora (ECOMM-155: un taller puede dar horas de más).
+ * @param {number} seconds
+ */
 export function formatClock(seconds) {
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    const total = Math.max(0, Math.floor(seconds));
+    const hours = Math.floor(total / 3600);
+    const rest = `${String(total % 60).padStart(2, '0')}`;
+    return hours ? `${hours}:${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}:${rest}` : `${Math.floor(total / 60)}:${rest}`;
+}
+
+/**
+ * Reservas pendientes agrupadas por plazo (ECOMM-155): los talleres que vencen a la vez comparten un temporizador; si
+ * un taller dio más tiempo, tiene el suyo. Ordenadas de la que vence antes a la última.
+ * @param {{status: string, expiresAt: string, serverTime: string, orderCode: string, workshop?: string | null}[]} rows
+ * @param {number} elapsedMs
+ * @returns {{seconds: number, expiresAt: string, workshops: string[], orderCodes: string[]}[]}
+ */
+export function pendingTimers(rows, elapsedMs) {
+    /** @type {Map<string, {seconds: number, expiresAt: string, workshops: string[], orderCodes: string[]}>} */
+    const groups = new Map();
+    for (const row of rows) {
+        if (row.status !== 'PENDING') continue;
+        // Plazos a menos de un segundo de distancia son el mismo (los guarda la misma reserva del carrito).
+        const key = String(Math.round(Date.parse(row.expiresAt) / 1000));
+        const group = groups.get(key) ?? {seconds: reservationSecondsLeft(row.expiresAt, row.serverTime, elapsedMs), expiresAt: row.expiresAt, workshops: [], orderCodes: []};
+        group.seconds = Math.min(group.seconds, reservationSecondsLeft(row.expiresAt, row.serverTime, elapsedMs));
+        if (row.workshop && !group.workshops.includes(row.workshop)) group.workshops.push(row.workshop);
+        group.orderCodes.push(row.orderCode);
+        groups.set(key, group);
+    }
+    return [...groups.values()].sort((a, b) => a.seconds - b.seconds);
 }

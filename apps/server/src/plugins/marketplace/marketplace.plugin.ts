@@ -24,7 +24,7 @@ import { EcuadorRegionsService } from './ecuador-regions.service';
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
     "startedAt: cuándo empezó el plazo de pago, para la barra del contador del despacho (ECOMM-154)."
-    type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! startedAt: DateTime }
+    type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! startedAt: DateTime "Taller de la reserva (ECOMM-155)." workshop: String }
     extend type OrderLine { marketplaceWorkshop: JSON }
     extend type Order { marketplaceReservations: [MarketplaceOrderReservation!]! }
     "Contacto público del taller (ECOMM-147), según lo que publica en su página."

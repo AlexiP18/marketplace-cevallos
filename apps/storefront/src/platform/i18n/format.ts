@@ -15,3 +15,11 @@ export function formatDate(dateString: string, format: DateFormat = 'short', loc
 
     return new Date(dateString).toLocaleDateString(toIntlLocale(locale), options);
 }
+
+/**
+ * Hora de un pedido (ECOMM-155), siempre en la hora de Ecuador: así el servidor y el navegador muestran lo mismo.
+ * @param dateString ISO date string
+ */
+export function formatTime(dateString: string, locale: string = 'en'): string {
+    return new Date(dateString).toLocaleTimeString(toIntlLocale(locale), {hour: '2-digit', minute: '2-digit', timeZone: 'America/Guayaquil'});
+}
