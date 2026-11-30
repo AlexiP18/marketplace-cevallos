@@ -232,7 +232,15 @@ async function main() {
         assert.equal((await variantsService.findOne(ctx, variant.id))?.price, (await variantsService.findOne(sellerCtx, variant.id))?.price, 'El precio público debe reflejar el del propietario');
         const products = app.get(ProductService);
         const intentionallyDisabled = await products.create(sellerCtx, { enabled: false, translations: [{ languageCode: sellerCtx.languageCode, name: 'Control desactivado', slug: `disabled-${Date.now()}`, description: '' }] });
-        await app.get(SellerProfileService).suspend(ctx, seller.id, 'Prueba de aislamiento');
+        const profiles = app.get(SellerProfileService);
+        // ECOMM-162: con ventas en curso (los pedidos de esta prueba) no se puede suspender el taller.
+        if (await profiles.activeSales(ctx, seller.channel.id) > 0) {
+            await assert.rejects(profiles.suspend(ctx, seller.id, 'Prueba de aislamiento'), /ventas? en curso/);
+            // Lo que sigue prueba que suspender desactiva sus productos: se simula el taller sin ventas en curso.
+            (profiles as any).activeSales = async () => 0;
+        }
+        await profiles.suspend(ctx, seller.id, 'Prueba de aislamiento');
+        delete (profiles as any).activeSales;
         assert.equal((await products.findOne(ctx, variant.productId))?.enabled, false);
         await app.get(SellerProfileService).approve(ctx, seller.id);
         assert.equal((await products.findOne(ctx, variant.productId))?.enabled, true);
