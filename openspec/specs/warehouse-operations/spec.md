@@ -81,11 +81,11 @@ Las consultas y mutaciones de bodega SHALL exigir sesión y SHALL limitar percha
 - **THEN** la operación se rechaza sin cambiar ninguna existencia
 
 ### Requirement: Validación de comprobantes RF-07
-El despachador o administrador SHALL adjuntar un comprobante JPG, PNG o PDF de hasta 512 KB, con referencia, institución e importe exacto del pedido. El archivo SHALL guardarse en la base de datos con acceso por canal, sin URL pública. Aprobar SHALL registrar un pago manual confirmado y comprometer la reserva. El motivo de rechazo SHALL pedirse solo al elegir «Rechazar y liberar reserva», con confirmación.
+El despachador o administrador SHALL adjuntar un comprobante JPG, PNG o PDF de hasta 512 KB, con referencia, institución e importe exacto del pedido. El archivo SHALL guardarse en la base de datos con acceso por canal, sin URL pública. Aprobar SHALL registrar un pago manual confirmado y comprometer la reserva. «Aprobar pago», «Rechazar y retener reserva» y «Rechazar y liberar reserva» SHALL ir juntos; el motivo SHALL pedirse solo al elegir un rechazo, con confirmación.
 
 #### Scenario: Aprobación y liberación de reservas
 - **WHEN** se intenta registrar, aprobar o rechazar un pago del almacén
-- **THEN** La mutación nativa addManualPaymentToOrder SHALL rechazarse por API para impedir omitir el comprobante, incluso si se utiliza un alias o el nombre de una pasarela. Las llamadas internas que distribuyen un pago verificado entre subórdenes SHALL conservarse. Aprobar el pago no SHALL descontar físicamente el mismo par antes del fulfillment; la salida física única se registra al despachar conforme RF-09. El rechazo SHALL exigir motivo y cancelar el pedido para liberar sus reservas. El registro SHALL conservar usuario y fecha de la decisión.
+- **THEN** La mutación nativa addManualPaymentToOrder SHALL rechazarse por API para impedir omitir el comprobante, incluso si se utiliza un alias o el nombre de una pasarela. Las llamadas internas que distribuyen un pago verificado entre subórdenes SHALL conservarse. Aprobar el pago no SHALL descontar físicamente el mismo par antes del fulfillment; la salida física única se registra al despachar conforme RF-09. El rechazo SHALL exigir motivo. Liberar la reserva SHALL cancelar el pedido. El registro SHALL conservar usuario y fecha de la decisión.
 
 #### Scenario: Rechazo de comprobante
 - **GIVEN** un comprobante pendiente en el canal del almacén
@@ -94,7 +94,7 @@ El despachador o administrador SHALL adjuntar un comprobante JPG, PNG o PDF de h
 
 #### Scenario: Revisión sin rechazar
 - **WHEN** el despachador abre un comprobante por revisar
-- **THEN** ve «Aprobar pago» y «Rechazar y liberar reserva», sin el campo del motivo hasta elegir rechazar
+- **THEN** ve «Aprobar pago», «Rechazar y retener reserva» y «Rechazar y liberar reserva», cada uno con lo que provoca, sin el campo del motivo hasta elegir un rechazo
 
 ### Requirement: Despacho y nota de entrega RF-09
 El despacho SHALL tener transportista, guía, costo, peso, valor del paquete y una guía de remisión, una de envío y una factura adjuntas, como máximo una de cada tipo, que SHALL poder enviarse al comprador. «Por despachar» SHALL mostrar primero los alistados, en el orden en que se terminaron, con «Listo». El servidor SHALL exigir pago confirmado y todos los pares escaneados. Al despachar SHALL avisarse el éxito. El dashboard SHALL generar la nota PDF de entrega.
@@ -242,12 +242,17 @@ Los botones +10 min, +30 min y +1 h del contador SHALL sumar ese tiempo al plazo
 - **THEN** el servidor lo rechaza porque el plazo pasaría de 72 horas desde ahora
 
 ### Requirement: Aviso en vivo solo de compras activas
-El modal de avisos del almacén SHALL listar solo compras activas: «Nueva compra» y «Comprobante por revisar» mientras el pedido espera el pago, y «Pago confirmado» hasta que se despacha. No SHALL listar pedidos despachados, entregados ni cancelados; Notificaciones SHALL conservar el historial.
+El modal de avisos del almacén SHALL listar solo compras activas: «Nueva compra» y «Comprobante por revisar» mientras el pedido espera el pago, y «Pago confirmado» hasta que se despacha. No SHALL listar pedidos despachados, entregados ni cancelados; Notificaciones SHALL conservar el historial. Al entrar al dashboard, el modal SHALL abrirse una vez por inicio de sesión con todos los avisos activos sin leer.
 
 #### Scenario: Pedido ya despachado
 - **GIVEN** un aviso «Nueva compra» sin leer de un pedido que ya se despachó
 - **WHEN** el almacenista entra al dashboard
 - **THEN** el modal no lo muestra y el aviso sigue en Notificaciones
+
+#### Scenario: Volver a entrar en la misma pestaña
+- **GIVEN** una compra que espera el pago y el almacenista que ya vio el modal
+- **WHEN** cierra sesión y vuelve a entrar en la misma pestaña del navegador
+- **THEN** el modal vuelve a abrirse con esa compra
 
 ### Requirement: Productos en las tarjetas de Pagos y despacho
 Cada tarjeta de pedido de Pagos y despacho SHALL mostrar los productos de la compra con su cantidad (hasta tres y cuántos más hay).
@@ -255,3 +260,11 @@ Cada tarjeta de pedido de Pagos y despacho SHALL mostrar los productos de la com
 #### Scenario: Pedido con cuatro productos
 - **WHEN** el despachador ve un pedido con cuatro productos
 - **THEN** la tarjeta muestra los tres primeros con su cantidad y «y 1 producto(s) más»
+
+### Requirement: Rechazo que retiene la reserva
+«Rechazar y retener reserva» SHALL rechazar el comprobante con su motivo sin cancelar el pedido: los pares SHALL seguir reservados y el plazo no SHALL cambiar. El pedido SHALL aceptar un comprobante nuevo del comprador o del taller, y ese comprobante SHALL volver a avisar al almacén.
+
+#### Scenario: Referencia ilegible
+- **GIVEN** un comprobante pendiente con la referencia ilegible y la reserva hasta las 18:00
+- **WHEN** el despachador lo rechaza con «Rechazar y retener reserva» y el motivo «La referencia no se lee»
+- **THEN** el pedido sigue esperando el pago con sus pares hasta las 18:00 y figura como «Rechazado · esperando otro comprobante»

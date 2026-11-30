@@ -631,11 +631,16 @@ El panel de favoritos SHALL mostrar, consultados al abrirlo, la foto, el precio,
 - **THEN** ve la foto actual del calzado, su precio, el taller y las tallas con stock
 
 ### Requirement: Detalle del pedido legible
-El detalle de un pedido SHALL mostrar los productos sin desbordarse, con el taller de cada uno, y tarjetas con íconos para la dirección de envío, la de facturación, el transportista y el costo de cada taller, y el pago con su método y estado en el idioma de la tienda.
+El detalle de un pedido SHALL mostrar los productos sin desbordarse, agrupados por taller bajo un encabezado con su nombre. SHALL tener tarjetas con íconos para la dirección de envío, la de facturación y el envío, y el pago con su método y estado en el idioma de la tienda. El envío comunitario SHALL mostrarse como una sola fila con su costo total y su transportista, sin el reparto entre talleres; cada envío por separado, con su taller, su transportista y su costo.
 
 #### Scenario: Pedido de dos talleres
-- **WHEN** el comprador abre un pedido reservado de dos talleres
-- **THEN** ve el transportista y el costo del envío de cada taller
+- **WHEN** el comprador abre un pedido reservado de dos talleres que envían por separado
+- **THEN** ve los productos de cada taller bajo su nombre, y el transportista y el costo del envío de cada taller
+
+#### Scenario: Envío mixto
+- **GIVEN** un pedido de Wonderland y GUSMAR en envío comunitario por $6,90 y Rossy por separado por $4,00
+- **WHEN** el comprador abre el pedido
+- **THEN** «Método de envío» muestra «Envío comunitario» por $6,90 con el taller de turno, y Rossy por $4,00
 
 ### Requirement: Avance del pedido en vivo
 El detalle de un pedido SHALL mostrar junto a su código el avance del taller: Pendiente de pago, Pago en revisión, Pago aprobado, Alistamiento, Despachado, Entregado o Cancelado; con varios talleres, el de cada uno y en general el del más atrasado. SHALL actualizarse sin recargar, y los avisos de pago SHALL hablar de «el taller» si es uno solo. Un comprobante rechazado SHALL avisarse en un modal con el motivo y las opciones del comprador.
@@ -724,11 +729,16 @@ Cada contador del plazo de pago SHALL mostrar el nombre del taller junto al cód
 - **THEN** ve dos temporizadores: el de Calzado Rossy y el de Wonderland, con una hora más
 
 ### Requirement: Resumen del pedido por taller
-El resumen del checkout SHALL agrupar los pares por taller, con una línea separadora y el nombre del taller en el medio, que SHALL enlazar a la página del taller.
+El resumen del checkout SHALL agrupar los pares por taller, con una línea separadora y el nombre del taller en el medio, que SHALL enlazar a la página del taller. Bajo el nombre de cada taller del envío comunitario SHALL ir el badge «Envío comunitario», con un icono de información que explica cómo funciona al pasar el cursor, al enfocarlo o al tocarlo.
 
 #### Scenario: Dos talleres
 - **WHEN** el carrito tiene pares de Wonderland y Rossy
 - **THEN** el resumen muestra los de Wonderland bajo su nombre y los de Rossy bajo el suyo, y cada nombre abre la página del taller
+
+#### Scenario: Taller del envío comunitario
+- **GIVEN** Wonderland y GUSMAR con envío comunitario y Rossy sin él
+- **WHEN** el comprador pasa el cursor por el icono de información bajo Wonderland
+- **THEN** ve que su envío va en un solo paquete con el de GUSMAR, que lo despacha el taller de turno y que el costo se reparte en partes iguales; Rossy no lleva el badge
 
 ### Requirement: Aviso y costo del envío por partes
 En el paso de envío, el checkout SHALL avisar qué talleres no tienen el envío comunitario activado y que su envío va por separado. Con más de una parte, SHALL mostrar el costo de cada envío (el comunitario y el de cada taller separado) con su transportista, y el total.
@@ -739,8 +749,32 @@ En el paso de envío, el checkout SHALL avisar qué talleres no tienen el envío
 - **THEN** ve «Rossy no tiene activado el envío comunitario: su envío va por separado» y, al elegir, el costo de cada parte y el total
 
 ### Requirement: Campo de cupón por taller en el pago
-El bloque de cada taller del paso «Pago» SHALL ofrecer «¿Tienes un cupón de {taller}?» mientras esa parte se puede pagar. Con el cupón aplicado, SHALL mostrar el código, el descuento y la opción de quitarlo. Si el cupón no vale, SHALL mostrar el motivo junto al campo.
+El bloque de cada taller del paso «Pago» SHALL ofrecer «¿Tienes un cupón de {taller}?» junto al importe que se paga a ese taller, mientras esa parte se puede pagar. Con el cupón aplicado, SHALL mostrar el código, el descuento y la opción de quitarlo. Si el cupón no vale, SHALL mostrar el motivo junto al campo.
 
 #### Scenario: Cupón de otro taller
 - **WHEN** el comprador escribe en el bloque de Rossy un cupón de Wonderland
 - **THEN** ve que el cupón no es de Rossy o no existe, y el importe no cambia
+
+### Requirement: Pago por taller en pestañas
+Con dos o más talleres, el paso «Pago» SHALL mostrar cada taller en su pestaña, con su nombre y un badge de estado (por pagar, en revisión, pagado o rechazado) que SHALL explicar el estado al pasar el cursor; la misma ayuda SHALL verse en el panel. SHALL abrirse primero la pestaña del primer taller con algo por hacer, y cambiar de pestaña no SHALL borrar un comprobante a medias.
+
+#### Scenario: Un comprobante rechazado
+- **GIVEN** Wonderland pagado y el comprobante de Rossy rechazado
+- **WHEN** el comprador llega al paso «Pago»
+- **THEN** se abre la pestaña de Rossy con el badge «Rechazado», y la de Wonderland dice «Pagado»
+
+### Requirement: Volver a enviar el comprobante tras un rechazo
+Si un taller rechaza el comprobante y retiene la reserva, el paso «Pago» y «Mis pedidos» SHALL abrir un modal con el motivo del taller, una vez por rechazo, y SHALL llevar al bloque de ese taller para volver a ingresar los datos de pago. El bloque SHALL mostrar el motivo. Mientras un comprobante está en revisión, el pago SHALL actualizarse sin recargar.
+
+#### Scenario: El taller rechaza mientras el comprador espera
+- **GIVEN** un comprador en el paso «Pago» con el comprobante de Wonderland en revisión
+- **WHEN** Wonderland lo rechaza y retiene la reserva con el motivo «La referencia no se lee»
+- **THEN** en pocos segundos se abre el modal con ese motivo y, al pulsar «Volver a ingresar mis datos de pago para Wonderland», queda a la vista el bloque de Wonderland
+
+### Requirement: Miniaturas sin imágenes rotas
+Si la foto de un producto no carga, las miniaturas del checkout, el carrito, la confirmación y «Mis pedidos» SHALL mostrar un icono de calzado con el nombre del producto como texto accesible, en lugar de una imagen rota.
+
+#### Scenario: Foto ausente en el CDN
+- **GIVEN** un producto cuya foto responde 404 en el CDN
+- **WHEN** el comprador abre el resumen del checkout
+- **THEN** ve el icono de calzado en el lugar de la foto, con el mismo tamaño

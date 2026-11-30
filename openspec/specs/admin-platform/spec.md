@@ -131,6 +131,11 @@ Un taller SHALL poder elegir entre el almacenamiento del sistema, por defecto, y
 - **WHEN** el logo del taller también se usa en un producto
 - **THEN** el logo no se traslada
 
+#### Scenario: Foto borrada en la cuenta del taller
+- **GIVEN** una foto trasladada que el taller borró de su cuenta de Cloudinary antes de que venza la copia del sistema
+- **WHEN** la tarea programada va a borrar esa copia
+- **THEN** la copia no se borra, la foto vuelve a mostrarse desde el sistema y el taller ve el aviso en su cuenta de medios
+
 ### Requirement: Uso del dashboard en el celular
 En pantallas de menos de 768 px, el dashboard del taller SHALL mostrar los campos de formulario con letra de al menos 16 px y los selectores con la flecha en la misma línea. Por defecto, las listas de productos y pedidos SHALL mostrar primero el nombre del producto y el código, cliente, estado y total del pedido, respetando el orden que cada usuario haya guardado. El kardex SHALL leerse sin desplazamiento lateral.
 
