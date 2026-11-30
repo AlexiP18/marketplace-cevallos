@@ -77,7 +77,7 @@
     "shippingFrom": "Envío desde {workshop}",
     "shippingWeightZone": "{weight} kg · {zone}",
     "communityTitle": "Envío comunitario: un solo envío",
-    "communityBody": "{workshops} coordinan un solo paquete ({weight} kg en total). Pagas un único envío y se reparte entre los talleres según el peso.",
+    "communityBody": "{workshops} coordinan un solo paquete ({weight} kg en total). Pagas un único envío y se reparte en partes iguales entre los talleres.",
     "consolidatedByTurn": "lo despacha el taller de turno",
     "perWorkshopNote": "Cada taller envía sus pares por separado, así que pagas un envío por taller.",
     "shippingTotal": "Envío",
@@ -259,6 +259,16 @@
     "couponApply": "Aplicar",
     "couponApplied": "Cupón {code} aplicado",
     "couponRemove": "Quitar",
-    "couponHint": "El descuento se aplica a los productos del cupón y baja lo que pagas a este taller. Aplícalo antes de pagar o enviar el comprobante."
+    "couponHint": "El descuento se aplica a los productos del cupón y baja lo que pagas a este taller. Aplícalo antes de pagar o enviar el comprobante.",
+    "summaryWorkshopLink": "Ver la página de {workshop}",
+    "summaryCommunityBadge": "Envío comunitario",
+    "summaryCommunityInfoLabel": "Qué es el envío comunitario",
+    "summaryCommunityInfo": "Los talleres con envío comunitario juntan tus pares en un solo paquete que despacha el taller de turno, desde Cevallos. Pagas un solo envío y su costo se reparte en partes iguales entre esos talleres.",
+    "communityTurnTitle": "Taller de turno: {workshop}",
+    "communityTurnBody": "Es quien junta los pares y despacha tu envío comunitario. Escríbele para coordinar la entrega o preguntar por tu envío. El turno se confirma al reservar.",
+    "ownDeliveryContactTitle": "Entrega propia de {workshop}",
+    "ownDeliveryContactBody": "{workshop} junta los pares del grupo y te los entrega. Escríbele para coordinar la entrega.",
+    "communityTurnWhatsapp": "Escribir por WhatsApp",
+    "communityTurnMessage": "Hola {workshop}, voy a hacer un pedido en CalzArte con envío comunitario. ¿Me ayudas con unas preguntas sobre el envío?"
   }
 }

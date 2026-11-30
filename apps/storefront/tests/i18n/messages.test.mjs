@@ -122,3 +122,34 @@ test('features use only owned or shared message namespaces', async () => {
     }
     assert.deepEqual(violations, []);
 });
+
+/**
+ * ECOMM-160: una clave literal (`t('clave')`) que falta en un idioma rompe la página en el navegador
+ * (`MISSING_MESSAGE: Checkout.summaryWorkshopLink`). Se revisan los archivos donde cada traductor se declara una sola vez
+ * con un namespace fijo; las claves dinámicas (plantillas) no se pueden comprobar aquí.
+ */
+test('literal message keys used by components exist in every locale', async () => {
+    const locales = ['es', 'en', 'de'];
+    const messages = Object.fromEntries(locales.map(locale => [locale, {}]));
+    for (const file of await findMessageFiles(path.join(root, 'src'))) {
+        const locale = path.basename(file, '.json');
+        if (messages[locale]) Object.assign(messages[locale], JSON.parse(await readFile(path.join(root, file), 'utf8')));
+    }
+    const lookup = (tree, key) => key.split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), tree);
+    const missing = [];
+    for (const file of await findTypeScriptFiles(path.join(root, 'src'))) {
+        const content = await readFile(file, 'utf8');
+        const declarations = [...content.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*(?:await\s+)?(?:useTranslations|getTranslations)\(\s*(?:\{[^}]*namespace:\s*)?['"]([\w.]+)['"]/g)];
+        const byName = new Map();
+        for (const [, name, namespace] of declarations) byName.set(name, byName.has(name) ? null : namespace);
+        for (const [name, namespace] of byName) {
+            if (!namespace) continue;
+            for (const [, key] of content.matchAll(new RegExp(`\\b${name}\\(\\s*['"]([\\w.]+)['"]`, 'g'))) {
+                for (const locale of locales) {
+                    if (lookup(messages[locale], `${namespace}.${key}`) === undefined) missing.push(`${locale}: ${namespace}.${key} (${path.relative(root, file)})`);
+                }
+            }
+        }
+    }
+    assert.deepEqual(missing, []);
+});

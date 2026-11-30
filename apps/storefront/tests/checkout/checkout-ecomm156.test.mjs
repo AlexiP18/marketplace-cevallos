@@ -15,7 +15,7 @@ test('ECOMM-156: el resumen agrupa los pares por taller y enlaza su página', ()
     const summary = read('features/checkout/routes/order-summary.tsx');
     assert.match(summary, /<Link href=\{`\/workshops\/\$\{encodeURIComponent\(group\.workshop\.slug\)\}`\}/);
     assert.match(summary, /<span className="h-px flex-1 bg-border" aria-hidden="true" \/>/, 'línea separadora a cada lado del nombre');
-    assert.match(readFileSync(new URL('../../../server/src/plugins/marketplace/reservation.service.ts', import.meta.url), 'utf8'), /SELECT c\.code,sp\."businessName" AS name,sp\.slug,/);
+    assert.match(readFileSync(new URL('../../../server/src/plugins/marketplace/reservation.service.ts', import.meta.url), 'utf8'), /SELECT c\.code,c\.id::text AS "channelId",sp\."businessName" AS name,sp\.slug,/);
 });
 
 test('ECOMM-156: el medio de pago se elige por taller, con los que ofrece cada uno', () => {

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { ChevronDown, ShoppingBag, Store } from 'lucide-react';
+import { ChevronDown, ShoppingBag, Store, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
@@ -14,12 +14,17 @@ import {useQuery} from '@tanstack/react-query';
 import {Link} from '@/platform/i18n/navigation';
 import {catalogCart} from '@/features/catalog/actions';
 import {linesByWorkshop} from '../payment-choice.mjs';
+import {getShippingQuote} from './shipping-actions';
+import {InfoHint} from '@/components/ui/info-hint';
 
 function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckout>['order']; t: ReturnType<typeof useTranslations<'Checkout'>> }) {
   // El taller de cada línea sale del carrito (la misma consulta que el encabezado y el paso de pago).
   const cart = useQuery({ queryKey: ['catalog-cart'], queryFn: catalogCart });
   const workshopOf = new Map((cart.data?.lines ?? []).map(line => [line.id, line.marketplaceWorkshop]));
   const groups = linesByWorkshop(order.lines as OrderLine[], line => workshopOf.get(line.id));
+  // ECOMM-160: los talleres que van en el envío comunitario llevan su badge (la misma cotización que el paso 2).
+  const quote = useQuery({ queryKey: ['marketplace-shipping'], queryFn: getShippingQuote });
+  const community = new Set(quote.data?.community ? quote.data.groups.filter(group => group.inCommunity).map(group => group.channelId) : []);
   return (
     <div className="space-y-4">
       {/* ECOMM-156: los pares de cada taller juntos, con una línea separadora y el nombre del taller (enlace a su página). */}
@@ -35,6 +40,14 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
                     </Link>
                   : <span className="inline-flex max-w-[70%] items-center gap-1.5 px-3 py-1 text-xs font-semibold"><Store className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{group.workshop.name}</span></span>}
                 <span className="h-px flex-1 bg-border" aria-hidden="true" />
+              </div>
+            )}
+            {group.workshop?.channelId && community.has(group.workshop.channelId) && (
+              <div className="-mt-1 flex items-center justify-center gap-1" data-summary-community>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                  <Users className="size-3.5" aria-hidden="true" />{t('summaryCommunityBadge')}
+                </span>
+                <InfoHint label={t('summaryCommunityInfoLabel')} content={t('summaryCommunityInfo')} />
               </div>
             )}
             {group.lines.map((line: OrderLine) => (

@@ -18,7 +18,7 @@ import {
 } from '@vendure/core';
 import { Asset, SessionService, User } from '@vendure/core';
 import { In } from 'typeorm';
-import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
+import { formatEcuadorMobile, whatsappNumber } from '../../shared/ecuador-mobile';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, isWalletLinkHost, PAYMENT_URL_MAX_LENGTH, safePaymentUrl, WALLET_LINK_DOMAINS } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
@@ -547,8 +547,7 @@ export class SellerProfileService {
      * si el taller lo muestra en su página pública.
      */
     paymentWhatsapp(profile: Pick<SellerProfile, 'socialLinks' | 'contactPhone'>): string | null {
-        const mobile = [profile.socialLinks?.whatsapp, profile.contactPhone].map(value => (value ? formatEcuadorMobile(value) : null)).find(Boolean);
-        return mobile ? `593${mobile.replace(/\D/g, '').slice(1)}` : null;
+        return whatsappNumber(profile.socialLinks?.whatsapp, profile.contactPhone);
     }
 
     /** Billeteras de un perfil con su QR y su enlace de pago; omite las que ya no tienen ninguno (QR borrado, sin enlace). */

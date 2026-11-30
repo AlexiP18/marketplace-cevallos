@@ -222,8 +222,9 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     }
     async workshopForLine(ctx: RequestContext, line: OrderLine) {
         if (!line.sellerChannelId) return null;
-        // ECOMM-156: `slug` para enlazar la página del taller desde el resumen del checkout.
-        const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT c.code,sp."businessName" AS name,sp.slug,
+        // ECOMM-156: `slug` para enlazar la página del taller desde el resumen del checkout. ECOMM-160: `channelId` para
+        // marcar en el resumen los talleres del envío comunitario.
+        const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT c.code,c.id::text AS "channelId",sp."businessName" AS name,sp.slug,
             (sp.status='ACTIVE' AND (coalesce((sp."paymentModalities"::jsonb->>'transferenciaBancaria')::boolean,false)
                 OR jsonb_array_length(coalesce(sp."digitalWallets",'[]')::jsonb) > 0)) AS "acceptsManualPayment",
             -- Revisión de la MR: solo si el taller tiene con qué cobrar, igual que lo que muestra paymentInstructions.

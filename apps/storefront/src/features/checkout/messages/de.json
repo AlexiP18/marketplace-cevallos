@@ -77,7 +77,7 @@
     "shippingFrom": "Versand von {workshop}",
     "shippingWeightZone": "{weight} kg · {zone}",
     "communityTitle": "Gemeinschaftsversand: eine einzige Sendung",
-    "communityBody": "{workshops} stimmen ein einziges Paket ab ({weight} kg insgesamt). Du zahlst einen Versand, der nach Gewicht auf die Werkstätten verteilt wird.",
+    "communityBody": "{workshops} stimmen ein einziges Paket ab ({weight} kg insgesamt). Du zahlst einen Versand, der zu gleichen Teilen auf die Werkstätten verteilt wird.",
     "consolidatedByTurn": "versendet die diensthabende Werkstatt",
     "perWorkshopNote": "Jede Werkstatt verschickt ihre Paare getrennt, daher zahlst du einen Versand pro Werkstatt.",
     "shippingTotal": "Versand",
@@ -259,6 +259,16 @@
     "couponApply": "Einlösen",
     "couponApplied": "Gutschein {code} eingelöst",
     "couponRemove": "Entfernen",
-    "couponHint": "Der Rabatt gilt für die Produkte des Gutscheins und senkt den Betrag an diese Werkstatt. Löse ihn vor dem Bezahlen oder dem Senden des Belegs ein."
+    "couponHint": "Der Rabatt gilt für die Produkte des Gutscheins und senkt den Betrag an diese Werkstatt. Löse ihn vor dem Bezahlen oder dem Senden des Belegs ein.",
+    "summaryWorkshopLink": "Seite von {workshop} ansehen",
+    "summaryCommunityBadge": "Gemeinschaftsversand",
+    "summaryCommunityInfoLabel": "Was Gemeinschaftsversand ist",
+    "summaryCommunityInfo": "Werkstätten mit Gemeinschaftsversand legen deine Paare in ein einziges Paket, das die diensthabende Werkstatt aus Cevallos versendet. Du zahlst einen Versand, der zu gleichen Teilen auf diese Werkstätten verteilt wird.",
+    "communityTurnTitle": "Diensthabende Werkstatt: {workshop}",
+    "communityTurnBody": "Sie sammelt die Paare und versendet dein Gemeinschaftspaket. Schreib ihr, um die Lieferung abzustimmen oder Fragen zum Versand zu stellen. Der Dienst wird bei der Reservierung bestätigt.",
+    "ownDeliveryContactTitle": "Eigene Lieferung von {workshop}",
+    "ownDeliveryContactBody": "{workshop} sammelt die Paare der Gruppe und liefert sie dir. Schreib ihr, um die Lieferung abzustimmen.",
+    "communityTurnWhatsapp": "Per WhatsApp schreiben",
+    "communityTurnMessage": "Hallo {workshop}, ich bestelle gleich bei CalzArte mit Gemeinschaftsversand. Kannst du mir ein paar Fragen zum Versand beantworten?"
   }
 }

@@ -5,7 +5,7 @@ import { SellerProfile } from '../../multivendor/entities/seller-profile.entity'
 import { ShippingCarrier } from '../entities/shipping-carrier.entity';
 import { WarehouseShippingSettings } from '../entities/warehouse-shipping-settings.entity';
 import { CommunityShipmentService } from './community-shipment.service';
-import { apportionByWeight, coverageMatch, isCarrierKind, linesWeight, ORIGIN_PROVINCE, PROVINCE_LABELS, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, communityChannelIds, validCoverage, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type CoverageArea, type ShippingZone } from '../shipping-rules';
+import { apportionEqually, coverageMatch, isCarrierKind, linesWeight, ORIGIN_PROVINCE, PROVINCE_LABELS, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, communityChannelIds, validCoverage, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type CoverageArea, type ShippingZone } from '../shipping-rules';
 import { cantonsOf } from '../ecuador-places';
 
 export const MARKETPLACE_SHIPPING_CODE = 'envio-por-taller';
@@ -376,7 +376,8 @@ export class MarketplaceShippingService {
             // ECOMM-156: con la entrega propia, consolida el taller que la hace.
             consolidatorChannelId = option.kind === 'OWN_DELIVERY' ? option.consolidatorChannelId : null;
             const members = quote.groups.filter(group => group.inCommunity);
-            for (const [channelId, amount] of apportionByWeight(option.price, members.map(group => ({ key: group.channelId, weightKg: group.weightKg })), consolidatorChannelId ?? undefined)) shares.set(channelId, amount);
+            // ECOMM-160: en partes iguales entre los talleres del grupo.
+            for (const [channelId, amount] of apportionEqually(option.price, members.map(group => group.channelId), consolidatorChannelId ?? undefined)) shares.set(channelId, amount);
             for (const group of members) carriers.set(group.channelId, option.carrierId);
             communityTotal = option.price;
         } else if (choices.community) {
@@ -404,6 +405,8 @@ export class MarketplaceShippingService {
         const carrierIds = [...new Set(Object.values(locked.carriers))].filter(id => /^\d+$/.test(id)).map(Number);
         const carriers = carrierIds.length ? await this.connection.getRepository(ctx, ShippingCarrier).find({ where: { id: In(carrierIds) }, relations: { logo: true } }) : [];
         const consolidator = locked.consolidatorChannelId ? names.get(locked.consolidatorChannelId)?.name ?? null : null;
+        // ECOMM-160: el comprador escribe al taller de turno por WhatsApp para coordinar su envío comunitario.
+        const consolidatorWhatsapp = locked.consolidatorChannelId ? (await this.community.contacts(ctx, [locked.consolidatorChannelId])).get(locked.consolidatorChannelId)?.whatsapp ?? null : null;
         return channelIds.map(channelId => {
             const carrier = carriers.find(item => String(item.id) === locked.carriers[channelId]);
             return {
@@ -412,6 +415,7 @@ export class MarketplaceShippingService {
                 // ECOMM-156: en un envío mixto, solo los talleres del grupo van por el envío comunitario.
                 community: locked.communityChannels ? locked.communityChannels.includes(channelId) : locked.community,
                 consolidator: (locked.communityChannels ? locked.communityChannels.includes(channelId) : locked.community) ? consolidator : null,
+                consolidatorWhatsapp: (locked.communityChannels ? locked.communityChannels.includes(channelId) : locked.community) ? consolidatorWhatsapp : null,
             };
         });
     }
@@ -494,7 +498,7 @@ export class MarketplaceShippingService {
                 turn = await this.community.assignTurn(ctx, aggregate.id, { channelId: heaviest.channelId, workshop: heaviest.workshop });
             }
             breakdown.consolidatorChannelId = turn.channelId;
-            const communityShares = apportionByWeight(breakdown.communityTotal, members.map(group => ({ key: group.channelId, weightKg: group.weightKg })), turn.channelId);
+            const communityShares = apportionEqually(breakdown.communityTotal, members.map(group => group.channelId), turn.channelId);
             for (const [channelId, amount] of communityShares) breakdown.shares.set(channelId, amount);
         }
         const locked: LockedShipping = {

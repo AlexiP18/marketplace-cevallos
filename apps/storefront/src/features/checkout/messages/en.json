@@ -77,7 +77,7 @@
     "shippingFrom": "Shipping from {workshop}",
     "shippingWeightZone": "{weight} kg · {zone}",
     "communityTitle": "Community shipping: a single shipment",
-    "communityBody": "{workshops} coordinate a single parcel ({weight} kg in total). You pay one shipment, split among the workshops by weight.",
+    "communityBody": "{workshops} coordinate a single parcel ({weight} kg in total). You pay one shipment, split equally among the workshops.",
     "consolidatedByTurn": "shipped by the workshop on duty",
     "perWorkshopNote": "Each workshop ships its pairs separately, so you pay one shipment per workshop.",
     "shippingTotal": "Shipping",
@@ -259,6 +259,16 @@
     "couponApply": "Apply",
     "couponApplied": "Coupon {code} applied",
     "couponRemove": "Remove",
-    "couponHint": "The discount applies to the coupon’s products and lowers what you pay this workshop. Apply it before paying or sending the proof."
+    "couponHint": "The discount applies to the coupon’s products and lowers what you pay this workshop. Apply it before paying or sending the proof.",
+    "summaryWorkshopLink": "View {workshop}’s page",
+    "summaryCommunityBadge": "Community shipping",
+    "summaryCommunityInfoLabel": "What community shipping is",
+    "summaryCommunityInfo": "Workshops with community shipping put your pairs in a single parcel, shipped from Cevallos by the workshop on duty. You pay one shipment, split equally among those workshops.",
+    "communityTurnTitle": "Workshop on duty: {workshop}",
+    "communityTurnBody": "They gather the pairs and ship your community parcel. Message them to arrange delivery or ask about your shipment. The turn is confirmed when you reserve.",
+    "ownDeliveryContactTitle": "Own delivery by {workshop}",
+    "ownDeliveryContactBody": "{workshop} gathers the group’s pairs and delivers them to you. Message them to arrange delivery.",
+    "communityTurnWhatsapp": "Message on WhatsApp",
+    "communityTurnMessage": "Hi {workshop}, I’m about to order on CalzArte with community shipping. Could you help me with a few questions about the shipment?"
   }
 }

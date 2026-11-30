@@ -100,6 +100,8 @@ export interface CartOrder {
       name: string;
       /** ECOMM-156: para enlazar la página del taller. */
       slug?: string;
+      /** ECOMM-160: canal del taller, para marcar en el resumen los del envío comunitario. */
+      channelId?: string;
       acceptsManualPayment: boolean;
       /** ECOMM-123: medios separados para elegir en el checkout. */
       acceptsTransfer?: boolean;

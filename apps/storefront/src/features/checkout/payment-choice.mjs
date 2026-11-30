@@ -4,7 +4,7 @@
  */
 
 /** @typedef {'transfer' | 'wallet' | 'paypal'} WorkshopPaymentKind */
-/** @typedef {{code: string, name: string, slug?: string, acceptsTransfer?: boolean, acceptsWallet?: boolean, acceptsPayPal?: boolean}} CartWorkshop */
+/** @typedef {{code: string, name: string, slug?: string, channelId?: string, acceptsTransfer?: boolean, acceptsWallet?: boolean, acceptsPayPal?: boolean}} CartWorkshop */
 
 /** @type {WorkshopPaymentKind[]} */
 export const PAYMENT_KINDS = ['transfer', 'wallet', 'paypal'];

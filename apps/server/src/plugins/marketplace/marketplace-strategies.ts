@@ -28,7 +28,7 @@ export class MarketplaceSellerStrategy implements OrderSellerStrategy {
     }
     async afterSellerOrdersCreated(ctx: RequestContext, aggregate: Order, children: Order[]) {
         // ECOMM-118: con «Envío por taller», cada pedido lleva la parte de su taller (o su parte del envío comunitario,
-        // según el peso). El importe cobrado al carrito, con sus descuentos, se reparte en la misma proporción.
+        // en partes iguales desde ECOMM-160). El importe cobrado al carrito, con sus descuentos, se reparte en la misma proporción.
         // Pedidos anteriores (Standard/Express): el envío completo va al primer pedido, como antes.
         const breakdown = await this.shipping.sellerShares(ctx, aggregate);
         const amounts = new Map<string, { shipping: number; shippingWithTax: number }>();

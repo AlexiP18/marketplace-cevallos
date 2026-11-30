@@ -121,11 +121,15 @@ export const shippingShopApi = gql`
         "Envío comunitario: nulo, lo consolida el almacén de turno al reservar (ECOMM-138); con la entrega propia, el taller que la hace (ECOMM-156)."
         consolidatorChannelId: ID
         consolidator: String
+        "ECOMM-160: WhatsApp del taller que hace la entrega propia."
+        consolidatorWhatsapp: String
     }
     "inCommunity: el taller va en el envío comunitario del carrito (ECOMM-156)."
     type MarketplaceShippingGroup { channelId: ID! workshop: String! communityShipping: Boolean! inCommunity: Boolean! weightKg: Float! zone: String zoneLabel: String! options: [MarketplaceShippingOption!]! }
-    "channelIds: talleres del grupo comunitario (ECOMM-156)."
-    type MarketplaceCommunityShipping { weightKg: Float! channelIds: [ID!]! options: [MarketplaceShippingOption!]! }
+    "ECOMM-160: taller del envío comunitario y su WhatsApp (593…), para coordinar o preguntar por el envío."
+    type MarketplaceCommunityContact { channelId: ID! workshop: String! whatsapp: String }
+    "channelIds: talleres del grupo comunitario (ECOMM-156). turn: a quién le toca el siguiente turno de la rotación; se confirma al reservar (ECOMM-160)."
+    type MarketplaceCommunityShipping { weightKg: Float! channelIds: [ID!]! options: [MarketplaceShippingOption!]! turn: MarketplaceCommunityContact }
     type MarketplaceShippingChoice { channelId: ID! carrierId: ID! }
     type MarketplaceShippingSelection { community: Boolean! choices: [MarketplaceShippingChoice!]! }
     type MarketplaceShippingQuote {
@@ -136,8 +140,8 @@ export const shippingShopApi = gql`
         community: MarketplaceCommunityShipping
         selected: MarketplaceShippingSelection
     }
-    "Envío de un pedido reservado por taller (ECOMM-140): transportista y parte del costo."
-    type OrderShippingDetail { channelId: ID! workshop: String! carrier: String! kind: String! logo: Asset price: Int! community: Boolean! consolidator: String }
+    "Envío de un pedido reservado por taller (ECOMM-140): transportista y parte del costo. ECOMM-160: consolidatorWhatsapp, el WhatsApp del taller de turno del envío comunitario."
+    type OrderShippingDetail { channelId: ID! workshop: String! carrier: String! kind: String! logo: Asset price: Int! community: Boolean! consolidator: String consolidatorWhatsapp: String }
     extend type Order {
         "Transportista y costo de cada taller del pedido, desde que se reservó; vacío antes."
         marketplaceShippingDetails: [OrderShippingDetail!]!

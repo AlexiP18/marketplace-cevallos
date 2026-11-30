@@ -5,7 +5,7 @@ import { MarketplaceOrderReservedEvent } from '../marketplace/events/order-reser
 import { PaymentProofSubmittedEvent } from '../warehouse/events/payment-proof-submitted.event';
 import { WarehouseNoticeService } from './services/warehouse-notice.service';
 import { shippingAdminApi, shippingShopApi } from './api/shipping.graphql';
-import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopOrderShippingResolver, ShopShippingResolver } from './api/shipping.resolver';
+import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopCommunityTurnResolver, ShopOrderShippingResolver, ShopShippingOptionResolver, ShopShippingResolver } from './api/shipping.resolver';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification } from './entities/community-shipment.entity';
 import { CommunityShipmentService } from './services/community-shipment.service';
 import { CommunityShippingTurn } from './entities/community-shipping-turn.entity';
@@ -40,7 +40,7 @@ import { MarketplaceShippingService } from './services/marketplace-shipping.serv
         return config;
     },
     adminApiExtensions: { schema: shippingAdminApi, resolvers: [AdminShippingResolver, AdminCommunityShipmentResolver] },
-    shopApiExtensions: { schema: shippingShopApi, resolvers: [ShopShippingResolver, ShopOrderShippingResolver] },
+    shopApiExtensions: { schema: shippingShopApi, resolvers: [ShopShippingResolver, ShopOrderShippingResolver, ShopCommunityTurnResolver, ShopShippingOptionResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
 })

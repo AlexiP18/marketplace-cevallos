@@ -92,3 +92,23 @@ export class ShopOrderShippingResolver {
     @ResolveField()
     marketplaceShippingDetails(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.shipping.orderDetails(ctx, order); }
 }
+
+/** ECOMM-160: taller de turno del envío comunitario y WhatsApp del taller que hace la entrega propia. */
+@Resolver('MarketplaceCommunityShipping')
+export class ShopCommunityTurnResolver {
+    constructor(private community: CommunityShipmentService) {}
+
+    @ResolveField()
+    turn(@Ctx() ctx: RequestContext) { return this.community.upcomingTurn(ctx); }
+}
+
+@Resolver('MarketplaceShippingOption')
+export class ShopShippingOptionResolver {
+    constructor(private community: CommunityShipmentService) {}
+
+    @ResolveField()
+    async consolidatorWhatsapp(@Ctx() ctx: RequestContext, @Parent() option: { consolidatorChannelId?: string | null }) {
+        if (!option.consolidatorChannelId) return null;
+        return (await this.community.contacts(ctx, [option.consolidatorChannelId])).get(String(option.consolidatorChannelId))?.whatsapp ?? null;
+    }
+}

@@ -10,6 +10,7 @@ import {Card} from '@/components/ui/card';
 import {useRouter} from '@/platform/i18n/navigation';
 import {toIntlLocale} from '@/platform/i18n/locale-utils';
 import {chooseShipping, getShippingQuote, type ShippingChoices, type ShippingOption} from '../shipping-actions';
+import {whatsappPayHref, WhatsappPayLink} from '../../whatsapp-pay-link';
 
 interface DeliveryStepProps {
   onComplete: () => void;
@@ -55,6 +56,12 @@ export default function DeliveryStep({onComplete}: DeliveryStepProps) {
     return {community: hasCommunity, choices: [...grouped, ...separate]};
   }, [data, hasCommunity, communityPick, picked]);
   const communityOption = hasCommunity ? data!.community!.options.find(option => option.carrierId === communityPick) ?? null : null;
+  // ECOMM-160: con quién hablar del envío comunitario: el taller de turno o, con la entrega propia, el taller que la hace.
+  const ownDelivery = communityOption?.kind === 'OWN_DELIVERY' && communityOption.consolidator ? communityOption : null;
+  const contact = ownDelivery
+    ? {workshop: ownDelivery.consolidator!, whatsapp: ownDelivery.consolidatorWhatsapp ?? null, own: true}
+    : data?.community?.turn ? {workshop: data.community.turn.workshop, whatsapp: data.community.turn.whatsapp, own: false} : null;
+  const contactHref = contact ? whatsappPayHref(contact.whatsapp, t('communityTurnMessage', {workshop: contact.workshop})) : null;
   // Resumen del costo: el envío comunitario como una sola parte y cada taller por separado con su transportista.
   const parts = !data ? [] : [
     ...(hasCommunity ? [{key: 'community', label: t('shippingPartCommunity', {workshops: communityGroups.map(group => group.workshop).join(', ')}), carrier: communityOption?.name ?? null, price: communityOption?.price ?? null}] : []),
@@ -123,6 +130,15 @@ export default function DeliveryStep({onComplete}: DeliveryStepProps) {
                 })}
               </div>
             : <p role="alert" className="text-sm text-destructive">{t('shippingNoCarrier')}</p>}
+          {contact && (
+            <div className="flex flex-col gap-3 rounded-lg border border-[#0E6F3A]/30 bg-[#0E6F3A]/5 p-3 sm:flex-row sm:items-center sm:justify-between" data-community-turn>
+              <div className="min-w-0 text-sm">
+                <p className="flex items-center gap-1.5 font-semibold"><Store className="size-4 shrink-0 text-primary" aria-hidden="true"/>{t(contact.own ? 'ownDeliveryContactTitle' : 'communityTurnTitle', {workshop: contact.workshop})}</p>
+                <p className="mt-0.5 text-muted-foreground">{t(contact.own ? 'ownDeliveryContactBody' : 'communityTurnBody', {workshop: contact.workshop})}</p>
+              </div>
+              {contactHref && <WhatsappPayLink href={contactHref} label={t('communityTurnWhatsapp')} className="shrink-0"/>}
+            </div>
+          )}
         </Card>
       )}
       {separateGroups.map(group => (

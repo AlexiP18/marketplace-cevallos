@@ -4,6 +4,8 @@ import { In, IsNull } from 'typeorm';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification, type CommunityParticipant } from '../entities/community-shipment.entity';
 import { CommunityShippingTurn } from '../entities/community-shipping-turn.entity';
 import { nextInRotation } from '../shipping-rules';
+import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
+import { whatsappNumber } from '../../shared/ecuador-mobile';
 
 /** Bloqueo de la asignación de turnos (pg_advisory_xact_lock): dos pedidos a la vez no toman el mismo turno. */
 const TURN_LOCK = 1791779100;
@@ -75,6 +77,27 @@ export class CommunityShipmentService {
         return { round, members, next: next ? { ...next.member, servedThisRound: false } : null };
     }
 
+    /**
+     * ECOMM-160: nombre y WhatsApp de contacto (el de sus redes o su teléfono) de los talleres indicados, para que el
+     * comprador hable con el taller de turno del envío comunitario.
+     */
+    async contacts(ctx: RequestContext, channelIds: Array<string | number>): Promise<Map<string, { channelId: string; workshop: string; whatsapp: string | null }>> {
+        const ids = [...new Set(channelIds.map(Number).filter(Number.isFinite))];
+        if (!ids.length) return new Map();
+        const profiles = await this.connection.getRepository(ctx, SellerProfile).find({ where: { channel: { id: In(ids) } }, relations: { channel: true } });
+        return new Map(profiles.map(profile => [String(profile.channel.id), { channelId: String(profile.channel.id), workshop: profile.businessName, whatsapp: whatsappNumber(profile.socialLinks?.whatsapp, profile.contactPhone) }]));
+    }
+
+    /**
+     * ECOMM-160: taller al que le toca el siguiente envío comunitario, con su WhatsApp. Es una vista previa para el
+     * comprador: el turno se asigna al reservar y puede cambiar si otro pedido reserva antes.
+     */
+    async upcomingTurn(ctx: RequestContext) {
+        const { next } = await this.rotation(ctx);
+        if (!next) return null;
+        return (await this.contacts(ctx, [next.channelId])).get(next.channelId) ?? { channelId: next.channelId, workshop: next.workshop, whatsapp: null };
+    }
+
     /** Registra el envío comunitario de un pedido recién dividido y avisa a cada taller. */
     async create(ctx: RequestContext, input: {
         aggregateOrderId: ID; orderCode: string; consolidatorChannelId: string; carrier: { name: string; phone: string; trackingUrl: string };
@@ -96,8 +119,8 @@ export class CommunityShipmentService {
                 own
                     ? `Es tu turno en la rotación del envío comunitario: recibe los pares de ${senders.map(item => item.workshop).join(', ')} y despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`
                     : `Entrega tus ${participant.weightKg} kg de pares y tu parte del envío a ${consolidator}, que tiene el turno y despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`,
-                // Revisión de la MR: la parte es una referencia por peso; lo cobrado sale del envío del pedido tras descuentos.
-                `Costo total ${money(input.cost)} (${input.totalWeightKg} kg)${participant.weightKg > 0 ? `; tu parte referencial según el peso: ${money(participant.share)}` : ''}. Lo cobrado en cada pedido puede variar con promociones de envío. El comprador aún debe completar el pago a cada taller.`,
+                // ECOMM-160: la parte es igual para cada taller del grupo; lo cobrado sale del envío del pedido tras descuentos.
+                `Costo total ${money(input.cost)} (${input.totalWeightKg} kg)${participant.weightKg > 0 ? `; tu parte (en partes iguales con los demás talleres): ${money(participant.share)}` : ''}. Lo cobrado en cada pedido puede variar con promociones de envío. El comprador aún debe completar el pago a cada taller.`,
             ].join(' '), Number(shipment.id));
         }
         return shipment;

@@ -108,21 +108,16 @@ export function communityChannelIds(workshops: ReadonlyArray<{ channelId: string
 }
 
 /**
- * Reparte un importe entre talleres según su peso. Los centavos que sobran por redondeo van al taller que consolida
- * (o al primero), así la suma es exacta.
+ * ECOMM-160: reparte el envío comunitario en partes iguales entre los talleres del grupo (antes, según el peso). Los
+ * centavos que sobran por redondeo van al taller que consolida (o al primero), así la suma es exacta.
  */
-export function apportionByWeight(total: number, shares: ReadonlyArray<{ key: string; weightKg: number }>, remainderTo?: string): Map<string, number> {
+export function apportionEqually(total: number, keys: readonly string[], remainderTo?: string): Map<string, number> {
     const result = new Map<string, number>();
-    if (!shares.length) return result;
-    const weight = shares.reduce((sum, share) => sum + Math.max(0, share.weightKg), 0);
-    let assigned = 0;
-    for (const share of shares) {
-        const amount = weight > 0 ? Math.floor(total * Math.max(0, share.weightKg) / weight) : Math.floor(total / shares.length);
-        result.set(share.key, amount);
-        assigned += amount;
-    }
-    const target = remainderTo && result.has(remainderTo) ? remainderTo : shares[0].key;
-    result.set(target, (result.get(target) ?? 0) + total - assigned);
+    if (!keys.length) return result;
+    const share = Math.floor(total / keys.length);
+    for (const key of keys) result.set(key, share);
+    const target = remainderTo && result.has(remainderTo) ? remainderTo : keys[0];
+    result.set(target, share + total - share * keys.length);
     return result;
 }
 

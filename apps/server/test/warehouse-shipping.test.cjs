@@ -38,13 +38,13 @@ test('envío comunitario solo con dos o más talleres y todos adscritos', () => 
     assert.equal(rules.usesCommunityShipping([{ communityShipping: true }]), false, 'un solo taller paga su propio envío');
 });
 
-test('el envío comunitario se reparte por peso y la suma es exacta', () => {
-    const shares = rules.apportionByWeight(1001, [{ key: 'a', weightKg: 2 }, { key: 'b', weightKg: 1 }], 'b');
-    assert.equal(shares.get('a'), 667);
-    assert.equal(shares.get('b'), 334, 'el sobrante de redondeo va al consolidador');
-    assert.equal([...shares.values()].reduce((sum, value) => sum + value, 0), 1001);
-    const even = rules.apportionByWeight(100, [{ key: 'a', weightKg: 0 }, { key: 'b', weightKg: 0 }]);
-    assert.equal(even.get('a') + even.get('b'), 100);
+test('ECOMM-160: el envío comunitario se reparte en partes iguales y la suma es exacta', () => {
+    const shares = rules.apportionEqually(1001, ['a', 'b'], 'b');
+    assert.equal(shares.get('a'), 500);
+    assert.equal(shares.get('b'), 501, 'el sobrante de redondeo va al consolidador');
+    const three = rules.apportionEqually(1000, ['a', 'b', 'c']);
+    assert.deepEqual([...three.values()], [334, 333, 333], 'sin consolidador, el sobrante va al primero');
+    assert.equal(rules.apportionEqually(0, []).size, 0);
 });
 
 test('las tarifas se validan: zonas conocidas sin repetir y precios razonables', () => {
@@ -109,7 +109,7 @@ test('ECOMM-118 (revisión de la MR): migración inmutable, parte referencial y 
     assert.doesNotMatch(migration, /from '\.\.\/plugins\//, 'la migración no importa código de los plugins');
     assert.equal((migration.match(/^    \["/gm) || []).length, 6, 'copia fija de los 6 transportistas base');
     const service = fs.readFileSync(path.join(__dirname, '../src/plugins/shipping/services/community-shipment.service.ts'), 'utf8');
-    assert.match(service, /tu parte referencial según el peso/);
+    assert.match(service, /tu parte \(en partes iguales con los demás talleres\)/, 'ECOMM-160: reparto en partes iguales');
     assert.doesNotMatch(service, /cobrada en tu pedido/);
     const send = service.slice(service.indexOf('async sendMessage'), service.indexOf('async setHandover'));
     assert.match(send, /if \(shipment\.status === 'CANCELLED'\) throw new UserInputError/);
