@@ -132,3 +132,12 @@ export function initialPaymentTab(items) {
     const pick = (/** @type {WorkshopPaymentStatus} */ status) => items.find(item => workshopPaymentStatus(item) === status);
     return (pick('rejected') ?? pick('due') ?? items[0])?.channelCode ?? '';
 }
+
+/**
+ * ECOMM-164: clave de un rechazo con la reserva retenida, para mostrar su modal una sola vez (un rechazo nuevo del mismo
+ * taller tiene otra fecha y vuelve a avisar).
+ * @param {{channelCode: string, proofReviewedAt?: string | null}} instruction
+ */
+export function retryNoticeKey(instruction) {
+    return `${instruction.channelCode}:${instruction.proofReviewedAt ?? ''}`;
+}

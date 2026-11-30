@@ -16,6 +16,7 @@ import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
 import { PaymentProofSubmittedEvent } from '../events/payment-proof-submitted.event';
+import { PaymentProofRetryEvent } from '../events/payment-proof-retry.event';
 import { DispatchDocumentsSentEvent } from '../events/dispatch-documents-sent.event';
 import { orderProgress, type WorkshopOrderRow } from './order-progress';
 import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-document.entity';
@@ -233,6 +234,9 @@ export class WarehouseService {
                     wallets: await this.sellerProfiles.walletsView(tx, seller),
                     whatsapp: this.sellerProfiles.paymentWhatsapp(seller),
                     proofStatus: record?.details?.status ?? null,
+                    // ECOMM-164: motivo y fecha del rechazo, para pedir otro comprobante sin perder la reserva.
+                    proofReason: record?.details?.status === 'REJECTED' ? (record.details.reason || null) : null,
+                    proofReviewedAt: record?.details?.status === 'REJECTED' ? (record.details.reviewedAt ?? null) : null,
                     paid: child.payments.some(payment => ['Settled', 'Authorized'].includes(payment.state)),
                     // ECOMM-157: cupones del taller aplicados en el paso «Pago» y su descuento (ya incluido en `amount`).
                     couponCodes: child.couponCodes ?? [],
@@ -251,7 +255,11 @@ export class WarehouseService {
         return record.proof;
     }
 
-    async reviewPayment(ctx: RequestContext, orderId: ID, approve: boolean, reason = '') {
+    /**
+     * Revisión del comprobante de un pedido del taller. Aprobar registra el pago; rechazar cancela el pedido y libera los
+     * pares, salvo con `keepReservation` (ECOMM-164), que solo rechaza el comprobante y deja la reserva vigente.
+     */
+    async reviewPayment(ctx: RequestContext, orderId: ID, approve: boolean, reason = '', keepReservation = false) {
         const order = await this.operationalOrder(ctx, orderId, true);
         const repo = this.connection.getRepository(ctx, WarehouseOrderOperation);
         const record = await repo.findOne({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } });
@@ -259,6 +267,15 @@ export class WarehouseService {
         if ((order.payments || []).some(payment => ['Settled', 'Authorized'].includes(payment.state))) throw new UserInputError('El pedido ya tiene un pago registrado. Revisa sus pagos antes de continuar.');
         if (approve && record.details.amount !== order.totalWithTax) throw new UserInputError('El total del pedido cambió. Adjunta un comprobante actualizado.');
         if (!approve && (reason.trim().length < 5 || reason.length > 500)) throw new UserInputError('Indica un motivo de rechazo de entre 5 y 500 caracteres.');
+        if (!approve && keepReservation) {
+            // ECOMM-164: «Rechazar y retener reserva». El pedido sigue esperando el pago con sus pares reservados y el mismo
+            // plazo; el comprador ve el motivo y envía otro comprobante (saveCustomerProof acepta uno nuevo tras un rechazo).
+            record.details = { ...record.details, status: 'REJECTED', reason: reason.trim(), retained: true, reviewedBy: String(ctx.activeUserId), reviewedAt: new Date().toISOString() };
+            await repo.save(record);
+            const [reservation] = await this.connection.getRepository(ctx, Order).query(`SELECT "expiresAt" FROM marketplace_reservation WHERE "orderId" = $1 AND status = 'PENDING'`, [Number(order.id)]);
+            await this.events.publish(new PaymentProofRetryEvent(ctx, { orderId: order.id, channelId: ctx.channelId, reason: reason.trim(), expiresAt: reservation?.expiresAt ? new Date(reservation.expiresAt) : null }));
+            return true;
+        }
         if (!approve) await this.reservations.release(ctx,Number(orderId));
         const result = approve
             ? await this.orderService.addManualPaymentToOrder(ctx, { orderId, method: 'transferencia-validada', transactionId: record.details.reference, metadata: { institution: record.details.institution } })

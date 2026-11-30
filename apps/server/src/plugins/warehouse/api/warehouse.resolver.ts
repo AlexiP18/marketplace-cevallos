@@ -34,7 +34,7 @@ export class WarehouseResolver {
     @Allow(ADMIN_OR_DISPATCH)
     @Transaction()
     @Mutation()
-    reviewWarehousePayment(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('approve') approve: boolean, @Args('reason') reason?: string) { return this.warehouse.reviewPayment(ctx, orderId, approve, reason); }
+    reviewWarehousePayment(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('approve') approve: boolean, @Args('reason') reason?: string, @Args('keepReservation') keepReservation?: boolean | null) { return this.warehouse.reviewPayment(ctx, orderId, approve, reason, Boolean(keepReservation)); }
 
     @Allow(ADMIN_OR_DISPATCH)
     @Transaction()

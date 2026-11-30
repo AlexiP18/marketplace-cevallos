@@ -11,7 +11,7 @@ test('ECOMM-157: cada taller del paso «Pago» acepta su cupón mientras no se p
     assert.match(panel, /t\("couponApplied", \{ code: item \}\)/);
     assert.match(panel, /aria-invalid=\{Boolean\(error\) \|\| undefined\}/);
     const actions = read('features/checkout/routes/actions.ts');
-    assert.match(actions, /proofStatus paid paypal\{clientId environment\} whatsapp couponCodes discount'/);
+    assert.match(actions, /proofStatus proofReason proofReviewedAt paid paypal\{clientId environment\} whatsapp couponCodes discount'/);
     assert.match(actions, /const name = input\.remove \? 'removeWorkshopCoupon' : 'applyWorkshopCoupon';/);
     for (const locale of ['es', 'en', 'de']) {
         const {Checkout} = JSON.parse(read(`features/checkout/messages/${locale}.json`));

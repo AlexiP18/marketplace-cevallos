@@ -132,6 +132,21 @@ export function reservationExtendedVars(data: SellerOrderData, extension: { expi
     };
 }
 
+/**
+ * ECOMM-164: el taller rechazó el comprobante y retuvo la reserva. El enlace abre el pedido en «Mis pedidos», donde el
+ * comprador ve el motivo y envía otro comprobante.
+ */
+export function paymentProofRetryVars(data: SellerOrderData, retry: { expiresAt: Date | null; reason: string }, links: Links) {
+    return {
+        customerName: firstName(data.order.customer),
+        workshop: data.workshop.businessName,
+        orderCode: customerCode(data),
+        deadline: retry.expiresAt ? formatDateTime(retry.expiresAt) : 'el plazo de tu reserva',
+        reason: retry.reason,
+        actionUrl: links.order(customerCode(data)),
+    };
+}
+
 /** Aviso al taller: usa el código de su pedido, que es el que muestra «Pagos y despacho». */
 export function sellerNewSaleVars(data: SellerOrderData, links: Links) {
     const { order } = data;

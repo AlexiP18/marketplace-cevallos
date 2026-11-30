@@ -3,6 +3,7 @@ import { OrderType } from '@vendure/common/lib/generated-types';
 import { EventBus, LanguageCode, Logger, OrderStateTransitionEvent, PluginCommonModule, VendurePlugin } from '@vendure/core';
 import { MarketplaceOrderReservedEvent } from '../marketplace/events/order-reserved.event';
 import { PaymentProofSubmittedEvent } from '../warehouse/events/payment-proof-submitted.event';
+import { PaymentProofRetryEvent } from '../warehouse/events/payment-proof-retry.event';
 import { WarehouseNoticeService } from './services/warehouse-notice.service';
 import { shippingAdminApi, shippingShopApi } from './api/shipping.graphql';
 import { AdminCommunityShipmentResolver, AdminShippingResolver, ShopCommunityTurnResolver, ShopOrderShippingResolver, ShopShippingOptionResolver, ShopShippingResolver } from './api/shipping.resolver';
@@ -52,6 +53,7 @@ export class ShippingPlugin implements OnApplicationBootstrap {
         const warn = (what: string) => (error: unknown) => Logger.error(`No se pudo crear el aviso de ${what}: ${error instanceof Error ? error.message : String(error)}`, 'ShippingPlugin');
         this.events.ofType(MarketplaceOrderReservedEvent).subscribe(event => void this.notices.newOrder(event.ctx, event.aggregateOrderId, event.expiresAt).catch(warn('compra nueva')));
         this.events.ofType(PaymentProofSubmittedEvent).subscribe(event => void this.notices.paymentProof(event.ctx, event.proof.orderId, event.proof.channelId, event.proof.amount, event.proof.currencyCode, event.proof.expiresAt).catch(warn('comprobante')));
+        this.events.ofType(PaymentProofRetryEvent).subscribe(event => void this.notices.proofHandled(event.ctx, event.retry.orderId, event.retry.channelId).catch(warn('comprobante atendido')));
         this.events.ofType(OrderStateTransitionEvent).subscribe(event => {
             if (event.toState === 'PaymentSettled' && event.order.type === OrderType.Seller) void this.notices.paymentConfirmed(event.ctx, event.order.id).catch(warn('pago confirmado'));
         });

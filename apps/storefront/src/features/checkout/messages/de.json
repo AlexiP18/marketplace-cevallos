@@ -282,6 +282,14 @@
       "review": "{workshop} prüft deinen Beleg. Wir melden uns, sobald er bestätigt ist.",
       "paid": "{workshop} hat deine Zahlung bestätigt. Du musst nichts weiter tun.",
       "rejected": "{workshop} hat deinen Beleg abgelehnt. Prüfe den Grund und sende vor Ablauf der Frist einen neuen."
-    }
+    },
+    "proofRetryReason": "Grund der Werkstatt: {reason}",
+    "proofRetryTitle": "Sende einen neuen Beleg",
+    "proofRetryDescription": "Deine Reservierung bleibt bestehen: du behältst deine Paare.",
+    "proofRetryBody": "{workshop} hat deinen Beleg geprüft und konnte ihn nicht bestätigen. Gib deine Zahlungsdaten erneut ein und sende vor Ablauf der Frist einen neuen Beleg.",
+    "proofRetryReasonLabel": "Grund der Werkstatt",
+    "proofRetryAction": "Zahlungsdaten für {workshop} erneut eingeben",
+    "proofRetryFooter": "Den Grund haben wir dir auch per E-Mail geschickt.",
+    "proofRetryLater": "Später"
   }
 }

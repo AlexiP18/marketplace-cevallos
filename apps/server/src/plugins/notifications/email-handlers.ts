@@ -7,8 +7,9 @@ import { EmailEventListener } from '@vendure/email-plugin';
 import { MarketplaceOrderReservedEvent } from '../marketplace/events/order-reserved.event';
 import { PaymentProofSubmittedEvent } from '../warehouse/events/payment-proof-submitted.event';
 import { DispatchDocumentsSentEvent } from '../warehouse/events/dispatch-documents-sent.event';
+import { PaymentProofRetryEvent } from '../warehouse/events/payment-proof-retry.event';
 import { MarketplaceReservationExtendedEvent } from '../marketplace/events/reservation-extended.event';
-import { dispatchDocumentsVars, orderCancelledVars, orderPlacedVars, reservationExtendedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
+import { dispatchDocumentsVars, orderCancelledVars, orderPlacedVars, paymentProofRetryVars, reservationExtendedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
 import { SellerRegisteredEvent } from '../multivendor/events/seller-registered.event';
 import { SellerProfileStatusChangedEvent } from '../multivendor/events/seller-profile-status-changed.event';
 import { SellerProfileStatus } from '../multivendor/types';
@@ -163,6 +164,15 @@ export const reservationExtendedHandler = new EmailEventListener('reservation-ex
     .setSubject('Tienes más tiempo para pagar tu pedido {{ orderCode }}')
     .setTemplateVars((event, globals) => reservationExtendedVars(event.data, event.extension, links(globals)));
 
+/** ECOMM-164: al comprador, cuando el taller rechaza su comprobante pero retiene la reserva para que envíe otro. */
+export const paymentProofRetryHandler = new EmailEventListener('payment-proof-retry')
+    .on(PaymentProofRetryEvent)
+    .loadData(({ event, injector }) => data(injector).sellerOrder(event.ctx, event.retry.orderId))
+    .setRecipient(event => event.data.recipient)
+    .setFrom(FROM)
+    .setSubject('Envía otro comprobante para tu pedido {{ orderCode }}')
+    .setTemplateVars((event, globals) => paymentProofRetryVars(event.data, event.retry, links(globals)));
+
 export const sellerNewSaleHandler = new EmailEventListener('seller-new-sale')
     .on(OrderStateTransitionEvent)
     .filter(sellerOrderReached('PaymentSettled'))
@@ -228,6 +238,6 @@ export const sellerBlockedHandler = new EmailEventListener('seller-blocked')
 
 export const calzarteEmailHandlers = [
     emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler, administratorPasswordResetHandler,
-    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, dispatchDocumentsHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler,
+    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, dispatchDocumentsHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler, paymentProofRetryHandler,
     sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler, sellerBlockedHandler,
 ];

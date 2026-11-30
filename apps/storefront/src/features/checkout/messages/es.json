@@ -282,6 +282,14 @@
       "review": "{workshop} está revisando tu comprobante. Te avisaremos cuando lo apruebe.",
       "paid": "{workshop} confirmó tu pago. No tienes que hacer nada más.",
       "rejected": "{workshop} rechazó tu comprobante. Revisa el motivo y envía uno nuevo antes del plazo."
-    }
+    },
+    "proofRetryReason": "Motivo del taller: {reason}",
+    "proofRetryTitle": "Envía otro comprobante",
+    "proofRetryDescription": "Tu reserva sigue vigente: no pierdes tus pares.",
+    "proofRetryBody": "{workshop} revisó tu comprobante y no pudo aprobarlo. Vuelve a ingresar tus datos de pago y envía un comprobante nuevo antes del plazo.",
+    "proofRetryReasonLabel": "Motivo del taller",
+    "proofRetryAction": "Volver a ingresar mis datos de pago para {workshop}",
+    "proofRetryFooter": "También te enviamos el motivo por correo.",
+    "proofRetryLater": "Más tarde"
   }
 }

@@ -175,11 +175,20 @@ async function main(){
         const finalParent=(await app.get(OrderService).findOne(ctx,f.order.id))!,[rejected]=await app.get(OrderService).getSellerOrders(ctx,finalParent);
         const proof=`data:application/pdf;base64,${Buffer.from('%PDF-1.4\nPrueba').toString('base64')}`;
         await connection.withTransaction(sellerCtx,tx=>warehouse.saveProof(tx,{orderId:rejected.id,reference:`WEB-${stamp}`,institution:'Banco de prueba',amount:rejected.totalWithTax,file:proof}));
+        // ECOMM-164: «Rechazar y retener reserva»: el comprobante queda rechazado, el pedido sigue esperando el pago con sus
+        // pares reservados y acepta un comprobante nuevo.
+        const held=await allocated();
+        await connection.withTransaction(sellerCtx,tx=>warehouse.reviewPayment(tx,rejected.id,false,'La referencia no se lee',true));
+        assert.equal(await allocated(),held,'retener la reserva no libera pares');
+        assert.equal((await app.get(OrderService).findOne(ctx,rejected.id))!.state,'ArrangingPayment');
+        const [retained]=await connection.rawConnection.query(`SELECT details FROM warehouse_order_operation WHERE "orderId"=$1`,[rejected.id]);
+        assert.deepEqual([retained.details.status,retained.details.reason,retained.details.retained],['REJECTED','La referencia no se lee',true]);
+        await connection.withTransaction(sellerCtx,tx=>warehouse.saveProof(tx,{orderId:rejected.id,reference:`WEB2-${stamp}`,institution:'Banco de prueba',amount:rejected.totalWithTax,file:proof}));
         await connection.withTransaction(sellerCtx,tx=>warehouse.reviewPayment(tx,rejected.id,false,'El importe no fue acreditado'));
         assert.equal(await allocated(),1);
         const [rejection]=await connection.rawConnection.query(`SELECT sum(m.quantity)::int total FROM stock_movement m JOIN order_line l ON l.id=m."orderLineId" WHERE l."orderId"=$1 AND m.type='RELEASE'`,[rejected.id]);
         assert.equal(rejection.total,3);
-        console.log('PASS Shop API: retención real, sesiones, bloqueo de edición/pago, compensación en dos perchas, preparación, expiración idempotente y recuperación sin ampliar TTL.');
+        console.log('PASS Shop API: retención real, sesiones, bloqueo de edición/pago, compensación en dos perchas, preparación, expiración idempotente, recuperación sin ampliar TTL y rechazo que retiene la reserva (ECOMM-164).');
     }catch(error){console.error(workerLog.slice(-2000));throw error;}
     finally{
         await preparation.resume().catch(()=>{});await preparation.close();await expiration.close();

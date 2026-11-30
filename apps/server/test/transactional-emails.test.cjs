@@ -36,7 +36,7 @@ test('convierte los marcadores de RGE Studio en Handlebars y falla si queda algu
 
 test('cada manejador tiene su plantilla de RGE y el asunto coincide con el título del correo', () => {
     const types = handlers.calzarteEmailHandlers.map(handler => handler.type);
-    assert.equal(new Set(types).size, 20, 'ECOMM-141 agrega «dispatch-documents» y ECOMM-152 «seller-blocked»');
+    assert.equal(new Set(types).size, 21, 'ECOMM-141 agrega «dispatch-documents», ECOMM-152 «seller-blocked» y ECOMM-164 «payment-proof-retry»');
     assert.deepEqual(fs.readdirSync(templatesDir).filter(name => !name.includes('.')).sort(), [...types].sort(), 'sin plantillas huérfanas (MJML de Vendure eliminado)');
     for (const type of types) {
         const html = template(type);
@@ -84,6 +84,7 @@ const SAMPLES = {
     'seller-approved': { workshop: 'Taller Uno', adminName: 'Ana', email: 'ana@taller.test', storefrontPage: links.workshop('taller-uno'), actionUrl: links.dashboardLogin },
     'seller-rejected': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'El RUC no coincide', actionUrl: links.help },
     'reservation-extended': { customerName: 'María', workshop: 'Wonderland', orderCode: 'AGG-1', deadline: '26 de noviembre de 2026, 18:00', reason: 'Pago por transferencia confirmado por teléfono', actionUrl: links.checkout },
+    'payment-proof-retry': { customerName: 'María', workshop: 'Wonderland', orderCode: 'AGG-1', deadline: '26 de noviembre de 2026, 18:00', reason: 'La referencia no coincide con la transferencia', actionUrl: links.order('AGG-1') },
     'seller-suspended': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'Incumplimiento de normas', actionUrl: links.help },
     'seller-blocked': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'Tu taller acumuló 3 strikes y perdió el acceso al panel.', actionUrl: links.help },
     'seller-new-sale': { workshop: 'Nike Cevallos', orderCode: 'CH-1', customer: 'María Sánchez', total: '$80,00', paymentMethod: 'PayPal', lines: [{ sku: 'NK-38', name: 'Zapatilla 38', quantity: 1 }, { sku: 'NK-39', name: 'Zapatilla 39', quantity: 1 }], totalPairs: 2, address: 'Av. 1, Cevallos', shippingMethod: 'Servientrega', actionUrl: links.dispatch },
@@ -298,4 +299,17 @@ test('ECOMM-127: al extender el plazo, el comprador recibe el nuevo vencimiento 
     assert.equal(vars.reason, 'Pago por transferencia confirmado por teléfono');
     assert.equal(vars.actionUrl, links.checkout);
     assert.match(vars.deadline, /26 de noviembre de 2026/);
+});
+
+test('ECOMM-164: al rechazar y retener la reserva, el comprador recibe el motivo, el plazo y el enlace a su pedido', () => {
+    const { paymentProofRetryVars } = require('../src/plugins/notifications/email-content');
+    const data = { order: { code: 'CH-1', customer: { firstName: 'María', lastName: 'Sánchez' }, aggregateOrderId: 20 }, aggregate: { code: 'AGG-1' }, workshop: { businessName: 'Wonderland' } };
+    const vars = paymentProofRetryVars(data, { expiresAt: new Date('2026-11-26T23:00:00Z'), reason: 'La referencia no coincide' }, links);
+    assert.deepEqual([vars.workshop, vars.orderCode, vars.reason, vars.actionUrl], ['Wonderland', 'AGG-1', 'La referencia no coincide', links.order('AGG-1')]);
+    assert.match(vars.deadline, /26 de noviembre de 2026/);
+    assert.equal(paymentProofRetryVars(data, { expiresAt: null, reason: 'x' }, links).deadline, 'el plazo de tu reserva');
+    const { subject, body } = render('payment-proof-retry', SAMPLES['payment-proof-retry']);
+    assert.equal(subject, 'Envía otro comprobante para tu pedido AGG-1');
+    assert.match(body, /Tus pares siguen reservados/);
+    assert.match(body, />Motivo<\/td>/);
 });

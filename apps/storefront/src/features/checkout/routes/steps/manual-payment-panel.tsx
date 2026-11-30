@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
@@ -18,8 +18,9 @@ import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructio
 import { PayPalButton } from "./paypal-button";
 import { Link, useRouter } from "@/platform/i18n/navigation";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { playFeedback } from "@/features/shopping/preferences";
-import { initialPaymentTab, workshopPaymentStatus, type WorkshopPaymentKind, type WorkshopPaymentStatus } from "../../payment-choice.mjs";
+import { initialPaymentTab, retryNoticeKey, workshopPaymentStatus, type WorkshopPaymentKind, type WorkshopPaymentStatus } from "../../payment-choice.mjs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
 import { whatsappPayHref, WhatsappPayLink, WhatsappQuickLink } from "../../whatsapp-pay-link";
@@ -55,7 +56,26 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
       if (result.error) throw new Error(result.error);
       return result;
     },
+    // ECOMM-164: mientras un taller revisa un comprobante, se vuelve a consultar para enterarse de su decisión sin recargar.
+    refetchInterval: (query) => (query.state.data?.instructions?.some((item) => item.proofStatus === "PENDING") ? 20_000 : false),
   });
+  // ECOMM-164: comprobantes rechazados con la reserva retenida que el comprador aún no vio en el modal.
+  const retries = (instructions.data?.instructions ?? []).filter((item) => !item.paid && item.proofStatus === "REJECTED" && item.proofReason);
+  const [seenRetries, setSeenRetries] = useState<string[] | null>(null);
+  useEffect(() => {
+    try { setSeenRetries(JSON.parse(localStorage.getItem("calzarte:proof-retry") ?? "[]")); } catch { setSeenRetries([]); }
+  }, []);
+  const pendingRetries = seenRetries === null ? [] : retries.filter((item) => !seenRetries.includes(retryNoticeKey(item)));
+  const closeRetries = (focus?: string) => {
+    const next = [...(seenRetries ?? []), ...pendingRetries.map(retryNoticeKey)].slice(-50);
+    setSeenRetries(next);
+    try { localStorage.setItem("calzarte:proof-retry", JSON.stringify(next)); } catch { /* sin almacenamiento: se vuelve a mostrar */ }
+    if (focus) {
+      setTab(focus);
+      // Tras cerrar el modal, el bloque del taller queda a la vista para volver a ingresar los datos de pago.
+      window.setTimeout(() => document.querySelector(`[data-workshop-payment="${CSS.escape(focus)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+    }
+  };
 
   if (instructions.isLoading) {
     return (
@@ -96,6 +116,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
   const title = items.length > 1 ? t("manualInstructionsTitle") : t("payToSingleTitle", { workshop: items[0]?.workshop ?? "" });
   return (
     <section className="space-y-4" aria-label={title}>
+      <ProofRetryDialog items={pendingRetries} onClose={closeRetries} />
       <div>
         <h3 className="font-semibold text-lg">{title}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{t(kind && !Object.keys(kinds).length ? `payStepHelp.${kind}` : "manualInstructionsHelp")}</p>
@@ -285,7 +306,7 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
   }
 
   return (
-    <Card className="space-y-4 p-4">
+    <Card className="scroll-mt-32 space-y-4 p-4" data-workshop-payment={instruction.channelCode}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold">{t("payTo", { workshop: instruction.workshop })}</p>
         <p className="font-mono text-lg font-bold tabular-nums">
@@ -446,7 +467,10 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
         <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("proofStatusApproved")}</p>
       )}
       {!paid && status === "REJECTED" && (
-        <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><XCircle className="h-4 w-4" aria-hidden="true" /> {t("proofStatusRejected")}</p>
+        <div role="alert" className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" data-proof-retry-reason>
+          <p className="flex items-center gap-2 font-medium"><XCircle className="h-4 w-4" aria-hidden="true" /> {t("proofStatusRejected")}</p>
+          {instruction.proofReason && <p className="text-foreground">{t("proofRetryReason", { reason: instruction.proofReason })}</p>}
+        </div>
       )}
 
       {/* Errores de PayPal o del comprobante: se muestran siempre, también en talleres que solo cobran con PayPal. */}
@@ -513,5 +537,44 @@ function OrderPaymentStatus({ items, allPaid, paymentSent }: { items: PaymentIns
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * ECOMM-164: el taller rechazó el comprobante pero retuvo la reserva. El modal muestra su motivo y lleva al bloque del
+ * taller para volver a ingresar los datos de pago. Se muestra una vez por rechazo (se recuerda en este navegador).
+ */
+function ProofRetryDialog({ items, onClose }: { items: PaymentInstruction[]; onClose: (focus?: string) => void }) {
+  const t = useTranslations("Checkout");
+  return (
+    <Dialog open={items.length > 0} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent showCloseButton={false} className="flex max-h-[92svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg" data-proof-retry-dialog>
+        <header className="flex shrink-0 items-start gap-3 border-b bg-background px-5 py-4" data-dialog-header>
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"><XCircle className="size-5" aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <DialogTitle className="text-lg font-semibold">{t("proofRetryTitle")}</DialogTitle>
+            <DialogDescription className="mt-0.5 text-sm text-muted-foreground">{t("proofRetryDescription")}</DialogDescription>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5" data-dialog-body>
+          <ul className="space-y-4">
+            {items.map((item) => (
+              <li key={item.channelCode} className="space-y-3 rounded-lg border p-3 text-sm">
+                <p>{t("proofRetryBody", { workshop: item.workshop })}</p>
+                <div className="rounded-md bg-amber-50 p-3 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+                  <p className="text-xs font-semibold uppercase tracking-wide">{t("proofRetryReasonLabel")}</p>
+                  <p className="mt-1">«{item.proofReason}»</p>
+                </div>
+                <Button type="button" className="w-full" onClick={() => onClose(item.channelCode)}>{t("proofRetryAction", { workshop: item.workshop })}</Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <footer className="flex shrink-0 flex-col gap-3 border-t bg-muted/40 px-5 py-3 sm:flex-row sm:items-center sm:justify-between" data-dialog-footer>
+          <p className="text-xs text-muted-foreground">{t("proofRetryFooter")}</p>
+          <DialogClose render={<Button type="button" variant="outline" className="shrink-0" />}>{t("proofRetryLater")}</DialogClose>
+        </footer>
+      </DialogContent>
+    </Dialog>
   );
 }

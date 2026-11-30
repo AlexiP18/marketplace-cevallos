@@ -95,7 +95,7 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
                     <DialogTitle className="flex items-center gap-2"><BellRing className="size-5 text-amber-600" aria-hidden="true" />{title}</DialogTitle>
                     <DialogDescription>
                         {pending > 0 ? `${pending === 1 ? 'Hay 1 comprobante' : `Hay ${pending} comprobantes`} por revisar antes de que venza la reserva. ` : ''}
-                        {proofs || pending ? 'Al aprobar el pago, el pedido pasa a Despacho; si lo rechazas, se liberan los pares.' : 'Revísalo en Pagos y despacho.'}
+                        {proofs || pending ? 'Al aprobar el pago, el pedido pasa a Despacho. Si lo rechazas, puedes retener la reserva para que el comprador envíe otro comprobante o liberar los pares.' : 'Revísalo en Pagos y despacho.'}
                     </DialogDescription>
                 </DialogHeader>
                 {notices.length > 0 && <ul className="max-h-72 space-y-2 overflow-y-auto" data-order-notices>

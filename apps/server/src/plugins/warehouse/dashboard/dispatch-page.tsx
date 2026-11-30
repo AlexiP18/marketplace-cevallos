@@ -2,7 +2,7 @@ import { api, Badge, Button, toast, useChannel, useQuery, useQueryClient } from 
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { markHandled } from './handled-orders';
-import { AlertTriangle, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
@@ -47,7 +47,11 @@ const PROOF_LABELS: Record<string, string> = { PENDING: 'Comprobante por revisar
 /** Un comprobante pendiente de un pedido que ya no espera pago (p. ej. la reserva venció) ya no se puede revisar. */
 const proofLabel = (order: DispatchOrder) => order.operation.status === 'PENDING' && order.state !== 'ArrangingPayment'
     ? 'Comprobante sin revisar (el pedido ya no espera pago)'
+    // ECOMM-164: rechazado con la reserva retenida: el comprador debe enviar otro.
+    : order.operation.status === 'REJECTED' && order.state === 'ArrangingPayment' ? 'Rechazado · esperando otro comprobante'
     : order.operation.status ? PROOF_LABELS[order.operation.status] ?? order.operation.status : 'Sin comprobante';
+/** ECOMM-164: rechazo que retiene la reserva o que la libera. */
+type RejectMode = 'keep' | 'release';
 const awaitingReview = (order: DispatchOrder) => order.state === 'ArrangingPayment' && order.operation.status === 'PENDING';
 const DOCUMENT_LABELS = { GUIA_REMISION: 'Guía de remisión', GUIA_ENVIO: 'Guía de envío', FACTURA: 'Factura electrónica' } as const;
 const DOCUMENT_KINDS = ['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'] as const;
@@ -196,10 +200,11 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
     // Por defecto se muestra el primero de la pestaña (el que llegó antes).
     const order = list.find(item => item.id === selected) ?? list[0];
     const [reason, setReason] = useState('');
-    // ECOMM-146: el motivo aparece al pulsar «Rechazar y liberar reserva»; luego se confirma.
-    const [rejecting, setRejecting] = useState(false);
+    // ECOMM-146: el motivo aparece al pulsar un rechazo; luego se confirma. ECOMM-164: «keep» retiene la reserva y
+    // «release» cancela el pedido y libera los pares.
+    const [rejecting, setRejecting] = useState<RejectMode | null>(null);
     const { busy, action } = useAction(refetch);
-    useEffect(() => { setReason(''); setRejecting(false); }, [order?.id]);
+    useEffect(() => { setReason(''); setRejecting(null); }, [order?.id]);
 
     async function upload(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -275,18 +280,39 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                         El importe del comprobante ({money(order.operation.amount, order.currency)}) no coincide con el importe del pedido ({money(order.total, order.currency)}). Revísalo antes de aprobar el pago.
                     </p>
                 )}
-                <div className="flex flex-wrap gap-3">
-                    <Button disabled={busy || rejecting} onClick={() => void action(async () => { await api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }); markHandled(order.id); }, `Pago del pedido ${order.code} aprobado: pasó a Despacho.`)}><CheckCircle2 className="mr-1 size-4" />Aprobar pago</Button>
-                    {!rejecting && <Button variant="outline" className="text-destructive" disabled={busy} onClick={() => setRejecting(true)}><XCircle className="mr-1 size-4" />Rechazar y liberar reserva</Button>}
+                {/* ECOMM-164: las tres decisiones juntas, cada una con su icono y lo que provoca. */}
+                <div className="grid gap-3 md:grid-cols-3" data-review-decisions>
+                    {([
+                        { mode: 'approve', icon: <CheckCircle2 className="mr-1 size-4" />, label: 'Aprobar pago', hint: 'El pedido pasa a Despacho.', variant: 'default' },
+                        { mode: 'keep', icon: <RotateCcw className="mr-1 size-4" />, label: 'Rechazar y retener reserva', hint: 'Los pares siguen reservados y el comprador envía otro comprobante antes del plazo.', variant: 'outline' },
+                        { mode: 'release', icon: <XCircle className="mr-1 size-4" />, label: 'Rechazar y liberar reserva', hint: 'Se cancela el pedido de tu taller y se liberan los pares.', variant: 'outline' },
+                    ] as const).map(option => (
+                        <div key={option.mode} className="flex flex-col gap-1.5" data-review-decision={option.mode}>
+                            <Button variant={option.variant} className={option.mode === 'release' ? 'text-destructive' : undefined} disabled={busy || (rejecting !== null && rejecting !== option.mode)}
+                                aria-pressed={option.mode !== 'approve' ? rejecting === option.mode : undefined}
+                                onClick={() => option.mode === 'approve'
+                                    ? void action(async () => { await api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }); markHandled(order.id); }, `Pago del pedido ${order.code} aprobado: pasó a Despacho.`)
+                                    : setRejecting(option.mode)}>
+                                {option.icon}{option.label}
+                            </Button>
+                            <p className="text-xs text-muted-foreground">{option.hint}</p>
+                        </div>
+                    ))}
                 </div>
-                {rejecting && <div className="flex flex-wrap items-end gap-3 rounded-md bg-destructive/5 p-3" data-reject-reason>
+                {rejecting && <div className={`flex flex-wrap items-end gap-3 rounded-md p-3 ${rejecting === 'release' ? 'bg-destructive/5' : 'bg-amber-50 dark:bg-amber-950/30'}`} data-reject-reason={rejecting}>
                     <label className="min-w-56 flex-1 text-sm">Motivo de rechazo *<input className={field} value={reason} autoFocus onChange={event => setReason(event.target.value)} maxLength={500} placeholder="Ej.: el importe no coincide con el pedido" /></label>
-                    <Button variant="destructive" disabled={busy || reason.trim().length < 5} onClick={() => void action(() => api.mutate(`mutation Reject($id: ID!, $reason: String!) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason) }`, { id: order.id, reason }), 'Comprobante rechazado y reserva liberada.')}>Confirmar rechazo</Button>
-                    <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(false); setReason(''); }}>Cancelar</Button>
-                    <p className="w-full text-xs text-muted-foreground">Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo.</p>
+                    <Button variant={rejecting === 'release' ? 'destructive' : 'default'} disabled={busy || reason.trim().length < 5}
+                        onClick={() => void action(async () => { await api.mutate(`mutation Reject($id: ID!, $reason: String!, $keep: Boolean) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason, keepReservation: $keep) }`, { id: order.id, reason, keep: rejecting === 'keep' }); setRejecting(null); setReason(''); },
+                            rejecting === 'keep' ? 'Comprobante rechazado: la reserva sigue vigente y el comprador puede enviar otro.' : 'Comprobante rechazado y reserva liberada.')}>
+                        {rejecting === 'keep' ? 'Confirmar y retener reserva' : 'Confirmar y liberar reserva'}
+                    </Button>
+                    <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(null); setReason(''); }}>Cancelar</Button>
+                    <p className="w-full text-xs text-muted-foreground">{rejecting === 'keep'
+                        ? 'El comprador recibe el motivo por correo y, en la tienda, un aviso para volver a ingresar sus datos de pago. El plazo de la reserva no cambia: si necesita más tiempo, súmalo arriba.'
+                        : 'Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo.'}</p>
                 </div>}
             </div>}
-            {order.state === 'ArrangingPayment' && !order.operation.status && <form onSubmit={event => void upload(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
+            {order.state === 'ArrangingPayment' && (!order.operation.status || order.operation.status === 'REJECTED') && <form onSubmit={event => void upload(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
                 <p className="text-sm font-medium sm:col-span-2">Registrar un comprobante recibido por otro medio</p>
                 <label className="text-sm">Referencia bancaria<input name="reference" className={field} required minLength={3} maxLength={100} /></label><label className="text-sm">Entidad emisora<input name="institution" className={field} required minLength={3} maxLength={150} /></label>
                 <label className="text-sm">Importe ({order.currency})<input name="amount" type="number" min="0.01" step="0.01" defaultValue={order.total / 100} key={order.id} className={field} required /></label><label className="text-sm">Comprobante (máximo 512 KB)<input name="file" type="file" accept="image/jpeg,image/png,application/pdf" required className="mt-2 block" /></label><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar comprobante'}</Button>

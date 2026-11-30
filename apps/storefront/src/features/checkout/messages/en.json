@@ -282,6 +282,14 @@
       "review": "{workshop} is reviewing your receipt. We’ll let you know when it’s approved.",
       "paid": "{workshop} confirmed your payment. Nothing else to do.",
       "rejected": "{workshop} rejected your receipt. Check the reason and send a new one before the deadline."
-    }
+    },
+    "proofRetryReason": "Workshop’s reason: {reason}",
+    "proofRetryTitle": "Send another receipt",
+    "proofRetryDescription": "Your reservation is still active: you keep your pairs.",
+    "proofRetryBody": "{workshop} reviewed your receipt and couldn’t approve it. Enter your payment details again and send a new receipt before the deadline.",
+    "proofRetryReasonLabel": "Workshop’s reason",
+    "proofRetryAction": "Enter my payment details for {workshop} again",
+    "proofRetryFooter": "We also emailed you the reason.",
+    "proofRetryLater": "Later"
   }
 }

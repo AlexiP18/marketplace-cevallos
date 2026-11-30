@@ -49,7 +49,8 @@ export const warehouseAdminApi = gql`
     }
     extend type Mutation {
         saveWarehousePaymentProof(orderId: ID!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean!
-        reviewWarehousePayment(orderId: ID!, approve: Boolean!, reason: String): Boolean!
+        "Aprueba o rechaza el comprobante. Al rechazar se cancela el pedido y se liberan los pares; con keepReservation (ECOMM-164) solo se rechaza el comprobante y la reserva sigue vigente para que el comprador envíe otro."
+        reviewWarehousePayment(orderId: ID!, approve: Boolean!, reason: String, keepReservation: Boolean): Boolean!
         dispatchWarehouseOrder(orderId: ID!, carrier: String!, trackingCode: String!, details: WarehouseDispatchInput): Boolean!
         "Guía de remisión o guía de envío (PDF, PNG o JPG), o factura electrónica (PDF o XML), como data URL de hasta 1 MB."
         addWarehouseDispatchDocument(orderId: ID!, kind: String!, fileName: String!, file: String!): WarehouseDispatchDocument!

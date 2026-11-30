@@ -237,6 +237,9 @@ export interface PaymentInstruction {
     /** QR, enlace de pago o ambos (ECOMM-84). */
     wallets: {wallet: string; name: string; qr: {preview: string} | null; paymentUrl: string | null}[];
     proofStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+    /** ECOMM-164: motivo y fecha del rechazo con la reserva retenida (el comprador envía otro comprobante). */
+    proofReason?: string | null;
+    proofReviewedAt?: string | null;
     paid: boolean;
     paypal: {clientId: string; environment: string} | null;
     /** WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123). */
@@ -258,7 +261,7 @@ export interface PaymentInstructionsResult {
 }
 
 type InstructionsData = {activeOrderPaymentInstructions: PaymentInstruction[]; order: {code: string; marketplaceReservations: {expiresAt: string; status: string}[]} | null; financialInstitutionNames: string[]};
-const INSTRUCTION_FIELDS = 'channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus paid paypal{clientId environment} whatsapp couponCodes discount';
+const INSTRUCTION_FIELDS = 'channelCode workshop amount currencyCode acceptsManualPayment bankAccount{bankName accountType accountNumber accountHolderName accountHolderId} wallets{wallet name qr{preview} paymentUrl} proofStatus proofReason proofReviewedAt paid paypal{clientId environment} whatsapp couponCodes discount';
 const activeInstructions = parse(`query PaymentInstructions{activeOrderPaymentInstructions{${INSTRUCTION_FIELDS}} order: activeOrder{code marketplaceReservations{expiresAt status}} financialInstitutionNames}`) as unknown as TadaDocumentNode<InstructionsData, Record<string, never>>;
 // ECOMM-131: el pedido por su código, porque deja de ser el carrito cuando se pagó o se envió el comprobante de cada parte.
 const orderInstructions = parse(`query OrderPaymentInstructions($code:String!){activeOrderPaymentInstructions(orderCode:$code){${INSTRUCTION_FIELDS}} order: orderByCode(code:$code){code marketplaceReservations{expiresAt status}} financialInstitutionNames}`) as unknown as TadaDocumentNode<InstructionsData, {code: string}>;

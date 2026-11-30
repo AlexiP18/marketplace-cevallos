@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ID, Order, RequestContext, TransactionalConnection } from '@vendure/core';
-import { In } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import { ShippingNotification } from '../entities/community-shipment.entity';
 
 /** Avisos de pedidos para el almacén (ECOMM-144): compra nueva, comprobante por revisar y pago confirmado. */
@@ -38,8 +38,10 @@ export class WarehouseNoticeService {
 
     private async create(ctx: RequestContext, channelId: number, kind: OrderNoticeKind, title: string, body: string, orderId: number) {
         const repo = this.connection.getRepository(ctx, ShippingNotification);
-        // Un aviso por pedido y tipo: si el evento se repite (reintento), no se duplica.
-        if (await repo.count({ where: { channelId, kind, orderId } })) return;
+        // Un aviso por pedido y tipo: si el evento se repite (reintento), no se duplica. ECOMM-164: un comprobante nuevo tras
+        // «Rechazar y retener reserva» sí avisa, porque el aviso del anterior quedó atendido (leído).
+        const where = kind === 'PAYMENT_PROOF' ? { channelId, kind, orderId, readAt: IsNull() } : { channelId, kind, orderId };
+        if (await repo.count({ where })) return;
         await repo.save(new ShippingNotification({ channelId, kind, title: title.slice(0, 200), body, communityShipmentId: null, orderId, readAt: null }));
     }
 
@@ -58,6 +60,11 @@ export class WarehouseNoticeService {
         if (!order) return;
         await this.create(ctx, Number(channelId), 'PAYMENT_PROOF', `Comprobante por revisar · pedido ${order.code}`,
             `El comprador envió el comprobante de ${money(amount, currency)}. Revísalo antes del ${hour(expiresAt)}, cuando vence la reserva.`, order.id);
+    }
+
+    /** ECOMM-164: el taller rechazó el comprobante y retuvo la reserva: su aviso queda atendido y el siguiente vuelve a avisar. */
+    async proofHandled(ctx: RequestContext, sellerOrderId: ID, channelId: ID) {
+        await this.connection.getRepository(ctx, ShippingNotification).update({ channelId: Number(channelId), kind: 'PAYMENT_PROOF', orderId: Number(sellerOrderId), readAt: IsNull() }, { readAt: new Date() });
     }
 
     /** El pago del pedido de un taller quedó confirmado (PayPal o comprobante aprobado): listo para alistar. */

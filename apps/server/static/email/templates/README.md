@@ -34,6 +34,7 @@ con el `<title>`.
 | `seller-rejected` | Taller: solicitud no aprobada, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-suspended` | Taller: cuenta suspendida, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-blocked` | Taller: acceso bloqueado por 3 strikes, con los strikes (ECOMM-152) | generado desde `seller-suspended` |
+| `payment-proof-retry` | Comprador: el taller rechazó el comprobante y retuvo la reserva; envía otro (ECOMM-164) | generado desde `reservation-extended` |
 | `reservation-extended` | Comprador: el taller extendió el plazo de pago (ECOMM-127) | generado desde `seller-rejected` |
 | `dispatch-documents` | Comprador: documentos del envío, con las guías de remisión y de envío y la factura adjuntas (ECOMM-141, ECOMM-146) | generado desde `order-shipped` |
 
