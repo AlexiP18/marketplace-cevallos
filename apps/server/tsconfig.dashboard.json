@@ -41,6 +41,7 @@
     "src/plugins/shared/google-maps.ts",
     "src/plugins/media/raster-types.ts",
     "src/plugins/reviews/review-rules.ts",
+    "src/plugins/reputation/reputation-rules.ts",
     "src/gql/**/*.ts",
     "vite.*.*ts"
   ]

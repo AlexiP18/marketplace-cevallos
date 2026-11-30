@@ -8,6 +8,8 @@ export const SELLER_LOGIN_MESSAGES: Record<string, string> = {
     [SellerProfileStatus.PENDING_APPROVAL]: 'Tu taller todavía está en revisión. Te avisaremos por correo cuando lo aprobemos.',
     [SellerProfileStatus.REJECTED]: 'La solicitud de tu taller no fue aprobada. Escríbenos desde «Ayuda y soporte» de la tienda si necesitas revisarla.',
     [SellerProfileStatus.SUSPENDED]: 'Tu taller está suspendido. Escríbenos desde «Ayuda y soporte» de la tienda.',
+    // ECOMM-152: con el tercer strike, solo el GAD Cevallos decide si devuelve el acceso.
+    [SellerProfileStatus.BLOCKED]: 'Tu taller acumuló 3 strikes y perdió el acceso al panel. Acércate al GAD Cevallos para aclarar los problemas: allí deciden si se restituye el acceso.',
 };
 
 /**

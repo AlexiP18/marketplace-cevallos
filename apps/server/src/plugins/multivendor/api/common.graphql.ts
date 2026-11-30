@@ -18,6 +18,7 @@ export const commonApiExtensions = gql`
         ACTIVE
         REJECTED
         SUSPENDED
+        BLOCKED
     }
 
     type SocialLinks {

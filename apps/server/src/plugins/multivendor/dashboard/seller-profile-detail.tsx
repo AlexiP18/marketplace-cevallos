@@ -19,7 +19,7 @@ import {
 } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import { Link, useParams } from '@tanstack/react-router';
-import { CheckCircle, XCircle, Ban, ExternalLink } from 'lucide-react';
+import { CheckCircle, XCircle, Ban, ExternalLink, ShieldAlert } from 'lucide-react';
 import { routeParams } from '../../shared/dashboard/routes';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 
@@ -131,12 +131,14 @@ function StatusBadge({ status }: { status: string }) {
         PENDING_APPROVAL: 'secondary',
         REJECTED: 'destructive',
         SUSPENDED: 'outline',
+        BLOCKED: 'destructive',
     };
     const labels: Record<string, string> = {
         ACTIVE: 'Activo',
         PENDING_APPROVAL: 'Pendiente de aprobación',
         REJECTED: 'Rechazado',
         SUSPENDED: 'Suspendido',
+        BLOCKED: 'Bloqueado (3 strikes)',
     };
     return <Badge variant={variants[status] ?? 'secondary'}>{labels[status] ?? status}</Badge>;
 }
@@ -293,6 +295,13 @@ function SellerProfileDetailPage() {
                                 Rechazar
                             </Button>
                         </>
+                    )}
+                    {/* ECOMM-152: el acceso de un taller con 3 strikes se restituye desde Reputación. */}
+                    {profile.status === 'BLOCKED' && (
+                        <Button variant="outline" render={<Link to="/reputation" search={routeParams({ taller: String(id) })} />}>
+                            <ShieldAlert className="mr-2 h-4 w-4" />
+                            Ver en Reputación
+                        </Button>
                     )}
                     {profile.status === 'ACTIVE' && (
                         <Button

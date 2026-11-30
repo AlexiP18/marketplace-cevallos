@@ -37,6 +37,7 @@
     },
     "newVersion": "La tienda se actualizó a una versión nueva. Recargaremos la página: vuelve a intentarlo.",
     "pageError": "No pudimos mostrar esta página.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "accountBlocked": "Tu cuenta acumuló 3 strikes y está bloqueada. Acércate al GAD Cevallos para revisar tu caso."
   }
 }

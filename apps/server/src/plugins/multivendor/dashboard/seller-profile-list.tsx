@@ -37,12 +37,14 @@ function StatusBadge({ status }: { status: string }) {
         PENDING_APPROVAL: 'secondary',
         REJECTED: 'destructive',
         SUSPENDED: 'outline',
+        BLOCKED: 'destructive',
     };
     const labels: Record<string, string> = {
         ACTIVE: 'Activo',
         PENDING_APPROVAL: 'Pendiente',
         REJECTED: 'Rechazado',
         SUSPENDED: 'Suspendido',
+        BLOCKED: 'Bloqueado (3 strikes)',
     };
     return <Badge variant={variants[status] ?? 'secondary'}>{labels[status] ?? status}</Badge>;
 }
@@ -117,6 +119,7 @@ export const sellerProfileList: DashboardRouteDefinition = {
                         { label: 'Activo', value: 'ACTIVE' },
                         { label: 'Rechazado', value: 'REJECTED' },
                         { label: 'Suspendido', value: 'SUSPENDED' },
+                        { label: 'Bloqueado (3 strikes)', value: 'BLOCKED' },
                     ],
                 },
             }}

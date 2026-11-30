@@ -452,6 +452,36 @@ export class SellerProfileService {
         if (!profile) {
             throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
         }
+        // ECOMM-152: un taller bloqueado por strikes vuelve solo con «Restituir acceso» de Reputación, que resuelve sus
+        // strikes; aprobarlo aquí lo dejaría activo con los 3 strikes vigentes.
+        if (profile.status === SellerProfileStatus.BLOCKED) throw new UserInputError('Este taller está bloqueado por 3 strikes. Restituye su acceso desde Multivendedor › Reputación.');
+        profile.status = SellerProfileStatus.ACTIVE;
+        profile.rejectionReason = null;
+        await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
+        return profile;
+    }
+
+    /**
+     * ECOMM-152: tercer strike. El taller queda bloqueado, se cierran las sesiones de su dueño y de su personal y recibe
+     * el motivo por correo. Lo llama la reputación del marketplace dentro de su transacción.
+     */
+    async blockForStrikes(ctx: RequestContext, id: ID, reason: string): Promise<SellerProfile> {
+        const profile = await this.findOne(ctx, id);
+        if (!profile) throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
+        profile.status = SellerProfileStatus.BLOCKED;
+        profile.rejectionReason = reason;
+        await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.revokeSellerSessions(ctx, profile);
+        await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
+        return profile;
+    }
+
+    /** ECOMM-152: el GAD Cevallos restituye el acceso de un taller bloqueado; vuelve a estar activo. */
+    async restoreFromBlock(ctx: RequestContext, id: ID): Promise<SellerProfile> {
+        const profile = await this.findOne(ctx, id);
+        if (!profile) throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
+        if (profile.status !== SellerProfileStatus.BLOCKED) throw new UserInputError('Este taller no está bloqueado por strikes.');
         profile.status = SellerProfileStatus.ACTIVE;
         profile.rejectionReason = null;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);

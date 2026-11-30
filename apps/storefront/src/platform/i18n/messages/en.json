@@ -37,6 +37,7 @@
     },
     "newVersion": "The store was updated to a new version. We will reload the page: please try again.",
     "pageError": "We could not display this page.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "accountBlocked": "Your account reached 3 strikes and is blocked. Visit the GAD Cevallos to review your case."
   }
 }

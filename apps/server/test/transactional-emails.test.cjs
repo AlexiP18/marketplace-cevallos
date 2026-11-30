@@ -36,7 +36,7 @@ test('convierte los marcadores de RGE Studio en Handlebars y falla si queda algu
 
 test('cada manejador tiene su plantilla de RGE y el asunto coincide con el título del correo', () => {
     const types = handlers.calzarteEmailHandlers.map(handler => handler.type);
-    assert.equal(new Set(types).size, 19, 'ECOMM-141 agrega «dispatch-documents»');
+    assert.equal(new Set(types).size, 20, 'ECOMM-141 agrega «dispatch-documents» y ECOMM-152 «seller-blocked»');
     assert.deepEqual(fs.readdirSync(templatesDir).filter(name => !name.includes('.')).sort(), [...types].sort(), 'sin plantillas huérfanas (MJML de Vendure eliminado)');
     for (const type of types) {
         const html = template(type);
@@ -85,6 +85,7 @@ const SAMPLES = {
     'seller-rejected': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'El RUC no coincide', actionUrl: links.help },
     'reservation-extended': { customerName: 'María', workshop: 'Wonderland', orderCode: 'AGG-1', deadline: '26 de noviembre de 2026, 18:00', reason: 'Pago por transferencia confirmado por teléfono', actionUrl: links.checkout },
     'seller-suspended': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'Incumplimiento de normas', actionUrl: links.help },
+    'seller-blocked': { workshop: 'Taller Uno', adminName: 'Ana', reason: 'Tu taller acumuló 3 strikes y perdió el acceso al panel.', actionUrl: links.help },
     'seller-new-sale': { workshop: 'Nike Cevallos', orderCode: 'CH-1', customer: 'María Sánchez', total: '$80,00', paymentMethod: 'PayPal', lines: [{ sku: 'NK-38', name: 'Zapatilla 38', quantity: 1 }, { sku: 'NK-39', name: 'Zapatilla 39', quantity: 1 }], totalPairs: 2, address: 'Av. 1, Cevallos', shippingMethod: 'Servientrega', actionUrl: links.dispatch },
 };
 
@@ -274,7 +275,10 @@ test('registro y estado de talleres: correo al taller y aviso al administrador d
     assert.deepEqual([job.subject, job.templateVars.reason], ['Tu solicitud de {{ workshop }} no fue aprobada', 'El RUC no coincide']);
     job = await handle('seller-suspended', changed('SUSPENDED', ''));
     assert.deepEqual([job.subject, job.templateVars.reason], ['Suspendimos la cuenta de {{ workshop }}', 'Sin motivo indicado.']);
-    for (const [type, status] of [['seller-approved', 'REJECTED'], ['seller-rejected', 'ACTIVE'], ['seller-suspended', 'PENDING_APPROVAL']]) {
+    // ECOMM-152: el tercer strike tiene su propio correo, con los strikes como motivo.
+    job = await handle('seller-blocked', changed('BLOCKED', 'Tercer strike: producto no entregado.'));
+    assert.deepEqual([job.subject, job.templateVars.reason], ['Bloqueamos el acceso de {{ workshop }} por 3 strikes', 'Tercer strike: producto no entregado.']);
+    for (const [type, status] of [['seller-approved', 'REJECTED'], ['seller-rejected', 'ACTIVE'], ['seller-suspended', 'PENDING_APPROVAL'], ['seller-suspended', 'BLOCKED'], ['seller-blocked', 'SUSPENDED']]) {
         assert.equal(await handle(type, changed(status)), undefined, `${type} no se envía con ${status}`);
     }
     assert.equal(render('seller-approved', SAMPLES['seller-approved']).subject, 'Taller Uno ya vende en CalzArte');

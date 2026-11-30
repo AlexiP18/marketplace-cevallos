@@ -37,6 +37,7 @@
     },
     "newVersion": "Der Shop wurde auf eine neue Version aktualisiert. Wir laden die Seite neu: Bitte versuche es erneut.",
     "pageError": "Diese Seite konnte nicht angezeigt werden.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "accountBlocked": "Dein Konto hat 3 Strikes erreicht und ist gesperrt. Wende dich an das GAD Cevallos, um deinen Fall zu prüfen."
   }
 }

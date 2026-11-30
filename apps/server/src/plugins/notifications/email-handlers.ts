@@ -217,8 +217,17 @@ export const sellerSuspendedHandler = new EmailEventListener('seller-suspended')
     .setSubject('Suspendimos la cuenta de {{ workshop }}')
     .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).help }));
 
+/** ECOMM-152: con el tercer strike el taller queda bloqueado; el motivo lista los strikes y le indica acudir al GAD Cevallos. */
+export const sellerBlockedHandler = new EmailEventListener('seller-blocked')
+    .on(SellerProfileStatusChangedEvent)
+    .filter(sellerReached(SellerProfileStatus.BLOCKED))
+    .setRecipient(event => event.profile.adminEmail)
+    .setFrom(FROM)
+    .setSubject('Bloqueamos el acceso de {{ workshop }} por 3 strikes')
+    .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).help }));
+
 export const calzarteEmailHandlers = [
     emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler, administratorPasswordResetHandler,
     orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, dispatchDocumentsHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler,
-    sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler,
+    sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler, sellerBlockedHandler,
 ];

@@ -2,7 +2,7 @@ import { isSuperadmin } from '../../shared/dashboard/permissions';
 
 export { isSuperadmin };
 export const superadminVisibleSections = new Set(['insights', 'customers', 'multivendor', 'footwear-statistics']);
-const allowedPaths = ['/shipping', '/customers', '/customer-groups', '/seller-profiles', '/financial-institutions', '/estadisticas-calzado', '/profile', '/reviews', '/support'];
+const allowedPaths = ['/shipping', '/customers', '/customer-groups', '/seller-profiles', '/financial-institutions', '/estadisticas-calzado', '/profile', '/reviews', '/support', '/reputation'];
 
 export function landingPath(channels: ReadonlyArray<{ permissions: readonly string[] }> | undefined) {
     if (isSuperadmin(channels)) return '/seller-profiles';

@@ -18,6 +18,8 @@ export enum SellerProfileStatus {
     ACTIVE = 'ACTIVE',
     REJECTED = 'REJECTED',
     SUSPENDED = 'SUSPENDED',
+    /** ECOMM-152: tercer strike. Solo el GAD Cevallos restituye el acceso (Reputación). */
+    BLOCKED = 'BLOCKED',
 }
 
 export interface SocialLinks {

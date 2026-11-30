@@ -141,6 +141,23 @@
     "paymentSentTitle": "Recibimos tu pago",
     "paymentSentBody": "Cada taller revisará tu pago o tu comprobante y te avisaremos por correo. Mientras tanto, puedes seguir comprando: tu carrito quedó libre.",
     "pendingPaymentTitle": "Pago de este pedido",
-    "keepShopping": "Seguir comprando"
+    "keepShopping": "Seguir comprando",
+    "reputation": "Reputación",
+    "reputationPageTitle": "Mi reputación",
+    "reputationIntro": "Los talleres registran un strike cuando no cumples con un pedido, por ejemplo si reservas y no pagas. Con {max} strikes, de uno o de varios talleres, tu cuenta se bloquea.",
+    "reputationMeter": "{active} de {max} strikes",
+    "reputationClean": "No tienes strikes. ¡Gracias por comprar con responsabilidad!",
+    "reputationRemaining": "{remaining, plural, one {Te queda # strike antes del bloqueo.} other {Te quedan # strikes antes del bloqueo.}}",
+    "reputationLastOne": "Te queda un strike: el siguiente bloquea tu cuenta.",
+    "reputationBlocked": "Tu cuenta acumuló {max} strikes y está bloqueada. Acércate al GAD Cevallos para revisar tu caso: allí deciden si se restituye.",
+    "reputationHistory": "Historial",
+    "reputationEmpty": "Aún no hay strikes en tu historial.",
+    "reputationOrder": "Pedido {code}",
+    "reputationFrom": "Registrado por {workshop}",
+    "reputationStatusACTIVE": "Vigente",
+    "reputationStatusANNULLED": "Anulado",
+    "reputationStatusRESOLVED": "Resuelto",
+    "reputationClosed": "{status} el {date}: {reason}",
+    "reputationHelp": "¿Crees que es un error? Escribe al taller desde tu pedido o a «Ayuda y soporte»."
   }
 }

@@ -141,6 +141,23 @@
     "paymentSentTitle": "Wir haben deine Zahlung erhalten",
     "paymentSentBody": "Jede Werkstatt prüft deine Zahlung oder deinen Beleg und wir informieren dich per E-Mail. In der Zwischenzeit kannst du weiter einkaufen: dein Warenkorb ist wieder frei.",
     "pendingPaymentTitle": "Zahlung dieser Bestellung",
-    "keepShopping": "Weiter einkaufen"
+    "keepShopping": "Weiter einkaufen",
+    "reputation": "Reputation",
+    "reputationPageTitle": "Meine Reputation",
+    "reputationIntro": "Werkstätten vergeben einen Strike, wenn du eine Bestellung nicht einhältst, zum Beispiel wenn du reservierst und nicht bezahlst. Mit {max} Strikes, von einer oder mehreren Werkstätten, wird dein Konto gesperrt.",
+    "reputationMeter": "{active} von {max} Strikes",
+    "reputationClean": "Du hast keine Strikes. Danke für deinen verantwortungsvollen Einkauf!",
+    "reputationRemaining": "{remaining, plural, one {Dir bleibt # Strike bis zur Sperre.} other {Dir bleiben # Strikes bis zur Sperre.}}",
+    "reputationLastOne": "Dir bleibt ein Strike: Der nächste sperrt dein Konto.",
+    "reputationBlocked": "Dein Konto hat {max} Strikes erreicht und ist gesperrt. Wende dich an das GAD Cevallos, um deinen Fall zu prüfen: Dort wird entschieden, ob es wiederhergestellt wird.",
+    "reputationHistory": "Verlauf",
+    "reputationEmpty": "In deinem Verlauf gibt es noch keine Strikes.",
+    "reputationOrder": "Bestellung {code}",
+    "reputationFrom": "Vergeben von {workshop}",
+    "reputationStatusACTIVE": "Aktiv",
+    "reputationStatusANNULLED": "Annulliert",
+    "reputationStatusRESOLVED": "Erledigt",
+    "reputationClosed": "{status} am {date}: {reason}",
+    "reputationHelp": "Glaubst du, das ist ein Fehler? Schreib der Werkstatt aus deiner Bestellung heraus oder an „Hilfe und Support“."
   }
 }

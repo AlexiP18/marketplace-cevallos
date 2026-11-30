@@ -141,6 +141,23 @@
     "paymentSentTitle": "We received your payment",
     "paymentSentBody": "Each workshop will review your payment or receipt and we will email you. Meanwhile you can keep shopping: your cart is free again.",
     "pendingPaymentTitle": "Payment for this order",
-    "keepShopping": "Keep shopping"
+    "keepShopping": "Keep shopping",
+    "reputation": "Reputation",
+    "reputationPageTitle": "My reputation",
+    "reputationIntro": "Workshops record a strike when you don't follow through on an order, for example if you reserve and don't pay. With {max} strikes, from one or several workshops, your account is blocked.",
+    "reputationMeter": "{active} of {max} strikes",
+    "reputationClean": "You have no strikes. Thanks for shopping responsibly!",
+    "reputationRemaining": "{remaining, plural, one {You have # strike left before being blocked.} other {You have # strikes left before being blocked.}}",
+    "reputationLastOne": "You have one strike left: the next one blocks your account.",
+    "reputationBlocked": "Your account reached {max} strikes and is blocked. Visit the GAD Cevallos to review your case: they decide whether it is restored.",
+    "reputationHistory": "History",
+    "reputationEmpty": "There are no strikes in your history yet.",
+    "reputationOrder": "Order {code}",
+    "reputationFrom": "Recorded by {workshop}",
+    "reputationStatusACTIVE": "Active",
+    "reputationStatusANNULLED": "Annulled",
+    "reputationStatusRESOLVED": "Resolved",
+    "reputationClosed": "{status} on {date}: {reason}",
+    "reputationHelp": "Think it's a mistake? Write to the workshop from your order or to “Help & support”."
   }
 }
