@@ -61,3 +61,14 @@ export type LabelBusiness = {
     name: string; phone: string; email: string; website: string; storefrontUrl: string;
     instagram: string; facebook: string; tiktok: string;
 };
+
+/** ECOMM-168: variable obligatoria en toda plantilla: el QR individual que se escanea en Bodega › Alistamiento. */
+export const PICKING_QR_FIELD: LabelField = 'qr';
+export const PICKING_QR_REQUIRED_MESSAGE = 'Agrega la variable «QR de alistamiento» al lienzo: es obligatoria, porque es el QR que se escanea en Alistamiento.';
+/** ECOMM-168: si el diseño guardado (objetos del lienzo) incluye el QR de alistamiento. */
+export function designHasPickingQr(objects: unknown): boolean {
+    return Array.isArray(objects) && objects.some(object => {
+        const data = (object as { data?: { field?: unknown } } | null)?.data;
+        return data?.field === PICKING_QR_FIELD;
+    });
+}

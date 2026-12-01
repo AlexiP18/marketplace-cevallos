@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '../src/plugins/labeli
 test('las plantillas van arriba, a todo el ancho, y el editor queda en dos columnas', () => {
     const page = read('labeling-page.tsx');
     const strip = page.indexOf('<TemplateStrip');
-    const canvas = page.indexOf('ref={labelCanvas}');
+    const canvas = page.indexOf('labelCanvas.current = element'); // ECOMM-168: el lienzo va en el modal del editor.
     assert.ok(strip > 0 && strip < canvas, 'TemplateStrip antes del lienzo');
     assert.match(page, /@\[900px\]:grid-cols-\[minmax\(0,1fr\)_300px\]/);
     assert.doesNotMatch(page, /grid-cols-\[190px_minmax/, 'sin la columna lateral de plantillas');

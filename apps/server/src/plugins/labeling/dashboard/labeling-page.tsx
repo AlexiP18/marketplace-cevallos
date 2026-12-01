@@ -1,11 +1,11 @@
 import { generateWorkerFile, type WorkerFileProgress } from '../../shared/dashboard/file-jobs';
-import { api, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
-import { ImageIcon, Pencil, Shapes, Trash2, Type, type LucideIcon } from 'lucide-react';
+import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
+import { AlertTriangle, ImageIcon, Pencil, QrCode, Shapes, Trash2, Type, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
-import { FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, validLabelLink, type LabelField } from '../shared/label-fields';
+import { FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
 import { areaContentBox, labelColors, labelFields, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
 import { useActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
@@ -90,6 +90,9 @@ export function LabelingPage() {
     const [manualColumns, setManualColumns] = useState(false);
     const [busy, setBusy] = useState(false);
     const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false);
+    // ECOMM-168: el editor de la plantilla va en un modal que abren «Nueva» y cada plantilla guardada.
+    const [editorOpen, setEditorOpen] = useState(false);
+    const [canvasElement, setCanvasElement] = useState<HTMLDivElement | null>(null);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
     useActionToast(message, setMessage, 'success');
@@ -154,12 +157,13 @@ export function LabelingPage() {
         };
     }, []);
 
+    // El lienzo existe solo con el modal abierto: se mide cuando aparece (antes, una sola vez al cargar la página).
     useEffect(() => {
-        if (!labelCanvas.current) return;
+        if (!canvasElement) return;
         const observer = new ResizeObserver(entries => setLabelCanvasWidth(entries[0].contentRect.width));
-        observer.observe(labelCanvas.current);
+        observer.observe(canvasElement);
         return () => observer.disconnect();
-    }, []);
+    }, [canvasElement]);
 
     useEffect(() => {
         const closePicker = (event: PointerEvent) => {
@@ -191,6 +195,7 @@ export function LabelingPage() {
 
     const selectedRange = selectionStart && selectionEnd ? range(selectionStart, selectionEnd) : null;
     const selectedArea = areas.find(area => area.id === selectedAreaId);
+    const hasPickingQr = areas.some(area => area.kind === 'field' && area.field === PICKING_QR_FIELD);
     const canvasScale = labelCanvasWidth && widthMm > 0 ? labelCanvasWidth / (widthMm * SCALE) : 1;
     const visibleLabelMargin = [widthMm, heightMm, labelMargin].every(Number.isFinite) ? Math.max(0, Math.min(labelMargin, Math.min(widthMm, heightMm) / 2 - 0.5)) : 0;
     const labelsPerSheet = sheetLayout.columns * sheetLayout.rows;
@@ -256,6 +261,11 @@ export function LabelingPage() {
     }
 
     function newTemplate() {
+        resetTemplate();
+        setEditorOpen(true);
+    }
+
+    function resetTemplate() {
         setTemplateId(''); setName('Etiqueta de calzado'); setWidthMm(70); setHeightMm(40); setLabelMargin(0); setCutMarks(false); setGridDensity(1); setAreas([]);
         setActiveCell({ column: 0, row: 0 }); setSelectionStart(null); setSelectionEnd(null); setSelectedAreaId(''); setMessage(''); setFailure('');
     }
@@ -271,6 +281,7 @@ export function LabelingPage() {
         setAreas(loadedAreas); setActiveCell({ column: 0, row: 0 }); setSelectionStart(null); setSelectionEnd(null); setSelectedAreaId(loadedAreas[0]?.id || '');
         setFailure('');
         setMessage(loadedAreas.length || !settings.objects?.length ? '' : 'Esta plantilla usaba el editor libre anterior. Asígnale nuevamente las áreas en la cuadrícula para actualizarla.');
+        setEditorOpen(true);
     }
 
     function startSelection(point: GridPoint) {
@@ -395,6 +406,7 @@ export function LabelingPage() {
         if (![widthMm, heightMm].every(Number.isFinite) || widthMm < 20 || heightMm < 15 || widthMm > 200 || heightMm > 287) throw new Error('La etiqueta debe tener entre 20 × 15 y 200 × 287 unidades.');
         if (!Number.isFinite(labelMargin) || labelMargin < 0 || labelMargin >= Math.min(widthMm, heightMm) / 2) throw new Error('El margen de la etiqueta debe dejar espacio para el contenido.');
         if (!areas.length) throw new Error('Asigna al menos una variable en la cuadrícula.');
+        if (!hasPickingQr) throw new Error(PICKING_QR_REQUIRED_MESSAGE);
         if (areas.some(area => area.kind === 'field' && area.field === 'qrLink' && !validLabelLink(area.link))) throw new Error('Escribe un enlace https para el QR de un enlace.');
         return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, widthMm, heightMm, gridDensity, labelMargin, cutMarks) };
     }
@@ -414,7 +426,7 @@ export function LabelingPage() {
         try {
             const result = await api.mutate(deleteTemplateMutation, { id: templateId }) as { deleteLabelTemplate: { result: string; message?: string } };
             if (result.deleteLabelTemplate.result !== 'DELETED') throw new Error(result.deleteLabelTemplate.message || 'No se pudo eliminar la plantilla.');
-            newTemplate(); await templates.refetch(); setMessage('Plantilla eliminada.');
+            resetTemplate(); setEditorOpen(false); await templates.refetch(); setMessage('Plantilla eliminada.');
         } catch (error) { setFailure(error instanceof Error ? error.message : 'No se pudo eliminar la plantilla.'); }
         finally { setBusy(false); }
     }
@@ -474,98 +486,122 @@ export function LabelingPage() {
 
     // ECOMM-158: `min-w-0` y `contain` en «Generar etiquetas»: la tabla de cantidades ya no ensancha la página (y el lienzo) al elegir un producto.
     return <div className="min-w-0 max-w-full space-y-5 p-6">
-        <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Selecciona un bloque de la cuadrícula y asígnale la información que se imprimirá en esa área.</p></div><p role="note" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm md:hidden">En el celular puedes imprimir con tus plantillas guardadas. Para <strong>diseñar o editar</strong> una plantilla usa una computadora o tableta: las áreas se eligen arrastrando sobre la cuadrícula.</p>
+        <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Pulsa «Nueva» o una plantilla guardada para abrir el editor. Cada plantilla debe llevar el QR de alistamiento.</p></div><p role="note" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm md:hidden">En el celular puedes imprimir con tus plantillas guardadas. Para <strong>diseñar o editar</strong> una plantilla usa una computadora o tableta: las áreas se eligen arrastrando sobre la cuadrícula.</p>
         {/* Plantillas arriba, en una sola fila con desplazamiento horizontal; debajo, lienzo y propiedades (ECOMM-77). */}
         <TemplateStrip templates={templates.data?.labelTemplates ?? []} selectedId={templateId} loading={templates.isLoading} failed={!!templates.error} onOpen={openTemplate} onNew={newTemplate} />
-        <div className="@container min-w-0 space-y-5">
-        {/* ECOMM-158: propiedades de la etiqueta arriba, en una sola fila (antes en la columna derecha, ECOMM-79). */}
-        <div className="flex flex-wrap items-end gap-3 rounded-md border p-3 text-sm" data-label-properties>
-            <h2 className="w-full font-medium @[700px]:w-auto @[700px]:self-center">Propiedades de la etiqueta</h2>
-            <label className="min-w-48 flex-1 text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
-            <label className="w-24 text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" type="number" min="20" max="200" value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
-            <label className="w-24 text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
-            <label className="w-32 text-xs">Margen (unidades)<input type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
-            <label className="flex h-9 items-center gap-2 text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label>
-        </div>
-        <div className="grid min-w-0 items-start gap-5 @[900px]:grid-cols-[minmax(0,1fr)_300px] @[1400px]:grid-cols-[minmax(0,1fr)_330px]">
+        <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+            <DialogContent className="flex h-[94vh] w-[98vw] flex-col gap-0 p-0 sm:max-w-[1500px]" data-label-editor>
+                <DialogHeader className="shrink-0 border-b px-6 py-4">
+                    <DialogTitle>{templateId ? `Editar plantilla: ${name}` : 'Nueva plantilla de etiqueta'}</DialogTitle>
+                    <DialogDescription>Selecciona celdas del lienzo y asígnales una variable. El QR de alistamiento es obligatorio.</DialogDescription>
+                </DialogHeader>
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+                    {/* ECOMM-168: aviso mientras falta el QR de alistamiento, con acceso directo a la pestaña «Códigos». */}
+                    {!hasPickingQr && <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-picking-qr-missing>
+                        <AlertTriangle className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                        <p className="min-w-0 flex-1">Falta el <strong>QR de alistamiento</strong>. Selecciona un área del lienzo y pulsa «QR de alistamiento» en la pestaña Códigos.</p>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setVariableTab('CODES')}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
+                    </div>}
+            <div className="@container min-w-0 space-y-5">
+            {/* ECOMM-158: propiedades de la etiqueta arriba, en una sola fila (antes en la columna derecha, ECOMM-79). */}
+            <div className="flex flex-wrap items-end gap-3 rounded-md border p-3 text-sm" data-label-properties>
+                <h2 className="w-full font-medium @[700px]:w-auto @[700px]:self-center">Propiedades de la etiqueta</h2>
+                <label className="min-w-48 flex-1 text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                <label className="w-24 text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" type="number" min="20" max="200" value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                <label className="w-24 text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                <label className="w-32 text-xs">Margen (unidades)<input type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                <label className="flex h-9 items-center gap-2 text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label>
+            </div>
+            <div className="grid min-w-0 items-start gap-5 @[900px]:grid-cols-[minmax(0,1fr)_300px] @[1400px]:grid-cols-[minmax(0,1fr)_330px]">
 
-            <section className="min-w-0 space-y-4 rounded-md border p-4">
-                <div className="space-y-2 rounded-md border p-3" data-label-variables>
-                    <h2 className="font-medium">Variables de contenido</h2>
-                    {/* ECOMM-142: variables en pestañas: Mi negocio, Producto, Códigos y General. */}
-                    <Tabs value={variableTab} onValueChange={value => setVariableTab(String(value))}>
-                        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">{LABEL_FIELD_GROUPS.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}</TabsTrigger>)}</TabsList>
-                        {LABEL_FIELD_GROUPS.filter(group => group.id !== 'GENERAL').map(group => <TabsContent key={group.id} value={group.id} className="mt-2">
-                            <div className="flex flex-wrap gap-1">{FIELDS.filter(field => field.group === group.id).map(field => { const Icon = field.icon; return <span key={field.key} title={field.description}><Button size="sm" variant="secondary" type="button" disabled={!selectedRange} onClick={() => assign(field.key)}><Icon aria-hidden="true" className="mr-1 h-4 w-4" />{field.label}</Button></span>; })}</div>
-                        </TabsContent>)}
-                        <TabsContent value="GENERAL" className="mt-2 space-y-2">
-                            <div className="flex flex-wrap gap-1">
-                                <span title="Contenido escrito manualmente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={addText}><Type aria-hidden="true" className="mr-1 h-4 w-4" />Texto</Button></span>
-                                <span title="Logotipo u otra imagen permanente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={() => imageInput.current?.click()}><ImageIcon aria-hidden="true" className="mr-1 h-4 w-4" />Imagen</Button></span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1" data-label-icons>
-                                <span className="mr-1 flex items-center gap-1 text-xs text-muted-foreground"><Shapes className="h-4 w-4" aria-hidden="true" />Ícono</span>
-                                {LABEL_ICONS.map(item => { const Icon = item.icon; return <Button key={item.id} size="icon" variant="outline" type="button" title={item.label} aria-label={`Ícono ${item.label}`} disabled={!selectedRange} onClick={() => void addIcon(item.icon, item.label)}><Icon className="h-4 w-4" aria-hidden="true" /></Button>; })}
-                                <label className="ml-1 flex items-center gap-1 text-xs">Color<input type="color" value={iconColor} onChange={event => setIconColor(event.target.value)} className="h-8 w-10 rounded border p-0.5" /></label>
-                            </div>
-                        </TabsContent>
-                    </Tabs>
-                    <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { addImage(event.target.files?.[0]); event.target.value = ''; }} />
-                    {!selectedRange && <p className="text-xs text-muted-foreground">Selecciona celdas en el lienzo para asignarles una variable.</p>}
+                <section className="min-w-0 space-y-4 rounded-md border p-4">
+                    <div className="space-y-2 rounded-md border p-3" data-label-variables>
+                        <h2 className="font-medium">Variables de contenido</h2>
+                        {/* ECOMM-142: variables en pestañas: Mi negocio, Producto, Códigos y General. */}
+                        <Tabs value={variableTab} onValueChange={value => setVariableTab(String(value))}>
+                            <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">{LABEL_FIELD_GROUPS.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}</TabsTrigger>)}</TabsList>
+                            {LABEL_FIELD_GROUPS.filter(group => group.id !== 'GENERAL').map(group => <TabsContent key={group.id} value={group.id} className="mt-2">
+                                <div className="flex flex-wrap gap-1">{FIELDS.filter(field => field.group === group.id).map(field => { const Icon = field.icon; const required = field.key === PICKING_QR_FIELD; return <span key={field.key} title={required ? `${field.description}. Obligatorio en toda plantilla.` : field.description}><Button size="sm" variant={required && !hasPickingQr ? 'default' : 'secondary'} type="button" disabled={!selectedRange} onClick={() => assign(field.key)} data-required-field={required ? 'true' : undefined}><Icon aria-hidden="true" className="mr-1 h-4 w-4" />{field.label}{required && <span className="ml-1.5 rounded-full bg-background/80 px-1.5 text-[10px] font-semibold uppercase text-foreground">Obligatorio</span>}</Button></span>; })}</div>
+                            </TabsContent>)}
+                            <TabsContent value="GENERAL" className="mt-2 space-y-2">
+                                <div className="flex flex-wrap gap-1">
+                                    <span title="Contenido escrito manualmente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={addText}><Type aria-hidden="true" className="mr-1 h-4 w-4" />Texto</Button></span>
+                                    <span title="Logotipo u otra imagen permanente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={() => imageInput.current?.click()}><ImageIcon aria-hidden="true" className="mr-1 h-4 w-4" />Imagen</Button></span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1" data-label-icons>
+                                    <span className="mr-1 flex items-center gap-1 text-xs text-muted-foreground"><Shapes className="h-4 w-4" aria-hidden="true" />Ícono</span>
+                                    {LABEL_ICONS.map(item => { const Icon = item.icon; return <Button key={item.id} size="icon" variant="outline" type="button" title={item.label} aria-label={`Ícono ${item.label}`} disabled={!selectedRange} onClick={() => void addIcon(item.icon, item.label)}><Icon className="h-4 w-4" aria-hidden="true" /></Button>; })}
+                                    <label className="ml-1 flex items-center gap-1 text-xs">Color<input type="color" value={iconColor} onChange={event => setIconColor(event.target.value)} className="h-8 w-10 rounded border p-0.5" /></label>
+                                </div>
+                            </TabsContent>
+                        </Tabs>
+                        <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { addImage(event.target.files?.[0]); event.target.value = ''; }} />
+                        {!selectedRange && <p className="text-xs text-muted-foreground">Selecciona celdas en el lienzo para asignarles una variable.</p>}
+                    </div>
+                    <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-medium">Áreas de la etiqueta</h2><p className="text-sm text-muted-foreground">Arrastra sobre las celdas para seleccionar un área. Luego elige qué variable debe ocuparla.</p></div><div className="flex flex-wrap items-end gap-2"><label className="w-48 text-sm">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value={1}>Normal · 12 × 8</option><option value={2}>Fina · 24 × 16</option><option value={3}>Muy fina · 36 × 24</option><option value={4}>Máxima · 48 × 32</option></select></label><div className="mb-0.5 flex flex-wrap gap-2">{selectedArea && <><Button type="button" variant="outline" onClick={() => editSelectedArea()}><Pencil aria-hidden="true" className="mr-1 h-4 w-4" />Editar área</Button><Button type="button" variant="outline" className="text-destructive" onClick={removeSelectedArea}><Trash2 aria-hidden="true" className="mr-1 h-4 w-4" />Eliminar área</Button></>}</div></div></div>
+                    <div className="overflow-auto rounded-md border bg-slate-100 p-4"><div ref={element => { labelCanvas.current = element; setCanvasElement(element); }} className="relative mx-auto w-full bg-white shadow" style={{ aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>{renderedLabel && <img src={renderedLabel} alt="Vista previa de la etiqueta" className="pointer-events-none absolute inset-0 h-full w-full" />}<div ref={gridRef} role="grid" aria-label="Cuadrícula de áreas de la etiqueta" className="absolute grid select-none" style={{ touchAction: 'none', left: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, right: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, top: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, bottom: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, gridTemplateColumns: `repeat(${COLUMNS * gridDensity}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS * gridDensity}, minmax(0, 1fr))` }} onPointerMove={event => { if (!dragging) return; const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-grid-cell]'); if (target?.dataset.col && target.dataset.row) extendSelection({ column: Number(target.dataset.col), row: Number(target.dataset.row) }); }}>
+                        {Array.from({ length: COLUMNS * ROWS * gridDensity * gridDensity }, (_, index) => {
+                            const point = { column: index % (COLUMNS * gridDensity), row: Math.floor(index / (COLUMNS * gridDensity)) };
+                            const area = areas.find(value => contains(value, point));
+                            const isSelected = selectedRange && contains(selectedRange, point);
+                            return <button key={index} type="button" data-grid-cell data-col={point.column} data-row={point.row} tabIndex={activeCell.column === point.column && activeCell.row === point.row ? 0 : -1} aria-label={`Columna ${point.column + 1}, fila ${point.row + 1}`} onPointerDown={event => { event.preventDefault(); setActiveCell(point); startSelection(point); }} onPointerEnter={() => extendSelection(point)} onKeyDown={event => handleCellKeyDown(event, point)} style={{ gridColumn: point.column + 1, gridRow: point.row + 1 }} className={`z-10 ${!area ? `border border-slate-200/70 ${point.column % gridDensity === 0 ? 'border-l-slate-400/70' : ''} ${point.row % gridDensity === 0 ? 'border-t-slate-400/70' : ''}` : ''} ${isSelected && !selectedArea ? 'bg-blue-200/30 ring-2 ring-inset ring-primary' : ''}`} />;
+                        })}
+                        {!renderedLabel && areas.map(area => {
+                            const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, area, area.marginMm, area.paddingMm, gridDensity, visibleLabelMargin);
+                            const outerWidth = (area.toColumn - area.fromColumn + 1) * (widthMm - visibleLabelMargin * 2) * SCALE / (COLUMNS * gridDensity);
+                            const outerHeight = (area.toRow - area.fromRow + 1) * (heightMm - visibleLabelMargin * 2) * SCALE / (ROWS * gridDensity);
+                            const marginPx = Math.max(0, (outerWidth - box.borderWidth) / 2) * canvasScale;
+                            const paddingPx = Math.max(0, (box.borderWidth - box.width) / 2) * canvasScale;
+                            const sideways = area.rotation === 90 || area.rotation === 270;
+                            const automaticFontPx = Math.max(7, Math.min(20, (sideways ? box.width : box.height) * 0.55)) * area.contentScale / 100;
+                            const fontPx = (area.textSizeMm === null ? automaticFontPx : area.textSizeMm * SCALE) * canvasScale;
+                            return <div key={area.id} className="pointer-events-none z-20 flex overflow-hidden leading-tight" style={{
+                                gridColumn: `${area.fromColumn + 1} / ${area.toColumn + 2}`, gridRow: `${area.fromRow + 1} / ${area.toRow + 2}`,
+                                margin: `${marginPx}px`, padding: `${paddingPx}px`, backgroundColor: area.backgroundColor,
+                                border: area.borderStyle === 'none' || !area.borderWidthMm ? 'none' : `${area.borderWidthMm * SCALE * canvasScale}px ${area.borderStyle} ${area.borderColor}`,
+                                color: area.textColor, fontFamily: area.fontFamily, fontWeight: area.fontWeight, fontStyle: area.fontStyle,
+                                fontSize: `${fontPx}px`,
+                                justifyContent: area.horizontalAlign === 'left' ? 'flex-start' : area.horizontalAlign === 'right' ? 'flex-end' : 'center',
+                                alignItems: area.verticalAlign === 'top' ? 'flex-start' : area.verticalAlign === 'bottom' ? 'flex-end' : 'center',
+                                textAlign: area.horizontalAlign,
+                            }}><span className="inline-flex max-h-full max-w-full items-center justify-center" style={{ transform: `rotate(${area.rotation}deg)` }}>{areaPreview(area)}</span></div>;
+                        })}
+                        {selectedArea && <SelectedSpacing area={selectedArea} widthMm={widthMm} heightMm={heightMm} density={gridDensity} labelMargin={visibleLabelMargin} />}
+                    </div>{cutMarks && <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible" viewBox={`0 0 ${Math.max(1, widthMm)} ${Math.max(1, heightMm)}`} preserveAspectRatio="none">{[0, Math.max(1, widthMm)].flatMap(x => [0, Math.max(1, heightMm)].map(y => <g key={`${x}-${y}`} stroke="#111827" strokeWidth="0.35"><line x1={x - 1.5} y1={y} x2={x + 1.5} y2={y} /><line x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} /></g>))}</svg>}</div></div>
+                    {selectedArea && <p className="text-xs text-muted-foreground"><span className="text-amber-600">■</span> Margen: espacio exterior al borde · <span className="text-sky-600">■</span> Padding: espacio entre el borde y el contenido</p>}
+                    <p className="text-xs text-muted-foreground">Vista de ejemplo: {exampleVariant.isLoading ? 'cargando variante…' : exampleVariant.data ? `${exampleVariant.data.product.name} · ${exampleVariant.data.name}` : 'selecciona un producto con variantes en Generar etiquetas.'}</p>
+                    {needsBusinessLogo && exampleVariant.data?.businessLogo && exampleVariant.data.businessLogo.status !== 'AVAILABLE' && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{logoNotice(exampleVariant.data.businessLogo.status, exampleVariant.data.businessLogo.candidates.length > 0)}</p>}
+                </section>
+
+                <aside className="min-w-0 space-y-4">
+                    {!selectedArea && <div className="rounded-md border p-4 text-sm text-muted-foreground">Selecciona un área del lienzo para editarla.</div>}
+                    {selectedArea && (
+                        <AreaInspector
+                            areaPanel={areaPanel}
+                            selectedArea={selectedArea}
+                            areaTab={areaTab}
+                            setAreaTab={setAreaTab}
+                            selectedTextSizing={selectedTextSizing}
+                            replaceImageInput={replaceImageInput}
+                            onReplaceSelectedImage={replaceSelectedImage}
+                            onUpdateSelectedArea={updateSelectedArea}
+                            onRemoveSelectedArea={removeSelectedArea}
+                        />
+                    )}
+                </aside>
+            </div>
+            </div>
                 </div>
-                <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-medium">Áreas de la etiqueta</h2><p className="text-sm text-muted-foreground">Arrastra sobre las celdas para seleccionar un área. Luego elige qué variable debe ocuparla.</p></div><div className="flex flex-wrap items-end gap-2"><label className="w-48 text-sm">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value={1}>Normal · 12 × 8</option><option value={2}>Fina · 24 × 16</option><option value={3}>Muy fina · 36 × 24</option><option value={4}>Máxima · 48 × 32</option></select></label><div className="mb-0.5 flex flex-wrap gap-2">{selectedArea && <><Button type="button" variant="outline" onClick={() => editSelectedArea()}><Pencil aria-hidden="true" className="mr-1 h-4 w-4" />Editar área</Button><Button type="button" variant="outline" className="text-destructive" onClick={removeSelectedArea}><Trash2 aria-hidden="true" className="mr-1 h-4 w-4" />Eliminar área</Button></>}<Button disabled={busy} onClick={() => void save()}>Guardar plantilla</Button>{templateId && <Button disabled={busy} variant="destructive" onClick={() => setConfirmDeleteTemplate(true)}>Eliminar plantilla</Button>}</div></div></div>
-                <div className="overflow-auto rounded-md border bg-slate-100 p-4"><div ref={labelCanvas} className="relative mx-auto w-full bg-white shadow" style={{ aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>{renderedLabel && <img src={renderedLabel} alt="Vista previa de la etiqueta" className="pointer-events-none absolute inset-0 h-full w-full" />}<div ref={gridRef} role="grid" aria-label="Cuadrícula de áreas de la etiqueta" className="absolute grid select-none" style={{ touchAction: 'none', left: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, right: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, top: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, bottom: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, gridTemplateColumns: `repeat(${COLUMNS * gridDensity}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS * gridDensity}, minmax(0, 1fr))` }} onPointerMove={event => { if (!dragging) return; const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-grid-cell]'); if (target?.dataset.col && target.dataset.row) extendSelection({ column: Number(target.dataset.col), row: Number(target.dataset.row) }); }}>
-                    {Array.from({ length: COLUMNS * ROWS * gridDensity * gridDensity }, (_, index) => {
-                        const point = { column: index % (COLUMNS * gridDensity), row: Math.floor(index / (COLUMNS * gridDensity)) };
-                        const area = areas.find(value => contains(value, point));
-                        const isSelected = selectedRange && contains(selectedRange, point);
-                        return <button key={index} type="button" data-grid-cell data-col={point.column} data-row={point.row} tabIndex={activeCell.column === point.column && activeCell.row === point.row ? 0 : -1} aria-label={`Columna ${point.column + 1}, fila ${point.row + 1}`} onPointerDown={event => { event.preventDefault(); setActiveCell(point); startSelection(point); }} onPointerEnter={() => extendSelection(point)} onKeyDown={event => handleCellKeyDown(event, point)} style={{ gridColumn: point.column + 1, gridRow: point.row + 1 }} className={`z-10 ${!area ? `border border-slate-200/70 ${point.column % gridDensity === 0 ? 'border-l-slate-400/70' : ''} ${point.row % gridDensity === 0 ? 'border-t-slate-400/70' : ''}` : ''} ${isSelected && !selectedArea ? 'bg-blue-200/30 ring-2 ring-inset ring-primary' : ''}`} />;
-                    })}
-                    {!renderedLabel && areas.map(area => {
-                        const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, area, area.marginMm, area.paddingMm, gridDensity, visibleLabelMargin);
-                        const outerWidth = (area.toColumn - area.fromColumn + 1) * (widthMm - visibleLabelMargin * 2) * SCALE / (COLUMNS * gridDensity);
-                        const outerHeight = (area.toRow - area.fromRow + 1) * (heightMm - visibleLabelMargin * 2) * SCALE / (ROWS * gridDensity);
-                        const marginPx = Math.max(0, (outerWidth - box.borderWidth) / 2) * canvasScale;
-                        const paddingPx = Math.max(0, (box.borderWidth - box.width) / 2) * canvasScale;
-                        const sideways = area.rotation === 90 || area.rotation === 270;
-                        const automaticFontPx = Math.max(7, Math.min(20, (sideways ? box.width : box.height) * 0.55)) * area.contentScale / 100;
-                        const fontPx = (area.textSizeMm === null ? automaticFontPx : area.textSizeMm * SCALE) * canvasScale;
-                        return <div key={area.id} className="pointer-events-none z-20 flex overflow-hidden leading-tight" style={{
-                            gridColumn: `${area.fromColumn + 1} / ${area.toColumn + 2}`, gridRow: `${area.fromRow + 1} / ${area.toRow + 2}`,
-                            margin: `${marginPx}px`, padding: `${paddingPx}px`, backgroundColor: area.backgroundColor,
-                            border: area.borderStyle === 'none' || !area.borderWidthMm ? 'none' : `${area.borderWidthMm * SCALE * canvasScale}px ${area.borderStyle} ${area.borderColor}`,
-                            color: area.textColor, fontFamily: area.fontFamily, fontWeight: area.fontWeight, fontStyle: area.fontStyle,
-                            fontSize: `${fontPx}px`,
-                            justifyContent: area.horizontalAlign === 'left' ? 'flex-start' : area.horizontalAlign === 'right' ? 'flex-end' : 'center',
-                            alignItems: area.verticalAlign === 'top' ? 'flex-start' : area.verticalAlign === 'bottom' ? 'flex-end' : 'center',
-                            textAlign: area.horizontalAlign,
-                        }}><span className="inline-flex max-h-full max-w-full items-center justify-center" style={{ transform: `rotate(${area.rotation}deg)` }}>{areaPreview(area)}</span></div>;
-                    })}
-                    {selectedArea && <SelectedSpacing area={selectedArea} widthMm={widthMm} heightMm={heightMm} density={gridDensity} labelMargin={visibleLabelMargin} />}
-                </div>{cutMarks && <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible" viewBox={`0 0 ${Math.max(1, widthMm)} ${Math.max(1, heightMm)}`} preserveAspectRatio="none">{[0, Math.max(1, widthMm)].flatMap(x => [0, Math.max(1, heightMm)].map(y => <g key={`${x}-${y}`} stroke="#111827" strokeWidth="0.35"><line x1={x - 1.5} y1={y} x2={x + 1.5} y2={y} /><line x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} /></g>))}</svg>}</div></div>
-                {selectedArea && <p className="text-xs text-muted-foreground"><span className="text-amber-600">■</span> Margen: espacio exterior al borde · <span className="text-sky-600">■</span> Padding: espacio entre el borde y el contenido</p>}
-                <p className="text-xs text-muted-foreground">Vista de ejemplo: {exampleVariant.isLoading ? 'cargando variante…' : exampleVariant.data ? `${exampleVariant.data.product.name} · ${exampleVariant.data.name}` : 'selecciona un producto con variantes en Generar etiquetas.'}</p>
-                {needsBusinessLogo && exampleVariant.data?.businessLogo && exampleVariant.data.businessLogo.status !== 'AVAILABLE' && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{logoNotice(exampleVariant.data.businessLogo.status, exampleVariant.data.businessLogo.candidates.length > 0)}</p>}
-            </section>
-
-            <aside className="min-w-0 space-y-4">
-                {!selectedArea && <div className="rounded-md border p-4 text-sm text-muted-foreground">Selecciona un área del lienzo para editarla.</div>}
-                {selectedArea && (
-                    <AreaInspector
-                        areaPanel={areaPanel}
-                        selectedArea={selectedArea}
-                        areaTab={areaTab}
-                        setAreaTab={setAreaTab}
-                        selectedTextSizing={selectedTextSizing}
-                        replaceImageInput={replaceImageInput}
-                        onReplaceSelectedImage={replaceSelectedImage}
-                        onUpdateSelectedArea={updateSelectedArea}
-                        onRemoveSelectedArea={removeSelectedArea}
-                    />
-                )}
-            </aside>
-        </div>
-        </div>
+                <DialogFooter className="shrink-0 flex-wrap gap-2 border-t px-6 py-3 sm:justify-between">
+                    <p className="text-xs text-muted-foreground">{hasPickingQr ? 'Plantilla lista para guardar.' : 'No se puede guardar sin el QR de alistamiento.'}</p>
+                    <div className="flex flex-wrap gap-2">
+                        {templateId && <Button disabled={busy} variant="destructive" onClick={() => setConfirmDeleteTemplate(true)}>Eliminar plantilla</Button>}
+                        <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>Cerrar</Button>
+                        <Button disabled={busy || !hasPickingQr} onClick={() => void save()}>Guardar plantilla</Button>
+                    </div>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
         <LabelBatchGenerator
             productPicker={productPicker}
             productPickerOpen={productPickerOpen}

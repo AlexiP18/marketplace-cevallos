@@ -130,7 +130,9 @@ test('ECOMM-142: la plantilla rechaza un QR de enlace sin https y una variable d
 
 test('ECOMM-142: el editor tiene Editar y Eliminar junto a Guardar plantilla, pestañas y barra de avance', () => {
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
-    assert.match(page, /\{selectedArea && <><Button type="button" variant="outline" onClick=\{\(\) => editSelectedArea\(\)\}>[\s\S]*Editar área<\/Button><Button[^>]*onClick=\{removeSelectedArea\}>[\s\S]*Eliminar área<\/Button><\/>\}<Button disabled=\{busy\} onClick=\{\(\) => void save\(\)\}>Guardar plantilla/);
+    assert.match(page, /\{selectedArea && <><Button type="button" variant="outline" onClick=\{\(\) => editSelectedArea\(\)\}>[\s\S]*Editar área<\/Button><Button[^>]*onClick=\{removeSelectedArea\}>[\s\S]*Eliminar área<\/Button><\/>\}/);
+    // ECOMM-168: «Guardar plantilla» pasó al pie del modal del editor.
+    assert.match(page, /<DialogFooter[\s\S]*<Button disabled=\{busy \|\| !hasPickingQr\} onClick=\{\(\) => void save\(\)\}>Guardar plantilla/);
     assert.match(page, /LABEL_FIELD_GROUPS\.map\(group => <TabsTrigger/);
     assert.match(page, /role="progressbar"/);
     assert.match(page, /progress => \{ if \(active\) setPdfProgress\(progress\); \}/);
