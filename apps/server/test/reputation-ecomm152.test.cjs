@@ -76,6 +76,9 @@ function harness({ strikes = [], orders = [], profiles = [{ id: 4, status: 'ACTI
                 const order = orders.find(item => item.code === params[0]);
                 return order && (params[2] === undefined || !params[2].includes(order.state)) ? [order] : [];
             }
+            // ECOMM-173: nadie está suspendido en estas pruebas; «Restituir acceso» levanta la suspensión.
+            if (/^\s*SELECT 1 FROM marketplace_reputation_case/.test(sql)) return [];
+            if (/^\s*UPDATE marketplace_reputation_case/.test(sql)) return [];
             if (/SELECT 1 FROM marketplace_reputation_strike/.test(sql)) return state.strikes.some(strike => strike.orderId === params[0] && strike.status === 'ACTIVE') ? [{}] : [];
             if (/^\s*UPDATE marketplace_reputation_strike/.test(sql)) {
                 for (const strike of state.strikes) if (params[3].includes(strike.id) && strike.status === 'ACTIVE') Object.assign(strike, { status: params[0], closedReason: params[1] });
@@ -155,7 +158,7 @@ test('ECOMM-152: el taller retira su strike si el cliente no está bloqueado; bl
     const restored = await service.restoreCustomer(superadmin, 30, 'El cliente se acercó y pagó el pedido.');
     assert.deepEqual([restored.active, restored.blocked], [0, false]);
     assert.deepEqual(state.strikes.filter(strike => strike.status === 'RESOLVED').map(strike => strike.closedReason), Array(3).fill('El cliente se acercó y pagó el pedido.'));
-    await assert.rejects(service.restoreCustomer(superadmin, 30, 'Otra vez sin estar bloqueado.'), /no está bloqueado/);
+    await assert.rejects(service.restoreCustomer(superadmin, 30, 'Otra vez sin estar bloqueado.'), /no está bloqueado por strikes ni suspendido/);
 });
 
 test('ECOMM-152: el GAD Cevallos registra strikes a un taller; con el tercero lo bloquea y solo él lo restituye', async () => {
@@ -180,7 +183,8 @@ test('ECOMM-152: el GAD Cevallos registra strikes a un taller; con el tercero lo
 
 test('ECOMM-152: la tienda no deja entrar ni pagar a un cliente con 3 strikes', async () => {
     let count = 3;
-    const connection = { getRepository: () => ({ query: async () => [{ count }] }) };
+    // ECOMM-173: la consulta devuelve los strikes vigentes y si el GAD Cevallos suspendió la cuenta.
+    const connection = { getRepository: () => ({ query: async () => [{ strikes: count, suspended: false }] }) };
     const strategy = new CustomerReputationAuthenticationStrategy();
     strategy.connection = connection;
     strategy.native = { authenticate: async (_ctx, data) => (data.password === 'ok' ? { id: 12 } : false) };
@@ -199,7 +203,7 @@ test('ECOMM-152: la tienda no deja entrar ni pagar a un cliente con 3 strikes', 
 
 test('ECOMM-152: cableado del plugin, migración, dashboard y tienda', () => {
     const plugin = read('src/plugins/reputation/reputation.plugin.ts');
-    assert.match(plugin, /imports: \[PluginCommonModule, MultivendorPlugin\]/);
+    assert.match(plugin, /imports: \[PluginCommonModule, MultivendorPlugin, WarehousePlugin\]/, 'ECOMM-173: la evidencia del comprobante sale de bodega');
     assert.match(plugin, /shopAuthenticationStrategy = \[\s*new CustomerReputationAuthenticationStrategy\(\)/);
     assert.match(plugin, /reputationOrderProcess/);
     const config = read('src/vendure-config.ts');

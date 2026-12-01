@@ -66,6 +66,57 @@ export const reputationAdminApi = gql`
         "Talleres distintos con strikes vigentes."
         workshops: Int!
         lastStrikeAt: DateTime
+        "ECOMM-173: el GAD Cevallos suspendió la cuenta al decidir un reporte."
+        suspended: Boolean!
+    }
+
+    type ReputationCaseDecisionOption {
+        code: String!
+        label: String!
+    }
+
+    "ECOMM-173: reporte de un taller (REPORT) o reclamo de un cliente (CLAIM) que decide el GAD Cevallos."
+    type ReputationCase {
+        id: ID!
+        createdAt: DateTime!
+        kind: String!
+        status: String!
+        orderCode: String!
+        orderState: String
+        orderTotal: Money
+        currencyCode: String
+        workshopId: ID!
+        workshopName: String!
+        workshopActiveStrikes: Int!
+        customerId: ID!
+        customerName: String!
+        customerEmail: String!
+        customerActiveStrikes: Int!
+        customerTotalStrikes: Int!
+        customerSuspended: Boolean!
+        category: String!
+        categoryLabel: String!
+        description: String!
+        "Reclamo: el cliente pide un strike para el taller."
+        requestStrike: Boolean!
+        "Reporte: importe, total, entidad, referencia, motivo del rechazo y fechas del comprobante."
+        evidence: JSON!
+        hasProof: Boolean!
+        strikeId: ID
+        strikeStatus: String
+        strikeLabel: String
+        decisions: [ReputationCaseDecisionOption!]!
+        decision: String
+        decisionLabel: String
+        decisionNote: String
+        decidedAt: DateTime
+        sellerStrikeId: ID
+    }
+
+    input ReportCustomerInput {
+        orderCode: String!
+        category: String!
+        reason: String!
     }
 
     "Pedido del taller sobre el que se registraría un strike al cliente."
@@ -104,6 +155,10 @@ export const reputationAdminApi = gql`
         reputationStrikes(target: ReputationTarget!, sellerProfileId: ID, customerId: ID): [ReputationStrike!]!
         myWorkshopReputation: SellerReputation!
         reputationOrderPreview(orderCode: String!): ReputationOrderPreview!
+        "ECOMM-173: solo el GAD Cevallos. Sin estado, todos (los abiertos primero)."
+        reputationCases(status: String): [ReputationCase!]!
+        "ECOMM-173: imagen o PDF del comprobante de un reporte (data URL); solo el GAD Cevallos."
+        reputationCaseProof(id: ID!): String!
     }
 
     extend type Mutation {
@@ -114,6 +169,10 @@ export const reputationAdminApi = gql`
         annulReputationStrike(id: ID!, reason: String!): ReputationStrike!
         restoreSellerAccess(sellerProfileId: ID!, note: String!): SellerReputation!
         restoreCustomerAccess(customerId: ID!, note: String!): CustomerReputation!
+        "ECOMM-173: el taller reporta al cliente al rechazar su comprobante; registra un strike y abre un caso para el GAD Cevallos."
+        reportCustomerFromPayment(input: ReportCustomerInput!): ReputationCase!
+        "ECOMM-173: decisión final del GAD Cevallos sobre un reporte o un reclamo."
+        decideReputationCase(id: ID!, decision: String!, note: String!, annulCustomerStrike: Boolean): ReputationCase!
     }
 `;
 
@@ -125,11 +184,51 @@ export const reputationShopApi = gql`
         max: Int!
         remaining: Int!
         blocked: Boolean!
+        "ECOMM-173: el GAD Cevallos suspendió la cuenta."
+        suspended: Boolean!
         strikes: [ReputationStrike!]!
+    }
+
+    "ECOMM-173: reclamo del cliente a un taller."
+    type ReputationClaim {
+        id: ID!
+        createdAt: DateTime!
+        orderCode: String!
+        workshopName: String!
+        category: String!
+        categoryLabel: String!
+        description: String!
+        requestStrike: Boolean!
+        status: String!
+        decision: String
+        decisionLabel: String
+        decisionNote: String
+        decidedAt: DateTime
+    }
+
+    type ReputationClaimCategory {
+        code: String!
+        label: String!
+    }
+
+    input SubmitReputationClaimInput {
+        "Código del pedido del taller."
+        orderCode: String!
+        category: String!
+        description: String!
+        requestStrike: Boolean
     }
 
     extend type Query {
         "Reputación del cliente con sesión; null sin sesión."
         myReputation: MyReputation
+        "ECOMM-173: reclamos del cliente con sesión."
+        myReputationClaims: [ReputationClaim!]!
+        reputationClaimCategories: [ReputationClaimCategory!]!
+    }
+
+    extend type Mutation {
+        "ECOMM-173: el cliente reclama al taller por un pedido suyo; lo decide el GAD Cevallos."
+        submitReputationClaim(input: SubmitReputationClaimInput!): ReputationClaim!
     }
 `;

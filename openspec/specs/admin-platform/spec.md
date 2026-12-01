@@ -200,3 +200,10 @@ Las acciones destructivas o irreversibles en las extensiones del dashboard SHALL
 #### Scenario: Confirmar o cancelar una accion destructiva
 - **WHEN** un administrador o usuario de taller activa una accion de eliminacion o rechazo en el dashboard
 - **THEN** se abre un dialogo modal accesible dentro de la interfaz que permite cancelar de forma segura o confirmar la operacion antes de ejecutarla en la API
+
+### Requirement: Clientes recientes primero
+La lista de Clientes del dashboard SHALL mostrar primero los clientes creados recientemente, salvo que se ordene por otra columna.
+
+#### Scenario: Abrir Clientes
+- **WHEN** el superadministrador abre Clientes
+- **THEN** la primera fila es el cliente registrado más recientemente

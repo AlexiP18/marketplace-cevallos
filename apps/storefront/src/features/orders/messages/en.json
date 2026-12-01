@@ -8,7 +8,9 @@
     "Shipped": "Shipped",
     "PartiallyDelivered": "Partially Delivered",
     "Delivered": "Delivered",
-    "Cancelled": "Cancelled"
+    "Cancelled": "Cancelled",
+    "voidedAllWorkshops": "Void: no workshop confirmed the payment.",
+    "someWorkshopsCancelled": "{cancelled} of {total} workshops cancelled: only those that confirmed the payment ship."
   },
   "OrderConfirmation": {
     "pageTitle": "Order Confirmation",
@@ -72,6 +74,8 @@
     "close": "Close",
     "rejectedShort": "Payment proof rejected",
     "seeReason": "See reason and options",
-    "rejectedFooterTip": "You can reopen this notice from “Proof rejected” in the order."
+    "rejectedFooterTip": "You can reopen this notice from “Proof rejected” in the order.",
+    "claimHint": "Was your payment valid?",
+    "claimLink": "File a claim with GAD Cevallos"
   }
 }

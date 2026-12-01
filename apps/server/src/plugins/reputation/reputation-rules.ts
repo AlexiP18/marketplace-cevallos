@@ -22,6 +22,7 @@ export const SELLER_STRIKE_CATEGORIES = {
     COBRO_INDEBIDO: 'Cobro indebido o precio distinto al publicado',
     TRATO_INADECUADO: 'Trato inadecuado al comprador',
     INCUMPLIMIENTO_NORMAS: 'Incumplimiento de las normas del marketplace',
+    PAGO_RECHAZADO: 'Rechazó un pago válido del comprador',
     OTRO: 'Otro motivo',
 } as const;
 
@@ -89,4 +90,65 @@ export function sellerBlockReason(strikes: Array<{ category: string; reason: str
 
 /** Código que la estrategia de inicio de sesión de la tienda devuelve a un cliente bloqueado. */
 export const CUSTOMER_BLOCKED_CODE = 'CUSTOMER_BLOCKED';
+/** ECOMM-173: el GAD Cevallos suspendió la cuenta al decidir un reporte. */
+export const CUSTOMER_SUSPENDED_CODE = 'CUSTOMER_SUSPENDED';
 export const CUSTOMER_BLOCKED_MESSAGE = 'Tu cuenta acumuló 3 strikes y está bloqueada. Acércate al GAD Cevallos para revisar tu caso.';
+
+// ---------- Casos que decide el GAD Cevallos (ECOMM-173) ----------
+
+/** REPORT: un taller reporta a un cliente al rechazar su pago. CLAIM: un cliente reclama a un taller. */
+export type CaseKind = 'REPORT' | 'CLAIM';
+export type CaseStatus = 'OPEN' | 'DECIDED';
+export type CaseDecision = 'KEEP_STRIKE' | 'SUSPEND_ACCOUNT' | 'ANNUL_STRIKE' | 'SELLER_STRIKE' | 'DISMISS';
+
+/** Decisiones del GAD Cevallos según el tipo de caso. */
+export const CASE_DECISIONS: Record<CaseKind, Record<string, string>> = {
+    REPORT: {
+        KEEP_STRIKE: 'Mantener el strike del taller',
+        SUSPEND_ACCOUNT: 'Suspender la cuenta del cliente',
+        ANNUL_STRIKE: 'Anular el strike: el cliente no tuvo la culpa',
+    },
+    CLAIM: {
+        SELLER_STRIKE: 'Dar la razón al cliente y registrar un strike al taller',
+        DISMISS: 'Desestimar el reclamo',
+    },
+};
+
+export function isCaseDecision(kind: CaseKind, decision: unknown): decision is CaseDecision {
+    return typeof decision === 'string' && Object.prototype.hasOwnProperty.call(CASE_DECISIONS[kind] ?? {}, decision);
+}
+
+/** Motivos del reclamo de un cliente a un taller. */
+export const CLAIM_CATEGORIES = {
+    PAGO_RECHAZADO: 'El taller rechazó un pago válido',
+    STRIKE_INJUSTO: 'El strike del taller es injusto',
+    PEDIDO_NO_ENTREGADO: 'No recibí el pedido o llegó fuera de plazo',
+    PRODUCTO_DISTINTO: 'El producto es distinto al publicado o defectuoso',
+    COBRO_INDEBIDO: 'Cobro indebido o precio distinto al publicado',
+    TRATO_INADECUADO: 'Trato inadecuado',
+    OTRO: 'Otro motivo',
+} as const;
+
+export function isClaimCategory(code: unknown): code is keyof typeof CLAIM_CATEGORIES {
+    return typeof code === 'string' && Object.prototype.hasOwnProperty.call(CLAIM_CATEGORIES, code);
+}
+
+export function claimCategoryLabel(code: string): string {
+    return (CLAIM_CATEGORIES as Record<string, string>)[code] ?? code;
+}
+
+/** Motivo del strike al taller cuando el GAD Cevallos da la razón al cliente. */
+export function sellerCategoryForClaim(code: string): keyof typeof SELLER_STRIKE_CATEGORIES {
+    switch (code) {
+        case 'PAGO_RECHAZADO': case 'STRIKE_INJUSTO': return 'PAGO_RECHAZADO';
+        case 'PEDIDO_NO_ENTREGADO': case 'PRODUCTO_DISTINTO': case 'COBRO_INDEBIDO': case 'TRATO_INADECUADO': return code;
+        default: return 'OTRO';
+    }
+}
+
+/** Un cliente queda bloqueado con 3 strikes vigentes o si el GAD Cevallos suspendió su cuenta. */
+export function customerIsBlocked(activeStrikes: number, suspended: boolean): boolean {
+    return suspended || reputationLevel(activeStrikes).blocked;
+}
+
+export const CUSTOMER_SUSPENDED_MESSAGE = 'El GAD Cevallos suspendió tu cuenta mientras revisa un reporte. Acércate al GAD Cevallos para revisar tu caso.';

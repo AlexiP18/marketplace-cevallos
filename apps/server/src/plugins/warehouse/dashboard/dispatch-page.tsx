@@ -8,6 +8,7 @@ import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pd
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
 import { DeliveryNotePdf } from './delivery-note-pdf';
 import { ReservationCountdown } from './reservation-countdown';
+import { ReportCustomerDialog, type RejectedPayment } from './report-customer-dialog';
 import { dispatchTab, isPicked, reviewTab, sectionFor, sortForTab, sortReadyToShip, type DispatchFocus, type DispatchTab, type ReviewTab } from './dispatch-tabs';
 import { useRouterState } from '@tanstack/react-router';
 
@@ -203,6 +204,8 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
     // ECOMM-146: el motivo aparece al pulsar un rechazo; luego se confirma. ECOMM-164: «keep» retiene la reserva y
     // «release» cancela el pedido y libera los pares.
     const [rejecting, setRejecting] = useState<RejectMode | null>(null);
+    // ECOMM-173: tras «Rechazar y liberar reserva» se pregunta si se reporta al cliente ante el GAD Cevallos.
+    const [reportFor, setReportFor] = useState<RejectedPayment | null>(null);
     const { busy, action } = useAction(refetch);
     useEffect(() => { setReason(''); setRejecting(null); }, [order?.id]);
 
@@ -306,14 +309,18 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                 {rejecting && <div className={`flex flex-wrap items-end gap-3 rounded-md p-3 ${rejecting === 'release' ? 'bg-destructive/5' : 'bg-amber-50 dark:bg-amber-950/30'}`} data-reject-reason={rejecting}>
                     <label className="min-w-56 flex-1 text-sm">Motivo de rechazo *<input className={field} value={reason} autoFocus onChange={event => setReason(event.target.value)} maxLength={500} placeholder="Ej.: el importe no coincide con el pedido" /></label>
                     <Button variant={rejecting === 'release' ? 'destructive' : 'default'} disabled={busy || reason.trim().length < 5}
-                        onClick={() => void action(async () => { await api.mutate(`mutation Reject($id: ID!, $reason: String!, $keep: Boolean) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason, keepReservation: $keep) }`, { id: order.id, reason, keep: rejecting === 'keep' }); setRejecting(null); setReason(''); },
+                        onClick={() => void action(async () => {
+                            await api.mutate(`mutation Reject($id: ID!, $reason: String!, $keep: Boolean) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason, keepReservation: $keep) }`, { id: order.id, reason, keep: rejecting === 'keep' });
+                            if (rejecting === 'release') setReportFor({ code: order.code, customer: order.customer, reason: reason.trim() });
+                            setRejecting(null); setReason('');
+                        },
                             rejecting === 'keep' ? 'Comprobante rechazado: la reserva sigue vigente y el comprador puede enviar otro.' : 'Comprobante rechazado y reserva liberada.')}>
                         {rejecting === 'keep' ? 'Confirmar y retener reserva' : 'Confirmar y liberar reserva'}
                     </Button>
                     <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(null); setReason(''); }}>Cancelar</Button>
                     <p className="w-full text-xs text-muted-foreground">{rejecting === 'keep'
                         ? 'El comprador recibe el motivo por correo y, en la tienda, un aviso para volver a ingresar sus datos de pago. El plazo de la reserva no cambia: si necesita más tiempo, súmalo arriba.'
-                        : 'Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo.'}</p>
+                        : 'Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo. Luego puedes reportarlo ante el GAD Cevallos.'}</p>
                 </div>}
             </div>}
             {order.state === 'ArrangingPayment' && (!order.operation.status || order.operation.status === 'REJECTED') && <form onSubmit={event => void upload(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">
@@ -322,6 +329,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                 <label className="text-sm">Importe ({order.currency})<input name="amount" type="number" min="0.01" step="0.01" defaultValue={order.total / 100} key={order.id} className={field} required /></label><label className="text-sm">Comprobante (máximo 512 KB)<input name="file" type="file" accept="image/jpeg,image/png,application/pdf" required className="mt-2 block" /></label><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar comprobante'}</Button>
             </form>}
         </div> : <p className="text-sm text-muted-foreground">Elige un comprobante de la lista.</p>}
+        <ReportCustomerDialog payment={reportFor} onClose={() => setReportFor(null)} />
     </div>;
 }
 

@@ -1,17 +1,18 @@
 import { AuthenticationStrategy, ID, Injector, NativeAuthenticationStrategy, OrderProcess, RequestContext, TransactionalConnection, User } from '@vendure/core';
 import { NativeAuthenticationData } from '@vendure/core/dist/config/auth/native-authentication-strategy';
 import { DocumentNode } from 'graphql';
-import { CUSTOMER_BLOCKED_CODE, CUSTOMER_BLOCKED_MESSAGE, MAX_STRIKES } from './reputation-rules';
+import { CUSTOMER_BLOCKED_CODE, CUSTOMER_BLOCKED_MESSAGE, CUSTOMER_SUSPENDED_CODE, CUSTOMER_SUSPENDED_MESSAGE, MAX_STRIKES } from './reputation-rules';
 
-/** Strikes vigentes del cliente de un usuario de la tienda (ECOMM-152). */
-async function activeCustomerStrikes(ctx: RequestContext, connection: TransactionalConnection, where: { userId: ID } | { customerId: ID }) {
+/** Strikes vigentes del cliente de un usuario de la tienda (ECOMM-152) y si el GAD Cevallos suspendió su cuenta (ECOMM-173). */
+async function customerStanding(ctx: RequestContext, connection: TransactionalConnection, where: { userId: ID } | { customerId: ID }) {
     const [column, value] = 'userId' in where ? ['c."userId"', where.userId] : ['c.id', where.customerId];
     const [row] = await connection.getRepository(ctx, User).query(
-        `SELECT count(*)::int AS count FROM marketplace_reputation_strike s JOIN customer c ON c.id = s."customerId"
-          WHERE ${column} = $1 AND s.target = 'CUSTOMER' AND s.status = 'ACTIVE'`,
+        `SELECT (SELECT count(*)::int FROM marketplace_reputation_strike s WHERE s."customerId" = c.id AND s.target = 'CUSTOMER' AND s.status = 'ACTIVE') AS strikes,
+                EXISTS (SELECT 1 FROM marketplace_reputation_case k WHERE k."customerId" = c.id AND k.suspended) AS suspended
+           FROM customer c WHERE ${column} = $1 LIMIT 1`,
         [value],
     );
-    return Number(row?.count ?? 0);
+    return { strikes: Number(row?.strikes ?? 0), suspended: Boolean(row?.suspended) };
 }
 
 /**
@@ -41,7 +42,9 @@ export class CustomerReputationAuthenticationStrategy implements AuthenticationS
     async authenticate(ctx: RequestContext, data: NativeAuthenticationData): Promise<User | false | string> {
         const user = await this.native.authenticate(ctx, data);
         if (!user) return user;
-        if ((await activeCustomerStrikes(ctx, this.connection, { userId: user.id })) >= MAX_STRIKES) return CUSTOMER_BLOCKED_CODE;
+        const standing = await customerStanding(ctx, this.connection, { userId: user.id });
+        if (standing.suspended) return CUSTOMER_SUSPENDED_CODE;
+        if (standing.strikes >= MAX_STRIKES) return CUSTOMER_BLOCKED_CODE;
         return user;
     }
 }
@@ -53,6 +56,8 @@ export const reputationOrderProcess: OrderProcess<string> = {
     init(injector) { connection = injector.get(TransactionalConnection); },
     async onTransitionStart(_from, to, { ctx, order }) {
         if (to !== 'ArrangingPayment' || !order.customerId) return;
-        if ((await activeCustomerStrikes(ctx, connection, { customerId: order.customerId })) >= MAX_STRIKES) return CUSTOMER_BLOCKED_MESSAGE;
+        const standing = await customerStanding(ctx, connection, { customerId: order.customerId });
+        if (standing.suspended) return CUSTOMER_SUSPENDED_MESSAGE;
+        if (standing.strikes >= MAX_STRIKES) return CUSTOMER_BLOCKED_MESSAGE;
     },
 };

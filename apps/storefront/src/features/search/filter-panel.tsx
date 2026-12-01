@@ -14,7 +14,7 @@ export function FilterPanel({children}: {children: ReactNode}) {
     const [open, setOpen] = useState(false);
     const id = useId();
     return (
-        <aside className="rounded-2xl border bg-card p-5 lg:col-span-1 lg:sticky lg:top-40 lg:self-start lg:max-h-[calc(100svh-11rem)] lg:overflow-y-auto lg:overscroll-contain" data-filter-panel>
+        <aside className="rounded-2xl border bg-card p-5 lg:col-span-1 lg:sticky lg:self-start lg:overflow-y-auto lg:overscroll-contain search-filter-panel" data-filter-panel>
             <h2 className="mb-4 hidden items-center gap-2 font-semibold lg:flex"><SlidersHorizontal className="size-4 shrink-0 text-primary" aria-hidden="true"/>{title}</h2>
             <Button variant="ghost" className="w-full justify-between lg:hidden" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
                 <span className="inline-flex items-center gap-2"><SlidersHorizontal className="size-4" aria-hidden="true"/>{title}</span>

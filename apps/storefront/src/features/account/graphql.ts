@@ -282,3 +282,12 @@ export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
             rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } }
     }
 }`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress: import('@/features/orders/progress-actions').OrderProgress} | null}, {code: string}>;
+
+/** ECOMM-172: estado para el comprador según el pedido de cada taller (el principal de varios talleres no avanza). */
+export type OrderMarketplaceState = {state: string; cancelled: number; total: number};
+export const GetOrderStatesQuery = parse(`query GetOrderStates($options: OrderListOptions) {
+    activeCustomer { orders(options: $options) { items { id marketplaceState { state cancelled total } } } }
+}`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{id: string; marketplaceState: OrderMarketplaceState}>}} | null}, {options: {take: number; skip: number; filter: {state: {notEq: string}}}}>;
+
+/** ECOMM-170: pedido que mantiene una compra en proceso; mientras exista, el perfil no se edita. */
+export const PurchaseInProgressQuery = parse(`query PurchaseInProgress { activeCustomerPurchaseInProgress }`) as unknown as TadaDocumentNode<{activeCustomerPurchaseInProgress: string | null}, Record<string, never>>;

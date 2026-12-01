@@ -256,6 +256,17 @@ export class WarehouseService {
     }
 
     /**
+     * ECOMM-173: evidencia del comprobante de un pedido del almacén activo (datos y archivo), para que el taller reporte
+     * al cliente ante el GAD Cevallos. Exige administrar o despachar el almacén. `null` si el pedido no tiene comprobante.
+     */
+    async proofEvidence(ctx: RequestContext, orderId: ID): Promise<{ details: Record<string, unknown>; proof: string } | null> {
+        await this.operationalOrder(ctx, orderId);
+        const record = await this.connection.getRepository(ctx, WarehouseOrderOperation).createQueryBuilder('op').addSelect('op.proof')
+            .where('op.channelId = :channel AND op.orderId = :order', { channel: ctx.channelId, order: orderId }).getOne();
+        return record ? { details: record.details ?? {}, proof: record.proof ?? '' } : null;
+    }
+
+    /**
      * Revisión del comprobante de un pedido del taller. Aprobar registra el pago; rechazar cancela el pedido y libera los
      * pares, salvo con `keepReservation` (ECOMM-164), que solo rechaza el comprobante y deja la reserva vigente.
      */

@@ -2,7 +2,7 @@ import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
 import { ArrowDown, ArrowUp, Eye, EyeOff, LifeBuoy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { isSuperadmin } from '../../shared/dashboard/permissions';
-import { hasSupportContact, SUPPORT_LIMITS, type SupportAudience, validateContactInput, validateFaqInput } from '../support-rules';
+import { formatSupportHours, hasSupportContact, maskSupportPhone, parseSupportHours, SUPPORT_DAYS, SUPPORT_LIMITS, SUPPORT_TIMES, type SupportAudience, type SupportDay, type SupportHours, validateContactInput, validateFaqInput } from '../support-rules';
 import { useActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 
@@ -20,6 +20,41 @@ const contactMutation = `mutation UpdateSupportContact($input: SupportContactInp
 const AUDIENCES: Record<SupportAudience, string> = { BUYER: 'Compradores (tienda)', SELLER: 'Talleres y almacenes (dashboard)' };
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm';
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
+
+const DEFAULT_HOURS: SupportHours = { fromDay: 'Lunes', toDay: 'Viernes', opens: '08:00', closes: '17:00' };
+
+/**
+ * ECOMM-174: horario de atención con días y horas de una lista: del día, al día, desde y hasta. Se guarda como texto
+ * («Lunes a viernes, 08:00 a 17:00»), que es lo que muestra la tienda. «Sin horario» lo deja vacío.
+ */
+function HoursPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+    const parsed = parseSupportHours(value);
+    const enabled = Boolean(value);
+    const hours = parsed ?? DEFAULT_HOURS;
+    const update = (patch: Partial<SupportHours>) => {
+        const next = { ...hours, ...patch };
+        // El último día y la hora de cierre siguen al primero si quedan antes.
+        if (SUPPORT_DAYS.indexOf(next.toDay) < SUPPORT_DAYS.indexOf(next.fromDay)) next.toDay = next.fromDay;
+        if (next.closes <= next.opens) next.closes = SUPPORT_TIMES[Math.min(SUPPORT_TIMES.indexOf(next.opens) + 1, SUPPORT_TIMES.length - 1)];
+        onChange(formatSupportHours(next) ?? '');
+    };
+    const select = 'mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm';
+    return <fieldset className="min-w-0 space-y-2 sm:col-span-2" data-support-hours>
+        <legend className="text-sm">Horario de atención</legend>
+        <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4" checked={enabled} onChange={event => onChange(event.target.checked ? formatSupportHours(hours) ?? '' : '')} />
+            Mostrar un horario de atención
+        </label>
+        {enabled && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <label className="text-xs text-muted-foreground">Desde el día<select className={select} value={hours.fromDay} onChange={event => update({ fromDay: event.target.value as SupportDay })}>{SUPPORT_DAYS.map(day => <option key={day}>{day}</option>)}</select></label>
+            <label className="text-xs text-muted-foreground">Hasta el día<select className={select} value={hours.toDay} onChange={event => update({ toDay: event.target.value as SupportDay })}>{SUPPORT_DAYS.map((day, index) => <option key={day} disabled={index < SUPPORT_DAYS.indexOf(hours.fromDay)}>{day}</option>)}</select></label>
+            <label className="text-xs text-muted-foreground">Abre a las<select className={select} value={hours.opens} onChange={event => update({ opens: event.target.value })}>{SUPPORT_TIMES.slice(0, -1).map(time => <option key={time}>{time}</option>)}</select></label>
+            <label className="text-xs text-muted-foreground">Cierra a las<select className={select} value={hours.closes} onChange={event => update({ closes: event.target.value })}>{SUPPORT_TIMES.map(time => <option key={time} disabled={time <= hours.opens}>{time}</option>)}</select></label>
+        </div>}
+        {enabled && <p className="text-xs text-muted-foreground">La tienda mostrará: <span className="font-medium text-foreground">{formatSupportHours(hours)}</span></p>}
+        {value && !parsed && <p className="text-xs text-amber-700 dark:text-amber-300">El horario guardado («{value}») no usa la lista: elígelo de nuevo antes de guardar.</p>}
+    </fieldset>;
+}
 
 function ContactEditor({ contact, onSaved }: { contact: Contact | null; onSaved: () => Promise<unknown> }) {
     const [draft, setDraft] = useState<Contact>({ email: '', phone: '', whatsapp: '', hours: '' });
@@ -49,9 +84,10 @@ function ContactEditor({ contact, onSaved }: { contact: Contact | null; onSaved:
             {!hasSupportContact(contact) && <p className="mb-4 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">Sin correo, teléfono ni WhatsApp: la tienda no muestra la sección de contactos.</p>}
             <form className="grid gap-3 sm:grid-cols-2" onSubmit={save}>
                 <label className="text-sm">Correo<input type="email" autoComplete="off" placeholder="soporte@calzarte.ec" maxLength={SUPPORT_LIMITS.emailMax} className={field} value={draft.email ?? ''} onChange={set('email')} /></label>
-                <label className="text-sm">Teléfono (celular o fijo)<input type="tel" inputMode="tel" placeholder="03 274 1234" className={field} value={draft.phone ?? ''} onChange={set('phone')} /></label>
-                <label className="text-sm">WhatsApp (celular)<input type="tel" inputMode="tel" placeholder="096 264 6958" className={field} value={draft.whatsapp ?? ''} onChange={set('whatsapp')} /></label>
-                <label className="text-sm">Horario de atención<input placeholder="Lunes a viernes, 08:00 a 17:00" maxLength={SUPPORT_LIMITS.hoursMax} className={field} value={draft.hours ?? ''} onChange={set('hours')} /></label>
+                {/* ECOMM-174: máscara como en el resto de celulares: 10 dígitos (09X XXX XXXX) o 9 si es fijo (0X XXX XXXX). */}
+                <label className="text-sm">Teléfono (celular o fijo)<input type="tel" inputMode="numeric" autoComplete="off" placeholder="03 274 1234" maxLength={12} className={field} value={draft.phone ?? ''} onChange={event => setDraft(current => ({ ...current, phone: maskSupportPhone(event.target.value) }))} data-support-phone /></label>
+                <label className="text-sm">WhatsApp (celular)<input type="tel" inputMode="numeric" autoComplete="off" placeholder="096 264 6958" maxLength={12} className={field} value={draft.whatsapp ?? ''} onChange={event => setDraft(current => ({ ...current, whatsapp: maskSupportPhone(event.target.value, true) }))} data-support-whatsapp /></label>
+                <HoursPicker value={draft.hours ?? ''} onChange={hours => setDraft(current => ({ ...current, hours }))} />
                 <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
                     <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar contactos'}</Button>
                 </div>

@@ -1,6 +1,6 @@
 import type {Metadata} from 'next';
 import {query} from '@/platform/vendure/api';
-import {GetCustomerOrdersQuery} from '@/features/account/graphql';
+import {GetCustomerOrdersQuery, GetOrderStatesQuery, type OrderMarketplaceState} from '@/features/account/graphql';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from '@/components/ui/table';
 import {
     Pagination,
@@ -38,21 +38,13 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
     const currentPage = parseInt(Array.isArray(pageParam) ? pageParam[0] : pageParam || '1', 10);
     const skip = (currentPage - 1) * ITEMS_PER_PAGE;
 
-    const {data} = await query(
-        GetCustomerOrdersQuery,
-        {
-            options: {
-                take: ITEMS_PER_PAGE,
-                skip,
-                filter: {
-                    state: {
-                        notEq: 'AddingItems',
-                    },
-                },
-            },
-        },
-        {useAuthToken: true}
-    );
+    const options = {take: ITEMS_PER_PAGE, skip, filter: {state: {notEq: 'AddingItems'}}};
+    const [{data}, marketplace] = await Promise.all([
+        query(GetCustomerOrdersQuery, {options}, {useAuthToken: true}),
+        // ECOMM-172: un pedido de varios talleres se muestra con el estado de sus talleres, no con el del principal.
+        query(GetOrderStatesQuery, {options}, {useAuthToken: true}).catch(() => null),
+    ]);
+    const states = new Map<string, OrderMarketplaceState>((marketplace?.data.activeCustomer?.orders.items ?? []).map(item => [String(item.id), item.marketplaceState]));
 
     if (!data.activeCustomer) {
         return redirect({href: '/sign-in', locale});
@@ -87,7 +79,7 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                             >
                                 <div className="flex items-center justify-between mb-3">
                                     <span className="font-semibold">#{order.code}</span>
-                                    <OrderStatusBadge state={order.state}/>
+                                    <OrderStatusBadge state={states.get(String(order.id))?.state ?? order.state} workshops={states.get(String(order.id))}/>
                                 </div>
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="text-muted-foreground">{formatDate(order.createdAt, 'short', locale)}</span>
@@ -129,7 +121,7 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                                             {formatDate(order.createdAt, 'short', locale)}
                                         </TableCell>
                                         <TableCell>
-                                            <OrderStatusBadge state={order.state}/>
+                                            <OrderStatusBadge state={states.get(String(order.id))?.state ?? order.state} workshops={states.get(String(order.id))}/>
                                         </TableCell>
                                         <TableCell>
                                             {order.lines.length}{' '}

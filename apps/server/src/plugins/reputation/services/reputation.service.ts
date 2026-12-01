@@ -4,7 +4,7 @@ import { SellerProfileService } from '../../multivendor/services/seller-profile.
 import { SellerProfileStatus } from '../../multivendor/types';
 import { ReputationStrike } from '../entities/reputation-strike.entity';
 import {
-    isStrikeCategory, MAX_STRIKES, reputationLevel, sellerBlockReason, strikeCategoryLabel, validateStrikeText,
+    customerIsBlocked, isStrikeCategory, MAX_STRIKES, reputationLevel, sellerBlockReason, strikeCategoryLabel, validateStrikeText,
     type StrikeStatus, type StrikeTarget,
 } from '../reputation-rules';
 
@@ -51,7 +51,7 @@ export class ReputationService {
         return ctx.userHasAllPermissions([Permission.SuperAdmin]);
     }
 
-    private assertSuperadmin(ctx: RequestContext) {
+    assertSuperadmin(ctx: RequestContext) {
         if (!this.isSuperadmin(ctx)) throw new ForbiddenError();
     }
 
@@ -99,7 +99,7 @@ export class ReputationService {
         };
     }
 
-    private async activeCount(ctx: RequestContext, target: StrikeTarget, key: number): Promise<number> {
+    async activeCount(ctx: RequestContext, target: StrikeTarget, key: number): Promise<number> {
         const column = target === 'SELLER' ? '"sellerProfileId"' : '"customerId"';
         const [row] = await this.repo(ctx).query(
             `SELECT count(*)::int AS count FROM marketplace_reputation_strike WHERE target = $1 AND ${column} = $2 AND status = 'ACTIVE'`,
@@ -166,33 +166,35 @@ export class ReputationService {
         const rows = await this.repo(ctx).query(
             `SELECT c.id, c."firstName", c."lastName", c."emailAddress",
                     count(s.id) FILTER (WHERE s.status = 'ACTIVE')::int AS active, count(s.id)::int AS total, max(s."createdAt") AS "lastStrikeAt",
-                    count(DISTINCT s."sellerProfileId") FILTER (WHERE s.status = 'ACTIVE')::int AS workshops
+                    count(DISTINCT s."sellerProfileId") FILTER (WHERE s.status = 'ACTIVE')::int AS workshops,
+                    EXISTS (SELECT 1 FROM marketplace_reputation_case k WHERE k."customerId" = c.id AND k.suspended) AS suspended
                FROM marketplace_reputation_strike s
                JOIN customer c ON c.id = s."customerId"
               WHERE s.target = 'CUSTOMER' AND ${condition}
               GROUP BY c.id
-              ORDER BY count(s.id) FILTER (WHERE s.status = 'ACTIVE') DESC, max(s."createdAt") DESC
+              ORDER BY EXISTS (SELECT 1 FROM marketplace_reputation_case k WHERE k."customerId" = c.id AND k.suspended) DESC, count(s.id) FILTER (WHERE s.status = 'ACTIVE') DESC, max(s."createdAt") DESC
               LIMIT 300`,
             params,
         );
         return rows.map((row: any) => this.customerView(row));
     }
 
-    private customerView(row: { id: number; firstName: string | null; lastName: string | null; emailAddress: string; active: number; total: number; lastStrikeAt: Date | null; workshops?: number }) {
+    private customerView(row: { id: number; firstName: string | null; lastName: string | null; emailAddress: string; active: number; total: number; lastStrikeAt: Date | null; workshops?: number; suspended?: boolean }) {
         const level = reputationLevel(row.active);
         return {
             customerId: row.id,
             name: [row.firstName, row.lastName].map(part => part?.trim()).filter(Boolean).join(' ') || row.emailAddress,
-            email: row.emailAddress, active: level.active, max: level.max, blocked: level.blocked,
+            email: row.emailAddress, active: level.active, max: level.max, blocked: customerIsBlocked(level.active, Boolean(row.suspended)), suspended: Boolean(row.suspended),
             total: Number(row.total), lastStrikeAt: row.lastStrikeAt, workshops: Number(row.workshops ?? 0),
         };
     }
 
-    private async customerSummary(ctx: RequestContext, customerId: number) {
+    async customerSummary(ctx: RequestContext, customerId: number) {
         const [row] = await this.repo(ctx).query(
             `SELECT c.id, c."firstName", c."lastName", c."emailAddress",
                     count(s.id) FILTER (WHERE s.status = 'ACTIVE')::int AS active, count(s.id)::int AS total, max(s."createdAt") AS "lastStrikeAt",
-                    count(DISTINCT s."sellerProfileId") FILTER (WHERE s.status = 'ACTIVE')::int AS workshops
+                    count(DISTINCT s."sellerProfileId") FILTER (WHERE s.status = 'ACTIVE')::int AS workshops,
+                    EXISTS (SELECT 1 FROM marketplace_reputation_case k WHERE k."customerId" = c.id AND k.suspended) AS suspended
                FROM customer c
                LEFT JOIN marketplace_reputation_strike s ON s."customerId" = c.id AND s.target = 'CUSTOMER'
               WHERE c.id = $1 GROUP BY c.id`,
@@ -230,10 +232,11 @@ export class ReputationService {
         if (!customerId) return null;
         const rows = await this.strikeRows(ctx, `s.target = 'CUSTOMER' AND s."customerId" = $1`, [customerId]);
         const level = reputationLevel(rows.filter(row => row.status === 'ACTIVE').length);
-        return { ...level, strikes: rows.map(row => this.view(row)) };
+        const suspended = await this.isSuspended(ctx, customerId);
+        return { ...level, blocked: customerIsBlocked(level.active, suspended), suspended, strikes: rows.map(row => this.view(row)) };
     }
 
-    private async currentCustomerId(ctx: RequestContext): Promise<number | null> {
+    async currentCustomerId(ctx: RequestContext): Promise<number | null> {
         if (!ctx.activeUserId) return null;
         const [row] = await this.repo(ctx).query(`SELECT id FROM customer WHERE "userId" = $1 AND "deletedAt" IS NULL LIMIT 1`, [ctx.activeUserId]);
         return row ? Number(row.id) : null;
@@ -241,7 +244,13 @@ export class ReputationService {
 
     /** Cliente bloqueado: 3 strikes vigentes. Lo usan el inicio de sesión de la tienda y el paso a pagar. */
     async isCustomerBlocked(ctx: RequestContext, customerId: ID): Promise<boolean> {
-        return (await this.activeCount(ctx, 'CUSTOMER', Number(customerId))) >= MAX_STRIKES;
+        return customerIsBlocked(await this.activeCount(ctx, 'CUSTOMER', Number(customerId)), await this.isSuspended(ctx, Number(customerId)));
+    }
+
+    /** ECOMM-173: el GAD Cevallos suspendió la cuenta del cliente al decidir un reporte. */
+    async isSuspended(ctx: RequestContext, customerId: number): Promise<boolean> {
+        const [row] = await this.repo(ctx).query(`SELECT 1 FROM marketplace_reputation_case WHERE "customerId" = $1 AND suspended LIMIT 1`, [customerId]);
+        return Boolean(row);
     }
 
     /** Pedido del taller sobre el que se registra un strike al cliente, con su reputación actual. */
@@ -258,7 +267,7 @@ export class ReputationService {
     }
 
     /** Pedido confirmado de este taller (no el pedido agregado del marketplace), con su cliente. */
-    private async ownOrder(ctx: RequestContext, orderCode: string): Promise<{ id: number; code: string; state: string; customerId: number }> {
+    async ownOrder(ctx: RequestContext, orderCode: string): Promise<{ id: number; code: string; state: string; customerId: number }> {
         const code = (orderCode ?? '').trim().toUpperCase();
         if (!code) throw new UserInputError('Escribe el código del pedido.');
         const [order] = await this.repo(ctx).query(
@@ -314,6 +323,14 @@ export class ReputationService {
         if (!isStrikeCategory('CUSTOMER', input.category)) throw new UserInputError('Elige el motivo del strike.');
         const reason = text(input.reason, 'el motivo del strike');
         const order = await this.ownOrder(ctx, input.orderCode);
+        return this.strikeById(ctx, await this.createCustomerStrike(ctx, profileId, order, input.category, reason));
+    }
+
+    /**
+     * Registra el strike de un taller al cliente de su pedido y, con el tercero, cierra sus sesiones. Quien llama ya
+     * comprobó que el pedido es del taller y validó el motivo. Devuelve el id del strike.
+     */
+    async createCustomerStrike(ctx: RequestContext, profileId: number, order: { id: number; code: string; customerId: number }, category: string, reason: string): Promise<number> {
         // El bloqueo de la fila del cliente ordena los strikes simultáneos de varios talleres: nunca pasan de 3.
         await this.repo(ctx).query(`SELECT id FROM customer WHERE id = $1 FOR UPDATE`, [order.customerId]);
         const active = await this.activeCount(ctx, 'CUSTOMER', order.customerId);
@@ -322,7 +339,7 @@ export class ReputationService {
         try {
             saved = await this.repo(ctx).save(new ReputationStrike({
                 target: 'CUSTOMER', sellerProfileId: profileId, customerId: order.customerId, orderId: order.id, orderCode: order.code,
-                category: input.category, reason, status: 'ACTIVE', issuedByUserId: ctx.activeUserId ? Number(ctx.activeUserId) : null,
+                category, reason, status: 'ACTIVE', issuedByUserId: ctx.activeUserId ? Number(ctx.activeUserId) : null,
             }));
         } catch (error) {
             if ((error as { code?: string })?.code === UNIQUE_VIOLATION || (error as { driverError?: { code?: string } })?.driverError?.code === UNIQUE_VIOLATION) {
@@ -331,10 +348,10 @@ export class ReputationService {
             throw error;
         }
         if (active + 1 >= MAX_STRIKES) await this.revokeCustomerSessions(ctx, order.customerId);
-        return this.strikeById(ctx, Number(saved.id));
+        return Number(saved.id);
     }
 
-    private async revokeCustomerSessions(ctx: RequestContext, customerId: number) {
+    async revokeCustomerSessions(ctx: RequestContext, customerId: number) {
         const users: User[] = await this.connection.getRepository(ctx, User).query(
             `SELECT u.* FROM "user" u JOIN customer c ON c."userId" = u.id WHERE c.id = $1`, [customerId]);
         for (const user of users) await this.sessions.deleteSessionsByUser(ctx, user);
@@ -355,7 +372,7 @@ export class ReputationService {
         if (strike.status !== 'ACTIVE') throw new UserInputError('Este strike ya no está vigente.');
         if (strike.target === 'CUSTOMER') {
             await this.repo(ctx).query(`SELECT id FROM customer WHERE id = $1 FOR UPDATE`, [strike.customerId]);
-            if ((await this.activeCount(ctx, 'CUSTOMER', Number(strike.customerId))) >= MAX_STRIKES) {
+            if (await this.isCustomerBlocked(ctx, Number(strike.customerId))) {
                 throw new UserInputError(this.isSuperadmin(ctx)
                     ? 'El cliente está bloqueado: usa «Restituir acceso» para decidir su caso.'
                     : 'El cliente está bloqueado por 3 strikes: solo el GAD Cevallos puede revisar su caso.');
@@ -389,12 +406,15 @@ export class ReputationService {
         const id = Number(customerId);
         await this.repo(ctx).query(`SELECT id FROM customer WHERE id = $1 FOR UPDATE`, [id]);
         const active = await this.repo(ctx).find({ where: { target: 'CUSTOMER', customerId: id, status: 'ACTIVE' } });
-        if (active.length < MAX_STRIKES) throw new UserInputError('Este cliente no está bloqueado por strikes.');
+        const suspended = await this.isSuspended(ctx, id);
+        if (active.length < MAX_STRIKES && !suspended) throw new UserInputError('Este cliente no está bloqueado por strikes ni suspendido.');
         await this.close(ctx, active.map(strike => Number(strike.id)), 'RESOLVED', note);
+        // ECOMM-173: «Restituir acceso» también levanta la suspensión que decidió el GAD Cevallos en un reporte.
+        await this.repo(ctx).query(`UPDATE marketplace_reputation_case SET suspended = false, "updatedAt" = now() WHERE "customerId" = $1 AND suspended`, [id]);
         return this.customerSummary(ctx, id);
     }
 
-    private async close(ctx: RequestContext, ids: number[], status: Exclude<StrikeStatus, 'ACTIVE'>, reason: string) {
+    async close(ctx: RequestContext, ids: number[], status: Exclude<StrikeStatus, 'ACTIVE'>, reason: string) {
         if (!ids.length) return;
         await this.repo(ctx).query(
             `UPDATE marketplace_reputation_strike SET status = $1, "closedAt" = now(), "closedReason" = $2, "closedByUserId" = $3, "updatedAt" = now()
@@ -403,7 +423,7 @@ export class ReputationService {
         );
     }
 
-    private async strikeById(ctx: RequestContext, id: number) {
+    async strikeById(ctx: RequestContext, id: number) {
         const [row] = await this.strikeRows(ctx, 's.id = $1', [id]);
         return this.view(row);
     }

@@ -8,7 +8,9 @@
     "Shipped": "Versendet",
     "PartiallyDelivered": "Teilweise zugestellt",
     "Delivered": "Zugestellt",
-    "Cancelled": "Storniert"
+    "Cancelled": "Storniert",
+    "voidedAllWorkshops": "Ungültig: Keine Werkstatt hat die Zahlung bestätigt.",
+    "someWorkshopsCancelled": "{cancelled} von {total} Werkstätten storniert: Nur die mit bestätigter Zahlung versenden."
   },
   "OrderConfirmation": {
     "pageTitle": "Bestellbestätigung",
@@ -72,6 +74,8 @@
     "close": "Schließen",
     "rejectedShort": "Zahlungsbeleg abgelehnt",
     "seeReason": "Grund und Optionen ansehen",
-    "rejectedFooterTip": "Du kannst diesen Hinweis über „Beleg abgelehnt“ in der Bestellung erneut öffnen."
+    "rejectedFooterTip": "Du kannst diesen Hinweis über „Beleg abgelehnt“ in der Bestellung erneut öffnen.",
+    "claimHint": "War deine Zahlung gültig?",
+    "claimLink": "Reiche eine Beschwerde beim GAD Cevallos ein"
   }
 }

@@ -815,3 +815,53 @@ Con varios talleres, el bloque «Método de pago» de la revisión SHALL mostrar
 #### Scenario: Cambiar la dirección
 - **WHEN** el comprador pulsa «Editar» en la dirección de envío
 - **THEN** se abre el paso de la dirección y la página sube hasta él
+
+### Requirement: Ingresar después de restablecer la contraseña
+Al restablecer la contraseña, la tienda SHALL cerrar la sesión que abre el cambio y SHALL llevar a «Ingresar», con un aviso de que la contraseña se cambió.
+
+#### Scenario: Contraseña nueva
+- **WHEN** el cliente restablece su contraseña desde el enlace del correo
+- **THEN** llega a «Ingresar» sin sesión y ve «Tu contraseña se cambió. Ingresa con tu correo y la contraseña nueva»
+
+### Requirement: Errores de la cuenta en el idioma de la tienda
+Los errores al cambiar la contraseña o el correo y al restablecer la contraseña SHALL mostrarse en el idioma de la tienda según su código.
+
+#### Scenario: Contraseña actual incorrecta
+- **WHEN** el cliente escribe mal su contraseña actual en «Cambiar contraseña»
+- **THEN** ve «La contraseña actual no es correcta» y no el mensaje de Vendure en inglés
+
+### Requirement: Datos personales bloqueados durante una compra
+Con un carrito reservado o un pedido de un taller sin despachar, el servidor SHALL rechazar cambios del nombre, el celular, la cédula o RUC y el correo del cliente. La página SHALL explicarlo con un enlace al pedido. La contraseña SHALL poder cambiarse.
+
+#### Scenario: Pago en revisión
+- **GIVEN** un cliente con el comprobante de un taller en revisión
+- **WHEN** intenta cambiar su celular
+- **THEN** el servidor lo rechaza y «Mi perfil» muestra el aviso con el pedido
+
+### Requirement: Filtros de búsqueda bajo el encabezado visible
+La barra de filtros de /search SHALL quedar fija justo bajo el encabezado visible y SHALL subir con él cuando la barra de menús se esconde.
+
+#### Scenario: Desplazarse hacia abajo
+- **WHEN** el cliente baja por los resultados y la barra de menús se esconde
+- **THEN** los filtros suben con el encabezado sin dejar un hueco
+
+### Requirement: Disponibilidad al momento en la ficha
+La ficha del producto SHALL mostrar la disponibilidad de cada variante consultada al abrirla, aunque el resto del producto venga de la caché. Si al agregar al carrito ya no quedan pares, la tienda SHALL explicarlo en su idioma y SHALL recargar la disponibilidad.
+
+#### Scenario: Último par reservado por otro comprador
+- **GIVEN** una variante con su último par reservado por otro pedido
+- **WHEN** el cliente abre la ficha
+- **THEN** esa talla y color aparecen agotados y no se pueden agregar
+
+### Requirement: Pedido de varios talleres según sus pagos
+En una compra de varios talleres, solo SHALL despachar los talleres que confirmaron el pago. Si se cancelan los pedidos de todos, el pedido principal SHALL pasar a «Cancelado» con una nota pública. «Mis pedidos» SHALL mostrar el estado según los talleres y cuántos se cancelaron.
+
+#### Scenario: Ningún taller confirmó el pago
+- **GIVEN** un pedido de dos talleres con ambos comprobantes rechazados y la reserva liberada
+- **WHEN** se cierra la compra
+- **THEN** el pedido queda «Cancelado» y «Mis pedidos» indica que no tiene validez
+
+#### Scenario: Un taller cancelado
+- **GIVEN** un pedido de dos talleres, uno despachado y otro con el pago rechazado
+- **WHEN** el cliente abre «Mis pedidos»
+- **THEN** ve el estado «Enviado» y «1 de 2 talleres cancelados»

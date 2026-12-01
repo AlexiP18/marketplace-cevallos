@@ -10,6 +10,7 @@ import {
     type Category, type CustomerReputation, type OrderPreview, type SellerReputation, type Strike,
 } from './reputation-api';
 import { StrikeDialog, StrikeList, StrikeMeter, TextDialog } from './reputation-parts';
+import { CasesTab } from './reputation-cases';
 
 const field = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
 const initialWorkshop = () => { try { return new URLSearchParams(window.location.search).get('taller') ?? ''; } catch { return ''; } };
@@ -138,7 +139,7 @@ function CustomerRow({ customer, open, onToggle }: { customer: CustomerReputatio
         <div className="flex flex-wrap items-center justify-between gap-3 p-3">
             <div className="min-w-0 space-y-1">
                 <p className="flex flex-wrap items-center gap-2 font-medium"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" />{customer.name}
-                    {customer.blocked && <Badge variant="destructive">Cuenta bloqueada</Badge>}
+                    {customer.blocked && <Badge variant="destructive">{customer.suspended ? 'Cuenta suspendida' : 'Cuenta bloqueada'}</Badge>}
                 </p>
                 <p className="break-all text-xs text-muted-foreground">{customer.email}</p>
                 <StrikeMeter active={customer.active} max={customer.max} blocked={customer.blocked} />
@@ -153,7 +154,7 @@ function CustomerRow({ customer, open, onToggle }: { customer: CustomerReputatio
             {strikes.isLoading ? <p className="text-sm">Cargando…</p> : <StrikeList strikes={strikes.data ?? []} empty="Sin strikes." showWorkshop onAnnul={customer.blocked ? undefined : setAnnul} />}
         </div>}
         <TextDialog open={restoring} busy={busy} title={`Restituir la cuenta de ${customer.name}`}
-            description="Sus strikes quedan resueltos (siguen en el historial) y vuelve a poder entrar y comprar en la tienda."
+            description="Sus strikes quedan resueltos (siguen en el historial), se levanta la suspensión si la hay y vuelve a poder entrar y comprar en la tienda."
             label="Decisión del GAD Cevallos *" placeholder="Ej.: el cliente se acercó el 29/11 y pagó el pedido pendiente." confirmLabel="Restituir acceso"
             onClose={() => setRestoring(false)}
             onConfirm={note => void run(() => api.mutate(restoreCustomerMutation, { customerId: customer.customerId, note }), `${customer.name} recuperó su cuenta.`).then(done => done && setRestoring(false))} />
@@ -267,7 +268,7 @@ function CustomerStrikes() {
 function ReputationPage() {
     const { channels } = useAuth();
     const superadmin = isSuperadmin(channels);
-    const [tab, setTab] = useState<'sellers' | 'customers'>('sellers');
+    const [tab, setTab] = useState<'cases' | 'sellers' | 'customers'>('cases');
     return <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
         <header className="flex items-start gap-3">
             <ShieldAlert className="mt-1 size-6 text-muted-foreground" aria-hidden="true" />
@@ -282,10 +283,13 @@ function ReputationPage() {
         </header>
         {superadmin
             ? <Tabs value={tab} onValueChange={value => setTab(String(value) as typeof tab)}>
-                <TabsList className="grid w-full grid-cols-2" data-reputation-tabs>
+                <TabsList className="grid w-full grid-cols-3" data-reputation-tabs>
+                    <TabsTrigger value="cases">Casos</TabsTrigger>
                     <TabsTrigger value="sellers">Talleres</TabsTrigger>
                     <TabsTrigger value="customers">Clientes</TabsTrigger>
                 </TabsList>
+                {/* ECOMM-173: reportes de talleres y reclamos de clientes, con la evidencia, para la decisión final. */}
+                <TabsContent value="cases" className="pt-4"><CasesTab /></TabsContent>
                 <TabsContent value="sellers" className="pt-4"><SellersTab /></TabsContent>
                 <TabsContent value="customers" className="pt-4"><CustomersTab /></TabsContent>
             </Tabs>

@@ -8,7 +8,9 @@
     "Shipped": "Enviado",
     "PartiallyDelivered": "Entregado parcialmente",
     "Delivered": "Entregado",
-    "Cancelled": "Cancelado"
+    "Cancelled": "Cancelado",
+    "voidedAllWorkshops": "Sin validez: ningún taller confirmó el pago.",
+    "someWorkshopsCancelled": "{cancelled} de {total} talleres cancelados: solo despachan los que confirmaron el pago."
   },
   "OrderConfirmation": {
     "pageTitle": "Confirmación del pedido",
@@ -72,6 +74,8 @@
     "close": "Cerrar",
     "rejectedShort": "Comprobante rechazado",
     "seeReason": "Ver motivo y opciones",
-    "rejectedFooterTip": "Puedes volver a abrir este aviso desde «Comprobante rechazado» en el pedido."
+    "rejectedFooterTip": "Puedes volver a abrir este aviso desde «Comprobante rechazado» en el pedido.",
+    "claimHint": "¿Tu pago era válido?",
+    "claimLink": "Presenta un reclamo al GAD Cevallos"
   }
 }

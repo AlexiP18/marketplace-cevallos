@@ -75,6 +75,18 @@ export const GetProductDetailQuery = graphql(`
     }
 `);
 
+/** ECOMM-171: disponibilidad al momento; la ficha guarda el resto del producto en caché por horas. */
+export const GetProductStockQuery = graphql(`
+    query GetProductStock($slug: String!) {
+        product(slug: $slug) {
+            variants {
+                id
+                stockLevel
+            }
+        }
+    }
+`);
+
 export const FeaturedProductsQuery = graphql(`
     query FeaturedProducts($input: SearchInput!) {
         search(input: $input) {

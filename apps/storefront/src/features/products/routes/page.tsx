@@ -2,14 +2,14 @@ import {Suspense} from 'react';
 import type { Metadata } from 'next';
 import { Link } from '@/platform/i18n/navigation';
 import { query } from '@/platform/vendure/api';
-import {GetProductDetailQuery} from '@/features/products/graphql';
+import {GetProductDetailQuery, GetProductStockQuery} from '@/features/products/graphql';
 import { ProductImageCarousel } from '@/features/products/components/product-image-carousel';
 import { ProductInfo } from '@/features/products/components/product-info';
 import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
 import {ProductWhatsappContact} from '@/features/seller/workshops/product-whatsapp-contact';
 import {getProductSizeCharts, getProductWhatsappContacts} from '@/features/seller/workshops/data';
 import {getProductOptionColors} from '@/features/products/option-colors';
-import {getDisplayOptionGroups} from '@/features/products/product-options';
+import {getDisplayOptionGroups, withLiveStock} from '@/features/products/product-options';
 import { RelatedProducts } from '@/features/products/components/related-products';
 import {RatingBadge} from '@/features/reviews/rating-badge';
 import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
@@ -50,6 +50,16 @@ async function getProductData(slug: string, currencyCode: string) {
     cacheTag('products');
 
     return await query(GetProductDetailQuery, {slug}, {languageCode: locale, currencyCode});
+}
+
+/** ECOMM-171: sin caché, para no ofrecer un par que otro comprador ya reservó o que la bodega descontó. */
+async function getLiveStock(slug: string) {
+    try {
+        const result = await query(GetProductStockQuery, {slug});
+        return result.data.product?.variants ?? null;
+    } catch {
+        return null;
+    }
 }
 
 export async function generateMetadata({
@@ -118,13 +128,14 @@ export default async function ProductDetailPage({
     const currencyCode = await getActiveCurrencyCode();
     const t = await getTranslations({locale, namespace: 'Product'});
 
-    const result = await getProductData(slug, currencyCode);
+    const [result, liveStock] = await Promise.all([getProductData(slug, currencyCode), getLiveStock(slug)]);
 
-    const product = result.data.product;
+    const cachedProduct = result.data.product;
 
-    if (!product) {
+    if (!cachedProduct) {
         notFound();
     }
+    const product = {...cachedProduct, variants: withLiveStock(cachedProduct.variants, liveStock)};
 
     // Get the primary collection (prefer deepest nested / most specific)
     const primaryCollection = product.collections?.find(c => c.parent?.id) ?? product.collections?.[0];

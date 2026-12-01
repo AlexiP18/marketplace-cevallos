@@ -1,5 +1,7 @@
 import { PaymentModalitiesResolver } from './api/payment-modalities.resolver';
 import { PluginCommonModule, Type, VendurePlugin } from '@vendure/core';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { CustomerListOrderInterceptor } from './customer-list-order.interceptor';
 import { adminApiExtensions } from './api/admin.graphql';
 import { AdminSellerProfileResolver } from './api/admin-seller-profile.resolver';
 import { shopApiExtensions } from './api/shop.graphql';
@@ -38,6 +40,7 @@ import { SellerStatusAuthenticationStrategy } from './seller-status-authenticati
         WarehouseUserService,
         WorkshopStorefrontService,
         WorkshopSizeChartService,
+        { provide: APP_INTERCEPTOR, useClass: CustomerListOrderInterceptor },
         {
             provide: MULTIVENDOR_PLUGIN_OPTIONS,
             useFactory: () => MultivendorPlugin.options,

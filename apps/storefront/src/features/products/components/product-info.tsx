@@ -189,6 +189,8 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                 toast.error(t('errorTitle'), {
                     description: result.error || t('errorAddToCart'),
                 });
+                // ECOMM-171: otro comprador se llevó el último par; se vuelve a pedir la ficha con la disponibilidad real.
+                if ('soldOut' in result && result.soldOut) router.refresh();
             }
         });
     };

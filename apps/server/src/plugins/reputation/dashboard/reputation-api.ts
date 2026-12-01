@@ -5,13 +5,13 @@ export type Strike = {
     customerId: string | null; customerName: string | null; closedAt: string | null; closedReason: string | null;
 };
 export type SellerReputation = { sellerProfileId: string; workshopName: string; slug: string; status: string; active: number; max: number; blocked: boolean; total: number; lastStrikeAt: string | null };
-export type CustomerReputation = { customerId: string; name: string; email: string; active: number; max: number; blocked: boolean; total: number; workshops: number; lastStrikeAt: string | null };
+export type CustomerReputation = { customerId: string; name: string; email: string; active: number; max: number; blocked: boolean; total: number; workshops: number; lastStrikeAt: string | null; suspended: boolean };
 export type OrderPreview = { orderId: string; orderCode: string; state: string; customerId: string; customerName: string; active: number; max: number; blocked: boolean; alreadyStruck: boolean };
 export type Category = { code: string; label: string };
 
 const STRIKE = 'id createdAt target category categoryLabel reason status orderCode workshopId workshopName customerId customerName closedAt closedReason';
 const SELLER = 'sellerProfileId workshopName slug status active max blocked total lastStrikeAt';
-const CUSTOMER = 'customerId name email active max blocked total workshops lastStrikeAt';
+const CUSTOMER = 'customerId name email active max blocked total workshops lastStrikeAt suspended';
 
 export const categoriesQuery = `query ReputationCategories($target: ReputationTarget!) { reputationCategories(target: $target) { code label } }`;
 export const sellersQuery = `query SellerReputations($search: String, $onlyWithStrikes: Boolean) { sellerReputations(search: $search, onlyWithStrikes: $onlyWithStrikes) { ${SELLER} } }`;

@@ -103,7 +103,10 @@
 .header-menubar-spacer { height: var(--menu-bar-height, 53px); flex: none; }
 /* Galería de la ficha (ECOMM-121): se fija justo bajo el encabezado visible y sube con él cuando la barra de menús se esconde. */
 .product-gallery { top: calc(var(--header-offset, 9rem) + 1.25rem); transition: top .25s ease; }
-@media (prefers-reduced-motion: reduce) { .header-menubar, .product-gallery { transition: none; } }
+/* Filtros de /search (ECOMM-170): igual que la galería, siguen al borde del encabezado visible para no dejar un hueco
+   cuando la barra de menús se esconde, y su alto se ajusta al espacio que queda. */
+@media (min-width: 64rem) { .search-filter-panel { top: calc(var(--header-offset, 9rem) + 1.25rem); max-height: calc(100svh - var(--header-offset, 9rem) - 2.5rem); transition: top .25s ease, max-height .25s ease; } }
+@media (prefers-reduced-motion: reduce) { .header-menubar, .product-gallery, .search-filter-panel { transition: none; } }
 .marketplace-header [data-slot="badge"] { background: #f2c46d; color: #142b39; }
 .marketplace-hero { background: #f7e8c8; color: #142b39; }
 .dark .marketplace-hero { background: #1c2836; color: #f2f5f7; }

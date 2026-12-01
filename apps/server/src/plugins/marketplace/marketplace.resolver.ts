@@ -12,15 +12,19 @@ import { SellerPayPalService } from './seller-paypal.service';
 import { WholesalePurchaseService } from './wholesale-purchase.service';
 import { CouponService } from '../coupons/services/coupon.service';
 import type { CurveLine } from './wholesale-rules';
+import { PurchaseStateService } from './purchase-state.service';
 
 @Resolver('Order')
 export class MarketplaceOrderResolver {
-    constructor(private reservations: ReservationService, private warehouseProgress: WarehouseService) {}
+    constructor(private reservations: ReservationService, private warehouseProgress: WarehouseService, private purchases: PurchaseStateService) {}
     @ResolveField()
     marketplaceReservations(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.reservations.forOrder(ctx, order.id); }
     /** ECOMM-143: avance del pedido para el comprador (Shop API), por taller. */
     @ResolveField()
     marketplaceProgress(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.warehouseProgress.customerProgress(ctx, order); }
+    /** ECOMM-172: el principal de varios talleres se queda en «ArrangingPayment»; vale el de cada taller. */
+    @ResolveField()
+    marketplaceState(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.purchases.effectiveState(ctx, order); }
 }
 
 /** ECOMM-147: contacto del taller que rechazó el comprobante; solo se consulta si hubo rechazo. */
@@ -35,7 +39,7 @@ export class MarketplaceProofRejectionResolver {
 
 @Resolver()
 export class MarketplaceCheckoutResolver {
-    constructor(private reservations: ReservationService, private warehouse: WarehouseService, private paypal: SellerPayPalService, private wholesale: WholesalePurchaseService, private coupons: CouponService) {}
+    constructor(private reservations: ReservationService, private warehouse: WarehouseService, private paypal: SellerPayPalService, private wholesale: WholesalePurchaseService, private coupons: CouponService, private purchases: PurchaseStateService) {}
 
     /**
      * ECOMM-157: la parte de un taller a la que se aplica o quita un cupón: debe seguir con la reserva vigente, sin pagar
@@ -132,6 +136,8 @@ export class MarketplaceCheckoutResolver {
         await this.wholesale.assertCheckoutAllowed(ctx);
         return this.reservations.enqueue(ctx);
     }
+    @Allow(Permission.Owner) @Query()
+    activeCustomerPurchaseInProgress(@Ctx() ctx: RequestContext) { return this.purchases.inProgressOrderCode(ctx, ctx.activeUserId); }
     @Allow(Permission.Owner) @Query()
     marketplaceCheckoutJob(@Ctx() ctx: RequestContext, @Args('id') id: string, @Args('wait') wait: boolean) { return this.reservations.status(ctx, id, wait); }
 }

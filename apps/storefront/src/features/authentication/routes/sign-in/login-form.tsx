@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/form';
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
+import {CircleCheck} from 'lucide-react';
 
 interface LoginFormData {
     username: string;
@@ -27,9 +28,11 @@ interface LoginFormData {
 
 interface LoginFormProps {
     redirectTo?: string;
+    /** ECOMM-170: viene de restablecer la contraseña; se confirma el cambio y se pide entrar con la nueva. */
+    passwordReset?: boolean;
 }
 
-export function LoginForm({redirectTo}: LoginFormProps) {
+export function LoginForm({redirectTo, passwordReset = false}: LoginFormProps) {
     const t = useTranslations('Auth');
     const [isPending, startTransition] = useTransition();
     const [serverError, setServerError] = useState<string | null>(null);
@@ -73,6 +76,10 @@ export function LoginForm({redirectTo}: LoginFormProps) {
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)}>
                     <CardContent className="space-y-4">
+                        {passwordReset && <p role="status" data-password-reset className="flex gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+                            <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true"/>
+                            <span>{t('passwordResetDone')}</span>
+                        </p>}
                         <FormField
                             control={form.control}
                             name="username"

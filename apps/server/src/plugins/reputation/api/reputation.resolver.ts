@@ -1,14 +1,37 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, ID, Permission, RequestContext, Transaction } from '@vendure/core';
 import { ReputationService } from '../services/reputation.service';
-import { strikeCategories, type StrikeTarget } from '../reputation-rules';
+import { ReputationCaseService } from '../services/reputation-case.service';
+import { CLAIM_CATEGORIES, strikeCategories, type CaseStatus, type StrikeTarget } from '../reputation-rules';
 
 /** Reputación en el dashboard (ECOMM-152). El servicio distingue al GAD Cevallos (superadministrador) del taller. */
 @Resolver()
 export class AdminReputationResolver {
-    constructor(private reputation: ReputationService) {}
+    constructor(private reputation: ReputationService, private cases: ReputationCaseService) {}
 
-    @Allow(Permission.UpdateSeller) @Query()
+    @Allow(Permission.SuperAdmin) @Query()
+    reputationCases(@Ctx() ctx: RequestContext, @Args('status') status?: CaseStatus | null) {
+        return this.cases.cases(ctx, status);
+    }
+
+    @Allow(Permission.SuperAdmin) @Query()
+    reputationCaseProof(@Ctx() ctx: RequestContext, @Args('id') id: ID) {
+        return this.cases.caseProof(ctx, id);
+    }
+
+    /** Quien revisa los pagos del almacén (administrador o despachador); el servicio lo comprueba. */
+    @Allow('ManageWarehouseDispatch' as Permission) @Transaction() @Mutation()
+    reportCustomerFromPayment(@Ctx() ctx: RequestContext, @Args('input') input: { orderCode: string; category: string; reason: string }) {
+        return this.cases.reportCustomer(ctx, input);
+    }
+
+    @Allow(Permission.SuperAdmin) @Transaction() @Mutation()
+    decideReputationCase(@Ctx() ctx: RequestContext, @Args('id') id: ID, @Args('decision') decision: string, @Args('note') note: string, @Args('annulCustomerStrike') annulCustomerStrike?: boolean | null) {
+        return this.cases.decide(ctx, id, decision, note, Boolean(annulCustomerStrike));
+    }
+
+    /** ECOMM-173: también quien revisa los pagos del almacén, para reportar al cliente. */
+    @Allow(Permission.UpdateSeller, 'ManageWarehouseDispatch' as Permission) @Query()
     reputationCategories(@Args('target') target: StrikeTarget) {
         return strikeCategories(target);
     }
@@ -67,10 +90,25 @@ export class AdminReputationResolver {
 /** Reputación del cliente en «Mi cuenta». */
 @Resolver()
 export class ShopReputationResolver {
-    constructor(private reputation: ReputationService) {}
+    constructor(private reputation: ReputationService, private cases: ReputationCaseService) {}
 
     @Allow(Permission.Owner) @Query()
     myReputation(@Ctx() ctx: RequestContext) {
         return this.reputation.myReputation(ctx);
+    }
+
+    @Allow(Permission.Owner) @Query()
+    myReputationClaims(@Ctx() ctx: RequestContext) {
+        return this.cases.myClaims(ctx);
+    }
+
+    @Allow(Permission.Public) @Query()
+    reputationClaimCategories() {
+        return Object.entries(CLAIM_CATEGORIES).map(([code, label]) => ({ code, label }));
+    }
+
+    @Allow(Permission.Owner) @Transaction() @Mutation()
+    submitReputationClaim(@Ctx() ctx: RequestContext, @Args('input') input: { orderCode: string; category: string; description: string; requestStrike?: boolean | null }) {
+        return this.cases.submitClaim(ctx, input);
     }
 }

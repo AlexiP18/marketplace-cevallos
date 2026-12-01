@@ -12,6 +12,8 @@ import {formatEcuadorId} from '@/lib/ecuador-id';
 import type {CustomerContact} from '@/features/account/identity';
 
 interface EditProfileFormProps {
+    /** ECOMM-170: con una compra en proceso los datos personales no se editan. */
+    locked?: boolean;
     customer: {
         firstName: string;
         lastName: string;
@@ -20,7 +22,7 @@ interface EditProfileFormProps {
     contact: CustomerContact | null;
 }
 
-export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
+export function EditProfileForm({ customer, contact, locked = false }: EditProfileFormProps) {
     const t = useTranslations('Account');
     const common = useTranslations('Common');
     const [state, formAction, isPending] = useActionState(updateCustomerAction, undefined);
@@ -37,6 +39,7 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
             </CardHeader>
             <form id="edit-profile-form" action={formAction}>
                 <CardContent className="space-y-4">
+                    <fieldset disabled={locked} className="min-w-0 space-y-4 disabled:opacity-60" data-profile-locked={locked || undefined}>
                     <div className="space-y-2">
                         <Label htmlFor="firstName">{t('firstName')}</Label>
                         <Input
@@ -106,6 +109,7 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
                     <Button type="submit" disabled={isPending}>
                         {isPending ? t('updating') : t('updateProfile')}
                     </Button>
+                    </fieldset>
                 </CardContent>
             </form>
         </Card>

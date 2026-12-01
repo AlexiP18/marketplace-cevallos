@@ -17,6 +17,8 @@ import { MultivendorPlugin } from '../multivendor/multivendor.plugin';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CheckoutHoldInterceptor } from './checkout-hold.interceptor';
 import { CustomerPhoneInterceptor } from './customer-phone.interceptor';
+import { CustomerProfileLockInterceptor } from './customer-profile-lock.interceptor';
+import { PurchaseStateService } from './purchase-state.service';
 import { customerIdentityFields } from './customer-identity';
 import { WholesalePurchaseService } from './wholesale-purchase.service';
 import { EcuadorRegionsResolver } from './ecuador-regions.resolver';
@@ -37,11 +39,15 @@ const reservationSchema = gql`
     type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! rejection: MarketplaceProofRejection }
     type MarketplaceOrderProgress { stage: String! workshops: [MarketplaceWorkshopProgress!]! }
     extend type Order { marketplaceProgress: MarketplaceOrderProgress! }
+    "ECOMM-172: estado para el comprador según los pedidos de cada taller, y cuántos talleres se cancelaron."
+    type MarketplaceOrderState { state: String! cancelled: Int! total: Int! }
+    extend type Order { marketplaceState: MarketplaceOrderState! }
 `;
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin, MultivendorPlugin, CouponsPlugin],
     entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
-    providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
+    providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }, PurchaseStateService, { provide: APP_INTERCEPTOR, useClass: CustomerProfileLockInterceptor }],
+    exports: [PurchaseStateService],
     controllers: [MarketplaceFilesController],
     shopApiExtensions: { schema: gql`
         ${reservationSchema}
@@ -63,6 +69,10 @@ const reservationSchema = gql`
         "Provincia de Ecuador (código ISO 3166-2) con sus cantones, para el formulario de dirección (ECOMM-122)."
         type EcuadorProvince { code: String! name: String! cities: [String!]! }
         extend type Query { ecuadorProvinces: [EcuadorProvince!]! }
+        extend type Query {
+            "ECOMM-170: código del pedido que mantiene una compra en proceso (los datos personales no se pueden cambiar), o null."
+            activeCustomerPurchaseInProgress: String
+        }
     `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}

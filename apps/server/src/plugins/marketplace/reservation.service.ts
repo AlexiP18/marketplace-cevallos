@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { ActiveOrderService, ChannelService, ConfigService, EventBus, ForbiddenError, GlobalSettingsService, ID, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
+import { ActiveOrderService, ChannelService, ConfigService, EventBus, ForbiddenError, GlobalSettingsService, ID, Logger, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
 // shortcut: Vendure 3.7.3 exposes no public early split method; rerun integration tests before upgrading.
 import { OrderSplitter } from '@vendure/core/dist/service/helpers/order-splitter/order-splitter';
 import { FlowProducer, Job, Queue, QueueEvents, Worker } from 'bullmq';
@@ -16,6 +16,7 @@ import { jobContext } from './job-context';
 import { MarketplaceOrderReservedEvent } from './events/order-reserved.event';
 import { MarketplaceReservationExtendedEvent } from './events/reservation-extended.event';
 import { AGGREGATE_CANCELLED_REASON, RESERVATION_EXPIRED_REASON } from './order-cancellation';
+import { AGGREGATE_VOID_NOTE } from './order-lifecycle';
 
 /**
  * Cuándo empezó el plazo de pago (ECOMM-154): el primer vencimiento menos la duración de la reserva. No usa `createdAt`,
@@ -562,5 +563,32 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             WHERE o.type = 'Aggregate' AND o.active = true
               AND EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id)
               AND NOT EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id AND r.status = 'PENDING')`);
+        await this.voidUnpaidAggregates();
+    }
+    /**
+     * ECOMM-172: si se cancelaron los pedidos de todos los talleres (comprobantes rechazados o reservas vencidas), el
+     * pedido principal no tiene validez y pasa a «Cancelled» con una nota pública. Si al menos un taller cobró, solo ese
+     * despacha y el principal sigue mostrando el avance de los talleres vigentes.
+     */
+    private async voidUnpaidAggregates() {
+        const rows: Array<{ id: number }> = await this.connection.rawConnection.query(`SELECT o.id FROM "order" o
+            WHERE o.type = 'Aggregate' AND o.state = 'ArrangingPayment' AND o.active = false
+              AND EXISTS (SELECT 1 FROM "order" c WHERE c."aggregateOrderId" = o.id)
+              AND NOT EXISTS (SELECT 1 FROM "order" c WHERE c."aggregateOrderId" = o.id AND c.state <> 'Cancelled')
+              AND NOT EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id AND r.status = 'PENDING')
+            ORDER BY o.id LIMIT 100`);
+        if (!rows.length) return;
+        const channel = await this.channels.getDefaultChannel();
+        const ctx = new RequestContext({ apiType: 'admin', channel, languageCode: channel.defaultLanguageCode, isAuthorized: true, authorizedAsOwnerOnly: false });
+        for (const { id } of rows) {
+            await this.connection.withTransaction(ctx, async tx => {
+                await this.orderLock(tx, id);
+                const order = await this.orders.findOne(tx, id);
+                if (order?.state !== 'ArrangingPayment' || order.active) return;
+                const result = await this.orders.transitionToState(tx, id, 'Cancelled');
+                if (isGraphQlErrorResult(result)) throw new Error(result.message);
+                await this.orders.addNoteToOrder(tx, { id, note: AGGREGATE_VOID_NOTE, isPublic: true });
+            }).catch(error => Logger.warn(`No se pudo anular el pedido principal ${id}: ${error instanceof Error ? error.message : String(error)}`, 'ReservationService'));
+        }
     }
 }

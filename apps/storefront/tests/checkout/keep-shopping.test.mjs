@@ -31,7 +31,7 @@ test('ECOMM-131: sin nada por pagar, el servidor lleva al pedido en «Mis pedido
 
 test('ECOMM-131: un carrito que espera el pago explica qué hacer en vez del error de Vendure', async () => {
     assert.match(read('features/cart/cart-error.ts'), /PENDING_PAYMENT_ERROR = 'ORDER_MODIFICATION_ERROR'/);
-    assert.match(read('features/products/add-to-cart.ts'), /error: await cartErrorMessage\(result\.data\.addItemToOrder\)/);
+    assert.match(read('features/products/add-to-cart.ts'), /const error = result\.data\.addItemToOrder;\n\s+return \{success: false, error: await cartErrorMessage\(error\)/);
     assert.match(read('features/catalog/actions.ts'), /errors\.map\(\(e\) => cartErrorMessage\(e\)\)/);
     assert.equal((read('features/cart/routes/actions.ts').match(/await cartErrorMessage\(/g) ?? []).length, 2);
     for (const locale of ['es', 'en', 'de']) {

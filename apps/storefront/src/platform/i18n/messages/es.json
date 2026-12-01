@@ -26,6 +26,7 @@
     "failedPasswordReset": "No se pudo solicitar el restablecimiento de contraseña",
     "verificationTokenRequired": "Se necesita el código de verificación",
     "failedAddToCart": "No se pudo agregar el producto al carrito",
+    "insufficientStock": "Ya no quedan pares de esta combinación: otro comprador los reservó. Elige otra talla o color; actualizamos la disponibilidad.",
     "pendingPaymentCart": "Tu carrito tiene un pedido reservado que espera el pago. Termina de pagar o de enviar el comprobante en «Finalizar compra» y luego podrás seguir comprando.",
     "phoneRequired": "Ingresa tu celular: es obligatorio.",
     "ecuadorId": {
@@ -38,6 +39,13 @@
     "newVersion": "La tienda se actualizó a una versión nueva. Recargaremos la página: vuelve a intentarlo.",
     "pageError": "No pudimos mostrar esta página.",
     "retry": "Reintentar",
-    "accountBlocked": "Tu cuenta acumuló 3 strikes y está bloqueada. Acércate al GAD Cevallos para revisar tu caso."
+    "accountBlocked": "Tu cuenta acumuló 3 strikes y está bloqueada. Acércate al GAD Cevallos para revisar tu caso.",
+    "currentPasswordInvalid": "La contraseña actual no es correcta. Revísala o usa «¿Olvidaste tu contraseña?» para restablecerla.",
+    "passwordInvalid": "La contraseña nueva no cumple los requisitos. Usa al menos 8 caracteres.",
+    "resetTokenInvalid": "El enlace para restablecer la contraseña no es válido. Solicita uno nuevo.",
+    "resetTokenExpired": "El enlace para restablecer la contraseña venció. Solicita uno nuevo.",
+    "emailConflict": "Ese correo ya pertenece a otra cuenta. Usa otro correo.",
+    "profileLocked": "Tienes una compra en proceso: podrás cambiar tus datos personales cuando los talleres despachen el pedido o este se cancele.",
+    "accountSuspended": "El GAD Cevallos suspendió tu cuenta mientras revisa un reporte. Acércate al GAD Cevallos para revisar tu caso."
   }
 }

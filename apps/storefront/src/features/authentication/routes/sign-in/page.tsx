@@ -43,7 +43,7 @@ async function SignInContent({searchParams}: { searchParams: Promise<Record<stri
     const resolvedParams = await searchParams;
     const redirectTo = resolvedParams?.redirectTo as string | undefined;
 
-    return <LoginForm redirectTo={redirectTo}/>;
+    return <LoginForm redirectTo={redirectTo} passwordReset={resolvedParams?.reset === '1'}/>;
 }
 
 export default async function SignInPage({searchParams}: PageProps<'/[locale]/sign-in'>) {

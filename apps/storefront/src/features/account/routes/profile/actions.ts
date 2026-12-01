@@ -6,6 +6,7 @@ import type {TadaDocumentNode} from 'gql.tada';
 import {UpdateCustomerPasswordMutation, RequestUpdateCustomerEmailAddressMutation} from '@/features/account/graphql';
 import {ECUADOR_MOBILE, formatEcuadorianMobile} from '@/lib/ecuador-mobile';
 import {validateEcuadorId} from '@/lib/ecuador-id';
+import {authErrorKey, isProfileLockedError} from '@/features/account/auth-errors.mjs';
 
 // Con celular y cédula o RUC (campo personalizado del cliente, ECOMM-82), que el esquema tipado no incluye.
 const UpdateCustomerMutation = parse(`mutation UpdateCustomer($input: UpdateCustomerInput!) {
@@ -43,7 +44,7 @@ export async function updatePasswordAction(prevState: { error?: string; success?
         const updateResult = result.data.updateCustomerPassword;
 
         if (updateResult.__typename !== 'Success') {
-            return {error: updateResult.message};
+            return {error: t(authErrorKey(updateResult.errorCode))};
         }
 
         return {success: true};
@@ -94,6 +95,7 @@ export async function updateCustomerAction(prevState: { error?: string; success?
         revalidatePath(`/${locale}/account/profile`);
         return {success: true};
     } catch (error) {
+        if (error instanceof Error && isProfileLockedError(error.message)) return {error: t('profileLocked')};
         return {error: error instanceof Error && error.message ? error.message : t('unexpectedError')};
     }
 }
@@ -122,11 +124,11 @@ export async function requestEmailUpdateAction(prevState: { error?: string; succ
         const updateResult = result.data.requestUpdateCustomerEmailAddress;
 
         if (updateResult.__typename !== 'Success') {
-            return {error: updateResult.message};
+            return {error: t(authErrorKey(updateResult.errorCode))};
         }
 
         return {success: true};
-    } catch {
-        return {error: t('unexpectedError')};
+    } catch (error) {
+        return {error: t(error instanceof Error && isProfileLockedError(error.message) ? 'profileLocked' : 'unexpectedError')};
     }
 }

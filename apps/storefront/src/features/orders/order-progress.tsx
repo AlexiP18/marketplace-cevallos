@@ -168,6 +168,11 @@ export function ProofRejectedDialog({open, onOpenChange, rejected}: {open: boole
                                 {contact?.phone && <a className={linkButton} href={`tel:${contact.phone.replace(/\s/g, '')}`}><Phone className="mr-1 h-4 w-4" aria-hidden="true"/>{t('contactPhone', {phone: contact.phone})}</a>}
                                 {contact?.slug && <Link className={linkButton} href={`/workshops/${encodeURIComponent(contact.slug)}`}><Store className="mr-1 h-4 w-4" aria-hidden="true"/>{t('workshopPage')}</Link>}
                             </div>
+                            {/* ECOMM-173: si el pago era válido, el comprador reclama al taller ante el GAD Cevallos. */}
+                            <p className="text-xs text-muted-foreground">
+                                {t('claimHint')}{' '}
+                                <Link className="font-medium text-foreground underline underline-offset-4" href={`/account/reputation?reclamo=${encodeURIComponent(item.orderCode)}&motivo=PAGO_RECHAZADO`} onClick={() => onOpenChange(false)}>{t('claimLink')}</Link>
+                            </p>
                         </li>;
                     })}
                 </ul>

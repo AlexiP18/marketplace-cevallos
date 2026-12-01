@@ -1,5 +1,8 @@
 import { PluginCommonModule, VendurePlugin } from '@vendure/core';
 import { MultivendorPlugin } from '../multivendor/multivendor.plugin';
+import { WarehousePlugin } from '../warehouse/warehouse.plugin';
+import { ReputationCase } from './entities/reputation-case.entity';
+import { ReputationCaseService } from './services/reputation-case.service';
 import { reputationAdminApi, reputationShopApi } from './api/reputation.graphql';
 import { AdminReputationResolver, ShopReputationResolver } from './api/reputation.resolver';
 import { CustomerReputationAuthenticationStrategy, reputationOrderProcess } from './customer-reputation-authentication';
@@ -11,9 +14,9 @@ import { ReputationService } from './services/reputation.service';
  * registran los talleres). Usa el perfil de taller exportado por multivendedor para bloquear y restituir talleres.
  */
 @VendurePlugin({
-    imports: [PluginCommonModule, MultivendorPlugin],
-    entities: [ReputationStrike],
-    providers: [ReputationService],
+    imports: [PluginCommonModule, MultivendorPlugin, WarehousePlugin],
+    entities: [ReputationStrike, ReputationCase],
+    providers: [ReputationService, ReputationCaseService],
     exports: [ReputationService],
     shopApiExtensions: { schema: reputationShopApi, resolvers: [ShopReputationResolver] },
     adminApiExtensions: { schema: reputationAdminApi, resolvers: [AdminReputationResolver] },

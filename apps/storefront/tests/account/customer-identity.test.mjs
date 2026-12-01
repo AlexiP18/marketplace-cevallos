@@ -38,7 +38,7 @@ test('«Mi cuenta» edita el celular obligatorio y la cédula o el RUC', () => {
     const action = read('features/account/routes/profile/actions.ts');
     assert.match(action, /updateCustomer\(input: \$input\) \{ id firstName lastName phoneNumber customFields \{ identificacion \} \}/);
     assert.match(action, /customFields: \{identificacion: id\?\.valid \? id\.value : ''\}/);
-    assert.match(read('features/account/routes/profile/page.tsx'), /<EditProfileForm customer=\{customer\} contact=\{contact\} \/>/);
+    assert.match(read('features/account/routes/profile/page.tsx'), /<EditProfileForm customer=\{customer\} contact=\{contact\} locked=\{locked\} \/>/);
 });
 
 test('Mayorista B2B solo cotiza por WhatsApp: sin curvas al carrito ni cédula para comprar (ECOMM-91)', () => {
