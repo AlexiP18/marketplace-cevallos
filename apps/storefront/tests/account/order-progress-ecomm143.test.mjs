@@ -22,7 +22,7 @@ test('ECOMM-143: «Cada taller» solo con varios talleres; con uno, «El taller�
 
 test('ECOMM-143: el distintivo del pedido muestra el avance y se actualiza solo', () => {
     const detail = read('features/account/routes/orders/[code]/order-detail.tsx');
-    assert.match(detail, /<OrderProgressBadge code=\{order\.code\} initial=\{extras\?\.marketplaceProgress \?\? null\} initialState=\{order\.state\}\/>/);
+    assert.match(detail, /<OrderProgressBadge code=\{order\.code\} initial=\{extras\?\.marketplaceProgress \?\? null\} initialState=\{order\.state\}>/);
     const badge = read('features/orders/order-progress.tsx');
     assert.match(badge, /window\.setInterval\(\(\) => \{\s*if \(document\.hidden\) return;/, 'consulta periódica, no con la pestaña oculta');
     assert.match(badge, /if \(result\.state !== state\.current\) \{ state\.current = result\.state; router\.refresh\(\); \}/, 'al cambiar el estado, se recarga el detalle');

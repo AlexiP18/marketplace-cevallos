@@ -53,7 +53,7 @@ export function ReservationCountdown({ orderId, canAddTime = false }: { orderId:
     return <div className="space-y-2" data-reservation-clock>{result.data?.rows.map(row => {
         if (row.status !== 'PENDING') {
             const Icon = row.status === 'PAID' ? CheckCircle2 : XCircle;
-            const text = row.status === 'PAID' ? 'Pago confirmado: pares comprometidos hasta el despacho' : row.status === 'EXPIRED' ? 'Reserva expirada y liberada' : 'Reserva cancelada';
+            const text = row.status === 'PAID' ? 'Pago confirmado: pares separados y descontados del stock disponible hasta el despacho' : row.status === 'EXPIRED' ? 'Reserva expirada y liberada' : 'Reserva cancelada';
             return <p key={row.id} className="flex items-center gap-2 rounded-md border p-3 text-sm"><Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><strong>{row.orderCode}</strong> · {text}</p>;
         }
         // Reloj del servidor más lo transcurrido desde la respuesta: no depende de la hora del equipo.

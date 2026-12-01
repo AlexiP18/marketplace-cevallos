@@ -73,3 +73,17 @@ export function pendingTimers(rows, elapsedMs) {
     }
     return [...groups.values()].sort((a, b) => a.seconds - b.seconds);
 }
+
+/** Estados del pedido de un taller que ya salió de la bodega (ECOMM-166). */
+export const DISPATCHED_ORDER_STATES = ['PartiallyShipped', 'Shipped', 'PartiallyDelivered', 'Delivered'];
+
+/**
+ * ECOMM-166: bloques de tiempo que siguen teniendo sentido. Una reserva pagada cuyo pedido ya se despachó no tiene plazo
+ * que mostrar: desaparece. Las demás (por pagar, pagadas sin despachar, vencidas o canceladas) se muestran.
+ * @template {{status: string, orderState?: string | null}} T
+ * @param {T[]} rows
+ * @returns {T[]}
+ */
+export function visibleReservations(rows) {
+    return rows.filter(row => !(row.status === 'PAID' && DISPATCHED_ORDER_STATES.includes(row.orderState ?? '')));
+}

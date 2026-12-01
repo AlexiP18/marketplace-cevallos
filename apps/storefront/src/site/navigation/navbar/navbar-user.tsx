@@ -1,5 +1,5 @@
 import {getRouteLocale} from '@/platform/i18n/server';
-import {User} from 'lucide-react';
+import {Package, User, UserRound} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {buttonVariants} from '@/components/ui/button-variants';
 import {
@@ -38,8 +38,9 @@ export async function NavbarUser() {
                 <span className="hidden max-w-32 truncate lg:inline">{t('greeting', {name: customer.firstName})}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-                <DropdownMenuItem render={<Link href="/account/profile" />}>{t('profile')}</DropdownMenuItem>
-                <DropdownMenuItem render={<Link href="/account/orders" />}>{t('orders')}</DropdownMenuItem>
+                {/* ECOMM-166: cada opción con su icono. */}
+                <DropdownMenuItem render={<Link href="/account/profile" />}><UserRound aria-hidden="true"/>{t('profile')}</DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/account/orders" />}><Package aria-hidden="true"/>{t('orders')}</DropdownMenuItem>
                 <DropdownMenuSeparator/>
                 <DropdownMenuItem render={<LoginButton isLoggedIn={true} />} nativeButton />
             </DropdownMenuContent>

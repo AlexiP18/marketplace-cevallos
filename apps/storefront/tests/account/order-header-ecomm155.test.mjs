@@ -24,9 +24,9 @@ test('ECOMM-155: el contador del checkout y el flotante dicen de qué taller es 
     assert.match(countdown, /\{row\.workshop && <span className="inline-flex items-center gap-1\.5 font-semibold"><Store/);
     assert.match(countdown, /const timers = pendingTimers\(snapshot!\.rows, elapsed\);/);
     assert.match(countdown, /data-timer-workshops=\{timer\.workshops\.join\('\|'\)\}/);
-    assert.match(read('features/orders/reservation-actions.ts'), /activeOrder \{ marketplaceReservations \{ id orderCode expiresAt serverTime status workshop \} \}/);
+    assert.match(read('features/orders/reservation-actions.ts'), /activeOrder \{ marketplaceReservations \{ id orderCode expiresAt serverTime status workshop orderState \} \}/);
     const server = readFileSync(new URL('../../../server/src/plugins/marketplace/marketplace.plugin.ts', import.meta.url), 'utf8');
-    assert.match(server, /"Taller de la reserva \(ECOMM-155\)\." workshop: String \}/);
+    assert.match(server, /"Taller de la reserva \(ECOMM-155\)\." workshop: String /);
     for (const locale of ['es', 'en', 'de']) {
         const {OrderReservation} = JSON.parse(read(`features/orders/messages/${locale}.json`));
         assert.ok(OrderReservation.floatingByWorkshop && OrderReservation.floatingHintSeparate, locale);
@@ -41,7 +41,7 @@ test('ECOMM-155: la cabecera del pedido muestra código, fecha y hora, avance, t
     for (const label of ['headerTotal', 'headerPairs', 'headerWorkshops', 'headerShipping']) assert.ok(header.includes(`t('${label}'`), label);
     assert.match(read('platform/i18n/format.ts'), /timeZone: 'America\/Guayaquil'/, 'misma hora en el servidor y el navegador');
     const progress = read('features/orders/order-progress.tsx');
-    assert.match(progress, /<ul className="grid w-full gap-1\.5 sm:w-auto" aria-label=\{t\('byWorkshop'\)\} data-progress-workshops>/, 'el avance de cada taller en tarjetas alineadas');
+    assert.match(progress, /<ul className="flex flex-wrap gap-2" aria-label=\{t\('byWorkshop'\)\} data-progress-workshops>/, 'ECOMM-166: el avance de cada taller en una fila');
     for (const locale of ['es', 'en', 'de']) {
         const {Account} = JSON.parse(read(`features/account/messages/${locale}.json`));
         for (const key of ['orderLabel', 'placedOnAt', 'headerTotal', 'headerPairs', 'headerPairsValue', 'headerWorkshops', 'headerShipping', 'headerShippingFree', 'headerCommunity']) assert.ok(Account[key], `${locale}.${key}`);

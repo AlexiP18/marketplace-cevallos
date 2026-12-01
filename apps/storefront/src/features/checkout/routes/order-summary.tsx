@@ -115,8 +115,9 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">{t('shipping')}</span>
           <span>
-            {order.shippingWithTax > 0
-              ? <Price value={order.shippingWithTax} currencyCode={order.currencyCode} />
+            {/* ECOMM-166: con el envío elegido, su costo; una promoción de envío gratis va abajo, con los descuentos. */}
+            {order.shippingLines?.length
+              ? <Price value={order.shippingLines.reduce((sum, line) => sum + line.priceWithTax, 0)} currencyCode={order.currencyCode} />
               : t('toBeCalculated')}
           </span>
         </div>

@@ -44,3 +44,33 @@ export function linesByWorkshop(lines, workshopOf) {
     const all = [...groups.values()];
     return [...all.filter(group => group.workshop), ...all.filter(group => !group.workshop)];
 }
+
+/**
+ * ECOMM-166: costo del envío del pedido. `list` es lo que cuestan los envíos elegidos; `final`, lo que paga el comprador
+ * después de las promociones de envío (por ejemplo, «Envío gratis sobre $50»). Sin líneas de envío, el costo sale del
+ * detalle por taller.
+ * @param {{shippingLines?: Array<{priceWithTax: number}> | null, shippingWithTax: number}} order
+ * @param {Array<{price: number}>} [details]
+ * @returns {{list: number, final: number, discount: number}}
+ */
+export function shippingCost(order, details = []) {
+    const lines = order.shippingLines ?? [];
+    const list = lines.length
+        ? lines.reduce((sum, line) => sum + line.priceWithTax, 0)
+        : details.reduce((sum, detail) => sum + detail.price, 0);
+    const final = Math.min(order.shippingWithTax, list);
+    return {list, final, discount: Math.max(0, list - final)};
+}
+
+/**
+ * ECOMM-166: talleres del pedido, sin repetir y en el orden de sus productos, con su `slug` para enlazar su página.
+ * @param {Array<{code: string, name: string, slug?: string | null} | null | undefined>} workshops
+ * @returns {Array<{code: string, name: string, slug: string | null}>}
+ */
+export function orderWorkshops(workshops) {
+    const seen = new Map();
+    for (const workshop of workshops) {
+        if (workshop && !seen.has(workshop.code)) seen.set(workshop.code, {code: workshop.code, name: workshop.name, slug: workshop.slug || null});
+    }
+    return [...seen.values()];
+}

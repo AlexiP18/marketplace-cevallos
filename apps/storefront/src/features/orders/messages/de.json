@@ -25,7 +25,9 @@
   "OrderReservation": {
     "pending": "Zeit zur Zahlungsbestätigung: {clock}",
     "deadlineReached": "Zahlungsfrist abgelaufen; automatische Freigabe steht aus",
-    "paid": "Zahlung bestätigt: Paare bis zum Versand gebunden",
+    "paid": "Zahlung bestätigt: Ihre Paare sind zurückgelegt und vom Bestand der Werkstatt abgezogen",
+    "paidHint": "Die Werkstatt hat Ihre Paare zurückgelegt, niemand sonst kann sie kaufen. Sie verlassen das Lager, wenn die Werkstatt Ihre Bestellung versendet; dann verschwindet dieser Hinweis.",
+    "paidHintLabel": "Was das bedeutet",
     "expired": "Reservierung abgelaufen und freigegeben",
     "cancelled": "Reservierung storniert",
     "unavailable": "Der Reservierungsstatus konnte nicht aktualisiert werden. Bitte erneut versuchen.",

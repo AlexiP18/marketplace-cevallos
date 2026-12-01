@@ -25,7 +25,9 @@
   "OrderReservation": {
     "pending": "Tiempo para confirmar el pago: {clock}",
     "deadlineReached": "Terminó el plazo de pago; esperando la liberación automática",
-    "paid": "Pago confirmado: pares comprometidos hasta el despacho",
+    "paid": "Pago confirmado: tus pares ya están separados y descontados del stock del taller",
+    "paidHint": "El taller ya apartó tus pares: nadie más puede comprarlos. Salen de la bodega cuando el taller despacha tu pedido, y entonces este aviso desaparece.",
+    "paidHintLabel": "Qué significa",
     "expired": "Reserva vencida y liberada",
     "cancelled": "Reserva cancelada",
     "unavailable": "No se pudo actualizar el estado de la reserva. Vuelve a intentarlo.",

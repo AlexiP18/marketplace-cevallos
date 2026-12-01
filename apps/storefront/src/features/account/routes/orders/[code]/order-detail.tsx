@@ -1,7 +1,7 @@
 'use client';
 
 import {use, type ReactNode} from 'react';
-import {CalendarDays, ChevronLeft, CreditCard, MapPin, Package, Phone, ReceiptText, Store, Truck, Users} from 'lucide-react';
+import {ArrowUpRight, CalendarDays, ChevronLeft, CreditCard, MapPin, Package, Phone, ReceiptText, Store, Truck, Users} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Separator} from '@/components/ui/separator';
@@ -16,7 +16,7 @@ import {formatDate, formatTime} from '@/platform/i18n/format';
 import {useLocale, useTranslations} from 'next-intl';
 import type {ResultOf} from '@/platform/vendure/graphql';
 import type {GetOrderDetailQuery, OrderLineWorkshop, OrderProgress, OrderShippingDetail} from '@/features/account/graphql';
-import {linesByWorkshop, shippingParts} from '@/features/account/order-shipping.mjs';
+import {linesByWorkshop, orderWorkshops, shippingCost, shippingParts} from '@/features/account/order-shipping.mjs';
 import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
 
 type OrderByCode = NonNullable<ResultOf<typeof GetOrderDetailQuery>['orderByCode']>;
@@ -88,13 +88,14 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
         return null;
     }
     const workshopInfo = new Map((extras?.lines ?? []).map(line => [line.id, line.marketplaceWorkshop ?? null]));
-    const workshopOf = new Map([...workshopInfo].map(([id, workshop]) => [id, workshop?.name ?? null]));
     const shippingDetails = extras?.marketplaceShippingDetails ?? [];
     const community = shippingDetails.some(detail => detail.community);
     // ECOMM-140: el pago y el plazo solo mientras el pedido espera el pago; con el pago confirmado no se repiten avisos.
     const awaitingPayment = order.state === 'ArrangingPayment';
     const pairs = order.lines.reduce((sum, line) => sum + line.quantity, 0);
-    const workshops = [...new Set([...workshopOf.values()].filter((name): name is string => Boolean(name)))];
+    // ECOMM-166: los talleres como badges que abren su página; el envío con su costo y, si una promoción lo descuenta, el descuento.
+    const workshops = orderWorkshops(order.lines.map((line: OrderLineItem) => workshopInfo.get(line.id)));
+    const shipping = shippingCost(order, extras?.marketplaceShippingDetails ?? []);
     const carriers = [...new Set(shippingDetails.map(detail => detail.carrier))];
     // ECOMM-159: el envío comunitario como una sola parte con su costo total; los envíos por separado, uno por taller.
     const parts = shippingParts(shippingDetails);
@@ -111,17 +112,19 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                         {t('backToOrders')}
                 </Button>
                 <Card className="gap-0 overflow-hidden py-0" data-order-header>
-                    <div className="flex flex-col gap-4 border-b bg-muted/30 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0 space-y-1">
-                            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden="true">{t('orderLabel')}</p>
-                            <h1 className="break-all font-mono text-2xl font-bold sm:text-3xl"><span className="sr-only">{t('orderLabel')} </span>{order.code}</h1>
-                            <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                                <CalendarDays className="size-4 shrink-0" aria-hidden="true"/>
-                                {t('placedOnAt', {date: formatDate(order.createdAt, 'long', locale), time: formatTime(order.createdAt, locale)})}
-                            </p>
-                        </div>
-                        {/* ECOMM-143: avance según lo que registra el taller (pago, alistamiento, despacho), sin recargar. */}
-                        <OrderProgressBadge code={order.code} initial={extras?.marketplaceProgress ?? null} initialState={order.state}/>
+                    {/* ECOMM-143: avance según lo que registra el taller (pago, alistamiento, despacho), sin recargar. ECOMM-166: el
+                        avance de cada taller va en una fila debajo del título y la fecha. */}
+                    <div className="border-b bg-muted/30 px-5 py-4">
+                        <OrderProgressBadge code={order.code} initial={extras?.marketplaceProgress ?? null} initialState={order.state}>
+                            <div className="min-w-0 space-y-1">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden="true">{t('orderLabel')}</p>
+                                <h1 className="break-all font-mono text-2xl font-bold sm:text-3xl"><span className="sr-only">{t('orderLabel')} </span>{order.code}</h1>
+                                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                                    <CalendarDays className="size-4 shrink-0" aria-hidden="true"/>
+                                    {t('placedOnAt', {date: formatDate(order.createdAt, 'long', locale), time: formatTime(order.createdAt, locale)})}
+                                </p>
+                            </div>
+                        </OrderProgressBadge>
                     </div>
                     <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4" data-order-facts>
                         <HeaderFact icon={<ReceiptText className="size-4"/>} label={t('headerTotal')}>
@@ -131,10 +134,20 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                             {t('headerPairsValue', {count: pairs, lines: order.lines.length})}
                         </HeaderFact>
                         <HeaderFact icon={<Store className="size-4"/>} label={t('headerWorkshops', {count: workshops.length || 1})}>
-                            <span className="break-words">{workshops.length ? workshops.join(' · ') : '—'}</span>
+                            {workshops.length ? <span className="mt-0.5 flex flex-wrap gap-1.5" data-header-workshops>
+                                {workshops.map(workshop => workshop.slug
+                                    ? <Link key={workshop.code} href={`/workshops/${encodeURIComponent(workshop.slug)}`} title={t('workshopLink', {workshop: workshop.name})}
+                                        className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-full border bg-background px-2.5 py-0.5 text-xs font-semibold text-primary no-underline hover:bg-accent hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                                        <span className="truncate">{workshop.name}</span><ArrowUpRight className="size-3 shrink-0" aria-hidden="true"/>
+                                      </Link>
+                                    : <span key={workshop.code} className="inline-flex min-h-6 max-w-full items-center rounded-full border bg-background px-2.5 py-0.5 text-xs font-semibold"><span className="truncate">{workshop.name}</span></span>)}
+                            </span> : '—'}
                         </HeaderFact>
                         <HeaderFact icon={community ? <Users className="size-4"/> : <Truck className="size-4"/>} label={t('headerShipping')}>
-                            <span className="block">{order.shippingWithTax > 0 ? <Price value={order.shippingWithTax} currencyCode={order.currencyCode}/> : t('headerShippingFree')}</span>
+                            <span className="flex flex-wrap items-baseline gap-x-1.5" data-header-shipping>
+                                {shipping.discount > 0 && <s className="text-sm font-normal text-muted-foreground"><span className="sr-only">{t('headerShippingBefore')} </span><Price value={shipping.list} currencyCode={order.currencyCode}/></s>}
+                                {shipping.final > 0 ? <Price value={shipping.final} currencyCode={order.currencyCode}/> : shipping.list > 0 ? t('headerShippingPromo') : t('headerShippingFree')}
+                            </span>
                             <span className="block text-xs font-normal text-muted-foreground">{community ? t('headerCommunity') : carriers.length ? carriers.join(' · ') : '—'}</span>
                         </HeaderFact>
                     </dl>
@@ -223,13 +236,14 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                                 </div>
                                 <div className="flex justify-between gap-4 text-sm">
                                     <span className="text-muted-foreground">{t('shipping')}</span>
-                                    <span><Price value={order.shippingWithTax} currencyCode={order.currencyCode}/></span>
+                                    {/* ECOMM-166: el costo del envío; si una promoción lo descuenta, el descuento va abajo con los demás. */}
+                                    <span><Price value={shipping.list} currencyCode={order.currencyCode}/></span>
                                 </div>
                                 {order.discounts?.length > 0 && order.discounts.map((discount: OrderDiscount, idx: number) => (
                                     <div key={idx} className="flex justify-between gap-4 text-sm">
                                         <span className="min-w-0 break-words text-muted-foreground">{discount.description}</span>
                                         <span className="shrink-0 text-green-600">
-                                            -<Price value={discount.amountWithTax} currencyCode={order.currencyCode}/>
+                                            -<Price value={Math.abs(discount.amountWithTax)} currencyCode={order.currencyCode}/>
                                         </span>
                                     </div>
                                 ))}

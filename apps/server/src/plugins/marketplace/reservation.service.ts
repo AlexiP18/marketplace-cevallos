@@ -255,7 +255,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         const serverTime = new Date();
         if (!rows.length && this.stock) {
             const hold=await this.stock.get(ctx,Number(orderId));
-            if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime,workshop:null}];
+            if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime,workshop:null,orderState:order.state}];
         }
         // ECOMM-155: nombre del taller de cada reserva, para los contadores separados por taller.
         const names = new Map<number, string>();
@@ -264,7 +264,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             if (profile) names.set(channelId, profile.businessName);
         }
         return rows.filter(row => ctx.apiType !== 'admin' || ctx.userHasAllPermissions([Permission.SuperAdmin]) || row.channelId === Number(ctx.channelId))
-            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId, startedAt: reservationStart(row, this.options.reservationTtlMinutes), workshop: names.get(row.channelId) ?? null }));
+            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId, startedAt: reservationStart(row, this.options.reservationTtlMinutes), workshop: names.get(row.channelId) ?? null, orderState: row.order.state }));
     }
     private async orderLock(ctx: RequestContext, id: ID) {
         await this.connection.getRepository(ctx, Order).query('SELECT id FROM "order" WHERE id = $1 FOR UPDATE', [id]);

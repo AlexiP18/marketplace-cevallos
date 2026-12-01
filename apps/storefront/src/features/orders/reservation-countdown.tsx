@@ -4,8 +4,9 @@ import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
 import {useTranslations} from 'next-intl';
 import {ArrowRight, Clock3, Minimize2, Store} from 'lucide-react';
 import {Link, usePathname} from '@/platform/i18n/navigation';
+import {InfoHint} from '@/components/ui/info-hint';
 import {readOrderReservations, type OrderReservation} from './reservation-actions';
-import {formatClock, LOW_TIME_SECONDS, pendingTimers, remainingFraction, RESERVATION_CHANGED_EVENT, RESERVATION_DEADLINE_EVENT, RESERVATION_DEADLINE_KEY, reservationSecondsLeft, soonestPendingReservation} from './reservation-clock.mjs';
+import {formatClock, LOW_TIME_SECONDS, pendingTimers, remainingFraction, RESERVATION_CHANGED_EVENT, RESERVATION_DEADLINE_EVENT, RESERVATION_DEADLINE_KEY, reservationSecondsLeft, soonestPendingReservation, visibleReservations} from './reservation-clock.mjs';
 
 /** Avisa a los contadores de que la reserva cambió (se reservó o se liberó) para que la lean de nuevo. */
 export function announceReservationChange() {
@@ -195,9 +196,12 @@ export function GlobalReservationTimer() {
 export function ReservationCountdown({orderCode, activeOrder = false}: {orderCode: string; activeOrder?: boolean}) {
     const t = useTranslations('OrderReservation');
     const {snapshot, elapsed, failed} = useReservations(orderCode, activeOrder);
+    // ECOMM-166: con el pago confirmado y el pedido despachado, el bloque de ese taller desaparece.
+    const rows = visibleReservations(snapshot?.rows ?? []);
+    if (!failed && !rows.length) return null;
     return <div className="my-4 space-y-2">
         {failed && <p role="alert" className="text-sm text-destructive">{t('unavailable')}</p>}
-        {snapshot?.rows.map(row => {
+        {rows.map(row => {
             const seconds = reservationSecondsLeft(row.expiresAt, row.serverTime, elapsed);
             const clock = formatClock(seconds);
             const message = row.status === 'PENDING' ? seconds ? t('pending', {clock}) : t('deadlineReached') : row.status === 'PAID' ? t('paid') : row.status === 'EXPIRED' ? t('expired') : t('cancelled');
@@ -207,6 +211,8 @@ export function ReservationCountdown({orderCode, activeOrder = false}: {orderCod
                 <span className="font-mono text-muted-foreground">{row.orderCode}</span>
                 <span aria-hidden="true">·</span>
                 <span>{message}</span>
+                {/* ECOMM-166: qué significa «separados»: ya no se pueden vender y salen de la bodega al despachar. */}
+                {row.status === 'PAID' && <InfoHint label={t('paidHintLabel')} content={t('paidHint')}/>}
             </p>;
         })}
     </div>;
