@@ -23,8 +23,9 @@ test('ECOMM-161: se abre la pestaña del primer taller con algo por hacer', () =
 
 test('ECOMM-161: pestañas por taller con badge de estado y ayuda; el cupón va junto al importe del taller', () => {
     const panel = read('features/checkout/routes/steps/manual-payment-panel.tsx');
-    assert.match(panel, /items\.length > 1 \? \(/, 'con un solo taller no hay pestañas');
-    assert.match(panel, /<TabsContent key=\{item\.channelCode\} value=\{item\.channelCode\} keepMounted/, 'un comprobante a medias no se pierde al cambiar de pestaña');
+    assert.match(panel, /items\.length > 1 \? \(/, 'con un solo taller no hay acordeones');
+    // ECOMM-167: las pestañas pasaron a acordeones; el panel sigue montado al cerrarse.
+    assert.match(panel, /<AccordionPrimitive\.Panel keepMounted/, 'un comprobante a medias no se pierde al cambiar de taller');
     assert.match(panel, /<Tooltip content=\{t\(`paymentStatusHint\.\$\{status\}`/);
     assert.match(panel, /data-payment-status-hint/, 'la ayuda también está en el panel (en el celular el tooltip no se abre)');
     const card = panel.slice(panel.indexOf('function WorkshopPayment('));

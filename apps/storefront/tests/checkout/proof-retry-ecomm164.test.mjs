@@ -16,7 +16,7 @@ test('ECOMM-164: el panel de pago abre un modal con el motivo y lleva al bloque 
     assert.match(panel, /item\.proofStatus === "REJECTED" && item\.proofReason/);
     assert.match(panel, /<ProofRetryDialog items=\{pendingRetries\} onClose=\{closeRetries\} \/>/);
     assert.match(panel, /data-workshop-payment=\{instruction\.channelCode\}/);
-    assert.match(panel, /setTab\(focus\)/, 'abre la pestaña del taller');
+    assert.match(panel, /setOpenPanel\(focus\)/, 'abre el acordeón del taller (ECOMM-167)');
     assert.match(panel, /refetchInterval: \(query\) => \(query\.state\.data\?\.instructions\?\.some\(\(item\) => item\.proofStatus === "PENDING"\) \? 20_000 : false\)/, 'se entera del rechazo sin recargar');
     assert.match(panel, /data-proof-retry-reason/);
     assert.match(read('features/checkout/routes/actions.ts'), /proofStatus proofReason proofReviewedAt paid/);

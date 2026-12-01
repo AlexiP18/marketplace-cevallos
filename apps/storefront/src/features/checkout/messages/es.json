@@ -290,6 +290,9 @@
     "proofRetryReasonLabel": "Motivo del taller",
     "proofRetryAction": "Volver a ingresar mis datos de pago para {workshop}",
     "proofRetryFooter": "También te enviamos el motivo por correo.",
-    "proofRetryLater": "Más tarde"
+    "proofRetryLater": "Más tarde",
+    "couponPlaceholder": "Código del cupón",
+    "proofResentTitle": "Tu pago se está revisando de nuevo",
+    "proofResentBody": "{workshop} recibió tu nuevo comprobante y lo revisará otra vez. Te avisaremos aquí y por correo."
   }
 }

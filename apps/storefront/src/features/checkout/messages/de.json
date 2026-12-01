@@ -290,6 +290,9 @@
     "proofRetryReasonLabel": "Grund der Werkstatt",
     "proofRetryAction": "Zahlungsdaten für {workshop} erneut eingeben",
     "proofRetryFooter": "Den Grund haben wir dir auch per E-Mail geschickt.",
-    "proofRetryLater": "Später"
+    "proofRetryLater": "Später",
+    "couponPlaceholder": "Gutscheincode",
+    "proofResentTitle": "Deine Zahlung wird erneut geprüft",
+    "proofResentBody": "{workshop} hat deinen neuen Beleg erhalten und prüft ihn erneut. Wir informieren dich hier und per E-Mail."
   }
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
@@ -20,8 +22,8 @@ import { Link, useRouter } from "@/platform/i18n/navigation";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { playFeedback } from "@/features/shopping/preferences";
-import { initialPaymentTab, retryNoticeKey, workshopPaymentStatus, type WorkshopPaymentKind, type WorkshopPaymentStatus } from "../../payment-choice.mjs";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { initialPaymentTab, nextPaymentPanel, retryNoticeKey, workshopPaymentStatus, type WorkshopPaymentKind, type WorkshopPaymentStatus } from "../../payment-choice.mjs";
+import { Accordion, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tooltip } from "@/components/ui/tooltip";
 import { whatsappPayHref, WhatsappPayLink, WhatsappQuickLink } from "../../whatsapp-pay-link";
 
@@ -46,8 +48,8 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
   const client = useQueryClient();
   const router = useRouter();
   const queryKey = ["payment-instructions", jobId || orderCode];
-  // ECOMM-161: pestaña elegida por el comprador; sin elección, la del primer taller con algo por hacer.
-  const [tab, setTab] = useState("");
+  // ECOMM-167: acordeón abierto; sin elección, el del primer taller con algo por hacer (ECOMM-161).
+  const [openPanel, setOpenPanel] = useState<string | null>(null);
   const instructions = useQuery({
     queryKey,
     queryFn: async () => {
@@ -66,12 +68,29 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
     try { setSeenRetries(JSON.parse(localStorage.getItem("calzarte:proof-retry") ?? "[]")); } catch { setSeenRetries([]); }
   }, []);
   const pendingRetries = seenRetries === null ? [] : retries.filter((item) => !seenRetries.includes(retryNoticeKey(item)));
+  // ECOMM-167: al pagar a un taller o enviar su comprobante, se abre el acordeón del siguiente taller con algo por hacer.
+  const loaded = instructions.data?.instructions ?? [];
+  const statusKey = loaded.map((item) => `${item.channelCode}:${workshopPaymentStatus(item)}`).join("|");
+  const previousStatus = useRef<Record<string, WorkshopPaymentStatus> | null>(null);
+  useEffect(() => {
+    const now = Object.fromEntries(loaded.map((item) => [item.channelCode, workshopPaymentStatus(item)])) as Record<string, WorkshopPaymentStatus>;
+    const before = previousStatus.current;
+    previousStatus.current = now;
+    if (!before || loaded.length < 2) return;
+    const finished = loaded.find((item) => ["due", "rejected"].includes(before[item.channelCode]) && ["review", "paid"].includes(now[item.channelCode]));
+    if (!finished) return;
+    const next = nextPaymentPanel(loaded, finished.channelCode);
+    if (!next) return;
+    setOpenPanel(next);
+    window.setTimeout(() => document.querySelector(`[data-payment-panel="${CSS.escape(next)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+    // `statusKey` resume los estados de `loaded`: el efecto corre solo cuando cambia alguno.
+  }, [statusKey]);
   const closeRetries = (focus?: string) => {
     const next = [...(seenRetries ?? []), ...pendingRetries.map(retryNoticeKey)].slice(-50);
     setSeenRetries(next);
     try { localStorage.setItem("calzarte:proof-retry", JSON.stringify(next)); } catch { /* sin almacenamiento: se vuelve a mostrar */ }
     if (focus) {
-      setTab(focus);
+      setOpenPanel(focus);
       // Tras cerrar el modal, el bloque del taller queda a la vista para volver a ingresar los datos de pago.
       window.setTimeout(() => document.querySelector(`[data-workshop-payment="${CSS.escape(focus)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
     }
@@ -99,7 +118,7 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
   const done = items.every((item) => item.paid || item.proofStatus === "PENDING" || item.proofStatus === "APPROVED");
   const allPaid = items.every((item) => item.paid);
   if (variant === "order" && done && items.length) return <OrderPaymentStatus items={items} allPaid={allPaid} paymentSent={paymentSent} />;
-  const activeTab = items.some((item) => item.channelCode === tab) ? tab : initialPaymentTab(items);
+  const activePanel = openPanel !== null && (openPanel === "" || items.some((item) => item.channelCode === openPanel)) ? openPanel : initialPaymentTab(items);
   const renderPayment = (item: PaymentInstruction) => (
     <WorkshopPayment
       key={item.channelCode}
@@ -122,33 +141,39 @@ export function ManualPaymentPanel({ jobId = "", orderCode, kind, kinds = {}, on
         <p className="mt-1 text-sm text-muted-foreground">{t(kind && !Object.keys(kinds).length ? `payStepHelp.${kind}` : "manualInstructionsHelp")}</p>
       </div>
       {items.length > 1 ? (
-        // ECOMM-161: una pestaña por taller con su estado; los paneles siguen montados para no perder un comprobante a medias.
-        <Tabs value={activeTab} onValueChange={(value) => setTab(String(value))} data-payment-tabs>
-          <TabsList aria-label={t("paymentTabsLabel")}>
-            {items.map((item) => {
-              const status = workshopPaymentStatus(item);
-              return (
-                <TabsTrigger key={item.channelCode} value={item.channelCode} data-payment-tab={item.channelCode}>
-                  <Store className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="max-w-40 truncate">{item.workshop}</span>
-                  <Tooltip content={t(`paymentStatusHint.${status}`, { workshop: item.workshop })}>
-                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[status]}`} data-payment-status={status}>
-                      {STATUS_ICONS[status]}{t(`paymentStatus.${status}`)}
+        // ECOMM-167: un acordeón por taller con su nombre y su estado en el encabezado (antes, pestañas: ECOMM-161). Los
+        // paneles siguen montados al cerrarse, para no perder un comprobante a medias.
+        <Accordion value={activePanel ? [activePanel] : []} onValueChange={(value) => setOpenPanel(String(value[0] ?? ""))} className="space-y-3" aria-label={t("paymentTabsLabel")} data-payment-accordion>
+          {items.map((item) => {
+            const status = workshopPaymentStatus(item);
+            return (
+              <AccordionItem key={item.channelCode} value={item.channelCode} className="scroll-mt-32 rounded-xl border bg-background px-4 not-last:border-b" data-payment-panel={item.channelCode}>
+                <AccordionTrigger className="items-center gap-3 py-3 hover:no-underline" data-payment-trigger={item.channelCode}>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <span className="flex min-w-0 items-center gap-2 text-base font-semibold">
+                      <Store className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="truncate">{item.workshop}</span>
                     </span>
-                  </Tooltip>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-          {items.map((item) => (
-            <TabsContent key={item.channelCode} value={item.channelCode} keepMounted className="space-y-3">
-              <p className="flex items-start gap-2 text-sm text-muted-foreground" data-payment-status-hint>
-                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t(`paymentStatusHint.${workshopPaymentStatus(item)}`, { workshop: item.workshop })}
-              </p>
-              {renderPayment(item)}
-            </TabsContent>
-          ))}
-        </Tabs>
+                    <Tooltip content={t(`paymentStatusHint.${status}`, { workshop: item.workshop })}>
+                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[status]}`} data-payment-status={status}>
+                        {STATUS_ICONS[status]}{t(`paymentStatus.${status}`)}
+                      </span>
+                    </Tooltip>
+                    <span className="ml-auto font-mono text-sm font-semibold tabular-nums"><Price value={item.amount} currencyCode={item.currencyCode} /></span>
+                  </span>
+                </AccordionTrigger>
+                <AccordionPrimitive.Panel keepMounted className="overflow-hidden data-open:animate-accordion-down data-closed:animate-accordion-up motion-reduce:animate-none">
+                  <div className="space-y-3 pb-4">
+                    <p className="flex items-start gap-2 text-sm text-muted-foreground" data-payment-status-hint>
+                      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t(`paymentStatusHint.${status}`, { workshop: item.workshop })}
+                    </p>
+                    {renderPayment(item)}
+                  </div>
+                </AccordionPrimitive.Panel>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
       ) : items.map(renderPayment)}
       {done && (
         <div role="status" className="space-y-3 border border-primary p-4 text-sm">
@@ -201,7 +226,6 @@ function WorkshopCoupon({ instruction, orderCode, onChanged }: { instruction: Pa
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState(false);
   const applied = instruction.couponCodes ?? [];
   async function run(couponCode: string, remove = false) {
     setBusy(true); setError("");
@@ -209,7 +233,7 @@ function WorkshopCoupon({ instruction, orderCode, onChanged }: { instruction: Pa
     setBusy(false);
     if (result.error) { playFeedback("error"); setError(result.error.replace(/^GraphQL Request Error:\s*/i, "")); return; }
     playFeedback("success");
-    setCode(""); setOpen(false);
+    setCode("");
     onChanged();
   }
   return (
@@ -222,16 +246,12 @@ function WorkshopCoupon({ instruction, orderCode, onChanged }: { instruction: Pa
           <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void run(item, true)}>{t("couponRemove")}</Button>
         </p>
       ))}
-      {!open && !applied.length && (
-        <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={() => setOpen(true)} aria-expanded={false}>
-          <TicketPercent className="mr-1 size-4" aria-hidden="true" />{t("couponAsk", { workshop: instruction.workshop })}
-        </Button>
-      )}
-      {open && !applied.length && (
+      {/* ECOMM-167: el campo del cupón queda abierto desde el inicio (antes se abría al pulsar la pregunta). */}
+      {!applied.length && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (code.trim() && !busy) void run(code.trim()); }}>
           <label className="min-w-40 flex-1 text-sm">
-            {t("couponLabel", { workshop: instruction.workshop })}
-            <Input className="mt-1 font-mono uppercase" value={code} maxLength={30} autoFocus autoComplete="off" onChange={(event) => { setCode(event.target.value.toUpperCase()); setError(""); }}
+            <span className="flex items-center gap-1.5 font-medium"><TicketPercent className="size-4 text-primary" aria-hidden="true" />{t("couponAsk", { workshop: instruction.workshop })}</span>
+            <Input className="mt-1 font-mono uppercase" value={code} maxLength={30} autoComplete="off" placeholder={t("couponPlaceholder")} onChange={(event) => { setCode(event.target.value.toUpperCase()); setError(""); }}
               aria-invalid={Boolean(error) || undefined} aria-describedby={error ? `coupon-error-${instruction.channelCode}` : undefined} />
           </label>
           <Button type="submit" variant="outline" disabled={busy || !code.trim()}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}{t("couponApply")}</Button>
@@ -295,6 +315,10 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
       }, orderCode);
       setProof(null);
       playFeedback("success");
+      // ECOMM-167: tras un rechazo con la reserva retenida, el comprobante nuevo vuelve a revisión; se avisa arriba a la derecha.
+      if (status === "REJECTED") {
+        toast.info(t("proofResentTitle"), { description: t("proofResentBody", { workshop: instruction.workshop }), position: "top-right", duration: 8000 });
+      }
       onSent();
     } catch (cause) {
       if (handleStale(cause)) return;

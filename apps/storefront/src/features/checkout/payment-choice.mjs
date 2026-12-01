@@ -141,3 +141,17 @@ export function initialPaymentTab(items) {
 export function retryNoticeKey(instruction) {
     return `${instruction.channelCode}:${instruction.proofReviewedAt ?? ''}`;
 }
+
+/**
+ * ECOMM-167: acordeón que se abre después de que el comprador paga o envía el comprobante de un taller: el siguiente
+ * taller con algo por hacer (por pagar o rechazado), empezando por el que sigue en la lista. Sin nada pendiente, `null`.
+ * @param {Array<{channelCode: string, paid: boolean, proofStatus: string | null}>} items
+ * @param {string} current
+ * @returns {string | null}
+ */
+export function nextPaymentPanel(items, current) {
+    const start = Math.max(0, items.findIndex(item => item.channelCode === current));
+    const ordered = [...items.slice(start + 1), ...items.slice(0, start + 1)];
+    const pending = ordered.find(item => ['due', 'rejected'].includes(workshopPaymentStatus(item)));
+    return pending?.channelCode ?? null;
+}

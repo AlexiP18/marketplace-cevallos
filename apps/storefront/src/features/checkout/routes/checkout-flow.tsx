@@ -115,6 +115,12 @@ export default function CheckoutFlow() {
     announceReservationChange();
   };
 
+  // ECOMM-167: «Editar» en la revisión abre ese paso y lleva la página hasta él (tras la animación del acordeón).
+  const editStep = (step: CheckoutStep) => {
+    setCurrentStep(step);
+    window.setTimeout(() => document.getElementById(`checkout-step-${step}`)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 220);
+  };
+
   const handleStepComplete = (step: CheckoutStep) => {
     setCompletedSteps(prev => new Set([...prev, step]));
 
@@ -216,7 +222,7 @@ export default function CheckoutFlow() {
           className="space-y-4"
         >
           {isGuest && (
-            <AccordionItem value="contact" className="border rounded-2xl bg-card px-4 sm:px-6">
+            <AccordionItem id="checkout-step-contact" value="contact" className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6">
               <AccordionTrigger className="hover:no-underline">
                 <div className="flex items-center gap-3">
                   <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
@@ -240,8 +246,9 @@ export default function CheckoutFlow() {
           )}
 
           <AccordionItem
+            id="checkout-step-shipping"
             value="shipping"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('shipping')}
           >
             <AccordionTrigger
@@ -269,8 +276,9 @@ export default function CheckoutFlow() {
           </AccordionItem>
 
           <AccordionItem
+            id="checkout-step-delivery"
             value="delivery"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('delivery')}
           >
             <AccordionTrigger
@@ -298,8 +306,9 @@ export default function CheckoutFlow() {
           </AccordionItem>
 
           <AccordionItem
+            id="checkout-step-payment"
             value="payment"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('payment')}
           >
             <AccordionTrigger
@@ -327,8 +336,9 @@ export default function CheckoutFlow() {
           </AccordionItem>
 
           <AccordionItem
+            id="checkout-step-review"
             value="review"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('review')}
           >
             <AccordionTrigger
@@ -351,7 +361,7 @@ export default function CheckoutFlow() {
             </AccordionTrigger>
             <AccordionContent className="pt-4">
               <ReviewStep
-                onEditStep={setCurrentStep}
+                onEditStep={editStep}
                 onReserved={handleReserved}
                 jobId={jobId}
               />
@@ -360,8 +370,9 @@ export default function CheckoutFlow() {
 
           {/* ECOMM-123: paso 5, «Pago»: los datos del medio elegido de cada taller y el contacto por WhatsApp. */}
           <AccordionItem
+            id="checkout-step-pay"
             value="pay"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('pay')}
           >
             <AccordionTrigger

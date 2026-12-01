@@ -289,7 +289,36 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
             <PaymentIcon className={`h-5 w-5 ${isManual ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
             <h4 className="font-medium">{t("paymentMethod")}</h4>
           </div>
-          {selectedPaymentMethod ? (
+          {paymentKind && multiple && byWorkshop.length ? (
+            // ECOMM-167: con varios talleres, una fila por taller con su medio de pago (antes, todo en una sola línea).
+            <div className="text-sm space-y-3">
+              <ul className="divide-y rounded-md border bg-muted/30" aria-label={t("paymentMethod")} data-review-payments>
+                {workshops.map((workshop) => {
+                  const kind = workshopPaymentKinds[workshop.code];
+                  const KindIcon = kind ? PAYMENT_ICONS[kind] : CreditCard;
+                  return (
+                    <li key={workshop.code} className="flex items-center gap-2.5 p-2" data-review-payment={workshop.code}>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden="true"><KindIcon className="size-4" /></span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{workshop.name}</span>
+                        <span className="block text-xs text-muted-foreground">{kind ? t(`paymentKind.${kind}`) : t("noPaymentMethod")}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-muted-foreground">{t("payEachWorkshopShort", { count: workshops.length })}</p>
+              <Button
+                disabled={loading || reserved}
+                variant="outline"
+                size="sm"
+                onClick={() => onEditStep("payment")}
+              >
+                <Edit className="h-4 w-4 mr-1" />
+                {t("edit")}
+              </Button>
+            </div>
+          ) : selectedPaymentMethod ? (
             <div className="text-sm space-y-3">
               <div>
                 <div className="flex items-center gap-2">

@@ -290,6 +290,9 @@
     "proofRetryReasonLabel": "Workshop’s reason",
     "proofRetryAction": "Enter my payment details for {workshop} again",
     "proofRetryFooter": "We also emailed you the reason.",
-    "proofRetryLater": "Later"
+    "proofRetryLater": "Later",
+    "couponPlaceholder": "Coupon code",
+    "proofResentTitle": "Your payment is being reviewed again",
+    "proofResentBody": "{workshop} received your new proof and will review it again. We will let you know here and by email."
   }
 }
