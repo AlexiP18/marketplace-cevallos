@@ -1,6 +1,6 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard, useChannel, useQueryClient } from '@vendure/dashboard';
 import { useEffect, useMemo, useState } from 'react';
-import { Check, QrCode, Search, XCircle } from 'lucide-react';
+import { Check, Footprints, QrCode, Search, XCircle } from 'lucide-react';
 import { matchesPickOrder, PICK_STATUS_LABELS, pickSummary, pickTarget, sortPickOrders, type PickStatus } from './pick-orders';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { showActionToast } from '../../shared/dashboard/action-toast';
@@ -22,9 +22,52 @@ const STATUS_STYLES: Record<PickStatus, string> = {
     BLOCKED: 'bg-amber-100 text-amber-950 dark:bg-amber-950/60 dark:text-amber-200',
 };
 
+type PickLine = PickOrder['lines'][number];
+const lineName = (line: PickLine) => `${line.productName || line.sku}${line.productCode ? ` (${line.productCode})` : ''}`;
+
+/** ECOMM-169: foto del calzado; sin foto (o si no carga), un icono del mismo tamaño. */
+function ShoeThumb({ src, alt, size = 'md' }: { src?: string | null; alt: string; size?: 'sm' | 'md' | 'lg' }) {
+    const [failed, setFailed] = useState(false);
+    const box = size === 'sm' ? 'size-8' : size === 'lg' ? 'size-16' : 'size-11';
+    if (!src || failed) return <span className={`grid ${box} shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground`} role="img" aria-label={`${alt} (sin foto)`}><Footprints className="size-4" aria-hidden="true" /></span>;
+    return <img src={`${src}${src.includes('?') ? '&' : '?'}preset=thumb`} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`${box} shrink-0 rounded-md border bg-white object-contain p-0.5`} data-shoe-photo />;
+}
+
+/** ECOMM-169: zapatos del pedido en el modal de escaneo: foto, producto, variante, SKU, percha pendiente y avance. */
+function ScanList({ order, fixed }: { order: PickOrder; fixed: { lineId: string; shelfId: string } | null }) {
+    const lines = [...order.lines].sort((a, b) => Number(a.scanned >= a.quantity) - Number(b.scanned >= b.quantity));
+    return <section aria-labelledby="scan-list-title" className="min-w-0 space-y-2" data-scan-list>
+        <h3 id="scan-list-title" className="text-sm font-medium">Zapatos por escanear</h3>
+        <ul className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+            {lines.map(line => {
+                const done = line.scanned >= line.quantity;
+                const shelves = line.shelves.filter(shelf => shelf.scanned < shelf.quantity).map(shelf => shelf.code);
+                const isFixed = fixed?.lineId === line.id;
+                return <li key={line.id} className={`flex gap-3 rounded-md border p-2 ${done ? 'bg-muted/40' : 'bg-card'} ${isFixed ? 'border-primary ring-1 ring-primary' : ''}`} data-scan-line={line.id}>
+                    <ShoeThumb src={line.featuredAsset?.preview} alt={lineName(line)} size="lg" />
+                    <div className="min-w-0 flex-1 space-y-0.5 text-sm">
+                        <p className="truncate font-medium" title={lineName(line)}>{lineName(line)}</p>
+                        <p className="truncate text-xs text-muted-foreground">{line.variantName}</p>
+                        <p className="truncate font-mono text-xs text-muted-foreground">{line.sku}</p>
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-xs">
+                            {done
+                                ? <span className="inline-flex items-center gap-1 font-medium text-green-700 dark:text-green-400"><Check className="size-3.5" aria-hidden="true" />Completo</span>
+                                : <span className="font-medium tabular-nums">{line.scanned} de {line.quantity} pares</span>}
+                            {!done && shelves.length > 0 && <span className="text-muted-foreground">Percha {shelves.join(', ')}</span>}
+                            {isFixed && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 font-medium text-primary">Percha fijada</span>}
+                        </p>
+                    </div>
+                </li>;
+            })}
+        </ul>
+    </section>;
+}
+
 function PickCard({ order, selected, onSelect, onScan }: { order: PickOrder; selected: boolean; onSelect: () => void; onScan: () => void }) {
     const summary = pickSummary(order);
     const products = [...new Set(order.lines.map(line => line.productName || line.sku))];
+    // ECOMM-169: una foto por producto del pedido (hasta tres) junto a sus nombres.
+    const shoes = [...new Map(order.lines.map(line => [line.productName || line.sku, line])).values()];
     return <li className={`flex items-stretch gap-2 rounded-lg border bg-card transition ${selected ? 'border-primary ring-2 ring-primary/30' : 'hover:border-primary/50'}`} data-pick-order={order.code}>
         <button type="button" onClick={onSelect} aria-pressed={selected} className="min-w-0 flex-1 space-y-2 p-3 text-left">
             <span className="flex flex-wrap items-center justify-between gap-2">
@@ -33,7 +76,13 @@ function PickCard({ order, selected, onSelect, onScan }: { order: PickOrder; sel
                     {summary.status === 'IN_PROGRESS' ? `${PICK_STATUS_LABELS.IN_PROGRESS} ${summary.scanned}/${summary.pairs}` : PICK_STATUS_LABELS[summary.status]}
                 </span>
             </span>
-            <span className="block truncate text-xs text-muted-foreground" title={products.join(', ')}>{products.join(', ')}</span>
+            <span className="flex items-center gap-2" data-pick-photos>
+                <span className="flex shrink-0 -space-x-2">
+                    {shoes.slice(0, 3).map(line => <ShoeThumb key={line.id} src={line.featuredAsset?.preview} alt={lineName(line)} size="sm" />)}
+                </span>
+                {shoes.length > 3 && <span className="shrink-0 text-xs font-medium text-muted-foreground">+{shoes.length - 3}</span>}
+                <span className="min-w-0 truncate text-xs text-muted-foreground" title={products.join(', ')}>{products.join(', ')}</span>
+            </span>
             <span className="flex items-center gap-2 text-xs">
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${summary.percent}%` }} /></span>
                 <span className="tabular-nums text-muted-foreground">{summary.scanned}/{summary.pairs} pares</span>
@@ -70,13 +119,13 @@ function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmi
         <CardContent className="space-y-4">
             {order.lines.filter(line => line.unlocated > 0).map(line => <p key={line.id} role="alert" className="rounded-md bg-amber-100 p-3 text-sm text-amber-950 dark:bg-amber-950/50 dark:text-amber-200">{line.sku}: {line.unlocated} pares reservados sin percha activa. El administrador debe regularizar esta reserva antes del alistamiento y despacho.</p>)}
             <div className="overflow-x-auto rounded-md border">
-                <table className="w-full min-w-[560px] text-sm">
+                <table className="w-full min-w-[620px] text-sm">
                     <thead className="bg-muted/50 text-left"><tr><th className="p-2">Producto</th><th className="p-2">Percha</th><th className="p-2 text-right">Requeridos</th><th className="p-2 text-right">Validados</th><th className="p-2">Estado</th></tr></thead>
                     <tbody>{order.lines.flatMap(line => line.shelves.map(shelf => {
                         const isFixed = fixed?.lineId === line.id && fixed.shelfId === shelf.shelfId;
                         const done = shelf.scanned >= shelf.quantity;
                         return <tr key={`${line.id}-${shelf.shelfId}`} className={`border-t ${isFixed ? 'bg-primary/10' : ''}`}>
-                            <td className="p-2"><span className="block font-medium">{line.productName || line.sku}{line.productCode ? ` (${line.productCode})` : ''}</span><span className="block text-xs text-muted-foreground">{line.variantName} · {line.sku}</span></td>
+                            <td className="p-2"><div className="flex items-center gap-3"><ShoeThumb src={line.featuredAsset?.preview} alt={lineName(line)} /><div className="min-w-0"><span className="block font-medium">{lineName(line)}</span><span className="block text-xs text-muted-foreground">{line.variantName} · {line.sku}</span></div></div></td>
                             <td className="p-2 font-medium">
                                 {done
                                     ? shelf.code
@@ -170,17 +219,21 @@ export function PickingView() {
             </div>
         </PermissionGuard>
         <Dialog open={Boolean(scanning)} onOpenChange={open => { if (!open) setScanningId(''); }}>
-            <DialogContent className="sm:max-w-xl" data-pick-scanner>
+            <DialogContent className="sm:max-w-3xl" data-pick-scanner>
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2"><QrCode className="size-5" aria-hidden="true" />Escanear pares · Pedido {scanning?.code}</DialogTitle>
                     <DialogDescription>Apunta al QR de cada caja. Al validarse un par, la cámara se cierra; si no corresponde al pedido, se marca en rojo.</DialogDescription>
                 </DialogHeader>
-                {scanning && <>
-                    <CodeScanner kinds={['qr']} continuous closeOnSuccess autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} onClose={() => setScanningId('')} label="Abrir la cámara" />
-                    {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200" data-pick-rejected>
-                        <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}
-                    </p>}
-                </>}
+                {/* ECOMM-169: a la izquierda la cámara; a la derecha (debajo en el celular), los zapatos por escanear con su foto. */}
+                {scanning && <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
+                    <div className="min-w-0 space-y-3">
+                        <CodeScanner kinds={['qr']} continuous closeOnSuccess autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} onClose={() => setScanningId('')} label="Abrir la cámara" />
+                        {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200" data-pick-rejected>
+                            <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}
+                        </p>}
+                    </div>
+                    <ScanList order={scanning} fixed={scanning.id === selected?.id ? fixed : null} />
+                </div>}
             </DialogContent>
         </Dialog>
     </div>;

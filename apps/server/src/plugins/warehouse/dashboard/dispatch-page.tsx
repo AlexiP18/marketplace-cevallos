@@ -281,14 +281,17 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                     </p>
                 )}
                 {/* ECOMM-164: las tres decisiones juntas, cada una con su icono y lo que provoca. */}
-                <div className="grid gap-3 md:grid-cols-3" data-review-decisions>
+                {/* ECOMM-169: los tres botones caben en cualquier ancho: en columna cuando el bloque es angosto y en tres columnas
+                    cuando hay espacio, con el texto que salta de línea en lugar de salirse del botón. */}
+                <div className="@container" data-review-decisions-wrap>
+                <div className="grid gap-3 @[46rem]:grid-cols-3" data-review-decisions>
                     {([
                         { mode: 'approve', icon: <CheckCircle2 className="mr-1 size-4" />, label: 'Aprobar pago', hint: 'El pedido pasa a Despacho.', variant: 'default' },
                         { mode: 'keep', icon: <RotateCcw className="mr-1 size-4" />, label: 'Rechazar y retener reserva', hint: 'Los pares siguen reservados y el comprador envía otro comprobante antes del plazo.', variant: 'outline' },
                         { mode: 'release', icon: <XCircle className="mr-1 size-4" />, label: 'Rechazar y liberar reserva', hint: 'Se cancela el pedido de tu taller y se liberan los pares.', variant: 'outline' },
                     ] as const).map(option => (
                         <div key={option.mode} className="flex flex-col gap-1.5" data-review-decision={option.mode}>
-                            <Button variant={option.variant} className={option.mode === 'release' ? 'text-destructive' : undefined} disabled={busy || (rejecting !== null && rejecting !== option.mode)}
+                            <Button variant={option.variant} className={`h-auto min-h-9 w-full justify-start whitespace-normal py-2 text-left ${option.mode === 'release' ? 'text-destructive' : ''}`} disabled={busy || (rejecting !== null && rejecting !== option.mode)}
                                 aria-pressed={option.mode !== 'approve' ? rejecting === option.mode : undefined}
                                 onClick={() => option.mode === 'approve'
                                     ? void action(async () => { await api.mutate(`mutation Approve($id: ID!) { reviewWarehousePayment(orderId: $id, approve: true) }`, { id: order.id }); markHandled(order.id); }, `Pago del pedido ${order.code} aprobado: pasó a Despacho.`)
@@ -298,6 +301,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                             <p className="text-xs text-muted-foreground">{option.hint}</p>
                         </div>
                     ))}
+                </div>
                 </div>
                 {rejecting && <div className={`flex flex-wrap items-end gap-3 rounded-md p-3 ${rejecting === 'release' ? 'bg-destructive/5' : 'bg-amber-50 dark:bg-amber-950/30'}`} data-reject-reason={rejecting}>
                     <label className="min-w-56 flex-1 text-sm">Motivo de rechazo *<input className={field} value={reason} autoFocus onChange={event => setReason(event.target.value)} maxLength={500} placeholder="Ej.: el importe no coincide con el pedido" /></label>

@@ -677,6 +677,8 @@ export class WarehouseService {
             .leftJoinAndSelect('ord.lines', 'line').leftJoinAndSelect('line.productVariant', 'variant')
             // ECOMM-145: nombres y código del producto para el buscador de líneas.
             .leftJoinAndSelect('variant.translations', 'variantTranslation').leftJoinAndSelect('variant.product', 'product').leftJoinAndSelect('product.translations', 'productTranslation')
+            // ECOMM-169: foto del calzado para las tarjetas, la tabla y el modal de escaneo.
+            .leftJoinAndSelect('variant.featuredAsset', 'variantAsset').leftJoinAndSelect('product.featuredAsset', 'productAsset')
             .where('ord.state IN (:...states)', { states: ['PaymentSettled', 'PartiallyFulfilled'] })
             .orderBy('ord.createdAt', 'DESC').take(40).getMany();
         const allocations = await this.connection.getRepository(ctx, Allocation).createQueryBuilder('movement')
@@ -698,6 +700,7 @@ export class WarehouseService {
                 return { id: line.id, variantId: line.productVariantId, sku: line.productVariant.sku, quantity: line.quantity,
                     productName: translated(product?.translations), productCode: product?.customFields?.codigo ?? '', variantName: translated(line.productVariant.translations) || line.productVariant.sku,
                     scanned: scanRows.filter(s => s.orderLineId === Number(line.id)).length, shelves,
+                    featuredAsset: line.productVariant.featuredAsset ?? product?.featuredAsset ?? null,
                     unlocated: Math.max(0, line.quantity - shelves.reduce((sum, shelf) => sum + shelf.quantity, 0)),
                 };
             }),
