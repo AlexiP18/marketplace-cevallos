@@ -714,19 +714,29 @@ En el paso de pago, junto a «Coordinar por WhatsApp», la tienda SHALL ofrecer 
 - **THEN** se abre WhatsApp con el taller y un mensaje con el código del pedido, el importe y el plazo
 
 ### Requirement: Cabecera del pedido con datos clave
-El detalle de un pedido en «Mis pedidos» SHALL mostrar en su cabecera el código, la fecha y hora en que se hizo, el avance general y el de cada taller. SHALL incluir también el total, los pares, los talleres y el envío.
+La cabecera de un pedido en «Mis pedidos» SHALL mostrar el código, la fecha y hora, el avance general y, debajo del título, una fila con el avance de cada taller. SHALL incluir el total, los pares, los talleres como badges que abren su página y el costo del envío; si una promoción lo descuenta, SHALL mostrarlo tachado y aclarar que es gratis por promoción.
 
 #### Scenario: Pedido de dos talleres
 - **WHEN** el comprador abre un pedido con pares de dos talleres
-- **THEN** la cabecera muestra el código, la fecha y la hora, el estado general, una tarjeta de avance por taller, el total, los pares, los dos talleres y el envío
+- **THEN** la cabecera muestra el código, la fecha y la hora, el estado general, una fila con el avance de cada taller, el total, los pares, los dos talleres como enlaces y el envío
+
+#### Scenario: Envío gratis por promoción
+- **GIVEN** un pedido con $12,35 de envío y la promoción «Envío Gratis en Calzado sobre $50»
+- **WHEN** el comprador abre el pedido
+- **THEN** el bloque «Envío» muestra $12,35 tachado y «Gratis por promoción», y el resumen muestra el envío de $12,35 y el descuento de la promoción
 
 ### Requirement: Contadores de pago por taller
-Cada contador del plazo de pago SHALL mostrar el nombre del taller junto al código de su pedido. El contador flotante SHALL mostrar un temporizador por plazo, con los talleres que vencen a la vez. Si un taller dio más tiempo, su temporizador SHALL ir aparte.
+Cada contador del plazo de pago SHALL mostrar el nombre del taller junto al código de su pedido. El contador flotante SHALL mostrar un temporizador por plazo, con los talleres que vencen a la vez. Si un taller dio más tiempo, su temporizador SHALL ir aparte. Con el pago confirmado, el bloque SHALL decir que los pares ya están separados y descontados del stock del taller. Cuando ese pedido se despacha, su bloque SHALL desaparecer.
 
 #### Scenario: Un taller dio más tiempo
 - **GIVEN** un carrito de Wonderland y Calzado Rossy, y Wonderland extendió su plazo una hora
 - **WHEN** el comprador mira el contador flotante
 - **THEN** ve dos temporizadores: el de Calzado Rossy y el de Wonderland, con una hora más
+
+#### Scenario: Pedido pagado y despachado
+- **GIVEN** Wonderland con el pago confirmado y el pedido despachado, y Rossy con el pago confirmado sin despachar
+- **WHEN** el comprador abre el pedido
+- **THEN** solo ve el bloque de Rossy, que dice que sus pares están separados y descontados del stock
 
 ### Requirement: Resumen del pedido por taller
 El resumen del checkout SHALL agrupar los pares por taller, con una línea separadora y el nombre del taller en el medio, que SHALL enlazar a la página del taller. Bajo el nombre de cada taller del envío comunitario SHALL ir el badge «Envío comunitario», con un icono de información que explica cómo funciona al pasar el cursor, al enfocarlo o al tocarlo.
@@ -749,27 +759,27 @@ En el paso de envío, el checkout SHALL avisar qué talleres no tienen el envío
 - **THEN** ve «Rossy no tiene activado el envío comunitario: su envío va por separado» y, al elegir, el costo de cada parte y el total
 
 ### Requirement: Campo de cupón por taller en el pago
-El bloque de cada taller del paso «Pago» SHALL ofrecer «¿Tienes un cupón de {taller}?» junto al importe que se paga a ese taller, mientras esa parte se puede pagar. Con el cupón aplicado, SHALL mostrar el código, el descuento y la opción de quitarlo. Si el cupón no vale, SHALL mostrar el motivo junto al campo.
+El bloque de cada taller del paso «Pago» SHALL ofrecer el campo «¿Tienes un cupón de {taller}?» abierto desde el inicio, junto al importe que se paga a ese taller, mientras esa parte se puede pagar. Con el cupón aplicado, SHALL mostrar el código, el descuento y la opción de quitarlo. Si el cupón no vale, SHALL mostrar el motivo junto al campo.
 
 #### Scenario: Cupón de otro taller
 - **WHEN** el comprador escribe en el bloque de Rossy un cupón de Wonderland
 - **THEN** ve que el cupón no es de Rossy o no existe, y el importe no cambia
 
-### Requirement: Pago por taller en pestañas
-Con dos o más talleres, el paso «Pago» SHALL mostrar cada taller en su pestaña, con su nombre y un badge de estado (por pagar, en revisión, pagado o rechazado) que SHALL explicar el estado al pasar el cursor; la misma ayuda SHALL verse en el panel. SHALL abrirse primero la pestaña del primer taller con algo por hacer, y cambiar de pestaña no SHALL borrar un comprobante a medias.
-
-#### Scenario: Un comprobante rechazado
-- **GIVEN** Wonderland pagado y el comprobante de Rossy rechazado
-- **WHEN** el comprador llega al paso «Pago»
-- **THEN** se abre la pestaña de Rossy con el badge «Rechazado», y la de Wonderland dice «Pagado»
+#### Scenario: Campo visible
+- **WHEN** el comprador abre el bloque de Rossy
+- **THEN** ve el campo del cupón sin tener que pulsar la pregunta
 
 ### Requirement: Volver a enviar el comprobante tras un rechazo
-Si un taller rechaza el comprobante y retiene la reserva, el paso «Pago» y «Mis pedidos» SHALL abrir un modal con el motivo del taller, una vez por rechazo, y SHALL llevar al bloque de ese taller para volver a ingresar los datos de pago. El bloque SHALL mostrar el motivo. Mientras un comprobante está en revisión, el pago SHALL actualizarse sin recargar.
+Si un taller rechaza el comprobante y retiene la reserva, el paso «Pago» y «Mis pedidos» SHALL abrir un modal con el motivo del taller, una vez por rechazo, y SHALL llevar al bloque de ese taller para volver a ingresar los datos de pago. El bloque SHALL mostrar el motivo. Mientras un comprobante está en revisión, el pago SHALL actualizarse sin recargar. Al enviar el comprobante nuevo, SHALL aparecer un aviso arriba a la derecha que diga que el pago se está revisando de nuevo.
 
 #### Scenario: El taller rechaza mientras el comprador espera
 - **GIVEN** un comprador en el paso «Pago» con el comprobante de Wonderland en revisión
 - **WHEN** Wonderland lo rechaza y retiene la reserva con el motivo «La referencia no se lee»
 - **THEN** en pocos segundos se abre el modal con ese motivo y, al pulsar «Volver a ingresar mis datos de pago para Wonderland», queda a la vista el bloque de Wonderland
+
+#### Scenario: Comprobante reenviado
+- **WHEN** el comprador envía el nuevo comprobante de Wonderland
+- **THEN** ve arriba a la derecha «Tu pago se está revisando de nuevo» y el badge de Wonderland pasa a «En revisión»
 
 ### Requirement: Miniaturas sin imágenes rotas
 Si la foto de un producto no carga, las miniaturas del checkout, el carrito, la confirmación y «Mis pedidos» SHALL mostrar un icono de calzado con el nombre del producto como texto accesible, en lugar de una imagen rota.
@@ -778,3 +788,30 @@ Si la foto de un producto no carga, las miniaturas del checkout, el carrito, la 
 - **GIVEN** un producto cuya foto responde 404 en el CDN
 - **WHEN** el comprador abre el resumen del checkout
 - **THEN** ve el icono de calzado en el lugar de la foto, con el mismo tamaño
+
+### Requirement: Iconos en la sesión de la cabecera
+La cabecera de la tienda SHALL mostrar «Ingresar» con un icono de inicio de sesión. El menú de la cuenta SHALL mostrar cada opción con su icono: perfil, pedidos y cerrar sesión.
+
+#### Scenario: Comprador con sesión
+- **WHEN** un comprador con sesión abre el menú de su cuenta
+- **THEN** ve «Perfil», «Mis pedidos» y «Cerrar sesión», cada uno con su icono
+
+### Requirement: Pago por taller en acordeones
+Con dos o más talleres, el paso «Pago» SHALL mostrar cada taller en un acordeón con su nombre, su importe y un badge de estado que explica el estado al pasar el cursor. SHALL abrirse primero el del primer taller con algo por hacer y, al pagar a un taller o enviar su comprobante, el del siguiente taller pendiente. Cerrar un acordeón no SHALL borrar un comprobante a medias.
+
+#### Scenario: Pago en orden
+- **GIVEN** Wonderland, Rossy y GUSMAR por pagar
+- **WHEN** el comprador envía el comprobante de Wonderland
+- **THEN** el badge de Wonderland pasa a «En revisión» y se abre el acordeón de Rossy
+
+#### Scenario: Un comprobante rechazado
+- **GIVEN** Wonderland pagado y el comprobante de Rossy rechazado
+- **WHEN** el comprador llega al paso «Pago»
+- **THEN** se abre el acordeón de Rossy con el badge «Rechazado», y el de Wonderland dice «Pagado»
+
+### Requirement: Revisión con el medio de cada taller
+Con varios talleres, el bloque «Método de pago» de la revisión SHALL mostrar una fila por taller con su nombre y el medio elegido, con su icono. «Editar» en cualquier bloque de la revisión SHALL abrir ese paso y desplazar la página hasta él.
+
+#### Scenario: Cambiar la dirección
+- **WHEN** el comprador pulsa «Editar» en la dirección de envío
+- **THEN** se abre el paso de la dirección y la página sube hasta él
