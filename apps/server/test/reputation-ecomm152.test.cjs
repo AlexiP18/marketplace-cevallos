@@ -184,7 +184,7 @@ test('ECOMM-152: el GAD Cevallos registra strikes a un taller; con el tercero lo
 test('ECOMM-152: la tienda no deja entrar ni pagar a un cliente con 3 strikes', async () => {
     let count = 3;
     // ECOMM-173: la consulta devuelve los strikes vigentes y si el GAD Cevallos suspendió la cuenta.
-    const connection = { getRepository: () => ({ query: async () => [{ strikes: count, suspended: false }] }) };
+    const connection = { getRepository: () => ({ query: async sql => (/FROM administrator/.test(sql) ? [] : [{ strikes: count, suspended: false }]) }) };
     const strategy = new CustomerReputationAuthenticationStrategy();
     strategy.connection = connection;
     strategy.native = { authenticate: async (_ctx, data) => (data.password === 'ok' ? { id: 12 } : false) };

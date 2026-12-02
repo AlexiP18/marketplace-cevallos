@@ -1,6 +1,7 @@
 import { AuthenticationStrategy, ID, Injector, NativeAuthenticationStrategy, OrderProcess, RequestContext, TransactionalConnection, User } from '@vendure/core';
 import { NativeAuthenticationData } from '@vendure/core/dist/config/auth/native-authentication-strategy';
 import { DocumentNode } from 'graphql';
+import { isPasswordResetRequest } from '../security/api/customer-password-sessions.interceptor';
 import { CUSTOMER_BLOCKED_CODE, CUSTOMER_BLOCKED_MESSAGE, CUSTOMER_SUSPENDED_CODE, CUSTOMER_SUSPENDED_MESSAGE, MAX_STRIKES } from './reputation-rules';
 
 /** Strikes vigentes del cliente de un usuario de la tienda (ECOMM-152) y si el GAD Cevallos suspendió su cuenta (ECOMM-173). */
@@ -13,6 +14,12 @@ async function customerStanding(ctx: RequestContext, connection: TransactionalCo
         [value],
     );
     return { strikes: Number(row?.strikes ?? 0), suspended: Boolean(row?.suspended) };
+}
+
+/** El usuario es un administrador (superadministrador, taller o personal de bodega) y no un cliente. */
+async function isAdministratorUser(ctx: RequestContext, connection: TransactionalConnection, userId: ID) {
+    const [row] = await connection.getRepository(ctx, User).query(`SELECT 1 FROM administrator WHERE "userId" = $1 AND "deletedAt" IS NULL LIMIT 1`, [userId]);
+    return Boolean(row);
 }
 
 /**
@@ -42,6 +49,14 @@ export class CustomerReputationAuthenticationStrategy implements AuthenticationS
     async authenticate(ctx: RequestContext, data: NativeAuthenticationData): Promise<User | false | string> {
         const user = await this.native.authenticate(ctx, data);
         if (!user) return user;
+        // ECOMM-175 (auditoría N1): la tienda es solo para clientes. Vendure no separa las sesiones por API, así que la
+        // sesión de un administrador o del usuario de un taller (también pendiente, suspendido o bloqueado) abierta aquí
+        // serviría en el dashboard sin pasar por su control de estado. Se responde con el error genérico.
+        if (await isAdministratorUser(ctx, this.connection, user.id)) return false;
+        // ECOMM-175 (B8): al restablecer la contraseña, Vendure inicia sesión justo después y revierte el cambio si se
+        // rechaza. Un cliente bloqueado o suspendido guarda su contraseña nueva; esa sesión se cierra enseguida
+        // (`CustomerPasswordSessionsInterceptor`) y al ingresar ve por qué no puede entrar.
+        if (isPasswordResetRequest(ctx.req)) return user;
         const standing = await customerStanding(ctx, this.connection, { userId: user.id });
         if (standing.suspended) return CUSTOMER_SUSPENDED_CODE;
         if (standing.strikes >= MAX_STRIKES) return CUSTOMER_BLOCKED_CODE;

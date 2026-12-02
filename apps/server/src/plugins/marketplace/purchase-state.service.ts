@@ -37,9 +37,33 @@ export class PurchaseStateService {
 
     /** ECOMM-172: estado del pedido según sus talleres, y cuántos talleres se cancelaron. */
     async effectiveState(ctx: RequestContext, order: Pick<Order, 'id' | 'state'>) {
-        const rows: Array<{ state: string }> = await this.connection.getRepository(ctx, Order).query(
-            `SELECT state FROM "order" WHERE "aggregateOrderId" = $1 ORDER BY id`, [order.id]);
-        const children = rows.map(row => row.state);
+        const children = await this.childStates(ctx, order.id);
         return { state: effectiveOrderState(order.state, children), ...cancelledWorkshops(children) };
+    }
+
+    private batches = new WeakMap<object, { ids: number[]; result: Promise<Map<number, string[]>> }>();
+
+    /**
+     * ECOMM-175 (auditoría B5): «Mis pedidos» pide el estado de cada pedido de la página. Los pedidos de una misma
+     * petición se juntan y sus talleres se leen en una sola consulta, en lugar de una por pedido.
+     */
+    private childStates(ctx: RequestContext, orderId: ID): Promise<string[]> {
+        const key = (ctx.req as object | undefined) ?? ctx;
+        let batch = this.batches.get(key);
+        if (!batch) {
+            const ids: number[] = [];
+            const result = new Promise<void>(resolve => setImmediate(resolve)).then(async () => {
+                this.batches.delete(key);
+                const rows: Array<{ parent: number; state: string }> = await this.connection.getRepository(ctx, Order).query(
+                    `SELECT "aggregateOrderId" AS parent, state FROM "order" WHERE "aggregateOrderId" = ANY($1::int[]) ORDER BY id`, [ids]);
+                const states = new Map<number, string[]>();
+                for (const row of rows) states.set(Number(row.parent), [...(states.get(Number(row.parent)) ?? []), row.state]);
+                return states;
+            });
+            batch = { ids, result };
+            this.batches.set(key, batch);
+        }
+        batch.ids.push(Number(orderId));
+        return batch.result.then(states => states.get(Number(orderId)) ?? []);
     }
 }

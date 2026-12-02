@@ -81,7 +81,7 @@ async function main(){
         const before=(await request(instructionsQuery)).data.activeOrderPaymentInstructions[0];
         assert.deepEqual([before.couponCodes,before.discount],[[],0]);
         const apply=(value:string,remove=false)=>request(`mutation {${remove?'removeWorkshopCoupon':'applyWorkshopCoupon'}(channelCode:${JSON.stringify(sellerChannel.code)},couponCode:${JSON.stringify(value)}){applied code}}`,true);
-        assert.match((await apply('NO-EXISTE')).errors?.[0]?.message??'',/no es de .* o no existe/);
+        assert.match((await apply('NO-EXISTE')).errors?.[0]?.message??'',/no es válido para tu pedido con/);
         assert.equal((await apply(code.toLowerCase())).data.applyWorkshopCoupon.applied,true,'el código no distingue mayúsculas');
         const after=(await request(instructionsQuery)).data.activeOrderPaymentInstructions[0];
         assert.deepEqual(after.couponCodes,[code]);

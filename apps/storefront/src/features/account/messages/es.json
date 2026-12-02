@@ -29,7 +29,7 @@
     "newPassword": "Nueva contraseña",
     "confirmNewPassword": "Confirmar nueva contraseña",
     "updatePassword": "Actualizar contraseña",
-    "passwordUpdated": "¡Contraseña actualizada!",
+    "passwordUpdated": "Contraseña actualizada. Cerramos tus sesiones en otros dispositivos.",
     "myOrders": "Mis pedidos",
     "noOrders": "Aún no has realizado pedidos.",
     "browseProducts": "Explorar calzado",

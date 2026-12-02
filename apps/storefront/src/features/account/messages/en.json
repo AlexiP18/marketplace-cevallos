@@ -29,7 +29,7 @@
     "newPassword": "New Password",
     "confirmNewPassword": "Confirm New Password",
     "updatePassword": "Update Password",
-    "passwordUpdated": "Password updated successfully!",
+    "passwordUpdated": "Password updated. We signed you out on your other devices.",
     "myOrders": "My Orders",
     "noOrders": "You haven't placed any orders yet.",
     "browseProducts": "Browse footwear",

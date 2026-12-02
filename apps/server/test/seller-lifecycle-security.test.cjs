@@ -94,7 +94,7 @@ test('S5: los topes globales de registro cuentan solo registros creados; los int
     assert.equal(proofs.reserve('submitActiveOrderPaymentProof', {}, { authorization: 'Bearer a', ip: '' }, now), null);
     assert.notEqual(proofs.reserve('submitActiveOrderPaymentProof', {}, { authorization: 'Bearer b', ip: '' }, now), null, 'por sesión');
     assert.notEqual(proofs.reserve('addItemToOrder', {}, req, now), null, 'las demás operaciones no se limitan');
-    assert.deepEqual(Object.keys(RATE_LIMIT_RULES).sort(), ['authenticate', 'login', 'registerCustomerAccount', 'registerSeller', 'requestAdministratorPasswordReset', 'requestPasswordReset', 'resetAdministratorPassword', 'sellerBankAccountAvailable', 'sellerJndaAvailable', 'submitActiveOrderPaymentProof'], 'ECOMM-132 agrega las operaciones del dashboard, ECOMM-134 la consulta de cuentas y ECOMM-136 la de la calificación JNDA');
+    assert.deepEqual(Object.keys(RATE_LIMIT_RULES).sort(), ['applyWorkshopCoupon', 'authenticate', 'login', 'registerCustomerAccount', 'registerSeller', 'requestAdministratorPasswordReset', 'requestPasswordReset', 'resetAdministratorPassword', 'sellerBankAccountAvailable', 'sellerJndaAvailable', 'submitActiveOrderPaymentProof'], 'ECOMM-132 agrega las operaciones del dashboard, ECOMM-134 la consulta de cuentas ECOMM-136 la de la calificación JNDA y ECOMM-175 la de cupones');
     assert.equal(isErrorResult({ errorCode: 'INVALID_CREDENTIALS_ERROR' }), true);
     assert.equal(isErrorResult({ __typename: 'CurrentUser', id: '1' }), false);
     assert.match(read('plugins/security/security.plugin.ts'), /\{ provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor \}/);

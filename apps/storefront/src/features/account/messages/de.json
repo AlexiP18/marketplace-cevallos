@@ -29,7 +29,7 @@
     "newPassword": "Neues Passwort",
     "confirmNewPassword": "Neues Passwort bestätigen",
     "updatePassword": "Passwort aktualisieren",
-    "passwordUpdated": "Passwort erfolgreich aktualisiert!",
+    "passwordUpdated": "Passwort aktualisiert. Wir haben dich auf deinen anderen Geräten abgemeldet.",
     "myOrders": "Meine Bestellungen",
     "noOrders": "Sie haben noch keine Bestellungen aufgegeben.",
     "browseProducts": "Schuhe entdecken",

@@ -21,10 +21,15 @@ export async function resetPasswordAction(prevState: { error?: string } | undefi
     }
 
 
-    const result = await mutate(ResetPasswordMutation, {
-        token,
-        password,
-    });
+    let result;
+    try {
+        result = await mutate(ResetPasswordMutation, {
+            token,
+            password,
+        });
+    } catch {
+        return {error: t('unexpectedError')};
+    }
 
     const resetResult = result.data.resetPassword;
 
@@ -33,7 +38,8 @@ export async function resetPasswordAction(prevState: { error?: string } | undefi
     }
 
     // ECOMM-170: Vendure abre una sesión al cambiar la contraseña. La tienda la cierra y lleva a «Ingresar», para que
-    // el cliente entre con su contraseña nueva (y el gestor de contraseñas la guarde).
+    // el cliente entre con su contraseña nueva (y el gestor de contraseñas la guarde). ECOMM-175: el servidor ya cerró
+    // todas sus sesiones; si la cuenta está bloqueada o suspendida, «Ingresar» explica por qué.
     if (result.token) {
         await mutate(LogoutMutation, {}, {token: result.token}).catch(() => undefined);
     }

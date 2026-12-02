@@ -865,3 +865,10 @@ En una compra de varios talleres, solo SHALL despachar los talleres que confirma
 - **GIVEN** un pedido de dos talleres, uno despachado y otro con el pago rechazado
 - **WHEN** el cliente abre «Mis pedidos»
 - **THEN** ve el estado «Enviado» y «1 de 2 talleres cancelados»
+
+### Requirement: Estado de los pedidos en una consulta
+«Mis pedidos» SHALL obtener el estado según los talleres de todos los pedidos de la página con una sola consulta a la base de datos.
+
+#### Scenario: Página de 10 pedidos
+- **WHEN** el cliente abre «Mis pedidos» con 10 pedidos
+- **THEN** los estados de los talleres se leen en una sola consulta

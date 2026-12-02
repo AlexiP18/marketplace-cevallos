@@ -202,7 +202,9 @@ export class CouponService {
         const code = normalizeCouponCode(input.code);
         if (!code) throw new UserInputError('Escribe el código del cupón.');
         const row = await this.couponOf(ctx, input.channelId, code);
-        if (!row) throw new UserInputError(`El cupón ${code} no es de ${input.workshop} o no existe.`);
+        // ECOMM-175 (auditoría B1): el mismo mensaje si no existe o no aplica, para no confirmar qué códigos existen.
+        const invalid = () => new UserInputError(`El cupón ${code} no es válido para tu pedido con ${input.workshop}.`);
+        if (!row) throw invalid();
         const sellerCtx = await this.sellerContext(ctx, input.channelId);
         const sellerOrder = await this.orders.findOne(sellerCtx, await this.sellerOrderId(ctx, input.aggregateId, input.channelId));
         if (!sellerOrder) throw new UserInputError('No se encontró el pedido del taller.');
@@ -212,7 +214,7 @@ export class CouponService {
         if (isGraphQlErrorResult(validation)) throw new UserInputError(couponErrorMessage(validation.errorCode));
         const variantIds = new Set(couponAction(JSON.parse(row.actions || '[]'))?.variantIds ?? []);
         if (!sellerOrder.lines.some(line => variantIds.has(String(line.productVariantId)))) {
-            throw new UserInputError(`El cupón ${code} no se aplica a los productos de tu pedido con ${input.workshop}.`);
+            throw invalid();
         }
         sellerOrder.couponCodes = [...sellerOrder.couponCodes, row.couponCode];
         await this.orders.applyPriceAdjustments(sellerCtx, sellerOrder, undefined, undefined, { recalculateShipping: false });
