@@ -37,6 +37,9 @@
       "establishment": "El RUC debe terminar en el número de establecimiento (por ejemplo 001)."
     },
     "newVersion": "La tienda se actualizó a una versión nueva. Recargaremos la página: vuelve a intentarlo.",
+    "newVersionTitle": "La tienda se actualizó",
+    "newVersionBody": "Hay una versión nueva de la tienda. Recarga la página y vuelve a intentar lo último que hiciste.",
+    "newVersionReload": "Recargar página",
     "pageError": "No pudimos mostrar esta página.",
     "retry": "Reintentar",
     "accountBlocked": "Tu cuenta acumuló 3 strikes y está bloqueada. Acércate al GAD Cevallos para revisar tu caso.",

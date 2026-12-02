@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../../shared/dashboard/confirm-dialog';
 import { StockCell } from './variant-matrix-table';
 import {
     colorLabel,
@@ -35,6 +36,7 @@ export function EditableFootwearVariantMatrix({ pendingVariants, setPendingVaria
     const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
     const [saving] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
     useActionToast(message, setMessage, 'success');
@@ -67,12 +69,11 @@ export function EditableFootwearVariantMatrix({ pendingVariants, setPendingVaria
             return aColor.localeCompare(bColor, 'es');
         });
 
-    async function removeSelected() {
-        const selected = rows.filter(row => selectedRows.has(row.key) && row.variants.length);
-        const ids = selected.flatMap(row => row.variants.map(variant => variant.id));
-        if (!ids.length) return;
-        if (!window.confirm(`Eliminarás ${ids.length} variante(s) de ${selected.length} fila(s), incluidas sus tallas. Esta acción no se puede deshacer.`)) return;
+    const selected = rows.filter(row => selectedRows.has(row.key) && row.variants.length);
+    const ids = selected.flatMap(row => row.variants.map(variant => variant.id));
 
+    async function removeSelected() {
+        if (!ids.length) return;
         setDeleting(true);
         setMessage('');
         setFailure('');
@@ -82,6 +83,7 @@ export function EditableFootwearVariantMatrix({ pendingVariants, setPendingVaria
             if (failed.length) {
                 throw new Error(failed.map(result => result.message).filter(Boolean).join(' ') || 'No se pudieron eliminar las variantes seleccionadas.');
             }
+            setConfirmDelete(false);
             setSelectedRows(new Set());
             await refetch();
             await queryClient.invalidateQueries({ queryKey: ['footwear-inventory-matrix'] });
@@ -152,7 +154,17 @@ export function EditableFootwearVariantMatrix({ pendingVariants, setPendingVaria
         <div className="flex items-center gap-3">
             {pendingVariants.length > 0 && <Button type="button" disabled={saving || deleting || creatingVariants} onClick={() => void onSavePending()}>{creatingVariants ? 'Guardando…' : `Guardar variantes (${pendingVariants.length})`}</Button>}
             <Link to="/warehouse/receipts" className="text-sm underline">Gestionar stock por percha</Link>
-            <Button type="button" variant="destructive" disabled={!selectedRows.size || saving || deleting || creatingVariants} onClick={() => void removeSelected()}>{deleting ? 'Eliminando…' : `Eliminar seleccionadas (${selectedRows.size})`}</Button>
+            <Button type="button" variant="destructive" disabled={!selectedRows.size || saving || deleting || creatingVariants} onClick={() => setConfirmDelete(true)}>{deleting ? 'Eliminando…' : `Eliminar seleccionadas (${selectedRows.size})`}</Button>
         </div>
+        <ConfirmDialog
+            open={confirmDelete}
+            onOpenChange={setConfirmDelete}
+            title={ids.length === 1 ? 'Eliminar 1 variante' : `Eliminar ${ids.length} variantes`}
+            description={`Eliminarás ${ids.length === 1 ? '1 variante' : `${ids.length} variantes`} de ${selected.length === 1 ? '1 fila' : `${selected.length} filas`}, con todas sus tallas. Esta acción no se puede deshacer.`}
+            confirmLabel={deleting ? 'Eliminando…' : 'Eliminar'}
+            variant="destructive"
+            busy={deleting}
+            onConfirm={removeSelected}
+        />
     </section>;
 }

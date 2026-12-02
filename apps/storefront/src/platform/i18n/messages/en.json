@@ -37,6 +37,9 @@
       "establishment": "The RUC must end with the establishment number (for example 001)."
     },
     "newVersion": "The store was updated to a new version. We will reload the page: please try again.",
+    "newVersionTitle": "The store was updated",
+    "newVersionBody": "There is a new version of the store. Reload the page and try your last action again.",
+    "newVersionReload": "Reload page",
     "pageError": "We could not display this page.",
     "retry": "Try again",
     "accountBlocked": "Your account reached 3 strikes and is blocked. Visit the GAD Cevallos to review your case.",

@@ -3,6 +3,7 @@ import { Check, Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { checkSizeBlocks, normalizeSize, SIZE_BLOCKS, SIZE_CHART_LIMITS, sizeBlockOf, validateSizeChart, type SizeBlockId, type WorkshopSize } from '../size-chart';
 import { useActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 
 type Chart = { sizes: WorkshopSize[]; productSizes: string[]; configured: boolean };
 type Unit = 'cm' | 'mm';
@@ -79,6 +80,7 @@ function SizeChartForm({ chart }: { chart: Chart }) {
     const [rows, setRows] = useState<Row[]>(() => rowsFrom(chart.sizes, 'cm'));
     const [editing, setEditing] = useState<Set<SizeBlockId>>(() => new Set());
     const [busy, setBusy] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     useActionToast(message, setMessage, 'success');
@@ -118,10 +120,10 @@ function SizeChartForm({ chart }: { chart: Chart }) {
     }
 
     async function reset() {
-        if (!window.confirm('¿Volver a la tabla de referencia? Se borrarán las medidas que guardaste para tu horma.')) return;
         setBusy(true); setError(''); setMessage('');
         try {
             await api.mutate(resetMutation, {});
+            setConfirmReset(false);
             await client.invalidateQueries({ queryKey: ['workshop-size-chart'] });
         } catch (cause) { setError(reason(cause, 'No se pudo restablecer la tabla.')); }
         finally { setBusy(false); }
@@ -162,8 +164,18 @@ function SizeChartForm({ chart }: { chart: Chart }) {
         </div>
         <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : chart.configured ? 'Guardar tabla' : 'Guardar como mi tabla'}</Button>
-            {chart.configured && <Button type="button" variant="outline" disabled={busy} onClick={() => void reset()}>Volver a la tabla de referencia</Button>}
+            {chart.configured && <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReset(true)}>Volver a la tabla de referencia</Button>}
         </div>
+        <ConfirmDialog
+            open={confirmReset}
+            onOpenChange={setConfirmReset}
+            title="Volver a la tabla de referencia"
+            description="Se borrarán las medidas que guardaste para tu horma y la tienda mostrará la tabla de referencia general. Esta acción no se puede deshacer."
+            confirmLabel={busy ? 'Borrando…' : 'Borrar mis medidas'}
+            variant="destructive"
+            busy={busy}
+            onConfirm={reset}
+        />
     </form>;
 }
 

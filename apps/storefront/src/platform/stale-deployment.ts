@@ -1,6 +1,5 @@
 'use client';
 
-import {useTranslations} from 'next-intl';
 import {useCallback} from 'react';
 import {unstable_isUnrecognizedActionError} from 'next/navigation';
 
@@ -43,17 +42,25 @@ function markReload(now: number) {
 }
 
 /** Recarga la página una sola vez en la ventana de tiempo; devuelve false si no recargó. */
-export function reloadForNewVersion(notice?: string): boolean {
+export function reloadForNewVersion(): boolean {
     const now = Date.now();
     if (now - lastReload() < RELOAD_WINDOW_MS) return false;
     markReload(now);
-    if (notice) window.alert(notice);
     window.location.reload();
     return true;
 }
 
+/** ECOMM-181: pide a `StaleDeploymentGuard` abrir el modal de versión nueva (antes era una alerta del navegador). */
+export const NEW_VERSION_EVENT = 'calzarte:new-version';
+
+/** Avisa de la versión nueva; devuelve false si se acaba de recargar. Sin nadie que muestre el modal, recarga. */
+export function announceNewVersion(): boolean {
+    if (Date.now() - lastReload() < RELOAD_WINDOW_MS) return false;
+    const shown = !window.dispatchEvent(new Event(NEW_VERSION_EVENT, {cancelable: true}));
+    return shown || reloadForNewVersion();
+}
+
 /** Para los `catch` de los formularios: `if (handleStale(error)) return;` */
 export function useStaleDeploymentHandler() {
-    const t = useTranslations('Errors');
-    return useCallback((error: unknown) => isStaleDeploymentError(error) && reloadForNewVersion(t('newVersion')), [t]);
+    return useCallback((error: unknown) => isStaleDeploymentError(error) && announceNewVersion(), []);
 }

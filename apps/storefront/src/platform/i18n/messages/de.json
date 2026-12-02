@@ -37,6 +37,9 @@
       "establishment": "Die RUC muss mit der Betriebsstättennummer enden (zum Beispiel 001)."
     },
     "newVersion": "Der Shop wurde auf eine neue Version aktualisiert. Wir laden die Seite neu: Bitte versuche es erneut.",
+    "newVersionTitle": "Der Shop wurde aktualisiert",
+    "newVersionBody": "Es gibt eine neue Version des Shops. Lade die Seite neu und wiederhole deine letzte Aktion.",
+    "newVersionReload": "Seite neu laden",
     "pageError": "Diese Seite konnte nicht angezeigt werden.",
     "retry": "Erneut versuchen",
     "accountBlocked": "Dein Konto hat 3 Strikes erreicht und ist gesperrt. Wende dich an das GAD Cevallos, um deinen Fall zu prüfen.",
