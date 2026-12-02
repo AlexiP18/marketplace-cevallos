@@ -169,7 +169,7 @@ export const reputationAdminApi = gql`
         annulReputationStrike(id: ID!, reason: String!): ReputationStrike!
         restoreSellerAccess(sellerProfileId: ID!, note: String!): SellerReputation!
         restoreCustomerAccess(customerId: ID!, note: String!): CustomerReputation!
-        "ECOMM-173: el taller reporta al cliente al rechazar su comprobante; registra un strike y abre un caso para el GAD Cevallos."
+        "ECOMM-173: el administrador del taller reporta al cliente al rechazar su comprobante; registra un strike (uno vigente por taller y cliente) y abre un caso para el GAD Cevallos."
         reportCustomerFromPayment(input: ReportCustomerInput!): ReputationCase!
         "ECOMM-173: decisión final del GAD Cevallos sobre un reporte o un reclamo."
         decideReputationCase(id: ID!, decision: String!, note: String!, annulCustomerStrike: Boolean): ReputationCase!

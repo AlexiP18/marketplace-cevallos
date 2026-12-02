@@ -1,4 +1,5 @@
-import { api, Badge, Button, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { api, Badge, Button, toast, useAuth, useChannel, usePermissions, useQuery, useQueryClient } from '@vendure/dashboard';
+import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { markHandled } from './handled-orders';
@@ -206,6 +207,10 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
     const [rejecting, setRejecting] = useState<RejectMode | null>(null);
     // ECOMM-173: tras «Rechazar y liberar reserva» se pregunta si se reporta al cliente ante el GAD Cevallos.
     const [reportFor, setReportFor] = useState<RejectedPayment | null>(null);
+    // ECOMM-175 (B2): solo el administrador del taller reporta; el despachador y el superadministrador no ven el modal.
+    const { hasPermissions } = usePermissions();
+    const { channels } = useAuth();
+    const canReport = hasPermissions(['UpdateSeller']) && !isSuperadmin(channels);
     const { busy, action } = useAction(refetch);
     useEffect(() => { setReason(''); setRejecting(null); }, [order?.id]);
 
@@ -311,7 +316,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                     <Button variant={rejecting === 'release' ? 'destructive' : 'default'} disabled={busy || reason.trim().length < 5}
                         onClick={() => void action(async () => {
                             await api.mutate(`mutation Reject($id: ID!, $reason: String!, $keep: Boolean) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason, keepReservation: $keep) }`, { id: order.id, reason, keep: rejecting === 'keep' });
-                            if (rejecting === 'release') setReportFor({ code: order.code, customer: order.customer, reason: reason.trim() });
+                            if (rejecting === 'release' && canReport) setReportFor({ code: order.code, customer: order.customer, reason: reason.trim() });
                             setRejecting(null); setReason('');
                         },
                             rejecting === 'keep' ? 'Comprobante rechazado: la reserva sigue vigente y el comprador puede enviar otro.' : 'Comprobante rechazado y reserva liberada.')}>
@@ -320,7 +325,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                     <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(null); setReason(''); }}>Cancelar</Button>
                     <p className="w-full text-xs text-muted-foreground">{rejecting === 'keep'
                         ? 'El comprador recibe el motivo por correo y, en la tienda, un aviso para volver a ingresar sus datos de pago. El plazo de la reserva no cambia: si necesita más tiempo, súmalo arriba.'
-                        : 'Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo. Luego puedes reportarlo ante el GAD Cevallos.'}</p>
+                        : `Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo.${canReport ? ' Luego puedes reportarlo ante el GAD Cevallos.' : ''}`}</p>
                 </div>}
             </div>}
             {order.state === 'ArrangingPayment' && (!order.operation.status || order.operation.status === 'REJECTED') && <form onSubmit={event => void upload(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2">

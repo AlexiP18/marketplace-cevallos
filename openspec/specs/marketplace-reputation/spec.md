@@ -59,11 +59,20 @@ El taller SHALL poder retirar un strike que registró a un cliente y el GAD Ceva
 - **THEN** el servidor lo rechaza: solo el GAD Cevallos revisa su caso
 
 ### Requirement: Reporte del cliente al rechazar un pago
-Después de «Rechazar y liberar reserva», el taller SHALL poder reportar al cliente. El reporte SHALL registrar un strike y abrir un caso con la evidencia del comprobante. Sin un comprobante rechazado, el servidor SHALL rechazar el reporte.
+Después de «Rechazar y liberar reserva», el administrador del taller SHALL poder reportar al cliente; el despachador y el superadministrador no SHALL hacerlo. El reporte SHALL registrar un strike y abrir un caso con la evidencia del comprobante y el total del pedido. Sin un comprobante rechazado, o con un strike vigente del mismo taller a ese cliente, el servidor SHALL rechazar el reporte.
 
 #### Scenario: Comprobante adulterado
-- **WHEN** el despachador rechaza un comprobante, libera la reserva y reporta al cliente
+- **WHEN** el administrador del taller rechaza un comprobante, libera la reserva y reporta al cliente
 - **THEN** el cliente recibe un strike y el GAD Cevallos ve el caso con la imagen del comprobante
+
+#### Scenario: Segundo reporte del mismo taller
+- **GIVEN** un cliente con un strike vigente del taller A
+- **WHEN** el taller A intenta reportarlo por otro pedido
+- **THEN** el servidor lo rechaza hasta que ese strike se anule o se resuelva
+
+#### Scenario: Despachador
+- **WHEN** el despachador rechaza un comprobante y libera la reserva
+- **THEN** no ve el modal de reporte y el servidor rechaza el reporte
 
 ### Requirement: Decisión final del GAD Cevallos
 Solo el GAD Cevallos SHALL decidir los casos, con una nota. En un reporte SHALL poder mantener el strike, suspender la cuenta del cliente o anular el strike. Una cuenta suspendida SHALL quedar bloqueada hasta «Restituir acceso».

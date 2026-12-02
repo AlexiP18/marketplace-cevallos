@@ -277,6 +277,7 @@ export class WarehouseService {
         if (!record || record.details.status !== 'PENDING' || order.state !== 'ArrangingPayment') throw new UserInputError('El pedido no tiene un comprobante pendiente de revisión.');
         if ((order.payments || []).some(payment => ['Settled', 'Authorized'].includes(payment.state))) throw new UserInputError('El pedido ya tiene un pago registrado. Revisa sus pagos antes de continuar.');
         if (approve && record.details.amount !== order.totalWithTax) throw new UserInputError('El total del pedido cambió. Adjunta un comprobante actualizado.');
+        const totalAtReview = order.totalWithTax;
         if (!approve && (reason.trim().length < 5 || reason.length > 500)) throw new UserInputError('Indica un motivo de rechazo de entre 5 y 500 caracteres.');
         if (!approve && keepReservation) {
             // ECOMM-164: «Rechazar y retener reserva». El pedido sigue esperando el pago con sus pares reservados y el mismo
@@ -292,7 +293,9 @@ export class WarehouseService {
             ? await this.orderService.addManualPaymentToOrder(ctx, { orderId, method: 'transferencia-validada', transactionId: record.details.reference, metadata: { institution: record.details.institution } })
             : await this.orderService.cancelOrder(ctx, { orderId, reason: reason.trim(), cancelShipping: true });
         if (isGraphQlErrorResult(result)) throw new UserInputError(result.message);
-        record.details = { ...record.details, status: approve ? 'APPROVED' : 'REJECTED', reason: reason.trim(), reviewedBy: String(ctx.activeUserId), reviewedAt: new Date().toISOString() };
+        // ECOMM-175: el total del pedido al revisarlo; al liberar la reserva el pedido queda cancelado y su total en 0
+        // (lo usa la evidencia del reporte ante el GAD Cevallos).
+        record.details = { ...record.details, status: approve ? 'APPROVED' : 'REJECTED', reason: reason.trim(), orderTotal: totalAtReview, reviewedBy: String(ctx.activeUserId), reviewedAt: new Date().toISOString() };
         await repo.save(record);
         return true;
     }

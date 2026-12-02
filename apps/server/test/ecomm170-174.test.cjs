@@ -87,7 +87,7 @@ test('ECOMM-173: el reporte exige el comprobante rechazado y guarda la evidencia
     assert.match(service, /if \(decision === 'SUSPEND_ACCOUNT'\) \{\n\s+record\.suspended = true;\n\s+await this\.reputation\.revokeCustomerSessions/);
     const resolver = read('src/plugins/reputation/api/reputation.resolver.ts');
     assert.match(resolver, /@Allow\(Permission\.SuperAdmin\) @Transaction\(\) @Mutation\(\)\n\s+decideReputationCase/);
-    assert.match(resolver, /@Allow\('ManageWarehouseDispatch' as Permission\) @Transaction\(\) @Mutation\(\)\n\s+reportCustomerFromPayment/);
+    assert.match(resolver, /@Allow\(Permission\.UpdateSeller\) @Transaction\(\) @Mutation\(\)\n\s+reportCustomerFromPayment/, 'ECOMM-175: solo el administrador del taller');
     assert.match(resolver, /@Allow\(Permission\.Owner\) @Transaction\(\) @Mutation\(\)\n\s+submitReputationClaim/);
     const migration = read('src/migrations/1791779900000-reputation-cases.ts');
     assert.match(migration, /CREATE UNIQUE INDEX "UQ_marketplace_reputation_case_open" ON "marketplace_reputation_case" \("orderCode", "kind"\) WHERE "status" = 'OPEN'/);
@@ -98,7 +98,8 @@ test('ECOMM-173: el reporte exige el comprobante rechazado y guarda la evidencia
 
 test('ECOMM-173: tras «Rechazar y liberar reserva» se pregunta si se reporta al cliente', () => {
     const page = read('src/plugins/warehouse/dashboard/dispatch-page.tsx');
-    assert.match(page, /if \(rejecting === 'release'\) setReportFor\(\{ code: order\.code, customer: order\.customer, reason: reason\.trim\(\) \}\);/);
+    assert.match(page, /if \(rejecting === 'release' && canReport\) setReportFor\(\{ code: order\.code, customer: order\.customer, reason: reason\.trim\(\) \}\);/);
+    assert.match(page, /const canReport = hasPermissions\(\['UpdateSeller'\]\) && !isSuperadmin\(channels\);/, 'ECOMM-175: el despachador no ve el modal');
     assert.match(page, /<ReportCustomerDialog payment=\{reportFor\} onClose=\{\(\) => setReportFor\(null\)\} \/>/);
     const dialog = read('src/plugins/warehouse/dashboard/report-customer-dialog.tsx');
     assert.match(dialog, />No reportar</);

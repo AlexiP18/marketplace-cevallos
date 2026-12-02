@@ -8,7 +8,7 @@ async function main() {
     assert.equal(process.env.APP_ENV, 'dev');
     const files = process.argv.slice(2);
     assert.ok(files.length);
-    for (const file of files) assert.match(file, /^(marketplace\.integration|marketplace-latency\.benchmark|catalog-search\.integration|catalog-contract\.integration|checkout-stock\.integration|coupons\.integration)\.ts$/);
+    for (const file of files) assert.match(file, /^(marketplace\.integration|marketplace-latency\.benchmark|catalog-search\.integration|catalog-contract\.integration|checkout-stock\.integration|coupons\.integration|reputation-cases\.integration)\.ts$/);
     const database = `vendure_mq_test_${Date.now()}`, prefix = `mq-test-${database}`;
     const docker = (...args) => execFileSync('docker', args, {maxBuffer: 150 * 1024 * 1024});
     const postgres = 'vendure-prueba-postgres_db-1', user = process.env.DB_USERNAME;

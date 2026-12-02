@@ -10,6 +10,8 @@ import {
 import { ReputationService } from './reputation.service';
 
 const UNIQUE_VIOLATION = '23505';
+export const REPORT_OWNER_ONLY = 'Solo el administrador del taller puede reportar a un cliente ante el GAD Cevallos.';
+export const REPORT_ALREADY_ACTIVE = 'Tu taller ya tiene un strike vigente con este cliente. Mientras siga vigente no puedes sumar otro reporte; el GAD Cevallos revisa el caso.';
 /** Estados de un pedido que todavía es un carrito: no admite reclamo. */
 const OPEN_CART_STATES = ['Created', 'Draft', 'AddingItems'];
 
@@ -69,18 +71,28 @@ export class ReputationCaseService {
         const reason = text(input.reason, 'qué pasó con el pago');
         const profile = await this.sellerProfiles.findByChannel(ctx, ctx.channelId);
         if (!profile) throw new ForbiddenError();
+        // ECOMM-175 (B2): solo el administrador del taller reporta; ni el despachador ni el superadministrador.
+        const [owner] = await this.connection.getRepository(ctx, ReputationCase).query(
+            `SELECT a."userId" FROM seller_profile sp JOIN administrator a ON a.id = sp."administratorId" WHERE sp.id = $1 AND a."deletedAt" IS NULL`, [profile.id]);
+        if (!owner || !ctx.activeUserId || String(owner.userId) !== String(ctx.activeUserId)) throw new UserInputError(REPORT_OWNER_ONLY);
         const order = await this.reputation.ownOrder(ctx, input.orderCode);
+        // ECOMM-175 (B2): un strike vigente por reporte entre el taller y el cliente. Hasta que el GAD Cevallos lo anule
+        // o se resuelva, el taller no suma otro: un solo taller no llega a bloquear a un cliente con sus reportes.
+        const [active] = await this.connection.getRepository(ctx, ReputationCase).query(
+            `SELECT 1 FROM marketplace_reputation_strike WHERE target = 'CUSTOMER' AND "sellerProfileId" = $1 AND "customerId" = $2 AND status = 'ACTIVE' LIMIT 1`,
+            [Number(profile.id), order.customerId]);
+        if (active) throw new UserInputError(REPORT_ALREADY_ACTIVE);
         // También comprueba que quien reporta administra o despacha el almacén del pedido.
         const evidence = await this.warehouse.proofEvidence(ctx, order.id);
         if (!evidence || evidence.details.status !== 'REJECTED') throw new UserInputError('Solo se reporta al cliente después de rechazar su comprobante.');
         const strikeId = await this.reputation.createCustomerStrike(ctx, Number(profile.id), order, input.category, reason);
-        const [total] = await this.connection.rawConnection.query(`SELECT "totalWithTax", "currencyCode" FROM "order" WHERE id = $1`, [order.id]);
+        const [total] = await this.connection.rawConnection.query(`SELECT ("subTotalWithTax" + "shippingWithTax") AS "totalWithTax", "currencyCode" FROM "order" WHERE id = $1`, [order.id]);
         try {
             const saved = await this.repo(ctx).save(new ReputationCase({
                 kind: 'REPORT', status: 'OPEN', sellerProfileId: Number(profile.id), customerId: order.customerId, orderId: order.id, orderCode: order.code,
                 strikeId, category: input.category, description: reason, requestStrike: false,
                 evidence: {
-                    amount: evidence.details.amount ?? null, orderTotal: total?.totalWithTax ?? null, currencyCode: total?.currencyCode ?? null,
+                    amount: evidence.details.amount ?? null, orderTotal: evidence.details.orderTotal ?? total?.totalWithTax ?? null, currencyCode: total?.currencyCode ?? null,
                     institution: evidence.details.institution ?? null, reference: evidence.details.reference ?? null,
                     rejectionReason: evidence.details.reason ?? null, uploadedAt: evidence.details.uploadedAt ?? null,
                     uploadedBy: evidence.details.uploadedBy ?? null, reviewedAt: evidence.details.reviewedAt ?? null,
@@ -215,7 +227,7 @@ export class ReputationCaseService {
                     (SELECT count(*)::int FROM marketplace_reputation_strike x WHERE x.target = 'CUSTOMER' AND x."customerId" = k."customerId" AND x.status = 'ACTIVE') AS "customerActive",
                     (SELECT count(*)::int FROM marketplace_reputation_strike x WHERE x.target = 'CUSTOMER' AND x."customerId" = k."customerId") AS "customerTotal",
                     (SELECT count(*)::int FROM marketplace_reputation_strike x WHERE x.target = 'SELLER' AND x."sellerProfileId" = k."sellerProfileId" AND x.status = 'ACTIVE') AS "workshopActive",
-                    o.state AS "orderState", o."totalWithTax" AS "orderTotal", o."currencyCode"
+                    o.state AS "orderState", (o."subTotalWithTax" + o."shippingWithTax") AS "orderTotal", o."currencyCode"
                FROM marketplace_reputation_case k
                JOIN seller_profile sp ON sp.id = k."sellerProfileId"
                JOIN customer c ON c.id = k."customerId"
@@ -242,7 +254,8 @@ export class ReputationCaseService {
         const decisions = CASE_DECISIONS[row.kind];
         return {
             id: row.id, createdAt: row.createdAt, kind: row.kind, status: row.status, orderCode: row.orderCode,
-            orderState: row.orderState, orderTotal: row.orderTotal, currencyCode: row.currencyCode,
+            // Un pedido cancelado tiene total 0: vale el total guardado en la evidencia al revisar el comprobante.
+            orderState: row.orderState, orderTotal: typeof row.evidence?.orderTotal === 'number' ? row.evidence.orderTotal : row.orderTotal, currencyCode: row.currencyCode,
             workshopId: row.sellerProfileId, workshopName: row.workshopName, workshopActiveStrikes: Number(row.workshopActive),
             customerId: row.customerId, customerName: row.customerName ?? row.customerEmail, customerEmail: row.customerEmail,
             customerActiveStrikes: Number(row.customerActive), customerTotalStrikes: Number(row.customerTotal), customerSuspended: row.suspended,

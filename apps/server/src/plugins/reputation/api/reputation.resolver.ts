@@ -19,8 +19,8 @@ export class AdminReputationResolver {
         return this.cases.caseProof(ctx, id);
     }
 
-    /** Quien revisa los pagos del almacén (administrador o despachador); el servicio lo comprueba. */
-    @Allow('ManageWarehouseDispatch' as Permission) @Transaction() @Mutation()
+    /** ECOMM-175 (B2): solo el administrador del taller; el servicio comprueba que sea el dueño del canal. */
+    @Allow(Permission.UpdateSeller) @Transaction() @Mutation()
     reportCustomerFromPayment(@Ctx() ctx: RequestContext, @Args('input') input: { orderCode: string; category: string; reason: string }) {
         return this.cases.reportCustomer(ctx, input);
     }
@@ -30,8 +30,7 @@ export class AdminReputationResolver {
         return this.cases.decide(ctx, id, decision, note, Boolean(annulCustomerStrike));
     }
 
-    /** ECOMM-173: también quien revisa los pagos del almacén, para reportar al cliente. */
-    @Allow(Permission.UpdateSeller, 'ManageWarehouseDispatch' as Permission) @Query()
+    @Allow(Permission.UpdateSeller) @Query()
     reputationCategories(@Args('target') target: StrikeTarget) {
         return strikeCategories(target);
     }

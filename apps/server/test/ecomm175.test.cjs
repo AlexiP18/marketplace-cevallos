@@ -83,3 +83,12 @@ test('ECOMM-175 (B5): los estados de los pedidos de una página salen de una sol
     await service.effectiveState({ req: {} }, { id: 4, state: 'PaymentSettled' });
     assert.equal(queries.length, 2, 'cada petición tiene su propia consulta');
 });
+
+test('ECOMM-175 (B2): reporta solo el administrador del taller y con un strike vigente por taller y cliente', () => {
+    const service = read('src/plugins/reputation/services/reputation-case.service.ts');
+    assert.match(service, /String\(owner\.userId\) !== String\(ctx\.activeUserId\)\) throw new UserInputError\(REPORT_OWNER_ONLY\)/);
+    assert.match(service, /"sellerProfileId" = \$1 AND "customerId" = \$2 AND status = 'ACTIVE'/);
+    assert.ok(service.indexOf('REPORT_ALREADY_ACTIVE);') < service.indexOf('createCustomerStrike('), 'se comprueba antes de registrar el strike');
+    const permissions = Reflect.getMetadata('__permissions__', require('../src/plugins/reputation/api/reputation.resolver').AdminReputationResolver.prototype.reportCustomerFromPayment);
+    assert.deepEqual(permissions, ['UpdateSeller'], 'el despachador (ManageWarehouseDispatch) no tiene acceso');
+});

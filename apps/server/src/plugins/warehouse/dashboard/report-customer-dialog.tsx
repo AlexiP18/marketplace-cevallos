@@ -56,7 +56,7 @@ export function ReportCustomerDialog({ payment, onClose }: { payment: RejectedPa
                 <DialogTitle className="flex items-center gap-2"><ShieldAlert className="size-5 text-destructive" aria-hidden="true" />¿Reportar a {payment?.customer || 'este cliente'}?</DialogTitle>
                 <DialogDescription>
                     Rechazaste el comprobante del pedido <span className="font-mono">{payment?.code}</span>. Si crees que el cliente actuó de mala fe, repórtalo:
-                    se le registra un strike (con 3, de tu taller o de otros, su cuenta se bloquea) y el GAD Cevallos revisa el caso con el comprobante como
+                    se le registra un strike (con 3, de tu taller o de otros, su cuenta se bloquea; tu taller suma uno vigente como máximo) y el GAD Cevallos revisa el caso con el comprobante como
                     evidencia. El GAD Cevallos decide si mantiene el strike, suspende la cuenta o lo anula. El cliente puede presentar un reclamo.
                 </DialogDescription>
             </DialogHeader>
