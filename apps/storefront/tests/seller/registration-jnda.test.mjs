@@ -5,14 +5,10 @@ import {readFileSync} from 'node:fs';
 const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
 const locales = ['es', 'en', 'de'];
 
-test('ECOMM-136: la calificación JNDA de otro taller se avisa en su campo, al pasar del paso 2 y al registrar', () => {
-    const actions = read('features/seller/actions.ts');
-    assert.match(actions, /export async function jndaTaken\(value: string\): Promise<boolean>/);
-    assert.match(actions, /sellerJndaAvailable\(value:\$value\)/);
+test('ECOMM-136: la calificación JNDA de otro taller se avisa en su campo al registrar (ECOMM-176: sin consulta previa)', () => {
     const form = read('features/seller/seller-registration-form.tsx');
-    assert.match(form, /form\.setError\('calificacionArtesanalJnda', \{ message: t\('jndaTaken'\) \}, \{ shouldFocus: true \}\)/);
-    assert.match(form, /if \(isValid && currentStep === 2\) \{/);
-    assert.match(form, /if \(await jndaIsTaken\(data\.calificacionArtesanalJnda\)\) \{\s*setCheckingAccounts\(false\);\s*setCurrentStep\(2\);/);
+    assert.match(form, /if \(\/JNDA\/\.test\(message\)\) \{\n\s+setCurrentStep\(2\);\n\s+form\.setError\('calificacionArtesanalJnda', \{ message: t\('jndaTaken'\) \}, \{ shouldFocus: true \}\)/);
+    assert.doesNotMatch(read('features/seller/actions.ts'), /sellerJndaAvailable/);
     for (const locale of locales) {
         const {SellerRegistration} = JSON.parse(read(`features/seller/messages/${locale}.json`));
         assert.ok(SellerRegistration.jndaTaken, `${locale}.jndaTaken`);

@@ -17,6 +17,7 @@ type StrikeRow = {
 /** Estados de un pedido que el comprador ya confirmó: un carrito o un borrador todavía no admiten strike. */
 const OPEN_CART_STATES = ['Created', 'Draft', 'AddingItems'];
 const UNIQUE_VIOLATION = '23505';
+export const WORKSHOP_STRIKE_ACTIVE = 'Tu taller ya tiene un strike vigente con este cliente. Mientras siga vigente no puedes registrar otro; si persiste el problema, el GAD Cevallos revisa el caso.';
 
 const text = (value: string | null | undefined, what: string) => {
     const checked = validateStrikeText(value, what);
@@ -260,9 +261,13 @@ export class ReputationService {
         const summary = await this.customerSummary(ctx, order.customerId);
         const [existing] = await this.repo(ctx).query(
             `SELECT 1 FROM marketplace_reputation_strike WHERE target = 'CUSTOMER' AND "orderId" = $1 AND status = 'ACTIVE' LIMIT 1`, [order.id]);
+        const [workshopActive] = await this.repo(ctx).query(
+            `SELECT 1 FROM marketplace_reputation_strike WHERE target = 'CUSTOMER' AND "sellerProfileId" = $1 AND "customerId" = $2 AND status = 'ACTIVE' LIMIT 1`,
+            [profileId, order.customerId]);
         return {
             orderId: order.id, orderCode: order.code, state: order.state, customerId: summary.customerId, customerName: summary.name,
             active: summary.active, max: summary.max, blocked: summary.blocked, alreadyStruck: !!existing, workshopId: profileId,
+            workshopStrikeActive: !!workshopActive,
         };
     }
 
@@ -327,6 +332,17 @@ export class ReputationService {
     }
 
     /**
+     * ECOMM-176: un taller tiene como máximo un strike vigente por cliente, sea de un reporte o registrado en Reputación.
+     * Así un solo taller no bloquea a un cliente (hacen falta strikes de varios talleres o la decisión del GAD Cevallos).
+     */
+    async assertNoActiveStrikeFromWorkshop(ctx: RequestContext, profileId: number, customerId: number) {
+        const [active] = await this.repo(ctx).query(
+            `SELECT 1 FROM marketplace_reputation_strike WHERE target = 'CUSTOMER' AND "sellerProfileId" = $1 AND "customerId" = $2 AND status = 'ACTIVE' LIMIT 1`,
+            [profileId, customerId]);
+        if (active) throw new UserInputError(WORKSHOP_STRIKE_ACTIVE);
+    }
+
+    /**
      * Registra el strike de un taller al cliente de su pedido y, con el tercero, cierra sus sesiones. Quien llama ya
      * comprobó que el pedido es del taller y validó el motivo. Devuelve el id del strike.
      */
@@ -335,6 +351,7 @@ export class ReputationService {
         await this.repo(ctx).query(`SELECT id FROM customer WHERE id = $1 FOR UPDATE`, [order.customerId]);
         const active = await this.activeCount(ctx, 'CUSTOMER', order.customerId);
         if (active >= MAX_STRIKES) throw new UserInputError('Este cliente ya tiene 3 strikes y su cuenta está bloqueada.');
+        await this.assertNoActiveStrikeFromWorkshop(ctx, profileId, order.customerId);
         let saved: ReputationStrike;
         try {
             saved = await this.repo(ctx).save(new ReputationStrike({

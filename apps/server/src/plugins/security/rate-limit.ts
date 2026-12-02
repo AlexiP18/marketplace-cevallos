@@ -45,10 +45,6 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
         { name: 'seller-all-hour', key: () => 'all', limit: 20, windowMs: HOUR, countOn: 'success' },
         { name: 'seller-all-day', key: () => 'all', limit: 50, windowMs: 24 * HOUR, countOn: 'success' },
     ],
-    // ECOMM-134: consultar si una cuenta ya es de otro taller, por origen.
-    sellerBankAccountAvailable: [{ name: 'bank-account', key: (_args, req) => req.ip || '-', limit: 30, windowMs: HOUR, countOn: 'attempt' }],
-    // ECOMM-136: la comprobación de la calificación JNDA no debe servir para recorrer los números registrados.
-    sellerJndaAvailable: [{ name: 'jnda', key: (_args, req) => req.ip || '-', limit: 20, windowMs: HOUR, countOn: 'attempt' }],
     // ECOMM-175 (auditoría B1): probar códigos de cupón. Cuenta los fallos por sesión del comprador y por origen.
     applyWorkshopCoupon: [
         { name: 'coupon', key: (_args, req) => fingerprint(req.authorization), limit: 10, windowMs: HOUR, countOn: 'failure' },

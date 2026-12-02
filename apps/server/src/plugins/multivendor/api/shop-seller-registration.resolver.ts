@@ -25,17 +25,7 @@ export class ShopSellerRegistrationResolver {
         return this.consents.document(code);
     }
 
-    @Allow(Permission.Public)
-    @Query()
-    sellerBankAccountAvailable(@Ctx() ctx: RequestContext, @Args('bankName') bankName: string, @Args('accountNumber') accountNumber: string) {
-        return this.sellerRegistrationService.isBankAccountAvailable(ctx, bankName, accountNumber);
-    }
 
-    @Allow(Permission.Public)
-    @Query()
-    sellerJndaAvailable(@Ctx() ctx: RequestContext, @Args('value') value: string) {
-        return this.sellerRegistrationService.isJndaAvailable(ctx, value);
-    }
 
     @Allow(Permission.Public)
     @Mutation()

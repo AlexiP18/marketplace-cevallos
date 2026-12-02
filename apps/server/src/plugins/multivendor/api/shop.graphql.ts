@@ -38,12 +38,7 @@ export const shopApiExtensions = gql`
 
         "Un documento legal público, por ejemplo PERSONAL_DATA_POLICY (ECOMM-134)."
         legalDocument(code: String!): LegalDocument
-
-        "Falso si la cuenta (institución y número) ya es de otro taller; el registro lo vuelve a comprobar (ECOMM-134)."
-        sellerBankAccountAvailable(bankName: String!, accountNumber: String!): Boolean!
-
-        "Falso si el N.° de calificación artesanal JNDA ya es de otro taller; el registro lo vuelve a comprobar (ECOMM-136)."
-        sellerJndaAvailable(value: String!): Boolean!
+        # ECOMM-176 (auditoría B3): sin consultas públicas de cuentas bancarias ni de la calificación JNDA; las comprueba registerSeller.
     }
 
     "Documento legal versionado (ECOMM-134). Cada página es una lista de bloques: heading, paragraph, list o link."

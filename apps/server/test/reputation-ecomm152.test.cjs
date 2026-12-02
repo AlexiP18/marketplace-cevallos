@@ -79,6 +79,8 @@ function harness({ strikes = [], orders = [], profiles = [{ id: 4, status: 'ACTI
             // ECOMM-173: nadie está suspendido en estas pruebas; «Restituir acceso» levanta la suspensión.
             if (/^\s*SELECT 1 FROM marketplace_reputation_case/.test(sql)) return [];
             if (/^\s*UPDATE marketplace_reputation_case/.test(sql)) return [];
+            // ECOMM-176: un strike vigente por taller y cliente.
+            if (/"sellerProfileId" = \$1 AND "customerId" = \$2 AND status = 'ACTIVE'/.test(sql)) return state.strikes.some(strike => strike.target === 'CUSTOMER' && strike.sellerProfileId === params[0] && strike.customerId === params[1] && strike.status === 'ACTIVE') ? [{}] : [];
             if (/SELECT 1 FROM marketplace_reputation_strike/.test(sql)) return state.strikes.some(strike => strike.orderId === params[0] && strike.status === 'ACTIVE') ? [{}] : [];
             if (/^\s*UPDATE marketplace_reputation_strike/.test(sql)) {
                 for (const strike of state.strikes) if (params[3].includes(strike.id) && strike.status === 'ACTIVE') Object.assign(strike, { status: params[0], closedReason: params[1] });
@@ -127,7 +129,8 @@ const reason = 'Reservó el lunes y no pagó en el plazo.';
 
 test('ECOMM-152: el taller registra un strike por pedido suyo; el tercero (de cualquier taller) bloquea al cliente', async () => {
     const orders = [{ id: 103, code: 'P103', state: 'Cancelled', customerId: 30 }, { id: 104, code: 'P104', state: 'AddingItems', customerId: 30 }];
-    const { service, state } = harness({ strikes: [customerStrike(101, 8), customerStrike(102)], orders });
+    // ECOMM-176: los dos strikes previos son de otros talleres; el taller 4 puede registrar uno.
+    const { service, state } = harness({ strikes: [customerStrike(101, 8), customerStrike(102, 9)], orders });
     await assert.rejects(service.issueCustomerStrike(superadmin, { orderCode: 'P103', category: 'NO_PAGO', reason }), /Forbidden|permiso/i, 'el GAD Cevallos no registra strikes a clientes');
     await assert.rejects(service.issueCustomerStrike(workshop, { orderCode: 'P103', category: 'PEDIDO_NO_ENTREGADO', reason }), /Elige el motivo/);
     await assert.rejects(service.issueCustomerStrike(workshop, { orderCode: 'P103', category: 'NO_PAGO', reason: 'corto' }), /al menos 10/);
@@ -137,6 +140,15 @@ test('ECOMM-152: el taller registra un strike por pedido suyo; el tercero (de cu
     assert.ok(state.locks.includes('customer'), 'bloquea la fila del cliente para no pasar de 3');
     assert.deepEqual(state.revoked, [30], 'el tercer strike cierra sus sesiones');
     await assert.rejects(service.issueCustomerStrike(workshop, { orderCode: 'P103', category: 'NO_PAGO', reason }), /ya tiene 3 strikes/);
+});
+
+test('ECOMM-176: un taller tiene como máximo un strike vigente por cliente', async () => {
+    const orders = [{ id: 103, code: 'P103', state: 'Cancelled', customerId: 30 }];
+    const { service, state } = harness({ strikes: [customerStrike(101)], orders });
+    await assert.rejects(service.issueCustomerStrike(workshop, { orderCode: 'P103', category: 'NO_PAGO', reason }), /ya tiene un strike vigente con este cliente/);
+    state.strikes[0].status = 'ANNULLED';
+    const strike = await service.issueCustomerStrike(workshop, { orderCode: 'P103', category: 'NO_PAGO', reason });
+    assert.equal(strike.status, 'ACTIVE', 'con el anterior anulado, registra otro');
 });
 
 test('ECOMM-152: un pedido admite un solo strike al cliente', async () => {

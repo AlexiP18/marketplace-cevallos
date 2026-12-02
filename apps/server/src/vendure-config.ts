@@ -183,7 +183,7 @@ export const config: VendureConfig = {
     },
 
     plugins: [
-        SecurityPlugin.init({ secret: process.env.JWT_SECRET || '', production: !IS_DEV, publicOrigin: process.env.PUBLIC_API_ORIGIN }),
+        SecurityPlugin.init({ secret: process.env.JWT_SECRET || '', production: !IS_DEV, publicOrigin: process.env.PUBLIC_API_ORIGIN, rateLimitRedis: { host: redis.host, port: redis.port, password: redis.password, prefix: queuePrefix } }),
         // Auditoría S13: el IDE de GraphQL solo en desarrollo.
         ...(IS_DEV ? [GraphiqlPlugin.init()] : []),
         AssetServerPlugin.init({

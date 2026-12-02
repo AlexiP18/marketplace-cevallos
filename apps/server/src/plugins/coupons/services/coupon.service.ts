@@ -64,19 +64,25 @@ export class CouponService {
         );
     }
 
-    /** Usos de un cupón: pedidos de su taller ya reservados que lo llevan. */
-    private async uses(ctx: RequestContext, channelId: number, code: string): Promise<number> {
-        const [row] = await this.repo(ctx).query(
-            `SELECT count(*)::int AS count FROM "order" o
-              WHERE o.type = 'Seller' AND o."orderPlacedAt" IS NOT NULL AND o.state <> 'Cancelled'
-                AND (',' || upper(o."couponCodes") || ',') LIKE $2
-                AND EXISTS (SELECT 1 FROM order_channels_channel oc WHERE oc."orderId" = o.id AND oc."channelId" = $1)`,
-            [channelId, `%,${code.toUpperCase()},%`],
+    /**
+     * Usos de los cupones: pedidos de su taller ya reservados en los que se aplicó la promoción. ECOMM-176 (auditoría B6):
+     * una sola consulta agrupada por la tabla de promociones del pedido (con índice), en lugar de recorrer los pedidos
+     * con `LIKE` una vez por cupón.
+     */
+    private async usesByPromotion(ctx: RequestContext, promotionIds: number[]): Promise<Map<number, number>> {
+        if (!promotionIds.length) return new Map();
+        const rows: Array<{ promotionId: number; uses: number }> = await this.repo(ctx).query(
+            `SELECT op."promotionId", count(DISTINCT o.id)::int AS uses
+               FROM order_promotions_promotion op
+               JOIN "order" o ON o.id = op."orderId"
+              WHERE op."promotionId" = ANY($1::int[]) AND o.type = 'Seller' AND o."orderPlacedAt" IS NOT NULL AND o.state <> 'Cancelled'
+              GROUP BY op."promotionId"`,
+            [promotionIds],
         );
-        return Number(row?.count ?? 0);
+        return new Map(rows.map(row => [Number(row.promotionId), Number(row.uses)]));
     }
 
-    private async view(ctx: RequestContext, row: CouponRow) {
+    private async view(ctx: RequestContext, row: CouponRow, uses?: Map<number, number>) {
         const action = couponAction(JSON.parse(row.actions || '[]'));
         const variantIds = (action?.variantIds ?? []).map(Number).filter(Number.isFinite);
         const products: Array<{ id: number; name: string }> = variantIds.length ? await this.repo(ctx).query(
@@ -88,7 +94,7 @@ export class CouponService {
             // La promoción cuenta el pedido del taller y el principal: el límite real es la mitad (ver `create`).
             usageLimit: row.usageLimit ? Math.floor(row.usageLimit / 2) : null,
             perCustomerUsageLimit: row.perCustomerUsageLimit ? Math.floor(row.perCustomerUsageLimit / 2) : null,
-            uses: await this.uses(ctx, row.channelId, row.couponCode), createdAt: row.createdAt, workshop: row.workshop,
+            uses: (uses ?? await this.usesByPromotion(ctx, [Number(row.promotionId)])).get(Number(row.promotionId)) ?? 0, createdAt: row.createdAt, workshop: row.workshop,
             products: products.map(product => ({ id: String(product.id), name: product.name })),
         };
     }
@@ -96,7 +102,8 @@ export class CouponService {
     /** Cupones del taller del canal activo; el superadministrador ve todos. */
     async list(ctx: RequestContext) {
         const rows = this.isSuperadmin(ctx) ? await this.rows(ctx, 'TRUE', []) : await this.rows(ctx, 'c."sellerProfileId" = $1', [Number((await this.ownProfile(ctx)).id)]);
-        return Promise.all(rows.map(row => this.view(ctx, row)));
+        const uses = await this.usesByPromotion(ctx, rows.map(row => Number(row.promotionId)));
+        return Promise.all(rows.map(row => this.view(ctx, row, uses)));
     }
 
     /** Productos del taller para elegir en el cupón. */

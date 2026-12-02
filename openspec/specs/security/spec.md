@@ -75,11 +75,12 @@ El dueño y el personal de un taller SHALL iniciar sesión en el dashboard solo 
 - **THEN** la siguiente petición con esa sesión responde 401 y un nuevo inicio de sesión muestra «Tu taller está suspendido»
 
 ### Requirement: Límite de intentos
-La API SHALL limitar los intentos de inicio de sesión (contando solo los fallidos, por usuario y origen), restablecimiento de contraseña, registro de clientes y talleres y envío de comprobantes. Los topes globales de registro SHALL contar solo los registros creados. Al superar el límite SHALL responder «Demasiados intentos» sin bloquear a otros usuarios ni orígenes.
+La API SHALL limitar los intentos de inicio de sesión (contando solo los fallidos, por usuario y origen), restablecimiento de contraseña, registro de clientes y talleres, envío de comprobantes y cupones. Los topes globales de registro SHALL contar solo los registros creados. Al superar el límite SHALL responder «Demasiados intentos» sin bloquear a otros usuarios ni orígenes.
 
 #### Scenario: Contraseña equivocada repetida
 - **WHEN** alguien intenta 11 veces en 15 minutos iniciar sesión con el mismo usuario
 - **THEN** el intento 11 responde «Demasiados intentos. Espera unos minutos e inténtalo de nuevo»; otro usuario, y el mismo usuario desde otro origen, siguen pudiendo entrar
+
 
 ### Requirement: Tienda solo para clientes
 La Shop API SHALL rechazar el inicio de sesión de un usuario que sea administrador, sea superadministrador, de un taller o personal de bodega, con el error genérico de credenciales, sin importar el estado del taller.
@@ -103,3 +104,18 @@ Aplicar un cupón SHALL admitir como máximo 10 códigos fallidos por hora y ses
 #### Scenario: Diccionario de códigos
 - **WHEN** un comprador prueba 11 códigos inválidos en una hora
 - **THEN** el undécimo intento se rechaza con «Demasiados intentos» sin consultar el código
+
+### Requirement: Scripts permitidos en la tienda
+En producción, la política de seguridad de contenidos de la tienda SHALL permitir solo scripts propios y los del SDK de PayPal.
+
+#### Scenario: Script inyectado de otro dominio
+- **WHEN** una página de la tienda intenta cargar un script desde un dominio que no es la tienda ni PayPal
+- **THEN** el navegador lo bloquea
+
+### Requirement: Límite de intentos compartido
+Con Redis configurado, los contadores del límite de intentos SHALL compartirse entre los procesos de la API y conservarse tras un reinicio. Si Redis no responde, SHALL aplicarse el límite en memoria.
+
+#### Scenario: Reinicio de la API
+- **GIVEN** un comprador con 10 cupones fallidos en la última hora
+- **WHEN** la API se reinicia y vuelve a probar un cupón
+- **THEN** el intento sigue rechazado con «Demasiados intentos»

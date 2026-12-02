@@ -51,12 +51,13 @@ test('ECOMM-136: al editar el taller tampoco se puede usar la calificación de o
     assert.equal(saved.at(-1).calificacionArtesanalJnda, null);
 });
 
-test('ECOMM-136: el registro valida la calificación y la Shop API la expone con límite de intentos', () => {
+test('ECOMM-136: el registro valida la calificación; ECOMM-176 (B3): sin consulta pública que revele números ajenos', () => {
     const fs = require('node:fs');
     const source = fs.readFileSync(path.join(__dirname, '../src/plugins/multivendor/services/seller-registration.service.ts'), 'utf8');
     assert.match(source, /await this\.assertJndaAvailable\(ctx, input\.tax\.calificacionArtesanalJnda\)/);
     const schema = fs.readFileSync(path.join(__dirname, '../src/plugins/multivendor/api/shop.graphql.ts'), 'utf8');
-    assert.match(schema, /sellerJndaAvailable\(value: String!\): Boolean!/);
+    assert.doesNotMatch(schema, /sellerJndaAvailable|sellerBankAccountAvailable/);
     const { RATE_LIMIT_RULES } = require('../src/plugins/security/rate-limit');
-    assert.equal(RATE_LIMIT_RULES.sellerJndaAvailable[0].limit, 20);
+    assert.equal(RATE_LIMIT_RULES.sellerJndaAvailable, undefined);
+    assert.equal(RATE_LIMIT_RULES.sellerBankAccountAvailable, undefined);
 });

@@ -11,7 +11,6 @@ import { ReputationService } from './reputation.service';
 
 const UNIQUE_VIOLATION = '23505';
 export const REPORT_OWNER_ONLY = 'Solo el administrador del taller puede reportar a un cliente ante el GAD Cevallos.';
-export const REPORT_ALREADY_ACTIVE = 'Tu taller ya tiene un strike vigente con este cliente. Mientras siga vigente no puedes sumar otro reporte; el GAD Cevallos revisa el caso.';
 /** Estados de un pedido que todavía es un carrito: no admite reclamo. */
 const OPEN_CART_STATES = ['Created', 'Draft', 'AddingItems'];
 
@@ -76,12 +75,8 @@ export class ReputationCaseService {
             `SELECT a."userId" FROM seller_profile sp JOIN administrator a ON a.id = sp."administratorId" WHERE sp.id = $1 AND a."deletedAt" IS NULL`, [profile.id]);
         if (!owner || !ctx.activeUserId || String(owner.userId) !== String(ctx.activeUserId)) throw new UserInputError(REPORT_OWNER_ONLY);
         const order = await this.reputation.ownOrder(ctx, input.orderCode);
-        // ECOMM-175 (B2): un strike vigente por reporte entre el taller y el cliente. Hasta que el GAD Cevallos lo anule
-        // o se resuelva, el taller no suma otro: un solo taller no llega a bloquear a un cliente con sus reportes.
-        const [active] = await this.connection.getRepository(ctx, ReputationCase).query(
-            `SELECT 1 FROM marketplace_reputation_strike WHERE target = 'CUSTOMER' AND "sellerProfileId" = $1 AND "customerId" = $2 AND status = 'ACTIVE' LIMIT 1`,
-            [Number(profile.id), order.customerId]);
-        if (active) throw new UserInputError(REPORT_ALREADY_ACTIVE);
+        // ECOMM-175 (B2) y ECOMM-176: un strike vigente por taller y cliente (también lo comprueba `createCustomerStrike`).
+        await this.reputation.assertNoActiveStrikeFromWorkshop(ctx, Number(profile.id), order.customerId);
         // También comprueba que quien reporta administra o despacha el almacén del pedido.
         const evidence = await this.warehouse.proofEvidence(ctx, order.id);
         if (!evidence || evidence.details.status !== 'REJECTED') throw new UserInputError('Solo se reporta al cliente después de rechazar su comprobante.');

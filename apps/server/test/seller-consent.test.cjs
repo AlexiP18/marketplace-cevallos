@@ -72,8 +72,7 @@ test('cuenta bancaria única: institución y número normalizados; los talleres 
     await assert.doesNotReject(service.assertBankAccountsAvailable({}, [{ bankName: 'Banco Guayaquil', accountNumber: '999' }]), 'de un taller rechazado');
     await assert.doesNotReject(service.assertBankAccountsAvailable({}, [{ bankName: 'Banco Pichincha', accountNumber: '2200112233' }], 1), 'el propio taller al editar');
     await assert.rejects(service.assertBankAccountsAvailable({}, [{ bankName: 'X', accountNumber: '12' }, { bankName: 'x', accountNumber: '012' }]), /distinta de la principal/);
-    assert.equal(await service.isBankAccountAvailable({}, 'Banco Pichincha', '2200112233'), false);
-    assert.equal(await service.isBankAccountAvailable({}, 'Banco Pichincha', '1'), true);
+    assert.equal(service.isBankAccountAvailable, undefined, 'ECOMM-176 (B3): sin consulta pública de cuentas');
 });
 
 test('registro: consentimientos antes de crear nada; cuenta única al validar y al editar el perfil', () => {

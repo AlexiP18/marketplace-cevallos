@@ -87,8 +87,8 @@ test('ECOMM-175 (B5): los estados de los pedidos de una página salen de una sol
 test('ECOMM-175 (B2): reporta solo el administrador del taller y con un strike vigente por taller y cliente', () => {
     const service = read('src/plugins/reputation/services/reputation-case.service.ts');
     assert.match(service, /String\(owner\.userId\) !== String\(ctx\.activeUserId\)\) throw new UserInputError\(REPORT_OWNER_ONLY\)/);
-    assert.match(service, /"sellerProfileId" = \$1 AND "customerId" = \$2 AND status = 'ACTIVE'/);
-    assert.ok(service.indexOf('REPORT_ALREADY_ACTIVE);') < service.indexOf('createCustomerStrike('), 'se comprueba antes de registrar el strike');
+    assert.ok(service.indexOf('assertNoActiveStrikeFromWorkshop(') < service.indexOf('createCustomerStrike('), 'se comprueba antes de registrar el strike');
+    assert.match(read('src/plugins/reputation/services/reputation.service.ts'), /ya tiene 3 strikes y su cuenta está bloqueada\.'\);\n\s+await this\.assertNoActiveStrikeFromWorkshop\(ctx, profileId, order\.customerId\);/, 'ECOMM-176: también los strikes manuales');
     const permissions = Reflect.getMetadata('__permissions__', require('../src/plugins/reputation/api/reputation.resolver').AdminReputationResolver.prototype.reportCustomerFromPayment);
     assert.deepEqual(permissions, ['UpdateSeller'], 'el despachador (ManageWarehouseDispatch) no tiene acceso');
 });

@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Form } from '@/components/ui/form';
-import { jndaTaken, registerSellerAction, takenBankAccounts } from './actions';
+import { registerSellerAction } from './actions';
 import { useRouter } from '@/platform/i18n/navigation';
 import { composeStreet } from '@/lib/street-address.mjs';
 import type { LegalDocument } from '@/features/legal/types';
@@ -136,21 +136,8 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         }
     };
 
-    /** ECOMM-136: la calificación JNDA no puede ser de otro taller; se avisa en su campo (paso 2). */
-    const jndaIsTaken = async (value: string | undefined) => {
-        if (!value?.trim() || !(await jndaTaken(value))) return false;
-        form.setError('calificacionArtesanalJnda', { message: t('jndaTaken') }, { shouldFocus: true });
-        return true;
-    };
-
     const nextStep = async () => {
         const isValid = await validateStep(currentStep);
-        if (isValid && currentStep === 2) {
-            setCheckingAccounts(true);
-            const taken = await jndaIsTaken(form.getValues('calificacionArtesanalJnda'));
-            setCheckingAccounts(false);
-            if (taken) return;
-        }
         if (isValid) {
             setCurrentStep((prev) => Math.min(prev + 1, 4));
             window.scrollTo({ top: 150, behavior: reduced ? 'auto' : 'smooth' });
@@ -173,26 +160,12 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
     };
 
     /**
-     * ECOMM-134: con el formulario válido, se comprueba que las cuentas no sean de otro taller y se abren los documentos
-     * legales. Si ya se aceptaron en esta visita (por ejemplo, tras corregir un error del servidor), no se repiten.
+     * Con el formulario válido se abren los documentos legales. Si ya se aceptaron en esta visita (por ejemplo, tras
+     * corregir un error del servidor), no se repiten. ECOMM-176 (auditoría B3): la tienda ya no consulta antes si la
+     * cuenta bancaria o la calificación JNDA son de otro taller; lo comprueba el registro, que tiene su propio límite.
      */
     const onValid = async (data: SellerFormData) => {
         setServerError(null);
-        setCheckingAccounts(true);
-        if (await jndaIsTaken(data.calificacionArtesanalJnda)) {
-            setCheckingAccounts(false);
-            setCurrentStep(2);
-            return;
-        }
-        const taken = await takenBankAccounts([
-            { bankName: data.primaryBankName, accountNumber: data.primaryAccountNumber },
-            data.hasSecondaryAccount ? { bankName: data.secondaryBankName ?? '', accountNumber: data.secondaryAccountNumber ?? '' } : null,
-        ]).catch(() => []);
-        setCheckingAccounts(false);
-        if (taken.length) {
-            for (const index of taken) form.setError(index === 0 ? 'primaryAccountNumber' : 'secondaryAccountNumber', { message: t('bankAccountTaken') }, { shouldFocus: true });
-            return;
-        }
         if (!legalDocuments.length) {
             setServerError(t('consentUnavailable'));
             return;
@@ -282,7 +255,15 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
             const result = await registerSellerAction(input);
 
             if (!result.success || result.error || !result.profile) {
-                setServerError(result.error || result.message || t('serverErrorFallback'));
+                const message = result.error || result.message || t('serverErrorFallback');
+                // ECOMM-176: el registro avisa si la calificación JNDA o la cuenta ya son de otro taller; se marca el campo.
+                if (/JNDA/.test(message)) {
+                    setCurrentStep(2);
+                    form.setError('calificacionArtesanalJnda', { message: t('jndaTaken') }, { shouldFocus: true });
+                } else if (/cuenta bancaria/i.test(message)) {
+                    form.setError('primaryAccountNumber', { message: t('bankAccountTaken') }, { shouldFocus: true });
+                }
+                setServerError(message);
                 return;
             }
 

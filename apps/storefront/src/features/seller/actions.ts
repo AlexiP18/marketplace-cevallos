@@ -42,40 +42,6 @@ async function shopApi(query: string, variables: Record<string, unknown>) {
     });
 }
 
-/**
- * ECOMM-136: true si el N.° de calificación artesanal JNDA ya es de otro taller, para avisarlo al pasar del paso 2. Si la
- * consulta falla no se bloquea: el registro vuelve a comprobarlo.
- */
-export async function jndaTaken(value: string): Promise<boolean> {
-    if (!value.trim()) return false;
-    try {
-        const response = await shopApi('query($value:String!){sellerJndaAvailable(value:$value)}', { value: value.trim().slice(0, 40) });
-        const json = await response.json();
-        return json?.data?.sellerJndaAvailable === false;
-    } catch {
-        return false;
-    }
-}
-
-/**
- * ECOMM-134: cuentas (índice 0 principal, 1 secundaria) que ya son de otro taller, para avisarlo en el paso 4 antes de
- * los documentos legales. Si la consulta falla no se bloquea: el registro vuelve a comprobarlo.
- */
-export async function takenBankAccounts(accounts: Array<{ bankName: string; accountNumber: string } | null>): Promise<number[]> {
-    const taken: number[] = [];
-    for (const [index, account] of accounts.entries()) {
-        if (!account?.bankName.trim() || !account.accountNumber.trim()) continue;
-        try {
-            const response = await shopApi('query($bankName:String!,$accountNumber:String!){sellerBankAccountAvailable(bankName:$bankName,accountNumber:$accountNumber)}', { bankName: account.bankName.trim(), accountNumber: account.accountNumber.trim() });
-            const json = await response.json();
-            if (json?.data?.sellerBankAccountAvailable === false) taken.push(index);
-        } catch {
-            // Sin respuesta, decide el registro.
-        }
-    }
-    return taken;
-}
-
 export async function registerSellerAction(input: RegisterSellerInput): Promise<RegisterSellerResult> {
     try {
         const response = await fetch(VENDURE_SHOP_API_URL, {

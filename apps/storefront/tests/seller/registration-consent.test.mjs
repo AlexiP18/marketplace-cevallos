@@ -37,11 +37,11 @@ test('ECOMM-134: aviso de registro privado para Cevallos, fijo y en un modal por
     }
 });
 
-test('ECOMM-134: la cuenta bancaria se comprueba antes de los documentos y marca su campo', () => {
+test('ECOMM-176 (B3): la cuenta bancaria la comprueba el registro y el error marca su campo', () => {
     const form = read('features/seller/seller-registration-form.tsx');
-    assert.ok(form.indexOf('await takenBankAccounts(') < form.indexOf('setConsentOpen(true)'), 'antes de abrir los modales');
-    assert.match(form, /form\.setError\(index === 0 \? 'primaryAccountNumber' : 'secondaryAccountNumber', \{ message: t\('bankAccountTaken'\) \}/);
-    assert.match(read('features/seller/actions.ts'), /sellerBankAccountAvailable\(bankName:\$bankName,accountNumber:\$accountNumber\)/);
+    assert.doesNotMatch(form, /takenBankAccounts|jndaTaken\(/, 'sin consultas previas que revelen datos de otros talleres');
+    assert.match(form, /else if \(\/cuenta bancaria\/i\.test\(message\)\) \{\n\s+form\.setError\('primaryAccountNumber', \{ message: t\('bankAccountTaken'\) \}/);
+    assert.doesNotMatch(read('features/seller/actions.ts'), /sellerBankAccountAvailable|sellerJndaAvailable/);
 });
 
 test('ECOMM-134: tres modales en orden, con casilla tras leer, paginado y sin cierre accidental', () => {

@@ -228,7 +228,7 @@ function CustomerStrikes() {
     return <Card>
         <CardHeader>
             <CardTitle className="flex items-center gap-2"><UserRound className="size-5" aria-hidden="true" />Strikes a clientes</CardTitle>
-            <CardDescription>Registra un strike al cliente de un pedido de tu taller cuando no cumple (por ejemplo, reserva y no paga). Un pedido admite un solo strike. Con {MAX_STRIKES} strikes, de tu taller o de otros, su cuenta se bloquea y solo el GAD Cevallos la revisa.</CardDescription>
+            <CardDescription>Registra un strike al cliente de un pedido de tu taller cuando no cumple (por ejemplo, reserva y no paga). Tu taller tiene como máximo un strike vigente por cliente. Con {MAX_STRIKES} strikes, de tu taller o de otros, su cuenta se bloquea y solo el GAD Cevallos la revisa.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <form className="flex flex-wrap items-end gap-2" onSubmit={find}>
@@ -243,9 +243,10 @@ function CustomerStrikes() {
                     <p className="font-medium">{order.customerName} · pedido <span className="font-mono">{order.orderCode}</span></p>
                     <StrikeMeter active={order.active} max={order.max} blocked={order.blocked} />
                     {order.alreadyStruck && <p className="text-xs text-muted-foreground">Este pedido ya tiene un strike.</p>}
+                    {!order.alreadyStruck && order.workshopStrikeActive && <p className="text-xs text-muted-foreground">Tu taller ya tiene un strike vigente con este cliente: no puedes registrar otro mientras siga vigente.</p>}
                     {order.blocked && <p className="text-xs text-destructive">La cuenta ya está bloqueada.</p>}
                 </div>
-                <Button type="button" variant="outline" className="text-destructive" disabled={busy || order.alreadyStruck || order.blocked} onClick={() => setDialog(true)}><ShieldAlert className="mr-1 size-4" aria-hidden="true" />Registrar strike</Button>
+                <Button type="button" variant="outline" className="text-destructive" disabled={busy || order.alreadyStruck || order.workshopStrikeActive || order.blocked} onClick={() => setDialog(true)}><ShieldAlert className="mr-1 size-4" aria-hidden="true" />Registrar strike</Button>
             </div>}
             <div className="space-y-2">
                 <h3 className="text-sm font-semibold">Strikes que registraste</h3>

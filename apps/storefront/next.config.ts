@@ -3,6 +3,17 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const withNextIntl = createNextIntlPlugin('./src/site/i18n/request.ts');
 
+/**
+ * Auditoría S9 / ECOMM-176: en producción, solo scripts propios y del SDK de PayPal (el único externo, en el pago). Un
+ * script inyectado desde otro dominio no se carga. Se mantiene 'unsafe-inline' porque Next.js inserta scripts en línea
+ * y un nonce obligaría a renderizar todo en cada petición (sin la caché de componentes). En desarrollo, React necesita
+ * `eval`, así que no se restringe.
+ */
+export function contentSecurityPolicy(production: boolean) {
+    const base = "object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+    return production ? `${base}; script-src 'self' 'unsafe-inline' https://*.paypal.com https://*.paypalobjects.com` : base;
+}
+
 const nextConfig: NextConfig = {
     cacheComponents: true,
     serverExternalPackages: ['isomorphic-dompurify'],
@@ -10,7 +21,7 @@ const nextConfig: NextConfig = {
         return [{ source: '/:path*', headers: [
             { key: 'X-Content-Type-Options', value: 'nosniff' },
             { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-            { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" },
+            { key: 'Content-Security-Policy', value: contentSecurityPolicy(process.env.NODE_ENV === 'production') },
             ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
         ] }];
     },

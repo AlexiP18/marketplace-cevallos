@@ -6,7 +6,7 @@ export type Strike = {
 };
 export type SellerReputation = { sellerProfileId: string; workshopName: string; slug: string; status: string; active: number; max: number; blocked: boolean; total: number; lastStrikeAt: string | null };
 export type CustomerReputation = { customerId: string; name: string; email: string; active: number; max: number; blocked: boolean; total: number; workshops: number; lastStrikeAt: string | null; suspended: boolean };
-export type OrderPreview = { orderId: string; orderCode: string; state: string; customerId: string; customerName: string; active: number; max: number; blocked: boolean; alreadyStruck: boolean };
+export type OrderPreview = { orderId: string; orderCode: string; state: string; customerId: string; customerName: string; active: number; max: number; blocked: boolean; alreadyStruck: boolean; workshopStrikeActive: boolean };
 export type Category = { code: string; label: string };
 
 const STRIKE = 'id createdAt target category categoryLabel reason status orderCode workshopId workshopName customerId customerName closedAt closedReason';
@@ -18,7 +18,7 @@ export const sellersQuery = `query SellerReputations($search: String, $onlyWithS
 export const customersQuery = `query CustomerReputations($search: String) { customerReputations(search: $search) { ${CUSTOMER} } }`;
 export const strikesQuery = `query ReputationStrikes($target: ReputationTarget!, $sellerProfileId: ID, $customerId: ID) { reputationStrikes(target: $target, sellerProfileId: $sellerProfileId, customerId: $customerId) { ${STRIKE} } }`;
 export const myWorkshopQuery = `query MyWorkshopReputation { myWorkshopReputation { ${SELLER} } }`;
-export const orderPreviewQuery = `query ReputationOrderPreview($orderCode: String!) { reputationOrderPreview(orderCode: $orderCode) { orderId orderCode state customerId customerName active max blocked alreadyStruck } }`;
+export const orderPreviewQuery = `query ReputationOrderPreview($orderCode: String!) { reputationOrderPreview(orderCode: $orderCode) { orderId orderCode state customerId customerName active max blocked alreadyStruck workshopStrikeActive } }`;
 export const issueSellerStrikeMutation = `mutation IssueSellerStrike($input: IssueSellerStrikeInput!) { issueSellerStrike(input: $input) { id } }`;
 export const issueCustomerStrikeMutation = `mutation IssueCustomerStrike($input: IssueCustomerStrikeInput!) { issueCustomerStrike(input: $input) { id } }`;
 export const annulMutation = `mutation AnnulReputationStrike($id: ID!, $reason: String!) { annulReputationStrike(id: $id, reason: $reason) { id } }`;

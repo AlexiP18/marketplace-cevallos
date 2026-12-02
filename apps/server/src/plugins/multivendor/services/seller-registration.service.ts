@@ -240,7 +240,7 @@ export class SellerRegistrationService {
         }
     }
 
-    /** Para avisar al pasar del paso 2; el registro y la edición lo vuelven a comprobar. */
+    /** Lo usan el registro y la edición del taller (ECOMM-176: ya no hay consulta pública). */
     async isJndaAvailable(ctx: RequestContext, value: string | null | undefined, exceptProfileId?: ID) {
         const key = jndaKey(value);
         if (!key || key.length > 40) return true;
@@ -248,12 +248,6 @@ export class SellerRegistrationService {
         return !profiles.some(profile => profile.status !== SellerProfileStatus.REJECTED
             && (exceptProfileId === undefined || String(profile.id) !== String(exceptProfileId))
             && jndaKey(profile.calificacionArtesanalJnda) === key);
-    }
-
-    /** Para avisar en el paso 4 antes de aceptar los documentos; el registro lo vuelve a comprobar. */
-    async isBankAccountAvailable(ctx: RequestContext, bankName: string, accountNumber: string) {
-        if (!bankName?.trim() || !accountNumber?.trim() || accountNumber.length > 40) return true;
-        return !(await this.takenBankAccountKeys(ctx)).has(bankAccountKey({ bankName, accountNumber }));
     }
 
     private async takenBankAccountKeys(ctx: RequestContext, exceptProfileId?: ID) {

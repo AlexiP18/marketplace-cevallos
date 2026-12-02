@@ -278,11 +278,11 @@ El identificador de la tienda SHALL admitir solo letras minúsculas, números y 
 - **THEN** el campo muestra «calzados-los-andes»
 
 ### Requirement: Cuenta bancaria única entre talleres
-Una cuenta bancaria (institución y número, sin separadores ni ceros a la izquierda) SHALL pertenecer a un solo taller. El registro y la edición del perfil SHALL rechazar una cuenta de otro taller que no esté rechazado, y el paso 4 del registro SHALL avisarlo en el campo antes de mostrar los documentos legales.
+Una cuenta bancaria (institución y número, sin separadores ni ceros a la izquierda) SHALL pertenecer a un solo taller. El registro y la edición del perfil SHALL rechazar una cuenta de otro taller que no esté rechazado, y el formulario SHALL marcar el campo con ese error. La Shop API no SHALL ofrecer una consulta pública para saber si una cuenta ya es de un taller.
 
 #### Scenario: Cuenta de otro taller
 - **GIVEN** Wonderland registró una cuenta del Banco de la Producción
-- **WHEN** otro solicitante escribe la misma cuenta con ceros a la izquierda
+- **WHEN** otro solicitante envía el registro con la misma cuenta escrita con ceros a la izquierda
 - **THEN** el número de cuenta muestra «Esta cuenta ya está registrada para otro taller» y no se crea nada
 
 ### Requirement: Consentimiento verificable en el registro de talleres
@@ -308,12 +308,12 @@ Por cada aceptación, el sistema SHALL guardar la huella SHA-256 del texto, el t
 - **THEN** ve las tres aceptaciones con su huella y marcadas como verificadas
 
 ### Requirement: Calificación artesanal JNDA única
-El N.° de calificación artesanal JNDA, opcional, SHALL pertenecer a un solo taller, comparado sin mayúsculas, espacios ni separadores. El registro y la edición del perfil SHALL rechazar la calificación de otro taller que no esté rechazado, y el registro SHALL avisarlo en el campo al pasar del paso 2.
+El N.° de calificación artesanal JNDA, opcional, SHALL pertenecer a un solo taller, comparado sin mayúsculas, espacios ni separadores. El registro y la edición del perfil SHALL rechazar la calificación de otro taller que no esté rechazado, y el formulario SHALL volver al paso 2 con el campo marcado. La Shop API no SHALL ofrecer una consulta pública para saber si una calificación ya es de un taller.
 
 #### Scenario: Calificación de otro taller
 - **GIVEN** un taller activo con la calificación «JNDA-0123 45»
-- **WHEN** otro solicitante escribe «jnda012345» y pulsa «Siguiente» en el paso 2
-- **THEN** el campo muestra que la calificación ya está registrada y no avanza
+- **WHEN** otro solicitante envía el registro con «jnda012345»
+- **THEN** el formulario vuelve al paso 2, el campo muestra que la calificación ya está registrada y no se crea nada
 
 ### Requirement: Revisión de solicitudes de talleres
 El listado de vendedores del superadministrador SHALL mostrar primero las solicitudes pendientes de revisión y después el orden elegido o las más recientes. Rechazar o suspender un taller SHALL pedir el motivo en un modal, con 10 a 1000 caracteres, y el servidor SHALL rechazar la operación sin motivo.

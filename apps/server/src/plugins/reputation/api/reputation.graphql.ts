@@ -130,6 +130,8 @@ export const reputationAdminApi = gql`
         max: Int!
         blocked: Boolean!
         alreadyStruck: Boolean!
+        "ECOMM-176: el taller ya tiene un strike vigente con este cliente (por este u otro pedido)."
+        workshopStrikeActive: Boolean!
     }
 
     input IssueSellerStrikeInput {
