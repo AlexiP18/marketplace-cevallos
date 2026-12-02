@@ -30,6 +30,7 @@ function dispatchService({ record = { details: {} }, docs = [] } = {}) {
         WarehouseOrderOperation: { findOne: async () => record, save: async value => { calls.push(['save', value]); return value; } },
         WarehouseDispatchDocument: {
             count: async ({ where } = {}) => docs.filter(doc => !where?.kind || doc.kind === where.kind).length,
+            find: async () => docs.map(doc => ({ kind: doc.kind })),
             save: async value => { docs.push({ ...value, id: docs.length + 1, createdAt: new Date() }); return docs.at(-1); },
             createQueryBuilder: () => { const q = { addSelect: () => q, where: () => q, orderBy: () => q, getMany: async () => docs }; return q; },
         },
@@ -44,7 +45,10 @@ function dispatchService({ record = { details: {} }, docs = [] } = {}) {
 }
 
 test('ECOMM-141: el despacho guarda transportista de la lista, costo, peso y valor, y envía los documentos al cliente', async () => {
-    const { service, record, events } = dispatchService({ docs: [{ id: 1, fileName: 'guia.pdf', mimeType: 'application/pdf', data: pdf }] });
+    // ECOMM-180: los tres documentos son obligatorios para despachar.
+    const { service, record, events, docs } = dispatchService({ docs: [{ id: 1, kind: 'GUIA_REMISION', fileName: 'guia.pdf', mimeType: 'application/pdf', data: pdf }] });
+    await assert.rejects(service.dispatch(ctx, 5, 'Servientrega', 'G-1', {}), /Adjunta los documentos que faltan: guía de envío y factura electrónica antes de confirmar el despacho\./);
+    docs.push({ id: 2, kind: 'GUIA_ENVIO', fileName: 'envio.pdf', mimeType: 'application/pdf', data: pdf }, { id: 3, kind: 'FACTURA', fileName: 'factura.xml', mimeType: 'text/xml', data: xml });
     await assert.rejects(service.dispatch(ctx, 5, 'Servientrega', 'G-1', { carrierId: '99' }), /no está en la lista/);
     await assert.rejects(service.dispatch(ctx, 5, 'Servientrega', 'G-1', { weightKg: 500 }), /peso/);
     await service.dispatch(ctx, 5, 'Servientrega', 'SRV 1', { carrierId: '1', shippingCost: 690, packageValue: 4500, weightKg: 1.2, sendToCustomer: true });
@@ -53,7 +57,8 @@ test('ECOMM-141: el despacho guarda transportista de la lista, costo, peso y val
     assert.ok(delivery.sentToCustomerAt, 'queda constancia del envío al cliente');
     assert.equal(events.length, 1);
     assert.ok(events[0] instanceof DispatchDocumentsSentEvent);
-    assert.deepEqual(events[0].documents, [{ fileName: 'guia.pdf', mimeType: 'application/pdf', base64: pdf.split(',')[1] }]);
+    assert.deepEqual(events[0].documents.map(document => document.fileName), ['guia.pdf', 'envio.pdf', 'factura.xml']);
+    assert.deepEqual(events[0].documents[0], { fileName: 'guia.pdf', mimeType: 'application/pdf', base64: pdf.split(',')[1] });
 });
 
 test('ECOMM-141/148: documentos solo con el pago confirmado, uno de cada tipo, y el envío exige el despacho', async () => {

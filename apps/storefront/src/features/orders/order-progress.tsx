@@ -10,6 +10,7 @@ import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from
 import {Link, useRouter} from '@/platform/i18n/navigation';
 import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
 import {readOrderProgress, rebuyLines, type OrderProgress, type OrderStage, type WorkshopProgress} from './progress-actions';
+import {ShippedDialog, useShipmentNotice} from './shipment-notice';
 
 const STAGES: Record<OrderStage, {color: string; icon: LucideIcon}> = {
     PENDING_PAYMENT: {color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950/60 dark:text-yellow-200', icon: CreditCard},
@@ -78,6 +79,8 @@ export function OrderProgressBadge({code, initial, initialState, children}: {cod
         writeSeen(code, [...seen, ...fresh]);
         setRejectionOpen(true);
     }, [code, rejectedKey]);
+    // ECOMM-177: cuando un taller despacha (al cargar o mientras la página está abierta), un modal lo avisa una vez.
+    const shipments = useShipmentNotice((progress?.workshops ?? []).map(item => ({orderCode: item.orderCode, workshop: item.workshop, stage: item.stage, parentCode: code})));
     const several = (progress?.workshops.length ?? 0) > 1;
     // ECOMM-166: a la derecha del título, el estado general y el «en vivo»; debajo del título y la fecha, una sola fila con
     // el avance de cada taller (antes, una columna de tarjetas junto al estado general, ECOMM-155).
@@ -104,6 +107,7 @@ export function OrderProgressBadge({code, initial, initialState, children}: {cod
             </li>)}
         </ul>}
         {rejected.length > 0 && <ProofRejectedDialog open={rejectionOpen} onOpenChange={setRejectionOpen} rejected={rejected}/>}
+        <ShippedDialog shipped={shipments.shipped} onClose={shipments.close}/>
     </div>;
 }
 

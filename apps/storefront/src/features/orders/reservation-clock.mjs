@@ -78,12 +78,28 @@ export function pendingTimers(rows, elapsedMs) {
 export const DISPATCHED_ORDER_STATES = ['PartiallyShipped', 'Shipped', 'PartiallyDelivered', 'Delivered'];
 
 /**
- * ECOMM-166: bloques de tiempo que siguen teniendo sentido. Una reserva pagada cuyo pedido ya se despachó no tiene plazo
- * que mostrar: desaparece. Las demás (por pagar, pagadas sin despachar, vencidas o canceladas) se muestran.
+ * Bloques de tiempo que siguen teniendo sentido. ECOMM-177: una reserva pagada ya no tiene plazo que mostrar y
+ * desaparece en cuanto se confirma el pago (antes, ECOMM-166, seguía hasta el despacho). El pago confirmado se avisa
+ * con un mensaje (`paidToAnnounce`). Se muestran las reservas por pagar, vencidas o canceladas.
  * @template {{status: string, orderState?: string | null}} T
  * @param {T[]} rows
  * @returns {T[]}
  */
 export function visibleReservations(rows) {
-    return rows.filter(row => !(row.status === 'PAID' && DISPATCHED_ORDER_STATES.includes(row.orderState ?? '')));
+    return rows.filter(row => row.status !== 'PAID');
+}
+
+/** Pagos confirmados ya avisados en este navegador (ids de reserva). */
+export const PAID_ANNOUNCED_KEY = 'calzarte:reservation-paid-announced';
+
+/**
+ * ECOMM-177: reservas pagadas que todavía hay que avisar. No se avisan las ya anunciadas ni las de pedidos ya
+ * despachados: son compras viejas, no un pago que acaba de confirmarse.
+ * @template {{id: string, status: string, orderState?: string | null}} T
+ * @param {T[]} rows
+ * @param {string[]} announced
+ * @returns {T[]}
+ */
+export function paidToAnnounce(rows, announced) {
+    return rows.filter(row => row.status === 'PAID' && !announced.includes(row.id) && !DISPATCHED_ORDER_STATES.includes(row.orderState ?? ''));
 }

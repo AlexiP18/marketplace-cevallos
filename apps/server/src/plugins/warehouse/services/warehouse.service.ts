@@ -1,4 +1,5 @@
 import { validatePaymentProof } from './payment-proof';
+import { pickAttributes } from './pick-attributes';
 import { Injectable } from '@nestjs/common';
 import {
     Allocation, Channel, ChannelService, EventBus, ForbiddenError, ID, Order, OrderLine, Permission,
@@ -20,7 +21,7 @@ import { PaymentProofRetryEvent } from '../events/payment-proof-retry.event';
 import { DispatchDocumentsSentEvent } from '../events/dispatch-documents-sent.event';
 import { orderProgress, type WorkshopOrderRow } from './order-progress';
 import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-document.entity';
-import { DISPATCH_DOCUMENT_LABELS, DISPATCH_DOCUMENT_LIMITS, validateDispatchDocument } from './dispatch-document';
+import { DISPATCH_DOCUMENT_LABELS, DISPATCH_DOCUMENT_LIMITS, missingDispatchDocuments, validateDispatchDocument } from './dispatch-document';
 import { MarketplaceShippingService } from '../../shipping/services/marketplace-shipping.service';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
@@ -320,6 +321,10 @@ export class WarehouseService {
             const scanned = await this.connection.getRepository(ctx, WarehousePickScan).count({ where: { orderLineId: Number(line.id) } });
             if (scanned < line.quantity) throw new UserInputError('Faltan pares por validar en el alistamiento.');
         }
+        // ECOMM-180: guía de remisión, guía de envío y factura electrónica son obligatorias.
+        const documents = await this.connection.getRepository(ctx, WarehouseDispatchDocument).find({ select: { kind: true }, where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } });
+        const missingDocuments = missingDispatchDocuments(documents.map(document => document.kind));
+        if (missingDocuments) throw new UserInputError(missingDocuments);
         const carriers = await this.shipping.offeredCarriers(ctx).catch(() => []);
         const chosen = details.carrierId ? carriers.find(item => item.id === String(details.carrierId)) : undefined;
         if (details.carrierId && !chosen) throw new UserInputError('El transportista elegido no está en la lista de tu almacén.');
@@ -693,6 +698,8 @@ export class WarehouseService {
             .leftJoinAndSelect('variant.translations', 'variantTranslation').leftJoinAndSelect('variant.product', 'product').leftJoinAndSelect('product.translations', 'productTranslation')
             // ECOMM-169: foto del calzado para las tarjetas, la tabla y el modal de escaneo.
             .leftJoinAndSelect('variant.featuredAsset', 'variantAsset').leftJoinAndSelect('product.featuredAsset', 'productAsset')
+            // ECOMM-180: talla, color, capellada y suela, de las opciones de la variante.
+            .leftJoinAndSelect('variant.options', 'option').leftJoinAndSelect('option.group', 'optionGroup').leftJoinAndSelect('option.translations', 'optionTranslation')
             .where('ord.state IN (:...states)', { states: ['PaymentSettled', 'PartiallyFulfilled'] })
             .orderBy('ord.createdAt', 'DESC').take(40).getMany();
         const allocations = await this.connection.getRepository(ctx, Allocation).createQueryBuilder('movement')
@@ -715,6 +722,7 @@ export class WarehouseService {
                     productName: translated(product?.translations), productCode: product?.customFields?.codigo ?? '', variantName: translated(line.productVariant.translations) || line.productVariant.sku,
                     scanned: scanRows.filter(s => s.orderLineId === Number(line.id)).length, shelves,
                     featuredAsset: line.productVariant.featuredAsset ?? product?.featuredAsset ?? null,
+                    attributes: pickAttributes((line.productVariant.options ?? []).map(option => ({ groupCode: option.group?.code ?? '', name: translated(option.translations) || option.code }))),
                     unlocated: Math.max(0, line.quantity - shelves.reduce((sum, shelf) => sum + shelf.quantity, 0)),
                 };
             }),

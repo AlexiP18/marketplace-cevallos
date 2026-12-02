@@ -20,6 +20,8 @@ export type PickOrder = {
         shelves: Array<{ shelfId: string; code: string; quantity: number; scanned: number }>;
         /** ECOMM-169: foto del calzado. */
         featuredAsset?: { preview: string } | null;
+        /** ECOMM-180: talla, color, capellada y suela, para encontrar el par en la percha. */
+        attributes?: { talla: string; color: string; capellada: string; suela: string } | null;
     }>;
 };
 export type KardexEntry = {
@@ -42,7 +44,7 @@ export type ScanLookup = { variantId: string; sku: string; variantName: string; 
 export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs } }`;
 export const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
 export const unlocatedQuery = `query WarehouseUnlocated { warehouseUnlocatedStock { variantId sourceLocationId sku sourceName onHand allocated } }`;
-export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } featuredAsset { preview } } } }`;
+export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
 export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason onHandAfter allocatedAfter } } }`;
 export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors { id name } }`;
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;

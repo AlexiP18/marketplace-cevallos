@@ -1,12 +1,12 @@
 'use client';
 
 import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
+import {toast} from 'sonner';
 import {useTranslations} from 'next-intl';
 import {ArrowRight, Clock3, Minimize2, Store} from 'lucide-react';
 import {Link, usePathname} from '@/platform/i18n/navigation';
-import {InfoHint} from '@/components/ui/info-hint';
 import {readOrderReservations, type OrderReservation} from './reservation-actions';
-import {formatClock, LOW_TIME_SECONDS, pendingTimers, remainingFraction, RESERVATION_CHANGED_EVENT, RESERVATION_DEADLINE_EVENT, RESERVATION_DEADLINE_KEY, reservationSecondsLeft, soonestPendingReservation, visibleReservations} from './reservation-clock.mjs';
+import {formatClock, LOW_TIME_SECONDS, PAID_ANNOUNCED_KEY, paidToAnnounce, pendingTimers, remainingFraction, RESERVATION_CHANGED_EVENT, RESERVATION_DEADLINE_EVENT, RESERVATION_DEADLINE_KEY, reservationSecondsLeft, soonestPendingReservation, visibleReservations} from './reservation-clock.mjs';
 
 /** Avisa a los contadores de que la reserva cambió (se reservó o se liberó) para que la lean de nuevo. */
 export function announceReservationChange() {
@@ -193,26 +193,44 @@ export function GlobalReservationTimer() {
     return <ReservationFloatingTimer orderCode="" activeOrder payHref={inCheckout ? undefined : '/checkout'}/>;
 }
 
+function readAnnounced(): string[] {
+    try { return JSON.parse(localStorage.getItem(PAID_ANNOUNCED_KEY) ?? '[]') as string[]; } catch { return []; }
+}
+function writeAnnounced(ids: string[]) {
+    // Solo los últimos 200: alcanza para no repetir avisos sin crecer sin límite.
+    try { localStorage.setItem(PAID_ANNOUNCED_KEY, JSON.stringify(ids.slice(-200))); } catch { /* sin almacenamiento: se avisa en esta visita */ }
+}
+
 export function ReservationCountdown({orderCode, activeOrder = false}: {orderCode: string; activeOrder?: boolean}) {
     const t = useTranslations('OrderReservation');
     const {snapshot, elapsed, failed} = useReservations(orderCode, activeOrder);
-    // ECOMM-166: con el pago confirmado y el pedido despachado, el bloque de ese taller desaparece.
+    // ECOMM-177: con el pago confirmado, el bloque de ese taller desaparece y se avisa una vez arriba a la derecha.
     const rows = visibleReservations(snapshot?.rows ?? []);
+    const paidKey = (snapshot?.rows ?? []).filter(row => row.status === 'PAID').map(row => row.id).join(',');
+    useEffect(() => {
+        if (!paidKey || !snapshot) return;
+        const announced = readAnnounced();
+        const fresh = paidToAnnounce(snapshot.rows, announced);
+        if (!fresh.length) return;
+        writeAnnounced([...announced, ...fresh.map(row => row.id)]);
+        for (const row of fresh) {
+            toast.success(t('paidToastTitle', {workshop: row.workshop ?? row.orderCode}), {description: t('paidToastBody'), position: 'top-right', duration: 8000});
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- se avisa cuando cambian las reservas pagadas.
+    }, [paidKey]);
     if (!failed && !rows.length) return null;
     return <div className="my-4 space-y-2">
         {failed && <p role="alert" className="text-sm text-destructive">{t('unavailable')}</p>}
         {rows.map(row => {
             const seconds = reservationSecondsLeft(row.expiresAt, row.serverTime, elapsed);
             const clock = formatClock(seconds);
-            const message = row.status === 'PENDING' ? seconds ? t('pending', {clock}) : t('deadlineReached') : row.status === 'PAID' ? t('paid') : row.status === 'EXPIRED' ? t('expired') : t('cancelled');
+            const message = row.status === 'PENDING' ? seconds ? t('pending', {clock}) : t('deadlineReached') : row.status === 'EXPIRED' ? t('expired') : t('cancelled');
             // ECOMM-155: cada bloque dice de qué taller es el pedido.
             return <p key={row.id} role="timer" aria-live="off" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border p-3 text-sm" data-reservation-row>
                 {row.workshop && <span className="inline-flex items-center gap-1.5 font-semibold"><Store className="size-4 text-primary" aria-hidden="true"/>{row.workshop}</span>}
                 <span className="font-mono text-muted-foreground">{row.orderCode}</span>
                 <span aria-hidden="true">·</span>
                 <span>{message}</span>
-                {/* ECOMM-166: qué significa «separados»: ya no se pueden vender y salen de la bodega al despachar. */}
-                {row.status === 'PAID' && <InfoHint label={t('paidHintLabel')} content={t('paidHint')}/>}
             </p>;
         })}
     </div>;

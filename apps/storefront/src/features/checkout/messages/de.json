@@ -293,6 +293,11 @@
     "proofRetryLater": "Später",
     "couponPlaceholder": "Gutscheincode",
     "proofResentTitle": "Deine Zahlung wird erneut geprüft",
-    "proofResentBody": "{workshop} hat deinen neuen Beleg erhalten und prüft ihn erneut. Wir informieren dich hier und per E-Mail."
+    "proofResentBody": "{workshop} hat deinen neuen Beleg erhalten und prüft ihn erneut. Wir informieren dich hier und per E-Mail.",
+    "shippingBreakdown": "Aufschlüsselung des Versands",
+    "shippingPartSeparate": "Separater Versand · {workshop}",
+    "freeShippingCovers": "Zieht die Versandkosten ab.",
+    "freeShippingCoversCommunity": "Zieht den Gemeinschaftsversand ab.",
+    "freeShippingCoversBoth": "Zieht die Summe aus Gemeinschaftsversand und separatem Versand ab."
   }
 }

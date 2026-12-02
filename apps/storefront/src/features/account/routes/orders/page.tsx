@@ -16,6 +16,7 @@ import {Button} from "@/components/ui/button";
 import {buttonVariants} from "@/components/ui/button-variants";
 import {Price} from '@/features/pricing/price';
 import {OrderStatusBadge} from '@/features/orders/order-status-badge';
+import {ShipmentWatcher} from '@/features/orders/shipment-notice';
 import {formatDate} from '@/platform/i18n/format';
 import { Link, redirect } from '@/platform/i18n/navigation';
 import {getRouteLocale} from '@/platform/i18n/server';
@@ -58,6 +59,8 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
     return (
         <div>
             <h1 className="text-3xl font-bold mb-6">{t('myOrders')}</h1>
+            {/* ECOMM-177: aviso en vivo cuando un taller despacha los pares de un pedido reciente. */}
+            {orders.length > 0 && <ShipmentWatcher/>}
 
             {orders.length === 0 ? (
                 <div className="py-12 text-center">

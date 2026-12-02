@@ -29,12 +29,14 @@ test('ECOMM-168: el servidor no guarda una plantilla sin el QR de alistamiento',
     assert.equal(saved.length, 1);
 });
 
-test('ECOMM-168: el editor va en un modal que abren «Nueva» y cada plantilla', () => {
+test('ECOMM-168 y ECOMM-179: el editor va en un modal que abren «Nueva» y «Editar»', () => {
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
     const dialog = page.slice(page.indexOf('<Dialog open={editorOpen}'), page.indexOf('<LabelBatchGenerator'));
     for (const block of ['data-label-properties', 'data-label-variables', 'Áreas de la etiqueta', 'labelCanvas.current = element', '<AreaInspector']) assert.ok(dialog.includes(block), block);
     assert.match(page, /function newTemplate\(\) \{\s+resetTemplate\(\);\s+setEditorOpen\(true\);/);
-    assert.match(page, /setMessage\(loadedAreas\.length[^\n]+\n\s+setEditorOpen\(true\);/, 'abrir una plantilla abre el editor');
+    // ECOMM-179: pulsar una plantilla solo la elige; «Editar» del encabezado abre el editor.
+    assert.doesNotMatch(page, /setMessage\(loadedAreas\.length[^\n]+\n\s+setEditorOpen\(true\);/, 'elegir una plantilla no abre el editor');
+    assert.match(page, /onSelect=\{selectTemplate\} onEdit=\{\(\) => setEditorOpen\(true\)\} onDelete=\{\(\) => setConfirmDeleteTemplate\(true\)\}/);
     assert.match(page, /\}, \[canvasElement\]\);/, 'el lienzo se mide al aparecer en el modal');
     assert.match(page, /if \(!hasPickingQr\) throw new Error\(PICKING_QR_REQUIRED_MESSAGE\);/, 'tampoco se generan etiquetas sin el QR');
     assert.match(page, /data-picking-qr-missing/);

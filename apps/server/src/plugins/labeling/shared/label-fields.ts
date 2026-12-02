@@ -15,15 +15,19 @@ export const LABEL_FIELD_GROUPS: Array<{ id: LabelFieldGroup | 'GENERAL'; label:
     { id: 'GENERAL', label: 'General' },
 ];
 
-export const LABEL_FIELDS: Array<{ key: LabelField; label: string; description: string; group: LabelFieldGroup }> = [
+/**
+ * `legacy`: ya no se ofrece en el editor, pero las plantillas guardadas que la usan se siguen dibujando (ECOMM-179:
+ * «Texto de barras» repetía el SKU). `business`: dato de «Mi almacén» que necesita la variable para poder usarse.
+ */
+export const LABEL_FIELDS: Array<{ key: LabelField; label: string; description: string; group: LabelFieldGroup; legacy?: true; business?: 'website' | 'instagram' | 'facebook' | 'tiktok' }> = [
     { key: 'logoNegocio', label: 'Logo del negocio', description: 'Logo del almacén dueño del producto', group: 'BUSINESS' },
     { key: 'nombreNegocio', label: 'Nombre del negocio', description: 'Nombre comercial del almacén', group: 'BUSINESS' },
-    { key: 'paginaWeb', label: 'Página web', description: 'Sitio web del almacén o su página en la tienda', group: 'BUSINESS' },
+    { key: 'paginaWeb', label: 'Página web', description: 'Sitio web del almacén', group: 'BUSINESS', business: 'website' },
     { key: 'celular', label: 'N.° de celular', description: 'Celular de contacto del negocio', group: 'BUSINESS' },
     { key: 'email', label: 'Correo', description: 'Correo visible del negocio', group: 'BUSINESS' },
-    { key: 'qrInstagram', label: 'QR de Instagram', description: 'QR al Instagram del negocio', group: 'BUSINESS' },
-    { key: 'qrFacebook', label: 'QR de Facebook', description: 'QR al Facebook del negocio', group: 'BUSINESS' },
-    { key: 'qrTiktok', label: 'QR de TikTok', description: 'QR al TikTok del negocio', group: 'BUSINESS' },
+    { key: 'qrInstagram', label: 'QR de Instagram', description: 'QR al Instagram del negocio', group: 'BUSINESS', business: 'instagram' },
+    { key: 'qrFacebook', label: 'QR de Facebook', description: 'QR al Facebook del negocio', group: 'BUSINESS', business: 'facebook' },
+    { key: 'qrTiktok', label: 'QR de TikTok', description: 'QR al TikTok del negocio', group: 'BUSINESS', business: 'tiktok' },
     { key: 'producto', label: 'Nombre', description: 'Nombre del modelo', group: 'PRODUCT' },
     { key: 'codigo', label: 'Código', description: 'Código general del producto', group: 'PRODUCT' },
     { key: 'sku', label: 'SKU', description: 'Identificador de la variante', group: 'PRODUCT' },
@@ -36,9 +40,16 @@ export const LABEL_FIELDS: Array<{ key: LabelField; label: string; description: 
     { key: 'qrLink', label: 'QR de un enlace', description: 'QR a cualquier enlace https que escribas', group: 'CODES' },
     { key: 'qrTaller', label: 'QR del taller', description: 'QR a la página del taller en la tienda', group: 'CODES' },
     { key: 'barcode', label: 'Código de barras', description: 'Imagen del código de barras', group: 'CODES' },
-    { key: 'codigoBarras', label: 'Texto de barras', description: 'Número del código de barras, como texto', group: 'CODES' },
+    { key: 'codigoBarras', label: 'Texto de barras', description: 'Número del código de barras, como texto', group: 'CODES', legacy: true },
     { key: 'qr', label: 'QR de alistamiento', description: 'El QR real se emite al generar el PDF; el del lienzo es solo un ejemplo', group: 'CODES' },
 ];
+
+/** ECOMM-179: dato de «Mi almacén» que le falta a una variable del negocio, o null si se puede usar. */
+export function missingBusinessData(field: { business?: 'website' | 'instagram' | 'facebook' | 'tiktok' }, business?: Pick<LabelBusiness, 'website' | 'instagram' | 'facebook' | 'tiktok'> | null): string | null {
+    if (!field.business || !business || business[field.business]) return null;
+    const names = { website: 'la página web', instagram: 'el enlace de Instagram', facebook: 'el enlace de Facebook', tiktok: 'el enlace de TikTok' };
+    return `Agrega ${names[field.business]} (https) en Mi almacén para usar esta variable.`;
+}
 
 export const FIELD_LABELS = Object.fromEntries(LABEL_FIELDS.map(field => [field.key, field.label])) as Record<LabelField, string>;
 /** Variables que se dibujan como imagen (foto, logo y códigos); el resto son texto. */

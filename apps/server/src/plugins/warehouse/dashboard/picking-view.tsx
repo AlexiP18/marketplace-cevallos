@@ -33,6 +33,20 @@ function ShoeThumb({ src, alt, size = 'md' }: { src?: string | null; alt: string
     return <img src={`${src}${src.includes('?') ? '&' : '?'}preset=thumb`} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`${box} shrink-0 rounded-md border bg-white object-contain p-0.5`} data-shoe-photo />;
 }
 
+/** ECOMM-180: talla, color, capellada y suela del par, cada uno con su nombre, para identificarlo en la percha. */
+const ATTRIBUTE_LABELS = [['talla', 'Talla'], ['color', 'Color'], ['capellada', 'Capellada'], ['suela', 'Suela']] as const;
+function PairAttributes({ line }: { line: PickLine }) {
+    const items = ATTRIBUTE_LABELS.map(([key, label]) => [label, line.attributes?.[key] ?? ''] as const).filter(([, value]) => value);
+    // Sin opciones (variante sin talla ni color), el nombre de la variante como antes.
+    if (!items.length) return <p className="truncate text-xs text-muted-foreground">{line.variantName}</p>;
+    return <dl className="mt-1 flex flex-wrap gap-1.5 text-xs" data-pair-attributes>
+        {items.map(([label, value]) => <div key={label} className="inline-flex items-baseline gap-1 rounded-md border bg-muted/40 px-1.5 py-0.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-semibold text-foreground">{value}</dd>
+        </div>)}
+    </dl>;
+}
+
 /** ECOMM-169: zapatos del pedido en el modal de escaneo: foto, producto, variante, SKU, percha pendiente y avance. */
 function ScanList({ order, fixed }: { order: PickOrder; fixed: { lineId: string; shelfId: string } | null }) {
     const lines = [...order.lines].sort((a, b) => Number(a.scanned >= a.quantity) - Number(b.scanned >= b.quantity));
@@ -47,7 +61,7 @@ function ScanList({ order, fixed }: { order: PickOrder; fixed: { lineId: string;
                     <ShoeThumb src={line.featuredAsset?.preview} alt={lineName(line)} size="lg" />
                     <div className="min-w-0 flex-1 space-y-0.5 text-sm">
                         <p className="truncate font-medium" title={lineName(line)}>{lineName(line)}</p>
-                        <p className="truncate text-xs text-muted-foreground">{line.variantName}</p>
+                        <PairAttributes line={line} />
                         <p className="truncate font-mono text-xs text-muted-foreground">{line.sku}</p>
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-xs">
                             {done
@@ -125,7 +139,7 @@ function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmi
                         const isFixed = fixed?.lineId === line.id && fixed.shelfId === shelf.shelfId;
                         const done = shelf.scanned >= shelf.quantity;
                         return <tr key={`${line.id}-${shelf.shelfId}`} className={`border-t ${isFixed ? 'bg-primary/10' : ''}`}>
-                            <td className="p-2"><div className="flex items-center gap-3"><ShoeThumb src={line.featuredAsset?.preview} alt={lineName(line)} /><div className="min-w-0"><span className="block font-medium">{lineName(line)}</span><span className="block text-xs text-muted-foreground">{line.variantName} · {line.sku}</span></div></div></td>
+                            <td className="p-2"><div className="flex items-center gap-3"><ShoeThumb src={line.featuredAsset?.preview} alt={lineName(line)} /><div className="min-w-0"><span className="block font-medium">{lineName(line)}</span><PairAttributes line={line} /><span className="mt-0.5 block font-mono text-xs text-muted-foreground">{line.sku}</span></div></div></td>
                             <td className="p-2 font-medium">
                                 {done
                                     ? shelf.code

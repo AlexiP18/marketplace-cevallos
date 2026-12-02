@@ -10,6 +10,15 @@ export type OrderNoticeKind = typeof ORDER_NOTICE_KINDS[number];
 const money = (cents: number, currency = 'USD') => new Intl.NumberFormat('es-EC', { style: 'currency', currency }).format(cents / 100);
 const hour = (date: Date) => new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(date);
 
+/** ECOMM-178: medio de pago al comienzo del aviso «Pago confirmado». */
+export function paymentMethodPhrase(method?: string | null) {
+    if (!method) return '';
+    if (/paypal/i.test(method)) return 'Pagado con PayPal. ';
+    if (/payphone/i.test(method)) return 'Pagado con Payphone. ';
+    if (/transferencia/i.test(method)) return 'Comprobante aprobado. ';
+    return '';
+}
+
 /** ECOMM-158: estados en los que una compra sigue activa para el aviso en vivo. */
 export const ACTIVE_NOTICE_STATES = {
     awaitingPayment: ['ArrangingPayment'],
@@ -67,12 +76,17 @@ export class WarehouseNoticeService {
         await this.connection.getRepository(ctx, ShippingNotification).update({ channelId: Number(channelId), kind: 'PAYMENT_PROOF', orderId: Number(sellerOrderId), readAt: IsNull() }, { readAt: new Date() });
     }
 
-    /** El pago del pedido de un taller quedó confirmado (PayPal o comprobante aprobado): listo para alistar. */
+    /**
+     * El pago del pedido de un taller quedó confirmado (PayPal o comprobante aprobado): listo para alistar. ECOMM-178: el
+     * aviso dice el medio de pago; con PayPal el comprador pagó al instante y el almacén no aprobó nada.
+     */
     async paymentConfirmed(ctx: RequestContext, sellerOrderId: ID) {
         const [order] = await this.sellerOrders(ctx, 'o.id = $1', sellerOrderId);
         if (!order?.channelId) return;
+        const [payment]: Array<{ method: string }> = await this.connection.getRepository(ctx, Order).query(
+            `SELECT method FROM payment WHERE "orderId" = $1 AND state = 'Settled' ORDER BY id DESC LIMIT 1`, [order.id]);
         await this.create(ctx, order.channelId, 'PAYMENT_CONFIRMED', `Pago confirmado · pedido ${order.code}`,
-            `${order.pairs === 1 ? '1 par listo' : `${order.pairs} pares listos`} para alistar y despachar.`, order.id);
+            `${paymentMethodPhrase(payment?.method)}${order.pairs === 1 ? '1 par listo' : `${order.pairs} pares listos`} para alistar y despachar.`, order.id);
     }
 
     /**

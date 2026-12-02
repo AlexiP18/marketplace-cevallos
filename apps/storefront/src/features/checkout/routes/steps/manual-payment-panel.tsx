@@ -16,6 +16,7 @@ import { CopyButton } from "../../copy-button";
 import { ProofUpload } from "@/features/catalog/proof-upload";
 import type { ProofDraft } from "@/features/catalog/purchase";
 import { proofProblems } from "@/features/catalog/proof-rules.mjs";
+import { isNavigationSignal } from "../../navigation-signal.mjs";
 import { captureSellerPayPalOrder, createSellerPayPalOrder, getPaymentInstructions, setWorkshopCoupon, submitBankProof, type PaymentInstruction, type PaymentInstructionsResult } from "../actions";
 import { PayPalButton } from "./paypal-button";
 import { Link, useRouter } from "@/platform/i18n/navigation";
@@ -321,6 +322,12 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
       }
       onSent();
     } catch (cause) {
+      // ECOMM-177: con el último comprobante, el servidor lleva al pedido y Next.js ya está navegando; antes se mostraba
+      // «NEXT_REDIRECT» como error.
+      if (isNavigationSignal(cause)) {
+        playFeedback("success");
+        return;
+      }
       if (handleStale(cause)) return;
       playFeedback("error");
       setError(cause instanceof Error ? cause.message : t("unexpectedError"));
@@ -394,9 +401,15 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
                           setError("");
                           try {
                             await captureSellerPayPalOrder(instruction.channelCode, paypalOrderId, orderCode);
-                            playFeedback("success");
+                            // ECOMM-177: el pago de PayPal se cobra al instante: suena la caja registradora.
+                            playFeedback("cash");
                             onSent();
                           } catch (cause) {
+                            // El cobro se registró y el servidor lleva al pedido (ya no queda nada por pagar): Next.js navega.
+                            if (isNavigationSignal(cause)) {
+                              playFeedback("cash");
+                              return;
+                            }
                             if (handleStale(cause)) return;
                             playFeedback("error");
                             setError(cause instanceof Error ? cause.message : t("paypalError"));

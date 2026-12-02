@@ -16,6 +16,7 @@ import {catalogCart} from '@/features/catalog/actions';
 import {linesByWorkshop} from '../payment-choice.mjs';
 import {getShippingQuote} from './shipping-actions';
 import {InfoHint} from '@/components/ui/info-hint';
+import {shippingBreakdown, shippingDiscount} from '../shipping-breakdown.mjs';
 
 function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckout>['order']; t: ReturnType<typeof useTranslations<'Checkout'>> }) {
   // El taller de cada línea sale del carrito (la misma consulta que el encabezado y el paso de pago).
@@ -25,6 +26,11 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
   // ECOMM-160: los talleres que van en el envío comunitario llevan su badge (la misma cotización que el paso 2).
   const quote = useQuery({ queryKey: ['marketplace-shipping'], queryFn: getShippingQuote });
   const community = new Set(quote.data?.community ? quote.data.groups.filter(group => group.inCommunity).map(group => group.channelId) : []);
+  // ECOMM-177: el envío se desglosa en comunitario y aparte, y la promoción de envío gratis dice cuánto cubre.
+  const shippingTotal = (order.shippingLines ?? []).reduce((sum, line) => sum + line.priceWithTax, 0);
+  const shippingParts = order.shippingLines?.length ? shippingBreakdown(quote.data, shippingTotal) : null;
+  const freeShipping = shippingDiscount(order.shippingLines ?? []);
+  const freeShippingIndex = freeShipping > 0 ? (order.discounts ?? []).findIndex(discount => -discount.amountWithTax === freeShipping) : -1;
   return (
     <div className="space-y-4">
       {/* ECOMM-156: los pares de cada taller juntos, con una línea separadora y el nombre del taller (enlace a su página). */}
@@ -102,11 +108,20 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
         {order.discounts && order.discounts.length > 0 && (
           <>
             {order.discounts.map((discount, index: number) => (
-              <div key={index} className="flex justify-between text-sm text-green-600">
-                <span>{discount.description}</span>
-                <span>
-                  <Price value={discount.amountWithTax} currencyCode={order.currencyCode} />
-                </span>
+              <div key={index} className="text-sm text-green-700 dark:text-green-400" data-summary-discount>
+                <div className="flex justify-between gap-3">
+                  <span>{discount.description}</span>
+                  <span className="shrink-0">
+                    <Price value={discount.amountWithTax} currencyCode={order.currencyCode} />
+                  </span>
+                </div>
+                {index === freeShippingIndex && (
+                  <p className="text-xs text-muted-foreground" data-free-shipping-covers>
+                    {t(shippingParts?.some(part => part.kind === 'community') && shippingParts.some(part => part.kind === 'separate')
+                      ? 'freeShippingCoversBoth'
+                      : shippingParts?.some(part => part.kind === 'community') ? 'freeShippingCoversCommunity' : 'freeShippingCovers')}
+                  </p>
+                )}
               </div>
             ))}
           </>
@@ -117,10 +132,20 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
           <span>
             {/* ECOMM-166: con el envío elegido, su costo; una promoción de envío gratis va abajo, con los descuentos. */}
             {order.shippingLines?.length
-              ? <Price value={order.shippingLines.reduce((sum, line) => sum + line.priceWithTax, 0)} currencyCode={order.currencyCode} />
+              ? <Price value={shippingTotal} currencyCode={order.currencyCode} />
               : t('toBeCalculated')}
           </span>
         </div>
+        {shippingParts && (
+          <ul className="space-y-1 border-l-2 pl-3 text-xs text-muted-foreground" aria-label={t('shippingBreakdown')} data-shipping-breakdown>
+            {shippingParts.map(part => (
+              <li key={part.key} className="flex justify-between gap-3" data-shipping-part={part.kind}>
+                <span className="min-w-0">{part.kind === 'community' ? t('shippingPartCommunity', {workshops: part.workshops.join(', ')}) : t('shippingPartSeparate', {workshop: part.workshops[0]})}</span>
+                <span className="shrink-0 tabular-nums"><Price value={part.price} currencyCode={order.currencyCode} /></span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <Separator />

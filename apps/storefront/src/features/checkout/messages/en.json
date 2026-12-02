@@ -293,6 +293,11 @@
     "proofRetryLater": "Later",
     "couponPlaceholder": "Coupon code",
     "proofResentTitle": "Your payment is being reviewed again",
-    "proofResentBody": "{workshop} received your new proof and will review it again. We will let you know here and by email."
+    "proofResentBody": "{workshop} received your new proof and will review it again. We will let you know here and by email.",
+    "shippingBreakdown": "Shipping breakdown",
+    "shippingPartSeparate": "Separate shipping · {workshop}",
+    "freeShippingCovers": "Takes off the shipping cost.",
+    "freeShippingCoversCommunity": "Takes off the community shipping.",
+    "freeShippingCoversBoth": "Takes off the community shipping plus the separate shipping."
   }
 }

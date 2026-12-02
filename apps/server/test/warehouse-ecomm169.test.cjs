@@ -7,11 +7,11 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('ECOMM-169: cada línea de alistamiento trae la foto del calzado', () => {
     const schema = read('src/plugins/warehouse/api/warehouse.graphql.ts');
-    assert.match(schema, /type WarehousePickLine \{[^}]*featuredAsset: Asset \}/);
+    assert.match(schema, /type WarehousePickLine \{[^}]*featuredAsset: Asset "ECOMM-180" attributes: WarehousePickAttributes! \}/);
     const service = read('src/plugins/warehouse/services/warehouse.service.ts');
     assert.match(service, /\.leftJoinAndSelect\('variant\.featuredAsset', 'variantAsset'\)\.leftJoinAndSelect\('product\.featuredAsset', 'productAsset'\)/);
     assert.match(service, /featuredAsset: line\.productVariant\.featuredAsset \?\? product\?\.featuredAsset \?\? null,/, 'la de la variante o, si no tiene, la del producto');
-    assert.match(read('src/plugins/warehouse/dashboard/warehouse-queries.ts'), /shelves \{ shelfId code quantity scanned \} featuredAsset \{ preview \} \} \} \}`/);
+    assert.match(read('src/plugins/warehouse/dashboard/warehouse-queries.ts'), /shelves \{ shelfId code quantity scanned \} featuredAsset \{ preview \} attributes \{ talla color capellada suela \} \} \} \}`/);
 });
 
 test('ECOMM-169: foto en las tarjetas, en la tabla y en el modal «Escanear pares»', () => {
@@ -23,7 +23,8 @@ test('ECOMM-169: foto en las tarjetas, en la tabla y en el modal «Escanear pare
     const modal = view.slice(view.indexOf('<Dialog open={Boolean(scanning)}'));
     assert.match(modal, /<ScanList order=\{scanning\} fixed=\{scanning\.id === selected\?\.id \? fixed : null\} \/>/);
     const list = view.slice(view.indexOf('function ScanList('), view.indexOf('function PickCard('));
-    for (const piece of ['<ShoeThumb', '{lineName(line)}', '{line.variantName}', '{line.sku}', 'Percha {shelves.join', 'de {line.quantity} pares']) assert.ok(list.includes(piece), piece);
+    // ECOMM-180: la variante se muestra con sus atributos (talla, color, capellada, suela).
+    for (const piece of ['<ShoeThumb', '{lineName(line)}', '<PairAttributes line={line} />', '{line.sku}', 'Percha {shelves.join', 'de {line.quantity} pares']) assert.ok(list.includes(piece), piece);
     assert.match(view, /onError=\{\(\) => setFailed\(true\)\}/, 'una foto que no carga muestra un icono');
 });
 

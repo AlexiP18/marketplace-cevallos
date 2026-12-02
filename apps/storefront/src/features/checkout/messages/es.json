@@ -293,6 +293,11 @@
     "proofRetryLater": "Más tarde",
     "couponPlaceholder": "Código del cupón",
     "proofResentTitle": "Tu pago se está revisando de nuevo",
-    "proofResentBody": "{workshop} recibió tu nuevo comprobante y lo revisará otra vez. Te avisaremos aquí y por correo."
+    "proofResentBody": "{workshop} recibió tu nuevo comprobante y lo revisará otra vez. Te avisaremos aquí y por correo.",
+    "shippingBreakdown": "Desglose del envío",
+    "shippingPartSeparate": "Envío aparte · {workshop}",
+    "freeShippingCovers": "Descuenta el costo del envío.",
+    "freeShippingCoversCommunity": "Descuenta el envío comunitario.",
+    "freeShippingCoversBoth": "Descuenta la suma del envío comunitario y del envío aparte."
   }
 }

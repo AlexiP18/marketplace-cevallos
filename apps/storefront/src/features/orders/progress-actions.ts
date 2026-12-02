@@ -51,3 +51,24 @@ export async function rebuyLines(lines: Array<{productVariantId: string; quantit
     }
     return {added, total: valid.length, ...(added < valid.length && error ? {error} : {})};
 }
+
+/** ECOMM-177: pedido de un taller para el aviso de despacho; `parentCode` es el pedido del comprador que lo agrupa. */
+export type ShipmentEntry = {orderCode: string; workshop: string; stage: OrderStage; parentCode: string};
+
+const recentProgressQuery = parse(`query RecentOrderProgress {
+    activeCustomer { orders(options: {take: 10, sort: {createdAt: DESC}, filter: {state: {notEq: "AddingItems"}}}) {
+        items { code marketplaceProgress { workshops { orderCode workshop stage } } } } }
+}`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{code: string; marketplaceProgress: {workshops: Array<{orderCode: string; workshop: string; stage: OrderStage}>}}>}} | null}, Record<string, never>>;
+
+/**
+ * ECOMM-177: avance de los talleres de los 10 pedidos más recientes del comprador, para avisar en «Mis pedidos» cuando
+ * uno se despacha. Sin sesión o sin respuesta devuelve una lista vacía y el aviso no aparece.
+ */
+export async function readRecentShipments(): Promise<ShipmentEntry[]> {
+    try {
+        const customer = (await query(recentProgressQuery, {}, {useAuthToken: true, fetch: {cache: 'no-store'}})).data.activeCustomer;
+        return (customer?.orders.items ?? []).flatMap(order => order.marketplaceProgress.workshops.map(item => ({...item, parentCode: order.code})));
+    } catch {
+        return [];
+    }
+}

@@ -18,6 +18,17 @@ const ALLOWED: Record<DispatchDocumentKind, string[]> = {
 };
 const EXTENSIONS: Record<string, string> = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'application/xml': 'xml', 'text/xml': 'xml' };
 
+/**
+ * ECOMM-180: los tres documentos son obligatorios para despachar. Devuelve el mensaje con los que faltan, o null si
+ * están todos.
+ */
+export function missingDispatchDocuments(kinds: string[]): string | null {
+    const missing = DISPATCH_DOCUMENT_KINDS.filter(kind => !kinds.includes(kind)).map(kind => DISPATCH_DOCUMENT_LABELS[kind].toLowerCase());
+    if (!missing.length) return null;
+    const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} y ${missing[missing.length - 1]}`;
+    return `Adjunta ${missing.length === 1 ? 'la' : 'los documentos que faltan:'} ${list} antes de confirmar el despacho.`;
+}
+
 /** Valida el documento y devuelve su tipo, tamaño y un nombre de archivo limpio. */
 export function validateDispatchDocument(input: { kind: string; fileName: string; file: string }) {
     if (!DISPATCH_DOCUMENT_KINDS.includes(input.kind as DispatchDocumentKind)) throw new UserInputError('Elige el tipo de documento: guía de remisión, guía de envío o factura electrónica.');

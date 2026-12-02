@@ -1,4 +1,4 @@
-export type FeedbackKind = "click" | "success" | "error";
+export type FeedbackKind = "click" | "success" | "error" | "cash";
 
 interface ToneSpec {
   frequency: number;
@@ -18,7 +18,16 @@ const PROFILES: Record<FeedbackKind, readonly ToneSpec[]> = {
     { frequency: 310, type: "triangle", delay: 0, duration: 0.065, peak: 0.03 },
     { frequency: 230, type: "triangle", delay: 0.055, duration: 0.095, peak: 0.03 },
   ],
+  // ECOMM-177: cobro confirmado (PayPal): el golpe de la caja registradora y una campana de dos notas.
+  cash: [
+    { frequency: 1318.51, type: "triangle", delay: 0, duration: 0.04, peak: 0.03 },
+    { frequency: 2093, type: "sine", delay: 0.07, duration: 0.32, peak: 0.034 },
+    { frequency: 2637.02, type: "sine", delay: 0.09, duration: 0.42, peak: 0.028 },
+  ],
 };
+
+/** Corte del filtro pasabajos: la campana del cobro necesita los agudos que el resto de los sonidos suaviza. */
+const LOWPASS_HZ: Record<FeedbackKind, number> = { click: 1800, success: 1800, error: 1800, cash: 5200 };
 
 let context: AudioContext | undefined;
 
@@ -32,7 +41,7 @@ export function synthesize(kind: FeedbackKind) {
     if (typeof context.createBiquadFilter === "function") {
       const filter = context.createBiquadFilter();
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(1800, start);
+      filter.frequency.setValueAtTime(LOWPASS_HZ[kind], start);
       filter.connect(context.destination);
       destination = filter;
     }
@@ -57,7 +66,7 @@ export function synthesize(kind: FeedbackKind) {
     }
 
     if (kind !== "click" && typeof navigator.vibrate === "function") {
-      navigator.vibrate(kind === "error" ? [40, 30, 40] : 25);
+      navigator.vibrate(kind === "error" ? [40, 30, 40] : kind === "cash" ? [20, 40, 20] : 25);
     }
   } catch {
     /* Feedback must never block shopping. */

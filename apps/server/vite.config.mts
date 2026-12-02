@@ -6,6 +6,9 @@ import { defineConfig } from 'vite';
 import { dashboardSessionGuardScript } from './src/plugins/security/dashboard/session-guard';
 import { DASHBOARD_BUNDLE_PATCHES, isDashboardBundleChunk, patchDashboardBundle } from './src/plugins/shared/dashboard/bundle-patches';
 
+/** ECOMM-178: dependencias que importan las extensiones del dashboard (ver `optimizeDeps`). */
+export const DASHBOARD_EXTENSION_DEPS = ['fabric', 'bwip-js', 'qrcode', 'gql.tada', 'react-dom/server', '@formepdf/react', '@formepdf/core/worker', '@zxing/library'];
+
 /** ECOMM-135: ajustes aplicados al bundle del dashboard; en la compilación deben aplicarse todos. */
 const appliedBundlePatches = new Set<string>();
 
@@ -14,6 +17,13 @@ export default defineConfig({
     publicDir: resolve(__dirname, 'dashboard-public'),
     build: {
         outDir: join(__dirname, 'dist/dashboard'),
+    },
+    optimizeDeps: {
+        // ECOMM-178: dependencias de nuestras extensiones (etiquetas, escáner, PDF) que Vite descubría al abrir esas
+        // páginas. Al descubrirlas volvía a empaquetar las dependencias con el dashboard abierto; el navegador mezclaba
+        // módulos de las dos versiones y, al cambiar de cuenta, el inicio de sesión quedaba en blanco hasta un Ctrl+Shift+R.
+        // Preparándolas al arrancar, la versión no cambia durante la sesión.
+        include: DASHBOARD_EXTENSION_DEPS,
     },
     plugins: [
         vendureDashboardPlugin({

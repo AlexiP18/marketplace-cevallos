@@ -283,3 +283,26 @@ Los botones «Aprobar pago», «Rechazar y retener reserva» y «Rechazar y libe
 #### Scenario: Pantalla de 1280 px
 - **WHEN** el despachador revisa un comprobante con la vista previa abierta
 - **THEN** ve los tres botones con su texto completo, sin salirse del bloque
+
+### Requirement: Modal de compra pagada al instante
+Cuando el pago del pedido de un taller quede confirmado sin que lo apruebe el almacén en esa pestaña (por ejemplo, con PayPal), el dashboard del almacén SHALL abrir el modal de avisos de compra, con el aviso «Pago confirmado» y el medio de pago.
+
+#### Scenario: Compra con PayPal
+- **GIVEN** un almacenista con el dashboard abierto
+- **WHEN** un comprador paga su parte con PayPal
+- **THEN** en la siguiente consulta se abre el modal con «Pago confirmado · pedido X» y «Pagado con PayPal»
+
+### Requirement: Atributos del par en Alistamiento
+La tabla del pedido en Alistamiento y el modal de escaneo SHALL mostrar, por cada producto, su talla, color, capellada y suela por separado, además del nombre, el código y el SKU.
+
+#### Scenario: Buscar el par en la percha
+- **WHEN** el almacenista abre un pedido en Alistamiento
+- **THEN** cada fila muestra, por ejemplo, «Talla 37 · Color Rosa · Capellada Cuero · Suela Goma»
+
+### Requirement: Documentos obligatorios para despachar
+El despacho SHALL exigir la guía de remisión, la guía de envío y la factura electrónica del pedido. El servidor SHALL rechazarlo si falta alguno, y el formulario SHALL indicar cuáles faltan.
+
+#### Scenario: Falta la factura
+- **GIVEN** un pedido alistado con las dos guías adjuntas
+- **WHEN** el almacenista intenta confirmar el despacho
+- **THEN** el formulario indica que falta la factura electrónica y el servidor no registra el despacho

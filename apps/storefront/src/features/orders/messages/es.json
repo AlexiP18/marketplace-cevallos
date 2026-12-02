@@ -27,9 +27,8 @@
   "OrderReservation": {
     "pending": "Tiempo para confirmar el pago: {clock}",
     "deadlineReached": "Terminó el plazo de pago; esperando la liberación automática",
-    "paid": "Pago confirmado: tus pares ya están separados y descontados del stock del taller",
-    "paidHint": "El taller ya apartó tus pares: nadie más puede comprarlos. Salen de la bodega cuando el taller despacha tu pedido, y entonces este aviso desaparece.",
-    "paidHintLabel": "Qué significa",
+    "paidToastTitle": "Pago confirmado · {workshop}",
+    "paidToastBody": "Tus pares ya están separados y descontados del stock del taller. Salen de la bodega cuando el taller despache tu pedido.",
     "expired": "Reserva vencida y liberada",
     "cancelled": "Reserva cancelada",
     "unavailable": "No se pudo actualizar el estado de la reserva. Vuelve a intentarlo.",
@@ -76,6 +75,13 @@
     "seeReason": "Ver motivo y opciones",
     "rejectedFooterTip": "Puedes volver a abrir este aviso desde «Comprobante rechazado» en el pedido.",
     "claimHint": "¿Tu pago era válido?",
-    "claimLink": "Presenta un reclamo al GAD Cevallos"
+    "claimLink": "Presenta un reclamo al GAD Cevallos",
+    "shippedTitle": "Tu pedido va en camino",
+    "shippedTitleMany": "{count} talleres despacharon tus pares",
+    "shippedBody": "{workshop} despachó los pares del pedido {orderCode}.",
+    "shippedBodyMany": "Estos talleres ya despacharon tus pares:",
+    "shippedHint": "En el detalle del pedido encuentras el transportista y el número de guía.",
+    "shippedView": "Ver pedido",
+    "shippedOk": "Entendido"
   }
 }

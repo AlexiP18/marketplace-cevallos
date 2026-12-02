@@ -397,6 +397,8 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
         setValue((info.packageValue / 100).toFixed(2));
         setWeight(info.shipping?.weightKg ? kgToLb(info.shipping.weightKg).toFixed(2) : '');
     }, [info]);
+    // ECOMM-180: documentos obligatorios que aún no se adjuntan.
+    const missingDocuments = DOCUMENT_KINDS.filter(kind => !(info?.documents ?? []).some(item => item.kind === kind));
     const cents = (text: string) => text.trim() ? Math.round(Number(text.replace(',', '.')) * 100) : null;
 
     async function dispatch(event: FormEvent) {
@@ -445,6 +447,33 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
         finally { setPdfBusy(false); }
     }
 
+    // ECOMM-180: antes del formulario de despacho, porque los tres documentos son obligatorios para confirmarlo.
+    const documentsSection = <>
+        <Section icon={<FileText className="size-4" />} title="Guías de remisión y de envío, y factura electrónica">
+        {/* ECOMM-148: un documento de cada tipo. Para cambiarlo, se quita el anterior y se adjunta el nuevo. */}
+        <ul className="divide-y rounded-md border text-sm" data-dispatch-documents>
+            {DOCUMENT_KINDS.map(kind => {
+                const document = (info?.documents ?? []).find(item => item.kind === kind);
+                return <li key={kind} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2" data-document-slot={kind}>
+                    <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-1.5 font-medium">{DOCUMENT_LABELS[kind]}{!document && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-950 dark:bg-amber-950/60 dark:text-amber-200">Obligatorio</span>}</span>
+                        {document
+                            ? <button type="button" className="text-left text-xs underline" onClick={() => void openDocument(document)}><span className="break-all">{document.fileName}</span> ({Math.ceil(document.size / 1024)} KB)</button>
+                            : <span className="text-xs text-muted-foreground">Sin adjuntar · {kind === 'FACTURA' ? 'PDF (RIDE) o XML del SRI' : 'PDF, PNG o JPG'}</span>}
+                    </span>
+                    {document
+                        ? <Button type="button" variant="ghost" size="sm" aria-label={`Quitar ${document.fileName}`} disabled={busy} onClick={() => setRemovingDocument(document)}><Trash2 className="mr-1 size-4" />Quitar</Button>
+                        : <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring focus-within:ring-2 focus-within:ring-ring">
+                            <Upload className="size-4" />Adjuntar
+                            <input type="file" className="sr-only" accept={kind === 'FACTURA' ? 'application/pdf,.xml,application/xml,text/xml' : 'application/pdf,image/png,image/jpeg'} disabled={busy}
+                                onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void addDocument(kind, file); }} />
+                        </label>}
+                </li>;
+            })}
+        </ul>
+        <p className="text-xs text-muted-foreground">Los tres son obligatorios para despachar. Uno de cada tipo, de hasta 1 MB. Para cambiar un documento, quítalo y adjunta el nuevo.</p>
+    </Section>
+    </>;
     return <div className="min-w-0 space-y-4" data-dispatch-panel={order.id}>
         <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-mono text-lg font-semibold">{order.code}</h2>
@@ -457,6 +486,7 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
                 {info?.shipping && <p className="text-xs text-muted-foreground">El comprador eligió {info.shipping.carrier ?? 'un transportista'}{info.shipping.price != null ? ` (${money(info.shipping.price, order.currency)})` : ''}{info.shipping.community ? ` · envío comunitario${info.shipping.consolidator ? `, lo consolida ${info.shipping.consolidator}` : ''}` : ''}.</p>}
             </Section>
         </div>
+        {!delivery && documentsSection}
         {!delivery && <form onSubmit={event => void dispatch(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2" data-dispatch-form>
             <p className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><Truck className="size-4 text-muted-foreground" />Datos del despacho</p>
             <label className="text-sm">Transportista
@@ -471,7 +501,11 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             <label className="text-sm">Valor del paquete ($)<input className={field} inputMode="decimal" value={value} onChange={event => setValue(event.target.value)} placeholder="0.00" /></label>
             <label className="text-sm">Peso del paquete (lb)<input className={field} type="number" min="0.1" step="0.01" value={weight} onChange={event => setWeight(event.target.value)} placeholder="2.20" /></label>
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={send} onChange={event => setSend(event.target.checked)} />Enviar al cliente por correo los datos del despacho y los documentos adjuntos</label>
-            <Button type="submit" disabled={busy || !info} className="sm:col-span-2">{busy ? 'Despachando…' : 'Confirmar despacho'}</Button>
+            {info && missingDocuments.length > 0 && <p role="status" className="flex items-start gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-sm sm:col-span-2" data-missing-documents>
+                <FileText className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>Para despachar, adjunta {missingDocuments.map(kind => DOCUMENT_LABELS[kind].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' y $1')} en el bloque de documentos.</span>
+            </p>}
+            <Button type="submit" disabled={busy || !info || missingDocuments.length > 0} className="sm:col-span-2">{busy ? 'Despachando…' : 'Confirmar despacho'}</Button>
             <p className="text-xs text-muted-foreground sm:col-span-2">El despacho exige que todos los pares estén escaneados en Alistamiento.</p>
         </form>}
         {delivery && <Section icon={<Truck className="size-4" />} title="Despacho registrado">
@@ -489,30 +523,7 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
                 <Button onClick={() => void action(() => api.mutate(`mutation SendDocuments($id: ID!) { sendWarehouseDispatchDocuments(orderId: $id) }`, { id: order.id }), 'Enviamos al cliente los datos del despacho y los documentos.')} disabled={busy}><Send className="mr-1 size-4" />Enviar al cliente</Button>
             </div>
         </Section>}
-        <Section icon={<FileText className="size-4" />} title="Guías de remisión y de envío, y factura electrónica">
-            {/* ECOMM-148: un documento de cada tipo. Para cambiarlo, se quita el anterior y se adjunta el nuevo. */}
-            <ul className="divide-y rounded-md border text-sm" data-dispatch-documents>
-                {DOCUMENT_KINDS.map(kind => {
-                    const document = (info?.documents ?? []).find(item => item.kind === kind);
-                    return <li key={kind} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2" data-document-slot={kind}>
-                        <span className="min-w-0">
-                            <span className="block font-medium">{DOCUMENT_LABELS[kind]}</span>
-                            {document
-                                ? <button type="button" className="text-left text-xs underline" onClick={() => void openDocument(document)}><span className="break-all">{document.fileName}</span> ({Math.ceil(document.size / 1024)} KB)</button>
-                                : <span className="text-xs text-muted-foreground">Sin adjuntar · {kind === 'FACTURA' ? 'PDF (RIDE) o XML del SRI' : 'PDF, PNG o JPG'}</span>}
-                        </span>
-                        {document
-                            ? <Button type="button" variant="ghost" size="sm" aria-label={`Quitar ${document.fileName}`} disabled={busy} onClick={() => setRemovingDocument(document)}><Trash2 className="mr-1 size-4" />Quitar</Button>
-                            : <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring focus-within:ring-2 focus-within:ring-ring">
-                                <Upload className="size-4" />Adjuntar
-                                <input type="file" className="sr-only" accept={kind === 'FACTURA' ? 'application/pdf,.xml,application/xml,text/xml' : 'application/pdf,image/png,image/jpeg'} disabled={busy}
-                                    onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void addDocument(kind, file); }} />
-                            </label>}
-                    </li>;
-                })}
-            </ul>
-            <p className="text-xs text-muted-foreground">Uno de cada tipo, de hasta 1 MB. Para cambiar un documento, quítalo y adjunta el nuevo.</p>
-        </Section>
+        {delivery && documentsSection}
         {order.state === 'PaymentSettled' && !delivery && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" />Los documentos que adjuntes antes de despachar se envían con el aviso al cliente.</p>}
         <ConfirmDialog
             open={Boolean(removingDocument)}

@@ -51,6 +51,7 @@ export const GetActiveOrderForCheckoutQuery = graphql(`
                     description
                 }
                 priceWithTax
+                discountedPriceWithTax
             }
             discounts {
                 description

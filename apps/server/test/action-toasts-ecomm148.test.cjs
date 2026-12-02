@@ -61,7 +61,7 @@ test('ECOMM-148: las páginas ya no pintan el resultado debajo del formulario', 
     }
 });
 
-test('ECOMM-148: aprobar el pago no abre el modal «Pago confirmado»', () => {
+test('ECOMM-148 y ECOMM-178: aprobar el pago no abre el modal «Pago confirmado»', () => {
     markHandled(42);
     assert.equal(wasHandled('42'), true);
     assert.equal(wasHandled(43), false);
@@ -70,8 +70,9 @@ test('ECOMM-148: aprobar el pago no abre el modal «Pago confirmado»', () => {
     assert.match(dispatch, /reviewWarehousePayment\(orderId: \$id, approve: true\) \}`, \{ id: order\.id \}\); markHandled\(order\.id\); \}/);
     const notice = read('src/plugins/warehouse/dashboard/pending-review-notice.tsx');
     assert.match(notice, /export const MODAL_KINDS = \['NEW_ORDER', 'PAYMENT_PROOF'\];/);
-    assert.match(notice, /const confirmations = fresh\.filter\(item => !MODAL_KINDS\.includes\(item\.kind\) && !wasHandled\(item\.orderId\)\);/);
-    assert.match(notice, /toast\.success\(item\.title, \{/, '«Pago confirmado» de PayPal u otro usuario: mensaje flotante');
+    // ECOMM-178: el pago aprobado en esta pestaña no abre el modal; el de PayPal (u otro usuario) sí lo abre.
+    assert.match(notice, /const forModal = fresh\.filter\(item => opensModal\(item, wasHandled\)\);/);
+    assert.match(notice, /\(item\.kind === 'PAYMENT_CONFIRMED' && !handled\(item\.orderId\)\)/);
 });
 
 test('ECOMM-148: un documento de cada tipo por pedido, con índice único', () => {

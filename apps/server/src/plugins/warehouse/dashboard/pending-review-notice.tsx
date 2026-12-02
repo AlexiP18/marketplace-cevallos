@@ -1,6 +1,5 @@
-import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, toast, useAuth, useChannel, useQueryClient } from '@vendure/dashboard';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { ACTION_TOAST_MS } from '../../shared/dashboard/action-toast';
+import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useAuth, useChannel, useQueryClient } from '@vendure/dashboard';
+import { Link } from '@tanstack/react-router';
 import { wasHandled } from './handled-orders';
 import { BellRing, ClipboardCheck, CreditCard, ShoppingBag } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -18,8 +17,17 @@ export const noticeKey = (userId: string, channelId: string) => `calzarte:order-
 /** ECOMM-163: inicio de sesión para el que ya se mostró el modal de entrada (por usuario y almacén). */
 export const entryKey = (userId: string, channelId: string) => `${noticeKey(userId, channelId)}:entrada`;
 const ICONS: Record<string, typeof ShoppingBag> = { NEW_ORDER: ShoppingBag, PAYMENT_PROOF: ClipboardCheck, PAYMENT_CONFIRMED: CreditCard };
-/** ECOMM-148: piden una acción del almacén y abren el modal; «Pago confirmado» es informativo y va como mensaje flotante. */
+/** ECOMM-148: piden una acción del almacén y abren el modal. */
 export const MODAL_KINDS = ['NEW_ORDER', 'PAYMENT_PROOF'];
+
+/**
+ * ECOMM-178: avisos que abren el modal mientras el dashboard está abierto. Además de los que piden una acción, «Pago
+ * confirmado» cuando no lo aprobó esta pestaña: con PayPal el pago se confirma al instante y la compra nueva ya no
+ * llega a avisarse (el pedido dejó de esperar el pago), así que este es el único aviso de la compra.
+ */
+export function opensModal(item: { kind: string; orderId: string | null }, handled: (orderId: string | null) => boolean) {
+    return MODAL_KINDS.includes(item.kind) || (item.kind === 'PAYMENT_CONFIRMED' && !handled(item.orderId));
+}
 
 function readSeen(key: string) { try { return sessionStorage.getItem(key); } catch { return null; } }
 function writeSeen(key: string, value: string) { try { sessionStorage.setItem(key, value); } catch { /* sin almacenamiento: dura esta carga */ } }
@@ -35,7 +43,6 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
     const { user, isAuthenticated } = useAuth();
     const { activeChannel } = useChannel();
     const client = useQueryClient();
-    const navigate = useNavigate();
     const [notices, setNotices] = useState<Notice[]>([]);
     const [pending, setPending] = useState(0);
     const [open, setOpen] = useState(false);
@@ -63,15 +70,8 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
                 void client.invalidateQueries({ queryKey: ['warehouse-dispatch'] });
                 void client.invalidateQueries({ queryKey: ['shipping-notifications'] });
             }
-            const forModal = fresh.filter(item => MODAL_KINDS.includes(item.kind));
             // ECOMM-148: un pago que el usuario acaba de aprobar en esta pestaña ya se avisó con el mensaje de la acción.
-            const confirmations = fresh.filter(item => !MODAL_KINDS.includes(item.kind) && !wasHandled(item.orderId));
-            if (!initial) for (const item of confirmations) {
-                toast.success(item.title, {
-                    description: item.body, duration: ACTION_TOAST_MS.success * 2,
-                    ...(item.orderId ? { action: { label: 'Ver pedido', onClick: () => void navigate({ to: '/warehouse/dispatch', search: { pedido: item.orderId } as never }) } } : {}),
-                });
-            }
+            const forModal = fresh.filter(item => opensModal(item, wasHandled));
             // ECOMM-163: el modal de entrada se muestra una vez por inicio de sesión (antes, una vez por pestaña del navegador:
             // al cerrar sesión y volver a entrar en la misma pestaña ya no aparecía).
             const entry = entryKey(userId, channelId);
@@ -92,9 +92,10 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
         void check(true);
         const timer = window.setInterval(() => void check(false), NOTICE_POLL_MS);
         return () => { cancelled = true; window.clearInterval(timer); };
-    }, [isAuthenticated, userId, channelId, client, navigate]);
+    }, [isAuthenticated, userId, channelId, client]);
 
     const proofs = notices.filter(item => item.kind === 'PAYMENT_PROOF').length;
+    const onlyPaid = notices.length > 0 && notices.every(item => item.kind === 'PAYMENT_CONFIRMED');
     const title = notices.length === 1 ? notices[0].title
         : notices.length > 1 ? `${notices.length} avisos nuevos de pedidos`
             : pending === 1 ? 'Tienes 1 pago por revisar' : `Tienes ${pending} pagos por revisar`;
@@ -106,7 +107,8 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
                     <DialogTitle className="flex items-center gap-2"><BellRing className="size-5 text-amber-600" aria-hidden="true" />{title}</DialogTitle>
                     <DialogDescription>
                         {pending > 0 ? `${pending === 1 ? 'Hay 1 comprobante' : `Hay ${pending} comprobantes`} por revisar antes de que venza la reserva. ` : ''}
-                        {proofs || pending ? 'Al aprobar el pago, el pedido pasa a Despacho. Si lo rechazas, puedes retener la reserva para que el comprador envíe otro comprobante o liberar los pares.' : 'Revísalo en Pagos y despacho.'}
+                        {proofs || pending ? 'Al aprobar el pago, el pedido pasa a Despacho. Si lo rechazas, puedes retener la reserva para que el comprador envíe otro comprobante o liberar los pares.'
+                            : onlyPaid ? 'El pago ya está confirmado: alista los pares en Bodega › Alistamiento y despáchalos desde Pagos y despacho.' : 'Revísalo en Pagos y despacho.'}
                     </DialogDescription>
                 </DialogHeader>
                 {notices.length > 0 && <ul className="max-h-72 space-y-2 overflow-y-auto" data-order-notices>

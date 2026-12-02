@@ -27,9 +27,8 @@
   "OrderReservation": {
     "pending": "Time to confirm payment: {clock}",
     "deadlineReached": "Payment deadline reached; awaiting automatic release",
-    "paid": "Payment confirmed: your pairs are set aside and deducted from the workshop's stock",
-    "paidHint": "The workshop has set your pairs aside, so nobody else can buy them. They leave the warehouse when the workshop ships your order, and this notice then disappears.",
-    "paidHintLabel": "What this means",
+    "paidToastTitle": "Payment confirmed · {workshop}",
+    "paidToastBody": "Your pairs are set aside and deducted from the workshop's stock. They leave the warehouse when the workshop ships your order.",
     "expired": "Reservation expired and released",
     "cancelled": "Reservation cancelled",
     "unavailable": "The reservation status could not be refreshed. Please try again.",
@@ -76,6 +75,13 @@
     "seeReason": "See reason and options",
     "rejectedFooterTip": "You can reopen this notice from “Proof rejected” in the order.",
     "claimHint": "Was your payment valid?",
-    "claimLink": "File a claim with GAD Cevallos"
+    "claimLink": "File a claim with GAD Cevallos",
+    "shippedTitle": "Your order is on its way",
+    "shippedTitleMany": "{count} workshops shipped your pairs",
+    "shippedBody": "{workshop} shipped the pairs of order {orderCode}.",
+    "shippedBodyMany": "These workshops have shipped your pairs:",
+    "shippedHint": "The order details show the carrier and the tracking number.",
+    "shippedView": "View order",
+    "shippedOk": "Got it"
   }
 }
