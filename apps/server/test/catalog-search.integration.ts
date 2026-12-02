@@ -182,6 +182,54 @@ async function main() {
         console.log('CATALOG_RESULT '+JSON.stringify(report));
         if (process.env.CATALOG_REPORT) await writeFile(process.env.CATALOG_REPORT,JSON.stringify(report,null,2)+'\n');
         assert.ok(report.p95Ms<=85, `Catálogo p95=${report.p95Ms.toFixed(2)}ms supera 85ms`);
+
+        // ECOMM-182: filtro `inStock` del catálogo público y actualización de atributos con la misma cardinalidad.
+        const [{location}] = await sql('SELECT "stockLocationId" AS location FROM warehouse_shelf WHERE id=$1',[shelf.id]);
+        await sql('INSERT INTO product_variant_channels_channel SELECT unnest($1::int[]),$2 ON CONFLICT DO NOTHING',[ids,sellerCtx.channelId]);
+        await sql('INSERT INTO stock_level("stockOnHand","stockAllocated","productVariantId","stockLocationId") SELECT CASE WHEN n%2=0 THEN 5 ELSE 0 END,0,id,$2 FROM unnest($1::int[]) WITH ORDINALITY AS v(id,n) ON CONFLICT ("productVariantId","stockLocationId") DO UPDATE SET "stockOnHand"=excluded."stockOnHand","stockAllocated"=0',[ids,location]);
+        for (const table of ['product_variant_channels_channel','stock_level']) await sql(`ANALYZE ${table}`);
+        const summary = (values:number[]) => {const v=[...values].sort((x,y)=>x-y);return {samples:v.length,p50Ms:v[Math.ceil(v.length*.5)-1],p95Ms:v[Math.ceil(v.length*.95)-1],maxMs:v[v.length-1]};};
+        const stockInput = () => ({footwear:filter,take:12,groupByProduct:true,publicCatalog:true,inStock:true});
+        async function searchInStock() {
+            const input=stockInput(),start=performance.now();
+            const [items,total]=await Promise.all([catalog.getSearchResults(ctx,input,true),catalog.getTotalCount(ctx,input,true),catalog.getFacetValueIds(ctx,input,true),catalog.getCollectionIds(ctx,input,true)]);
+            const ms=performance.now()-start;
+            assert.equal(items.length,1);assert.equal(total,1);
+            return ms;
+        }
+        const explainInStock = async () => {
+            const [text,params]=(catalog as any).query(ctx,stockInput(),true).select('si.productVariantId').getQueryAndParameters();
+            return (await sql('EXPLAIN (ANALYZE, BUFFERS) '+text,params)).map((row:any)=>row['QUERY PLAN']).join('\n') as string;
+        };
+        for (let i=0;i<10;i++) await searchInStock();
+        const inStockTimes:number[]=[];for (let i=0;i<100;i++) inStockTimes.push(await searchInStock());
+        const planBefore=await explainInStock();
+        // Una variante por vez: el disparador recalcula su proyección y el índice GIN; la búsqueda siguiente ya la ve.
+        const variantUpdates:number[]=[],searchAfterUpdate:number[]=[];
+        for (let i=0;i<100;i++) {
+            const start=performance.now();
+            await sql('UPDATE product_variant SET "customFieldsColores"=\'[{"nombre":"Rojo"}]\' WHERE id=$1',[ids[i]]);
+            variantUpdates.push(performance.now()-start);searchAfterUpdate.push(await searchInStock());
+        }
+        // Un atributo del producto recalcula la proyección de todas sus variantes (20 000 filas).
+        const productUpdates:number[]=[],searchAfterProductUpdate:number[]=[];
+        for (const suela of ['PU','TR']) {
+            const start=performance.now();
+            await sql('UPDATE product SET "customFieldsSuela"=$2 WHERE id=$1',[product.id,JSON.stringify([suela])]);
+            productUpdates.push(performance.now()-start);
+            if (suela==='TR') for (let i=0;i<10;i++) searchAfterProductUpdate.push(await searchInStock());
+        }
+        const planAfter=await explainInStock();
+        const inStock={measuredAt:new Date().toISOString(),scope:'Estrategia de búsqueda del catálogo público con inStock=true y publicCatalog=true (resultados, total, facetas y colecciones), sin HTTP. 20000 variantes de un producto, la mitad con saldo; selectividad de atributos 1 %.',
+            search:summary(inStockTimes),variantUpdate:summary(variantUpdates),searchAfterVariantUpdate:summary(searchAfterUpdate),productUpdate20000:summary(productUpdates),searchAfterProductUpdate:summary(searchAfterProductUpdate),
+            ginBefore:planBefore.includes('footwear_catalog_attributes_gin'),ginAfter:planAfter.includes('footwear_catalog_attributes_gin')};
+        console.log('CATALOG_INSTOCK_RESULT '+JSON.stringify(inStock));
+        if (process.env.CATALOG_REPORT) {
+            await writeFile(process.env.CATALOG_REPORT+'.instock.json',JSON.stringify(inStock,null,2)+'\n');
+            await writeFile(process.env.CATALOG_REPORT+'.instock.txt',`-- inStock=true, antes de las actualizaciones\n${planBefore}\n\n-- inStock=true, después de 100 actualizaciones de variante y 2 de producto (20 000 proyecciones cada una)\n${planAfter}\n`);
+        }
+        assert.ok(inStock.ginBefore && inStock.ginAfter,'El plan con inStock debe elegir GIN');
+        assert.ok(inStock.search.p95Ms<=85,`Catálogo con inStock p95=${inStock.search.p95Ms.toFixed(2)}ms supera 85ms`);
     } finally {await app.close();}
 }
 main().then(()=>process.exit(0)).catch(error=>{console.error(error.stack);process.exit(1);});

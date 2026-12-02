@@ -108,9 +108,9 @@ export class CatalogAttribute {
             .where(`(${footwear.sql})`, footwear.params)
             .andWhere('si.channelId=:channelId', { channelId: ctx.channelId })
             .andWhere('EXISTS(SELECT 1 FROM product_variant_channels_channel vc WHERE vc."productVariantId"=variant.id AND vc."channelId"=:channelId)');
-        if (input.publicCatalog) qb.andWhere(`
-            (SELECT count(*) FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" WHERE own."productVariantId"=variant.id)=1
-            AND EXISTS(SELECT 1 FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" AND owner.status='ACTIVE' WHERE own."productVariantId"=variant.id)`);
+        // ECOMM-182: un solo propietario y activo, en una subconsulta por candidato; con dos, PostgreSQL recorría todas las variantes publicadas.
+        if (input.publicCatalog) qb.andWhere(`(SELECT count(*)=1 AND bool_and(owner.status='ACTIVE') FROM product_variant_channels_channel own
+            JOIN seller_profile owner ON owner."channelId"=own."channelId" WHERE own."productVariantId"=variant.id)`);
         const style = footwearStyle(input.footwear);
         if (style) qb.andWhere('product."customFieldsEstilo" = :footwearStyle', { footwearStyle: style });
         if (input.workshop) {

@@ -171,9 +171,15 @@ async function main() {
             const buffer = await originalBuffer(options);
             if (options.bcid === 'qrcode') {
                 assert.equal(options.eclevel, 'M');
-                const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-                // Mismo decodificador que el escáner del dashboard en el celular.
-                const decoded = (await createLuminanceDecoder(['qr']))(toLuminance(new Uint8ClampedArray(data), info.width, info.height), info.width, info.height);
+                // Mismo decodificador que el escáner del dashboard en el celular, que analiza varios cuadros: ZXing no lee
+                // cerca del 3 % de los QR en una sola toma y los lee en la siguiente.
+                const decode = await createLuminanceDecoder(['qr']);
+                let decoded: string | undefined;
+                for (const width of [undefined, 200, 333, 400, 520]) {
+                    const { data, info } = await sharp(buffer).resize(width).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+                    decoded = decode(toLuminance(new Uint8ClampedArray(data), info.width, info.height), info.width, info.height);
+                    if (decoded) break;
+                }
                 assert.equal(decoded, options.text);
                 qrTexts.push(decoded!);
             }

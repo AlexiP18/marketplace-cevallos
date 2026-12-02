@@ -2,6 +2,7 @@ const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { Channel, RequestContext } = require('@vendure/core');
 const { MarketplacePlugin } = require('../src/plugins/marketplace/marketplace.plugin');
 const { ReservationService,checkoutStockDecision } = require('../src/plugins/marketplace/reservation.service');
 const { WarehouseManualPaymentGuard } = require('../src/plugins/warehouse/api/warehouse-manual-payment.guard');
@@ -74,6 +75,23 @@ test('la espera termina por stock confirmado o timeout y retira sus suscripcione
     assert.equal(service.checkoutEvents.eventNames().length,0);
     assert.equal(await service.waitForStock({id:'2'},5),undefined);
     assert.equal(service.checkoutEvents.eventNames().length,0);
+});
+
+test('ECOMM-182: un solo aviso por lote con las decisiones en orden, sin perder el progreso de cada trabajo',async()=>{
+    const published=[],progress=[],service=new ReservationService({}, {}, {}, {}, {}, {}, {}, {}, {reservationTtlMinutes:45}, {}, {
+        admit:async requests=>new Map(requests.map(({orderId})=>[orderId,{orderId,stockConfirmed:orderId===1,errorCode:orderId===1?undefined:'INSUFFICIENT_STOCK'}])),
+    });
+    const ctx=new RequestContext({apiType:'shop',channel:new Channel({id:1}),isAuthorized:true,authorizedAsOwnerOnly:true}).serialize();
+    const job=id=>({id:`job-${id}`,timestamp:1,data:{ctx,orderId:id},updateProgress:async function(value){this.progress=value;progress.push(this.id);}});
+    const jobs=[job(1),job(2),job(3)];
+    service.checkout={getWaiting:async()=>jobs.slice(1)};
+    // Un aviso que falla no cambia la decisión: queda el progreso de cada trabajo.
+    service.decisionEvents={publishEvent:async event=>{published.push(event);throw new Error('Redis ocupado');}};
+    const log=console.error;console.error=()=>{};
+    try { assert.equal((await service.processCheckout(jobs[0])).stockConfirmed,true); } finally { console.error=log; }
+    assert.equal(published.length,1);
+    assert.deepEqual(JSON.parse(published[0].decisions).map(([id,decision])=>[id,decision.stockConfirmed]),[['job-1',true],['job-2',false],['job-3',false]]);
+    assert.deepEqual(progress,['job-1','job-2','job-3']);
 });
 
 test('el lote conserva FIFO y comunica stock comprometido antes de iniciar preparación',async()=>{

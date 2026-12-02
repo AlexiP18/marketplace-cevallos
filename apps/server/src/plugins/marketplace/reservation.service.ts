@@ -2,7 +2,7 @@ import { Inject, Injectable, OnModuleInit, OnApplicationBootstrap, OnApplication
 import { ActiveOrderService, ChannelService, ConfigService, EventBus, ForbiddenError, GlobalSettingsService, ID, Logger, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
 // shortcut: Vendure 3.7.3 exposes no public early split method; rerun integration tests before upgrading.
 import { OrderSplitter } from '@vendure/core/dist/service/helpers/order-splitter/order-splitter';
-import { FlowProducer, Job, Queue, QueueEvents, Worker } from 'bullmq';
+import { FlowProducer, Job, Queue, QueueEvents, QueueEventsProducer, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { channel } from 'node:diagnostics_channel';
 import { CheckoutStockService, StockDecision } from './checkout-stock.service';
@@ -29,6 +29,8 @@ export function reservationStart(row: Pick<MarketplaceReservation, 'expiresAt' |
 
 /** ECOMM-154: botones del contador del despacho. */
 export const QUICK_EXTENSION_MINUTES: readonly number[] = [10, 30, 60];
+/** Decisiones de un lote de admisión en un solo evento del stream de BullMQ: [id del trabajo, decisión]. */
+const STOCK_DECISIONS='stockDecisions';
 const stockTiming=channel('marketplace.stock-admission');
 export function checkoutStockDecision(job:Pick<Job,'data'|'progress'>):StockDecision|undefined {
     return (typeof job.progress==='object' ? (job.progress as {stockDecision?:StockDecision})?.stockDecision : undefined) || job.data.stockDecision;
@@ -42,6 +44,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     private preparation: Queue;
     private preparationEvents: QueueEvents;
     private checkoutEvents: QueueEvents;
+    private decisionEvents?: QueueEventsProducer;
     private workers: Worker[] = [];
     private timer?: ReturnType<typeof setInterval>;
     private paymentChecks = new WeakMap<object, Map<number, Date>>();
@@ -59,11 +62,23 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         this.checkoutProducer.on('error',error=>console.error('Checkout producer:',error.message));
         this.expiration = new Queue('marketplace-expiration', { connection: producer, prefix, defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true } });
         this.preparation = new Queue('marketplace-preparation', { connection: producer, prefix, defaultJobOptions: { attempts: 3, backoff: {type: 'exponential', delay: 1000}, removeOnComplete: true } });
-        this.preparationEvents = new QueueEvents('marketplace-preparation', {connection,prefix});
-        this.preparationEvents.on('error',error=>console.error('Preparation events:',error.message));
-        this.checkoutEvents = new QueueEvents('marketplace-checkout', { connection, prefix });
-        this.checkoutEvents.on('error', error => console.error('Marketplace events:', error.message));
-        await this.checkoutEvents.waitUntilReady();
+        // ECOMM-182: un Worker dedicado no espera decisiones; leer los eventos de cada trabajo ocuparía el mismo hilo que decide el stock.
+        const workerRole=this.options.workerRole||'all';
+        if (!this.process.isWorker || workerRole==='all') {
+            this.preparationEvents = new QueueEvents('marketplace-preparation', {connection,prefix});
+            this.preparationEvents.on('error',error=>console.error('Preparation events:',error.message));
+            this.checkoutEvents = new QueueEvents('marketplace-checkout', { connection, prefix });
+            this.checkoutEvents.on('error', error => console.error('Marketplace events:', error.message));
+            // ECOMM-182: el aviso del lote despierta a todas las esperas a la vez, sin leer antes un evento por carrito.
+            this.checkoutEvents.on<any>(STOCK_DECISIONS,({decisions}:{decisions:string})=>{
+                for (const [id,stockDecision] of JSON.parse(decisions)) this.checkoutEvents.emit(`progress:${id}` as any,{data:{stockDecision}});
+            });
+            await this.checkoutEvents.waitUntilReady();
+        }
+        if (this.process.isWorker && workerRole!=='general') {
+            this.decisionEvents = new QueueEventsProducer('marketplace-checkout', { connection: await this.checkout.client, prefix });
+            this.decisionEvents.on('error', error => console.error('Stock decisions:', error.message));
+        }
         // shortcut: one global FIFO serializes unrelated variants too; partition only if checkout volume requires it.
         await this.checkout.setGlobalConcurrency(1);
     }
@@ -86,7 +101,7 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         if (this.timer) clearInterval(this.timer);
         await Promise.all(this.workers.map(worker => worker.close()));
         await this.scheduling;
-        await this.checkoutProducer?.close();
+        await Promise.all([this.checkoutProducer?.close(), this.decisionEvents?.close()]);
         await Promise.all([this.checkout?.close(), this.expiration?.close(), this.checkoutEvents?.close(), this.preparation?.close(), this.preparationEvents?.close()]);
     }
     private async processCheckout(job:Job) {
@@ -100,10 +115,11 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             const decisions=await this.stock.admit(jobs.map(item=>({ctx:RequestContext.deserialize(item.data.ctx),orderId:Number(item.data.orderId)})),this.options.reservationTtlMinutes*60000);
             const decidedAt=Date.now();
             const preparing=[...decisions.values()].filter(decision=>decision.stockConfirmed && decision.preparing);
-            await Promise.all(jobs.map(async item=>{
-                const stockDecision={...decisions.get(Number(item.data.orderId))!,processedAt:Math.max(startedAt,item.timestamp),decidedAt};
-                await item.updateProgress({stockDecision});
-            }));
+            const decided=jobs.map(item=>({item,stockDecision:{...decisions.get(Number(item.data.orderId))!,processedAt:Math.max(startedAt,item.timestamp),decidedAt}}));
+            // Aviso y progreso salen en el mismo envío a Redis. Si el aviso se pierde, cada espera recibe su evento de progreso.
+            const announced=this.decisionEvents?.publishEvent({eventName:STOCK_DECISIONS,decisions:JSON.stringify(decided.map(({item,stockDecision})=>[item.id,stockDecision]))},10000)
+                .catch(error=>console.error('Stock decisions:',error.message));
+            await Promise.all([announced,...decided.map(({item,stockDecision})=>item.updateProgress({stockDecision}))]);
             const notified=Date.now();
             // The durable hold recovers interrupted dispatch; Redis scheduling must not retain the FIFO slot.
             this.scheduling=this.scheduling.then(async()=>{
