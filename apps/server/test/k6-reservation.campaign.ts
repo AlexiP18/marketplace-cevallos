@@ -53,7 +53,7 @@ async function main() {
     if (reservations.timer) clearInterval(reservations.timer);
     const psql = (sql: string) => execFileSync('docker', ['exec', 'vendure-prueba-postgres_db-1', 'psql', '-U', process.env.DB_USERNAME!, '-d', database, '-c', sql]).toString();
     try {
-        await start('index.js', /server is now running|Vendure server/i, {});
+        await start('index.js', /now running on port/i, {});
         await Promise.all(['general', 'admission'].map(value => start('index-worker.js', /Vendure Worker is ready/, { MARKETPLACE_WORKER_ROLE: value })));
         const channels = app.get(ChannelService);
         const user = await connection.rawConnection.getRepository(User).findOneOrFail({ where: { identifier: process.env.SUPERADMIN_USERNAME }, relations: ['roles.channels'] });

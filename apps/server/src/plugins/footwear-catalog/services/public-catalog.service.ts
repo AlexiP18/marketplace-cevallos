@@ -76,6 +76,12 @@ export class PublicCatalogService {
           .getRepository(ctx, ProductVariant)
           .find({ where: { id: In(ids) } })
       : [];
+    // ECOMM-182: pedidas juntas, StockLevelService agrupa las lecturas en una consulta; en serie eran dos por variante.
+    const saleable = new Map(
+      await Promise.all(
+        entities.map(async (entity) => [String(entity.id), await this.variants.getSaleableStockLevel(ctx, entity)] as const),
+      ),
+    );
     const items = [];
     for (const hit of hits) {
       const owner = rows.find(
@@ -86,7 +92,7 @@ export class PublicCatalogService {
         (entity) => String(entity.id) === String(hit.productVariantId),
       );
       if (!owner || !variant) continue;
-      const available = await this.variants.getSaleableStockLevel(ctx, variant);
+      const available = saleable.get(String(variant.id))!;
       const colors = (
         variant.customFields as {
           colores?: Array<{ nombre?: string; codigo?: string }>;

@@ -6,11 +6,20 @@ export function shelfLocations(locations: StockLocation[], shelfIds: Set<string>
 }
 
 export class WarehouseStockLocationStrategy extends MultiChannelStockLocationStrategy {
+    /** Consulta de perchas en curso por petición: la comparten las lecturas simultáneas y no se conserva al terminar (ECOMM-182). */
+    private shelfQueries = new WeakMap<RequestContext, Promise<Set<string>>>();
+    private activeShelfLocations(ctx: RequestContext) {
+        let query = this.shelfQueries.get(ctx);
+        if (!query) {
+            query = this.connection.getRepository(ctx, WarehouseShelf).find({
+                where: { active: true, ...(ctx.channel.code === '__default_channel__' ? {} : { channel: { id: ctx.channelId } }) }, relations: ['stockLocation'],
+            }).then(shelves => new Set(shelves.map(shelf => String(shelf.stockLocation.id)))).finally(() => this.shelfQueries.delete(ctx));
+            this.shelfQueries.set(ctx, query);
+        }
+        return query;
+    }
     async getAvailableStock(ctx: RequestContext, variantId: ID, levels: StockLevel[]) {
-        const shelves = await this.connection.getRepository(ctx, WarehouseShelf).find({
-            where: { active: true, ...(ctx.channel.code === '__default_channel__' ? {} : { channel: { id: ctx.channelId } }) }, relations: ['stockLocation'],
-        });
-        const ids = new Set(shelves.map(shelf => String(shelf.stockLocation.id)));
+        const ids = await this.activeShelfLocations(ctx);
         return super.getAvailableStock(ctx, variantId, levels.filter(level => ids.has(String(level.stockLocationId))));
     }
     async forAllocation(ctx: RequestContext, stockLocations: StockLocation[], line: OrderLine, quantity: number) {
