@@ -1,6 +1,7 @@
 import { CustomFields, Injector, LanguageCode, RequestContext } from '@vendure/core';
 import type { VocabularyKind } from './catalog-vocabulary';
 import { WorkshopVocabularyService } from './services/workshop-vocabulary.service';
+import { repeatedCombinationMessage, repeatedCombinations } from './product-rules';
 
 /** Vendure llama a `validate` con el inyector y el contexto también en las listas, aunque su tipo no lo diga. */
 function vocabularyValidator(kind: VocabularyKind) {
@@ -35,6 +36,9 @@ export const footwearCustomFields: CustomFields = {
                     if (Boolean(combination.terciarioNombre?.trim()) !== Boolean(combination.terciarioCodigo?.trim())) return 'El color terciario necesita nombre y código.';
                     if (combination.terciarioNombre?.trim() && !combination.secundarioNombre?.trim()) return 'Indica el color secundario antes del terciario.';
                 }
+                // ECOMM-187: una combinación no repite a otra, ni por los nombres ni por los códigos de color.
+                const [repeated] = repeatedCombinations(value as Array<Record<string, string | undefined>>);
+                if (repeated) return repeatedCombinationMessage(repeated);
             },
             label: [
                 { languageCode: LanguageCode.es, value: 'Combinaciones de color' },

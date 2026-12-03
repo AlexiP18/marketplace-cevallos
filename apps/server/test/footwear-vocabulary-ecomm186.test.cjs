@@ -75,8 +75,9 @@ test('ECOMM-186: los valores propios no se comparten; el superadministrador acep
 
 test('ECOMM-186: un valor en uso no se elimina; un rango comun ajustado vuelve al original', async () => {
     const inUse = setup([{ id: 1, channelId: 5, kind: 'SUELA', value: 'Poliuretano', label: 'Poliuretano' }], 2);
-    await assert.rejects(inUse.service.remove(inUse.ctx(5), 1), /está en 2 productos/);
-    assert.deepEqual(inUse.repo.lastQuery.params, [5, '%"Poliuretano"%']);
+    await assert.rejects(inUse.service.remove(inUse.ctx(5), 1), /2 productos la usan en sus datos o en sus variantes/);
+    // ECOMM-187: también cuentan las variantes vigentes con esa suela.
+    assert.deepEqual(inUse.repo.lastQuery.params, [5, '%"Poliuretano"%', 'Poliuretano', 'calzado-suela', 'calzado-suela-%']);
     const free = setup([{ id: 1, channelId: 5, kind: 'ESTILO', value: 'Mocasines', label: 'Mocasines' }, { id: 2, channelId: 5, kind: 'RANGO_TALLA', value: 'Grande_37_45', label: 'Grande', sizeFrom: 37, sizeTo: 46 }], 0);
     assert.equal(await free.service.remove(free.ctx(5), 1), true);
     assert.deepEqual(free.repo.lastQuery.params, [5, 'Mocasines']);

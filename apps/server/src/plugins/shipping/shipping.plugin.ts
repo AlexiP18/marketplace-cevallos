@@ -30,11 +30,12 @@ import { MarketplaceShippingService } from './services/marketplace-shipping.serv
         config.shippingOptions.shippingCalculators.push(marketplaceShippingCalculator);
         config.shippingOptions.shippingEligibilityCheckers.push(marketplaceShippingEligibility);
         config.customFields.Product = [...(config.customFields.Product || []), {
-            // ECOMM-138: se guarda en kg (lo usan las tarifas), pero el dashboard lo muestra y lo pide en libras.
+            // ECOMM-138: se guarda en kg (lo usan las tarifas). ECOMM-187: lo pinta el bloque «Peso por par con caja» de la
+            // ficha, en kg o lb, y es obligatorio al guardar la ficha (footwear-catalog/product-rules.ts). Los productos
+            // anteriores sin peso usan el peso por par del almacén.
             name: 'pesoParKg', type: 'float', nullable: true, min: 0, max: 20,
-            label: [{ languageCode: LanguageCode.es, value: 'Peso por par con caja (lb)' }, { languageCode: LanguageCode.en, value: 'Weight per pair with box (lb)' }],
-            description: [{ languageCode: LanguageCode.es, value: 'En libras, con dos decimales. Vacío: se usa el peso por par de tu almacén (Multivendedor → Envíos).' }],
-            ui: { component: 'pair-weight-lb-input' },
+            label: [{ languageCode: LanguageCode.es, value: 'Peso por par con caja (kg)' }, { languageCode: LanguageCode.en, value: 'Weight per pair with box (kg)' }],
+            ui: { component: 'pair-weight-hidden-field' },
         }];
         // Elecciones de envío del carrito; solo las escribe el servidor, validadas (ECOMM-118).
         config.customFields.Order = [...(config.customFields.Order || []), { name: 'marketplaceShipping', type: 'text', nullable: true, internal: true }];

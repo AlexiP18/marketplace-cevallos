@@ -2,6 +2,7 @@ import { Checkbox } from '@vendure/dashboard';
 import type { DashboardFormComponentProps } from '@vendure/dashboard';
 import { useEffect, useRef, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
+import { NumberStepper, parseDecimal } from '../../../shared/dashboard/number-stepper';
 
 type PriceAdjustment = { ajuste: number } & Record<string, string | number>;
 // Solo se usan estos datos del campo; el formulario padre no necesita pasar `onBlur` ni `ref`.
@@ -45,7 +46,8 @@ export function PriceAdjustedMultiInput({ value, onChange, disabled, name, optio
                         disabled={disabled}
                         onChange={cents => changeAdjustmentCents(option.value, cents)}
                         ariaLabel={`Ajuste de precio de ${option.label}`}
-                        className="h-9 w-28 rounded-md border bg-background px-2 text-right"
+                        unit="USD"
+                        className="w-44"
                     />
                 </label>}
             </div>;
@@ -54,25 +56,7 @@ export function PriceAdjustedMultiInput({ value, onChange, disabled, name, optio
     </div>;
 }
 
-/**
- * Oculta la celda de un campo personalizado. ECOMM-185: si el campo va envuelto en su propia celda de la grilla, se
- * oculta la celda entera; ocultar solo el campo dejaba filas vacías con su separación (un hueco grande en el bloque).
- */
-export function hideFieldCell(element: HTMLElement | null | undefined): () => void {
-    const field = element?.closest('[data-slot="field"]') as HTMLElement | null;
-    if (!field) return () => undefined;
-    const wrapper = field.parentElement;
-    const target = wrapper && wrapper.children.length === 1 && getComputedStyle(wrapper).display !== 'grid' ? wrapper : field;
-    const display = target.style.display;
-    target.style.display = 'none';
-    return () => { target.style.display = display; };
-}
-
-export function HiddenDashboardField() {
-    const field = useRef<HTMLSpanElement>(null);
-    useEffect(() => hideFieldCell(field.current), []);
-    return <span ref={field} className="hidden-dashboard-field" />;
-}
+export { hideFieldCell, HiddenDashboardField } from '../../../shared/dashboard/hidden-field';
 
 type DecimalCentsInputProps = {
     value: unknown;
@@ -81,46 +65,52 @@ type DecimalCentsInputProps = {
     min?: string;
     allowNegative?: boolean;
     ariaLabel?: string;
+    id?: string;
     className?: string;
+    /** Paso de los botones y las flechas, en la unidad que se escribe (USD o %). */
+    step?: number;
+    unit?: string;
+    invalid?: boolean;
+    required?: boolean;
 };
 
+/**
+ * Importe guardado en centavos (o un porcentaje guardado en centésimas) que se escribe con dos decimales. ECOMM-187:
+ * usa el contador con botones − y + y flechas del teclado.
+ */
 export function DecimalCentsInput({
-    value,
-    onChange,
-    disabled,
-    min,
-    allowNegative = false,
-    ariaLabel,
-    className = 'h-9 w-full rounded-md border bg-background px-3',
+    value, onChange, disabled, min, allowNegative = false, ariaLabel, id, className = 'w-full', step = 0.5, unit, invalid, required,
 }: DecimalCentsInputProps) {
-    const input = useRef<HTMLInputElement>(null);
+    const focused = useRef(false);
     const [draft, setDraft] = useState('');
     const formatted = typeof value === 'number' && Number.isFinite(value) ? (value / 100).toFixed(2) : '';
 
     useEffect(() => {
-        if (document.activeElement !== input.current) setDraft(formatted);
+        if (!focused.current) setDraft(formatted);
     }, [formatted]);
 
-    return (
-        <input
-            ref={input}
-            type="number"
-            min={min}
-            step="0.01"
-            disabled={disabled}
+    const minimum = min != null ? Number(min) : allowNegative ? undefined : 0;
+    return <div className={className} onFocus={() => { focused.current = true; }} onBlur={() => { focused.current = false; setDraft(formatted); }}>
+        <NumberStepper
+            id={id}
             value={draft}
-            onBlur={() => setDraft(formatted)}
-            onChange={event => {
-                setDraft(event.target.value);
-                const amount = Number(event.target.value.replace(',', '.'));
+            step={step}
+            min={minimum}
+            decimals={2}
+            unit={unit}
+            disabled={disabled}
+            invalid={invalid}
+            required={required}
+            ariaLabel={ariaLabel}
+            onChange={text => {
+                setDraft(text);
+                const amount = parseDecimal(text);
                 if (Number.isFinite(amount) && (allowNegative || amount >= 0)) onChange(Math.round(amount * 100));
             }}
-            className={className}
-            aria-label={ariaLabel}
         />
-    );
+    </div>;
 }
 
-export function ProductBasePriceInput({ value, onChange, disabled }: PriceFieldProps) {
-    return <DecimalCentsInput value={value} onChange={onChange} disabled={disabled} min="0" ariaLabel="Precio base" />;
+export function ProductBasePriceInput({ value, onChange, disabled, id, invalid }: PriceFieldProps & { id?: string; invalid?: boolean }) {
+    return <DecimalCentsInput id={id} value={value} onChange={onChange} disabled={disabled} min="0" step={1} unit="USD" ariaLabel="Precio base" invalid={invalid} required />;
 }

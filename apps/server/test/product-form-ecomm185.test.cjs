@@ -14,14 +14,15 @@ test('ECOMM-185: las columnas de precios estimados ordenan de menor a mayor y al
     assert.equal(sortPriceRows(rows, undefined, undefined), rows, 'sin orden elegido, como se armaron');
     const pricing = read('footwear-catalog/dashboard/components/product-pricing-input.tsx');
     assert.match(pricing, /aria-sort=\{direction === 'asc' \? 'ascending'/);
-    // Extras: las columnas pueden encogerse (antes los campos se salían por la derecha).
-    assert.match(pricing, /grid-cols-\[minmax\(0,1fr\)_minmax\(0,7rem\)_auto\]/);
+    // Extras: las columnas pueden encogerse (antes los campos se salían por la derecha). ECOMM-187: 11rem por el contador.
+    assert.match(pricing, /grid-cols-\[minmax\(0,1fr\)_minmax\(0,11rem\)_auto\]/);
 });
 
 test('ECOMM-185: Clasificacion, Colores y Precios son bloques propios de la ficha del producto', () => {
     const index = read('footwear-catalog/dashboard/index.tsx');
     const ids = [...index.matchAll(/id: '(product-[a-z-]+)',\s*title: '([^']+)',\s*location: \{ pageId: 'product-detail', column: '(\w+)', position: \{ blockId: '([\w-]+)'/g)].map(m => m.slice(1).join('|'));
-    assert.deepEqual(ids, ['product-classification|Clasificación|side|enabled-toggle', 'product-color-combinations|Combinaciones de color|main|main-form', 'product-pricing|Precios|main|main-form']);
+    // ECOMM-187: Clasificación ocupa el lugar de «Valores de faceta» y las fotos tienen su propio bloque.
+    assert.deepEqual(ids, ['product-classification|Clasificación|side|facet-values', 'product-footwear-assets|Fotos|side|assets', 'product-color-combinations|Combinaciones de color|main|main-form', 'product-pricing|Precios|main|main-form']);
     const fields = read('footwear-catalog/catalog-custom-fields.ts');
     for (const name of ['combinacionesColores', 'precioBase']) assert.match(fields, new RegExp(`name: '${name}'[\\s\\S]{0,200}?ui: \\{ component: 'hidden-dashboard-field' \\}`), name);
     const colors = read('footwear-catalog/dashboard/components/product-color-combinations-input.tsx');
@@ -32,7 +33,7 @@ test('ECOMM-185: Clasificacion, Colores y Precios son bloques propios de la fich
 });
 
 test('ECOMM-185: celdas ocultas, Codigo alineado, modales dentro de la pantalla y variantes al guardar', () => {
-    assert.match(read('footwear-catalog/dashboard/components/price-adjusted-multi-input.tsx'), /export function hideFieldCell/);
+    assert.match(read('shared/dashboard/hidden-field.tsx'), /export function hideFieldCell/);
     assert.match(read('footwear-catalog/dashboard/components/product-code-input.tsx'), /<Field className="product-code-field">/);
     assert.match(read('footwear-catalog/dashboard/catalog-fields.css'), /align-items: start/);
     assert.match(read('multivendor/dashboard/responsive.css'), /\[data-slot="dialog-content"\] \{\s*max-height: calc\(100dvh - 2rem\);\s*overflow-y: auto;/);

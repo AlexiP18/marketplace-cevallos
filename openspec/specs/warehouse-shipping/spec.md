@@ -44,11 +44,15 @@ Si los talleres del carrito no usan todos el envío comunitario, el comprador SH
 - **THEN** el envío cobrado a cada taller no cambia
 
 ### Requirement: Origen y peso del almacén
-El origen de los envíos SHALL ser la provincia de Tungurahua, fija, y un cantón elegido de una lista de sus nueve cantones. El peso por par con caja SHALL escribirse en libras, con contador y hasta dos decimales, en la página de Envíos y en la ficha del producto; el sistema SHALL calcular en kg.
+El origen de los envíos SHALL ser la provincia de Tungurahua, fija, y un cantón elegido de una lista de sus nueve cantones. El peso por par con caja SHALL escribirse en libras, con contador y hasta dos decimales, en la página de Envíos. En la ficha del producto SHALL escribirse en un bloque propio, en kg o en lb a elección, con contador, hasta dos decimales y su equivalencia en la otra unidad, y SHALL ser obligatorio. El sistema SHALL calcular en kg.
 
 #### Scenario: Cantón fuera de Tungurahua
 - **WHEN** se intenta guardar Quito como cantón de origen
 - **THEN** el servidor lo rechaza
+
+#### Scenario: Peso del producto en kg
+- **WHEN** el administrador elige kg y escribe 0,90
+- **THEN** la ficha indica «Equivale a 1,98 lb» y guarda 0,9 kg
 
 ### Requirement: Tablas referenciales y calculadora de envío
 Envíos SHALL organizarse en pestañas: Calculadora, Operadoras courier, Cooperativas de bus y Entrega propia. La calculadora SHALL pedir provincia y cantón de origen y de destino, con los cantones de la provincia elegida, y el peso o los pares, y SHALL mostrar el costo de cada transportista. En esa pestaña SHALL estar la tabla de costos referenciales hacia cada provincia para 1 y 2 pares.

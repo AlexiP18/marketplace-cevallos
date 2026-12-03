@@ -13,11 +13,12 @@ import gql from 'graphql-tag';
 import { footwearFiltersSchema, footwearShopApiSchema, workshopVocabularyAdminSchema } from './api/footwear-catalog.graphql';
 import { footwearCategoryFilter } from './footwear-category.filter';
 import { FootwearCategorySyncService } from './services/footwear-category-sync.service';
+import { ProductCompletenessSubscriber } from './services/product-completeness.subscriber';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
     entities: [MarketplaceHiddenProduct, WorkshopCatalogValue],
-    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService, WorkshopVocabularyService],
+    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService, WorkshopVocabularyService, ProductCompletenessSubscriber],
     exports: [CatalogAttribute, WorkshopVocabularyService],
     shopApiExtensions: { schema: footwearShopApiSchema, resolvers: [FootwearFiltersResolver] },
     adminApiExtensions: { schema: gql`${footwearFiltersSchema} ${workshopVocabularyAdminSchema}`, resolvers: [WorkshopVocabularyResolver] },

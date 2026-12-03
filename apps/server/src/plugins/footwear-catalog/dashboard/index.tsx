@@ -1,5 +1,7 @@
 import { defineDashboardExtension } from '@vendure/dashboard';
-import { ManageFootwearVariants, ProductVariantMatrix, ProductVariantsCatalogMatrix } from './components/product-variant-matrix';
+import { ManageFootwearVariants, ProductVariantMatrix, ProductVariantsCatalogMatrix, ProductVariantsShortcut } from './components/product-variant-matrix';
+import { ProductAssetsBlock } from './components/product-assets-block';
+import { ProductRequiredGuard } from './components/product-required';
 import { ProductColorCombinationsBlock } from './components/product-color-combinations-input';
 import { ProductClassificationBlock } from './components/product-classification-block';
 import { VariantBarcode } from './components/variant-barcode';
@@ -10,12 +12,29 @@ import './catalog-fields.css';
 
 defineDashboardExtension({
     pageBlocks: [
+        // ECOMM-187: aviso de datos obligatorios, arriba de la ficha. Detiene el guardado si falta algo; sin aviso, su
+        // tarjeta vacía no se muestra (catalog-fields.css).
+        {
+            id: 'product-required-guard',
+            location: { pageId: 'product-detail', column: 'main', position: { blockId: 'main-form', order: 'before' } },
+            component: ProductRequiredGuard,
+        },
         // ECOMM-185: Clasificación a la derecha; Colores y Precios en bloques propios, en ese orden, bajo la descripción.
+        // ECOMM-187: Clasificación ocupa el lugar de «Valores de faceta». Las facetas no tienen uso: las categorías y los
+        // filtros de la tienda salen de Género, Tipo y Estilo, y la tienda no muestra facetas. «Peso por par con caja»
+        // (plugin de envíos) se ubica antes de ese bloque, así queda encima de Clasificación.
         {
             id: 'product-classification',
             title: 'Clasificación',
-            location: { pageId: 'product-detail', column: 'side', position: { blockId: 'enabled-toggle', order: 'after' } },
+            location: { pageId: 'product-detail', column: 'side', position: { blockId: 'facet-values', order: 'replace' } },
             component: ({ context }) => <ProductClassificationBlock creating={!context.entity} />,
+        },
+        // ECOMM-187: hasta 4 fotos por producto.
+        {
+            id: 'product-footwear-assets',
+            title: 'Fotos',
+            location: { pageId: 'product-detail', column: 'side', position: { blockId: 'assets', order: 'replace' } },
+            component: ProductAssetsBlock,
         },
         {
             id: 'product-color-combinations',
@@ -29,6 +48,7 @@ defineDashboardExtension({
             location: { pageId: 'product-detail', column: 'main', position: { blockId: 'main-form', order: 'after' } },
             component: ProductPricingBlock,
         },
+        // ECOMM-187: sin variantes, el bloque lleva a «Gestionar variantes»; ahí se crean.
         {
             id: 'product-footwear-variant-setup',
             title: 'Variantes de producto',
@@ -37,7 +57,7 @@ defineDashboardExtension({
                 column: 'main',
                 position: { blockId: 'generate-variants', order: 'replace' },
             },
-            component: ManageFootwearVariants,
+            component: ProductVariantsShortcut,
         },
         {
             id: 'product-footwear-options',

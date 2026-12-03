@@ -2,7 +2,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, Ta
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { rangeLabel, type Vocabulary, type VocabularyKind } from '../../catalog-vocabulary';
+import { rangeLabel, visibleOptions, type Vocabulary, type VocabularyKind } from '../../catalog-vocabulary';
+import { MissingHint, RequiredMark, useMissingProductData } from './product-required';
 import { sortPriceRows } from './price-sort';
 import { DecimalCentsInput, PriceAdjustedMultiInput, ProductBasePriceInput } from './price-adjusted-multi-input';
 import { useWorkshopVocabulary, WorkshopVocabularyManager } from './workshop-vocabulary';
@@ -21,10 +22,16 @@ const fields = {
     suela: { adjustmentsField: 'ajustesSuela', optionField: 'suela', kind: 'SUELA' as VocabularyKind, title: 'Ajuste por suela' },
 };
 
-function optionsFor(field: keyof typeof fields, vocabulary: Vocabulary) {
-    if (field === 'rangoTallas') return vocabulary.ranges.map(range => ({ value: range.value, label: rangeLabel(range) }));
-    return field === 'capellada' ? vocabulary.capelladas : vocabulary.suelas;
+/**
+ * Opciones de cada ajuste: las visibles del taller, más las ocultas o heredadas que el producto ya tiene (ECOMM-187: la
+ * capellada «Otro» ya no se ofrece, pero se muestra en los productos que la tienen para poder quitarla).
+ */
+function optionsFor(field: keyof typeof fields, vocabulary: Vocabulary, selected: readonly string[] | undefined) {
+    if (field === 'rangoTallas') return visibleOptions(vocabulary.ranges, 'RANGO_TALLA', selected).map(range => ({ value: range.value, label: 'from' in range ? rangeLabel(range) : range.label }));
+    return visibleOptions(field === 'capellada' ? vocabulary.capelladas : vocabulary.suelas, fields[field].kind, selected);
 }
+
+const MISSING_TEXT: Record<keyof typeof fields, string> = { rangoTallas: 'Elige al menos un rango de talla.', capellada: 'Elige al menos una capellada.', suela: 'Elige al menos una suela.' };
 
 /**
  * ECOMM-185: precios en un bloque propio (antes compartía tarjeta con los colores). Las columnas de precios estimados
@@ -38,13 +45,14 @@ export function ProductPricingBlock() {
     const value = form.watch(basePath);
     const onChange = (cents: number) => form.setValue(basePath, cents, { shouldDirty: true, shouldValidate: true });
     const { vocabulary } = useWorkshopVocabulary();
+    const { missing } = useMissingProductData();
     const [sort, setSort] = useState<SortState>(null);
     const fieldProps = (field: keyof typeof fields) => {
         const config = fields[field];
         const path = `${prefix}.${field}`;
         return {
             ...config,
-            options: optionsFor(field, vocabulary),
+            options: optionsFor(field, vocabulary, form.watch(path)),
             name: path,
             value: form.watch(path),
             disabled,
@@ -62,7 +70,7 @@ export function ProductPricingBlock() {
         const config = fields[field];
         const selected = form.watch(`${prefix}.${field}`) as string[] | undefined;
         const adjustments = (form.watch(`${prefix}.${config.adjustmentsField}`) as Adjustment[] | undefined) ?? [];
-        const options = optionsFor(field, vocabulary).filter(option => selected?.includes(option.value)).map(option => ({
+        const options = optionsFor(field, vocabulary, selected).filter(option => selected?.includes(option.value)).map(option => ({
             value: option.value,
             label: option.label,
             amount: adjustments.find(item => item[config.optionField] === option.value)?.ajuste ?? 0,
@@ -90,36 +98,36 @@ export function ProductPricingBlock() {
 
     const toggleSort = (header: PriceHeader, column: number) => setSort(current =>
         current?.header === header && current.column === column ? { header, column, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { header, column, direction: 'asc' });
-    const section = (field: keyof typeof fields) => <section>
+    const section = (field: keyof typeof fields) => <section aria-labelledby={`pricing-${field}`}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">{fields[field].title}</h3>
+            <h3 id={`pricing-${field}`} className="text-sm font-medium">{fields[field].title}<RequiredMark /></h3>
             <WorkshopVocabularyManager kind={fields[field].kind} disabled={disabled} />
         </div>
         <PriceAdjustedMultiInput {...fieldProps(field)} />
+        <MissingHint show={missing.has(field)}>{MISSING_TEXT[field]}</MissingHint>
     </section>;
 
     return <div className="product-pricing-block" data-product-pricing>
             <div className="space-y-6">
-                <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Si falta una suela, capellada o rango, usa «Administrar».</p>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-end">
-                    <label className="block text-sm font-medium">
-                        <span className="mb-1 block">Precio base (USD)</span>
-                        <ProductBasePriceInput value={value} onChange={onChange} disabled={disabled} />
-                    </label>
-                    <label className="text-sm font-medium"><span className="block">Margen (%)</span>
+                <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Elige al menos un rango de talla, una capellada y una suela. Si falta alguno, usa «Administrar».</p>
+                <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+                    <div className="text-sm font-medium">
+                        <label htmlFor="product-base-price" className="mb-1 block">Precio base<RequiredMark /></label>
+                        <ProductBasePriceInput id="product-base-price" value={value} onChange={onChange} disabled={disabled} invalid={missing.has('precioBase')} />
+                        <MissingHint show={missing.has('precioBase')}>Escribe un precio base mayor que cero.</MissingHint>
+                    </div>
+                    <div className="text-sm font-medium">
+                        <label htmlFor="product-margin" className="mb-1 block">Margen de ganancia</label>
                         <DecimalCentsInput
+                            id="product-margin"
                             value={margin}
                             min="0"
+                            step={1}
+                            unit="%"
                             disabled={disabled}
                             onChange={cents => form.setValue(marginPath, cents, { shouldDirty: true, shouldValidate: true })}
                             ariaLabel="Margen de ganancia (%)"
-                            className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-right"
                         />
-                    </label>
-                    <div className="rounded-md border bg-muted/30 px-4 py-2 text-sm sm:col-span-2 lg:col-span-1">
-                        <div className="text-muted-foreground">Extras acumulados</div>
-                        <strong className="text-base">{money(extraTotal)}</strong>
-                        <div className="text-xs text-muted-foreground">Se suma una vez a cada precio estimado.</div>
                     </div>
                 </div>
                 <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
@@ -129,22 +137,27 @@ export function ProductPricingBlock() {
                     </div>
                     <div className="space-y-6">
                         {section('suela')}
-                        <section className="space-y-2">
-                            <h3 className="text-sm font-medium">Extras u otros ajustes</h3>
-                            {extras.length > 0 && <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)_auto] gap-2 text-xs text-muted-foreground" aria-hidden="true"><span>Concepto</span><span className="text-right">Ajuste (USD)</span><span className="w-14" /></div>}
-                            {extras.map((extra, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)_auto] items-center gap-2">
+                        <section className="space-y-2" aria-labelledby="pricing-extras">
+                            <h3 id="pricing-extras" className="text-sm font-medium">Extras u otros ajustes</h3>
+                            {extras.length > 0 && <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] gap-2 text-xs text-muted-foreground" aria-hidden="true"><span>Concepto</span><span className="text-right">Ajuste</span><span className="w-14" /></div>}
+                            {extras.map((extra, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] items-center gap-2">
                                 <input value={extra.nombre} disabled={disabled} aria-label={`Concepto del extra ${index + 1}`} onChange={event => setExtras(extras.map((item, itemIndex) => itemIndex === index ? { ...item, nombre: event.target.value } : item))} placeholder="Ej.: Plantilla de gel" className="h-9 w-full min-w-0 rounded-md border bg-background px-3" />
                                 <DecimalCentsInput
                                     value={extra.ajuste}
                                     allowNegative
+                                    unit="USD"
                                     disabled={disabled}
                                     onChange={cents => setExtras(extras.map((item, itemIndex) => itemIndex === index ? { ...item, ajuste: cents } : item))}
                                     ariaLabel={`Ajuste de ${extra.nombre || 'extra'}`}
-                                    className="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-right"
                                 />
                                 <button type="button" disabled={disabled} onClick={() => setExtras(extras.filter((_, itemIndex) => itemIndex !== index))} className="h-9 w-14 text-sm text-destructive hover:underline">Quitar</button>
                             </div>)}
                             <button type="button" disabled={disabled} onClick={() => setExtras([...extras, { nombre: '', ajuste: 0 }])} className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Agregar extra</button>
+                            {/* ECOMM-187: el total de los extras va debajo de la lista, como su suma. */}
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t pt-2 text-sm" data-extras-total>
+                                <span className="text-muted-foreground">Total de extras <span className="text-xs">(se suma una vez a cada precio estimado)</span></span>
+                                <strong className="tabular-nums">{money(extraTotal)}</strong>
+                            </div>
                         </section>
                     </div>
                 </div>

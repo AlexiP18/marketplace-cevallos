@@ -13,15 +13,19 @@ export const footwearFiltersSchema = gql`
 /** ECOMM-186: estilos, suelas, capelladas y rangos de talla propios del taller activo. */
 export const workshopVocabularyAdminSchema = gql`
     enum WorkshopCatalogValueKind { ESTILO SUELA CAPELLADA RANGO_TALLA }
-    "Valor propio del taller. Un rango de talla con el código de uno común guarda el desde/hasta que el taller le dio."
-    type WorkshopCatalogValue { id: ID! kind: WorkshopCatalogValueKind! value: String! label: String! sizeFrom: Int sizeTo: Int }
+    "Valor propio del taller. Un rango de talla con el código de uno común guarda el desde/hasta que el taller le dio. ECOMM-187: una fila con el código de un valor común guarda también si el taller lo ocultó (hidden) o lo eliminó (removed)."
+    type WorkshopCatalogValue { id: ID! kind: WorkshopCatalogValueKind! value: String! label: String! sizeFrom: Int sizeTo: Int hidden: Boolean! removed: Boolean! }
     "value solo se usa para ajustar el desde/hasta de un rango común (Pequeno_21_26, Mediano_27_36, Grande_37_45)."
     input SaveWorkshopCatalogValueInput { id: ID kind: WorkshopCatalogValueKind! value: String label: String! sizeFrom: Int sizeTo: Int }
     extend type Query { workshopCatalogValues: [WorkshopCatalogValue!]! }
     extend type Mutation {
         saveWorkshopCatalogValue(input: SaveWorkshopCatalogValueInput!): WorkshopCatalogValue!
-        "Un valor en uso en algún producto del taller no se puede quitar."
+        "Quita un valor propio, o devuelve un valor común a su estado original (visible y con su desde/hasta). Un valor propio en uso en algún producto del taller o en sus variantes no se puede quitar."
         deleteWorkshopCatalogValue(id: ID!): Boolean!
+        "ECOMM-187: muestra u oculta un valor, común o propio, en las listas del taller."
+        setWorkshopCatalogValueHidden(kind: WorkshopCatalogValueKind!, value: String!, hidden: Boolean!): WorkshopCatalogValue!
+        "ECOMM-187: elimina un valor común solo para el taller. Se rechaza si algún producto del taller o sus variantes lo usan."
+        removeCommonWorkshopCatalogValue(kind: WorkshopCatalogValueKind!, value: String!): WorkshopCatalogValue!
     }
 `;
 

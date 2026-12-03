@@ -172,6 +172,8 @@ test('ECOMM-138: migración, API, dashboard y peso del producto en libras', () =
     assert.match(page, /<WeightCounter id="pair-weight"/);
     assert.match(page, /<ReferenceTable carriers=\{offered\}/);
     assert.match(page, /<ShippingCalculator carriers=\{offered\}/);
-    assert.match(read('src/plugins/shipping/shipping.plugin.ts'), /ui: \{ component: 'pair-weight-lb-input' \}/);
-    assert.match(read('src/plugins/shipping/dashboard/index.tsx'), /\{ id: 'pair-weight-lb-input', component: PairWeightLbInput \}/);
+    // ECOMM-187: el peso del producto pasó a su propio bloque (kg o lb); su celda de campos personalizados se oculta.
+    assert.match(read('src/plugins/shipping/shipping.plugin.ts'), /ui: \{ component: 'pair-weight-hidden-field' \}/);
+    assert.match(read('src/plugins/shipping/dashboard/index.tsx'), /\{ id: 'pair-weight-hidden-field', component: HiddenDashboardField \}/);
+    assert.match(read('src/plugins/shipping/dashboard/product-pair-weight-block.tsx'), /kgToLb, lbToKg, PAIR_WEIGHT_LIMITS_LB/);
 });
