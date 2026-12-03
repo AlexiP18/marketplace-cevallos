@@ -54,8 +54,9 @@ export class PublicCatalogService {
           (a, b) => (order.get(String(a.productId)) ?? 0) - (order.get(String(b.productId)) ?? 0),
         )
       : [];
-    // Variantes de todos los modelos que cumplen los filtros (métrica del encabezado del catálogo).
-    const totalItems = await this.catalog.getTotalCount(ctx, { ...base, groupByProduct: false, take: 1, skip: 0 }, true);
+    // Variantes de todos los modelos que cumplen los filtros (métrica del encabezado del catálogo). RNF-03: sale de la
+    // búsqueda agrupada de esta misma página; antes se repetía la búsqueda sin agrupar solo para contar.
+    const totalItems = await this.catalog.getVariantCount(ctx, models, true);
     const ids = hits.map((hit) => Number(hit.productVariantId));
     const rows = ids.length
       ? await this.connection.getRepository(ctx, ProductVariant).query(

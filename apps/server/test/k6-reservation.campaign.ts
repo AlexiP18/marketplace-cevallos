@@ -2,6 +2,10 @@
  * ECOMM-182 (RNF-MV-01, RNF-MV-03 por HTTP): campaña k6 autenticada sobre una copia temporal de PostgreSQL y un prefijo
  * Redis aislado. Uso: K6_OUT=<carpeta> K6_REPETITIONS=3 node test/run-isolated.cjs k6-reservation.campaign.ts
  * La API y los Workers `admission` y `general` corren en procesos separados, como en producción.
+ *
+ * Escala (RNF-MV-01, 500 y 1000 VUs): K6_VUS_LIST=500,1000 K6_SCRIPT=02_race_condition_escalado_autenticado.js
+ * K6_SQL_FILE=k6-escalado-sql-check.txt. Por cada nivel corre «escaso» (K6_SCARCE_STOCK pares) y «suficiente» (un par
+ * por VU). El calentamiento corre una vez, con el primer nivel, y queda fuera del dictamen.
  */
 import assert from 'node:assert/strict';
 import { ChildProcess, execFileSync, spawn } from 'node:child_process';
@@ -20,8 +24,16 @@ import { ReservationService } from '../src/plugins/marketplace/reservation.servi
 import { WarehouseService } from '../src/plugins/warehouse/services/warehouse.service';
 
 const K6_IMAGE = process.env.K6_IMAGE || 'grafana/k6:1.4.0';
-const VUS = 100, PASSWORD = 'Prueba-2026', PORT = Number(process.env.K6_API_PORT || 3999);
-const scenarios = [{ name: 'calentamiento', stock: 100, warmup: true }, { name: 'escaso', stock: Number(process.env.K6_SCARCE_STOCK || 3), warmup: false }, { name: 'suficiente', stock: 100, warmup: false }];
+const PASSWORD = 'Prueba-2026', PORT = Number(process.env.K6_API_PORT || 3999);
+const LEVELS = (process.env.K6_VUS_LIST || '100').split(',').map(Number);
+assert.ok(LEVELS.length && LEVELS.every(level => Number.isInteger(level) && level > 0), 'K6_VUS_LIST: números enteros separados por coma');
+const SCRIPT = process.env.K6_SCRIPT || '01_race_condition_100vus_autenticado.js';
+assert.match(SCRIPT, /^0\d_[\w-]+\.js$/, 'K6_SCRIPT: un guion de test/k6');
+const SCARCE = Number(process.env.K6_SCARCE_STOCK || 3);
+const scenariosFor = (vus: number, first: boolean) => [
+    ...(first ? [{ name: 'calentamiento', stock: vus, warmup: true }] : []),
+    { name: 'escaso', stock: SCARCE, warmup: false }, { name: 'suficiente', stock: vus, warmup: false },
+];
 
 async function main() {
     const database = process.env.MARKETPLACE_TEST_DB || '';
@@ -60,40 +72,41 @@ async function main() {
         const ctx = await app.get(RequestContextService).create({ apiType: 'admin', channelOrToken: await channels.getDefaultChannel(), user });
         const [seller] = await connection.rawConnection.query(`SELECT "channelId" AS id FROM seller_profile WHERE status = 'ACTIVE' ORDER BY id LIMIT 1`);
         const sellerCtx = ctx.copy(); (sellerCtx as any)._channel = await channels.findOne(ctx, seller.id);
-        const sqlFile = path.join(out, 'k6-100vus-sql-check.txt'); writeFileSync(sqlFile, '');
+        const sqlFile = path.join(out, process.env.K6_SQL_FILE || 'k6-100vus-sql-check.txt'); writeFileSync(sqlFile, '');
         let failed = false;
-        for (let repetition = 1; repetition <= Number(process.env.K6_REPETITIONS || 1); repetition++) for (const scenario of scenarios) {
+        for (const [levelIndex, VUS] of LEVELS.entries()) for (let repetition = 1; repetition <= Number(process.env.K6_REPETITIONS || 1); repetition++) for (const scenario of scenariosFor(VUS, levelIndex === 0)) {
             if (scenario.warmup && repetition > 1) continue;
             const stamp = Date.now(), tag = scenario.warmup ? 'calentamiento' : `${scenario.name}-r${repetition}`;
             const product = await app.get(ProductService).create(sellerCtx, { translations: [{ languageCode: ctx.languageCode, name: `Prueba k6 ${tag}`, slug: `k6-${stamp}`, description: '' }] });
             const [variant] = await app.get(ProductVariantService).create(sellerCtx, [{ productId: product.id, sku: '', price: 1000, trackInventory: GlobalFlag.TRUE, useGlobalOutOfStockThreshold: false, outOfStockThreshold: 0, translations: [{ languageCode: ctx.languageCode, name: 'Par k6' }] }]);
             const shelf = await connection.withTransaction(sellerCtx, tx => app.get(WarehouseService).createShelf(tx, { code: `K6-${stamp}` }));
             await connection.withTransaction(sellerCtx, tx => app.get(WarehouseService).receive(tx, { variantId: variant.id, shelfId: shelf.id, quantity: scenario.stock, reason: `Fixture k6 ${tag}` }));
-            const emails: string[] = [];
-            for (let index = 0; index < VUS; index++) {
-                const emailAddress = `k6-${stamp}-${index}@example.invalid`;
-                const created: any = await app.get(CustomerService).create(ctx, { firstName: 'Prueba', lastName: 'K6', emailAddress }, PASSWORD);
-                assert.equal(created.errorCode, undefined, JSON.stringify(created));
-                emails.push(emailAddress);
+            const emails = Array.from({ length: VUS }, (_, index) => `k6-${stamp}-${index}@example.invalid`);
+            // De a 4 (el hash de la contraseña usa el pool de hilos de libuv): con 1000 VUs la preparación tarda menos.
+            for (let index = 0; index < VUS; index += 4) {
+                await Promise.all(emails.slice(index, index + 4).map(async emailAddress => {
+                    const created: any = await app.get(CustomerService).create(ctx, { firstName: 'Prueba', lastName: 'K6', emailAddress }, PASSWORD);
+                    assert.equal(created.errorCode, undefined, JSON.stringify(created));
+                }));
             }
             writeFileSync(path.join(files, 'emails.json'), JSON.stringify(emails));
             execFileSync('chmod', ['-R', 'a+rX', files]);
             const initial = psql(`SELECT "productVariantId","stockLocationId","stockOnHand","stockAllocated" FROM stock_level WHERE "productVariantId" = ${variant.id}`);
-            const summary = `k6-100vus-${tag}-summary.json`, startedAt = new Date().toISOString(), loadBefore = os.loadavg();
+            const summary = `k6-${VUS}vus-${tag}-summary.json`, startedAt = new Date().toISOString(), loadBefore = os.loadavg();
             const k6 = spawn('docker', ['run', '--rm', '--network', 'host', '--user', `${process.getuid!()}:${process.getgid!()}`, '-v', `${path.join(__dirname, 'k6')}:/scripts:ro,z`, '-v', `${files}:/data:ro,z`, '-v', `${out}:/out:z`,
                 '-e', `SHOP_API=http://127.0.0.1:${PORT}/shop-api`, '-e', `VARIANT_ID=${variant.id}`, '-e', `STOCK=${scenario.stock}`, '-e', `VUS=${VUS}`, '-e', `PASSWORD=${PASSWORD}`, '-e', 'EMAILS=/data/emails.json',
-                K6_IMAGE, 'run', '--no-usage-report', '--log-format', 'raw', `--summary-export=/out/${summary}`, '/scripts/01_race_condition_100vus_autenticado.js'], { stdio: ['ignore', 'pipe', 'pipe'] });
+                K6_IMAGE, 'run', '--no-usage-report', '--log-format', 'raw', `--summary-export=/out/${summary}`, `/scripts/${SCRIPT}`], { stdio: ['ignore', 'pipe', 'pipe'] });
             let log = ''; k6.stdout!.on('data', data => { log += data; }); k6.stderr!.on('data', data => { log += data; });
             const [code] = await once(k6, 'close');
             const finishedAt = new Date().toISOString(), loadAfter = os.loadavg();
-            writeFileSync(path.join(out, `k6-100vus-${tag}.log`), log);
+            writeFileSync(path.join(out, `k6-${VUS}vus-${tag}.log`), log);
             const rows = log.split('\n').filter(line => line.startsWith('RESERVA ')).map(line => JSON.parse(line.slice(8)));
             const all = rows.map(row => row.orderId).join(',') || '0', lost = rows.filter(row => !row.confirmed).map(row => row.orderId).join(',') || '0';
             const meta = { tag, stock: scenario.stock, vus: VUS, startedAt, finishedAt, loadBefore, loadAfter, k6ExitCode: code, variantId: variant.id, confirmed: rows.filter(row => row.confirmed).length, insufficient: rows.filter(row => row.errorCode === 'INSUFFICIENT_STOCK').length, rows: rows.length };
-            writeFileSync(path.join(out, `k6-100vus-${tag}-meta.json`), JSON.stringify(meta, null, 2));
-            appendFileSync(sqlFile, [`=== ${tag} · variante ${variant.id} · ${startedAt} → ${finishedAt} ===`, '-- 0. stock_level antes de la ráfaga', initial,
+            writeFileSync(path.join(out, `k6-${VUS}vus-${tag}-meta.json`), JSON.stringify(meta, null, 2));
+            appendFileSync(sqlFile, [`=== ${VUS} VUs · ${tag} · variante ${variant.id} · ${startedAt} → ${finishedAt} ===`, '-- 0. stock_level antes de la ráfaga', initial,
                 '-- 1. stock_level después de la ráfaga', psql(`SELECT "productVariantId","stockLocationId","stockOnHand","stockAllocated" FROM stock_level WHERE "productVariantId" = ${variant.id}`),
-                '-- 2. marketplace_reservation por estado (100 pedidos de la ráfaga)', psql(`SELECT status, COUNT(*) FROM marketplace_reservation WHERE "aggregateOrderId" IN (${all}) GROUP BY status`),
+                `-- 2. marketplace_reservation por estado (${VUS} pedidos de la ráfaga)`, psql(`SELECT status, COUNT(*) FROM marketplace_reservation WHERE "aggregateOrderId" IN (${all}) GROUP BY status`),
                 '-- 3. Subórdenes de los pedidos rechazados', psql(`SELECT COUNT(*) AS subordenes_huerfanas FROM "order" WHERE "aggregateOrderId" IN (${lost})`),
                 '-- 4. marketplace_checkout_hold por estado', psql(`SELECT status, COUNT(*) FROM marketplace_checkout_hold WHERE "orderId" IN (${all}) GROUP BY status`),
                 '-- 5. Subórdenes de los pedidos aprobados', psql(`SELECT COUNT(*) AS subordenes_aprobadas FROM "order" WHERE "aggregateOrderId" IN (${all})`),
