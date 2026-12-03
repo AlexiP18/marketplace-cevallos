@@ -216,7 +216,6 @@ export function ReservationCountdown({orderCode, activeOrder = false}: {orderCod
         for (const row of fresh) {
             toast.success(t('paidToastTitle', {workshop: row.workshop ?? row.orderCode}), {description: t('paidToastBody'), position: 'top-right', duration: 8000});
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- se avisa cuando cambian las reservas pagadas.
     }, [paidKey]);
     if (!failed && !rows.length) return null;
     return <div className="my-4 space-y-2">

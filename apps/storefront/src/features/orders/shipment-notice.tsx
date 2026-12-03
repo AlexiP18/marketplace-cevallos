@@ -36,7 +36,6 @@ export function useShipmentNotice(entries: ShipmentEntry[]) {
         writeAnnounced([...announced, ...fresh.map(entry => entry.orderCode)]);
         setShipped(fresh);
         playFeedback('success');
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- se revisa cuando cambian los pedidos despachados.
     }, [key]);
     return {shipped, close: () => setShipped([])};
 }
