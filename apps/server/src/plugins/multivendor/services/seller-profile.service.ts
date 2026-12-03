@@ -16,7 +16,7 @@ import {
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
-import { Asset, SessionService, User } from '@vendure/core';
+import { Asset, Role, SessionService, User } from '@vendure/core';
 import { In } from 'typeorm';
 import { formatEcuadorMobile, whatsappNumber } from '../../shared/ecuador-mobile';
 import { ACTIVE_SALE_STATES, activeSalesBlock, type ActiveSaleAction } from '../active-sales';
@@ -24,6 +24,7 @@ import { SellerProfile } from '../entities/seller-profile.entity';
 import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, isWalletLinkHost, PAYMENT_URL_MAX_LENGTH, safePaymentUrl, WALLET_LINK_DOMAINS } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
 import { segmentOneCooperativeRucs } from '../segment-one-cooperatives';
+import { phoneKey, sellerPhones } from '../bank-accounts';
 import {
     BankAccount,
     PaymentModalities,
@@ -172,16 +173,36 @@ export class SellerProfileService {
     }
 
     /**
+     * ECOMM-184: cambia el slug público del taller. El anterior se guarda para redirigir sus enlaces y los QR de
+     * etiquetas impresas; el canal interno (código y token) no cambia. El rol de administración del almacén se
+     * busca por el slug (`seller-admin-<slug>`), así que se renombra con él.
+     */
+    private async changeSlug(ctx: RequestContext, profile: SellerProfile, slug: string) {
+        const previous = profile.slug;
+        profile.previousSlugs = [...new Set([...(profile.previousSlugs ?? []).filter(item => item !== slug), previous])];
+        profile.slug = slug;
+        await this.connection.getRepository(ctx, Role).update({ code: `seller-admin-${previous}` }, { code: `seller-admin-${slug}` });
+    }
+
+    /**
      * Perfil público por slug: solo talleres activos, para no exponer la dirección ni el contacto de un
      * taller pendiente, rechazado o suspendido.
      */
     async findActiveBySlug(ctx: RequestContext, slug: string): Promise<SellerProfile | null> {
         const value = (slug || '').trim().toLowerCase();
         if (!value || value.length > 255) return null;
-        return this.connection.getRepository(ctx, SellerProfile).findOne({
+        const current = await this.connection.getRepository(ctx, SellerProfile).findOne({
             where: { slug: value, status: SellerProfileStatus.ACTIVE },
             relations: ['channel', 'logo'],
         });
+        if (current) return current;
+        // ECOMM-184: un slug anterior devuelve el taller con su slug actual; la tienda redirige a ese enlace.
+        return this.connection.getRepository(ctx, SellerProfile).createQueryBuilder('profile')
+            .leftJoinAndSelect('profile.channel', 'channel')
+            .leftJoinAndSelect('profile.logo', 'logo')
+            .where('profile.status = :status', { status: SellerProfileStatus.ACTIVE })
+            .andWhere('profile."previousSlugs" @> CAST(:slugs AS jsonb)', { slugs: JSON.stringify([value]) })
+            .getOne();
     }
 
     /**
@@ -322,6 +343,9 @@ export class SellerProfileService {
             }
         }
         if (input.business?.name !== undefined && input.business.name.trim().length < 3) throw new UserInputError('El nombre del negocio debe tener al menos 3 caracteres.');
+        // ECOMM-184: slug nuevo (p. ej. regenerado desde otro nombre). Se valida antes de cambiar nada.
+        const newSlug = input.business?.slug !== undefined && input.business.slug !== null ? this.registration.normalizeSlug(input.business.slug) : undefined;
+        if (newSlug !== undefined && newSlug !== profile.slug) await this.registration.assertSlugAvailable(ctx, newSlug, profile.id);
         if (input.business?.address !== undefined && input.business.address.trim().length < 5) throw new UserInputError('Indica una dirección válida.');
         if (input.business?.contactPhone !== undefined) input.business.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.business.contactPhone, 'del negocio');
         if (input.business?.socialLinks) {
@@ -331,6 +355,10 @@ export class SellerProfileService {
         if (input.tax?.ruc !== undefined) this.registration.validateEcuadorianRuc(input.tax.ruc);
         if (input.tax?.contactPhone !== undefined) input.tax.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.tax.contactPhone, 'tributario');
         if (input.administrator?.contactPhone !== undefined) input.administrator.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.administrator.contactPhone, 'del administrador');
+        // ECOMM-183: un celular nuevo o cambiado no puede ser de otro taller; los que ya tenía se conservan aunque se repitan.
+        const currentPhones = new Set(sellerPhones(profile).map(phoneKey));
+        await this.registration.assertPhonesAvailable(ctx, [input.business?.contactPhone, input.business?.socialLinks?.whatsapp, input.tax?.contactPhone, input.administrator?.contactPhone]
+            .filter(phone => phone && !currentPhones.has(phoneKey(phone))), profile.id);
         const email = input.administrator?.emailAddress?.trim().toLowerCase();
         if (email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserInputError('El correo del administrador no es válido.');
         const currentEmail = profile.administrator?.emailAddress || profile.adminEmail;
@@ -358,6 +386,7 @@ export class SellerProfileService {
                 profile.businessName = input.business.name.trim();
                 await this.sellerService.update(ctx, { id: profile.seller.id, name: profile.businessName });
             }
+            if (newSlug !== undefined && newSlug !== profile.slug) await this.changeSlug(ctx, profile, newSlug);
             if (input.business.address !== undefined) {
                 profile.address = input.business.address.trim();
             }

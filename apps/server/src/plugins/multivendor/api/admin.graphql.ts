@@ -67,6 +67,8 @@ export const adminApiExtensions = gql`
     input UpdateSellerProfileBusinessInput {
         logoAssetId: ID
         name: String
+        "ECOMM-184: slug nuevo de la tienda; el anterior redirige al nuevo."
+        slug: String
         address: String
         contactPhone: String
         socialLinks: SocialLinksInput

@@ -359,3 +359,61 @@ Mientras un taller tenga una venta en curso (un pedido suyo que espera el pago, 
 - **GIVEN** Wonderland con un pedido que espera el pago
 - **WHEN** el superadministrador abre Wonderland en Vendedores
 - **THEN** «Suspender» y «Editar datos» están bloqueados, con el aviso «1 venta en curso», y la API rechaza la suspensión
+
+### Requirement: Celular único entre talleres
+Los celulares del taller (negocio, contacto tributario, administrador y WhatsApp), comparados solo por sus dígitos, SHALL pertenecer a un solo taller. El registro y la edición del perfil SHALL rechazar un celular de otro taller que no esté rechazado. Dentro del mismo taller un celular SHALL poder repetirse, y al editar SHALL comprobarse solo los celulares que cambian.
+
+#### Scenario: Celular de otro taller
+- **GIVEN** un taller activo con el celular 096 264 6958
+- **WHEN** otro solicitante se registra con 0962646958 como WhatsApp
+- **THEN** el registro se rechaza con «El celular 0962646958 ya está registrado para otro taller. Usa otro número.» y no se crea nada
+
+#### Scenario: Celular de un taller rechazado
+- **GIVEN** un taller rechazado con ese celular
+- **WHEN** otro solicitante se registra con el mismo celular
+- **THEN** el registro continúa
+
+### Requirement: Responsable nombrado una vez en los textos legales
+Los términos y condiciones, la política de tratamiento de datos, el consentimiento y el acuerdo de uso de datos SHALL nombrar al responsable como «Gobierno Autónomo Descentralizado Municipal del Cantón Cevallos (GAD Municipal de Cevallos)» y SHALL NOT usar «en adelante» para definir su sigla. Cambiar el texto de un documento SHALL subir su versión.
+
+#### Scenario: Documento 3 de 3
+- **WHEN** el solicitante abre el acuerdo de uso de datos en `/seller-registration`
+- **THEN** empieza con «El Gobierno Autónomo Descentralizado Municipal del Cantón Cevallos (GAD Municipal de Cevallos) pone…» sin «en adelante»
+
+### Requirement: Aviso de solicitudes de registro pendientes
+El dashboard del superadministrador SHALL mostrar un modal con las solicitudes de registro que esperan aprobación: al entrar, una vez por inicio de sesión, y cuando llega una solicitud nueva con el dashboard abierto. Cada solicitud SHALL enlazar a su ficha, y el modal SHALL ofrecer «Más tarde» e «Ir a Vendedores». Los administradores de almacén SHALL NOT recibirlo.
+
+#### Scenario: Entrada con solicitudes pendientes
+- **GIVEN** 5 solicitudes pendientes
+- **WHEN** el superadministrador inicia sesión
+- **THEN** ve «Hay 5 solicitudes de registro por aprobar» con las más recientes, y no lo vuelve a ver al recargar en la misma sesión
+
+#### Scenario: Solicitud nueva con el dashboard abierto
+- **WHEN** un taller se registra desde la tienda mientras el superadministrador trabaja en el dashboard
+- **THEN** en menos de 15 segundos ve «Nueva solicitud de registro» y la tabla de Vendedores se actualiza
+
+### Requirement: Solicitudes pendientes resaltadas en Vendedores
+En la tabla de Vendedores, las filas de talleres pendientes de aprobación SHALL tener un fondo y un borde de aviso, y SHALL conservar la etiqueta «Pendiente de aprobación» con un icono, para no depender solo del color.
+
+#### Scenario: Tabla con solicitudes pendientes
+- **WHEN** el superadministrador abre Vendedores
+- **THEN** las filas pendientes se distinguen por el fondo y por su etiqueta
+
+### Requirement: Cambio del slug del taller
+En «Mi almacén», el administrador del taller SHALL poder regenerar el slug desde el nombre del negocio. El servidor SHALL rechazar un slug con formato inválido, en uso por otro taller (actual o anterior) o igual al código o token de otro canal. Al cambiarlo, el slug anterior SHALL guardarse, el rol del almacén SHALL renombrarse y el código y el token del canal SHALL NOT cambiar. La tienda SHALL redirigir de forma permanente la página de un slug anterior a la del slug actual.
+
+#### Scenario: Nombre nuevo
+- **GIVEN** el taller «Taller Desarrollo» con slug `taller-desarrollo`
+- **WHEN** cambia el nombre a «Taller Desarrollo Norte», pulsa «Regenerar» y guarda
+- **THEN** su página es `/workshops/taller-desarrollo-norte` y `/workshops/taller-desarrollo` redirige a ella
+
+#### Scenario: Slug de otro taller
+- **WHEN** el taller intenta usar un slug que otro taller usa o usó antes
+- **THEN** se rechaza con «El identificador URL (slug) "…" ya está en uso. Por favor elija otro.»
+
+### Requirement: Guardar los datos del almacén desde la cabecera
+En «Mi almacén», el botón «Guardar cambios» SHALL estar en la cabecera de la página y SHALL enviar el formulario de datos del taller.
+
+#### Scenario: Guardar sin bajar
+- **WHEN** el administrador cambia un dato y pulsa «Guardar cambios» en la cabecera
+- **THEN** los datos se guardan y ve «Datos guardados.»

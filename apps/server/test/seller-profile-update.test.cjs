@@ -16,6 +16,8 @@ function setup({ sameChannel = true, superAdmin = false, assetType = AssetType.I
     const connection = { getRepository: () => ({ findOne: async () => profile, save: async value => { saved.push(value); return value; }, query: async (sql, params) => { queries.push({ sql, params }); return [{ count: activeSales }]; } }) };
     const registration = Object.create(SellerRegistrationService.prototype);
     registration.isEmailAvailable = async () => true;
+    // ECOMM-183: los celulares nuevos se comparan con los de los demás talleres (aquí no hay otros).
+    registration.connection = { getRepository: () => ({ find: async () => [] }) };
     const service = new SellerProfileService(connection, {}, registration,
         { update: async (_ctx, input) => administratorUpdates.push(input), findOneByUserId: async (_ctx, userId) => userId === 'u1' ? { id: actorId } : undefined },
         { update: async (_ctx, input) => sellerUpdates.push(input) },

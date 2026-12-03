@@ -76,7 +76,7 @@ export function InstitutionPicker({ label, name, institutions, initialValue = ''
     </div>;
 }
 
-function slugify(value: string) {
+export function slugify(value: string) {
     return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 }
 

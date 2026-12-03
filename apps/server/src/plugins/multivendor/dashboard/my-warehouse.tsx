@@ -42,17 +42,20 @@ function useCurrentWarehouse() {
     return useQuery({ queryKey: ['current-workshop-storefront', activeChannel?.id], queryFn: () => api.query(currentQuery) as Promise<{ currentWorkshopStorefront: Current }> });
 }
 
-function PageShell({ title, description, icon, children }: { title: string; description: string; icon: ReactNode; children: ReactNode }) {
+function PageShell({ title, description, icon, actions, children }: { title: string; description: string; icon: ReactNode; actions?: ReactNode; children: ReactNode }) {
     return <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-        <header className="flex items-start gap-3">
+        <header className="flex flex-wrap items-start gap-x-3 gap-y-2">
             <span className="mt-1 text-muted-foreground">{icon}</span>
-            <div><h1 className="text-2xl font-semibold">{title}</h1><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+            <div className="min-w-0 flex-1"><h1 className="text-2xl font-semibold">{title}</h1><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+            {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
         </header>
         {children}
     </div>;
 }
 
 // ---------- Datos del almacén ----------
+
+const MY_WAREHOUSE_FORM = 'my-warehouse-form';
 
 function MyWarehousePage() {
     const { user } = useAuth();
@@ -63,6 +66,7 @@ function MyWarehousePage() {
     const photo = useQuery({ queryKey: ['seller-administrator-photo', id], enabled: !!id, queryFn: () => api.query<{ sellerProfile: { administratorPhoto: SellerLogo | null } | null }>(sellerPhotoQuery, { id: id! }) });
     const institutions = useQuery({ queryKey: ['financial-institutions', 'active'], queryFn: () => api.query<{ financialInstitutions: Institution[] }>(institutionsQuery) });
     const [saved, setSaved] = useState(0);
+    const [saving, setSaving] = useState(false);
     const data = profile.data?.sellerProfile;
     // El almacén recibe solo las instituciones activas; se agregan las de sus cuentas actuales para poder conservarlas.
     const options = [...(institutions.data?.financialInstitutions ?? [])];
@@ -73,10 +77,12 @@ function MyWarehousePage() {
     const failed = current.error || profile.error || photo.error || institutions.error;
     const isOwner = !!data?.administrator && String(data.administrator.id) === String(user?.id);
 
-    return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />}>
+    // ECOMM-184: «Guardar cambios» va en la cabecera y envía el formulario de abajo (atributo `form`).
+    const saveButton = data ? <Button type="submit" form={MY_WAREHOUSE_FORM} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button> : null;
+    return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />} actions={saveButton}>
         {loading ? <p>Cargando datos…</p> : failed ? <p role="alert">{reason(failed, 'No se pudieron cargar los datos del almacén.')}</p> : data ? <>
             {!isOwner && <p className="text-sm text-muted-foreground">La cuenta de acceso del dueño ({data.adminEmail}) solo la cambia el propio dueño.</p>}
-            <EditForm key={saved} profile={data} institutions={options} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null} editAdministrator={isOwner}
+            <EditForm key={saved} formId={MY_WAREHOUSE_FORM} onBusyChange={setSaving} profile={data} institutions={options} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null} editAdministrator={isOwner}
                 afterSave={async () => {
                     await client.invalidateQueries({ queryKey: ['current-workshop-storefront'] });
                     await profile.refetch();

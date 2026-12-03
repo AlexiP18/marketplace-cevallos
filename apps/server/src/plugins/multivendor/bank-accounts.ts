@@ -15,3 +15,13 @@ export function bankAccountKey(account: { bankName: string; accountNumber: strin
 export function jndaKey(value: string | null | undefined) {
     return (value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^0-9a-z]/gi, '').toUpperCase();
 }
+
+/** ECOMM-183: clave para comparar celulares: solo los dígitos («096 264 6958» y «0962646958» son el mismo). */
+export function phoneKey(value: string | null | undefined) {
+    return (value ?? '').replace(/\D/g, '');
+}
+
+/** ECOMM-183: celulares de un taller (negocio, tributario, administrador y WhatsApp), sin vacíos. */
+export function sellerPhones(profile: { contactPhone?: string | null; taxContactPhone?: string | null; adminPhone?: string | null; socialLinks?: { whatsapp?: string | null } | null }) {
+    return [profile.contactPhone, profile.taxContactPhone, profile.adminPhone, profile.socialLinks?.whatsapp].filter((phone): phone is string => !!phoneKey(phone));
+}

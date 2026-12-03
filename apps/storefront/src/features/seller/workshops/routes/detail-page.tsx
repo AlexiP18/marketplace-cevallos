@@ -6,7 +6,7 @@ import {notFound} from 'next/navigation';
 import {cacheLife, cacheTag} from 'next/cache';
 import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock, Navigation, Mail} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
-import {Link} from '@/platform/i18n/navigation';
+import {Link, permanentRedirect} from '@/platform/i18n/navigation';
 import {routing} from '@/platform/i18n/routing';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
@@ -70,14 +70,26 @@ export async function generateMetadata({params}: PageProps<'/[locale]/workshops/
     };
 }
 
+/** Ruta del taller con los mismos parámetros de búsqueda (filtros, página). */
+function workshopPath(slug: string, searchParams: SearchParams) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams)) {
+        for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, item);
+    }
+    const search = query.toString();
+    return `/workshops/${encodeURIComponent(slug)}${search ? `?${search}` : ''}`;
+}
+
 export default async function WorkshopDetailPage({params, searchParams}: PageProps<'/[locale]/workshops/[slug]'>) {
     const {slug} = await params;
     const locale = await getRouteLocale();
     const workshop = await getWorkshop(slug, locale);
     if (!workshop) notFound();
+    const searchParamsResolved = await searchParams as SearchParams;
+    // ECOMM-184: el enlace con un slug anterior del taller (también el de los QR impresos) lleva al slug actual.
+    if (workshop.slug !== slug) permanentRedirect({href: workshopPath(workshop.slug, searchParamsResolved), locale});
 
     const t = await getTranslations({locale, namespace: 'Workshops'});
-    const searchParamsResolved = await searchParams as SearchParams;
     const page = getCurrentPage(searchParamsResolved);
     const productDataPromise = getWorkshopProducts(workshop.slug, searchParamsResolved, await getActiveCurrencyCode(), locale);
     const storefront = workshop.storefront;

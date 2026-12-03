@@ -9,7 +9,8 @@ import {
 } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import { Link } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Clock, Plus } from 'lucide-react';
+import './seller-profile-list.css';
 
 const sellerProfileListDocument = graphql(`
     query SellerProfileList($options: SellerProfileListOptions) {
@@ -32,21 +33,24 @@ const sellerProfileListDocument = graphql(`
 `);
 
 function StatusBadge({ status }: { status: string }) {
-    const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline' | 'warning'> = {
         ACTIVE: 'default',
-        PENDING_APPROVAL: 'secondary',
+        PENDING_APPROVAL: 'warning',
         REJECTED: 'destructive',
         SUSPENDED: 'outline',
         BLOCKED: 'destructive',
     };
     const labels: Record<string, string> = {
         ACTIVE: 'Activo',
-        PENDING_APPROVAL: 'Pendiente',
+        PENDING_APPROVAL: 'Pendiente de aprobación',
         REJECTED: 'Rechazado',
         SUSPENDED: 'Suspendido',
         BLOCKED: 'Bloqueado (3 strikes)',
     };
-    return <Badge variant={variants[status] ?? 'secondary'}>{labels[status] ?? status}</Badge>;
+    // ECOMM-183: la fila de un taller pendiente se resalta en la tabla (seller-profile-list.css, por `data-seller-status`).
+    return <Badge variant={variants[status] ?? 'secondary'} data-seller-status={status}>
+        {status === 'PENDING_APPROVAL' && <Clock className="size-3" aria-hidden="true" />}{labels[status] ?? status}
+    </Badge>;
 }
 
 const additionalColumns: AdditionalColumns<typeof sellerProfileListDocument> = {

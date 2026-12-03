@@ -27,13 +27,14 @@ export interface LegalDocument {
     references?: LegalDocumentCode[];
 }
 
-const RESPONSIBLE = 'el Gobierno Autónomo Descentralizado Municipal del Cantón Cevallos (en adelante, «el GAD Municipal de Cevallos»)';
+/** ECOMM-183: sin «en adelante»; la sigla entre paréntesis basta para usarla después. */
+const RESPONSIBLE = 'el Gobierno Autónomo Descentralizado Municipal del Cantón Cevallos (GAD Municipal de Cevallos)';
 const RIGHTS = 'acceso, rectificación y actualización, eliminación, oposición, portabilidad y suspensión del tratamiento, y a no ser objeto de decisiones basadas únicamente en valoraciones automatizadas';
 const CHANNELS = 'a través de «Ayuda y soporte» del marketplace o de los canales oficiales del GAD Municipal de Cevallos';
 
 export const PERSONAL_DATA_POLICY: LegalDocument = {
     code: 'PERSONAL_DATA_POLICY',
-    version: '1',
+    version: '2',
     title: 'Política de tratamiento de datos personales',
     acceptLabel: '',
     pages: [[
@@ -86,7 +87,7 @@ export const PERSONAL_DATA_POLICY: LegalDocument = {
 
 export const SELLER_TERMS: LegalDocument = {
     code: 'SELLER_TERMS',
-    version: '1',
+    version: '2',
     title: 'Términos y condiciones',
     acceptLabel: 'He leído y acepto los términos y condiciones.',
     pages: [[
@@ -112,7 +113,7 @@ export const SELLER_TERMS: LegalDocument = {
 
 export const SELLER_DATA_CONSENT: LegalDocument = {
     code: 'SELLER_DATA_CONSENT',
-    version: '1',
+    version: '2',
     title: 'Tratamiento de datos personales y consentimiento',
     acceptLabel: 'He leído y acepto el tratamiento de mis datos.',
     references: ['PERSONAL_DATA_POLICY'],
@@ -126,7 +127,7 @@ export const SELLER_DATA_CONSENT: LegalDocument = {
 
 export const SELLER_DATA_AGREEMENT: LegalDocument = {
     code: 'SELLER_DATA_AGREEMENT',
-    version: '1',
+    version: '2',
     title: 'Acuerdo de uso de datos personales',
     acceptLabel: 'Acepto el acuerdo de uso de datos.',
     pages: [

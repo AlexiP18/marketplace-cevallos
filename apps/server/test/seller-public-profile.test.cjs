@@ -6,7 +6,7 @@ const { SellerProfileService } = require('../src/plugins/multivendor/services/se
 const { ShopProductWorkshopResolver, ShopSellerRegistrationResolver } = require('../src/plugins/multivendor/api/shop-seller-registration.resolver');
 
 const profiles = [
-    { id: '1', slug: 'nike', status: 'ACTIVE', channel: { id: '6' } },
+    { id: '1', slug: 'nike', previousSlugs: ['nike-ecuador'], status: 'ACTIVE', channel: { id: '6' } },
     { id: '2', slug: 'pendiente', status: 'PENDING_APPROVAL', channel: { id: '7' } },
     { id: '3', slug: 'suspendido', status: 'SUSPENDED', channel: { id: '8' } },
 ];
@@ -20,6 +20,13 @@ function makeService() {
             queries.push(options);
             if (entity.name === 'Product') return products[options.where.id] ? { id: options.where.id, channels: products[options.where.id].map(id => ({ id })) } : null;
             return profiles.find(p => p.slug === options.where.slug && (!options.where.status || p.status === options.where.status)) ?? null;
+        },
+        // ECOMM-184: un slug anterior del taller también lo encuentra (la tienda redirige al actual).
+        createQueryBuilder: () => {
+            let slugs = [];
+            const chain = { leftJoinAndSelect: () => chain, where: () => chain, andWhere: (_sql, params) => { slugs = JSON.parse(params.slugs); return chain; },
+                getOne: async () => profiles.find(p => p.status === 'ACTIVE' && (p.previousSlugs ?? []).some(old => slugs.includes(old))) ?? null };
+            return chain;
         },
         find: async options => {
             queries.push(options);
@@ -38,6 +45,7 @@ test('el perfil público por slug solo responde con talleres activos', async () 
     assert.equal(await service.findActiveBySlug({}, 'suspendido'), null);
     assert.equal(await service.findActiveBySlug({}, ''), null);
     assert.equal(await service.findActiveBySlug({}, 'x'.repeat(300)), null);
+    assert.equal((await service.findActiveBySlug({}, 'nike-ecuador'))?.slug, 'nike', 'slug anterior: devuelve el taller con su slug actual');
     // Solo se cargan las relaciones públicas: ni la cuenta del administrador ni el vendedor.
     assert.deepEqual(queries[0].relations, ['channel', 'logo']);
 });

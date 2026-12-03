@@ -30,7 +30,7 @@ import { SellerProfile } from '../entities/seller-profile.entity';
 import { SellerRegisteredEvent } from '../events/seller-registered.event';
 import { AdministratorPersonalProfileService } from './administrator-personal-profile.service';
 import { SellerConsentService } from './seller-consent.service';
-import { bankAccountKey, jndaKey } from '../bank-accounts';
+import { bankAccountKey, jndaKey, phoneKey, sellerPhones } from '../bank-accounts';
 import { IsNull, Not } from 'typeorm';
 import {
     BankAccount,
@@ -230,6 +230,46 @@ export class SellerRegistrationService {
         }
     }
 
+    /** ECOMM-184: slug en minúsculas, con letras, números y guiones. */
+    normalizeSlug(value: string | null | undefined) {
+        const slug = (value ?? '').trim().toLowerCase();
+        if (!slug || slug.length > 255 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+            throw new UserInputError('El slug del negocio debe contener únicamente letras minúsculas, números y guiones (ejemplo: mi-tienda-artesanal).');
+        }
+        return slug;
+    }
+
+    /**
+     * ECOMM-184: el slug no puede ser el actual ni uno anterior de otro taller (sus enlaces redirigen a ese taller), ni
+     * el código o token de otro canal. El taller sí puede volver a uno de sus slugs anteriores.
+     */
+    async assertSlugAvailable(ctx: RequestContext, slug: string, exceptProfileId?: ID) {
+        const profiles = await this.connection.getRepository(ctx, SellerProfile).find({ select: { id: true, slug: true, previousSlugs: true, channel: { id: true } }, relations: { channel: true } });
+        const own = exceptProfileId === undefined ? undefined : profiles.find(profile => String(profile.id) === String(exceptProfileId));
+        if (profiles.some(profile => profile !== own && (profile.slug === slug || (profile.previousSlugs ?? []).includes(slug)))) {
+            throw new UserInputError(`El identificador URL (slug) "${slug}" ya está en uso. Por favor elija otro.`);
+        }
+        const channel = await this.connection.getRepository(ctx, Channel).findOne({ where: [{ code: slug }, { token: slug }] });
+        if (channel && String(channel.id) !== String(own?.channel?.id)) {
+            throw new UserInputError(`El código o token de canal "${slug}" ya existe en el sistema.`);
+        }
+    }
+
+    /**
+     * ECOMM-183: un celular del registro (negocio, tributario, administrador o WhatsApp) no puede ser de otro taller.
+     * Dentro del mismo taller sí puede repetirse. Los rechazados no cuentan, como en las cuentas bancarias.
+     */
+    async assertPhonesAvailable(ctx: RequestContext, phones: Array<string | null | undefined>, exceptProfileId?: ID) {
+        const wanted = new Set(phones.map(phoneKey).filter(Boolean));
+        if (!wanted.size) return;
+        const profiles = await this.connection.getRepository(ctx, SellerProfile).find({ select: { id: true, status: true, contactPhone: true, taxContactPhone: true, adminPhone: true, socialLinks: true } });
+        for (const profile of profiles) {
+            if (profile.status === SellerProfileStatus.REJECTED || (exceptProfileId !== undefined && String(profile.id) === String(exceptProfileId))) continue;
+            const taken = sellerPhones(profile).find(phone => wanted.has(phoneKey(phone)));
+            if (taken) throw new UserInputError(`El celular ${taken} ya está registrado para otro taller. Usa otro número.`);
+        }
+    }
+
     /**
      * ECOMM-136: el N.° de calificación artesanal JNDA no puede ser de dos talleres. Los rechazados no cuentan, como en
      * las cuentas bancarias.
@@ -312,38 +352,8 @@ export class SellerRegistrationService {
             );
         }
 
-        // Slug validation (alphanumeric and dashes only)
-        const slug = input.business.slug?.trim().toLowerCase();
-        const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-        if (!slug || !slugRegex.test(slug)) {
-            throw new UserInputError(
-                'El slug del negocio debe contener únicamente letras minúsculas, números y guiones (ejemplo: mi-tienda-artesanal).',
-            );
-        }
-
-        // Slug uniqueness in SellerProfile
-        const existingProfile = await this.connection.rawConnection
-            .getRepository(SellerProfile)
-            .findOne({
-                where: { slug },
-            });
-        if (existingProfile) {
-            throw new UserInputError(
-                `El identificador URL (slug) "${slug}" ya está en uso. Por favor elija otro.`,
-            );
-        }
-
-        // Slug uniqueness in Channel
-        const existingChannel = await this.connection.rawConnection
-            .getRepository(Channel)
-            .findOne({
-                where: [{ code: slug }, { token: slug }],
-            });
-        if (existingChannel) {
-            throw new UserInputError(
-                `El código o token de canal "${slug}" ya existe en el sistema.`,
-            );
-        }
+        // Slug: formato y que no lo use otro taller, ni como slug anterior, ni otro canal (ECOMM-184).
+        await this.assertSlugAvailable(ctx, this.normalizeSlug(input.business.slug));
 
         // RUC validation (Ecuador: 13 digits and SRI algorithm)
         this.validateEcuadorianRuc(input.tax.ruc);
@@ -371,6 +381,7 @@ export class SellerRegistrationService {
                 'de WhatsApp',
             );
         }
+        await this.assertPhonesAvailable(ctx, [input.business.contactPhone, input.tax.contactPhone, input.administrator.contactPhone, input.business.socialLinks?.whatsapp]);
         this.normalizeSocialLinks(input.business.socialLinks);
 
         // Modalidades de pago: al menos una; las billeteras deben ser de la lista (ECOMM-95).

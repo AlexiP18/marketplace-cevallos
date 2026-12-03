@@ -19,7 +19,7 @@ test('los tres documentos del registro, en orden, con casilla y huella estable',
     assert.match(JSON.stringify(legal.SELLER_TERMS), /cantón Cevallos/, 'los términos declaran el alcance a Cevallos');
     for (const document of Object.values(legal.LEGAL_DOCUMENTS)) assert.match(legal.legalDocumentHash(document), /^[0-9a-f]{64}$/);
     assert.equal(legal.legalDocumentHash(legal.SELLER_TERMS), legal.legalDocumentHash(structuredClone(legal.SELLER_TERMS)));
-    assert.notEqual(legal.legalDocumentHash(legal.SELLER_TERMS), legal.legalDocumentHash({ ...legal.SELLER_TERMS, version: '2' }), 'otra versión, otra huella');
+    assert.notEqual(legal.legalDocumentHash(legal.SELLER_TERMS), legal.legalDocumentHash({ ...legal.SELLER_TERMS, version: String(Number(legal.SELLER_TERMS.version) + 1) }), 'otra versión, otra huella');
     // El consentimiento incorpora la política: si la política cambia, cambia su huella.
     const before = legal.legalDocumentHash(legal.SELLER_DATA_CONSENT);
     const policy = legal.LEGAL_DOCUMENTS.PERSONAL_DATA_POLICY;
@@ -86,4 +86,12 @@ test('registro: consentimientos antes de crear nada; cuenta única al validar y 
     const migration = read('migrations/1791778800000-seller-consents.ts');
     assert.match(migration, /REFERENCES "seller_profile"\("id"\) ON DELETE SET NULL/, 'la evidencia sobrevive al perfil');
     assert.match(migration, /"acceptedAt" TIMESTAMP WITH TIME ZONE NOT NULL/);
+});
+
+test('ECOMM-183: los textos nombran al GAD sin «en adelante» y su versión subió', () => {
+    for (const document of Object.values(legal.LEGAL_DOCUMENTS)) {
+        assert.doesNotMatch(JSON.stringify(document.pages), /en adelante, «el GAD/, document.code);
+        assert.equal(document.version, '2', document.code);
+    }
+    assert.match(JSON.stringify(legal.SELLER_DATA_AGREEMENT.pages[0][0]), /^\{"type":"paragraph","text":"El Gobierno Autónomo Descentralizado Municipal del Cantón Cevallos \(GAD Municipal de Cevallos\) pone/);
 });
