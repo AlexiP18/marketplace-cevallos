@@ -141,6 +141,12 @@ Registra en Linear el enlace al job de producción, el SHA, la URL y el informe 
 
 Si falla esta verificación posterior, el nuevo release puede estar activo y el job quedar fallido. No dispara por sí misma el rollback del script de activación ni revierte migraciones. Revisa SHA, servicios y respaldos antes de reintentar. La verificación es una comprobación de disponibilidad: no ejecuta compras ni valida pagos, stock, QR o rendimiento.
 
+### Latencia en producción (RNF-03)
+
+El job manual `rnf03-production-latency` mide desde el runner de GitLab la portada del catálogo, un filtro de talla con `inStock`, una búsqueda por término y la página `/es`, con 1, 5 y 10 solicitudes simultáneas (150 muestras y 10 calentamientos por operación y nivel). Incluye red pública, TLS, nginx, API y tienda. Solo hace lecturas anónimas: no inicia sesión, no usa secretos y no escribe datos; el QR de bodega queda fuera porque requiere sesión de personal.
+
+Pone unas 2400 solicitudes en cerca de 2 minutos sobre la tienda pública, por eso no corre solo: se ejecuta con *Run* en el pipeline de un MR o de `main`. Comparte `resource_group` con el despliegue. El job falla si alguna respuesta tarda 800 ms o más y conserva `rnf-03-produccion.json` como artefacto durante un año. La latencia incluye la distancia entre el runner y Ashburn, que no es la de un comprador en Ecuador.
+
 ## OpenSpec, Linear y GitLab
 
 El [flujo del proyecto](../../openspec/README.md) enlaza la tarea ECOMM con el cambio OpenSpec y el MR. La [capacidad de entrega](../../openspec/specs/delivery-workflow/spec.md) define qué debe comprobarse para confirmar una versión operativa.
