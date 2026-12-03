@@ -98,16 +98,21 @@ Las vistas previas de las imágenes subidas SHALL tener como máximo 1600 px en 
 - **THEN** se guarda el original y su vista previa mide 1600×1200
 
 ### Requirement: Almacenamiento de imágenes
-Con Cloudinary configurado, las imágenes SHALL guardarse en la cuenta del marketplace, en una carpeta por taller, y servirse desde su CDN con formato y calidad automáticos. Sin esa configuración SHALL guardarse en el disco del servidor. Antes de guardar un original, el sistema SHALL girarlo según su orientación, reducirlo a 2000 px como máximo y quitarle los metadatos, incluida la ubicación GPS.
+El sistema SHALL guardar las imágenes en el disco del servidor, en una carpeta por taller; el marketplace MUST NOT usar una cuenta de Cloudinary general, aunque `CLOUDINARY_URL` esté definida. Antes de guardar un original, el sistema SHALL girarlo según su orientación, reducirlo a 2000 px como máximo y quitarle los metadatos, incluida la ubicación GPS.
 
 #### Scenario: Foto de celular de un taller
-- **GIVEN** Cloudinary configurado
 - **WHEN** un taller sube una foto de 4160×3120 con ubicación GPS
-- **THEN** el original queda en la carpeta del taller, mide como máximo 2000 px y no conserva el GPS
+- **THEN** el original queda en la carpeta del taller en el disco, mide como máximo 2000 px y no conserva el GPS
 
 #### Scenario: Imágenes existentes
-- **WHEN** se migran a Cloudinary las imágenes guardadas en disco
-- **THEN** la tienda y el dashboard las muestran desde el CDN sin cambiar la base de datos
+- **GIVEN** imágenes guardadas en disco y fotos ya trasladadas a la cuenta de un taller
+- **WHEN** la tienda y el dashboard las muestran
+- **THEN** se ven sin cambiar la base de datos
+
+#### Scenario: Variable heredada
+- **GIVEN** `CLOUDINARY_URL` definida en el servidor
+- **WHEN** arranca la API
+- **THEN** avisa que la variable ya no se usa y guarda las imágenes en disco
 
 ### Requirement: Cuenta de Cloudinary propia del taller
 Un taller SHALL poder elegir entre el almacenamiento del sistema, por defecto, y su propia cuenta de Cloudinary, verificada antes de guardarla y con el secreto cifrado. Con la cuenta conectada, las fotos de sus productos SHALL trasladarse a ella; el logo, los QR de cobro, el fondo de la tienda y las fotos del personal MUST NOT trasladarse. Si la cuenta falla, la foto SHALL quedarse en el sistema y el taller SHALL ver un aviso.
@@ -125,6 +130,11 @@ Un taller SHALL poder elegir entre el almacenamiento del sistema, por defecto, y
 #### Scenario: Logo del taller
 - **WHEN** el logo del taller también se usa en un producto
 - **THEN** el logo no se traslada
+
+#### Scenario: Foto borrada en la cuenta del taller
+- **GIVEN** una foto trasladada que el taller borró de su cuenta de Cloudinary antes de que venza la copia del sistema
+- **WHEN** la tarea programada va a borrar esa copia
+- **THEN** la copia no se borra, la foto vuelve a mostrarse desde el sistema y el taller ve el aviso en su cuenta de medios
 
 ### Requirement: Uso del dashboard en el celular
 En pantallas de menos de 768 px, el dashboard del taller SHALL mostrar los campos de formulario con letra de al menos 16 px y los selectores con la flecha en la misma línea. Por defecto, las listas de productos y pedidos SHALL mostrar primero el nombre del producto y el código, cliente, estado y total del pedido, respetando el orden que cada usuario haya guardado. El kardex SHALL leerse sin desplazamiento lateral.
@@ -165,3 +175,50 @@ El menú lateral contraído SHALL mostrar solo íconos centrados, sin etiquetas 
 #### Scenario: Perspectivas
 - **WHEN** el superadministrador abre Perspectivas
 - **THEN** «Resumen de pedidos» y «Últimos pedidos» ocupan cada uno una fila completa, y la tabla no tiene una barra de desplazamiento propia
+
+### Requirement: Idioma del dashboard
+El dashboard SHALL mostrarse por defecto en español de Ecuador (es-EC), con fechas y monedas en ese formato. Los usuarios que tenían el inglés solo porque era el valor por defecto SHALL pasar a español; cualquier usuario SHALL poder cambiar el idioma después.
+
+#### Scenario: Primer ingreso
+- **WHEN** un almacenista abre el dashboard por primera vez
+- **THEN** la interfaz está en español de Ecuador
+
+### Requirement: Mensajes de resultado flotantes
+El resultado de una acción en el dashboard (guardado, error, aprobado, despachado) SHALL mostrarse como un mensaje flotante en la esquina superior derecha, con color según sea éxito o error, que SHALL cerrarse solo y poder cerrarse antes. Los errores de carga de una página y las validaciones de un campo SHALL seguir en la página.
+
+#### Scenario: Guardar la tabla de tallas
+- **WHEN** el almacenista guarda la tabla de tallas
+- **THEN** arriba a la derecha aparece «Tabla guardada. La tienda la muestra en unos minutos.» en verde y se cierra a los pocos segundos
+
+#### Scenario: Error al guardar
+- **WHEN** el servidor rechaza un cambio
+- **THEN** el motivo aparece arriba a la derecha en rojo, durante más tiempo, sin quedar fijo debajo del formulario
+
+### Requirement: Confirmacion accesible para acciones destructivas del dashboard
+Las acciones destructivas o irreversibles en las extensiones del dashboard SHALL solicitar confirmacion mediante el componente accesible `ConfirmDialog`, con gestion de foco y estilo destructivo explicito, en lugar de usar el dialogo nativo `window.confirm()`.
+
+#### Scenario: Confirmar o cancelar una accion destructiva
+- **WHEN** un administrador o usuario de taller activa una accion de eliminacion o rechazo en el dashboard
+- **THEN** se abre un dialogo modal accesible dentro de la interfaz que permite cancelar de forma segura o confirmar la operacion antes de ejecutarla en la API
+
+### Requirement: Clientes recientes primero
+La lista de Clientes del dashboard SHALL mostrar primero los clientes creados recientemente, salvo que se ordene por otra columna.
+
+#### Scenario: Abrir Clientes
+- **WHEN** el superadministrador abre Clientes
+- **THEN** la primera fila es el cliente registrado más recientemente
+
+### Requirement: Desconectar Cloudinary con confirmación
+Con una cuenta de Cloudinary conectada, la tarjeta de Cloudinary SHALL ofrecer «Desconectar», que pide confirmación en un modal. «Volver al sistema» SHALL abrir un modal que explique que primero se debe desconectar Cloudinary. El dashboard no SHALL usar alertas del navegador en esta página.
+
+#### Scenario: Volver al sistema
+- **GIVEN** un taller con Cloudinary conectado
+- **WHEN** pulsa «Volver al sistema»
+- **THEN** un modal le pide desconectar Cloudinary y ofrece hacerlo desde ahí
+
+### Requirement: Inicio de sesión del dashboard al cambiar de cuenta
+El dashboard SHALL mostrar el inicio de sesión al salir de una cuenta y entrar con otra, sin quedar en blanco ni necesitar una recarga forzada.
+
+#### Scenario: Cambio entre almacenes
+- **WHEN** un usuario cierra la sesión de un almacén y entra con la cuenta de otro
+- **THEN** el formulario y el dashboard del otro almacén cargan sin recargar la página

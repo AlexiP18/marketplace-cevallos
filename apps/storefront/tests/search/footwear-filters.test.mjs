@@ -152,5 +152,5 @@ test('varias suelas y el taller filtran el catálogo al detal (ECOMM-117)', () =
     assert.match(filters, /updateList\('suela', toggleValue\(soles, value\)\)/);
     assert.match(filters, /<SelectFilter id="taller"/);
     assert.match(read('features/search/footwear-filters-data.tsx'), /workshop \? Promise\.resolve\(null\) : getWorkshops\(locale\)/);
-    assert.match(read('features/search/filter-panel.tsx'), /lg:max-h-\[calc\(100svh-11rem\)\] lg:overflow-y-auto/, 'la barra lateral se desplaza por su cuenta');
+    assert.match(read('features/search/filter-panel.tsx'), /lg:overflow-y-auto lg:overscroll-contain search-filter-panel/, 'la barra lateral se desplaza por su cuenta');
 });

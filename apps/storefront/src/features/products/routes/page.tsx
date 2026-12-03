@@ -2,14 +2,14 @@ import {Suspense} from 'react';
 import type { Metadata } from 'next';
 import { Link } from '@/platform/i18n/navigation';
 import { query } from '@/platform/vendure/api';
-import {GetProductDetailQuery} from '@/features/products/graphql';
+import {GetProductDetailQuery, GetProductStockQuery} from '@/features/products/graphql';
 import { ProductImageCarousel } from '@/features/products/components/product-image-carousel';
 import { ProductInfo } from '@/features/products/components/product-info';
 import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
 import {ProductWhatsappContact} from '@/features/seller/workshops/product-whatsapp-contact';
-import {getProductSizeCharts} from '@/features/seller/workshops/data';
+import {getProductSizeCharts, getProductWhatsappContacts} from '@/features/seller/workshops/data';
 import {getProductOptionColors} from '@/features/products/option-colors';
-import {getDisplayOptionGroups} from '@/features/products/product-options';
+import {getDisplayOptionGroups, withLiveStock} from '@/features/products/product-options';
 import { RelatedProducts } from '@/features/products/components/related-products';
 import {RatingBadge} from '@/features/reviews/rating-badge';
 import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
@@ -35,7 +35,6 @@ import {
     SITE_NAME,
     truncateDescription,
     buildCanonicalUrl,
-    buildOgImages,
 } from '@/config/metadata';
 import {getTranslations} from 'next-intl/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
@@ -51,6 +50,16 @@ async function getProductData(slug: string, currencyCode: string) {
     cacheTag('products');
 
     return await query(GetProductDetailQuery, {slug}, {languageCode: locale, currencyCode});
+}
+
+/** ECOMM-171: sin caché, para no ofrecer un par que otro comprador ya reservó o que la bodega descontó. */
+async function getLiveStock(slug: string) {
+    try {
+        const result = await query(GetProductStockQuery, {slug});
+        return result.data.product?.variants ?? null;
+    } catch {
+        return null;
+    }
 }
 
 export async function generateMetadata({
@@ -72,9 +81,9 @@ export async function generateMetadata({
 
     const description = truncateDescription(product.description);
     const fallbackDescription = t('shopProductAt', {name: product.name, siteName: SITE_NAME});
-    const ogImage = product.assets?.[0]?.preview;
     const ogLocale = toOgLocale(locale);
     const productPath = `/product/${product.slug}`;
+    const ogImageUrl = buildCanonicalUrl(`/${locale}${productPath}/opengraph-image`);
 
     return {
         title: product.name,
@@ -91,13 +100,20 @@ export async function generateMetadata({
             type: 'website',
             locale: ogLocale,
             url: buildCanonicalUrl(`/${locale}${productPath}`),
-            images: buildOgImages(ogImage, product.name),
+            images: [
+                {
+                    url: ogImageUrl,
+                    width: 1200,
+                    height: 630,
+                    alt: product.name,
+                },
+            ],
         },
         twitter: {
             card: 'summary_large_image',
             title: product.name,
             description: description || fallbackDescription,
-            images: ogImage ? [ogImage] : undefined,
+            images: [ogImageUrl],
         },
     };
 }
@@ -112,13 +128,14 @@ export default async function ProductDetailPage({
     const currencyCode = await getActiveCurrencyCode();
     const t = await getTranslations({locale, namespace: 'Product'});
 
-    const result = await getProductData(slug, currencyCode);
+    const [result, liveStock] = await Promise.all([getProductData(slug, currencyCode), getLiveStock(slug)]);
 
-    const product = result.data.product;
+    const cachedProduct = result.data.product;
 
-    if (!product) {
+    if (!cachedProduct) {
         notFound();
     }
+    const product = {...cachedProduct, variants: withLiveStock(cachedProduct.variants, liveStock)};
 
     // Get the primary collection (prefer deepest nested / most specific)
     const primaryCollection = product.collections?.find(c => c.parent?.id) ?? product.collections?.[0];
@@ -126,7 +143,8 @@ export default async function ProductDetailPage({
     // Hide options that belong to a shared option group but have no variant on
     // this product (Vendure 3.6 shared/global option groups).
     const productForDisplay = {...product, optionGroups: getDisplayOptionGroups(product)};
-    const [sizeCharts, optionColors] = await Promise.all([getProductSizeCharts([String(product.id)]), getProductOptionColors(product.slug)]);
+    // ECOMM-153: el WhatsApp del taller también sirve en «Mide tu pie» para preguntar por otros números.
+    const [sizeCharts, optionColors, whatsappContacts] = await Promise.all([getProductSizeCharts([String(product.id)]), getProductOptionColors(product.slug), getProductWhatsappContacts([String(product.id)])]);
     const sizeChart = sizeCharts[String(product.id)] ?? null;
 
     return (
@@ -165,7 +183,7 @@ export default async function ProductDetailPage({
                     <div>
                         <Suspense fallback={null}><ProductWorkshop productSlug={product.slug} /></Suspense>
                         <Suspense fallback={null}><RatingBadge kind="PRODUCT" reviewKey={String(product.id)} className="mb-3" /></Suspense>
-                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} optionColors={optionColors} />
+                        <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} optionColors={optionColors} whatsapp={whatsappContacts[String(product.id)] ?? null} />
                         {/* Consultar al taller por WhatsApp desde la ficha (ECOMM-91). */}
                         <Suspense fallback={null}><ProductWhatsappContact productId={String(product.id)} productName={product.name} productSlug={product.slug} /></Suspense>
                     </div>

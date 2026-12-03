@@ -18,6 +18,7 @@ export const commonApiExtensions = gql`
         ACTIVE
         REJECTED
         SUSPENDED
+        BLOCKED
     }
 
     type SocialLinks {
@@ -119,7 +120,10 @@ export const commonApiExtensions = gql`
         accentForeground: String!
         tagline: String!
         about: String!
+        "Horario para la tienda, una línea por grupo de días."
         schedule: String!
+        "Horario por días (ECOMM-139): from, to, open, close, saturday, sunday, holidays; nulo si es texto libre."
+        scheduleRules: JSON
         showAddress: Boolean!
         showPhone: Boolean!
         showEmail: Boolean!
@@ -191,11 +195,32 @@ export const commonApiExtensions = gql`
         paymentModalities: PaymentModalitiesInput!
         primaryBankAccount: BankAccountInput!
         secondaryBankAccount: BankAccountInput
+        "Aceptación de los documentos legales (ECOMM-134); obligatoria en la Shop API."
+        consents: [LegalConsentInput!]
+    }
+
+    "Aceptación de un documento legal tal como lo vio el solicitante (ECOMM-134)."
+    input LegalConsentInput {
+        code: String!
+        version: String!
+        hash: String!
+        accepted: Boolean!
+        "Hora en que el navegador marcó la casilla."
+        acceptedAt: DateTime
+    }
+
+    "Comprobante de una aceptación registrada: su huella permite verificarla (ECOMM-134)."
+    type SellerConsentReceipt {
+        documentCode: String!
+        documentTitle: String!
+        acceptedAt: DateTime!
+        evidenceHash: String!
     }
 
     type RegisterSellerResult {
         success: Boolean!
         message: String!
         profile: PublicSellerProfile
+        consents: [SellerConsentReceipt!]!
     }
 `;

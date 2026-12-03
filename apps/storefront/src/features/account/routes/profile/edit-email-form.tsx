@@ -10,10 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import {useTranslations} from 'next-intl';
 
 interface EditEmailFormProps {
+    /** ECOMM-170: con una compra en proceso el correo no se cambia. */
+    locked?: boolean;
     currentEmail: string;
 }
 
-export function EditEmailForm({ currentEmail }: EditEmailFormProps) {
+export function EditEmailForm({ currentEmail, locked = false }: EditEmailFormProps) {
     const t = useTranslations('Account');
     const [state, formAction, isPending] = useActionState(requestEmailUpdateAction, undefined);
 
@@ -34,6 +36,7 @@ export function EditEmailForm({ currentEmail }: EditEmailFormProps) {
             </CardHeader>
             <form id="edit-email-form" action={formAction}>
                 <CardContent className="space-y-4">
+                    <fieldset disabled={locked} className="min-w-0 space-y-4 disabled:opacity-60" data-profile-locked={locked || undefined}>
                     <div className="space-y-2">
                         <Label htmlFor="currentEmail">{t('currentEmail')}</Label>
                         <Input
@@ -81,6 +84,7 @@ export function EditEmailForm({ currentEmail }: EditEmailFormProps) {
                     <Button type="submit" disabled={isPending}>
                         {isPending ? t('updating') : t('updateEmail')}
                     </Button>
+                    </fieldset>
                 </CardContent>
             </form>
         </Card>

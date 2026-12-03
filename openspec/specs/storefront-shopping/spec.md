@@ -416,12 +416,12 @@ En Mayorista B2B, el aviso que pide iniciar sesión SHALL hablar de cotizar al p
 - **THEN** ve «Inicia sesión para cotizar» con las opciones de registrarse o iniciar sesión
 
 ### Requirement: Versión nueva de la tienda durante una compra
-Si el comprador usa una página abierta antes de un despliegue y una acción de servidor ya no existe, la tienda SHALL recargar la página una sola vez con un aviso que le pida repetir la acción, en lugar de mostrar el error técnico. Si el error persiste tras la recarga, la tienda MUST NOT recargar en bucle.
+Si el comprador usa una página abierta antes de un despliegue y una acción de servidor ya no existe, la tienda SHALL avisarlo en un modal que pida recargar y repetir la acción, en lugar de mostrar el error técnico o una alerta del navegador. La página SHALL recargarse al pulsar «Recargar página». Si el error persiste tras la recarga, la tienda MUST NOT recargar en bucle.
 
 #### Scenario: Guardar una dirección tras un despliegue
 - **GIVEN** la página de direcciones abierta antes de un despliegue
 - **WHEN** el comprador pulsa «Guardar dirección»
-- **THEN** ve el aviso de que la tienda se actualizó, la página se recarga y puede guardar la dirección
+- **THEN** ve el modal de que la tienda se actualizó y, al pulsar «Recargar página», la página se recarga y puede guardar la dirección
 
 #### Scenario: Error que persiste
 - **GIVEN** que la página se recargó por una versión nueva hace menos de 30 segundos
@@ -505,12 +505,17 @@ Los favoritos, el carrito lateral y «Mis pedidos» SHALL estar disponibles solo
 - **THEN** el contador ya muestra el par y el carrito incluye la foto del producto
 
 ### Requirement: Medios de pago del taller en el checkout
-El checkout SHALL ofrecer como medios de pago la transferencia bancaria, la billetera digital y el PayPal del taller, y SHALL permitir elegir solo los que aceptan todos los talleres del carrito. No SHALL listar métodos de Vendure como «Standard Payment». Los textos SHALL hablar de pagar «a cada taller» solo cuando el carrito tiene productos de talleres distintos.
+El checkout SHALL ofrecer la transferencia bancaria, la billetera digital y el PayPal del taller en un bloque por taller, con los medios de ese taller, y el comprador SHALL elegir uno por bloque (si hay uno solo, queda elegido). El paso «Pago» SHALL mostrar a cada taller su medio. No SHALL listar métodos de Vendure como «Standard Payment». Los textos SHALL hablar de pagar «a cada taller» solo con talleres distintos en el carrito.
 
 #### Scenario: Un solo taller
 - **GIVEN** un carrito con productos de un solo taller que acepta solo transferencia
 - **WHEN** el comprador llega a «Medio de pago»
-- **THEN** puede elegir «Transferencia bancaria»; billetera y PayPal aparecen deshabilitadas con el motivo; no ve «Standard Payment» ni el texto «Pagar a cada taller»
+- **THEN** ve el bloque del taller con «Transferencia bancaria» ya elegida, sin «Standard Payment» ni el texto «Pagar a cada taller»
+
+#### Scenario: Talleres con medios distintos
+- **GIVEN** Wonderland acepta transferencia y PayPal, y Rossy solo billetera
+- **WHEN** el comprador elige PayPal para Wonderland
+- **THEN** puede continuar con PayPal para Wonderland y billetera para Rossy, y el paso «Pago» muestra cada uno en su taller
 
 ### Requirement: Revisión del envío y paso Pago
 La revisión SHALL detallar el transportista, el servicio, el plazo y el precio elegidos para cada taller. Tras reservar, un paso «Pago» SHALL mostrar los datos del medio elegido de cada taller y un botón de WhatsApp para coordinar el pago y la entrega con ese taller.
@@ -533,11 +538,11 @@ Mientras haya una reserva pendiente, el contador del plazo de pago SHALL verse e
 - **THEN** ve un círculo con el tiempo restante y su borde se vacía; al abrirlo, «Ir a pagar» lo lleva al paso «Pago» del checkout
 
 ### Requirement: Dirección de envío en Ecuador
-La tienda SHALL vender solo en Ecuador: Vendure SHALL tener a Ecuador como único país habilitado y a sus 24 provincias como regiones `Province` hijas del país. En la dirección de envío, el comprador SHALL elegir primero la provincia y, a su lado, una ciudad (cantón) de esa provincia, y el país SHALL mostrarse fijo en Ecuador. El modal de dirección SHALL tener una cabecera fija (ícono, título y cerrar) y un pie fijo (indicación, cancelar y guardar).
+La tienda SHALL vender solo en Ecuador: Vendure SHALL tener a Ecuador como único país habilitado y a sus 24 provincias como regiones `Province` hijas del país. En la dirección de envío, el comprador SHALL elegir la provincia y una ciudad (cantón) de esa provincia, y el país SHALL mostrarse fijo en Ecuador, sin poder enfocarse ni seleccionarse. El modal de dirección SHALL tener una cabecera fija y un pie fijo.
 
 #### Scenario: Elegir provincia y ciudad
 - **WHEN** el comprador elige la provincia Tungurahua
-- **THEN** la lista de ciudades muestra solo sus 9 cantones, entre ellos Cevallos, y el país dice «Ecuador» sin poder cambiarse
+- **THEN** la lista de ciudades muestra solo sus 9 cantones, entre ellos Cevallos, y el país dice «Ecuador» sin poder cambiarse ni enfocarse
 
 #### Scenario: Cambiar de provincia
 - **GIVEN** un comprador que eligió Tungurahua y Ambato
@@ -567,3 +572,341 @@ La cabecera de la página de un taller SHALL mostrar en texto el teléfono y el 
 - **GIVEN** un taller que no ocultó su teléfono ni su correo
 - **WHEN** el comprador abre su página
 - **THEN** ve el número y el correo escritos, que abren la llamada y el correo, y debajo los botones de contacto
+
+### Requirement: Seguir comprando mientras el taller revisa el pago
+Cuando cada parte vigente de un pedido reservado está pagada o tiene su comprobante enviado o aprobado, el pedido SHALL dejar de ser el carrito y SHALL quedar en «Mis pedidos», donde su dueño SHALL poder pagar o reenviar un comprobante rechazado. Con todo enviado, «Mis pedidos» SHALL mostrar solo el estado del pago de cada taller, sin medios de pago. Mientras falte pagar alguna parte, la tienda SHALL pedir terminar el pago, en lugar del error de Vendure.
+
+#### Scenario: Comprobante enviado
+- **GIVEN** un pedido reservado de Wonderland, sin pagar
+- **WHEN** el comprador envía el comprobante de la transferencia
+- **THEN** la tienda lo lleva a su pedido en «Mis pedidos» con «Tu pago está en revisión» y «Seguir comprando», sin «Completa tu pago»
+- **AND** al agregar otro zapato, se abre un carrito nuevo
+
+#### Scenario: Falta pagar un taller
+- **GIVEN** un pedido con Wonderland y Calzado GUSMAR, con el comprobante de Wonderland enviado
+- **WHEN** el comprador intenta agregar otro producto
+- **THEN** la tienda le pide terminar el pago en «Finalizar compra» y el pedido no cambia
+
+#### Scenario: Comprobante rechazado
+- **GIVEN** un pedido liberado del carrito cuyo comprobante el taller rechazó, con la reserva vigente
+- **WHEN** el comprador abre el pedido en «Mis pedidos»
+- **THEN** ve el comprobante rechazado y puede enviar otro
+
+#### Scenario: Pago aprobado
+- **WHEN** cada taller aprobó el comprobante y el comprador abre el pedido
+- **THEN** ve «Pago confirmado», sin «La reserva no está vigente» ni «Recibimos tu pago»
+
+#### Scenario: Pedido ajeno
+- **WHEN** alguien pide las instrucciones de pago o envía un comprobante con el código de un pedido de otro cliente
+- **THEN** la operación se rechaza con el mismo error que para un código inexistente
+
+### Requirement: Dirección de envío por calles
+El formulario de dirección del checkout SHALL pedir la calle principal (obligatoria), el número y la calle secundaria en campos separados, y SHALL guardarlos en una sola línea con el formato «principal número y secundaria». Al volver a mostrar una dirección guardada con ese formato, SHALL separarla en los mismos campos.
+
+#### Scenario: Dirección con intersección
+- **WHEN** el comprador escribe «Av. Amazonas», «N34-12» y «Av. República»
+- **THEN** la dirección se guarda como «Av. Amazonas N34-12 y Av. República»
+
+#### Scenario: Sin calle principal
+- **WHEN** el comprador guarda la dirección sin calle principal
+- **THEN** el campo muestra «La calle es obligatoria» y la dirección no se guarda
+
+### Requirement: Comprobante con campos obligatorios y datos de la cuenta para copiar
+En el paso «Pago», el comprobante SHALL mostrar el archivo, la referencia y la entidad emisora como obligatorios, y cada error SHALL aparecer junto a su campo. La cuenta bancaria del taller SHALL ofrecer «Copiar todo» con sus datos, el importe y el código del pedido. El aviso de comprobantes enviados a todos los talleres SHALL aparecer solo con varios talleres. Al abrir el paso «Pago», la revisión SHALL quedar marcada como completada.
+
+#### Scenario: Comprobante sin referencia
+- **GIVEN** un comprobante adjunto sin número de referencia
+- **WHEN** el comprador pulsa «Enviar comprobante»
+- **THEN** el campo de referencia muestra su error, recibe el foco y no se envía nada
+
+#### Scenario: Copiar la cuenta
+- **WHEN** el comprador pulsa «Copiar todo» en la transferencia de Wonderland
+- **THEN** copia banco, tipo y número de cuenta, titular, importe y código del pedido en líneas separadas
+
+### Requirement: Favoritos con datos actuales
+El panel de favoritos SHALL mostrar, consultados al abrirlo, la foto, el precio, el taller, si hay existencias y las tallas disponibles de cada calzado. Si la consulta falla, SHALL mostrar el nombre y la foto guardados.
+
+#### Scenario: Favorito antiguo sin foto
+- **WHEN** el comprador abre el panel con un favorito guardado sin foto
+- **THEN** ve la foto actual del calzado, su precio, el taller y las tallas con stock
+
+### Requirement: Detalle del pedido legible
+El detalle de un pedido SHALL mostrar los productos sin desbordarse, agrupados por taller bajo un encabezado con su nombre. SHALL tener tarjetas con íconos para la dirección de envío, la de facturación y el envío, y el pago con su método y estado en el idioma de la tienda. El envío comunitario SHALL mostrarse como una sola fila con su costo total y su transportista, sin el reparto entre talleres; cada envío por separado, con su taller, su transportista y su costo.
+
+#### Scenario: Pedido de dos talleres
+- **WHEN** el comprador abre un pedido reservado de dos talleres que envían por separado
+- **THEN** ve los productos de cada taller bajo su nombre, y el transportista y el costo del envío de cada taller
+
+#### Scenario: Envío mixto
+- **GIVEN** un pedido de Wonderland y GUSMAR en envío comunitario por $6,90 y Rossy por separado por $4,00
+- **WHEN** el comprador abre el pedido
+- **THEN** «Método de envío» muestra «Envío comunitario» por $6,90 con el taller de turno, y Rossy por $4,00
+
+### Requirement: Avance del pedido en vivo
+El detalle de un pedido SHALL mostrar junto a su código el avance del taller: Pendiente de pago, Pago en revisión, Pago aprobado, Alistamiento, Despachado, Entregado o Cancelado; con varios talleres, el de cada uno y en general el del más atrasado. SHALL actualizarse sin recargar, y los avisos de pago SHALL hablar de «el taller» si es uno solo. Un comprobante rechazado SHALL avisarse en un modal con el motivo y las opciones del comprador.
+
+#### Scenario: El taller empieza a alistar
+- **GIVEN** un comprador con su pedido abierto en «Mis pedidos» y el pago aprobado
+- **WHEN** el taller escanea el primer par en Alistamiento
+- **THEN** en pocos segundos el distintivo pasa a «Alistamiento» con los pares alistados, sin recargar
+
+#### Scenario: Un solo taller
+- **WHEN** el taller de un pedido de un solo taller aprueba el pago
+- **THEN** el aviso dice «El taller confirmó tu pago», no «Cada taller»
+
+#### Scenario: Comprobante rechazado con el pedido abierto
+- **GIVEN** un comprador con su pedido abierto en «Mis pedidos» y el comprobante en revisión
+- **WHEN** el taller lo rechaza con el motivo «El monto no coincide»
+- **THEN** en pocos segundos se abre un modal con ese motivo, «Volver a comprar» y los contactos que el taller publica; no se repite en la siguiente visita, pero el detalle conserva «Ver motivo y opciones»
+
+#### Scenario: Volver a comprar
+- **WHEN** el comprador pulsa «Volver a comprar» en el modal
+- **THEN** los mismos pares de ese taller se agregan al carrito con las reglas de stock de la tienda y se abre el carrito
+
+### Requirement: SEO social y rastreo del storefront
+El storefront SHALL exponer `/robots.txt`, `/sitemap.xml` y tarjetas OpenGraph dinamicas para la portada, fichas de producto y perfiles de taller en sus idiomas soportados, excluyendo las rutas privadas de compra y cuenta del rastreo automatizado.
+
+#### Scenario: Consulta de robots y sitemap
+- **WHEN** un rastreador o cliente HTTP solicita `/robots.txt` o `/sitemap.xml`
+- **THEN** recibe respuestas validas con reglas que restringen `/api/`, carrito, checkout, cuenta e inicio de sesion, e incluyen las URLs publicas del catalogo y talleres
+
+#### Scenario: Generacion de imagen social dinamica
+- **WHEN** se solicita la ruta `opengraph-image` de la portada, de un modelo publicado o de un taller activo
+- **THEN** el storefront genera una imagen PNG dinamica con la identidad de CalzArte y el titulo correspondiente, o un respaldo valido cuando la entidad no este disponible
+
+### Requirement: Pagina 404 localizada
+El storefront SHALL devolver estado HTTP 404 para rutas inexistentes dentro de `/<locale>/...` con un mensaje claro en el idioma activo y enlaces de recuperacion hacia el catalogo y talleres.
+
+#### Scenario: Navegacion a una ruta inexistente
+- **WHEN** un visitante accede a una URL desconocida bajo `/es/`, `/en/` o `/de/`
+- **THEN** recibe HTTP 404 sin errores de aplicacion y ve enlaces accesibles para volver al inicio, explorar calzado o visitar los talleres
+
+### Requirement: Modal del comprobante rechazado con cabecera y pie
+El modal «Tu comprobante fue rechazado» SHALL tener una cabecera fija (icono, título, descripción y cerrar), un cuerpo desplazable con cada pedido rechazado y un pie fijo con «Cerrar», como los demás modales de la tienda.
+
+#### Scenario: Varios pedidos rechazados
+- **GIVEN** un comprador con dos pedidos de taller rechazados
+- **WHEN** abre el aviso en la pantalla de un celular
+- **THEN** la cabecera y el pie siguen visibles mientras desplaza los dos pedidos
+
+### Requirement: Preguntar por otros números desde «Mide tu pie»
+En la tabla de «Mide tu pie», los números que el producto no tiene SHALL decir «Sin stock». Si el número recomendado no está en el producto o está agotado en la combinación elegida, y el taller publica su WhatsApp, el modal SHALL ofrecer un botón para preguntarle por WhatsApp, con el producto y el número en el mensaje.
+
+#### Scenario: Número fuera del rango
+- **GIVEN** un producto del 23 al 34 de un taller con WhatsApp
+- **WHEN** el comprador mide un pie del número 38
+- **THEN** ve el aviso de que su número no está y el botón «Preguntar por WhatsApp», que abre el chat del taller con el mensaje sobre el número 38
+
+### Requirement: Quitar la opción elegida en la ficha
+En la ficha, un segundo clic sobre la opción elegida (o Espacio o Intro con el foco en ella) SHALL quitarla, y las opciones de las otras características que había desactivado SHALL volver a poder elegirse. «Limpiar selección» SHALL mostrarse con un icono.
+
+#### Scenario: Liberar las tallas
+- **GIVEN** el color negro elegido y la talla 39 desactivada porque no hay negro en 39
+- **WHEN** el comprador vuelve a hacer clic en negro
+- **THEN** negro deja de estar elegido y la talla 39 se puede elegir
+
+### Requirement: Pedidos rápidos al taller por WhatsApp en el pago
+En el paso de pago, junto a «Coordinar por WhatsApp», la tienda SHALL ofrecer «Solicitar más tiempo», «Solicitar una rebaja» y «Pedir ayuda». Cada uno SHALL abrir el chat del taller con un mensaje ya escrito que incluye el pedido y el importe y, para pedir más tiempo, el plazo de pago si lo hay.
+
+#### Scenario: Pedir más tiempo
+- **GIVEN** un pedido por pagar con plazo hasta las 18:30
+- **WHEN** el comprador pulsa «Solicitar más tiempo»
+- **THEN** se abre WhatsApp con el taller y un mensaje con el código del pedido, el importe y el plazo
+
+### Requirement: Cabecera del pedido con datos clave
+La cabecera de un pedido en «Mis pedidos» SHALL mostrar el código, la fecha y hora, el avance general y, debajo del título, una fila con el avance de cada taller. SHALL incluir el total, los pares, los talleres como badges que abren su página y el costo del envío; si una promoción lo descuenta, SHALL mostrarlo tachado y aclarar que es gratis por promoción.
+
+#### Scenario: Pedido de dos talleres
+- **WHEN** el comprador abre un pedido con pares de dos talleres
+- **THEN** la cabecera muestra el código, la fecha y la hora, el estado general, una fila con el avance de cada taller, el total, los pares, los dos talleres como enlaces y el envío
+
+#### Scenario: Envío gratis por promoción
+- **GIVEN** un pedido con $12,35 de envío y la promoción «Envío Gratis en Calzado sobre $50»
+- **WHEN** el comprador abre el pedido
+- **THEN** el bloque «Envío» muestra $12,35 tachado y «Gratis por promoción», y el resumen muestra el envío de $12,35 y el descuento de la promoción
+
+### Requirement: Contadores de pago por taller
+Cada contador del plazo de pago SHALL mostrar el nombre del taller junto al código de su pedido. El contador flotante SHALL mostrar un temporizador por plazo, con los talleres que vencen a la vez. Si un taller dio más tiempo, su temporizador SHALL ir aparte. Con el pago confirmado, el bloque de ese taller SHALL desaparecer.
+
+#### Scenario: Un taller dio más tiempo
+- **GIVEN** un carrito de Wonderland y Calzado Rossy, y Wonderland extendió su plazo una hora
+- **WHEN** el comprador mira el contador flotante
+- **THEN** ve dos temporizadores: el de Calzado Rossy y el de Wonderland, con una hora más
+
+#### Scenario: Pedido pagado y despachado
+- **GIVEN** Wonderland con el pago confirmado y el pedido despachado, Rossy con el pago confirmado sin despachar y Andino con el pago pendiente
+- **WHEN** el comprador abre el pedido
+- **THEN** solo ve el bloque de Andino
+
+### Requirement: Resumen del pedido por taller
+El resumen del checkout SHALL agrupar los pares por taller, con una línea separadora y el nombre del taller en el medio, que SHALL enlazar a la página del taller. Bajo el nombre de cada taller del envío comunitario SHALL ir el badge «Envío comunitario», con un icono de información que explica cómo funciona al pasar el cursor, al enfocarlo o al tocarlo.
+
+#### Scenario: Dos talleres
+- **WHEN** el carrito tiene pares de Wonderland y Rossy
+- **THEN** el resumen muestra los de Wonderland bajo su nombre y los de Rossy bajo el suyo, y cada nombre abre la página del taller
+
+#### Scenario: Taller del envío comunitario
+- **GIVEN** Wonderland y GUSMAR con envío comunitario y Rossy sin él
+- **WHEN** el comprador pasa el cursor por el icono de información bajo Wonderland
+- **THEN** ve que su envío va en un solo paquete con el de GUSMAR, que lo despacha el taller de turno y que el costo se reparte en partes iguales; Rossy no lleva el badge
+
+### Requirement: Aviso y costo del envío por partes
+En el paso de envío, el checkout SHALL avisar qué talleres no tienen el envío comunitario activado y que su envío va por separado. Con más de una parte, SHALL mostrar el costo de cada envío (el comunitario y el de cada taller separado) con su transportista, y el total.
+
+#### Scenario: Un taller sin envío comunitario
+- **GIVEN** Rossy sin envío comunitario en un carrito de tres talleres
+- **WHEN** el comprador llega al paso de envío
+- **THEN** ve «Rossy no tiene activado el envío comunitario: su envío va por separado» y, al elegir, el costo de cada parte y el total
+
+### Requirement: Campo de cupón por taller en el pago
+El bloque de cada taller del paso «Pago» SHALL ofrecer el campo «¿Tienes un cupón de {taller}?» abierto desde el inicio, junto al importe que se paga a ese taller, mientras esa parte se puede pagar. Con el cupón aplicado, SHALL mostrar el código, el descuento y la opción de quitarlo. Si el cupón no vale, SHALL mostrar el motivo junto al campo.
+
+#### Scenario: Cupón de otro taller
+- **WHEN** el comprador escribe en el bloque de Rossy un cupón de Wonderland
+- **THEN** ve que el cupón no es de Rossy o no existe, y el importe no cambia
+
+#### Scenario: Campo visible
+- **WHEN** el comprador abre el bloque de Rossy
+- **THEN** ve el campo del cupón sin tener que pulsar la pregunta
+
+### Requirement: Volver a enviar el comprobante tras un rechazo
+Si un taller rechaza el comprobante y retiene la reserva, el paso «Pago» y «Mis pedidos» SHALL abrir un modal con el motivo del taller, una vez por rechazo, y SHALL llevar al bloque de ese taller para volver a ingresar los datos de pago. El bloque SHALL mostrar el motivo. Mientras un comprobante está en revisión, el pago SHALL actualizarse sin recargar. Al enviar el comprobante nuevo, SHALL aparecer un aviso arriba a la derecha que diga que el pago se está revisando de nuevo.
+
+#### Scenario: El taller rechaza mientras el comprador espera
+- **GIVEN** un comprador en el paso «Pago» con el comprobante de Wonderland en revisión
+- **WHEN** Wonderland lo rechaza y retiene la reserva con el motivo «La referencia no se lee»
+- **THEN** en pocos segundos se abre el modal con ese motivo y, al pulsar «Volver a ingresar mis datos de pago para Wonderland», queda a la vista el bloque de Wonderland
+
+#### Scenario: Comprobante reenviado
+- **WHEN** el comprador envía el nuevo comprobante de Wonderland
+- **THEN** ve arriba a la derecha «Tu pago se está revisando de nuevo» y el badge de Wonderland pasa a «En revisión»
+
+### Requirement: Miniaturas sin imágenes rotas
+Si la foto de un producto no carga, las miniaturas del checkout, el carrito, la confirmación y «Mis pedidos» SHALL mostrar un icono de calzado con el nombre del producto como texto accesible, en lugar de una imagen rota.
+
+#### Scenario: Foto ausente en el CDN
+- **GIVEN** un producto cuya foto responde 404 en el CDN
+- **WHEN** el comprador abre el resumen del checkout
+- **THEN** ve el icono de calzado en el lugar de la foto, con el mismo tamaño
+
+### Requirement: Iconos en la sesión de la cabecera
+La cabecera de la tienda SHALL mostrar «Ingresar» con un icono de inicio de sesión. El menú de la cuenta SHALL mostrar cada opción con su icono: perfil, pedidos y cerrar sesión.
+
+#### Scenario: Comprador con sesión
+- **WHEN** un comprador con sesión abre el menú de su cuenta
+- **THEN** ve «Perfil», «Mis pedidos» y «Cerrar sesión», cada uno con su icono
+
+### Requirement: Pago por taller en acordeones
+Con dos o más talleres, el paso «Pago» SHALL mostrar cada taller en un acordeón con su nombre, su importe y un badge de estado que explica el estado al pasar el cursor. SHALL abrirse primero el del primer taller con algo por hacer y, al pagar a un taller o enviar su comprobante, el del siguiente taller pendiente. Cerrar un acordeón no SHALL borrar un comprobante a medias.
+
+#### Scenario: Pago en orden
+- **GIVEN** Wonderland, Rossy y GUSMAR por pagar
+- **WHEN** el comprador envía el comprobante de Wonderland
+- **THEN** el badge de Wonderland pasa a «En revisión» y se abre el acordeón de Rossy
+
+#### Scenario: Un comprobante rechazado
+- **GIVEN** Wonderland pagado y el comprobante de Rossy rechazado
+- **WHEN** el comprador llega al paso «Pago»
+- **THEN** se abre el acordeón de Rossy con el badge «Rechazado», y el de Wonderland dice «Pagado»
+
+### Requirement: Revisión con el medio de cada taller
+Con varios talleres, el bloque «Método de pago» de la revisión SHALL mostrar una fila por taller con su nombre y el medio elegido, con su icono. «Editar» en cualquier bloque de la revisión SHALL abrir ese paso y desplazar la página hasta él.
+
+#### Scenario: Cambiar la dirección
+- **WHEN** el comprador pulsa «Editar» en la dirección de envío
+- **THEN** se abre el paso de la dirección y la página sube hasta él
+
+### Requirement: Ingresar después de restablecer la contraseña
+Al restablecer la contraseña, la tienda SHALL cerrar la sesión que abre el cambio y SHALL llevar a «Ingresar», con un aviso de que la contraseña se cambió.
+
+#### Scenario: Contraseña nueva
+- **WHEN** el cliente restablece su contraseña desde el enlace del correo
+- **THEN** llega a «Ingresar» sin sesión y ve «Tu contraseña se cambió. Ingresa con tu correo y la contraseña nueva»
+
+### Requirement: Errores de la cuenta en el idioma de la tienda
+Los errores al cambiar la contraseña o el correo y al restablecer la contraseña SHALL mostrarse en el idioma de la tienda según su código.
+
+#### Scenario: Contraseña actual incorrecta
+- **WHEN** el cliente escribe mal su contraseña actual en «Cambiar contraseña»
+- **THEN** ve «La contraseña actual no es correcta» y no el mensaje de Vendure en inglés
+
+### Requirement: Datos personales bloqueados durante una compra
+Con un carrito reservado o un pedido de un taller sin despachar, el servidor SHALL rechazar cambios del nombre, el celular, la cédula o RUC y el correo del cliente. La página SHALL explicarlo con un enlace al pedido. La contraseña SHALL poder cambiarse.
+
+#### Scenario: Pago en revisión
+- **GIVEN** un cliente con el comprobante de un taller en revisión
+- **WHEN** intenta cambiar su celular
+- **THEN** el servidor lo rechaza y «Mi perfil» muestra el aviso con el pedido
+
+### Requirement: Filtros de búsqueda bajo el encabezado visible
+La barra de filtros de /search SHALL quedar fija justo bajo el encabezado visible y SHALL subir con él cuando la barra de menús se esconde.
+
+#### Scenario: Desplazarse hacia abajo
+- **WHEN** el cliente baja por los resultados y la barra de menús se esconde
+- **THEN** los filtros suben con el encabezado sin dejar un hueco
+
+### Requirement: Disponibilidad al momento en la ficha
+La ficha del producto SHALL mostrar la disponibilidad de cada variante consultada al abrirla, aunque el resto del producto venga de la caché. Si al agregar al carrito ya no quedan pares, la tienda SHALL explicarlo en su idioma y SHALL recargar la disponibilidad.
+
+#### Scenario: Último par reservado por otro comprador
+- **GIVEN** una variante con su último par reservado por otro pedido
+- **WHEN** el cliente abre la ficha
+- **THEN** esa talla y color aparecen agotados y no se pueden agregar
+
+### Requirement: Pedido de varios talleres según sus pagos
+En una compra de varios talleres, solo SHALL despachar los talleres que confirmaron el pago. Si se cancelan los pedidos de todos, el pedido principal SHALL pasar a «Cancelado» con una nota pública. «Mis pedidos» SHALL mostrar el estado según los talleres y cuántos se cancelaron.
+
+#### Scenario: Ningún taller confirmó el pago
+- **GIVEN** un pedido de dos talleres con ambos comprobantes rechazados y la reserva liberada
+- **WHEN** se cierra la compra
+- **THEN** el pedido queda «Cancelado» y «Mis pedidos» indica que no tiene validez
+
+#### Scenario: Un taller cancelado
+- **GIVEN** un pedido de dos talleres, uno despachado y otro con el pago rechazado
+- **WHEN** el cliente abre «Mis pedidos»
+- **THEN** ve el estado «Enviado» y «1 de 2 talleres cancelados»
+
+### Requirement: Estado de los pedidos en una consulta
+«Mis pedidos» SHALL obtener el estado según los talleres de todos los pedidos de la página con una sola consulta a la base de datos.
+
+#### Scenario: Página de 10 pedidos
+- **WHEN** el cliente abre «Mis pedidos» con 10 pedidos
+- **THEN** los estados de los talleres se leen en una sola consulta
+
+### Requirement: Aviso de despacho al comprador
+Cuando el pedido de un taller pase a despachado, la tienda SHALL abrir un modal que lo avise al comprador. SHALL mostrarse en el detalle del pedido y en «Mis pedidos», sin recargar la página, una sola vez por pedido de taller en ese navegador.
+
+#### Scenario: Despacho con la página abierta
+- **GIVEN** un comprador con el detalle de su pedido abierto
+- **WHEN** el taller confirma el despacho
+- **THEN** en menos de un minuto se abre un modal con el taller y el estado «Despachado»
+
+### Requirement: Bloque de tiempo pagado
+Cuando el pago del pedido de un taller quede confirmado, la tienda SHALL avisarlo con un mensaje arriba a la derecha, una vez por pedido de taller. El mensaje SHALL decir que los pares ya están separados y descontados del stock del taller.
+
+#### Scenario: El taller aprueba el comprobante
+- **GIVEN** un comprador con el bloque de tiempo del taller A visible
+- **WHEN** el taller A aprueba el comprobante
+- **THEN** el bloque del taller A desaparece y un mensaje avisa que su pago quedó confirmado
+
+### Requirement: Desglose del envío en el resumen
+El resumen del pedido SHALL desglosar el costo del envío en envío comunitario y envío aparte por taller, cuando la suma coincida con el envío del pedido. Una promoción de envío gratis SHALL indicar el monto de envío que cubre.
+
+#### Scenario: Envío comunitario y aparte con envío gratis
+- **GIVEN** un carrito de $60 con dos talleres en envío comunitario y uno aparte
+- **WHEN** el comprador revisa el resumen
+- **THEN** ve el envío comunitario, el envío aparte del tercer taller y la promoción con el monto que descuenta
+
+### Requirement: Sonido de cobro con PayPal
+Al confirmarse un pago con PayPal, la tienda SHALL reproducir un sonido de cobro si el comprador tiene activado el sonido.
+
+#### Scenario: Pago aprobado
+- **WHEN** PayPal aprueba el pago y el servidor lo registra
+- **THEN** suena el cobro y la tienda sigue al pedido
+
+### Requirement: Redirección tras el pago sin error visible
+Cuando un comprobante o un pago con PayPal completen el pedido, la tienda SHALL llevar al comprador a su pedido sin mostrar «NEXT_REDIRECT» ni otro error.
+
+#### Scenario: Último comprobante
+- **WHEN** el comprador envía el comprobante del último taller pendiente
+- **THEN** la tienda abre su pedido en «Mis pedidos» y no muestra ningún error

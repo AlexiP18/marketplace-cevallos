@@ -6,15 +6,17 @@ import { AdministratorPasswordResolver, administratorPasswordApiExtensions } fro
 import { JwtApiMiddleware } from './api/jwt-api.middleware';
 import { assetSecurityHeaders } from './asset-headers';
 import { RateLimitInterceptor } from './api/rate-limit.interceptor';
+import { CustomerPasswordSessionsInterceptor } from './api/customer-password-sessions.interceptor';
 import { jwtResponsePlugin } from './api/jwt-response.plugin';
 import { AdministratorPasswordService } from './administrator-password.service';
+import { AdministratorPasswordResetService } from './administrator-password-reset.service';
 import { JwtSessionService } from './jwt-session.service';
 import { JwtSessionTokens } from './jwt-token';
 import { SECURITY_OPTIONS, SecurityOptions } from './security.options';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
-    providers: [JwtApiMiddleware, JwtSessionService, AdministratorPasswordService, { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor }, { provide: SECURITY_OPTIONS, useFactory: () => SecurityPlugin.options }],
+    providers: [JwtApiMiddleware, JwtSessionService, AdministratorPasswordService, AdministratorPasswordResetService, { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor }, { provide: APP_INTERCEPTOR, useClass: CustomerPasswordSessionsInterceptor }, { provide: SECURITY_OPTIONS, useFactory: () => SecurityPlugin.options }],
     configuration: config => {
         config.authOptions.tokenMethod = 'bearer';
         // Auditoría S2: antes que el servidor de assets, para que sus respuestas salgan con estas cabeceras.

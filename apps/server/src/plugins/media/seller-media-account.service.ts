@@ -9,7 +9,7 @@ import { LessThanOrEqual } from 'typeorm';
 
 import { SellerProfile } from '../multivendor/entities/seller-profile.entity';
 import { accountIdentifier, parseAccountIdentifier } from './asset-storage';
-import { CloudinaryAssetStorageStrategy, CloudinaryCredentials, verifyCloudinaryCredentials } from './cloudinary-asset-storage-strategy';
+import { CloudinaryAssetStorageStrategy, CloudinaryCredentials, cloudinaryDeliveryUrl, verifyCloudinaryCredentials } from './cloudinary-asset-storage-strategy';
 import { MediaPendingDeletion } from './entities/media-pending-deletion.entity';
 import { SellerMediaAccountConnectedEvent } from './events/seller-media-account-connected.event';
 import { WorkshopStorageService } from './workshop-storage.service';
@@ -122,11 +122,6 @@ export class SellerMediaAccountService implements OnModuleInit {
         if (!CLOUD_NAME.test(credentials.cloudName)) throw new UserInputError('El cloud name solo tiene letras, números, «-» y «_».');
         if (!API_KEY.test(credentials.apiKey)) throw new UserInputError('La API key de Cloudinary es un número.');
         if (!API_SECRET.test(credentials.apiSecret)) throw new UserInputError('El API secret no tiene el formato de Cloudinary.');
-        // Con la misma cuenta, la foto «trasladada» y su copia del sistema serían el mismo archivo, y el borrado diferido de
-        // la copia la eliminaría.
-        if (this.options.systemCloudName && credentials.cloudName.toLowerCase() === this.options.systemCloudName.toLowerCase()) {
-            throw new UserInputError('Esa es la cuenta de Cloudinary del marketplace. Conecta la cuenta propia del taller o usa el almacenamiento del sistema.');
-        }
         let valid = false;
         try { valid = await verifyCloudinaryCredentials(credentials, this.options.fetch); } catch { /* sin conexión: se informa abajo */ }
         if (!valid) throw new UserInputError('Cloudinary rechazó estas credenciales. Copia el cloud name, la API key y el API secret de la misma cuenta (Settings → API Keys).');
@@ -267,6 +262,49 @@ export class SellerMediaAccountService implements OnModuleInit {
         return { moved };
     }
 
+    /**
+     * ECOMM-165: ¿sigue en la cuenta del taller la foto trasladada desde la copia `identifier`? Si no (404), devuelve la
+     * imagen a las copias del sistema, cuando las dos (original y vista previa) siguen en disco, y avisa al taller.
+     * `retry`: Cloudinary no respondió con claridad; se vuelve a intentar en la próxima ejecución.
+     */
+    private async checkMovedCopy(identifier: string, storage: AssetStorageStrategy): Promise<'present' | 'restored' | 'retry'> {
+        const suffix = `/${this.options.folder}/${identifier}`;
+        const [moved]: Array<{ id: number; source: string; preview: string } | undefined> = await this.connection.rawConnection.query(
+            `SELECT id, source, preview FROM asset WHERE source LIKE 'cuenta/%' AND (right(source, $1) = $2 OR right(preview, $1) = $2) LIMIT 1`, [suffix.length, suffix]);
+        const file = moved?.source ? parseAccountIdentifier(moved.source.endsWith(suffix) ? moved.source : moved.preview) : undefined;
+        if (!moved || !file) return 'present';
+        let response: Response;
+        try {
+            response = await (this.options.fetch ?? fetch)(cloudinaryDeliveryUrl(file.cloudName, file.fullPath, false), { method: 'HEAD' });
+        } catch {
+            return 'retry';
+        }
+        if (response.ok) return 'present';
+        if (response.status !== 404) return 'retry';
+        const local = (value: string) => {
+            const parsed = parseAccountIdentifier(value);
+            const prefix = `${this.options.folder}/`;
+            return parsed?.fullPath.startsWith(prefix) ? parsed.fullPath.slice(prefix.length) : null;
+        };
+        const source = local(moved.source);
+        const preview = local(moved.preview);
+        if (!source || !preview || !(await storage.fileExists(source)) || !(await storage.fileExists(preview))) {
+            Logger.warn(`La imagen ${moved.id} ya no está en la cuenta de Cloudinary «${file.cloudName}» y no hay copia del sistema para recuperarla.`, loggerCtx);
+            return 'present';
+        }
+        const result = await this.connection.rawConnection.createQueryBuilder().update(Asset)
+            .set({ source, preview }).where('id = :id AND source = :old', { id: moved.id, old: moved.source }).execute();
+        if (!result.affected) return 'present';
+        Logger.warn(`La imagen ${moved.id} faltaba en la cuenta de Cloudinary «${file.cloudName}»: vuelve a usar la copia del sistema.`, loggerCtx);
+        await this.connection.rawConnection.getRepository(SellerMediaAccount).update({ cloudName: file.cloudName }, {
+            lastError: 'Faltan fotos en tu cuenta de Cloudinary (¿las borraste allí?). Volvimos a mostrar las copias del sistema; se trasladarán de nuevo al editar el producto.',
+            lastErrorAt: new Date(),
+        });
+        const asset = await this.connection.rawConnection.getRepository(Asset).findOne({ where: { id: moved.id } });
+        if (asset) await this.eventBus.publish(new AssetEvent(RequestContext.empty(), asset, 'updated'));
+        return 'restored';
+    }
+
     /** Al borrar una imagen trasladada, se elimina también de la cuenta del taller, si sigue conectada. */
     async deleteFromAccount(asset: Asset) {
         const files = [asset.source, asset.preview].map(identifier => parseAccountIdentifier(identifier)).filter(file => !!file);
@@ -284,7 +322,11 @@ export class SellerMediaAccountService implements OnModuleInit {
         }
     }
 
-    /** Tarea programada: borra las copias del sistema cuyo plazo venció y que ya no usa ninguna imagen. */
+    /**
+     * Tarea programada: borra las copias del sistema cuyo plazo venció y que ya no usa ninguna imagen. ECOMM-165: antes
+     * comprueba que la foto trasladada siga en la cuenta del taller; si la borraron allí, la imagen vuelve a la copia del
+     * sistema (en lugar de quedar rota) y el taller ve el aviso en su cuenta de medios.
+     */
     async deleteMovedCopies(limit = 200): Promise<number> {
         const repo = this.connection.rawConnection.getRepository(MediaPendingDeletion);
         const due = await repo.find({ where: { deleteAfter: LessThanOrEqual(new Date()) }, order: { deleteAfter: 'ASC' }, take: limit });
@@ -293,7 +335,10 @@ export class SellerMediaAccountService implements OnModuleInit {
         for (const row of due) {
             const inUse = await this.connection.rawConnection.getRepository(Asset).exists({ where: [{ source: row.identifier }, { preview: row.identifier }] });
             try {
-                if (!inUse) { await storage.deleteFile(row.identifier); deleted++; }
+                const check = inUse ? 'present' : await this.checkMovedCopy(row.identifier, storage);
+                // Sin respuesta clara de Cloudinary, la copia se conserva hasta la próxima ejecución.
+                if (check === 'retry') continue;
+                if (!inUse && check === 'present') { await storage.deleteFile(row.identifier); deleted++; }
                 await repo.delete({ id: row.id });
             } catch (error) {
                 Logger.warn(`No se pudo borrar la copia ${row.identifier}: ${error instanceof Error ? error.message : error}`, loggerCtx);

@@ -28,11 +28,15 @@ con el `<title>`.
 | `seller-new-sale` | 10 Taller: venta confirmada | pendiente de reexportar |
 | `account-welcome` | 11 Bienvenida (sin guardar: límite de 10 correos del plan) | pendiente de guardar y exportar |
 | `seller-registration-received` | Taller: recibimos tu solicitud (ECOMM-99) | generado desde `seller-proof-review` |
+| `administrator-password-reset` | Dashboard: restablece tu contraseña (ECOMM-132) | generado desde `password-reset` |
 | `seller-registration-admin` | Administrador: nueva solicitud de taller (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-approved` | Taller: aprobado o reactivado (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-rejected` | Taller: solicitud no aprobada, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
 | `seller-suspended` | Taller: cuenta suspendida, con el motivo (ECOMM-99) | generado desde `seller-proof-review` |
+| `seller-blocked` | Taller: acceso bloqueado por 3 strikes, con los strikes (ECOMM-152) | generado desde `seller-suspended` |
+| `payment-proof-retry` | Comprador: el taller rechazó el comprobante y retuvo la reserva; envía otro (ECOMM-164) | generado desde `reservation-extended` |
 | `reservation-extended` | Comprador: el taller extendió el plazo de pago (ECOMM-127) | generado desde `seller-rejected` |
+| `dispatch-documents` | Comprador: documentos del envío, con las guías de remisión y de envío y la factura adjuntas (ECOMM-141, ECOMM-146) | generado desde `order-shipped` |
 
 Las cinco plantillas de talleres (ECOMM-99) usan los bloques de `seller-proof-review`: encabezado con logo, título,
 texto, tabla de datos, botón, notas y pie. Conservan su diseño y su marcado; aún no están guardadas en RGE Studio. El

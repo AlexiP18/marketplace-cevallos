@@ -1,5 +1,6 @@
 {
   "Auth": {
+    "passwordResetDone": "Dein Passwort wurde geändert. Melde dich mit deiner E-Mail und dem neuen Passwort an.",
     "pageTitle": "Anmelden",
     "signIn": "Anmelden",
     "signingIn": "Wird angemeldet...",

@@ -30,6 +30,12 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
     login: loginRules(args => args.username, 'login'),
     authenticate: loginRules(args => args.input?.native?.username, 'authenticate'),
     requestPasswordReset: [{ name: 'reset', key: args => lower(args.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' }],
+    // ECOMM-132: dashboard. Por correo y por origen, para no inundar un buzón ni probar correos en masa.
+    requestAdministratorPasswordReset: [
+        { name: 'admin-reset', key: args => lower(args.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' },
+        { name: 'admin-reset-ip', key: (_args, req) => req.ip || '-', limit: 10, windowMs: HOUR, countOn: 'attempt' },
+    ],
+    resetAdministratorPassword: [{ name: 'admin-reset-token', key: (_args, req) => req.ip || '-', limit: 10, windowMs: 15 * MINUTE, countOn: 'failure' }],
     registerCustomerAccount: [
         { name: 'customer', key: args => lower(args.input?.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' },
         { name: 'customer-all', key: () => 'all', limit: 100, windowMs: HOUR, countOn: 'success' },
@@ -38,6 +44,11 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
         { name: 'seller', key: args => lower(args.input?.administrator?.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' },
         { name: 'seller-all-hour', key: () => 'all', limit: 20, windowMs: HOUR, countOn: 'success' },
         { name: 'seller-all-day', key: () => 'all', limit: 50, windowMs: 24 * HOUR, countOn: 'success' },
+    ],
+    // ECOMM-175 (auditoría B1): probar códigos de cupón. Cuenta los fallos por sesión del comprador y por origen.
+    applyWorkshopCoupon: [
+        { name: 'coupon', key: (_args, req) => fingerprint(req.authorization), limit: 10, windowMs: HOUR, countOn: 'failure' },
+        { name: 'coupon-ip', key: (_args, req) => req.ip || '-', limit: 60, windowMs: HOUR, countOn: 'failure' },
     ],
     // Cada sesión de comprador: los reintentos legítimos (un rechazo, otro taller) caben de sobra.
     submitActiveOrderPaymentProof: [{ name: 'proof', key: (_args, req) => fingerprint(req.authorization), limit: 20, windowMs: HOUR, countOn: 'attempt' }],

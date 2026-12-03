@@ -4,15 +4,16 @@ import type { Request } from 'express';
 import { Readable, Stream } from 'stream';
 import { buffer as streamToBuffer } from 'stream/consumers';
 
-import { cleanIdentifier, CloudinaryAssetStorageStrategy, cloudinaryDeliveryUrl, parseCloudinaryUrl } from './cloudinary-asset-storage-strategy';
+import { cleanIdentifier, cloudinaryDeliveryUrl } from './cloudinary-asset-storage-strategy';
 import { normalizeSourceImage } from './image-normalization';
 import { assertRasterImage } from './raster-image';
 
 export type MediaStorageOptions = {
-    /** `CLOUDINARY_URL`; sin valor, las imágenes se guardan en el disco del servidor. */
-    cloudinaryUrl?: string;
-    /** Carpeta raíz en Cloudinary (`calzarte` en producción, `calzarte-dev` en desarrollo). */
-    cloudinaryFolder: string;
+    /**
+     * `CLOUDINARY_URL` heredada. ECOMM-135: el marketplace no tiene una cuenta de Cloudinary general; si la variable
+     * sigue definida, solo se avisa y se ignora.
+     */
+    legacyCloudinaryUrl?: string;
 };
 
 const isSourceKey = (key: string) => /(^|\/)source\//.test(key);
@@ -34,7 +35,7 @@ export function parseAccountIdentifier(identifier: string): { cloudName: string;
 }
 
 /**
- * Almacenamiento de imágenes de la plataforma, por encima del disco o de la cuenta de Cloudinary del sistema:
+ * Almacenamiento de imágenes de la plataforma, por encima del disco del servidor:
  * - normaliza los originales (`…/source/…`) antes de guardarlos (ECOMM-102): orientación, tamaño máximo y sin
  *   metadatos; las vistas previas y la caché se guardan tal cual;
  * - lee y entrega las imágenes trasladadas a la cuenta de un taller (`cuenta/…`, ECOMM-103) desde su CDN, sin
@@ -85,13 +86,15 @@ export class MediaStorageStrategy implements AssetStorageStrategy {
     }
 }
 
-/** `storageStrategyFactory` de AssetServerPlugin: Cloudinary si hay `CLOUDINARY_URL`, si no el disco local. */
-export function mediaStorageFactory(options: MediaStorageOptions) {
+/**
+ * `storageStrategyFactory` de AssetServerPlugin: el disco del servidor. ECOMM-135: Cloudinary solo existe en la cuenta
+ * propia de cada taller (`MediaPlugin`); el sistema no guarda imágenes en una cuenta general.
+ */
+export function mediaStorageFactory(options: MediaStorageOptions = {}) {
     return async (pluginOptions: AssetServerOptions): Promise<AssetStorageStrategy> => {
-        const local = await defaultAssetStorageStrategyFactory(pluginOptions);
-        const credentials = parseCloudinaryUrl(options.cloudinaryUrl);
-        if (!credentials) return new MediaStorageStrategy(local);
-        Logger.info(`Imágenes en Cloudinary (${credentials.cloudName}), carpeta «${options.cloudinaryFolder}».`, 'Media');
-        return new MediaStorageStrategy(new CloudinaryAssetStorageStrategy(credentials, options.cloudinaryFolder, local));
+        if (options.legacyCloudinaryUrl?.trim()) {
+            Logger.warn('CLOUDINARY_URL ya no se usa: las imágenes del sistema se guardan en disco y cada taller conecta su propia cuenta de Cloudinary. Quita la variable.', 'Media');
+        }
+        return new MediaStorageStrategy(await defaultAssetStorageStrategyFactory(pluginOptions));
     };
 }

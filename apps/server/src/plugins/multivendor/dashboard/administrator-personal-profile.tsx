@@ -2,6 +2,7 @@ import { api, Button, useQuery, useQueryClient } from '@vendure/dashboard';
 import { useState } from 'react';
 import { formatEcuadorianMobile } from './seller-profile-create';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 const personalDataQuery = `query MyAdministratorPersonalData {
     myAdministratorPersonalData { phone photo { id preview } }
@@ -19,6 +20,7 @@ function PersonalDataForm({ data }: { data: PersonalData }) {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failed, setFailed] = useState(false);
+    useActionToast(message, setMessage, failed ? 'error' : 'success');
 
     async function save() {
         const digits = phone.replace(/\D/g, '');
@@ -43,7 +45,6 @@ function PersonalDataForm({ data }: { data: PersonalData }) {
             <input type="tel" inputMode="numeric" value={phone} onChange={event => setPhone(formatEcuadorianMobile(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-3" />
         </label>
         {data.currentSellerProfile && <p className="text-xs text-muted-foreground">Datos asociados al vendedor {data.currentSellerProfile.businessName}.</p>}
-        {message && <p role={failed ? 'alert' : 'status'} className={`text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{message}</p>}
         <Button type="button" disabled={busy} onClick={() => void save()}>{busy ? 'Guardando…' : 'Guardar foto y celular'}</Button>
     </div>;
 }

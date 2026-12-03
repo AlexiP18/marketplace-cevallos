@@ -94,7 +94,7 @@ test('S5: los topes globales de registro cuentan solo registros creados; los int
     assert.equal(proofs.reserve('submitActiveOrderPaymentProof', {}, { authorization: 'Bearer a', ip: '' }, now), null);
     assert.notEqual(proofs.reserve('submitActiveOrderPaymentProof', {}, { authorization: 'Bearer b', ip: '' }, now), null, 'por sesión');
     assert.notEqual(proofs.reserve('addItemToOrder', {}, req, now), null, 'las demás operaciones no se limitan');
-    assert.deepEqual(Object.keys(RATE_LIMIT_RULES).sort(), ['authenticate', 'login', 'registerCustomerAccount', 'registerSeller', 'requestPasswordReset', 'submitActiveOrderPaymentProof']);
+    assert.deepEqual(Object.keys(RATE_LIMIT_RULES).sort(), ['applyWorkshopCoupon', 'authenticate', 'login', 'registerCustomerAccount', 'registerSeller', 'requestAdministratorPasswordReset', 'requestPasswordReset', 'resetAdministratorPassword', 'submitActiveOrderPaymentProof'], 'ECOMM-132 agrega las operaciones del dashboard y ECOMM-175 la de cupones; ECOMM-176 quita las consultas públicas de cuentas y JNDA');
     assert.equal(isErrorResult({ errorCode: 'INVALID_CREDENTIALS_ERROR' }), true);
     assert.equal(isErrorResult({ __typename: 'CurrentUser', id: '1' }), false);
     assert.match(read('plugins/security/security.plugin.ts'), /\{ provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor \}/);

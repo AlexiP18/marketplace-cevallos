@@ -14,6 +14,19 @@ export class LabelCodeService {
         if (code.productVariantId !== Number(variantId) || code.channelId !== Number(ctx.channelId)) throw new Error('El lote no corresponde a esta variante o almacén.');
         return code.code;
     }
+    /**
+     * ECOMM-142: los códigos de varios pares de una variante en dos consultas (antes, dos por par). Igual que `issue`, se
+     * puede repetir: si el trabajo se reintenta, devuelve los mismos códigos.
+     */
+    async issueMany(ctx: RequestContext, variantId: ID, batchId: string, fromIndex: number, count: number) {
+        if (count <= 0) return [];
+        const repo = this.connection.getRepository(ctx, LabelCode);
+        const values = Array.from({ length: count }, (_, offset) => ({ code: `SBX1:${randomUUID()}`, batchId, pairIndex: fromIndex + offset, productVariantId: Number(variantId), channelId: Number(ctx.channelId), ready: false }));
+        await repo.createQueryBuilder().insert().values(values).onConflict('("batchId", "pairIndex") DO NOTHING').execute();
+        const codes = await repo.createQueryBuilder('code').where('code.batchId = :batchId AND code.pairIndex BETWEEN :from AND :to', { batchId, from: fromIndex, to: fromIndex + count - 1 }).orderBy('code.pairIndex', 'ASC').getMany();
+        if (codes.length !== count || codes.some(code => code.productVariantId !== Number(variantId) || code.channelId !== Number(ctx.channelId))) throw new Error('El lote no corresponde a esta variante o almacén.');
+        return codes.map(code => code.code);
+    }
     async complete(ctx: RequestContext, batchId: string) {
         await this.connection.getRepository(ctx, LabelCode).update({ batchId, channelId: Number(ctx.channelId) }, { ready: true });
     }

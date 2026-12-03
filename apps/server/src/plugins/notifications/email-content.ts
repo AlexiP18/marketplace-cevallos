@@ -96,6 +96,20 @@ export function orderShippedVars(data: SellerOrderData, links: Links) {
     };
 }
 
+/** ECOMM-141: documentos del despacho (guías de remisión y factura electrónica) que el taller envía al comprador. */
+export function dispatchDocumentsVars(data: SellerOrderData, dispatch: { carrier: string; trackingCode: string }, documents: Array<{ fileName: string }>, links: Links) {
+    return {
+        customerName: firstName(data.order.customer),
+        workshop: data.workshop.businessName,
+        orderCode: customerCode(data),
+        carrier: dispatch.carrier || 'Por confirmar',
+        trackingCode: dispatch.trackingCode || 'Por confirmar',
+        documentsSummary: documents.length ? documents.map(document => document.fileName).join(', ') : 'Sin documentos adjuntos',
+        lines: data.order.lines.map(line => ({ name: lineName(line), quantity: line.quantity })),
+        actionUrl: links.order(customerCode(data)),
+    };
+}
+
 export function orderCancelledVars(data: SellerOrderData, reason: string | undefined, links: Links) {
     return {
         customerName: firstName(data.order.customer),
@@ -115,6 +129,21 @@ export function reservationExtendedVars(data: SellerOrderData, extension: { expi
         deadline: formatDateTime(extension.expiresAt),
         reason: extension.reason,
         actionUrl: links.checkout,
+    };
+}
+
+/**
+ * ECOMM-164: el taller rechazó el comprobante y retuvo la reserva. El enlace abre el pedido en «Mis pedidos», donde el
+ * comprador ve el motivo y envía otro comprobante.
+ */
+export function paymentProofRetryVars(data: SellerOrderData, retry: { expiresAt: Date | null; reason: string }, links: Links) {
+    return {
+        customerName: firstName(data.order.customer),
+        workshop: data.workshop.businessName,
+        orderCode: customerCode(data),
+        deadline: retry.expiresAt ? formatDateTime(retry.expiresAt) : 'el plazo de tu reserva',
+        reason: retry.reason,
+        actionUrl: links.order(customerCode(data)),
     };
 }
 

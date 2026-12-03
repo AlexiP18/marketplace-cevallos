@@ -1,0 +1,35 @@
+import { toast } from '@vendure/dashboard';
+import { useEffect } from 'react';
+
+/**
+ * ECOMM-148: el resultado de una acción del dashboard (guardado, error, aprobado…) se muestra como mensaje flotante en la
+ * esquina superior derecha, que se cierra solo. Los errores de carga y las validaciones de cada campo siguen en la página.
+ */
+export type ToastKind = 'success' | 'error' | 'auto';
+
+/** Para los mensajes que antes compartían un solo texto: los que piden corregir algo o informan una falla son errores. */
+const ERROR_START = /^(✗|no se pud|no pudimos|no es posible|no están|no hay|error|revisa|escribe|elige|selecciona|indica|falta|ya existe|las reglas|la combinación|colores inválidos|debe|el peso|cada|solo )/i;
+export const isErrorText = (text: string) => ERROR_START.test(text.trim());
+
+export const ACTION_TOAST_MS = { success: 5000, error: 8000 } as const;
+
+export function showActionToast(text: string, kind: ToastKind = 'auto', description?: string) {
+    const clean = text.trim().replace(/^[✓✗]\s*/, '');
+    if (!clean) return;
+    const error = kind === 'error' || (kind === 'auto' && isErrorText(text));
+    (error ? toast.error : toast.success)(clean, { description, duration: error ? ACTION_TOAST_MS.error : ACTION_TOAST_MS.success });
+}
+
+/**
+ * Muestra `message` como mensaje flotante y lo limpia con `clear`, así el mismo texto vuelve a avisarse en la siguiente
+ * acción. Las pantallas deben pasar explícitamente `'success'` o `'error'` en `kind` en lugar de depender de `'auto'`.
+ */
+export function useActionToast(message: string, clear: (value: string) => void, kind: ToastKind = 'auto') {
+    useEffect(() => {
+        if (!message) return;
+        showActionToast(message, kind);
+        clear('');
+        // `kind` acompaña al mensaje del mismo render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [message]);
+}

@@ -26,18 +26,29 @@ const STATUS_CONFIG: Record<string, { color: string; icon: LucideIcon }> = {
 
 interface OrderStatusBadgeProps {
     state: string;
+    /** ECOMM-172: talleres del pedido y cuántos se cancelaron (por ejemplo, el comprobante fue rechazado). */
+    workshops?: {cancelled: number; total: number};
 }
 
-export function OrderStatusBadge({state}: OrderStatusBadgeProps) {
+export function OrderStatusBadge({state, workshops}: OrderStatusBadgeProps) {
     const t = useTranslations('OrderStatus');
     const config = STATUS_CONFIG[state] || {color: 'bg-gray-100 text-gray-800', icon: Clock};
     const Icon = config.icon;
     const label = state in STATUS_CONFIG ? t(state as 'AddingItems' | 'ArrangingPayment' | 'PaymentAuthorized' | 'PaymentSettled' | 'PartiallyShipped' | 'Shipped' | 'PartiallyDelivered' | 'Delivered' | 'Cancelled') : state;
-
-    return (
+    const badge = (
         <Badge className={config.color} variant="secondary">
             <Icon className="h-3 w-3 mr-1"/>
             {label}
         </Badge>
+    );
+    // ECOMM-172: con varios talleres se aclara si el pedido quedó sin validez o si solo algunos talleres despachan.
+    if (!workshops || workshops.total < 2 || !workshops.cancelled) return badge;
+    return (
+        <span className="inline-flex flex-col items-start gap-1" data-order-workshops-state>
+            {badge}
+            <span className="text-xs text-muted-foreground">
+                {state === 'Cancelled' ? t('voidedAllWorkshops') : t('someWorkshopsCancelled', {cancelled: workshops.cancelled, total: workshops.total})}
+            </span>
+        </span>
     );
 }

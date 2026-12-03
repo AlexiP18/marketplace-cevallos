@@ -2,6 +2,7 @@ const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { Channel, RequestContext } = require('@vendure/core');
 const { MarketplacePlugin } = require('../src/plugins/marketplace/marketplace.plugin');
 const { ReservationService,checkoutStockDecision } = require('../src/plugins/marketplace/reservation.service');
 const { WarehouseManualPaymentGuard } = require('../src/plugins/warehouse/api/warehouse-manual-payment.guard');
@@ -23,8 +24,11 @@ test('el estado de reserva exige propiedad de la orden y alcance de canal', asyn
     const order = { id: 10, type: 'Aggregate', customer: { user: { id: 7 } } };
     const connection = { findOneInChannel: async ctx => ctx.channelId === 1 ? order : null,
         getRepository: () => ({ find: async () => [{ id: 20, channelId: 2, order: { code: 'SELLER-1' }, status: 'PENDING', expiresAt: new Date() }] }) };
-    const service = new ReservationService(connection, {}, {}, {}, {}, {}, {}, {}, {});
+    // ECOMM-155: el nombre del taller de cada reserva sale del perfil exportado por multivendedor.
+    const sellerProfiles = { findByChannel: async (_ctx, channelId) => (channelId === 2 ? { businessName: 'Wonderland' } : null) };
+    const service = new ReservationService(connection, {}, {}, {}, {}, {}, {}, {}, { reservationTtlMinutes: 45 }, undefined, undefined, undefined, undefined, sellerProfiles);
     assert.equal((await service.forOrder({ apiType: 'shop', channelId: 1, activeUserId: 7 }, 10)).length, 1);
+    assert.equal((await service.forOrder({ apiType: 'shop', channelId: 1, activeUserId: 7 }, 10))[0].workshop, 'Wonderland');
     assert.equal((await service.forOrder({ apiType: 'shop', channelId: 1, session: { activeOrderId: 10 } }, 10))[0].orderCode, 'SELLER-1');
     await assert.rejects(service.forOrder({ apiType: 'shop', channelId: 1, activeUserId: 8 }, 10));
     await assert.rejects(service.forOrder({ apiType: 'shop', channelId: 1 }, 10));
@@ -47,8 +51,8 @@ test('la espera de checkout valida la sesión antes de suscribirse y devuelve el
     const service = new ReservationService({}, {}, {}, {}, {}, {}, {}, {}, {});
     service.checkoutEvents = new (require('node:events').EventEmitter)();
     service.checkout = { getJob: async () => {
-        if(service.checkoutEvents.listenerCount('completed:1')){
-            waits++;setImmediate(()=>{finished=true;service.checkoutEvents.emit('completed:1',{returnvalue:{orderId:5}});});
+        if(service.checkoutEvents.listenerCount('progress:1')){
+            waits++;setImmediate(()=>{finished=true;service.checkoutEvents.emit('progress:1',{data:{stockDecision:{orderId:5}}});});
         }
         return { id:'1',data: { sessionId: 'owner' }, returnvalue: finished ? { orderId: 5 } : null,
             getState: async () => finished ? 'completed' : 'waiting' };
@@ -73,6 +77,24 @@ test('la espera termina por stock confirmado o timeout y retira sus suscripcione
     assert.equal(service.checkoutEvents.eventNames().length,0);
 });
 
+test('ECOMM-182: un solo aviso por lote con las decisiones en orden, sin perder el progreso de cada trabajo',async()=>{
+    const published=[],progress=[],service=new ReservationService({}, {}, {}, {}, {}, {}, {}, {}, {reservationTtlMinutes:45}, {}, {
+        admit:async requests=>new Map(requests.map(({orderId})=>[orderId,{orderId,stockConfirmed:orderId===1,errorCode:orderId===1?undefined:'INSUFFICIENT_STOCK'}])),
+    });
+    const ctx=new RequestContext({apiType:'shop',channel:new Channel({id:1}),isAuthorized:true,authorizedAsOwnerOnly:true}).serialize();
+    const job=id=>({id:`job-${id}`,timestamp:1,data:{ctx,orderId:id},updateProgress:async function(value){this.progress=value;progress.push(this.id);}});
+    const jobs=[job(1),job(2),job(3)];
+    service.options.queuePrefix='prueba';
+    // Un aviso que falla no cambia la decisión: queda el progreso de cada trabajo.
+    service.checkout={getWaiting:async()=>jobs.slice(1),client:Promise.resolve({publish:async(channel,message)=>{published.push([channel,message]);throw new Error('Redis ocupado');}})};
+    const log=console.error;console.error=()=>{};
+    try { assert.equal((await service.processCheckout(jobs[0])).stockConfirmed,true); } finally { console.error=log; }
+    assert.equal(published.length,1);
+    assert.equal(published[0][0],'prueba:marketplace-stock-decisions');
+    assert.deepEqual(JSON.parse(published[0][1]).map(([id,decision])=>[id,decision.stockConfirmed]),[['job-1',true],['job-2',false],['job-3',false]]);
+    assert.deepEqual(progress,['job-1','job-2','job-3']);
+});
+
 test('el lote conserva FIFO y comunica stock comprometido antes de iniciar preparación',async()=>{
     const calls=[],service=new ReservationService({}, {}, {}, {}, {}, {}, {}, {}, {reservationTtlMinutes:45}, {}, {
         admit:async requests=>{
@@ -82,7 +104,7 @@ test('el lote conserva FIFO y comunica stock comprometido antes de iniciar prepa
     });
     const job=orderId=>({timestamp:Date.now(),data:{ctx:{_channel:{}},orderId},updateProgress:async function(progress){this.progress=progress;calls.push('decision');}});
     const first=job(1),second=job(2);
-    service.checkout={getWaiting:async()=>[second]};
+    service.checkout={client:Promise.resolve({publish:async()=>1}),getWaiting:async()=>[second]};
     service.expiration={addBulk:async()=>calls.push('ttl')};service.preparation={addBulk:async()=>calls.push('prepare')};
     assert.equal((await service.processCheckout(first)).stockConfirmed,true);
     await service.scheduling;
@@ -97,7 +119,7 @@ test('los cierres de trabajos ya decididos no posponen las solicitudes nuevas',a
     });
     const cached={timestamp:Date.now(),data:{orderId:1,stockDecision:{orderId:1,stockConfirmed:true}}};
     const pending={timestamp:Date.now(),data:{orderId:2,ctx:{_channel:{}}},updateProgress:async function(progress){this.progress=progress;}};
-    service.checkout={getWaiting:async()=>[cached,pending]};
+    service.checkout={client:Promise.resolve({publish:async()=>1}),getWaiting:async()=>[cached,pending]};
     assert.equal((await service.processCheckout(cached)).stockConfirmed,true);
     assert.deepEqual(admitted,[2]);assert.equal(checkoutStockDecision(pending).errorCode,'INSUFFICIENT_STOCK');
 });
@@ -136,7 +158,7 @@ test('el FIFO se libera mientras la programación sigue pendiente y la decisión
         admit:async()=>new Map([[1,{orderId:1,stockConfirmed:true,preparing:true,expiresAt:new Date(Date.now()+2700000).toISOString()}]])
     });
     const job={timestamp:Date.now(),data:{orderId:1,ctx:{_channel:{}}},updateProgress:async function(progress){this.progress=progress;}};
-    service.checkout={getWaiting:async()=>[]};
+    service.checkout={client:Promise.resolve({publish:async()=>1}),getWaiting:async()=>[]};
     service.expiration={addBulk:async()=>{calls.push('ttl');await blocked;}};
     service.preparation={addBulk:async()=>calls.push('prepare')};
     assert.equal((await service.processCheckout(job)).stockConfirmed,true);

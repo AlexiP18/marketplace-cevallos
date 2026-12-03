@@ -1,5 +1,6 @@
 {
   "Auth": {
+    "passwordResetDone": "Tu contraseña se cambió. Ingresa con tu correo y la contraseña nueva.",
     "pageTitle": "Ingresar",
     "signIn": "Ingresar",
     "signingIn": "Ingresando…",

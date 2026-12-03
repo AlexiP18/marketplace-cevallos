@@ -2,7 +2,7 @@ import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Check, ShoppingBag, ClipboardList} from 'lucide-react';
 import { Link } from '@/platform/i18n/navigation';
-import Image from 'next/image';
+import {ProductImage} from '@/components/product-image';
 import {Separator} from '@/components/ui/separator';
 import {Price} from '@/features/pricing/price';
 import {notFound} from 'next/navigation';
@@ -97,12 +97,12 @@ export async function OrderConfirmation({paramsPromise}: OrderConfirmationProps)
                             <div key={line.id} className="flex gap-4 items-center">
                                 {line.productVariant.product.featuredAsset && (
                                     <div className="flex-shrink-0">
-                                        <Image
+                                        <ProductImage
                                             src={line.productVariant.product.featuredAsset.preview}
                                             alt={line.productVariant.name}
                                             width={80}
                                             height={80}
-                                            className="rounded-lg object-cover h-20 w-20 object-center"
+                                            className="rounded-lg bg-white p-1 object-contain h-20 w-20 object-center"
                                         />
                                     </div>
                                 )}

@@ -5,9 +5,10 @@ import test from 'node:test';
 const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
 
 test('el paso de pago nombra la transferencia bancaria junto a billetera y PayPal (ECOMM-92)', () => {
-    // ECOMM-123: los tres medios son opciones propias del paso, con la transferencia primero.
+    // ECOMM-123: los tres medios son opciones propias del paso, con la transferencia primero. ECOMM-156: los de cada taller.
     const step = read('features/checkout/routes/steps/payment-step.tsx');
-    assert.match(step, /PAYMENT_KINDS\.map\(\(kind\) =>/);
+    assert.match(step, /const kinds = workshopKinds\(workshop\);/);
+    assert.match(read('features/checkout/payment-choice.mjs'), /return PAYMENT_KINDS\.filter\(kind => workshopAccepts\(workshop, kind\)\);/);
     assert.match(step, /\{ transfer: Landmark, wallet: QrCode, paypal: Globe \}/);
     assert.match(read('features/checkout/payment-choice.mjs'), /export const PAYMENT_KINDS = \['transfer', 'wallet', 'paypal'\];/, 'la transferencia primero');
 });
@@ -30,7 +31,7 @@ test('cada taller muestra la transferencia con pasos, código, plazo y datos par
     assert.match(actions, /marketplaceCheckoutJob\(id:\$id\)\{result\}/, 'el plazo es el de la reserva');
     const copyButton = read('features/checkout/copy-button.tsx');
     assert.match(copyButton, /navigator\.clipboard\.writeText\(value\)/);
-    assert.match(copyButton, /<span aria-live="polite">\{copied \? t\('copied'\) : t\('copy'\)\}<\/span>/);
+    assert.match(copyButton, /<span aria-live="polite">\{copied \? t\('copied'\) : text \?\? t\('copy'\)\}<\/span>/, 'ECOMM-133: «Copiar todo» cambia solo el texto visible');
     const proof = read('features/catalog/proof-upload.tsx');
     assert.match(proof, /list=\{institutions\.length \? institutionList : undefined\}/, 'sugerencias, pero se puede escribir otra');
     assert.match(proof, /<datalist id=\{institutionList\}>/);

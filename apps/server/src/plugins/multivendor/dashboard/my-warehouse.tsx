@@ -6,6 +6,8 @@ import { institutionsQuery, type Institution } from './financial-institutions';
 import { EditForm } from './seller-profile-edit';
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
+import { ScheduleEditor } from './schedule-editor';
+import { formatWorkshopSchedule } from '../workshop-schedule';
 import {
     DEFAULT_WORKSHOP_STOREFRONT,
     mergeWorkshopStorefront,
@@ -15,12 +17,14 @@ import {
     type WorkshopBackgroundType,
     type WorkshopStorefrontSettings,
 } from '../workshop-theme';
+import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 
 type Storefront = Omit<WorkshopStorefrontSettings, 'backgroundImageId'> & { backgroundImage: SellerLogo | null; configured: boolean };
 type Current = { sellerProfileId: string; slug: string; businessName: string; storefront: Storefront };
 
 const STOREFRONT_FIELDS = `backgroundType backgroundPreset gradientFrom gradientTo gradientAngle solidColor backgroundImage { id preview } overlayOpacity
-    primaryColor accentColor tagline about schedule showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink configured`;
+    primaryColor accentColor tagline about schedule scheduleRules showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink configured`;
 const currentQuery = `query CurrentWorkshopStorefront { currentWorkshopStorefront { sellerProfileId slug businessName storefront { ${STOREFRONT_FIELDS} } } }`;
 const presetsQuery = `query WorkshopBackgroundPresets { workshopBackgroundPresets { code name css tone } }`;
 const saveMutation = `mutation UpdateWorkshopStorefront($input: UpdateWorkshopStorefrontInput!) { updateCurrentWorkshopStorefront(input: $input) { sellerProfileId } }`;
@@ -38,17 +42,20 @@ function useCurrentWarehouse() {
     return useQuery({ queryKey: ['current-workshop-storefront', activeChannel?.id], queryFn: () => api.query(currentQuery) as Promise<{ currentWorkshopStorefront: Current }> });
 }
 
-function PageShell({ title, description, icon, children }: { title: string; description: string; icon: ReactNode; children: ReactNode }) {
+function PageShell({ title, description, icon, actions, children }: { title: string; description: string; icon: ReactNode; actions?: ReactNode; children: ReactNode }) {
     return <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-        <header className="flex items-start gap-3">
+        <header className="flex flex-wrap items-start gap-x-3 gap-y-2">
             <span className="mt-1 text-muted-foreground">{icon}</span>
-            <div><h1 className="text-2xl font-semibold">{title}</h1><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+            <div className="min-w-0 flex-1"><h1 className="text-2xl font-semibold">{title}</h1><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+            {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
         </header>
         {children}
     </div>;
 }
 
 // ---------- Datos del almacén ----------
+
+const MY_WAREHOUSE_FORM = 'my-warehouse-form';
 
 function MyWarehousePage() {
     const { user } = useAuth();
@@ -59,6 +66,7 @@ function MyWarehousePage() {
     const photo = useQuery({ queryKey: ['seller-administrator-photo', id], enabled: !!id, queryFn: () => api.query<{ sellerProfile: { administratorPhoto: SellerLogo | null } | null }>(sellerPhotoQuery, { id: id! }) });
     const institutions = useQuery({ queryKey: ['financial-institutions', 'active'], queryFn: () => api.query<{ financialInstitutions: Institution[] }>(institutionsQuery) });
     const [saved, setSaved] = useState(0);
+    const [saving, setSaving] = useState(false);
     const data = profile.data?.sellerProfile;
     // El almacén recibe solo las instituciones activas; se agregan las de sus cuentas actuales para poder conservarlas.
     const options = [...(institutions.data?.financialInstitutions ?? [])];
@@ -69,15 +77,17 @@ function MyWarehousePage() {
     const failed = current.error || profile.error || photo.error || institutions.error;
     const isOwner = !!data?.administrator && String(data.administrator.id) === String(user?.id);
 
-    return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />}>
-        {saved > 0 && <p role="status" className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Datos guardados.</p>}
+    // ECOMM-184: «Guardar cambios» va en la cabecera y envía el formulario de abajo (atributo `form`).
+    const saveButton = data ? <Button type="submit" form={MY_WAREHOUSE_FORM} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button> : null;
+    return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />} actions={saveButton}>
         {loading ? <p>Cargando datos…</p> : failed ? <p role="alert">{reason(failed, 'No se pudieron cargar los datos del almacén.')}</p> : data ? <>
             {!isOwner && <p className="text-sm text-muted-foreground">La cuenta de acceso del dueño ({data.adminEmail}) solo la cambia el propio dueño.</p>}
-            <EditForm key={saved} profile={data} institutions={options} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null} editAdministrator={isOwner}
+            <EditForm key={saved} formId={MY_WAREHOUSE_FORM} onBusyChange={setSaving} profile={data} institutions={options} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null} editAdministrator={isOwner}
                 afterSave={async () => {
                     await client.invalidateQueries({ queryKey: ['current-workshop-storefront'] });
                     await profile.refetch();
                     setSaved(value => value + 1);
+                    showActionToast('Datos guardados.', 'success');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 }} />
         </> : <p>No se encontró el perfil de tu almacén.</p>}
@@ -138,7 +148,7 @@ function StorefrontPreview({ settings, image, name, logo, address, phone }: { se
         </div>
         {(settings.about || settings.schedule) && <div className="space-y-2 border-t p-4 text-xs">
             {settings.about && <p className="line-clamp-4 whitespace-pre-line"><span className="font-semibold" style={{ color: settings.primaryColor === '#ffffff' ? undefined : settings.primaryColor }}>Sobre nosotros. </span>{settings.about}</p>}
-            {settings.schedule && <p><span className="font-semibold">Horario: </span>{settings.schedule}</p>}
+            {settings.schedule && <p className="whitespace-pre-line"><span className="font-semibold">Horario: </span>{settings.schedule}</p>}
         </div>}
         <div className="border-t p-3 text-[11px] text-muted-foreground">Vista previa aproximada. Los productos aparecen debajo de la cabecera.</div>
     </div>;
@@ -149,10 +159,15 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
     const [settings, setSettings] = useState<WorkshopStorefrontSettings>(() => toSettings(current.storefront));
     const [image, setImage] = useState<SellerLogo | null>(current.storefront.backgroundImage);
     const [busy, setBusy] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(error, setError, 'error');
     const set = <K extends keyof WorkshopStorefrontSettings>(key: K, value: WorkshopStorefrontSettings[K]) => { setSettings(previous => ({ ...previous, [key]: value })); setMessage(''); };
-    const draft = { ...settings, backgroundImageId: image?.id ?? null };
+    // ECOMM-139: con horario por días se envían las reglas; si no, el texto anterior (vacío si se quitó).
+    const { scheduleRules, schedule, ...rest } = settings;
+    const draft = { ...rest, backgroundImageId: image?.id ?? null, ...(scheduleRules ? { scheduleRules } : { schedule }) };
 
     async function save(event: FormEvent) {
         event.preventDefault();
@@ -217,9 +232,11 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
                     <label className="block text-sm">Sobre nosotros <span className="text-muted-foreground">({settings.about.length}/{WORKSHOP_TEXT_LIMITS.about})</span>
                         <textarea className="mt-1 min-h-32 w-full rounded-md border bg-background px-3 py-2 text-sm" value={settings.about} maxLength={WORKSHOP_TEXT_LIMITS.about} placeholder="Historia del taller, materiales, especialidades…" onChange={event => set('about', event.target.value)} />
                     </label>
-                    <label className="block text-sm">Horario de atención <span className="text-muted-foreground">({settings.schedule.length}/{WORKSHOP_TEXT_LIMITS.schedule})</span>
-                        <input className={field} value={settings.schedule} maxLength={WORKSHOP_TEXT_LIMITS.schedule} placeholder="Ej.: Lunes a viernes de 08:00 a 17:00; sábados de 08:00 a 13:00" onChange={event => set('schedule', event.target.value)} />
-                    </label>
+                    <fieldset className="space-y-2">
+                        <legend className="text-sm font-medium">Horario de atención</legend>
+                        <ScheduleEditor value={settings.scheduleRules} legacyText={settings.schedule}
+                            onChange={rules => { setSettings(previous => ({ ...previous, scheduleRules: rules, schedule: rules ? formatWorkshopSchedule(rules) : '' })); setMessage(''); }} />
+                    </fieldset>
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-medium">Mostrar en la página</legend>
                         <div className="grid gap-2 sm:grid-cols-2">
@@ -228,11 +245,9 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
                     </fieldset>
                 </CardContent>
             </Card>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
             <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar página'}</Button>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => { setSettings({ ...DEFAULT_WORKSHOP_STOREFRONT }); setImage(null); setMessage(''); setError(''); }}>Restablecer valores</Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReset(true)}>Restablecer valores</Button>
                 <Button variant="outline" render={<a href={storefrontUrl(current.slug)} target="_blank" rel="noopener noreferrer" />}><ExternalLink className="mr-2 size-4" aria-hidden="true" />Ver mi página</Button>
             </div>
         </div>
@@ -240,6 +255,15 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
             <h2 className="text-sm font-medium">Vista previa</h2>
             <StorefrontPreview settings={settings} image={image} name={current.businessName} logo={profile.logo} address={profile.address} phone={profile.phone} />
         </aside>
+        <ConfirmDialog
+            open={confirmReset}
+            onOpenChange={setConfirmReset}
+            title="Restablecer valores de la tienda"
+            description="Se restaurarán los colores, textos y opciones de visibilidad predeterminados en este borrador."
+            confirmLabel="Restablecer"
+            variant="destructive"
+            onConfirm={() => { setSettings({ ...DEFAULT_WORKSHOP_STOREFRONT }); setImage(null); setMessage(''); setError(''); setConfirmReset(false); }}
+        />
     </form>;
 }
 

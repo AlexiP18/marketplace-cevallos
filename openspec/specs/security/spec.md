@@ -46,11 +46,15 @@ El servidor no SHALL arrancar en modo de desarrollo (`APP_ENV=dev`) si su origen
 - **THEN** se detiene con «APP_ENV=dev no se permite con un PUBLIC_API_ORIGIN público»
 
 ### Requirement: Assets sin contenido ejecutable
-El sistema SHALL aceptar como assets solo imágenes raster (JPEG, PNG, WebP, GIF y AVIF), comprobando también su contenido. `/assets` SHALL responder con `nosniff` y una CSP que impida ejecutar scripts, y SHALL entregar como descarga cualquier archivo que no sea una imagen raster.
+El sistema SHALL aceptar como assets solo imágenes raster (JPEG, PNG, WebP, GIF y AVIF), comprobando también su contenido. El selector de imágenes del dashboard SHALL mostrar solo esos formatos al elegir archivos, descartar los demás al arrastrar e indicar los formatos permitidos. `/assets` SHALL responder con `nosniff` y una CSP que impida ejecutar scripts, y SHALL entregar como descarga cualquier archivo que no sea una imagen raster.
 
 #### Scenario: SVG con script
 - **WHEN** alguien sube un SVG, aunque lo declare como `image/png` o le ponga extensión `.png`
 - **THEN** la subida se rechaza y no se guarda ningún archivo
+
+#### Scenario: Selector de imágenes
+- **WHEN** un almacenista abre «Seleccionar imagen» y elige subir desde la computadora
+- **THEN** la ventana de archivos no muestra los SVG y el modal indica «Formatos permitidos: JPG, PNG, WebP, GIF o AVIF»
 
 #### Scenario: Archivo antiguo no raster
 - **GIVEN** un SVG guardado antes de esta regla
@@ -71,8 +75,47 @@ El dueño y el personal de un taller SHALL iniciar sesión en el dashboard solo 
 - **THEN** la siguiente petición con esa sesión responde 401 y un nuevo inicio de sesión muestra «Tu taller está suspendido»
 
 ### Requirement: Límite de intentos
-La API SHALL limitar los intentos de inicio de sesión (contando solo los fallidos, por usuario y origen), restablecimiento de contraseña, registro de clientes y talleres y envío de comprobantes. Los topes globales de registro SHALL contar solo los registros creados. Al superar el límite SHALL responder «Demasiados intentos» sin bloquear a otros usuarios ni orígenes.
+La API SHALL limitar los intentos de inicio de sesión (contando solo los fallidos, por usuario y origen), restablecimiento de contraseña, registro de clientes y talleres, envío de comprobantes y cupones. Los topes globales de registro SHALL contar solo los registros creados. Al superar el límite SHALL responder «Demasiados intentos» sin bloquear a otros usuarios ni orígenes.
 
 #### Scenario: Contraseña equivocada repetida
 - **WHEN** alguien intenta 11 veces en 15 minutos iniciar sesión con el mismo usuario
 - **THEN** el intento 11 responde «Demasiados intentos. Espera unos minutos e inténtalo de nuevo»; otro usuario, y el mismo usuario desde otro origen, siguen pudiendo entrar
+
+
+### Requirement: Tienda solo para clientes
+La Shop API SHALL rechazar el inicio de sesión de un usuario que sea administrador, sea superadministrador, de un taller o personal de bodega, con el error genérico de credenciales, sin importar el estado del taller.
+
+#### Scenario: Taller bloqueado
+- **GIVEN** el administrador de un taller bloqueado por 3 strikes
+- **WHEN** inicia sesión en la Shop API con su contraseña correcta
+- **THEN** recibe el error genérico y no obtiene una sesión que sirva en el dashboard
+
+### Requirement: Sesiones al cambiar la contraseña del cliente
+Al restablecer la contraseña de un cliente SHALL cerrarse todas sus sesiones. Al cambiarla desde su perfil SHALL cerrarse las demás y conservarse la actual. Un cliente bloqueado o suspendido SHALL poder restablecerla, sin quedar con sesión.
+
+#### Scenario: Sesión robada
+- **GIVEN** un cliente con sesión abierta en otro dispositivo
+- **WHEN** cambia la contraseña desde «Mi perfil»
+- **THEN** la sesión del otro dispositivo deja de servir y la suya sigue activa
+
+### Requirement: Límite de intentos de cupones
+Aplicar un cupón SHALL admitir como máximo 10 códigos fallidos por hora y sesión. El mensaje SHALL ser el mismo si el código no existe o si no aplica al pedido.
+
+#### Scenario: Diccionario de códigos
+- **WHEN** un comprador prueba 11 códigos inválidos en una hora
+- **THEN** el undécimo intento se rechaza con «Demasiados intentos» sin consultar el código
+
+### Requirement: Scripts permitidos en la tienda
+En producción, la política de seguridad de contenidos de la tienda SHALL permitir solo scripts propios y los del SDK de PayPal.
+
+#### Scenario: Script inyectado de otro dominio
+- **WHEN** una página de la tienda intenta cargar un script desde un dominio que no es la tienda ni PayPal
+- **THEN** el navegador lo bloquea
+
+### Requirement: Límite de intentos compartido
+Con Redis configurado, los contadores del límite de intentos SHALL compartirse entre los procesos de la API y conservarse tras un reinicio. Si Redis no responde, SHALL aplicarse el límite en memoria.
+
+#### Scenario: Reinicio de la API
+- **GIVEN** un comprador con 10 cupones fallidos en la última hora
+- **WHEN** la API se reinicia y vuelve a probar un cupón
+- **THEN** el intento sigue rechazado con «Demasiados intentos»

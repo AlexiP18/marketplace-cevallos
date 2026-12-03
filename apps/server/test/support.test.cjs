@@ -22,8 +22,8 @@ test('valida preguntas y contactos de soporte (ECOMM-85)', () => {
     assert.match(rules.validateFaqInput({ audience: 'BUYER', question: '¿Qué tal?', answer: 'corta' }).error, /respuesta/);
     assert.match(rules.validateFaqInput({ audience: 'BUYER', category: 'x'.repeat(61), question: '¿Qué tal?', answer: 'Respuesta larga.' }).error, /tema/);
 
-    assert.deepEqual(rules.validateContactInput({ email: ' Soporte@CalzArte.ec ', phone: '(03) 274-1234', whatsapp: '0962646958', hours: ' Lunes a viernes ' }).value,
-        { email: 'soporte@calzarte.ec', phone: '03 274 1234', whatsapp: '096 264 6958', hours: 'Lunes a viernes' });
+    assert.deepEqual(rules.validateContactInput({ email: ' Soporte@CalzArte.ec ', phone: '(03) 274-1234', whatsapp: '0962646958', hours: ' Lunes a viernes, 08:00 a 17:00 ' }).value,
+        { email: 'soporte@calzarte.ec', phone: '03 274 1234', whatsapp: '096 264 6958', hours: 'Lunes a viernes, 08:00 a 17:00' });
     assert.deepEqual(rules.validateContactInput({ email: '', phone: '  ', whatsapp: null, hours: '' }).value, { email: null, phone: null, whatsapp: null, hours: null });
     assert.equal(rules.validateContactInput({ phone: '0962646958' }).value.phone, '096 264 6958', 'el teléfono también puede ser celular');
     assert.match(rules.validateContactInput({ email: 'soporte@' }).error, /correo/);
@@ -97,17 +97,17 @@ test('los contactos se guardan en una sola fila y la tienda no los ve si están 
     const { service, contact } = fakeService();
     assert.equal(await service.publicContact({}), null);
     await assert.rejects(service.updateContact(superadmin, { email: 'no-es-correo' }), /correo/);
-    await service.updateContact(superadmin, { email: 'soporte@calzarte.ec', whatsapp: '0962646958', hours: 'Lunes a viernes' });
+    await service.updateContact(superadmin, { email: 'soporte@calzarte.ec', whatsapp: '0962646958', hours: 'Lunes a viernes, 08:00 a 17:00' });
     assert.deepEqual([contact().id, contact().email, contact().whatsapp, contact().phone], [1, 'soporte@calzarte.ec', '096 264 6958', null]);
     assert.equal((await service.publicContact({})).email, 'soporte@calzarte.ec');
-    await service.updateContact(superadmin, { email: '', whatsapp: '', hours: 'Lunes' });
+    await service.updateContact(superadmin, { email: '', whatsapp: '', hours: 'Lunes, 08:00 a 12:00' });
     assert.equal(await service.publicContact({}), null);
 });
 
 test('la tienda lee sin sesión, los administradores leen y solo el superadministrador modifica', () => {
     const permissions = (resolver, name) => Reflect.getMetadata('__permissions__', resolver.prototype[name]);
     for (const name of ['supportFaqs', 'supportContact']) assert.deepEqual(permissions(ShopSupportResolver, name), ['Public'], name);
-    for (const name of ['supportFaqs', 'supportContact']) assert.deepEqual(permissions(AdminSupportResolver, name), ['Authenticated'], name);
+    for (const name of ['supportFaqs', 'supportContact']) assert.deepEqual(permissions(AdminSupportResolver, name), ['SuperAdmin'], `${name}: ECOMM-139, los almacenes no ven la ayuda`);
     for (const name of ['supportFaqList', 'createSupportFaq', 'updateSupportFaq', 'deleteSupportFaq', 'moveSupportFaq', 'updateSupportContact']) {
         assert.deepEqual(permissions(AdminSupportResolver, name), ['SuperAdmin'], name);
     }

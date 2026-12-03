@@ -1,6 +1,8 @@
 import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardAlertDefinition, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { type FormEvent, useState } from 'react';
 import { Images } from 'lucide-react';
+import { useActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 
 export type CloudinaryStatus = {
     available: boolean; workshop: boolean; connected: boolean;
@@ -63,6 +65,11 @@ function ImageStoragePage() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    // ECOMM-178: modales en lugar de la alerta del navegador. «Volver al sistema» explica que primero hay que desconectar.
+    const [backToSystem, setBackToSystem] = useState(false);
+    const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+    useActionToast(message, setMessage, 'success');
+    useActionToast(failure, setFailure, 'error');
     const status = data?.currentSellerCloudinary;
 
     async function refresh() {
@@ -85,9 +92,12 @@ function ImageStoragePage() {
     }
 
     async function disconnect() {
-        if (!window.confirm('¿Volver al almacenamiento del sistema? Las fotos nuevas se guardarán en el sistema. Las que ya están en tu Cloudinary se seguirán viendo mientras exista tu cuenta.')) return;
         setBusy(true); setMessage(''); setFailure('');
-        try { await api.mutate(removeMutation, {}); await refresh(); setMessage('Ahora las fotos se guardan en el sistema.'); }
+        try {
+            await api.mutate(removeMutation, {}); await refresh();
+            setConfirmDisconnect(false); setEditing(false);
+            setMessage('Cloudinary desconectado. Ahora las fotos se guardan en el sistema.');
+        }
         catch (cause) { setFailure(reason(cause, 'No se pudo desconectar la cuenta.')); }
         finally { setBusy(false); }
     }
@@ -109,7 +119,7 @@ function ImageStoragePage() {
                 <CardContent className="space-y-2 text-sm">
                     <StorageUsage status={status} />
                     <p>Las fotos se reducen, se les quita la ubicación GPS y se entregan optimizadas a cada comprador.</p>
-                    {status.connected && <Button type="button" variant="outline" onClick={disconnect} disabled={busy}>Volver al sistema</Button>}
+                    {status.connected && <Button type="button" variant="outline" onClick={() => setBackToSystem(true)} disabled={busy}>Volver al sistema</Button>}
                 </CardContent>
             </Card>
             <Card className={status.connected ? 'border-primary' : ''}>
@@ -124,7 +134,10 @@ function ImageStoragePage() {
                         <p><strong>Conectada</strong> · cloud name <span className="font-mono">{status.cloudName}</span></p>
                         <p className="font-mono text-xs text-muted-foreground">API key: {status.apiKey}</p>
                         {status.verifiedAt && <p className="text-xs text-muted-foreground">Verificada el {dateTime(status.verifiedAt)}</p>}
-                        <Button type="button" variant="outline" onClick={() => setEditing(true)} disabled={busy}>Cambiar credenciales</Button>
+                        <div className="flex flex-wrap gap-2">
+                            <Button type="button" variant="outline" onClick={() => setEditing(true)} disabled={busy}>Cambiar credenciales</Button>
+                            <Button type="button" variant="destructive" onClick={() => setConfirmDisconnect(true)} disabled={busy} data-cloudinary-disconnect>Desconectar</Button>
+                        </div>
                     </div>}
                     {status.available && (!status.connected || editing) && <form className="space-y-4" onSubmit={save}>
                         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
@@ -152,8 +165,24 @@ function ImageStoragePage() {
                 </CardContent>
             </Card>
         </div>}
-        {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
+        <ConfirmDialog
+            open={backToSystem}
+            onOpenChange={setBackToSystem}
+            title="Primero desconecta Cloudinary"
+            description="Para volver al almacenamiento del sistema, primero desconecta tu cuenta de Cloudinary. Después, las fotos nuevas se guardarán en el sistema."
+            confirmLabel="Desconectar Cloudinary"
+            onConfirm={() => { setBackToSystem(false); setConfirmDisconnect(true); }}
+        />
+        <ConfirmDialog
+            open={confirmDisconnect}
+            onOpenChange={setConfirmDisconnect}
+            title="Desconectar Cloudinary"
+            description="Las fotos nuevas se guardarán en el sistema. Las que ya están en tu Cloudinary se seguirán viendo mientras exista tu cuenta."
+            confirmLabel={busy ? 'Desconectando…' : 'Desconectar'}
+            variant="destructive"
+            busy={busy}
+            onConfirm={disconnect}
+        />
     </div>;
 }
 

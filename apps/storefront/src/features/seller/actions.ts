@@ -1,5 +1,6 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { RegisterSellerInput, RegisterSellerResult } from './types';
 import { REGISTER_SELLER_MUTATION } from './graphql';
 
@@ -12,6 +13,35 @@ const VENDURE_CHANNEL_TOKEN =
     process.env.NEXT_PUBLIC_VENDURE_CHANNEL_TOKEN ||
     '__default_channel__';
 
+/**
+ * ECOMM-134: la tienda llama a la API desde su servidor. Para que la evidencia del consentimiento (y el límite de
+ * intentos) registre al solicitante y no al servidor de la tienda, se reenvían su IP y su navegador. La API confía en
+ * un solo proxy (`trustProxy: 1`) y toma la última IP de la cadena; aquí se envía solo la que agregó nginx.
+ */
+async function clientHeaders(): Promise<Record<string, string>> {
+    const incoming = await headers();
+    const forwarded = incoming.get('x-forwarded-for')?.split(',').map(part => part.trim()).filter(Boolean).at(-1);
+    const agent = incoming.get('user-agent');
+    return {
+        ...(forwarded ? { 'X-Forwarded-For': forwarded } : {}),
+        ...(agent ? { 'User-Agent': agent.slice(0, 500) } : {}),
+    };
+}
+
+async function shopApi(query: string, variables: Record<string, unknown>) {
+    return fetch(VENDURE_SHOP_API_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Apollo-Require-Preflight': 'true',
+            'vendure-token': VENDURE_CHANNEL_TOKEN,
+            ...(await clientHeaders()),
+        },
+        body: JSON.stringify({ query, variables }),
+        cache: 'no-store',
+    });
+}
+
 export async function registerSellerAction(input: RegisterSellerInput): Promise<RegisterSellerResult> {
     try {
         const response = await fetch(VENDURE_SHOP_API_URL, {
@@ -20,6 +50,7 @@ export async function registerSellerAction(input: RegisterSellerInput): Promise<
                 'Content-Type': 'application/json',
                 'Apollo-Require-Preflight': 'true',
                 'vendure-token': VENDURE_CHANNEL_TOKEN,
+                ...(await clientHeaders()),
             },
             body: JSON.stringify({
                 query: REGISTER_SELLER_MUTATION,

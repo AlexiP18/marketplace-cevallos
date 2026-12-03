@@ -1,11 +1,12 @@
 'use client';
 
 import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
+import {toast} from 'sonner';
 import {useTranslations} from 'next-intl';
-import {ArrowRight, Clock3, Minimize2} from 'lucide-react';
+import {ArrowRight, Clock3, Minimize2, Store} from 'lucide-react';
 import {Link, usePathname} from '@/platform/i18n/navigation';
 import {readOrderReservations, type OrderReservation} from './reservation-actions';
-import {formatClock, LOW_TIME_SECONDS, remainingFraction, RESERVATION_CHANGED_EVENT, RESERVATION_DEADLINE_EVENT, RESERVATION_DEADLINE_KEY, reservationSecondsLeft, soonestPendingReservation} from './reservation-clock.mjs';
+import {formatClock, LOW_TIME_SECONDS, PAID_ANNOUNCED_KEY, paidToAnnounce, pendingTimers, remainingFraction, RESERVATION_CHANGED_EVENT, RESERVATION_DEADLINE_EVENT, RESERVATION_DEADLINE_KEY, reservationSecondsLeft, soonestPendingReservation, visibleReservations} from './reservation-clock.mjs';
 
 /** Avisa a los contadores de que la reserva cambió (se reservó o se liberó) para que la lean de nuevo. */
 export function announceReservationChange() {
@@ -133,8 +134,11 @@ export function ReservationFloatingTimer({orderCode, activeOrder = false, payHre
         </aside>;
     }
 
-    const tone = seconds === 0 ? 'border-destructive bg-destructive text-white' : low ? 'border-amber-500 bg-amber-100 text-amber-950' : 'border-primary bg-card text-foreground';
-    return <aside aria-label={t('floatingLabel')} className={`fixed bottom-4 right-4 z-30 max-w-[calc(100vw-2rem)] rounded-2xl border-2 px-3 py-2 shadow-lg sm:px-4 sm:py-3 ${tone}`} data-reservation-timer>
+    const tone = seconds === 0 ? 'border-red-700 bg-red-700 text-white dark:border-red-600 dark:bg-red-900 dark:text-red-50' : low ? 'border-amber-500 bg-amber-100 text-amber-950 dark:border-amber-400 dark:bg-amber-950/90 dark:text-amber-100' : 'border-primary bg-card text-foreground';
+    // ECOMM-155: un temporizador por plazo, con el nombre de sus talleres; si un taller dio más tiempo, va aparte.
+    const timers = pendingTimers(snapshot!.rows, elapsed);
+    const separate = timers.length > 1;
+    return <aside aria-label={t('floatingLabel')} className={`fixed bottom-4 right-4 z-30 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border-2 px-3 py-2 shadow-lg sm:px-4 sm:py-3 ${tone}`} data-reservation-timer data-timers={timers.length}>
         <div className="flex items-start justify-between gap-3">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide"><Clock3 className="size-4" aria-hidden="true"/>{t('floatingLabel')}</p>
             <button type="button" onClick={() => toggle(true)} aria-label={t('floatingMinimize')} title={t('floatingMinimize')}
@@ -142,9 +146,19 @@ export function ReservationFloatingTimer({orderCode, activeOrder = false, payHre
                 <Minimize2 className="size-4" aria-hidden="true"/>
             </button>
         </div>
-        <p role="timer" aria-live="off" className="mt-1 font-mono text-2xl font-bold tabular-nums sm:text-3xl">{clock}</p>
-        {/* En el celular solo el reloj: el aviso completo está en «Revisar y confirmar». */}
-        <p className="mt-1 hidden max-w-56 text-xs sm:block">{t('floatingHint')}</p>
+        {separate
+            ? <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto" aria-label={t('floatingByWorkshop')}>
+                {timers.map(timer => <li key={timer.expiresAt} className="flex items-center justify-between gap-3 border-t border-current/15 pt-1.5 first:border-t-0 first:pt-0" data-timer-workshops={timer.workshops.join('|')}>
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium"><Store className="size-3.5 shrink-0" aria-hidden="true"/><span className="truncate">{timer.workshops.join(', ') || timer.orderCodes.join(', ')}</span></span>
+                    <span role="timer" aria-live="off" className={`shrink-0 font-mono text-lg font-bold tabular-nums ${timer.seconds && timer.seconds <= LOW_TIME_SECONDS ? 'text-amber-700 dark:text-amber-300' : ''}`}>{timer.seconds ? formatClock(timer.seconds) : t('floatingEnded')}</span>
+                </li>)}
+            </ul>
+            : <>
+                <p role="timer" aria-live="off" className="mt-1 font-mono text-2xl font-bold tabular-nums sm:text-3xl">{clock}</p>
+                {timers[0]?.workshops.length > 0 && <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium"><Store className="size-3.5 shrink-0" aria-hidden="true"/><span className="truncate">{timers[0].workshops.join(', ')}</span></p>}
+            </>}
+        {/* En el celular solo los relojes: el aviso completo está en «Revisar y confirmar». */}
+        <p className="mt-1 hidden max-w-64 text-xs sm:block">{separate ? t('floatingHintSeparate') : t('floatingHint')}</p>
         {payHref && seconds > 0 && <Link href={payHref} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold underline underline-offset-4 hover:no-underline">
             {t('floatingGoPay')}<ArrowRight className="size-4" aria-hidden="true"/>
         </Link>}
@@ -179,16 +193,44 @@ export function GlobalReservationTimer() {
     return <ReservationFloatingTimer orderCode="" activeOrder payHref={inCheckout ? undefined : '/checkout'}/>;
 }
 
+function readAnnounced(): string[] {
+    try { return JSON.parse(localStorage.getItem(PAID_ANNOUNCED_KEY) ?? '[]') as string[]; } catch { return []; }
+}
+function writeAnnounced(ids: string[]) {
+    // Solo los últimos 200: alcanza para no repetir avisos sin crecer sin límite.
+    try { localStorage.setItem(PAID_ANNOUNCED_KEY, JSON.stringify(ids.slice(-200))); } catch { /* sin almacenamiento: se avisa en esta visita */ }
+}
+
 export function ReservationCountdown({orderCode, activeOrder = false}: {orderCode: string; activeOrder?: boolean}) {
     const t = useTranslations('OrderReservation');
     const {snapshot, elapsed, failed} = useReservations(orderCode, activeOrder);
+    // ECOMM-177: con el pago confirmado, el bloque de ese taller desaparece y se avisa una vez arriba a la derecha.
+    const rows = visibleReservations(snapshot?.rows ?? []);
+    const paidKey = (snapshot?.rows ?? []).filter(row => row.status === 'PAID').map(row => row.id).join(',');
+    useEffect(() => {
+        if (!paidKey || !snapshot) return;
+        const announced = readAnnounced();
+        const fresh = paidToAnnounce(snapshot.rows, announced);
+        if (!fresh.length) return;
+        writeAnnounced([...announced, ...fresh.map(row => row.id)]);
+        for (const row of fresh) {
+            toast.success(t('paidToastTitle', {workshop: row.workshop ?? row.orderCode}), {description: t('paidToastBody'), position: 'top-right', duration: 8000});
+        }
+    }, [paidKey]);
+    if (!failed && !rows.length) return null;
     return <div className="my-4 space-y-2">
         {failed && <p role="alert" className="text-sm text-destructive">{t('unavailable')}</p>}
-        {snapshot?.rows.map(row => {
+        {rows.map(row => {
             const seconds = reservationSecondsLeft(row.expiresAt, row.serverTime, elapsed);
             const clock = formatClock(seconds);
-            const message = row.status === 'PENDING' ? seconds ? t('pending', {clock}) : t('deadlineReached') : row.status === 'PAID' ? t('paid') : row.status === 'EXPIRED' ? t('expired') : t('cancelled');
-            return <p key={row.id} role="timer" aria-live="off" className="rounded-md border p-3 text-sm"><strong>{row.orderCode}</strong> · {message}</p>;
+            const message = row.status === 'PENDING' ? seconds ? t('pending', {clock}) : t('deadlineReached') : row.status === 'EXPIRED' ? t('expired') : t('cancelled');
+            // ECOMM-155: cada bloque dice de qué taller es el pedido.
+            return <p key={row.id} role="timer" aria-live="off" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border p-3 text-sm" data-reservation-row>
+                {row.workshop && <span className="inline-flex items-center gap-1.5 font-semibold"><Store className="size-4 text-primary" aria-hidden="true"/>{row.workshop}</span>}
+                <span className="font-mono text-muted-foreground">{row.orderCode}</span>
+                <span aria-hidden="true">·</span>
+                <span>{message}</span>
+            </p>;
         })}
     </div>;
 }

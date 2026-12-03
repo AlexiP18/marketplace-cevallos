@@ -6,7 +6,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { bootstrap, runMigrations, ChannelService, CustomerService, ID, OrderService, ProductService, ProductVariantService, RequestContextService, RequestContext, SessionService, ShippingMethod, StockLevel, TransactionalConnection, User, isGraphQlErrorResult } from '@vendure/core';
+import { chooseTestShipping, marketplaceShippingMethod } from './shipping-fixture';
+import { bootstrap, runMigrations, ChannelService, CustomerService, ID, OrderService, ProductService, ProductVariantService, RequestContextService, RequestContext, SessionService, StockLevel, TransactionalConnection, User, isGraphQlErrorResult } from '@vendure/core';
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import { FlowProducer, Queue, QueueEvents } from 'bullmq';
 import { config } from '../src/vendure-config';
@@ -79,7 +80,7 @@ async function main() {
         await connection.withTransaction(sellerCtx, tx => warehouse.receive(tx, { variantId: variant.id, shelfId: shelf.id, quantity: 28, reason: 'Fixture de rendimiento: 5 calentamiento, 20 normales y 3 de ráfaga' }));
         const customer = await app.get(CustomerService).create(ctx, { firstName: 'Prueba', lastName: 'Rendimiento', emailAddress: `latency-${stamp}@example.invalid` });
         assert.ok(!isGraphQlErrorResult(customer));
-        const shipping = await connection.getRepository(ctx, ShippingMethod).createQueryBuilder('s').innerJoin('s.channels', 'c', 'c.id = :id', { id: defaultChannel.id }).getOne();
+        const shipping = await marketplaceShippingMethod(connection, ctx);
         assert.ok(shipping);
         const carts: ID[] = [];
         const shopperContexts=new Map<string,RequestContext>();
@@ -90,7 +91,8 @@ async function main() {
                 const added = await orders.addItemToOrder(tx, order.id, variant.id, 1);
                 if (isGraphQlErrorResult(added)) throw new Error(added.message);
                 await orders.setShippingAddress(tx, order.id, { fullName: 'Prueba de rendimiento', streetLine1: 'Dirección de prueba', city: 'Quito', countryCode: 'EC' });
-                const result = await orders.setShippingMethod(tx, order.id, [shipping!.id]);
+                await chooseTestShipping(connection, tx, order.id);
+                const result = await orders.setShippingMethod(tx, order.id, [shipping.id]);
                 if (isGraphQlErrorResult(result)) throw new Error(result.message);
                 return order;
             });

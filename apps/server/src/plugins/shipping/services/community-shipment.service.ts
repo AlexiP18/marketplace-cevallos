@@ -2,6 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { ForbiddenError, ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import { In, IsNull } from 'typeorm';
 import { CommunityShipment, CommunityShipmentMessage, ShippingNotification, type CommunityParticipant } from '../entities/community-shipment.entity';
+import { CommunityShippingTurn } from '../entities/community-shipping-turn.entity';
+import { nextInRotation } from '../shipping-rules';
+import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
+import { whatsappNumber } from '../../shared/ecuador-mobile';
+
+/** Bloqueo de la asignación de turnos (pg_advisory_xact_lock): dos pedidos a la vez no toman el mismo turno. */
+const TURN_LOCK = 1791779100;
+
+type AttachedWorkshop = { channelId: string; workshop: string };
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const text = (value: string | null | undefined, max: number) => (value ?? '').trim().slice(0, max);
@@ -19,6 +28,76 @@ export class CommunityShipmentService {
         await repo.save([...new Set(channelIds.map(Number))].map(channelId => new ShippingNotification({ channelId, kind, title: title.slice(0, 200), body, communityShipmentId: shipmentId, readAt: null })));
     }
 
+    /** Almacenes activos adscritos al envío comunitario, en orden estable. */
+    private async attached(ctx: RequestContext): Promise<AttachedWorkshop[]> {
+        const rows: Array<{ channelId: number; workshop: string }> = await this.connection.getRepository(ctx, CommunityShippingTurn).query(
+            `SELECT "channelId", "businessName" AS workshop FROM seller_profile WHERE status = 'ACTIVE' AND "allowsCombinedShipping" ORDER BY "channelId"`);
+        return rows.map(row => ({ channelId: String(row.channelId), workshop: row.workshop }));
+    }
+
+    /**
+     * ECOMM-138: almacén que consolida el envío comunitario de un pedido. Rota entre los almacenes adscritos: ECOMM-150, el
+     * primero en orden estable que aún no tuvo turno en el ciclo (antes, al azar), así se sabe quién va después; cuando
+     * todos lo tuvieron, empieza otro. El turno de un
+     * pedido se guarda una vez; si su envío se recalcula, se reutiliza. Sin almacenes adscritos, consolida `fallback`.
+     */
+    async assignTurn(ctx: RequestContext, aggregateOrderId: ID, fallback: AttachedWorkshop): Promise<AttachedWorkshop> {
+        const repo = this.connection.getRepository(ctx, CommunityShippingTurn);
+        await repo.query('SELECT pg_advisory_xact_lock($1)', [TURN_LOCK]);
+        const attached = await this.attached(ctx);
+        const existing = await repo.findOne({ where: { aggregateOrderId: Number(aggregateOrderId) } });
+        if (existing) {
+            const rows: Array<{ workshop: string }> = await repo.query(`SELECT "businessName" AS workshop FROM seller_profile WHERE "channelId" = $1`, [existing.channelId]);
+            return { channelId: String(existing.channelId), workshop: rows[0]?.workshop ?? 'Taller de turno' };
+        }
+        if (!attached.length) return fallback;
+        const last: Array<{ round: number | null }> = await repo.query(`SELECT max(round) AS round FROM community_shipping_turn`);
+        let round = Number(last[0]?.round ?? 0) || 1;
+        const served = new Set((await repo.find({ where: { round }, select: { channelId: true } })).map(turn => String(turn.channelId)));
+        const next = nextInRotation(attached, served)!;
+        if (next.newRound) round += 1;
+        const chosen = next.member;
+        await repo.save(new CommunityShippingTurn({ round, channelId: Number(chosen.channelId), aggregateOrderId: Number(aggregateOrderId) }));
+        return chosen;
+    }
+
+    /** Estado de la rotación: ciclo actual y quiénes ya consolidaron en él. */
+    async rotation(ctx: RequestContext) {
+        const repo = this.connection.getRepository(ctx, CommunityShippingTurn);
+        const last: Array<{ round: number | null }> = await repo.query(`SELECT max(round) AS round FROM community_shipping_turn`);
+        const round = Number(last[0]?.round ?? 0) || 1;
+        const turns = await repo.find({ where: { round }, order: { createdAt: 'ASC' } });
+        const attached = await this.attached(ctx);
+        const members = attached.map(item => {
+            const turn = turns.find(entry => String(entry.channelId) === item.channelId);
+            return { ...item, servedThisRound: Boolean(turn), lastTurnAt: turn?.createdAt ?? null, isCurrentChannel: item.channelId === String(ctx.channelId) };
+        });
+        // ECOMM-150: a quién le toca el siguiente envío comunitario.
+        const next = nextInRotation(members, new Set(members.filter(item => item.servedThisRound).map(item => item.channelId)));
+        return { round, members, next: next ? { ...next.member, servedThisRound: false } : null };
+    }
+
+    /**
+     * ECOMM-160: nombre y WhatsApp de contacto (el de sus redes o su teléfono) de los talleres indicados, para que el
+     * comprador hable con el taller de turno del envío comunitario.
+     */
+    async contacts(ctx: RequestContext, channelIds: Array<string | number>): Promise<Map<string, { channelId: string; workshop: string; whatsapp: string | null }>> {
+        const ids = [...new Set(channelIds.map(Number).filter(Number.isFinite))];
+        if (!ids.length) return new Map();
+        const profiles = await this.connection.getRepository(ctx, SellerProfile).find({ where: { channel: { id: In(ids) } }, relations: { channel: true } });
+        return new Map(profiles.map(profile => [String(profile.channel.id), { channelId: String(profile.channel.id), workshop: profile.businessName, whatsapp: whatsappNumber(profile.socialLinks?.whatsapp, profile.contactPhone) }]));
+    }
+
+    /**
+     * ECOMM-160: taller al que le toca el siguiente envío comunitario, con su WhatsApp. Es una vista previa para el
+     * comprador: el turno se asigna al reservar y puede cambiar si otro pedido reserva antes.
+     */
+    async upcomingTurn(ctx: RequestContext) {
+        const { next } = await this.rotation(ctx);
+        if (!next) return null;
+        return (await this.contacts(ctx, [next.channelId])).get(next.channelId) ?? { channelId: next.channelId, workshop: next.workshop, whatsapp: null };
+    }
+
     /** Registra el envío comunitario de un pedido recién dividido y avisa a cada taller. */
     async create(ctx: RequestContext, input: {
         aggregateOrderId: ID; orderCode: string; consolidatorChannelId: string; carrier: { name: string; phone: string; trackingUrl: string };
@@ -33,14 +112,15 @@ export class CommunityShipmentService {
             totalWeightKg: input.totalWeightKg, cost: input.cost, status: 'PENDING', trackingCode: '', participants: input.participants,
         }));
         const consolidator = input.participants.find(participant => participant.channelId === input.consolidatorChannelId)?.workshop ?? '';
+        const senders = input.participants.filter(item => item.channelId !== input.consolidatorChannelId && item.weightKg > 0);
         for (const participant of input.participants) {
             const own = participant.channelId === input.consolidatorChannelId;
-            await this.notify(ctx, [participant.channelId], 'COMMUNITY_SHIPMENT', `Envío comunitario del pedido ${input.orderCode}`, [
+            await this.notify(ctx, [participant.channelId], 'COMMUNITY_SHIPMENT', own ? `Te toca consolidar el envío comunitario del pedido ${input.orderCode}` : `Envío comunitario del pedido ${input.orderCode}`, [
                 own
-                    ? `Consolidas este envío con ${input.carrier.name}: recibe los pares de ${input.participants.filter(item => !own || item.channelId !== participant.channelId).map(item => item.workshop).join(', ')} y despacha un solo paquete a ${input.destination}.`
-                    : `Entrega tus ${participant.weightKg} kg de pares a ${consolidator}, que despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`,
-                // Revisión de la MR: la parte es una referencia por peso; lo cobrado sale del envío del pedido tras descuentos.
-                `Costo total ${money(input.cost)} (${input.totalWeightKg} kg); tu parte referencial según el peso: ${money(participant.share)}. Lo cobrado en tu pedido puede variar con promociones de envío. El comprador aún debe completar el pago a cada taller.`,
+                    ? `Es tu turno en la rotación del envío comunitario: recibe los pares de ${senders.map(item => item.workshop).join(', ')} y despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`
+                    : `Entrega tus ${participant.weightKg} kg de pares y tu parte del envío a ${consolidator}, que tiene el turno y despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`,
+                // ECOMM-160: la parte es igual para cada taller del grupo; lo cobrado sale del envío del pedido tras descuentos.
+                `Costo total ${money(input.cost)} (${input.totalWeightKg} kg)${participant.weightKg > 0 ? `; tu parte (en partes iguales con los demás talleres): ${money(participant.share)}` : ''}. Lo cobrado en cada pedido puede variar con promociones de envío. El comprador aún debe completar el pago a cada taller.`,
             ].join(' '), Number(shipment.id));
         }
         return shipment;

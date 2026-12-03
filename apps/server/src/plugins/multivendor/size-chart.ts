@@ -56,3 +56,32 @@ export function validateSizeChart(entries: ReadonlyArray<{ size: string; lengthM
 export function recommendSizeFromChart(chart: ReadonlyArray<WorkshopSize>, footMm: number): string | null {
     return [...chart].sort((a, b) => Number(a.size) - Number(b.size)).find(entry => entry.lengthMm >= footMm)?.size ?? null;
 }
+
+/**
+ * ECOMM-139: bloques de la tabla de tallas en el dashboard. Los números menores que 20 van con los pequeños y los
+ * mayores que 45 con los grandes; los medios números quedan en el bloque de su número entero (26.5 es pequeño).
+ */
+export const SIZE_BLOCKS = [
+    { id: 'SMALL', label: 'Pequeño', range: '20–26', below: 27 },
+    { id: 'MEDIUM', label: 'Mediano', range: '27–36', below: 37 },
+    { id: 'LARGE', label: 'Grande', range: '37–45', below: Infinity },
+] as const;
+export type SizeBlockId = typeof SIZE_BLOCKS[number]['id'];
+
+export function sizeBlockOf(size: string): SizeBlockId {
+    const value = Number(normalizeSize(size));
+    return (SIZE_BLOCKS.find(block => value < block.below) ?? SIZE_BLOCKS[SIZE_BLOCKS.length - 1]).id;
+}
+
+/** Error si un número escrito en un bloque no le corresponde (por ejemplo, 30 en Pequeño). */
+export function checkSizeBlocks(entries: ReadonlyArray<{ size: string; block: SizeBlockId }>): string | null {
+    for (const entry of entries) {
+        const size = normalizeSize(entry.size);
+        if (!SIZE_PATTERN.test(size)) continue;
+        if (sizeBlockOf(size) !== entry.block) {
+            const block = SIZE_BLOCKS.find(item => item.id === entry.block)!;
+            return `El número ${size} no corresponde al bloque ${block.label} (${block.range}). Agrégalo en su bloque.`;
+        }
+    }
+    return null;
+}

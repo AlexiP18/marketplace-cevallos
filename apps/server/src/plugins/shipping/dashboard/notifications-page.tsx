@@ -1,8 +1,13 @@
 import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardAlertDefinition, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { Link } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
+import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
 
-type Notification = { id: string; createdAt: string; kind: string; title: string; body: string; communityShipmentId: string | null; readAt: string | null };
+type Notification = { id: string; createdAt: string; kind: string; title: string; body: string; communityShipmentId: string | null; orderId: string | null; readAt: string | null };
+/** ECOMM-144: los avisos de pedidos se consultan cada 15 s, también la campana. */
+const LIVE_MS = 15_000;
+const KIND_LABELS: Record<string, string> = { NEW_ORDER: 'Compra nueva', PAYMENT_PROOF: 'Comprobante', PAYMENT_CONFIRMED: 'Pago confirmado', COMMUNITY_SHIPMENT: 'Envío comunitario', COMMUNITY_MESSAGE: 'Mensaje', COMMUNITY_STATUS: 'Envío comunitario' };
 type Participant = { channelId: string; workshop: string; weightKg: number; share: number; handedOver: boolean };
 type Message = { id: string; createdAt: string; channelId: string; author: string; body: string };
 type Shipment = {
@@ -12,7 +17,7 @@ type Shipment = {
 };
 
 const shipmentFields = 'id createdAt orderCode consolidatorChannelId isConsolidator carrierName carrierPhone trackingUrl destination totalWeightKg cost status trackingCode participants { channelId workshop weightKg share handedOver }';
-const listQuery = `query ShippingNotifications { shippingNotifications { id createdAt kind title body communityShipmentId readAt } communityShipments { ${shipmentFields} } activeChannel { id } }`;
+const listQuery = `query ShippingNotifications { shippingNotifications { id createdAt kind title body communityShipmentId orderId readAt } communityShipments { ${shipmentFields} } activeChannel { id } }`;
 const detailQuery = `query CommunityShipment($id: ID!) { communityShipment(id: $id) { ${shipmentFields} messages { id createdAt channelId author body } } }`;
 const unreadQuery = `query UnreadShippingNotifications { unreadShippingNotifications }`;
 const markRead = `mutation MarkShippingNotificationsRead($ids: [ID!]) { markShippingNotificationsRead(ids: $ids) }`;
@@ -33,6 +38,7 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
     const [tracking, setTracking] = useState('');
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
+    useActionToast(failure, setFailure, 'error');
     if (isLoading) return <p className="text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="text-sm text-destructive">{reason(error, 'No se pudo cargar el envío.')}</p>;
     const shipment = data.communityShipment;
@@ -91,7 +97,6 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
                 <Button type="submit" variant="outline" disabled={busy || !message.trim()}>Enviar mensaje</Button>
             </form>}
         </section>
-        {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
     </div>;
 }
 
@@ -101,21 +106,29 @@ function NotificationsPage() {
     const { data, error, isLoading } = useQuery({
         queryKey: ['shipping-notifications', activeChannel?.id],
         queryFn: () => api.query(listQuery) as Promise<{ shippingNotifications: Notification[]; communityShipments: Shipment[]; activeChannel: { id: string } }>,
-        refetchInterval: 60_000,
+        refetchInterval: LIVE_MS,
     });
     const [open, setOpen] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
     if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{reason(error, 'No se pudieron cargar las notificaciones.')}</p>;
     const unread = data.shippingNotifications.filter(item => !item.readAt);
     const read = async (ids: string[] | null) => {
-        await api.mutate(markRead, { ids });
-        await client.invalidateQueries({ queryKey: ['shipping-notifications'] });
+        setBusy(true);
+        try {
+            await api.mutate(markRead, { ids });
+            await client.invalidateQueries({ queryKey: ['shipping-notifications'] });
+        } catch (cause) {
+            showActionToast(reason(cause, 'No se pudieron actualizar las notificaciones.'), 'error');
+        } finally {
+            setBusy(false);
+        }
     };
 
     return <div className="mx-auto max-w-4xl space-y-4 p-4">
         <div>
             <h1 className="text-2xl font-semibold">Notificaciones</h1>
-            <p className="text-sm text-muted-foreground">Avisos de tu almacén y la coordinación de los envíos comunitarios con otros talleres.</p>
+            <p className="text-sm text-muted-foreground">Compras nuevas, comprobantes por revisar, pagos confirmados y la coordinación de los envíos comunitarios. Se actualiza sola cada pocos segundos.</p>
         </div>
         <Card>
             <CardHeader>
@@ -138,18 +151,19 @@ function NotificationsPage() {
                 <CardTitle>Avisos {unread.length > 0 && <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{unread.length} sin leer</span>}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-                {unread.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => void read(null)}>Marcar todo como leído</Button>}
+                {unread.length > 0 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void read(null)}>Marcar todo como leído</Button>}
                 {data.shippingNotifications.length === 0 && <p className="text-sm text-muted-foreground">No tienes avisos.</p>}
                 <ul className="space-y-2">
                     {data.shippingNotifications.map(item => <li key={item.id} className={`rounded-md border p-3 text-sm ${item.readAt ? '' : 'border-primary bg-primary/5'}`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
-                            <p className="font-medium">{item.title}</p>
+                            <p className="font-medium">{KIND_LABELS[item.kind] && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal">{KIND_LABELS[item.kind]}</span>}{item.title}</p>
                             <span className="text-xs text-muted-foreground">{when(item.createdAt)}</span>
                         </div>
                         {item.body && <p className="mt-1 text-muted-foreground">{item.body}</p>}
                         <div className="mt-2 flex gap-2">
                             {item.communityShipmentId && <Button type="button" variant="outline" size="sm" onClick={() => { setOpen(item.communityShipmentId); if (!item.readAt) void read([item.id]); }}>Ver envío</Button>}
-                            {!item.readAt && <Button type="button" variant="ghost" size="sm" onClick={() => void read([item.id])}>Marcar como leído</Button>}
+                            {item.orderId && <Button type="button" variant="outline" size="sm" render={<Link to="/warehouse/dispatch" search={{ pedido: item.orderId } as never} onClick={() => { if (!item.readAt) void read([item.id]); }} />}>Ver pedido</Button>}
+                            {!item.readAt && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void read([item.id])}>Marcar como leído</Button>}
                         </div>
                     </li>)}
                 </ul>
@@ -165,17 +179,21 @@ export const notificationsRoute: DashboardRouteDefinition = {
     component: NotificationsPage,
 };
 
+function NotificationsLink({ dismiss }: { dismiss: () => void }) {
+    return <Button size="sm" variant="outline" render={<Link to="/notifications" onClick={dismiss} />}>Ver notificaciones</Button>;
+}
+
 /** Aviso en la campana del dashboard cuando hay notificaciones sin leer (ECOMM-118). */
 export const unreadNotificationsAlert: DashboardAlertDefinition<number> = {
     id: 'warehouse-unread-notifications',
     title: count => count === 1 ? 'Tienes 1 notificación sin leer' : `Tienes ${count} notificaciones sin leer`,
-    description: 'Envíos comunitarios y mensajes de otros talleres. Revísalos en Multivendedor → Notificaciones.',
+    description: 'Compras nuevas, comprobantes, pagos y envíos comunitarios. Revísalos en Multivendedor → Notificaciones.',
     severity: 'info',
     check: async () => {
         try { return ((await api.query(unreadQuery)) as { unreadShippingNotifications: number }).unreadShippingNotifications; }
         catch { return 0; }
     },
     shouldShow: count => count > 0,
-    recheckInterval: 60_000,
-    actions: [{ label: 'Ver notificaciones', onClick: () => { window.location.assign(`${window.location.pathname.split('/').slice(0, 2).join('/')}/notifications`); } }],
+    recheckInterval: LIVE_MS,
+    actions: [{ component: NotificationsLink }],
 };

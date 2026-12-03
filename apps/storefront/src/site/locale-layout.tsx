@@ -1,7 +1,8 @@
 import type {Metadata, Viewport} from "next";
 import {locale as rootLocale} from "next/root-params";
 import {hasLocale, NextIntlClientProvider} from "next-intl";
-import {Inter, JetBrains_Mono} from "next/font/google";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
 import localFont from "next/font/local";
 import {getMessages, getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
@@ -28,8 +29,6 @@ const displayFont = localFont({
         {path: './fonts/plus-jakarta-sans-800-latin.woff2', weight: '800', style: 'normal'},
     ],
 });
-const bodyFont = Inter({variable:'--font-inter',subsets:['latin']});
-const monoFont = JetBrains_Mono({variable:'--font-jetbrains-mono',subsets:['latin']});
 
 export function generateStaticParams() {
     return routing.locales.map((locale) => ({locale}));
@@ -105,7 +104,7 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
     return (
         <html lang={locale} data-scroll-behavior="smooth" suppressHydrationWarning>
             <body
-                className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} antialiased flex flex-col min-h-screen`}
+                className={`${displayFont.variable} antialiased flex flex-col min-h-screen`}
             >
                 <NextIntlClientProvider locale={locale} messages={messages}>
                     <StaleDeploymentGuard />

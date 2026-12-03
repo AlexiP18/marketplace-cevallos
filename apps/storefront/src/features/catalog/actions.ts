@@ -10,6 +10,7 @@ import { getCustomerContact } from "@/features/account/identity";
 import { validateEcuadorId } from "@/lib/ecuador-id";
 import { readFilters } from "./model";
 import { wholesaleAccess } from "./wholesale-access";
+import { cartErrorMessage } from "@/features/cart/cart-error";
 /**
  * Lectura periódica del catálogo técnico, que solo se usa en Mayorista B2B: exige el mismo RUC registrado que la
  * página (ECOMM-117), para que no se pueda consultar llamando a la acción directamente.
@@ -59,11 +60,11 @@ export async function addCatalogItems(
   if (r.token) await setAuthToken(r.token);
   updateTag("cart");
   updateTag("active-order");
+  const errors = r.data.addItemsToOrder.errorResults;
   return {
-    success: r.data.addItemsToOrder.errorResults.length === 0,
-    message: r.data.addItemsToOrder.errorResults
-      .map((e) => e.message)
-      .join(" "),
+    success: errors.length === 0,
+    // ECOMM-131: si el carrito ya espera el pago, se explica qué hacer.
+    message: (await Promise.all(errors.map((e) => cartErrorMessage(e)))).join(" "),
   };
 }
 export async function catalogCart() {
@@ -97,6 +98,10 @@ export interface CartOrder {
     marketplaceWorkshop: {
       code: string;
       name: string;
+      /** ECOMM-156: para enlazar la página del taller. */
+      slug?: string;
+      /** ECOMM-160: canal del taller, para marcar en el resumen los del envío comunitario. */
+      channelId?: string;
       acceptsManualPayment: boolean;
       /** ECOMM-123: medios separados para elegir en el checkout. */
       acceptsTransfer?: boolean;

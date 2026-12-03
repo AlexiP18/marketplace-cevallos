@@ -6,12 +6,12 @@ import {notFound} from 'next/navigation';
 import {cacheLife, cacheTag} from 'next/cache';
 import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock, Navigation, Mail} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
-import {Link} from '@/platform/i18n/navigation';
+import {Link, permanentRedirect} from '@/platform/i18n/navigation';
 import {routing} from '@/platform/i18n/routing';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {query} from '@/platform/vendure/api';
-import {SITE_NAME, buildCanonicalUrl, buildOgImages} from '@/config/metadata';
+import {SITE_NAME, buildCanonicalUrl} from '@/config/metadata';
 import {Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator} from '@/components/ui/breadcrumb';
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {SearchProductsQuery} from '@/features/search/graphql';
@@ -48,6 +48,7 @@ export async function generateMetadata({params}: PageProps<'/[locale]/workshops/
     if (!workshop) return {title: t('notFound')};
     const path = `/workshops/${workshop.slug}`;
     const description = workshop.storefront?.tagline || t('metaDescription', {name: workshop.businessName});
+    const ogImageUrl = buildCanonicalUrl(`/${locale}${path}/opengraph-image`);
     return {
         title: workshop.businessName,
         description,
@@ -57,9 +58,26 @@ export async function generateMetadata({params}: PageProps<'/[locale]/workshops/
         },
         openGraph: {
             title: `${workshop.businessName} | ${SITE_NAME}`, description, type: 'website', locale: toOgLocale(locale),
-            url: buildCanonicalUrl(`/${locale}${path}`), images: buildOgImages(workshop.logo?.preview, workshop.businessName),
+            url: buildCanonicalUrl(`/${locale}${path}`),
+            images: [{url: ogImageUrl, width: 1200, height: 630, alt: workshop.businessName}],
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: `${workshop.businessName} | ${SITE_NAME}`,
+            description,
+            images: [ogImageUrl],
         },
     };
+}
+
+/** Ruta del taller con los mismos parámetros de búsqueda (filtros, página). */
+function workshopPath(slug: string, searchParams: SearchParams) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams)) {
+        for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, item);
+    }
+    const search = query.toString();
+    return `/workshops/${encodeURIComponent(slug)}${search ? `?${search}` : ''}`;
 }
 
 export default async function WorkshopDetailPage({params, searchParams}: PageProps<'/[locale]/workshops/[slug]'>) {
@@ -67,9 +85,11 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
     const locale = await getRouteLocale();
     const workshop = await getWorkshop(slug, locale);
     if (!workshop) notFound();
+    const searchParamsResolved = await searchParams as SearchParams;
+    // ECOMM-184: el enlace con un slug anterior del taller (también el de los QR impresos) lleva al slug actual.
+    if (workshop.slug !== slug) permanentRedirect({href: workshopPath(workshop.slug, searchParamsResolved), locale});
 
     const t = await getTranslations({locale, namespace: 'Workshops'});
-    const searchParamsResolved = await searchParams as SearchParams;
     const page = getCurrentPage(searchParamsResolved);
     const productDataPromise = getWorkshopProducts(workshop.slug, searchParamsResolved, await getActiveCurrencyCode(), locale);
     const storefront = workshop.storefront;
@@ -147,7 +167,7 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                             </li>;
                         })}
                     </ul>}
-                    {showWholesale && <Link href={`/storefront/catalogo?taller=${encodeURIComponent(workshop.slug)}`}
+                    {showWholesale && <Link href={`/storefront/catalogo?modo=b2b&taller=${encodeURIComponent(workshop.slug)}`}
                         style={theme ? {backgroundColor: theme.accent, color: theme.accentForeground} : undefined}
                         className={theme ? 'inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90' : 'inline-flex items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline'}>
                         <LayoutGrid className="size-4" aria-hidden="true"/>{t('wholesaleCatalog')}
@@ -157,13 +177,14 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
         </header>
 
         {(about || schedule) && <section className="mb-10 grid gap-4 md:grid-cols-3" aria-label={t('aboutTitle')}>
-            {about && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${schedule ? 'md:col-span-2' : 'md:col-span-3'}`} style={theme ? {borderTopColor: theme.primary, borderTopWidth: 4} : undefined}>
+            {about && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${schedule ? 'md:col-span-2' : 'md:col-span-3'}`}>
                 <h2 className="text-lg font-semibold">{t('aboutTitle')}</h2>
                 <p className="mt-3 whitespace-pre-line leading-relaxed text-muted-foreground">{about}</p>
             </div>}
-            {schedule && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${about ? '' : 'md:col-span-3'}`} style={theme ? {borderTopColor: theme.accent, borderTopWidth: 4} : undefined}>
+            {schedule && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${about ? '' : 'md:col-span-3'}`}>
                 <h2 className="flex items-center gap-2 text-lg font-semibold"><Clock className="size-5" aria-hidden="true"/>{t('scheduleTitle')}</h2>
-                <p className="mt-3 text-muted-foreground">{schedule}</p>
+                {/* ECOMM-139: una línea por grupo de días (lunes a viernes, sábado, domingo y feriados). */}
+                <ul className="mt-3 space-y-1 text-muted-foreground" data-workshop-schedule>{schedule.split('\n').filter(Boolean).map(line => <li key={line}>{line}</li>)}</ul>
             </div>}
         </section>}
 

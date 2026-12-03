@@ -1,6 +1,7 @@
 import { Asset, DeepPartial, VendureEntity } from '@vendure/core';
 import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
 import type { WorkshopBackgroundType } from '../workshop-theme';
+import type { WorkshopSchedule } from '../workshop-schedule';
 import { SellerProfile } from './seller-profile.entity';
 
 /** Personalización de la página pública de un taller (ECOMM-68). Sin fila, la tienda usa el diseño por defecto. */
@@ -29,6 +30,8 @@ export class WorkshopStorefront extends VendureEntity {
     @Column({ type: 'varchar', length: 140, default: '' }) tagline: string;
     @Column({ type: 'text', default: '' }) about: string;
     @Column({ type: 'varchar', length: 200, default: '' }) schedule: string;
+    /** ECOMM-139: horario por días; `schedule` guarda su texto para la tienda. */
+    @Column({ type: 'jsonb', nullable: true }) scheduleRules: WorkshopSchedule | null;
     @Column({ type: 'boolean', default: true }) showAddress: boolean;
     @Column({ type: 'boolean', default: true }) showPhone: boolean;
     /** ECOMM-121: correo de contacto (el de administración del perfil) en la página pública. */

@@ -1,9 +1,12 @@
 {
   "NotFound": {
+    "eyebrow": "Error 404",
     "title": "Page Not Found",
     "message": "The page you are looking for does not exist, has been moved, or is temporarily unavailable.",
     "goHome": "Go to Home",
     "browseProducts": "Browse Products",
+    "exploreWorkshops": "Explore Workshops",
+    "quickLinksLabel": "Quick links",
     "popularCollections": "Popular Collections"
   },
   "Footer": {
@@ -11,6 +14,7 @@
     "categories": "Categories",
     "customer": "Customer",
     "shopAll": "Shop All",
+    "workshops": "Workshops",
     "orders": "Orders",
     "account": "Account",
     "vendure": "Vendure",
@@ -22,6 +26,7 @@
     "makersTitle": "Made by local workshops",
     "makersDescription": "Bring your footwear to the marketplace and manage your own store.",
     "joinMarketplace": "Register a workshop",
-    "help": "Help and support"
+    "help": "Help and support",
+    "dataPolicy": "Personal data processing"
   }
 }

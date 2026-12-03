@@ -1,13 +1,22 @@
+/* ECOMM-185: Nombre, Slug y Código en una fila, arriba alineados (el Slug lleva botones y no debe estirar a los otros). */
 @media (min-width: 768px) {
     .grid:has(> [data-slot="field"] #field-name):has(> [data-slot="field"] #field-slug) {
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        align-items: start;
     }
 }
 
-[data-slot="field"]:has([aria-label="Precio base"]) > [data-slot="field-label"] {
+/* ECOMM-187: una tarjeta de bloque sin contenido no se muestra (el aviso de datos obligatorios sin aviso, o un bloque
+   nativo que se reemplaza por nada). */
+[data-slot="card"][data-all-fields-hidden],
+[data-slot="card"]:has(> [data-slot="card-content"]:empty),
+[data-slot="card"]:has(> [data-slot="card-content"] > [data-product-required-guard]:empty) {
     display: none;
 }
 
-[data-slot="field"]:has(.product-color-combinations-card) > [data-slot="field-label"] {
-    display: none;
+/* ECOMM-187: el nombre del producto es obligatorio; el campo nativo no lo indica. */
+label[for="field-name"]::after,
+label[for="name"]:where([data-slot="field-label"])::after {
+    content: " *";
+    color: var(--destructive);
 }

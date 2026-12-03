@@ -21,4 +21,5 @@ export class MarketplaceReservation extends VendureEntity {
     @Column({ type: 'jsonb', default: () => "'[]'" }) extensions: ReservationExtension[];
 }
 
-export type ReservationExtension = { from: string; to: string; hours: number; reason: string; by: string; at: string };
+/** `minutes`: tiempo sumado desde el contador del despacho (ECOMM-154); sin él, `hours` es el plazo nuevo desde ese momento. */
+export type ReservationExtension = { from: string; to: string; hours: number; minutes?: number; reason: string; by: string; at: string };

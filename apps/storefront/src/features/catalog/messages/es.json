@@ -84,6 +84,7 @@
     "demoOperations": "El modo demo no permite operaciones reales.",
     "cartError": "No se pudo consultar el carrito.",
     "cartEmpty": "Tu carrito todavía está vacío.",
+    "browseFootwear": "Explorar calzado",
     "cartReserveHelp": "La reserva de hasta 45 minutos empieza al confirmar cliente y envío. Añadir al carrito todavía no bloquea existencias.",
     "total": "Total",
     "checkout": "Completar datos y reservar",
@@ -151,6 +152,10 @@
     "quoteAskWhatsapp": "Consultar por WhatsApp",
     "chooseCombination": "Elige la combinación ({count, plural, one {# disponible} other {# disponibles}})",
     "combinationChangesOthers": "Esta opción también cambia otra propiedad del modelo",
-    "sizesLabel": "Tallas"
+    "sizesLabel": "Tallas",
+    "proofRequiredHint": "Los campos con * son obligatorios.",
+    "proofFileRequired": "Adjunta el comprobante (imagen o PDF).",
+    "referenceRequired": "Escribe el número de referencia (de 3 a 100 caracteres).",
+    "bankRequired": "Escribe el banco o la entidad emisora (de 3 a 150 caracteres)."
   }
 }

@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { UseFormReturn } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     FormControl,
     FormDescription,
@@ -30,6 +30,10 @@ const MODALITIES: Array<[Modality, string]> = [
 /** Campos de una cuenta bancaria: institución de la lista, tipo, número y titular (ECOMM-95). */
 function AccountFields({ form, prefix, institutions }: { form: UseFormReturn<SellerFormData>; prefix: AccountPrefix; institutions: string[] }) {
     const t = useTranslations('SellerRegistration');
+    const accountTypeOptions = [
+        { value: 'AHORROS', label: t('accountSavings') },
+        { value: 'CORRIENTE', label: t('accountChecking') },
+    ];
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField
@@ -53,12 +57,24 @@ function AccountFields({ form, prefix, institutions }: { form: UseFormReturn<Sel
                 render={({ field }) => (
                     <FormItem>
                         <FormLabel>{t('accountTypeLabel')}</FormLabel>
-                        <FormControl>
-                            <NativeSelect value={field.value || 'AHORROS'} onChange={(e) => field.onChange(e.target.value)} className="w-full">
-                                <NativeSelectOption value="AHORROS">{t('accountSavings')}</NativeSelectOption>
-                                <NativeSelectOption value="CORRIENTE">{t('accountChecking')}</NativeSelectOption>
-                            </NativeSelect>
-                        </FormControl>
+                        <Select
+                            value={field.value || 'AHORROS'}
+                            onValueChange={(v) => field.onChange(v ?? 'AHORROS')}
+                            items={accountTypeOptions}
+                        >
+                            <FormControl>
+                                <SelectTrigger className="min-h-11 w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                {accountTypeOptions.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                         <FormMessage />
                     </FormItem>
                 )}
@@ -71,7 +87,7 @@ function AccountFields({ form, prefix, institutions }: { form: UseFormReturn<Sel
                     <FormItem className="sm:col-span-2">
                         <FormLabel>{t('accountNumberLabel')}</FormLabel>
                         <FormControl>
-                            <Input placeholder={t('accountNumberPlaceholder')} inputMode="numeric" {...field} value={field.value ?? ''} />
+                            <Input placeholder={t('accountNumberPlaceholder')} inputMode="numeric" data-openreplay-obscured="" {...field} value={field.value ?? ''} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -103,6 +119,7 @@ function AccountFields({ form, prefix, institutions }: { form: UseFormReturn<Sel
                                 placeholder="1790012345001"
                                 inputMode="numeric"
                                 maxLength={13}
+                                data-openreplay-obscured=""
                                 name={field.name}
                                 ref={field.ref}
                                 onBlur={field.onBlur}
@@ -128,10 +145,10 @@ export function PaymentsStep({ form, institutions }: { form: UseFormReturn<Selle
         void form.trigger('transferenciaBancaria');
     };
     return (
-            <div className="space-y-6 animate-in fade-in-50 duration-200">
+            <div className="space-y-6 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
                 <div className="border-b pb-3">
                     <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-                        <Landmark className="h-5 w-5 text-primary" />
+                        <Landmark className="h-5 w-5 text-primary" aria-hidden="true" />
                         {t('step4Title')}
                     </h3>
                     <p className="text-xs text-muted-foreground">

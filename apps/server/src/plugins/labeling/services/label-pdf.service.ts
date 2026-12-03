@@ -11,7 +11,9 @@ import sharp from 'sharp';
 import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
 import { LABELING_OPTIONS, LabelingOptions } from '../labeling.options';
 import { LabelCodeService } from './label-code.service';
-import { labelFields, labelSheetMetrics, renderLabel, LabelVariant } from '../shared/label-renderer';
+import { labelFields, labelSheetMetrics, renderLabelBase, LabelVariant } from '../shared/label-renderer';
+import { isLabelField, validLabelLink } from '../shared/label-fields';
+import { labelBusiness } from './label-business';
 import { code128Options, QR_OPTIONS } from '../shared/label-symbols';
 
 /**
@@ -42,6 +44,9 @@ export class LabelPdfService {
         };
         inspectImages(design);
         for (const object of design.objects) {
+            // ECOMM-142: el QR de un enlace solo con https; una variable desconocida no se acepta.
+            if (object.data?.field !== undefined && !isLabelField(object.data.field)) throw new UserInputError('La plantilla usa una variable desconocida.');
+            if (object.data?.field === 'qrLink' && !validLabelLink(object.data.link)) throw new UserInputError('El QR de un enlace necesita una dirección https de hasta 300 caracteres.');
             const image = object.data?.image || object.src;
             if (image && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new UserInputError('Las imágenes fijas deben ser PNG, JPG o WebP incorporados en la plantilla.');
             if (object.type === 'image' && object.src && !object.data?.image) throw new UserInputError('Vuelve a incorporar la imagen fija en su área.');
@@ -53,16 +58,32 @@ export class LabelPdfService {
         for (const item of input.items) if (!await this.variants.findOne(ctx, item.variantId)) throw new ForbiddenError();
 
     }
-    private async image(asset?: Asset | null) {
+    /**
+     * Foto o logo para la etiqueta. ECOMM-142: se reduce a 800 px (la etiqueta se dibuja a 12 px por mm) y se guarda en
+     * caché durante el trabajo: las variantes de un producto comparten foto y todas comparten el logo.
+     */
+    private async image(asset: Asset | null | undefined, cache: Map<string, Promise<{ preview: string } | null>>, kind: 'photo' | 'logo') {
         if (!asset) return null;
         // ECOMM-102: se lee del almacenamiento de imágenes configurado (disco o Cloudinary), no de una carpeta local.
         if (!/\.(png|jpe?g|webp)$/i.test(asset.preview) || asset.preview.split(/[\\/]/).includes('..')) return null;
-        const data = await this.config.assetOptions.assetStorageStrategy.readFileToBuffer(asset.preview);
-        if (data.byteLength > 5_000_000) throw new Error('La imagen supera 5 MB.');
-        const value = await sharp(data, { limitInputPixels: 20000000 }).png().toBuffer();
-        return { preview: `data:image/png;base64,${value.toString('base64')}` };
+        const key = `${kind}:${asset.preview}`;
+        if (!cache.has(key)) cache.set(key, (async () => {
+            const data = await this.config.assetOptions.assetStorageStrategy.readFileToBuffer(asset.preview);
+            if (data.byteLength > 5_000_000) throw new Error('La imagen supera 5 MB.');
+            const resized = sharp(data, { limitInputPixels: 20000000 }).rotate().resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true });
+            // Las fotos van en JPEG (mucho más livianas); los logos en PNG para conservar la transparencia.
+            const value = kind === 'photo' ? await resized.flatten({ background: '#ffffff' }).jpeg({ quality: 85 }).toBuffer() : await resized.png().toBuffer();
+            return { preview: `data:image/${kind === 'photo' ? 'jpeg' : 'png'};base64,${value.toString('base64')}` };
+        })());
+        return cache.get(key)!;
     }
-    async build(ctx: RequestContext, input: any) {
+
+    /**
+     * Genera el PDF de etiquetas. ECOMM-142: la etiqueta de cada variante se dibuja una sola vez; solo el QR de alistamiento
+     * cambia entre pares y se pone encima. Las imágenes repetidas se incrustan una vez en el PDF y `onProgress` informa el
+     * avance (0–100) para la barra de la vista previa.
+     */
+    async build(ctx: RequestContext, input: any, onProgress?: (percent: number) => unknown) {
         const metrics = labelSheetMetrics(input.draft, input.layout);
         const mm = (value: number) => value * 72 / 25.4;
         const name = `etiquetas-${randomUUID()}.pdf`;
@@ -77,10 +98,20 @@ export class LabelPdfService {
         written.catch(() => {});
         const assertWritable = () => { if (writeError) throw writeError; };
         doc.pipe(output);
+        // pdfkit reutiliza una imagen abierta con `openImage` (se incrusta una sola vez); sus tipos no lo declaran.
+        const openImage = (data: Buffer) => (doc as unknown as { openImage(src: Buffer): Buffer }).openImage(data);
         let index = 0;
         let pairIndex = 0;
+        const total = input.items.reduce((sum: number, item: any) => sum + item.quantity, 0);
+        let reported = -1;
+        const progress = async (done: number) => {
+            const percent = Math.min(99, Math.floor(done / Math.max(1, total) * 100));
+            if (percent >= reported + 5) { reported = percent; await onProgress?.(percent); }
+        };
         try {
+            await onProgress?.(0);
             const design = JSON.parse(input.draft.design);
+            const cutMarks = design.cutMarks === true;
             const normalizeImages = async (value: any) => {
                 if (!value || typeof value !== 'object') return;
                 for (const [key, child] of Object.entries(value)) {
@@ -91,34 +122,45 @@ export class LabelPdfService {
             await normalizeImages(design);
             const draft = { ...input.draft, design: JSON.stringify(design) };
             const seller = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: ctx.channelId } }, relations: ['logo'] });
+            const images = new Map<string, Promise<{ preview: string } | null>>();
+            const logo = await this.image(seller?.logo, images, 'logo');
+            const business = seller ? labelBusiness(seller, this.options.storefrontUrl) : null;
+            // La etiqueta se dibuja a 4 px por unidad del diseño y se estira a la celda de la hoja.
+            const toMmX = metrics.labelWidthMm / (input.draft.widthMm * 4);
+            const toMmY = metrics.labelHeightMm / (input.draft.heightMm * 4);
+            const capacity = input.layout.columns * input.layout.rows;
             for (const item of input.items) {
+                if (!item.quantity) continue;
                 const raw = await this.variants.findOne(ctx, item.variantId, ['product', 'product.featuredAsset', 'featuredAsset', 'options.group', 'options.translations']);
                 if (!raw) throw new Error('La variante ya no pertenece al almacén.');
-                const variant = { ...raw, options: translatedOptions(raw.options, ctx.languageCode), product: { ...raw.product, featuredAsset: await this.image(raw.product.featuredAsset) }, featuredAsset: await this.image(raw.featuredAsset), businessLogo: { status: seller?.logo ? 'AVAILABLE' : 'MISSING', logo: await this.image(seller?.logo), candidates: [] } } as unknown as LabelVariant;
+                const variant = { ...raw, options: translatedOptions(raw.options, ctx.languageCode), product: { ...raw.product, featuredAsset: await this.image(raw.product.featuredAsset, images, 'photo') }, featuredAsset: await this.image(raw.featuredAsset, images, 'photo'), businessLogo: { status: seller?.logo ? 'AVAILABLE' : 'MISSING', logo, candidates: [], business } } as unknown as LabelVariant;
                 const barcode = (await bwipjs.toBuffer(code128Options(labelFields(variant).codigoBarras || raw.sku))).toString('base64');
-                let rendered = '';
+                const base = await renderLabelBase(draft, variant, { barcode: `data:image/png;base64,${barcode}` });
+                const baseImage = openImage(Buffer.from(base.image.split(',')[1], 'base64'));
+                const perPair = item.copiesPerPair === 2 ? 2 : 1;
+                const codes = await this.labelCodes.issueMany(ctx, variant.id, input.batchCode, pairIndex, Math.ceil(item.quantity / perPair));
+                pairIndex += codes.length;
+                let qrImage: Buffer | null = null;
                 for (let copy = 0; copy < item.quantity; copy++) {
-                    if (copy % (item.copiesPerPair === 2 ? 2 : 1) === 0) {
-                        const code = await this.labelCodes.issue(ctx, variant.id, input.batchCode, pairIndex++);
-                        const qr = (await bwipjs.toBuffer({ ...QR_OPTIONS, text: code })).toString('base64');
-                        rendered = await renderLabel(draft, variant, code, { barcode: `data:image/png;base64,${barcode}`, qr: `data:image/png;base64,${qr}` });
-                    }
-                    const capacity = input.layout.columns * input.layout.rows;
+                    if (copy % perPair === 0 && base.qr.length) qrImage = openImage(await bwipjs.toBuffer({ ...QR_OPTIONS, text: codes[copy / perPair | 0] }));
                     if (index && index % capacity === 0) doc.addPage();
                     const position = index % capacity;
                     const x = input.layout.marginLeftMm + position % input.layout.columns * metrics.labelWidthMm;
                     const y = input.layout.marginTopMm + Math.floor(position / input.layout.columns) * metrics.labelHeightMm;
-                    doc.image(Buffer.from(rendered.split(',')[1], 'base64'), mm(x), mm(y), { width: mm(metrics.labelWidthMm), height: mm(metrics.labelHeightMm) });
-                    if (JSON.parse(input.draft.design).cutMarks) for (const cx of [x, x + metrics.labelWidthMm]) for (const cy of [y, y + metrics.labelHeightMm]) { doc.lineWidth(0.4).moveTo(mm(cx - 1.5), mm(cy)).lineTo(mm(cx + 1.5), mm(cy)).stroke(); doc.moveTo(mm(cx), mm(cy - 1.5)).lineTo(mm(cx), mm(cy + 1.5)).stroke(); }
+                    doc.image(baseImage, mm(x), mm(y), { width: mm(metrics.labelWidthMm), height: mm(metrics.labelHeightMm) });
+                    if (qrImage) for (const place of base.qr) doc.image(qrImage, mm(x + place.left * toMmX), mm(y + place.top * toMmY), { width: mm(place.size * toMmX), height: mm(place.size * toMmY) });
+                    if (cutMarks) for (const cx of [x, x + metrics.labelWidthMm]) for (const cy of [y, y + metrics.labelHeightMm]) { doc.lineWidth(0.4).moveTo(mm(cx - 1.5), mm(cy)).lineTo(mm(cx + 1.5), mm(cy)).stroke(); doc.moveTo(mm(cx), mm(cy - 1.5)).lineTo(mm(cx), mm(cy + 1.5)).stroke(); }
                     index++;
-                    await new Promise<void>(resolve => setImmediate(resolve));
+                    if (index % 25 === 0) await new Promise<void>(resolve => setImmediate(resolve));
                     assertWritable();
                 }
+                await progress(index);
             }
             assertWritable();
             doc.end(); await written;
             await this.labelCodes.complete(ctx, input.batchCode);
-            return { name, labels: index, pages: Math.ceil(index / (input.layout.columns * input.layout.rows)), labelWidthMm: metrics.labelWidthMm, labelHeightMm: metrics.labelHeightMm };
+            await onProgress?.(100);
+            return { name, labels: index, pages: Math.ceil(index / capacity), labelWidthMm: metrics.labelWidthMm, labelHeightMm: metrics.labelHeightMm };
         } catch (error) { doc.destroy(); output.destroy(); await unlink(target).catch(() => {}); throw error; }
     }
 }

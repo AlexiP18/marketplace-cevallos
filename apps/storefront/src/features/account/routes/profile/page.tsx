@@ -1,6 +1,10 @@
 import type {Metadata} from 'next';
 import {getActiveCustomer} from '@/features/account/customer';
 import {getCustomerContact} from '@/features/account/identity';
+import {PurchaseInProgressQuery} from '@/features/account/graphql';
+import {query} from '@/platform/vendure/api';
+import {Link} from '@/platform/i18n/navigation';
+import {LockKeyhole} from 'lucide-react';
 import { ChangePasswordForm } from './change-password-form';
 import { EditProfileForm } from './edit-profile-form';
 import { EditEmailForm } from './edit-email-form';
@@ -16,7 +20,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProfilePage() {
-    const [customer, contact] = await Promise.all([getActiveCustomer(), getCustomerContact()]);
+    const [customer, contact, purchase] = await Promise.all([
+        getActiveCustomer(),
+        getCustomerContact(),
+        query(PurchaseInProgressQuery, {}, {useAuthToken: true}).then(result => result.data.activeCustomerPurchaseInProgress).catch(() => null),
+    ]);
+    const locked = Boolean(purchase);
     const locale = await getRouteLocale();
     const t = await getTranslations({locale, namespace: 'Account'});
 
@@ -29,9 +38,18 @@ export default async function ProfilePage() {
                 </p>
             </div>
 
-            <EditProfileForm customer={customer} contact={contact} />
+            {/* ECOMM-170: el servidor rechaza el cambio igual; aquí se explica y se desactivan los formularios. */}
+            {purchase && <div role="status" data-purchase-in-progress className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
+                <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true"/>
+                <p>
+                    {t('profileLockedPurchase')}{' '}
+                    <Link href={`/account/orders/${purchase}`} className="font-medium underline underline-offset-4">{t('profileLockedOrder', {code: purchase})}</Link>
+                </p>
+            </div>}
 
-            <EditEmailForm currentEmail={customer?.emailAddress || ''} />
+            <EditProfileForm customer={customer} contact={contact} locked={locked} />
+
+            <EditEmailForm currentEmail={customer?.emailAddress || ''} locked={locked} />
 
             <ChangePasswordForm />
         </div>

@@ -1,6 +1,8 @@
 import { api, Button } from '@vendure/dashboard';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { passwordChangeProblem, type PasswordChangeForm } from './password-change-rules';
+import { useActionToast } from '../../shared/dashboard/action-toast';
+import { PasswordField } from '../../shared/dashboard/password-field';
 
 const changePasswordMutation = `mutation ChangeActiveAdministratorPassword($currentPassword: String!, $newPassword: String!) {
     changeActiveAdministratorPassword(currentPassword: $currentPassword, newPassword: $newPassword) { success errorCode message }
@@ -13,10 +15,10 @@ const empty: PasswordChangeForm = { current: '', next: '', confirmation: '' };
 export function AdministratorPasswordBlock() {
     const id = useId();
     const [form, setForm] = useState(empty);
-    const [visible, setVisible] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failed, setFailed] = useState(false);
+    useActionToast(message, setMessage, failed ? 'error' : 'success');
 
     // El campo «Contraseña» del formulario de Vendure la cambia sin pedir la actual; mientras este bloque esté en
     // pantalla se oculta (administrator-password.css) y la API rechaza ese camino.
@@ -46,10 +48,11 @@ export function AdministratorPasswordBlock() {
         if (event.key === 'Enter') { event.preventDefault(); if (!busy) void save(); }
     };
     const field = (key: keyof PasswordChangeForm, label: string, autoComplete: string, extra?: { invalid?: boolean; describedBy?: string }) => (
-        <label className="block text-sm font-medium" htmlFor={`${id}-${key}`}>{label}
-            <input
+        // El botón de ver queda fuera de la etiqueta: el nombre del campo es solo su texto.
+        <div className="text-sm font-medium">
+            <label htmlFor={`${id}-${key}`}>{label}</label>
+            <PasswordField
                 id={`${id}-${key}`}
-                type={visible ? 'text' : 'password'}
                 autoComplete={autoComplete}
                 value={form[key]}
                 maxLength={72}
@@ -57,9 +60,8 @@ export function AdministratorPasswordBlock() {
                 onKeyDown={submitOnEnter}
                 aria-invalid={extra?.invalid || undefined}
                 aria-describedby={extra?.describedBy}
-                className="mt-1 h-9 w-full rounded-md border bg-background px-3 font-normal aria-[invalid=true]:border-destructive"
             />
-        </label>
+        </div>
     );
 
     return <div className="space-y-4">
@@ -71,10 +73,6 @@ export function AdministratorPasswordBlock() {
         </div>
         {mismatch && <p id={`${id}-mismatch`} className="text-sm text-destructive">Las contraseñas no coinciden.</p>}
         {!mismatch && form.confirmation.length > 0 && form.next.length >= 8 && <p className="text-sm text-muted-foreground">Las contraseñas coinciden.</p>}
-        <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={visible} onChange={event => setVisible(event.target.checked)} /> Mostrar contraseñas
-        </label>
-        {message && <p role={failed ? 'alert' : 'status'} className={`text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{message}</p>}
         <Button type="button" disabled={busy} onClick={() => void save()}>{busy ? 'Cambiando…' : 'Cambiar contraseña'}</Button>
     </div>;
 }

@@ -31,15 +31,19 @@ export class CheckoutStockService {
                 (SELECT min(r."expiresAt") FROM marketplace_reservation r WHERE r."aggregateOrderId"=o.id) AS "legacyExpires"
                 FROM "order" o LEFT JOIN customer c ON c.id=o."customerId" LEFT JOIN marketplace_checkout_hold h ON h."orderId"=o.id
                 WHERE o.id=ANY($1::int[]) ORDER BY o.id FOR UPDATE OF o`,[ids]);
-            const lines=await repo.query(`SELECT l.id,l."orderId" AS "orderId",l."productVariantId" AS variant,l."sellerChannelId" AS channel,l.quantity,
-                v.enabled AND p.enabled AND v."deletedAt" IS NULL AND p."deletedAt" IS NULL AS enabled,v."trackInventory" AS tracking,
-                CASE WHEN v."useGlobalOutOfStockThreshold" THEN c."outOfStockThreshold" ELSE v."outOfStockThreshold" END AS threshold,
-                sp.status='ACTIVE' AS seller,
+            // ECOMM-182: propietarios y canales se calculan una vez por variante, no por cada carrito que la pide.
+            const lines=await repo.query(`WITH cart AS MATERIALIZED (
+                SELECT id,"orderId","productVariantId","sellerChannelId",quantity FROM order_line WHERE "orderId"=ANY($1::int[])
+            ), variant AS MATERIALIZED (
+                SELECT v.id,v.enabled AND p.enabled AND v."deletedAt" IS NULL AND p."deletedAt" IS NULL AS enabled,v."trackInventory" AS tracking,
+                v."useGlobalOutOfStockThreshold" AS "useGlobal",v."outOfStockThreshold" AS threshold,
                 (SELECT count(*) FROM seller_profile owner JOIN product_variant_channels_channel vc ON vc."channelId"=owner."channelId" WHERE vc."productVariantId"=v.id) AS owners,
                 ARRAY(SELECT vc."channelId" FROM product_variant_channels_channel vc JOIN product_channels_channel pc ON pc."productId"=p.id AND pc."channelId"=vc."channelId" WHERE vc."productVariantId"=v.id) AS channels
-                FROM order_line l JOIN product_variant v ON v.id=l."productVariantId" JOIN product p ON p.id=v."productId"
-                LEFT JOIN channel c ON c.id=l."sellerChannelId" LEFT JOIN seller_profile sp ON sp."channelId"=c.id
-                WHERE l."orderId"=ANY($1::int[]) ORDER BY l.id`,[ids]);
+                FROM product_variant v JOIN product p ON p.id=v."productId" WHERE v.id IN (SELECT "productVariantId" FROM cart)
+            ) SELECT l.id,l."orderId" AS "orderId",l."productVariantId" AS variant,l."sellerChannelId" AS channel,l.quantity,v.enabled,v.tracking,
+                CASE WHEN v."useGlobal" THEN c."outOfStockThreshold" ELSE v.threshold END AS threshold,sp.status='ACTIVE' AS seller,v.owners,v.channels
+                FROM cart l JOIN variant v ON v.id=l."productVariantId"
+                LEFT JOIN channel c ON c.id=l."sellerChannelId" LEFT JOIN seller_profile sp ON sp."channelId"=c.id ORDER BY l.id`,[ids]);
             const globalTracking=(await this.settings.getSettings(tx)).trackInventory;
             const decisions=new Map<number,StockDecision>(),eligible:StockRequest[]=[];
             const unique=new Map(requests.map(request=>[request.orderId,request]));
@@ -63,14 +67,16 @@ export class CheckoutStockService {
                 else eligible.push({orderId:request.orderId,actor:Number(request.ctx.activeUserId||0),channel:request.ctx.channel,lines:items});
             }
             const accepted=await this.inventory.allocate(tx,eligible),expiresAt=new Date(Date.now()+ttl);
-            const created:MarketplaceCheckoutHold[]=[];
+            const created:Array<{orderId:number;cartVersion:string;context:ReturnType<RequestContext['serialize']>}>=[];
             for (const request of eligible) {
                 if (accepted.has(request.orderId)) {
-                    created.push(new MarketplaceCheckoutHold({orderId:request.orderId,expiresAt,status:'PENDING',message:'',cartVersion:orders.find((row:any)=>row.id===request.orderId).version,context:unique.get(request.orderId)!.ctx.serialize()}));
+                    created.push({orderId:request.orderId,cartVersion:orders.find((row:any)=>row.id===request.orderId).version,context:unique.get(request.orderId)!.ctx.serialize()});
                     decisions.set(request.orderId,{orderId:request.orderId,stockConfirmed:true,preparing:true,expiresAt:expiresAt.toISOString()});
                 } else decisions.set(request.orderId,{orderId:request.orderId,stockConfirmed:false,errorCode:'INSUFFICIENT_STOCK',message:'No hay suficientes pares en las perchas activas del almacén.'});
             }
-            if (created.length) await this.connection.getRepository(tx,MarketplaceCheckoutHold).insert(created);
+            // ECOMM-182: una sola sentencia para el lote; TypeORM arma y enlaza cada columna de cada retención.
+            if (created.length) await repo.query(`INSERT INTO marketplace_checkout_hold("orderId","expiresAt",status,message,"cartVersion",context)
+                SELECT h."orderId",$2,'PENDING','',h."cartVersion",h.context FROM jsonb_to_recordset($1::jsonb) AS h("orderId" int,"cartVersion" text,context jsonb)`,[JSON.stringify(created),expiresAt]);
             return decisions;
         });
     }

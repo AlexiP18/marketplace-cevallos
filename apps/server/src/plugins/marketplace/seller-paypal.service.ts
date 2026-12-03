@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ForbiddenError, isGraphQlErrorResult, Logger, Order, OrderService, Permission, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
+import { ForbiddenError, ID, isGraphQlErrorResult, Logger, Order, OrderService, Permission, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import { SellerProfile } from '../multivendor/entities/seller-profile.entity';
 import {
     captureOrRetrievePayPalOrder, createPayPalOrder, parseEnvironment, PayPalCredentials,
@@ -101,8 +101,8 @@ export class SellerPayPalService {
     }
 
     /** Pedido del taller dentro del pedido activo del comprador, bloqueado y sin pagos previos. */
-    private async sellerOrder(tx: RequestContext, ctx: RequestContext, channelCode: string) {
-        const id = ctx.session?.activeOrderId;
+    private async sellerOrder(tx: RequestContext, ctx: RequestContext, channelCode: string, orderId?: ID) {
+        const id = orderId ?? ctx.session?.activeOrderId;
         if (!id) throw new ForbiddenError();
         const parent = await this.connection.getRepository(tx, Order).findOne({ where: { id }, relations: ['customer.user'] });
         if (!parent || parent.state !== 'ArrangingPayment' || (parent.customer?.user && String(parent.customer.user.id) !== String(ctx.activeUserId))) throw new ForbiddenError();
@@ -118,9 +118,9 @@ export class SellerPayPalService {
         return { child, channelId: Number(profile.channel.id) };
     }
 
-    async createOrder(ctx: RequestContext, channelCode: string) {
+    async createOrder(ctx: RequestContext, channelCode: string, orderId?: ID) {
         return this.connection.withTransaction(ctx, async tx => {
-            const { child, channelId } = await this.sellerOrder(tx, ctx, channelCode);
+            const { child, channelId } = await this.sellerOrder(tx, ctx, channelCode, orderId);
             if (child.state !== 'ArrangingPayment' || child.payments.some(p => ['Settled', 'Authorized'].includes(p.state))) throw new UserInputError('La parte de este taller ya está pagada o no admite pagos.');
             const credentials = await this.credentials(tx, channelId);
             return createPayPalOrder(credentials, { amount: child.totalWithTax, currencyCode: child.currencyCode, orderCode: child.code }, this.fetchImpl);
@@ -128,9 +128,9 @@ export class SellerPayPalService {
     }
 
     /** Captura y verifica el pago de PayPal y lo registra en el pedido del taller. Idempotente por captura. */
-    async capture(ctx: RequestContext, channelCode: string, paypalOrderId: string) {
+    async capture(ctx: RequestContext, channelCode: string, paypalOrderId: string, orderId?: ID) {
         return this.connection.withTransaction(ctx, async tx => {
-            const { child, channelId } = await this.sellerOrder(tx, ctx, channelCode);
+            const { child, channelId } = await this.sellerOrder(tx, ctx, channelCode, orderId);
             const settled = child.payments.filter(p => ['Settled', 'Authorized'].includes(p.state));
             if (settled.some(p => p.metadata?.paypalOrderId === paypalOrderId)) return true;
             if (child.state !== 'ArrangingPayment' || settled.length) throw new UserInputError('La parte de este taller ya está pagada o no admite pagos.');

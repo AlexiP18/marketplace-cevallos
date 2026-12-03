@@ -15,7 +15,8 @@ function setup({ options = {}, takenEmail = false, takenSlug = false, takenChann
     const repos = {
         User: { findOne: async () => takenEmail ? { id: 1 } : null },
         Administrator: { findOne: async () => null },
-        SellerProfile: { findOne: async () => takenSlug ? { id: 1 } : null, save: async value => { calls.saved.push(value); return value; } },
+        // ECOMM-184: el slug se busca entre los actuales y los anteriores de todos los talleres.
+        SellerProfile: { findOne: async () => null, find: async () => takenSlug ? [{ id: 1, slug: 'taller-uno', previousSlugs: [], channel: { id: 7 } }] : [], save: async value => { calls.saved.push(value); return value; } },
         Channel: { findOne: async () => takenChannel ? { id: 1 } : null },
         // ECOMM-95: el registro exige una institución activa del catálogo.
         FinancialInstitution: { find: async () => [{ id: 1, name: 'Banco' }, { id: 2, name: 'B' }] },
@@ -36,6 +37,8 @@ function setup({ options = {}, takenEmail = false, takenSlug = false, takenChann
         { create: async () => ({ apiType: 'admin' }) },
         { authOptions: { superadminCredentials: { identifier: 'superadmin' } } },
         { publish: async event => { calls.events.push(event); } },
+        // ECOMM-134: consentimientos aceptados; su validación tiene pruebas propias (seller-consent.test.cjs).
+        { verify: consents => { calls.consents = consents; return []; }, record: async () => [], document: () => null },
         options,
     );
     return { service, calls };

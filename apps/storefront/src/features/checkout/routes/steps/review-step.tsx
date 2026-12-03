@@ -38,7 +38,7 @@ interface ReviewStepProps {
 export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStepProps) {
   const t = useTranslations("Checkout");
   const handleStale = useStaleDeploymentHandler();
-  const { order, paymentMethods, selectedPaymentMethodCode, isGuest } =
+  const { order, paymentMethods, selectedPaymentMethodCode, workshopPaymentKinds, isGuest } =
     useCheckout();
   const client = useQueryClient();
   const jobRef = useRef<string | undefined>(jobId);
@@ -54,8 +54,12 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
   const PaymentIcon = paymentKind ? PAYMENT_ICONS[paymentKind] : CreditCard;
 
   // ECOMM-123: el medio elegido; «Pagar a cada taller» solo si el carrito tiene talleres distintos.
+  // ECOMM-156: con varios talleres, el medio de cada uno.
+  const byWorkshop = workshops.filter((workshop) => workshopPaymentKinds[workshop.code]).map((workshop) => t("payKindsByWorkshop", { kind: t(`paymentKind.${workshopPaymentKinds[workshop.code]}`), workshop: workshop.name }));
   const selectedPaymentMethod = paymentKind
-    ? { name: t(`paymentKind.${paymentKind}`), description: multiple ? t("payEachWorkshopShort", { count: workshops.length }) : t("payWorkshopShort", { workshop: workshops[0]?.name ?? "" }) }
+    ? multiple && byWorkshop.length
+      ? { name: byWorkshop.join(" · "), description: t("payEachWorkshopShort", { count: workshops.length }) }
+      : { name: t(`paymentKind.${paymentKind}`), description: multiple ? t("payEachWorkshopShort", { count: workshops.length }) : t("payWorkshopShort", { workshop: workshops[0]?.name ?? "" }) }
     : paymentMethods.find((method) => method.code === selectedPaymentMethodCode);
   const shippingLine = order.shippingLines?.[0];
   // ECOMM-123: lo elegido en el paso 2 con transportista, servicio y plazo de cada taller (ECOMM-118), o el envío comunitario.
@@ -64,16 +68,16 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
     const data = quote.data;
     if (!data?.selected) return [];
     const find = (options: ShippingOption[], carrierId: string) => options.find((option) => option.carrierId === carrierId);
-    if (data.selected.community) {
-      const pick = data.selected.choices[0];
-      const option = pick && data.community?.options.find((item) => item.carrierId === pick.carrierId && item.consolidatorChannelId === pick.channelId);
-      return option ? [{ key: "community", label: t("communityChosen", { consolidator: option.consolidator }), option }] : [];
-    }
-    return data.groups.flatMap((group) => {
+    // ECOMM-156: el envío comunitario del grupo y, aparte, el de cada taller que va por separado.
+    const communityIds = data.community?.channelIds ?? [];
+    const communityPick = data.selected.community ? data.selected.choices.find((choice) => communityIds.includes(choice.channelId)) : undefined;
+    const communityOption = communityPick && data.community?.options.find((item) => item.carrierId === communityPick.carrierId);
+    const community = communityOption ? [{ key: "community", label: t("communityChosenTurn"), option: communityOption }] : [];
+    return [...community, ...data.groups.filter((group) => !communityIds.includes(group.channelId) || !data.selected?.community).flatMap((group) => {
       const pick = data.selected?.choices.find((choice) => choice.channelId === group.channelId);
       const option = pick && find(group.options, pick.carrierId);
       return option ? [{ key: group.channelId, label: group.workshop, option }] : [];
-    });
+    })];
   })();
 
   const ready = Boolean(order.shippingAddress && order.shippingLines?.length && selectedPaymentMethodCode);
@@ -285,7 +289,36 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
             <PaymentIcon className={`h-5 w-5 ${isManual ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
             <h4 className="font-medium">{t("paymentMethod")}</h4>
           </div>
-          {selectedPaymentMethod ? (
+          {paymentKind && multiple && byWorkshop.length ? (
+            // ECOMM-167: con varios talleres, una fila por taller con su medio de pago (antes, todo en una sola línea).
+            <div className="text-sm space-y-3">
+              <ul className="divide-y rounded-md border bg-muted/30" aria-label={t("paymentMethod")} data-review-payments>
+                {workshops.map((workshop) => {
+                  const kind = workshopPaymentKinds[workshop.code];
+                  const KindIcon = kind ? PAYMENT_ICONS[kind] : CreditCard;
+                  return (
+                    <li key={workshop.code} className="flex items-center gap-2.5 p-2" data-review-payment={workshop.code}>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden="true"><KindIcon className="size-4" /></span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{workshop.name}</span>
+                        <span className="block text-xs text-muted-foreground">{kind ? t(`paymentKind.${kind}`) : t("noPaymentMethod")}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-muted-foreground">{t("payEachWorkshopShort", { count: workshops.length })}</p>
+              <Button
+                disabled={loading || reserved}
+                variant="outline"
+                size="sm"
+                onClick={() => onEditStep("payment")}
+              >
+                <Edit className="h-4 w-4 mr-1" />
+                {t("edit")}
+              </Button>
+            </div>
+          ) : selectedPaymentMethod ? (
             <div className="text-sm space-y-3">
               <div>
                 <div className="flex items-center gap-2">

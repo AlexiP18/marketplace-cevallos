@@ -20,7 +20,6 @@
     "build:worker": "vendure build worker",
     "build:dashboard": "vendure build dashboard",
     "reset:superadmin": "ts-node src/reset-superadmin-password.ts",
-    "assets:cloudinary": "ts-node -T src/migrate-assets-to-cloudinary.ts",
     "start:server": "node ./dist/index.js",
     "start:worker": "node ./dist/index-worker.js",
     "start:general-worker": "MARKETPLACE_WORKER_ROLE=general node ./dist/index-worker.js",
@@ -39,7 +38,9 @@
     "test:support": "node --test test/support.test.cjs",
     "test:pdf": "node --test test/pdf-documents.test.cjs",
     "test:shipping": "node --test test/warehouse-shipping.test.cjs test/combined-shipping-preference.test.cjs",
-    "test:security": "node --test test/jwt-token.test.cjs test/administrator-password.test.cjs"
+    "test:security": "node --test test/jwt-token.test.cjs test/administrator-password.test.cjs",
+    "test:coupons": "node test/run-isolated.cjs coupons.integration.ts",
+    "test:reputation-cases": "node test/run-isolated.cjs reputation-cases.integration.ts"
   },
   "dependencies": {
     "@formepdf/core": "0.25.0",
@@ -63,6 +64,7 @@
     "pg": "8.23.0",
     "pg-query-stream": "^4.17.1",
     "qrcode": "^1.5.4",
+    "recharts": "^2.15.4",
     "sharp": "^0.35.5",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },

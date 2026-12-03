@@ -3,6 +3,8 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
 import { PAYMENT_URL_MAX_LENGTH, safePaymentUrl } from '../digital-wallets';
+import { useActionToast } from '../../shared/dashboard/action-toast';
+import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 
 type Option = { code: string; name: string };
 type Wallet = { wallet: string; name: string; qr: SellerLogo | null; paymentUrl: string | null };
@@ -28,9 +30,12 @@ function SellerPayPalCard() {
     const key = ['seller-paypal', activeChannel?.id];
     const { data, error, isLoading } = useQuery({ queryKey: key, queryFn: () => api.query(payPalQuery) as Promise<{ currentSellerPayPal: PayPalStatus }> });
     const [editing, setEditing] = useState(false);
+    const [confirmDisconnect, setConfirmDisconnect] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(failure, setFailure, 'error');
     const status = data?.currentSellerPayPal;
 
     async function save(event: FormEvent<HTMLFormElement>) {
@@ -48,9 +53,8 @@ function SellerPayPalCard() {
     }
 
     async function disconnect() {
-        if (!window.confirm('¿Desconectar PayPal? Tus compradores dejarán de ver PayPal como forma de pago.')) return;
         setBusy(true); setMessage(''); setFailure('');
-        try { await api.mutate(removePayPal, {}); await client.invalidateQueries({ queryKey: key }); setMessage('PayPal desconectado.'); }
+        try { await api.mutate(removePayPal, {}); setConfirmDisconnect(false); await client.invalidateQueries({ queryKey: key }); setMessage('PayPal desconectado.'); }
         catch (cause) { setFailure(reason(cause, 'No se pudo desconectar PayPal.')); }
         finally { setBusy(false); }
     }
@@ -69,7 +73,7 @@ function SellerPayPalCard() {
                 <p className="font-mono text-xs text-muted-foreground">Client ID: {status.clientId}</p>
                 {status.verifiedAt && <p className="text-xs text-muted-foreground">Verificado el {new Date(status.verifiedAt).toLocaleString('es-EC')}</p>}
                 {status.environment === 'sandbox' && <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">Estás en modo de pruebas: los compradores no podrán pagarte con dinero real hasta que conectes credenciales live.</p>}
-                <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setEditing(true)} disabled={busy}>Cambiar credenciales</Button><Button type="button" variant="outline" onClick={disconnect} disabled={busy}>Desconectar</Button></div>
+                <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setEditing(true)} disabled={busy}>Cambiar credenciales</Button><Button type="button" variant="outline" onClick={() => setConfirmDisconnect(true)} disabled={busy}>Desconectar</Button></div>
             </div>}
             {status?.available && (!status.configured || editing) && <form className="space-y-4" onSubmit={save}>
                 <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
@@ -84,8 +88,16 @@ function SellerPayPalCard() {
                 <label className="block">Secret<input name="clientSecret" required type="password" autoComplete="new-password" spellCheck={false} className={`${inputClass} font-mono`} /></label>
                 <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{busy ? 'Verificando con PayPal…' : 'Verificar y guardar'}</Button>{editing && <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={busy}>Cancelar</Button>}</div>
             </form>}
-            {message && <p role="status" className="text-muted-foreground">{message}</p>}
-            {failure && <p role="alert" className="text-destructive">{failure}</p>}
+            <ConfirmDialog
+                open={confirmDisconnect}
+                onOpenChange={setConfirmDisconnect}
+                title="Desconectar PayPal"
+                description="Tus compradores dejarán de ver PayPal como forma de pago y se borrarán las credenciales guardadas. Para volver a usarlo tendrás que conectarlo de nuevo."
+                confirmLabel={busy ? 'Desconectando…' : 'Desconectar'}
+                variant="destructive"
+                busy={busy}
+                onConfirm={disconnect}
+            />
         </CardContent>
     </Card>;
 }
@@ -99,6 +111,8 @@ function DigitalWalletsPage() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    useActionToast(message, setMessage, 'success');
+    useActionToast(failure, setFailure, 'error');
 
     useEffect(() => {
         if (data) setDrafts(Object.fromEntries(data.currentSellerDigitalWallets.map(wallet => [wallet.wallet, { qr: wallet.qr, url: wallet.paymentUrl ?? '' }])));
@@ -131,6 +145,10 @@ function DigitalWalletsPage() {
     if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="p-6 text-sm text-destructive">{error instanceof Error ? error.message : 'No se pudieron cargar las billeteras digitales.'}</p>;
     return <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <div>
+            <h1 className="text-2xl font-semibold">Cobros</h1>
+            <p className="text-sm text-muted-foreground">Configura PayPal y tus billeteras digitales para recibir los pagos de tus pedidos.</p>
+        </div>
         <SellerPayPalCard />
         <Card>
             <CardHeader>
@@ -165,8 +183,6 @@ function DigitalWalletsPage() {
                 })}
                 <div className="flex flex-wrap items-center gap-3">
                     <Button type="button" onClick={save} disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button>
-                    {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-                    {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
                 </div>
             </CardContent>
         </Card>

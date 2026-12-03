@@ -104,13 +104,15 @@ export class CatalogAttribute {
         const qb = this.connection.getRepository(ctx, SearchIndexItem).createQueryBuilder('si')
             .innerJoin('footwear_catalog_attribute', 'fa', 'fa."variantId"=si.productVariantId')
             .innerJoin('product_variant', 'variant', 'variant.id=si.productVariantId AND variant."deletedAt" IS NULL')
-            .innerJoin('product', 'product', 'product.id=variant."productId" AND product."deletedAt" IS NULL')
+            // RNF-03: `si.productId` repite la relación por la variante. Sin esa igualdad PostgreSQL cruzaba cada producto con
+            // todas las filas del índice y evaluaba el texto del término en ese producto cruzado (17 × 145 filas por consulta).
+            .innerJoin('product', 'product', 'product.id=variant."productId" AND product.id=si.productId AND product."deletedAt" IS NULL')
             .where(`(${footwear.sql})`, footwear.params)
             .andWhere('si.channelId=:channelId', { channelId: ctx.channelId })
             .andWhere('EXISTS(SELECT 1 FROM product_variant_channels_channel vc WHERE vc."productVariantId"=variant.id AND vc."channelId"=:channelId)');
-        if (input.publicCatalog) qb.andWhere(`
-            (SELECT count(*) FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" WHERE own."productVariantId"=variant.id)=1
-            AND EXISTS(SELECT 1 FROM product_variant_channels_channel own JOIN seller_profile owner ON owner."channelId"=own."channelId" AND owner.status='ACTIVE' WHERE own."productVariantId"=variant.id)`);
+        // ECOMM-182: un solo propietario y activo, en una subconsulta por candidato; con dos, PostgreSQL recorría todas las variantes publicadas.
+        if (input.publicCatalog) qb.andWhere(`(SELECT count(*)=1 AND bool_and(owner.status='ACTIVE') FROM product_variant_channels_channel own
+            JOIN seller_profile owner ON owner."channelId"=own."channelId" WHERE own."productVariantId"=variant.id)`);
         const style = footwearStyle(input.footwear);
         if (style) qb.andWhere('product."customFieldsEstilo" = :footwearStyle', { footwearStyle: style });
         if (input.workshop) {
@@ -165,7 +167,8 @@ export class CatalogAttribute {
             const expression = !grouped || field === 'productId' ? `si.${field}` : ['facetIds','facetValueIds','collectionIds','channelIds'].includes(field) ? `string_agg(si.${field},',')` : ['enabled','inStock','productInStock'].includes(field) ? `bool_or(si.${field})` : `MIN(si.${field})`;
             return `${expression} AS "si_${field}"`;
         }));
-        if (grouped) qb.groupBy('si.productId').addSelect('MIN(si.price)', 'minPrice').addSelect('MAX(si.price)', 'maxPrice').addSelect('MIN(si.priceWithTax)', 'minPriceWithTax').addSelect('MAX(si.priceWithTax)', 'maxPriceWithTax');
+        // RNF-03: cada modelo trae cuántas variantes cumplen el filtro; su suma es el total de variantes sin otra búsqueda.
+        if (grouped) qb.groupBy('si.productId').addSelect('count(*)', 'variantCount').addSelect('MIN(si.price)', 'minPrice').addSelect('MAX(si.price)', 'maxPrice').addSelect('MIN(si.priceWithTax)', 'minPriceWithTax').addSelect('MAX(si.priceWithTax)', 'maxPriceWithTax');
         const page = this.connection.rawConnection.createQueryBuilder().select('m.*').from('matched', 'm');
         if (input.sort?.name) page.addOrderBy('m."si_productName"', input.sort.name);
         if (input.sort?.price) page.addOrderBy('m."si_price"', input.sort.price);
@@ -180,9 +183,10 @@ export class CatalogAttribute {
         const [sql, parameters] = qb.getQueryAndParameters();
         const [result] = await this.connection.getRepository(ctx, ProductVariant).query(`WITH matched AS MATERIALIZED (${sql}), page AS (${page.getQuery()})
             SELECT (SELECT coalesce(jsonb_agg(page),'[]') FROM page) AS items, count(*) AS total,
+                ${grouped ? 'coalesce(sum("variantCount"),0)' : 'count(*)'} AS variants,
                 coalesce(jsonb_agg(jsonb_build_object('facetValues',"si_facetValueIds",'collections',"si_collectionIds")),'[]') AS groups
             FROM matched`, parameters);
-        return result as { items: any[]; total: string; groups: Array<{facetValues: string; collections: string}> };
+        return result as { items: any[]; total: string; variants: string; groups: Array<{facetValues: string; collections: string}> };
     }
     async getSearchResults(ctx: RequestContext, input: FootwearSearchInput, enabled: boolean): Promise<SearchResult[]> {
         if (!this.filtered(input)) return this.native.getSearchResults(ctx, input, enabled);
@@ -192,6 +196,14 @@ export class CatalogAttribute {
     async getTotalCount(ctx: RequestContext, input: FootwearSearchInput, enabled: boolean) {
         if (!this.filtered(input)) return this.native.getTotalCount(ctx, input, enabled);
         return Number((await this.search(ctx, input, enabled)).total);
+    }
+    /**
+     * Variantes que cumplen el filtro, sumando las de cada modelo de la búsqueda agrupada. Con la misma entrada que
+     * `getSearchResults` agrupado reutiliza su consulta: no hace otra lectura (RNF-03).
+     */
+    async getVariantCount(ctx: RequestContext, input: FootwearSearchInput, enabled: boolean) {
+        if (!this.filtered(input)) return this.native.getTotalCount(ctx, { ...input, groupByProduct: false }, enabled);
+        return Number((await this.search(ctx, input, enabled)).variants);
     }
     async getFacetValueIds(ctx: RequestContext, input: FootwearSearchInput, enabled: boolean) {
         if (!this.filtered(input)) return this.native.getFacetValueIds(ctx, input, enabled);

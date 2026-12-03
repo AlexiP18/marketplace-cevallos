@@ -2,6 +2,7 @@ import { fabric } from 'fabric';
 import bwipjs from 'bwip-js';
 import { code128Options, QR_PREVIEW } from './label-symbols';
 import QRCode from 'qrcode';
+import { isImageField, LINK_QR_FIELDS, validLabelLink, type LabelBusiness } from './label-fields';
 
 export type LabelVariant = {
     id: string;
@@ -11,7 +12,7 @@ export type LabelVariant = {
     currencyCode: string;
     customFields?: { codigoBarras?: string | null; colores?: Array<{ nombre: string; codigo?: string | null }> | null } | null;
     featuredAsset?: { preview: string } | null;
-    businessLogo?: { status: 'AVAILABLE' | 'MISSING' | 'AMBIGUOUS' | 'NO_SELLER'; logo: { preview: string } | null; candidates: Array<{ id: string; name: string; hasLogo: boolean }> };
+    businessLogo?: { status: 'AVAILABLE' | 'MISSING' | 'AMBIGUOUS' | 'NO_SELLER'; logo: { preview: string } | null; candidates: Array<{ id: string; name: string; hasLogo: boolean }>; business?: LabelBusiness | null };
     stockLevels: Array<{ stockOnHand: number }>;
     product: { name: string; customFields?: { codigo?: string | null } | null; featuredAsset?: { preview: string } | null };
     options: Array<{ name: string; group: { code: string }; customFields?: { colores?: Array<{ nombre: string; codigo?: string | null }> | null } | null }>;
@@ -90,8 +91,13 @@ export function recommendedSheetGrid(draft: Pick<LabelTemplateDraft, 'widthMm' |
     return { columns: best.columns, rows: best.rows };
 }
 
+/**
+ * Código de barras como SVG. ECOMM-142: bwip-js no le pone ancho ni alto, y sin ellos el navegador lo carga sin tamaño y
+ * no se ve en el lienzo; se toman del viewBox.
+ */
 export function barcodeImage(value: string): string {
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(bwipjs.toSVG(code128Options(value)))}`;
+    const svg = bwipjs.toSVG(code128Options(value)).replace(/^<svg viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/, '<svg width="$1" height="$2" viewBox="0 0 $1 $2"');
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 
@@ -141,7 +147,31 @@ export function labelFields(variant: LabelVariant) {
         codigoBarras: variant.customFields?.codigoBarras || variant.sku,
         foto: variant.featuredAsset?.preview || variant.product.featuredAsset?.preview || '',
         logoNegocio: variant.businessLogo?.logo?.preview || '',
+        // ECOMM-142: «Mi negocio».
+        ...businessFields(variant.businessLogo?.business),
     };
+}
+
+/** Textos y enlaces del negocio; sin datos quedan vacíos. */
+export function businessFields(business?: LabelBusiness | null) {
+    return {
+        nombreNegocio: business?.name || '',
+        paginaWeb: (business?.website || business?.storefrontUrl || '').replace(/^https:\/\//, ''),
+        celular: business?.phone || '',
+        email: business?.email || '',
+        urlInstagram: business?.instagram || '',
+        urlFacebook: business?.facebook || '',
+        urlTiktok: business?.tiktok || '',
+        urlTaller: business?.storefrontUrl || '',
+    };
+}
+
+/** Enlace de un QR fijo de la etiqueta (redes, taller o el escrito en el área); vacío si falta. */
+export function linkForQr(field: string, fields: ReturnType<typeof labelFields>, link?: string | null) {
+    // La página del taller sale de la configuración del servidor (en desarrollo es http://localhost).
+    if (field === 'qrTaller') return /^https?:\/\/\S+$/.test(fields.urlTaller) ? fields.urlTaller : '';
+    const value = field === 'qrLink' ? link : field === 'qrInstagram' ? fields.urlInstagram : field === 'qrFacebook' ? fields.urlFacebook : field === 'qrTiktok' ? fields.urlTiktok : '';
+    return validLabelLink(value) ?? '';
 }
 
 function loadImage(url: string) {
@@ -172,7 +202,7 @@ export function areaContentBox(canvasWidth: number, canvasHeight: number, grid: 
 }
 
 type ObjectData = {
-    field?: string; kind?: string; image?: string; contentScale?: number; grid?: AreaGrid;
+    field?: string; kind?: string; image?: string; link?: string; contentScale?: number; grid?: AreaGrid;
     marginMm?: number; paddingMm?: number; rotation?: number;
     colorShape?: 'circle' | 'square' | 'star' | 'heart';
     horizontalAlign?: 'left' | 'center' | 'right'; verticalAlign?: 'top' | 'middle' | 'bottom'; textSizeMm?: number | null;
@@ -213,7 +243,23 @@ function colorContent(variant: LabelVariant, text: fabric.Textbox, data?: Object
     return new fabric.Group(objects, { left: 0, top: 0 });
 }
 
+/** Lugar del QR de alistamiento en la etiqueta, en px del lienzo (4 px por unidad). */
+export type QrPlacement = { left: number; top: number; size: number };
+
 export async function renderLabel(draft: LabelTemplateDraft, variant: LabelVariant, boxCode = QR_PREVIEW, encoded?: { barcode: string; qr: string }) {
+    return (await renderLabelCanvas(draft, variant, boxCode, encoded, false)).image;
+}
+
+/**
+ * ECOMM-142: la etiqueta de una variante sin el QR de alistamiento (lo único que cambia entre pares), y dónde va ese QR.
+ * El Worker la dibuja una vez por variante y pone encima el QR de cada par.
+ */
+export async function renderLabelBase(draft: LabelTemplateDraft, variant: LabelVariant, encoded?: { barcode: string }) {
+    return renderLabelCanvas(draft, variant, QR_PREVIEW, encoded ? { barcode: encoded.barcode, qr: '' } : undefined, true);
+}
+
+async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVariant, boxCode: string, encoded: { barcode: string; qr: string } | undefined, omitQr: boolean): Promise<{ image: string; qr: QrPlacement[] }> {
+    const placements: QrPlacement[] = [];
     const width = Math.round(draft.widthMm * 4);
     const height = Math.round(draft.heightMm * 4);
     const element = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -248,13 +294,25 @@ export async function renderLabel(draft: LabelTemplateDraft, variant: LabelVaria
                 const index = canvas.getObjects().indexOf(object);
                 canvas.remove(object);
                 canvas.insertAt(group, index, false);
-            } else if (field === 'foto' || field === 'logoNegocio' || field === 'barcode' || field === 'qr' || (data?.kind === 'image' && data.image)) {
-                const source = data?.kind === 'image' ? data.image : field === 'qr' ? encoded?.qr || await QRCode.toDataURL(boxCode, { margin: 4, errorCorrectionLevel: 'M' }) : field === 'barcode' ? encoded?.barcode || barcodeImage(fields.codigoBarras) : field === 'logoNegocio' ? fields.logoNegocio : fields.foto;
+            } else if (field === 'qr' && omitQr) {
+                // El QR de cada par se pone encima: aquí solo se calcula su lugar (cuadrado, como el de bwip-js).
+                const contentBox = box || { left: object.left || 0, top: object.top || 0, width: object.getScaledWidth(), height: object.getScaledHeight() };
+                const size = Math.min(contentBox.width, contentBox.height) * Math.max(0.25, Math.min(1, (data?.contentScale ?? 100) / 100));
+                const center = alignedCenter(contentBox, size, size, data);
+                placements.push({ left: center.left - size / 2, top: center.top - size / 2, size });
+                canvas.remove(object);
+            } else if ((field && isImageField(field)) || (data?.kind === 'image' && data.image)) {
+                const qrLink = field && (LINK_QR_FIELDS as readonly string[]).includes(field) ? linkForQr(field, fields, data?.link) : '';
+                const source = data?.kind === 'image' ? data.image
+                    : field === 'qr' ? encoded?.qr || await QRCode.toDataURL(boxCode, { margin: 4, errorCorrectionLevel: 'M' })
+                        : field === 'barcode' ? encoded?.barcode || barcodeImage(fields.codigoBarras)
+                            : qrLink ? await QRCode.toDataURL(qrLink, { margin: 2, errorCorrectionLevel: 'M', width: 512 })
+                                : field === 'logoNegocio' ? fields.logoNegocio : field === 'foto' ? fields.foto : '';
                 if (!source) { canvas.remove(object); continue; }
                 const image = await loadImage(source);
                 const contentBox = box || { left: object.left || 0, top: object.top || 0, width: object.getScaledWidth(), height: object.getScaledHeight() };
                 const fit = Math.min((sideways ? contentBox.height : contentBox.width) / (image.width || 1), (sideways ? contentBox.width : contentBox.height) / (image.height || 1));
-                const scale = fit * Math.max(0.25, Math.min(field === 'qr' || field === 'barcode' ? 1 : 2, (data?.contentScale ?? 100) / 100));
+                const scale = fit * Math.max(0.25, Math.min(field === 'qr' || field === 'barcode' || qrLink ? 1 : 2, (data?.contentScale ?? 100) / 100));
                 const targetWidth = (image.width || 1) * scale;
                 const targetHeight = (image.height || 1) * scale;
                 const displayWidth = sideways ? targetHeight : targetWidth;
@@ -270,7 +328,7 @@ export async function renderLabel(draft: LabelTemplateDraft, variant: LabelVaria
                 canvas.remove(object);
                 canvas.insertAt(image, index, false);
             } else if (object instanceof fabric.Textbox) {
-                object.set('text', (object.text || '').replace(/\{\{(producto|codigo|sku|talla|color|capellada|suela|precio|codigoBarras)\}\}/g, (_, key: keyof typeof fields) => fields[key]));
+                object.set('text', (object.text || '').replace(/\{\{(producto|codigo|sku|talla|color|capellada|suela|precio|codigoBarras|nombreNegocio|paginaWeb|celular|email)\}\}/g, (_, key: keyof typeof fields) => String(fields[key] ?? '')));
                 if (box) {
                     object.set({ width: sideways ? box.height : box.width, angle: 0 });
                     object.initDimensions();
@@ -292,7 +350,7 @@ export async function renderLabel(draft: LabelTemplateDraft, variant: LabelVaria
             }
         }
         canvas.renderAll();
-        return canvas.toDataURL({ format: 'png', multiplier: 3 });
+        return { image: canvas.toDataURL({ format: 'png', multiplier: 3 }), qr: placements };
     } finally {
         canvas.dispose();
     }

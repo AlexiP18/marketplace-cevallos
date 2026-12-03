@@ -43,7 +43,7 @@ export function useShoppingPreferences() {
 }
 
 export function primeFeedback() { /* Audio starts only on an opted-in interaction. */ }
-export function playFeedback(kind: 'click' | 'success' | 'error') {
+export function playFeedback(kind: 'click' | 'success' | 'error' | 'cash') {
     if (getSnapshot().sound) synthesize(kind);
 }
 

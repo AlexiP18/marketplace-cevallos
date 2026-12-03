@@ -1,33 +1,85 @@
 'use client';
 
-import {use} from 'react';
-import {ChevronLeft} from 'lucide-react';
+import {use, type ReactNode} from 'react';
+import {ArrowUpRight, CalendarDays, ChevronLeft, CreditCard, MapPin, Package, Phone, ReceiptText, Store, Truck, Users} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Separator} from '@/components/ui/separator';
 import {Badge} from '@/components/ui/badge';
-import Image from 'next/image';
+import {ProductImage} from '@/components/product-image';
 import {Link} from '@/platform/i18n/navigation';
 import {Price} from '@/features/pricing/price';
-import {OrderStatusBadge} from '@/features/orders/order-status-badge';
+import {OrderProgressBadge} from '@/features/orders/order-progress';
 import {ReservationCountdown, ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
-import {formatDate} from '@/platform/i18n/format';
+import {OrderPaymentPanel} from '@/features/checkout/order-payment';
+import {formatDate, formatTime} from '@/platform/i18n/format';
 import {useLocale, useTranslations} from 'next-intl';
 import type {ResultOf} from '@/platform/vendure/graphql';
-import type {GetOrderDetailQuery} from '@/features/account/graphql';
+import type {GetOrderDetailQuery, OrderLineWorkshop, OrderProgress, OrderShippingDetail} from '@/features/account/graphql';
+import {linesByWorkshop, orderWorkshops, shippingCost, shippingParts} from '@/features/account/order-shipping.mjs';
+import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
 
 type OrderByCode = NonNullable<ResultOf<typeof GetOrderDetailQuery>['orderByCode']>;
 type OrderLineItem = OrderByCode['lines'][number];
 type OrderDiscount = OrderByCode['discounts'][number];
 type OrderPayment = NonNullable<OrderByCode['payments']>[number];
 type OrderShippingLine = NonNullable<OrderByCode['shippingLines']>[number];
+type OrderAddress = NonNullable<OrderByCode['shippingAddress']>;
+type OrderExtras = {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress?: OrderProgress} | null;
 
 interface OrderDetailProps {
     orderPromise: Promise<{ data: ResultOf<typeof GetOrderDetailQuery>; token?: string }>;
+    extrasPromise?: Promise<OrderExtras>;
+    paymentSentPromise?: Promise<boolean>;
 }
 
-export function OrderDetail({orderPromise}: OrderDetailProps) {
+const NO_NOTICE = Promise.resolve(false);
+const NO_EXTRAS = Promise.resolve<OrderExtras>(null);
+const PAYMENT_STATES = ['Created', 'Authorized', 'Settled', 'Declined', 'Cancelled', 'Error'] as const;
+const PAYMENT_METHODS = ['transferencia-validada', 'paypal', 'payphone'] as const;
+
+/** ECOMM-155: dato clave de la cabecera del pedido, con su ícono y etiqueta. */
+function HeaderFact({icon, label, children}: {icon: ReactNode; label: string; children: ReactNode}) {
+    return <div className="min-w-0 bg-card px-5 py-3">
+        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="text-primary" aria-hidden="true">{icon}</span>{label}</dt>
+        <dd className="mt-1 font-semibold tabular-nums">{children}</dd>
+    </div>;
+}
+
+/** ECOMM-140: tarjeta lateral con ícono, para direcciones, envío y pago. */
+function InfoCard({icon, title, children, testId}: {icon: ReactNode; title: string; children: ReactNode; testId: string}) {
+    return (
+        <Card data-order-card={testId}>
+            <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden="true">{icon}</span>
+                    {title}
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm">{children}</CardContent>
+        </Card>
+    );
+}
+
+function AddressBlock({address}: {address: OrderAddress}) {
+    const place = [address.city, address.province].filter(Boolean).join(', ');
+    return (
+        <address className="space-y-1 not-italic">
+            <p className="font-semibold">{address.fullName}</p>
+            {address.company && <p className="text-muted-foreground">{address.company}</p>}
+            <p className="break-words">{address.streetLine1}</p>
+            {address.streetLine2 && <p className="break-words text-muted-foreground">{address.streetLine2}</p>}
+            <p>{[place, address.postalCode].filter(Boolean).join(' ')}</p>
+            {address.country && <p className="text-muted-foreground">{address.country}</p>}
+            {address.phoneNumber && <p className="flex items-center gap-1.5 pt-1"><Phone className="size-3.5 text-muted-foreground" aria-hidden="true"/>{address.phoneNumber}</p>}
+        </address>
+    );
+}
+
+export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSentPromise = NO_NOTICE}: OrderDetailProps) {
     const {data} = use(orderPromise);
+    const extras = use(extrasPromise);
+    const paymentSent = use(paymentSentPromise);
     const locale = useLocale();
     const t = useTranslations('Account');
     const order = data.orderByCode;
@@ -35,70 +87,138 @@ export function OrderDetail({orderPromise}: OrderDetailProps) {
     if (!order) {
         return null;
     }
+    const workshopInfo = new Map((extras?.lines ?? []).map(line => [line.id, line.marketplaceWorkshop ?? null]));
+    const shippingDetails = extras?.marketplaceShippingDetails ?? [];
+    const community = shippingDetails.some(detail => detail.community);
+    // ECOMM-140: el pago y el plazo solo mientras el pedido espera el pago; con el pago confirmado no se repiten avisos.
+    const awaitingPayment = order.state === 'ArrangingPayment';
+    const pairs = order.lines.reduce((sum, line) => sum + line.quantity, 0);
+    // ECOMM-166: los talleres como badges que abren su página; el envío con su costo y, si una promoción lo descuenta, el descuento.
+    const workshops = orderWorkshops(order.lines.map((line: OrderLineItem) => workshopInfo.get(line.id)));
+    const shipping = shippingCost(order, extras?.marketplaceShippingDetails ?? []);
+    const carriers = [...new Set(shippingDetails.map(detail => detail.carrier))];
+    // ECOMM-159: el envío comunitario como una sola parte con su costo total; los envíos por separado, uno por taller.
+    const parts = shippingParts(shippingDetails);
+    const turnHref = parts.community?.consolidator ? whatsappPayHref(parts.community.whatsapp, t('communityTurnMessage', {workshop: parts.community.consolidator, code: order.code})) : null;
+    const lineGroups = linesByWorkshop(order.lines as OrderLineItem[], line => workshopInfo.get(line.id));
+    const sameAddress = order.billingAddress && order.shippingAddress && JSON.stringify(order.billingAddress) === JSON.stringify(order.shippingAddress);
 
     return (
         <div>
-            <div className="mb-6">
-                <Button render={<Link href="/account/orders" />} nativeButton={false} variant="ghost" size="sm" className="mb-4">
+            {/* ECOMM-155: cabecera con el código, la fecha y hora, el avance y los datos clave del pedido. */}
+            <header className="mb-6 space-y-4">
+                <Button render={<Link href="/account/orders" />} nativeButton={false} variant="ghost" size="sm">
                         <ChevronLeft className="h-4 w-4 mr-2"/>
                         {t('backToOrders')}
                 </Button>
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold">{t('order', {code: order.code})}</h1>
-                        <p className="text-muted-foreground mt-1">
-                            {t('placedOn', {date: formatDate(order.createdAt, 'long', locale)})}
-                        </p>
+                <Card className="gap-0 overflow-hidden py-0" data-order-header>
+                    {/* ECOMM-143: avance según lo que registra el taller (pago, alistamiento, despacho), sin recargar. ECOMM-166: el
+                        avance de cada taller va en una fila debajo del título y la fecha. */}
+                    <div className="border-b bg-muted/30 px-5 py-4">
+                        <OrderProgressBadge code={order.code} initial={extras?.marketplaceProgress ?? null} initialState={order.state}>
+                            <div className="min-w-0 space-y-1">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden="true">{t('orderLabel')}</p>
+                                <h1 className="break-all font-mono text-2xl font-bold sm:text-3xl"><span className="sr-only">{t('orderLabel')} </span>{order.code}</h1>
+                                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                                    <CalendarDays className="size-4 shrink-0" aria-hidden="true"/>
+                                    {t('placedOnAt', {date: formatDate(order.createdAt, 'long', locale), time: formatTime(order.createdAt, locale)})}
+                                </p>
+                            </div>
+                        </OrderProgressBadge>
                     </div>
-                    <OrderStatusBadge state={order.state}/>
-                </div>
-            </div>
+                    <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4" data-order-facts>
+                        <HeaderFact icon={<ReceiptText className="size-4"/>} label={t('headerTotal')}>
+                            <Price value={order.totalWithTax} currencyCode={order.currencyCode}/>
+                        </HeaderFact>
+                        <HeaderFact icon={<Package className="size-4"/>} label={t('headerPairs')}>
+                            {t('headerPairsValue', {count: pairs, lines: order.lines.length})}
+                        </HeaderFact>
+                        <HeaderFact icon={<Store className="size-4"/>} label={t('headerWorkshops', {count: workshops.length || 1})}>
+                            {workshops.length ? <span className="mt-0.5 flex flex-wrap gap-1.5" data-header-workshops>
+                                {workshops.map(workshop => workshop.slug
+                                    ? <Link key={workshop.code} href={`/workshops/${encodeURIComponent(workshop.slug)}`} title={t('workshopLink', {workshop: workshop.name})}
+                                        className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-full border bg-background px-2.5 py-0.5 text-xs font-semibold text-primary no-underline hover:bg-accent hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                                        <span className="truncate">{workshop.name}</span><ArrowUpRight className="size-3 shrink-0" aria-hidden="true"/>
+                                      </Link>
+                                    : <span key={workshop.code} className="inline-flex min-h-6 max-w-full items-center rounded-full border bg-background px-2.5 py-0.5 text-xs font-semibold"><span className="truncate">{workshop.name}</span></span>)}
+                            </span> : '—'}
+                        </HeaderFact>
+                        <HeaderFact icon={community ? <Users className="size-4"/> : <Truck className="size-4"/>} label={t('headerShipping')}>
+                            <span className="flex flex-wrap items-baseline gap-x-1.5" data-header-shipping>
+                                {shipping.discount > 0 && <s className="text-sm font-normal text-muted-foreground"><span className="sr-only">{t('headerShippingBefore')} </span><Price value={shipping.list} currencyCode={order.currencyCode}/></s>}
+                                {shipping.final > 0 ? <Price value={shipping.final} currencyCode={order.currencyCode}/> : shipping.list > 0 ? t('headerShippingPromo') : t('headerShippingFree')}
+                            </span>
+                            <span className="block text-xs font-normal text-muted-foreground">{community ? t('headerCommunity') : carriers.length ? carriers.join(' · ') : '—'}</span>
+                        </HeaderFact>
+                    </dl>
+                </Card>
+            </header>
 
-            <ReservationCountdown orderCode={order.code} />
-            <ReservationFloatingTimer orderCode={order.code} />
+            {awaitingPayment && <>
+                <ReservationCountdown orderCode={order.code} />
+                <ReservationFloatingTimer orderCode={order.code} />
+                {/* ECOMM-131: pagar o reenviar un comprobante rechazado; ECOMM-140: con todo enviado, solo el estado. */}
+                <section className="mb-6" aria-label={t('pendingPaymentTitle')}>
+                    <OrderPaymentPanel orderCode={order.code} variant="order" paymentSent={paymentSent} />
+                </section>
+            </>}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-6">
+                <div className="min-w-0 lg:col-span-2 space-y-6">
                     <Card>
                         <CardHeader>
-                            <CardTitle>{t('orderItems')}</CardTitle>
+                            <CardTitle className="flex items-center gap-2"><Package className="size-5 text-muted-foreground" aria-hidden="true"/>{t('orderItems')}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="space-y-4">
-                                {order.lines.map((line: OrderLineItem) => (
-                                    <div key={line.id} className="flex gap-4">
-                                        <div className="relative h-20 w-20 rounded-md overflow-hidden bg-gray-100 flex-shrink-0">
-                                            {line.productVariant.product.featuredAsset && (
-                                                <Image
-                                                    src={line.productVariant.product.featuredAsset.preview}
-                                                    alt={line.productVariant.name}
-                                                    fill
-                                                    className="object-cover"
-                                                />
-                                            )}
-                                        </div>
-                                        <div className="flex-1">
-                                            <Link
-                                                href={`/product/${line.productVariant.product.slug}`}
-                                                className="font-medium hover:underline"
-                                            >
-                                                {line.productVariant.product.name}
-                                            </Link>
-                                            <p className="text-sm text-muted-foreground">
-                                                {line.productVariant.name}
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {t('skuLabel', {sku: line.productVariant.sku})}
-                                            </p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="font-medium">
-                                                <Price value={line.linePriceWithTax} currencyCode={order.currencyCode}/>
-                                            </p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {t('qty', {quantity: line.quantity})} × <Price value={line.unitPriceWithTax} currencyCode={order.currencyCode}/>
-                                            </p>
-                                        </div>
-                                    </div>
+                            {/* ECOMM-159: los productos de cada taller juntos, bajo un encabezado con el nombre del taller. */}
+                            <div className="space-y-6" data-order-lines>
+                                {lineGroups.map(group => (
+                                    <section key={group.workshop?.code ?? 'sin-taller'} aria-label={group.workshop ? t('itemsFromWorkshop', {workshop: group.workshop.name}) : t('orderItems')} data-order-workshop={group.workshop?.code ?? ''}>
+                                        {group.workshop && (
+                                            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold" data-order-workshop-header>
+                                                <Store className="size-4 shrink-0 text-primary" aria-hidden="true"/>
+                                                <span className="min-w-0 truncate">{group.workshop.name}</span>
+                                                <span className="h-px flex-1 bg-border" aria-hidden="true"/>
+                                                <span className="shrink-0 text-xs font-normal text-muted-foreground">{t('workshopPairs', {count: group.lines.reduce((sum, line) => sum + line.quantity, 0)})}</span>
+                                            </h3>
+                                        )}
+                                        <ul className="divide-y">
+                                            {group.lines.map((line: OrderLineItem) => {
+                                                return (
+                                                    <li key={line.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[5rem_minmax(0,1fr)_auto]">
+                                                        <div className="relative row-span-2 size-[4.5rem] overflow-hidden rounded-md border bg-white sm:row-span-1 sm:size-20">
+                                                            {line.productVariant.product.featuredAsset && (
+                                                                <ProductImage
+                                                                    src={line.productVariant.product.featuredAsset.preview}
+                                                                    alt={line.productVariant.name}
+                                                                    fill
+                                                                    sizes="80px"
+                                                                    className="object-contain p-1"
+                                                                />
+                                                            )}
+                                                        </div>
+                                                        <div className="min-w-0 space-y-0.5">
+                                                            <Link
+                                                                href={`/product/${line.productVariant.product.slug}`}
+                                                                className="block break-words font-medium hover:underline"
+                                                            >
+                                                                {line.productVariant.product.name}
+                                                            </Link>
+                                                            <p className="break-words text-sm text-muted-foreground">{line.productVariant.name}</p>
+                                                            <p className="break-all text-xs text-muted-foreground">{t('skuLabel', {sku: line.productVariant.sku})}</p>
+                                                        </div>
+                                                        <div className="text-left sm:text-right">
+                                                            <p className="font-semibold">
+                                                                <Price value={line.linePriceWithTax} currencyCode={order.currencyCode}/>
+                                                            </p>
+                                                            <p className="whitespace-nowrap text-sm text-muted-foreground">
+                                                                {t('qty', {quantity: line.quantity})} × <Price value={line.unitPriceWithTax} currencyCode={order.currencyCode}/>
+                                                            </p>
+                                                        </div>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </section>
                                 ))}
                             </div>
                         </CardContent>
@@ -106,23 +226,24 @@ export function OrderDetail({orderPromise}: OrderDetailProps) {
 
                     <Card>
                         <CardHeader>
-                            <CardTitle>{t('orderSummary')}</CardTitle>
+                            <CardTitle className="flex items-center gap-2"><ReceiptText className="size-5 text-muted-foreground" aria-hidden="true"/>{t('orderSummary')}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-2">
-                                <div className="flex justify-between text-sm">
+                                <div className="flex justify-between gap-4 text-sm">
                                     <span className="text-muted-foreground">{t('subtotal')}</span>
                                     <span><Price value={order.subTotalWithTax} currencyCode={order.currencyCode}/></span>
                                 </div>
-                                <div className="flex justify-between text-sm">
+                                <div className="flex justify-between gap-4 text-sm">
                                     <span className="text-muted-foreground">{t('shipping')}</span>
-                                    <span><Price value={order.shippingWithTax} currencyCode={order.currencyCode}/></span>
+                                    {/* ECOMM-166: el costo del envío; si una promoción lo descuenta, el descuento va abajo con los demás. */}
+                                    <span><Price value={shipping.list} currencyCode={order.currencyCode}/></span>
                                 </div>
                                 {order.discounts?.length > 0 && order.discounts.map((discount: OrderDiscount, idx: number) => (
-                                    <div key={idx} className="flex justify-between text-sm">
-                                        <span className="text-muted-foreground">{discount.description}</span>
-                                        <span className="text-green-600">
-                                            -<Price value={discount.amountWithTax} currencyCode={order.currencyCode}/>
+                                    <div key={idx} className="flex justify-between gap-4 text-sm">
+                                        <span className="min-w-0 break-words text-muted-foreground">{discount.description}</span>
+                                        <span className="shrink-0 text-green-600">
+                                            -<Price value={Math.abs(discount.amountWithTax)} currencyCode={order.currencyCode}/>
                                         </span>
                                     </div>
                                 ))}
@@ -136,84 +257,91 @@ export function OrderDetail({orderPromise}: OrderDetailProps) {
                     </Card>
                 </div>
 
-                <div className="space-y-6">
+                <div className="min-w-0 space-y-6">
                     {order.shippingAddress && (
-                        <Card>
-                            <CardHeader><CardTitle>{t('shippingAddress')}</CardTitle></CardHeader>
-                            <CardContent className="text-sm">
-                                <p className="font-medium">{order.shippingAddress.fullName}</p>
-                                {order.shippingAddress.company && <p>{order.shippingAddress.company}</p>}
-                                <p>{order.shippingAddress.streetLine1}</p>
-                                {order.shippingAddress.streetLine2 && <p>{order.shippingAddress.streetLine2}</p>}
-                                <p>{order.shippingAddress.city}, {order.shippingAddress.province} {order.shippingAddress.postalCode}</p>
-                                <p>{order.shippingAddress.country}</p>
-                                {order.shippingAddress.phoneNumber && <p className="mt-2">{order.shippingAddress.phoneNumber}</p>}
-                            </CardContent>
-                        </Card>
+                        <InfoCard icon={<MapPin className="size-4"/>} title={t('shippingAddress')} testId="shipping-address">
+                            <AddressBlock address={order.shippingAddress}/>
+                        </InfoCard>
                     )}
 
                     {order.billingAddress && (
-                        <Card>
-                            <CardHeader><CardTitle>{t('billingAddress')}</CardTitle></CardHeader>
-                            <CardContent className="text-sm">
-                                <p className="font-medium">{order.billingAddress.fullName}</p>
-                                {order.billingAddress.company && <p>{order.billingAddress.company}</p>}
-                                <p>{order.billingAddress.streetLine1}</p>
-                                {order.billingAddress.streetLine2 && <p>{order.billingAddress.streetLine2}</p>}
-                                <p>{order.billingAddress.city}, {order.billingAddress.province} {order.billingAddress.postalCode}</p>
-                                <p>{order.billingAddress.country}</p>
-                                {order.billingAddress.phoneNumber && <p className="mt-2">{order.billingAddress.phoneNumber}</p>}
-                            </CardContent>
-                        </Card>
+                        <InfoCard icon={<ReceiptText className="size-4"/>} title={t('billingAddress')} testId="billing-address">
+                            {sameAddress ? <p className="text-muted-foreground">{t('sameAsShipping')}</p> : <AddressBlock address={order.billingAddress}/>}
+                        </InfoCard>
+                    )}
+
+                    {(shippingDetails.length > 0 || order.shippingLines?.length > 0) && (
+                        <InfoCard icon={<Truck className="size-4"/>} title={t('shippingMethod')} testId="shipping-method">
+                            {shippingDetails.length > 0 ? (
+                                <ul className="space-y-3">
+                                    {parts.community && (
+                                        <li className="space-y-2 rounded-lg border p-3" data-shipping-community>
+                                            <div className="flex items-center gap-3">
+                                                {parts.community.logo
+                                                    ? <img src={`${parts.community.logo.preview}?preset=tiny`} alt="" className="size-9 shrink-0 rounded border bg-white object-contain p-0.5" loading="lazy"/>
+                                                    : <span className="grid size-9 shrink-0 place-items-center rounded border bg-muted" aria-hidden="true"><Users className="size-4 text-muted-foreground"/></span>}
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block font-medium">{t('headerCommunity')}</span>
+                                                    <span className="block text-xs text-muted-foreground">{parts.community.carrier} · {parts.community.workshops.join(', ')}</span>
+                                                </span>
+                                                <span className="shrink-0 font-medium"><Price value={parts.community.price} currencyCode={order.currencyCode}/></span>
+                                            </div>
+                                            <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><Users className="mt-0.5 size-3.5 shrink-0" aria-hidden="true"/>{t('communityShipping', {consolidator: parts.community.consolidator ?? t('workshopOnDuty')})}</p>
+                                            {turnHref && <WhatsappPayLink href={turnHref} label={t('communityTurnWhatsapp', {workshop: parts.community.consolidator ?? ''})} className="w-full"/>}
+                                        </li>
+                                    )}
+                                    {parts.separate.map(detail => (
+                                        <li key={detail.channelId} className="flex items-center gap-3" data-shipping-separate={detail.channelId}>
+                                            {detail.logo
+                                                ? <img src={`${detail.logo.preview}?preset=tiny`} alt="" className="size-9 shrink-0 rounded border bg-white object-contain p-0.5" loading="lazy"/>
+                                                : <span className="grid size-9 shrink-0 place-items-center rounded border bg-muted" aria-hidden="true"><Truck className="size-4 text-muted-foreground"/></span>}
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block font-medium">{detail.carrier}</span>
+                                                <span className="block truncate text-xs text-muted-foreground">{t('shippingFromWorkshop', {workshop: detail.workshop})}</span>
+                                            </span>
+                                            <span className="shrink-0 font-medium"><Price value={detail.price} currencyCode={order.currencyCode}/></span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : order.shippingLines.map((line: OrderShippingLine, idx: number) => (
+                                <div key={idx} className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-medium">{line.shippingMethod.name}</p>
+                                        {line.shippingMethod.description && <p className="text-muted-foreground">{line.shippingMethod.description}</p>}
+                                    </div>
+                                    <p className="shrink-0 font-medium"><Price value={line.priceWithTax} currencyCode={order.currencyCode}/></p>
+                                </div>
+                            ))}
+                        </InfoCard>
                     )}
 
                     {order.payments && order.payments.length > 0 && (
-                        <Card>
-                            <CardHeader><CardTitle>{t('payment')}</CardTitle></CardHeader>
-                            <CardContent>
+                        <InfoCard icon={<CreditCard className="size-4"/>} title={t('payment')} testId="payment">
+                            <ul className="space-y-3">
                                 {order.payments.map((payment: OrderPayment) => (
-                                    <div key={payment.id} className="space-y-1 text-sm">
-                                        <div className="flex justify-between">
+                                    <li key={payment.id} className="space-y-1">
+                                        <div className="flex justify-between gap-3">
                                             <span className="text-muted-foreground">{t('method')}</span>
-                                            <span className="font-medium">{payment.method}</span>
+                                            <span className="text-right font-medium">{(PAYMENT_METHODS as readonly string[]).includes(payment.method) ? t(`paymentMethods.${payment.method as typeof PAYMENT_METHODS[number]}`) : payment.method}</span>
                                         </div>
-                                        <div className="flex justify-between">
+                                        <div className="flex justify-between gap-3">
                                             <span className="text-muted-foreground">{t('amount')}</span>
                                             <span><Price value={payment.amount} currencyCode={order.currencyCode}/></span>
                                         </div>
-                                        <div className="flex justify-between">
+                                        <div className="flex justify-between gap-3">
                                             <span className="text-muted-foreground">{t('paymentStatus')}</span>
-                                            <Badge variant="secondary" className="text-xs">{payment.state}</Badge>
+                                            <Badge variant={payment.state === 'Settled' ? 'default' : 'secondary'} className="text-xs">{(PAYMENT_STATES as readonly string[]).includes(payment.state) ? t(`paymentStates.${payment.state as typeof PAYMENT_STATES[number]}`) : payment.state}</Badge>
                                         </div>
                                         {payment.transactionId && (
-                                            <div className="flex justify-between">
+                                            <div className="flex justify-between gap-3">
                                                 <span className="text-muted-foreground">{t('transactionId')}</span>
-                                                <span className="font-mono text-xs">{payment.transactionId}</span>
+                                                <span className="break-all text-right font-mono text-xs">{payment.transactionId}</span>
                                             </div>
                                         )}
-                                    </div>
+                                    </li>
                                 ))}
-                            </CardContent>
-                        </Card>
-                    )}
-
-                    {order.shippingLines?.length > 0 && (
-                        <Card>
-                            <CardHeader><CardTitle>{t('shippingMethod')}</CardTitle></CardHeader>
-                            <CardContent>
-                                {order.shippingLines.map((line: OrderShippingLine, idx: number) => (
-                                    <div key={idx} className="space-y-1 text-sm">
-                                        <p className="font-medium">{line.shippingMethod.name}</p>
-                                        {line.shippingMethod.description && (
-                                            <p className="text-muted-foreground">{line.shippingMethod.description}</p>
-                                        )}
-                                        <p className="font-medium">
-                                            <Price value={line.priceWithTax} currencyCode={order.currencyCode}/>
-                                        </p>
-                                    </div>
-                                ))}
-                            </CardContent>
-                        </Card>
+                            </ul>
+                        </InfoCard>
                     )}
                 </div>
             </div>

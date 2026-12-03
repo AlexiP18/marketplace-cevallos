@@ -1,4 +1,5 @@
 import { validatePaymentProof } from './payment-proof';
+import { pickAttributes } from './pick-attributes';
 import { Injectable } from '@nestjs/common';
 import {
     Allocation, Channel, ChannelService, EventBus, ForbiddenError, ID, Order, OrderLine, Permission,
@@ -16,6 +17,12 @@ import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
 import { PaymentProofSubmittedEvent } from '../events/payment-proof-submitted.event';
+import { PaymentProofRetryEvent } from '../events/payment-proof-retry.event';
+import { DispatchDocumentsSentEvent } from '../events/dispatch-documents-sent.event';
+import { orderProgress, type WorkshopOrderRow } from './order-progress';
+import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-document.entity';
+import { DISPATCH_DOCUMENT_LABELS, DISPATCH_DOCUMENT_LIMITS, missingDispatchDocuments, validateDispatchDocument } from './dispatch-document';
+import { MarketplaceShippingService } from '../../shipping/services/marketplace-shipping.service';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
 type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string };
@@ -23,6 +30,8 @@ type PlacementInput = { variantId: ID; sourceLocationId: ID; shelfId: ID; quanti
 type MoveInput = { variantId: ID; fromShelfId: ID; toShelfId: ID; quantity: number; reason: string };
 type ScanInput = { orderLineId: ID; shelfId: ID; code: string };
 type WarehouseScope = { channel: Channel; slug: string };
+/** ECOMM-141: datos opcionales del despacho. Importes en centavos. */
+export type DispatchDetailsInput = { carrierId?: ID | null; shippingCost?: number | null; packageValue?: number | null; weightKg?: number | null; sendToCustomer?: boolean | null };
 
 @Injectable()
 export class WarehouseService {
@@ -37,6 +46,7 @@ export class WarehouseService {
         private reservations: WarehouseReservation,
         private sellerProfiles: SellerProfileService,
         private events: EventBus,
+        private shipping: MarketplaceShippingService,
     ) {}
 
     private async operationalOrder(ctx: RequestContext, orderId: ID, lock = false) {
@@ -73,12 +83,23 @@ export class WarehouseService {
         const orders = [...(missing.length ? await query().andWhere('o.id IN (:...missing)', { missing }).getMany() : []), ...recent];
         // Auditoría (P3): solo las operaciones de los pedidos listados, no todas las del canal.
         const records = orders.length ? await this.connection.getRepository(ctx, WarehouseOrderOperation).find({ where: { channelId: Number(ctx.channelId), orderId: In(orders.map(order => Number(order.id))) } }) : [];
+        // ECOMM-146: pares escaneados y cuándo se terminó el alistamiento, para ordenar «Por despachar».
+        const scans: Array<{ orderId: number; scanned: number; lastAt: Date }> = orders.length ? await this.connection.getRepository(ctx, WarehousePickScan).query(
+            `SELECT "orderId", count(*)::int AS scanned, max("createdAt") AS "lastAt" FROM warehouse_pick_scan WHERE "orderId" = ANY($1::int[]) GROUP BY "orderId"`, [orders.map(order => Number(order.id))]) : [];
         return orders.filter(order => !order.lines.some(line => line.sellerChannelId && String(line.sellerChannelId) !== String(ctx.channelId))).map(order => ({
             id: String(order.id), code: order.code, state: order.state, total: order.totalWithTax, currency: order.currencyCode,
             customer: order.customer ? `${order.customer.firstName} ${order.customer.lastName}` : '',
             email: order.customer?.emailAddress || '', address: order.shippingAddress,
+            // ECOMM-141: para el visor del comprobante.
+            phone: order.customer?.phoneNumber || order.shippingAddress?.phoneNumber || '', placedAt: order.orderPlacedAt ?? order.createdAt,
             lines: order.lines.map(line => ({ id: String(line.id), sku: line.productVariant.sku, name: line.productVariant.translations?.[0]?.name || line.productVariant.sku, quantity: line.quantity, total: line.proratedLinePriceWithTax })),
             operation: records.find(record => record.orderId === Number(order.id))?.details || {},
+            picking: (() => {
+                const total = order.lines.reduce((sum, line) => sum + line.quantity, 0);
+                const row = scans.find(scan => Number(scan.orderId) === Number(order.id));
+                const scanned = Math.min(total, row?.scanned ?? 0);
+                return { scanned, total, completedAt: total > 0 && scanned >= total && row ? new Date(row.lastAt).toISOString() : null };
+            })(),
         }));
     }
 
@@ -113,9 +134,9 @@ export class WarehouseService {
         return true;
     }
 
-    /** Pedido activo del comprador, bloqueado, con sus pedidos hijo por taller (también bloqueados). */
-    private async customerOrderWithChildren(tx: RequestContext, ctx: RequestContext) {
-        const id = ctx.session?.activeOrderId;
+    /** Pedido del comprador (su carrito, o el indicado por ECOMM-131), bloqueado, con sus pedidos hijo por taller (también bloqueados). */
+    private async customerOrderWithChildren(tx: RequestContext, ctx: RequestContext, orderId?: ID) {
+        const id = orderId ?? ctx.session?.activeOrderId;
         if (!id) throw new ForbiddenError();
         await this.connection.getRepository(tx, Order).query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE', [id]);
         const order = await this.connection.findOneInChannel(tx, Order, id, tx.channelId, {relations: ['customer.user']});
@@ -145,9 +166,9 @@ export class WarehouseService {
      * Comprobante del comprador para la parte de un taller (`channelCode`). El importe debe ser el del
      * pedido de ese taller; solo se registra en su pedido hijo y queda pendiente de revisión en Bodega.
      */
-    async saveCustomerProof(ctx: RequestContext, input: {channelCode: string; reference: string; institution: string; amount: number; file: string}, expiresAt: Date) {
+    async saveCustomerProof(ctx: RequestContext, input: {channelCode: string; reference: string; institution: string; amount: number; file: string}, expiresAt: Date, orderId?: ID) {
         return this.connection.withTransaction(ctx, async tx => {
-            const {children} = await this.customerOrderWithChildren(tx, ctx);
+            const {children} = await this.customerOrderWithChildren(tx, ctx, orderId);
             if (expiresAt <= new Date()) throw new UserInputError('La reserva expiró.');
             if (!children.length) throw new UserInputError('El pedido todavía no está preparado para recibir comprobantes.');
             for (const child of children) {
@@ -170,10 +191,31 @@ export class WarehouseService {
         });
     }
 
-    /** Qué pagar a cada taller del pedido activo: importe exacto, QR, cuenta de transferencia y estado del comprobante. */
-    async paymentInstructions(ctx: RequestContext) {
+    /**
+     * ECOMM-131: cada parte vigente del pedido está pagada o tiene un comprobante enviado o aprobado. Las partes
+     * canceladas (reserva vencida) no cuentan; sin partes vigentes no hay nada que esperar.
+     */
+    async allPartsSubmitted(ctx: RequestContext, orderId: ID) {
         return this.connection.withTransaction(ctx, async tx => {
-            const {children} = await this.customerOrderWithChildren(tx, ctx);
+            const live = (await this.customerOrderWithChildren(tx, ctx, orderId)).children.filter(child => child.state !== 'Cancelled');
+            if (!live.length) return false;
+            for (const child of live) {
+                if (child.payments.some(payment => ['Settled', 'Authorized'].includes(payment.state))) continue;
+                const seller = await this.childSeller(tx, child);
+                const record = await this.connection.getRepository(tx, WarehouseOrderOperation).findOneBy({orderId: Number(child.id), channelId: Number(seller.channel.id)});
+                if (!['PENDING', 'APPROVED'].includes(String(record?.details?.status))) return false;
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Qué pagar a cada taller del pedido: importe exacto, QR, cuenta de transferencia y estado del comprobante. Sin
+     * `orderId`, el carrito del comprador; con él, ese pedido suyo (ECOMM-131).
+     */
+    async paymentInstructions(ctx: RequestContext, orderId?: ID) {
+        return this.connection.withTransaction(ctx, async tx => {
+            const {children} = await this.customerOrderWithChildren(tx, ctx, orderId);
             const result = [];
             for (const child of children) {
                 // ECOMM-127: la parte de un taller cuya reserva venció (pedido cancelado) ya no se paga.
@@ -193,7 +235,13 @@ export class WarehouseService {
                     wallets: await this.sellerProfiles.walletsView(tx, seller),
                     whatsapp: this.sellerProfiles.paymentWhatsapp(seller),
                     proofStatus: record?.details?.status ?? null,
+                    // ECOMM-164: motivo y fecha del rechazo, para pedir otro comprobante sin perder la reserva.
+                    proofReason: record?.details?.status === 'REJECTED' ? (record.details.reason || null) : null,
+                    proofReviewedAt: record?.details?.status === 'REJECTED' ? (record.details.reviewedAt ?? null) : null,
                     paid: child.payments.some(payment => ['Settled', 'Authorized'].includes(payment.state)),
+                    // ECOMM-157: cupones del taller aplicados en el paso «Pago» y su descuento (ya incluido en `amount`).
+                    couponCodes: child.couponCodes ?? [],
+                    discount: (child.discounts ?? []).reduce((sum, discount) => sum + discount.amountWithTax, 0),
                 });
             }
             return result;
@@ -208,40 +256,193 @@ export class WarehouseService {
         return record.proof;
     }
 
-    async reviewPayment(ctx: RequestContext, orderId: ID, approve: boolean, reason = '') {
+    /**
+     * ECOMM-173: evidencia del comprobante de un pedido del almacén activo (datos y archivo), para que el taller reporte
+     * al cliente ante el GAD Cevallos. Exige administrar o despachar el almacén. `null` si el pedido no tiene comprobante.
+     */
+    async proofEvidence(ctx: RequestContext, orderId: ID): Promise<{ details: Record<string, unknown>; proof: string } | null> {
+        await this.operationalOrder(ctx, orderId);
+        const record = await this.connection.getRepository(ctx, WarehouseOrderOperation).createQueryBuilder('op').addSelect('op.proof')
+            .where('op.channelId = :channel AND op.orderId = :order', { channel: ctx.channelId, order: orderId }).getOne();
+        return record ? { details: record.details ?? {}, proof: record.proof ?? '' } : null;
+    }
+
+    /**
+     * Revisión del comprobante de un pedido del taller. Aprobar registra el pago; rechazar cancela el pedido y libera los
+     * pares, salvo con `keepReservation` (ECOMM-164), que solo rechaza el comprobante y deja la reserva vigente.
+     */
+    async reviewPayment(ctx: RequestContext, orderId: ID, approve: boolean, reason = '', keepReservation = false) {
         const order = await this.operationalOrder(ctx, orderId, true);
         const repo = this.connection.getRepository(ctx, WarehouseOrderOperation);
         const record = await repo.findOne({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } });
         if (!record || record.details.status !== 'PENDING' || order.state !== 'ArrangingPayment') throw new UserInputError('El pedido no tiene un comprobante pendiente de revisión.');
         if ((order.payments || []).some(payment => ['Settled', 'Authorized'].includes(payment.state))) throw new UserInputError('El pedido ya tiene un pago registrado. Revisa sus pagos antes de continuar.');
         if (approve && record.details.amount !== order.totalWithTax) throw new UserInputError('El total del pedido cambió. Adjunta un comprobante actualizado.');
+        const totalAtReview = order.totalWithTax;
         if (!approve && (reason.trim().length < 5 || reason.length > 500)) throw new UserInputError('Indica un motivo de rechazo de entre 5 y 500 caracteres.');
+        if (!approve && keepReservation) {
+            // ECOMM-164: «Rechazar y retener reserva». El pedido sigue esperando el pago con sus pares reservados y el mismo
+            // plazo; el comprador ve el motivo y envía otro comprobante (saveCustomerProof acepta uno nuevo tras un rechazo).
+            record.details = { ...record.details, status: 'REJECTED', reason: reason.trim(), retained: true, reviewedBy: String(ctx.activeUserId), reviewedAt: new Date().toISOString() };
+            await repo.save(record);
+            const [reservation] = await this.connection.getRepository(ctx, Order).query(`SELECT "expiresAt" FROM marketplace_reservation WHERE "orderId" = $1 AND status = 'PENDING'`, [Number(order.id)]);
+            await this.events.publish(new PaymentProofRetryEvent(ctx, { orderId: order.id, channelId: ctx.channelId, reason: reason.trim(), expiresAt: reservation?.expiresAt ? new Date(reservation.expiresAt) : null }));
+            return true;
+        }
         if (!approve) await this.reservations.release(ctx,Number(orderId));
         const result = approve
             ? await this.orderService.addManualPaymentToOrder(ctx, { orderId, method: 'transferencia-validada', transactionId: record.details.reference, metadata: { institution: record.details.institution } })
             : await this.orderService.cancelOrder(ctx, { orderId, reason: reason.trim(), cancelShipping: true });
         if (isGraphQlErrorResult(result)) throw new UserInputError(result.message);
-        record.details = { ...record.details, status: approve ? 'APPROVED' : 'REJECTED', reason: reason.trim(), reviewedBy: String(ctx.activeUserId), reviewedAt: new Date().toISOString() };
+        // ECOMM-175: el total del pedido al revisarlo; al liberar la reserva el pedido queda cancelado y su total en 0
+        // (lo usa la evidencia del reporte ante el GAD Cevallos).
+        record.details = { ...record.details, status: approve ? 'APPROVED' : 'REJECTED', reason: reason.trim(), orderTotal: totalAtReview, reviewedBy: String(ctx.activeUserId), reviewedAt: new Date().toISOString() };
         await repo.save(record);
         return true;
     }
 
-    async dispatch(ctx: RequestContext, orderId: ID, carrier: string, trackingCode: string) {
+    /**
+     * ECOMM-141: despacho del pedido de un taller. Además del transportista y la guía, guarda el costo del envío, el peso
+     * y el valor del paquete; si se pide, envía al comprador los documentos adjuntos.
+     */
+    async dispatch(ctx: RequestContext, orderId: ID, carrier: string, trackingCode: string, details: DispatchDetailsInput = {}) {
         const order = await this.operationalOrder(ctx, orderId, true);
         if (order.state !== 'PaymentSettled' || order.payments.filter(payment => payment.state === 'Settled').reduce((sum, payment) => sum + payment.amount, 0) < order.totalWithTax) throw new UserInputError('El pago debe estar confirmado por el total antes de despachar.');
         if (carrier.trim().length < 3 || carrier.length > 150 || trackingCode.trim().length < 3 || trackingCode.length > 100) throw new UserInputError('Ingresa el transportista y número de guía válidos.');
+        const money = (value: number | null | undefined, label: string) => {
+            if (value == null) return null;
+            if (!Number.isSafeInteger(value) || value < 0 || value > 10_000_000) throw new UserInputError(`Revisa ${label}.`);
+            return value;
+        };
+        const shippingCost = money(details.shippingCost, 'el costo del envío');
+        const packageValue = money(details.packageValue, 'el valor del paquete');
+        if (details.weightKg != null && (!Number.isFinite(details.weightKg) || details.weightKg <= 0 || details.weightKg > 200)) throw new UserInputError('El peso del paquete debe estar entre 0 y 200 kg.');
         for (const line of order.lines) {
             const scanned = await this.connection.getRepository(ctx, WarehousePickScan).count({ where: { orderLineId: Number(line.id) } });
             if (scanned < line.quantity) throw new UserInputError('Faltan pares por validar en el alistamiento.');
         }
+        // ECOMM-180: guía de remisión, guía de envío y factura electrónica son obligatorias.
+        const documents = await this.connection.getRepository(ctx, WarehouseDispatchDocument).find({ select: { kind: true }, where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } });
+        const missingDocuments = missingDispatchDocuments(documents.map(document => document.kind));
+        if (missingDocuments) throw new UserInputError(missingDocuments);
+        const carriers = await this.shipping.offeredCarriers(ctx).catch(() => []);
+        const chosen = details.carrierId ? carriers.find(item => item.id === String(details.carrierId)) : undefined;
+        if (details.carrierId && !chosen) throw new UserInputError('El transportista elegido no está en la lista de tu almacén.');
         const fulfillment = await this.orderService.createFulfillment(ctx, { lines: order.lines.map(line => ({ orderLineId: line.id, quantity: line.quantity })), handler: { code: 'manual-fulfillment', arguments: [{ name: 'method', value: carrier.trim() }, { name: 'trackingCode', value: trackingCode.trim() }] } });
         if (isGraphQlErrorResult(fulfillment)) throw new UserInputError(fulfillment.message);
         const transition = await this.fulfillments.transitionToState(ctx, fulfillment.id, 'Shipped');
         if (isGraphQlErrorResult(transition)) throw new UserInputError(transition.message);
         const repo = this.connection.getRepository(ctx, WarehouseOrderOperation);
         const record = await repo.findOne({ where: { channelId: Number(ctx.channelId), orderId: Number(orderId) } }) || new WarehouseOrderOperation({ channelId: Number(ctx.channelId), orderId: Number(orderId), details: {} });
-        record.details = { ...record.details, delivery: { carrier: carrier.trim(), trackingCode: trackingCode.trim(), date: new Date().toISOString(), actor: String(ctx.activeUserId), fulfillmentId: String(fulfillment.id), code: `NE-${ctx.channelId}-${order.code}` } };
+        record.details = { ...record.details, delivery: {
+            carrier: carrier.trim(), trackingCode: trackingCode.trim(), date: new Date().toISOString(), actor: String(ctx.activeUserId), fulfillmentId: String(fulfillment.id), code: `NE-${ctx.channelId}-${order.code}`,
+            carrierId: chosen?.id ?? null, trackingUrl: chosen?.trackingUrl ? chosen.trackingUrl.replace('{guia}', encodeURIComponent(trackingCode.trim())) : '',
+            shippingCost, packageValue, weightKg: details.weightKg ?? null,
+        } };
         await repo.save(record);
+        if (details.sendToCustomer) await this.sendDispatchDocuments(ctx, orderId);
+        return true;
+    }
+
+    /**
+     * ECOMM-143: avance del pedido de un comprador por taller (pago, alistamiento y despacho). `order` ya viene autorizado
+     * por la Shop API (`orderByCode` o el carrito); con un pedido principal se leen sus pedidos de taller.
+     */
+    async customerProgress(ctx: RequestContext, order: Pick<Order, 'id' | 'type'>) {
+        const rows: WorkshopOrderRow[] = await this.connection.getRepository(ctx, Order).query(`
+            SELECT o.code, o.state, sp."businessName" AS workshop, line."sellerChannelId" AS "channelId",
+                   (SELECT coalesce(sum(l.quantity), 0) FROM order_line l WHERE l."orderId" = o.id)::int AS pairs,
+                   (SELECT count(*) FROM warehouse_pick_scan s WHERE s."orderId" = o.id)::int AS scanned,
+                   op.details ->> 'status' AS proof, op.details ->> 'reason' AS reason, op.details ->> 'reviewedAt' AS "reviewedAt"
+              FROM "order" o
+              LEFT JOIN LATERAL (SELECT details FROM warehouse_order_operation w WHERE w."orderId" = o.id LIMIT 1) op ON true
+              LEFT JOIN LATERAL (SELECT l."sellerChannelId" FROM order_line l WHERE l."orderId" = o.id LIMIT 1) line ON true
+              LEFT JOIN seller_profile sp ON sp."channelId" = line."sellerChannelId"
+             WHERE ${order.type === 'Aggregate' ? 'o."aggregateOrderId" = $1' : 'o.id = $1'}
+             ORDER BY o.id`, [Number(order.id)]);
+        const progress = orderProgress(rows);
+        // ECOMM-147: para «Volver a comprar», los pares del taller rechazado. Al cancelarse, su pedido queda con cantidad 0;
+        // el pedido del comprador (Aggregate) conserva las líneas originales.
+        const rejected = progress.workshops.filter(item => item.rejection?.sellerChannelId != null);
+        if (rejected.length && order.type === 'Aggregate') {
+            const lines: Array<{ productVariantId: number; quantity: number; sellerChannelId: number }> = await this.connection.getRepository(ctx, Order).query(
+                `SELECT "productVariantId", quantity, "sellerChannelId" FROM order_line WHERE "orderId" = $1 AND quantity > 0 AND "sellerChannelId" = ANY($2::int[]) ORDER BY id`,
+                [Number(order.id), rejected.map(item => item.rejection!.sellerChannelId)]);
+            for (const item of rejected) item.rejection!.rebuy = lines.filter(line => line.sellerChannelId === item.rejection!.sellerChannelId)
+                .map(line => ({ productVariantId: String(line.productVariantId), quantity: line.quantity }));
+        }
+        return progress;
+    }
+
+    /** ECOMM-141: datos para el formulario de despacho: lo que eligió el comprador, el peso y los documentos. */
+    async dispatchDetails(ctx: RequestContext, orderId: ID) {
+        const order = await this.operationalOrder(ctx, orderId);
+        const shipping = await this.shipping.sellerOrderShipping(ctx, order).catch(() => null);
+        return {
+            shipping, packageValue: order.subTotalWithTax,
+            carriers: await this.shipping.offeredCarriers(ctx).catch(() => []),
+            documents: await this.dispatchDocuments(ctx, order.id),
+        };
+    }
+
+    private dispatchDocuments(ctx: RequestContext, orderId: ID) {
+        return this.connection.getRepository(ctx, WarehouseDispatchDocument).find({ where: { channelId: Number(ctx.channelId), orderId: Number(orderId) }, order: { id: 'ASC' } });
+    }
+
+    /** Guía de remisión, guía de envío (ECOMM-146) o factura electrónica del pedido: una de cada tipo (ECOMM-148), de hasta 1 MB. */
+    async addDispatchDocument(ctx: RequestContext, input: { orderId: ID; kind: string; fileName: string; file: string }) {
+        const order = await this.operationalOrder(ctx, input.orderId, true);
+        if (!['PaymentSettled', 'PartiallyFulfilled', 'Shipped', 'PartiallyShipped', 'Delivered'].includes(order.state)) throw new UserInputError('Los documentos del despacho se adjuntan con el pago confirmado.');
+        const checked = validateDispatchDocument(input);
+        const repo = this.connection.getRepository(ctx, WarehouseDispatchDocument);
+        // ECOMM-148: uno de cada tipo. Para cambiarlo, primero se quita el anterior. El índice único lo asegura ante dos
+        // subidas a la vez.
+        const taken = `Ya adjuntaste la ${DISPATCH_DOCUMENT_LABELS[checked.kind].toLowerCase()} de este pedido. Quítala para adjuntar otra.`;
+        if (await repo.count({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id), kind: checked.kind } }) >= DISPATCH_DOCUMENT_LIMITS.perKind) throw new UserInputError(taken);
+        let saved: WarehouseDispatchDocument;
+        try {
+            saved = await repo.save(new WarehouseDispatchDocument({ channelId: Number(ctx.channelId), orderId: Number(order.id), ...checked, uploadedBy: String(ctx.activeUserId), data: input.file }));
+        } catch (error) {
+            if ((error as { code?: string }).code === '23505') throw new UserInputError(taken);
+            throw error;
+        }
+        return { id: saved.id, kind: saved.kind, fileName: saved.fileName, mimeType: saved.mimeType, size: saved.size, createdAt: saved.createdAt };
+    }
+
+    private async ownDocument(ctx: RequestContext, id: ID, withData = false) {
+        await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
+        const query = this.connection.getRepository(ctx, WarehouseDispatchDocument).createQueryBuilder('doc').where('doc.id = :id AND doc.channelId = :channel', { id: Number(id), channel: ctx.channelId });
+        if (withData) query.addSelect('doc.data');
+        const document = await query.getOne();
+        if (!document) throw new ForbiddenError();
+        return document;
+    }
+
+    async removeDispatchDocument(ctx: RequestContext, id: ID) {
+        const document = await this.ownDocument(ctx, id);
+        await this.connection.getRepository(ctx, WarehouseDispatchDocument).delete({ id: document.id });
+        return true;
+    }
+
+    async dispatchDocument(ctx: RequestContext, id: ID) {
+        return (await this.ownDocument(ctx, id, true)).data;
+    }
+
+    /** ECOMM-141: envía al comprador los documentos del despacho por correo (también se puede repetir después). */
+    async sendDispatchDocuments(ctx: RequestContext, orderId: ID) {
+        const order = await this.operationalOrder(ctx, orderId);
+        const record = await this.connection.getRepository(ctx, WarehouseOrderOperation).findOne({ where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } });
+        const delivery = record?.details?.delivery;
+        if (!delivery) throw new UserInputError('Primero confirma el despacho.');
+        if (!order.customer?.emailAddress) throw new UserInputError('El pedido no tiene el correo del comprador.');
+        const documents = await this.connection.getRepository(ctx, WarehouseDispatchDocument).createQueryBuilder('doc').addSelect('doc.data')
+            .where('doc.channelId = :channel AND doc.orderId = :order', { channel: ctx.channelId, order: order.id }).orderBy('doc.id', 'ASC').getMany();
+        await this.events.publish(new DispatchDocumentsSentEvent(ctx, order.id, {
+            carrier: delivery.carrier, trackingCode: delivery.trackingCode, trackingUrl: delivery.trackingUrl ?? '',
+            shippingCost: delivery.shippingCost ?? null, weightKg: delivery.weightKg ?? null, packageValue: delivery.packageValue ?? null,
+        }, documents.map(document => ({ fileName: document.fileName, mimeType: document.mimeType, base64: document.data.slice(document.data.indexOf(',') + 1) }))));
+        record!.details = { ...record!.details, delivery: { ...delivery, sentToCustomerAt: new Date().toISOString(), sentDocuments: documents.length } };
+        await this.connection.getRepository(ctx, WarehouseOrderOperation).save(record!);
         return true;
     }
 
@@ -493,6 +694,12 @@ export class WarehouseService {
         const orders = await this.connection.getRepository(ctx, Order).createQueryBuilder('ord')
             .innerJoin('ord.channels', 'channel', 'channel.id = :channelId', { channelId: profile.channel.id })
             .leftJoinAndSelect('ord.lines', 'line').leftJoinAndSelect('line.productVariant', 'variant')
+            // ECOMM-145: nombres y código del producto para el buscador de líneas.
+            .leftJoinAndSelect('variant.translations', 'variantTranslation').leftJoinAndSelect('variant.product', 'product').leftJoinAndSelect('product.translations', 'productTranslation')
+            // ECOMM-169: foto del calzado para las tarjetas, la tabla y el modal de escaneo.
+            .leftJoinAndSelect('variant.featuredAsset', 'variantAsset').leftJoinAndSelect('product.featuredAsset', 'productAsset')
+            // ECOMM-180: talla, color, capellada y suela, de las opciones de la variante.
+            .leftJoinAndSelect('variant.options', 'option').leftJoinAndSelect('option.group', 'optionGroup').leftJoinAndSelect('option.translations', 'optionTranslation')
             .where('ord.state IN (:...states)', { states: ['PaymentSettled', 'PartiallyFulfilled'] })
             .orderBy('ord.createdAt', 'DESC').take(40).getMany();
         const allocations = await this.connection.getRepository(ctx, Allocation).createQueryBuilder('movement')
@@ -509,8 +716,13 @@ export class WarehouseService {
                     quantity: allocations.filter(a => String(a.orderLine.id) === String(line.id) && String(a.stockLocationId) === String(shelf.stockLocation.id)).reduce((n, a) => n + a.quantity, 0),
                     scanned: scanRows.filter(s => s.orderLineId === Number(line.id) && s.stockLocationId === Number(shelf.stockLocation.id)).length,
                 })).filter(shelf => shelf.quantity > 0);
+                const translated = <T extends { languageCode: string; name: string }>(items?: T[]) => items?.find(item => item.languageCode === ctx.languageCode)?.name ?? items?.[0]?.name ?? '';
+                const product = line.productVariant.product as (typeof line.productVariant.product & { customFields?: { codigo?: string | null } }) | undefined;
                 return { id: line.id, variantId: line.productVariantId, sku: line.productVariant.sku, quantity: line.quantity,
+                    productName: translated(product?.translations), productCode: product?.customFields?.codigo ?? '', variantName: translated(line.productVariant.translations) || line.productVariant.sku,
                     scanned: scanRows.filter(s => s.orderLineId === Number(line.id)).length, shelves,
+                    featuredAsset: line.productVariant.featuredAsset ?? product?.featuredAsset ?? null,
+                    attributes: pickAttributes((line.productVariant.options ?? []).map(option => ({ groupCode: option.group?.code ?? '', name: translated(option.translations) || option.code }))),
                     unlocated: Math.max(0, line.quantity - shelves.reduce((sum, shelf) => sum + shelf.quantity, 0)),
                 };
             }),

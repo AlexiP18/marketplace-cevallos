@@ -2,6 +2,7 @@
 
 import {useSearchParams} from 'next/navigation';
 import {usePathname, Link} from '@/platform/i18n/navigation';
+import {useTranslations} from 'next-intl';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 
@@ -11,6 +12,7 @@ interface PaginationProps {
 }
 
 export function Pagination({currentPage, totalPages}: PaginationProps) {
+    const t = useTranslations('Product');
     const pathname = usePathname();
     const searchParams = useSearchParams();
 
@@ -50,16 +52,17 @@ export function Pagination({currentPage, totalPages}: PaginationProps) {
     const pages = getPageNumbers();
 
     return (
-        <nav className="flex items-center justify-center gap-2">
+        <nav aria-label={t('pagination')} className="flex items-center justify-center gap-2">
             <Button
                 variant="outline"
                 size="icon"
                 className="rounded-full"
+                aria-label={t('previousPage')}
                 render={currentPage !== 1 ? <Link href={createPageUrl(currentPage - 1)} /> : undefined}
                 nativeButton={currentPage !== 1 ? false : undefined}
                 disabled={currentPage === 1}
             >
-                <ChevronLeft className="h-4 w-4"/>
+                <ChevronLeft className="h-4 w-4" aria-hidden="true"/>
             </Button>
 
             {pages.map((page, index) => {
@@ -80,6 +83,7 @@ export function Pagination({currentPage, totalPages}: PaginationProps) {
                         variant={isActive ? 'default' : 'outline'}
                         size="icon"
                         className="rounded-full"
+                        aria-current={isActive ? 'page' : undefined}
                         render={!isActive ? <Link href={createPageUrl(pageNum)} /> : undefined}
                         nativeButton={!isActive ? false : undefined}
                         disabled={isActive}
@@ -93,11 +97,12 @@ export function Pagination({currentPage, totalPages}: PaginationProps) {
                 variant="outline"
                 size="icon"
                 className="rounded-full"
+                aria-label={t('nextPage')}
                 render={currentPage !== totalPages ? <Link href={createPageUrl(currentPage + 1)} /> : undefined}
                 nativeButton={currentPage !== totalPages ? false : undefined}
                 disabled={currentPage === totalPages}
             >
-                <ChevronRight className="h-4 w-4"/>
+                <ChevronRight className="h-4 w-4" aria-hidden="true"/>
             </Button>
         </nav>
     );

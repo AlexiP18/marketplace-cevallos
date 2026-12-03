@@ -73,3 +73,26 @@ export function getSelectableOptionIds(
     }
     return selectable;
 }
+
+/**
+ * Elegir una opción o, si ya estaba elegida, quitarla (ECOMM-153). Al quitarla, las opciones de las otras
+ * características que había desactivado por falta de existencias vuelven a poder elegirse.
+ */
+export function toggleOption(selectedOptions: Record<string, string>, groupId: string, optionId: string): Record<string, string> {
+    if (selectedOptions[groupId] === optionId) {
+        const next = {...selectedOptions};
+        delete next[groupId];
+        return next;
+    }
+    return {...selectedOptions, [groupId]: optionId};
+}
+
+/**
+ * ECOMM-171: reemplaza el `stockLevel` guardado en caché por el consultado al momento. Una variante que ya no aparece
+ * en la consulta (se quitó de la tienda) se marca agotada; sin consulta se deja lo que había.
+ */
+export function withLiveStock<T extends {id: string; stockLevel: string}>(variants: T[], live: Array<{id: string; stockLevel: string}> | null | undefined): T[] {
+    if (!live) return variants;
+    const levels = new Map(live.map(variant => [String(variant.id), variant.stockLevel]));
+    return variants.map(variant => ({...variant, stockLevel: levels.get(String(variant.id)) ?? 'OUT_OF_STOCK'}));
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import type {ReactNode} from 'react';
+
 /** Logo de WhatsApp (Simple Icons, CC0) para el botón de contacto del pago. */
 export function WhatsappGlyph({className = 'size-5'}: {className?: string}) {
     return <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true" focusable="false">
@@ -16,8 +18,20 @@ export function whatsappPayHref(number: string | null | undefined, message: stri
 /** Botón verde de WhatsApp para coordinar el pago con el taller (ECOMM-123). */
 export function WhatsappPayLink({href, label, className = ''}: {href: string; label: string; className?: string}) {
     return <a href={href} target="_blank" rel="noopener noreferrer"
-              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#128C4A] no-underline hover:no-underline px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0E6F3A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C4A] ${className}`}>
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#0E6F3A] no-underline hover:no-underline px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0A562C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6F3A] ${className}`}>
         <WhatsappGlyph/>
+        <span>{label}</span>
+    </a>;
+}
+
+/**
+ * Pedido rápido al taller por WhatsApp (ECOMM-153): botón con borde verde, un icono y un mensaje ya escrito. Va junto
+ * al botón principal «Coordinar por WhatsApp».
+ */
+export function WhatsappQuickLink({href, label, icon}: {href: string; label: string; icon: ReactNode}) {
+    return <a href={href} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#0E6F3A]/50 bg-background px-3 py-2 text-sm font-medium text-[#0E6F3A] no-underline transition-colors hover:bg-[#0E6F3A]/10 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6F3A] dark:text-emerald-300">
+        {icon}
         <span>{label}</span>
     </a>;
 }

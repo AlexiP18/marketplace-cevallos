@@ -1,12 +1,9 @@
 import path from 'path';
 import sharp from 'sharp';
 
-/**
- * Auditoría S2: solo imágenes raster. Un SVG o HTML subido como asset se serviría en el mismo origen que el dashboard
- * (cuyo token vive en `localStorage`) y podría ejecutar scripts.
- */
-export const RASTER_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
-export const RASTER_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'];
+import { RASTER_EXTENSIONS } from './raster-types';
+
+export { RASTER_EXTENSIONS, RASTER_MIME_TYPES } from './raster-types';
 const RASTER_FORMATS = ['jpeg', 'png', 'webp', 'gif', 'heif'];
 
 /** Comprueba la extensión y el contenido real (sharp lee SVG como `svg`: se rechaza aunque diga `image/png`). */

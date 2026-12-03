@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import ContactStep from './steps/contact-step';
@@ -19,13 +20,17 @@ type CheckoutStep = 'contact' | 'shipping' | 'delivery' | 'payment' | 'review' |
 
 /** ECOMM-123: la reserva sigue al volver al checkout desde otra sección (el contador flotante enlaza aquí). */
 const reservationKey = (orderCode: string) => `calzarte:checkout-job:${orderCode}`;
-type StoredJob = {jobId: string; kind: WorkshopPaymentKind | null};
+/** ECOMM-156: `kinds`, el medio de cada taller. */
+type StoredJob = {jobId: string; kind: WorkshopPaymentKind | null; kinds?: Record<string, WorkshopPaymentKind>};
 /** Sin el trabajo de la reserva, las instrucciones salen del pedido activo (ver `waitForReservedOrder` en actions). */
 const ACTIVE_ORDER_JOB = 'active-order';
 function readStoredJob(orderCode: string): StoredJob | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(reservationKey(orderCode)) ?? 'null') as StoredJob | null;
-    return stored?.jobId ? {jobId: String(stored.jobId), kind: paymentKindOf(stored.kind ? paymentCode(stored.kind) : null)} : undefined;
+    return stored?.jobId ? {
+      jobId: String(stored.jobId), kind: paymentKindOf(stored.kind ? paymentCode(stored.kind) : null),
+      kinds: Object.fromEntries(Object.entries(stored.kinds ?? {}).flatMap(([code, value]) => { const valid = paymentKindOf(paymentCode(value)); return valid ? [[code, valid]] : []; })),
+    } : undefined;
   } catch { return undefined; }
 }
 function storeJob(orderCode: string, job: StoredJob | undefined) {
@@ -37,7 +42,8 @@ function storeJob(orderCode: string, job: StoredJob | undefined) {
 
 export default function CheckoutFlow() {
   const t = useTranslations('Checkout');
-  const { order, isGuest, selectedPaymentMethodCode, setSelectedPaymentMethodCode } = useCheckout();
+  const reduced = useReducedMotion();
+  const { order, isGuest, selectedPaymentMethodCode, setSelectedPaymentMethodCode, workshopPaymentKinds, setWorkshopPaymentKinds } = useCheckout();
   const paymentKind = paymentKindOf(selectedPaymentMethodCode);
 
   const getStepOrder = (): CheckoutStep[] => {
@@ -89,12 +95,13 @@ export default function CheckoutFlow() {
     if (!stored) return;
     setJobId(stored.jobId);
     if (stored.kind) setSelectedPaymentMethodCode(paymentCode(stored.kind));
+    if (stored.kinds) setWorkshopPaymentKinds(stored.kinds);
     setCompletedSteps(prev => new Set([...prev, ...stepOrder.filter(step => step !== 'pay')]));
     setCurrentStep('pay');
   }, [order.code]);
 
   const handleReserved = (id: string) => {
-    storeJob(order.code, {jobId: id, kind: paymentKind});
+    storeJob(order.code, {jobId: id, kind: paymentKind, kinds: workshopPaymentKinds});
     setJobId(id);
     setCompletedSteps(prev => new Set([...prev, 'review']));
     setCurrentStep('pay');
@@ -106,6 +113,12 @@ export default function CheckoutFlow() {
     setCompletedSteps(prev => { const next = new Set(prev); next.delete('review'); return next; });
     setCurrentStep('review');
     announceReservationChange();
+  };
+
+  // ECOMM-167: «Editar» en la revisión abre ese paso y lleva la página hasta él (tras la animación del acordeón).
+  const editStep = (step: CheckoutStep) => {
+    setCurrentStep(step);
+    window.setTimeout(() => document.getElementById(`checkout-step-${step}`)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 220);
   };
 
   const handleStepComplete = (step: CheckoutStep) => {
@@ -147,25 +160,36 @@ export default function CheckoutFlow() {
         {/* El contador flotante es global (ECOMM-123): sigue visible en toda la tienda. */}
         <ReservationCountdown orderCode={order.code} activeOrder />
         {/* Step Progress Indicator */}
-        <div className="mb-8 rounded-2xl border bg-card px-3 py-5 sm:px-5" aria-label={t('pageTitle')}>
-          <div className="flex items-center justify-between">
+        <nav className="mb-8 rounded-2xl border bg-card px-3 py-4 sm:px-5" aria-label={t('pageTitle')}>
+          <ol className="flex items-center justify-between gap-1">
             {stepOrder.map((step, index) => (
-              <div key={step} className="flex items-center flex-1 last:flex-0">
-                <button type="button" className="flex min-w-0 flex-col items-center gap-2 rounded disabled:opacity-50" disabled={!canAccessStep(step)} onClick={() => setCurrentStep(step)} aria-current={currentStep === step ? 'step' : undefined}>
+              <li key={step} className="flex items-center flex-1 last:flex-0">
+                <button type="button" className="flex min-h-11 min-w-11 flex-col items-center gap-2 rounded-md px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" disabled={!canAccessStep(step)} onClick={() => setCurrentStep(step)} aria-current={currentStep === step ? 'step' : undefined}>
                   <div
-                    className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition-all duration-300 ${
+                    className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition-all duration-300 motion-reduce:transition-none ${
                       completedSteps.has(step)
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'bg-emerald-700 text-white'
                         : currentStep === step
                         ? 'bg-primary text-primary-foreground ring-4 ring-primary/20'
                         : 'bg-muted text-muted-foreground'
                     }`}
                   >
-                    {completedSteps.has(step) ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      getStepNumber(step)
-                    )}
+                    <AnimatePresence mode="wait" initial={false}>
+                      <m.span
+                        key={completedSteps.has(step) ? 'done' : 'num'}
+                        initial={reduced ? false : {scale: 0.78, opacity: 0}}
+                        animate={{scale: 1, opacity: 1}}
+                        exit={reduced ? undefined : {scale: 0.78, opacity: 0}}
+                        transition={{duration: reduced ? 0 : 0.14}}
+                        className="inline-flex items-center justify-center"
+                      >
+                        {completedSteps.has(step) ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          getStepNumber(step)
+                        )}
+                      </m.span>
+                    </AnimatePresence>
                   </div>
                   <span className={`text-[10px] font-medium sm:text-xs ${
                     completedSteps.has(step) || currentStep === step
@@ -176,16 +200,16 @@ export default function CheckoutFlow() {
                   </span>
                 </button>
                 {index < stepOrder.length - 1 && (
-                  <div className="flex-1 mx-1 mb-5 sm:mx-2">
-                    <div className={`h-0.5 w-full transition-colors duration-300 ${
+                  <div className="flex-1 mx-1 mb-5 sm:mx-2" aria-hidden="true">
+                    <div className={`h-0.5 w-full transition-colors duration-300 motion-reduce:transition-none ${
                       completedSteps.has(step) ? 'bg-primary' : 'bg-muted'
                     }`} />
                   </div>
                 )}
-              </div>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </nav>
 
         <Accordion
           value={[currentStep]}
@@ -198,12 +222,12 @@ export default function CheckoutFlow() {
           className="space-y-4"
         >
           {isGuest && (
-            <AccordionItem value="contact" className="border rounded-2xl bg-card px-4 sm:px-6">
+            <AccordionItem id="checkout-step-contact" value="contact" className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6">
               <AccordionTrigger className="hover:no-underline">
                 <div className="flex items-center gap-3">
                   <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                     completedSteps.has('contact')
-                      ? 'bg-green-500 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : currentStep === 'contact'
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted text-muted-foreground'
@@ -222,8 +246,9 @@ export default function CheckoutFlow() {
           )}
 
           <AccordionItem
+            id="checkout-step-shipping"
             value="shipping"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('shipping')}
           >
             <AccordionTrigger
@@ -233,7 +258,7 @@ export default function CheckoutFlow() {
               <div className="flex items-center gap-3">
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                   completedSteps.has('shipping')
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : currentStep === 'shipping'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
@@ -251,8 +276,9 @@ export default function CheckoutFlow() {
           </AccordionItem>
 
           <AccordionItem
+            id="checkout-step-delivery"
             value="delivery"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('delivery')}
           >
             <AccordionTrigger
@@ -262,7 +288,7 @@ export default function CheckoutFlow() {
               <div className="flex items-center gap-3">
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                   completedSteps.has('delivery')
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : currentStep === 'delivery'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
@@ -280,8 +306,9 @@ export default function CheckoutFlow() {
           </AccordionItem>
 
           <AccordionItem
+            id="checkout-step-payment"
             value="payment"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('payment')}
           >
             <AccordionTrigger
@@ -291,7 +318,7 @@ export default function CheckoutFlow() {
               <div className="flex items-center gap-3">
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                   completedSteps.has('payment')
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : currentStep === 'payment'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
@@ -309,8 +336,9 @@ export default function CheckoutFlow() {
           </AccordionItem>
 
           <AccordionItem
+            id="checkout-step-review"
             value="review"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('review')}
           >
             <AccordionTrigger
@@ -318,19 +346,22 @@ export default function CheckoutFlow() {
               disabled={!canAccessStep('review')}
             >
               <div className="flex items-center gap-3">
+                {/* ECOMM-133: con la reserva hecha y el paso 5 abierto, la revisión queda completada como los anteriores. */}
                 <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
-                  currentStep === 'review'
+                  completedSteps.has('review')
+                    ? 'bg-emerald-700 text-white'
+                    : currentStep === 'review'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
                 }`}>
-                  {getStepNumber('review')}
+                  {completedSteps.has('review') ? <Check className="size-4" aria-hidden="true"/> : getStepNumber('review')}
                 </div>
                 <span className="text-lg font-semibold">{t('reviewAndPlaceOrder')}</span>
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-4">
               <ReviewStep
-                onEditStep={setCurrentStep}
+                onEditStep={editStep}
                 onReserved={handleReserved}
                 jobId={jobId}
               />
@@ -339,8 +370,9 @@ export default function CheckoutFlow() {
 
           {/* ECOMM-123: paso 5, «Pago»: los datos del medio elegido de cada taller y el contacto por WhatsApp. */}
           <AccordionItem
+            id="checkout-step-pay"
             value="pay"
-            className="border rounded-2xl bg-card px-4 sm:px-6"
+            className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6"
             disabled={!canAccessStep('pay')}
           >
             <AccordionTrigger
@@ -359,7 +391,7 @@ export default function CheckoutFlow() {
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-4">
-              {jobId && <ManualPaymentPanel jobId={jobId} kind={paymentKind} onReservationLost={handleReservationLost} />}
+              {jobId && <ManualPaymentPanel jobId={jobId} kind={paymentKind} kinds={workshopPaymentKinds} onReservationLost={handleReservationLost} />}
             </AccordionContent>
           </AccordionItem>
         </Accordion>

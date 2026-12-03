@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
-import { ChevronDown, ShoppingBag } from 'lucide-react';
+import {ProductImage} from '@/components/product-image';
+import { ChevronDown, ShoppingBag, Store, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
@@ -10,45 +10,88 @@ import { OrderLine } from './types';
 import { useCheckout } from './checkout-provider';
 import { Price } from '@/features/pricing/price';
 import {useTranslations} from 'next-intl';
+import {useQuery} from '@tanstack/react-query';
+import {Link} from '@/platform/i18n/navigation';
+import {catalogCart} from '@/features/catalog/actions';
+import {linesByWorkshop} from '../payment-choice.mjs';
+import {getShippingQuote} from './shipping-actions';
+import {InfoHint} from '@/components/ui/info-hint';
+import {shippingBreakdown, shippingDiscount} from '../shipping-breakdown.mjs';
 
 function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckout>['order']; t: ReturnType<typeof useTranslations<'Checkout'>> }) {
+  // El taller de cada línea sale del carrito (la misma consulta que el encabezado y el paso de pago).
+  const cart = useQuery({ queryKey: ['catalog-cart'], queryFn: catalogCart });
+  const workshopOf = new Map((cart.data?.lines ?? []).map(line => [line.id, line.marketplaceWorkshop]));
+  const groups = linesByWorkshop(order.lines as OrderLine[], line => workshopOf.get(line.id));
+  // ECOMM-160: los talleres que van en el envío comunitario llevan su badge (la misma cotización que el paso 2).
+  const quote = useQuery({ queryKey: ['marketplace-shipping'], queryFn: getShippingQuote });
+  const community = new Set(quote.data?.community ? quote.data.groups.filter(group => group.inCommunity).map(group => group.channelId) : []);
+  // ECOMM-177: el envío se desglosa en comunitario y aparte, y la promoción de envío gratis dice cuánto cubre.
+  const shippingTotal = (order.shippingLines ?? []).reduce((sum, line) => sum + line.priceWithTax, 0);
+  const shippingParts = order.shippingLines?.length ? shippingBreakdown(quote.data, shippingTotal) : null;
+  const freeShipping = shippingDiscount(order.shippingLines ?? []);
+  const freeShippingIndex = freeShipping > 0 ? (order.discounts ?? []).findIndex(discount => -discount.amountWithTax === freeShipping) : -1;
   return (
     <div className="space-y-4">
-      <div className="space-y-3">
-        {order.lines.map((line: OrderLine) => (
-          <div key={line.id} className="flex gap-3">
-            {line.productVariant.product.featuredAsset ? (
-              <div className="flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-muted">
-                <Image
-                  src={line.productVariant.product.featuredAsset.preview}
-                  alt={line.productVariant.name}
-                  width={56}
-                  height={56}
-                  className="object-contain w-full h-full"
-                />
-              </div>
-            ) : (
-              <div className="flex-shrink-0 w-14 h-14 rounded-lg bg-muted flex items-center justify-center">
-                <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+      {/* ECOMM-156: los pares de cada taller juntos, con una línea separadora y el nombre del taller (enlace a su página). */}
+      <div className="space-y-4">
+        {groups.map((group, index) => (
+          <section key={group.workshop?.code ?? `sin-taller-${index}`} className="space-y-3" aria-label={group.workshop?.name ?? t('orderSummary')} data-summary-workshop={group.workshop?.code ?? ''}>
+            {group.workshop && (
+              <div className="flex items-center gap-2">
+                <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                {group.workshop.slug
+                  ? <Link href={`/workshops/${encodeURIComponent(group.workshop.slug)}`} className="inline-flex max-w-[70%] items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold text-primary no-underline hover:bg-accent hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" title={t('summaryWorkshopLink', {workshop: group.workshop.name})}>
+                      <Store className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{group.workshop.name}</span>
+                    </Link>
+                  : <span className="inline-flex max-w-[70%] items-center gap-1.5 px-3 py-1 text-xs font-semibold"><Store className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{group.workshop.name}</span></span>}
+                <span className="h-px flex-1 bg-border" aria-hidden="true" />
               </div>
             )}
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium line-clamp-2">
-                {line.productVariant.product.name}
-              </p>
-              {line.productVariant.name !== line.productVariant.product.name && (
-                <p className="text-xs text-muted-foreground">
-                  {line.productVariant.name}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {t('qty', {quantity: line.quantity})}
-              </p>
-            </div>
-            <div className="text-sm font-medium">
-              <Price value={line.linePriceWithTax} currencyCode={order.currencyCode} />
-            </div>
-          </div>
+            {group.workshop?.channelId && community.has(group.workshop.channelId) && (
+              <div className="-mt-1 flex items-center justify-center gap-1" data-summary-community>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                  <Users className="size-3.5" aria-hidden="true" />{t('summaryCommunityBadge')}
+                </span>
+                <InfoHint label={t('summaryCommunityInfoLabel')} content={t('summaryCommunityInfo')} />
+              </div>
+            )}
+            {group.lines.map((line: OrderLine) => (
+                <div key={line.id} className="flex gap-3">
+                  {line.productVariant.product.featuredAsset ? (
+                    <div className="flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-muted">
+                      <ProductImage
+                        src={line.productVariant.product.featuredAsset.preview}
+                        alt={line.productVariant.name}
+                        width={56}
+                        height={56}
+                        className="object-contain w-full h-full"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex-shrink-0 w-14 h-14 rounded-lg bg-muted flex items-center justify-center">
+                      <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium line-clamp-2">
+                      {line.productVariant.product.name}
+                    </p>
+                    {line.productVariant.name !== line.productVariant.product.name && (
+                      <p className="text-xs text-muted-foreground">
+                        {line.productVariant.name}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {t('qty', {quantity: line.quantity})}
+                    </p>
+                  </div>
+                  <div className="text-sm font-medium">
+                    <Price value={line.linePriceWithTax} currencyCode={order.currencyCode} />
+                  </div>
+                </div>
+            ))}
+          </section>
         ))}
       </div>
 
@@ -65,11 +108,20 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
         {order.discounts && order.discounts.length > 0 && (
           <>
             {order.discounts.map((discount, index: number) => (
-              <div key={index} className="flex justify-between text-sm text-green-600">
-                <span>{discount.description}</span>
-                <span>
-                  <Price value={discount.amountWithTax} currencyCode={order.currencyCode} />
-                </span>
+              <div key={index} className="text-sm text-green-700 dark:text-green-400" data-summary-discount>
+                <div className="flex justify-between gap-3">
+                  <span>{discount.description}</span>
+                  <span className="shrink-0">
+                    <Price value={discount.amountWithTax} currencyCode={order.currencyCode} />
+                  </span>
+                </div>
+                {index === freeShippingIndex && (
+                  <p className="text-xs text-muted-foreground" data-free-shipping-covers>
+                    {t(shippingParts?.some(part => part.kind === 'community') && shippingParts.some(part => part.kind === 'separate')
+                      ? 'freeShippingCoversBoth'
+                      : shippingParts?.some(part => part.kind === 'community') ? 'freeShippingCoversCommunity' : 'freeShippingCovers')}
+                  </p>
+                )}
               </div>
             ))}
           </>
@@ -78,11 +130,22 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">{t('shipping')}</span>
           <span>
-            {order.shippingWithTax > 0
-              ? <Price value={order.shippingWithTax} currencyCode={order.currencyCode} />
+            {/* ECOMM-166: con el envío elegido, su costo; una promoción de envío gratis va abajo, con los descuentos. */}
+            {order.shippingLines?.length
+              ? <Price value={shippingTotal} currencyCode={order.currencyCode} />
               : t('toBeCalculated')}
           </span>
         </div>
+        {shippingParts && (
+          <ul className="space-y-1 border-l-2 pl-3 text-xs text-muted-foreground" aria-label={t('shippingBreakdown')} data-shipping-breakdown>
+            {shippingParts.map(part => (
+              <li key={part.key} className="flex justify-between gap-3" data-shipping-part={part.kind}>
+                <span className="min-w-0">{part.kind === 'community' ? t('shippingPartCommunity', {workshops: part.workshops.join(', ')}) : t('shippingPartSeparate', {workshop: part.workshops[0]})}</span>
+                <span className="shrink-0 tabular-nums"><Price value={part.price} currencyCode={order.currencyCode} /></span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <Separator />

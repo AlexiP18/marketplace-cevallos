@@ -2,9 +2,10 @@ import { PluginCommonModule, VendurePlugin } from '@vendure/core';
 import gql from 'graphql-tag';
 import { ReservationService } from './reservation.service';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
-import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver, SellerPaymentInstructionResolver } from './marketplace.resolver';
+import { MarketplaceLineWorkshopResolver, MarketplaceCheckoutResolver, MarketplaceAdminResolver, MarketplaceFilesController, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, SellerPaymentInstructionResolver } from './marketplace.resolver';
 import { MarketplaceFileService } from './marketplace-file.service';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
+import { CouponsPlugin } from '../coupons/coupons.plugin';
 import { StatisticsPlugin } from '../statistics/statistics.plugin';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { CheckoutStockService } from './checkout-stock.service';
@@ -12,9 +13,12 @@ import { SellerPayPalService } from './seller-paypal.service';
 import { SellerPayPalAccount } from './seller-paypal-account.entity';
 import { MarketplaceCheckoutHold } from './marketplace-checkout-hold.entity';
 import { WarehousePlugin } from '../warehouse/warehouse.plugin';
+import { MultivendorPlugin } from '../multivendor/multivendor.plugin';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CheckoutHoldInterceptor } from './checkout-hold.interceptor';
 import { CustomerPhoneInterceptor } from './customer-phone.interceptor';
+import { CustomerProfileLockInterceptor } from './customer-profile-lock.interceptor';
+import { PurchaseStateService } from './purchase-state.service';
 import { customerIdentityFields } from './customer-identity';
 import { WholesalePurchaseService } from './wholesale-purchase.service';
 import { EcuadorRegionsResolver } from './ecuador-regions.resolver';
@@ -22,14 +26,28 @@ import { EcuadorRegionsService } from './ecuador-regions.service';
 
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
-    type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! }
+    "startedAt: cuándo empezó el plazo de pago, para la barra del contador del despacho (ECOMM-154)."
+    type MarketplaceOrderReservation { id: ID! orderCode: String! expiresAt: DateTime! status: String! serverTime: DateTime! startedAt: DateTime "Taller de la reserva (ECOMM-155)." workshop: String "Estado del pedido del taller (ECOMM-166): con el pago confirmado y el pedido despachado, la tienda deja de mostrar su plazo." orderState: String }
     extend type OrderLine { marketplaceWorkshop: JSON }
     extend type Order { marketplaceReservations: [MarketplaceOrderReservation!]! }
+    "Contacto público del taller (ECOMM-147), según lo que publica en su página."
+    type MarketplaceWorkshopContact { slug: String! whatsapp: String email: String phone: String }
+    type MarketplaceRebuyLine { productVariantId: ID! quantity: Int! }
+    "Comprobante rechazado por el taller (ECOMM-147): motivo, contacto y pares para volver a comprar."
+    type MarketplaceProofRejection { reason: String! reviewedAt: DateTime workshopContact: MarketplaceWorkshopContact rebuy: [MarketplaceRebuyLine!]! }
+    "Avance de un taller del pedido (ECOMM-143): PENDING_PAYMENT, PAYMENT_REVIEW, PAYMENT_APPROVED, PICKING, SHIPPED, DELIVERED o CANCELLED."
+    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! rejection: MarketplaceProofRejection }
+    type MarketplaceOrderProgress { stage: String! workshops: [MarketplaceWorkshopProgress!]! }
+    extend type Order { marketplaceProgress: MarketplaceOrderProgress! }
+    "ECOMM-172: estado para el comprador según los pedidos de cada taller, y cuántos talleres se cancelaron."
+    type MarketplaceOrderState { state: String! cancelled: Int! total: Int! }
+    extend type Order { marketplaceState: MarketplaceOrderState! }
 `;
 @VendurePlugin({
-    imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin],
+    imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin, MultivendorPlugin, CouponsPlugin],
     entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
-    providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }],
+    providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }, PurchaseStateService, { provide: APP_INTERCEPTOR, useClass: CustomerProfileLockInterceptor }],
+    exports: [PurchaseStateService],
     controllers: [MarketplaceFilesController],
     shopApiExtensions: { schema: gql`
         ${reservationSchema}
@@ -38,30 +56,40 @@ const reservationSchema = gql`
             "Agrega una curva del catálogo Mayorista B2B (6 o 12 pares); exige cédula o RUC válidos (ECOMM-82)."
             addWholesaleItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
         }
-        extend type Mutation { createSellerPayPalOrder(channelCode: String!): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
+        # ECOMM-131: con orderCode, el pago se hace sobre un pedido del comprador que ya no es su carrito (desde «Mis pedidos»).
+        extend type Mutation { createSellerPayPalOrder(channelCode: String!, orderCode: String): String! captureSellerPayPalOrder(channelCode: String!, paypalOrderId: String!, orderCode: String): Boolean! submitActiveOrderPaymentProof(channelCode: String!, reference: String!, institution: String!, amount: Int!, file: String!, orderCode: String): Boolean! reserveMarketplaceCheckout: MarketplaceCheckoutJob! }
         type SellerPaymentBankAccount { bankName: String! accountType: String! accountNumber: String! accountHolderName: String accountHolderId: String }
         type SellerPaymentWallet { wallet: String! name: String! qr: Asset paymentUrl: String }
-        type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String paid: Boolean! paypal: SellerPaymentPayPal "WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123)." whatsapp: String }
+        type SellerPaymentInstruction { channelCode: String! workshop: String! amount: Money! currencyCode: CurrencyCode! acceptsManualPayment: Boolean! bankAccount: SellerPaymentBankAccount wallets: [SellerPaymentWallet!]! proofStatus: String "ECOMM-164: motivo y fecha (ISO) del comprobante rechazado con la reserva retenida." proofReason: String proofReviewedAt: String paid: Boolean! paypal: SellerPaymentPayPal "WhatsApp del taller (5939…) para coordinar el pago (ECOMM-123)." whatsapp: String "Cupones aplicados a la parte del taller (ECOMM-157)." couponCodes: [String!]! "Descuento de esos cupones, en negativo (ECOMM-157)." discount: Money! }
+        "Resultado de aplicar o quitar un cupón del taller (ECOMM-157)."
+        type WorkshopCouponResult { applied: Boolean! code: String! }
+        extend type Mutation { applyWorkshopCoupon(channelCode: String!, couponCode: String!, orderCode: String): WorkshopCouponResult! removeWorkshopCoupon(channelCode: String!, couponCode: String!, orderCode: String): WorkshopCouponResult! }
         type SellerPaymentPayPal { clientId: String! environment: String! }
-        extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions: [SellerPaymentInstruction!]! }
+        extend type Query { marketplaceCheckoutJob(id: String!, wait: Boolean = false): MarketplaceCheckoutJob! activeOrderPaymentInstructions(orderCode: String): [SellerPaymentInstruction!]! }
         "Provincia de Ecuador (código ISO 3166-2) con sus cantones, para el formulario de dirección (ECOMM-122)."
         type EcuadorProvince { code: String! name: String! cities: [String!]! }
         extend type Query { ecuadorProvinces: [EcuadorProvince!]! }
-    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
+        extend type Query {
+            "ECOMM-170: código del pedido que mantiene una compra en proceso (los datos personales no se pueden cambiar), o null."
+            activeCustomerPurchaseInProgress: String
+        }
+    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
-        type MarketplaceFileJob { id: ID! state: String! message: String result: JSON downloadUrl: String }
+        type MarketplaceFileJob { id: ID! state: String! "Avance de 0 a 100 (ECOMM-142)." progress: Int message: String result: JSON downloadUrl: String }
         extend type Mutation {
             generateMarketplaceLabels(input: JSON!): MarketplaceFileJob!
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!
             "Extiende el plazo de pago de un pedido del almacén activo por acuerdo con el comprador (1 a 72 horas, ECOMM-127)."
             extendWarehouseReservation(orderId: ID!, hours: Int!, reason: String!): DateTime!
+            "ECOMM-154: suma 10, 30 o 60 minutos al plazo actual desde el contador del despacho, sin correo al comprador."
+            addWarehouseReservationTime(orderId: ID!, minutes: Int!): DateTime!
         }
         extend type Query { marketplaceFileJob(id: ID!): MarketplaceFileJob! currentSellerPayPal: SellerPayPalStatus! }
         type SellerPayPalStatus { available: Boolean! configured: Boolean! clientId: String environment: String verifiedAt: DateTime }
         input SellerPayPalInput { clientId: String! clientSecret: String! environment: String! }
         extend type Mutation { setCurrentSellerPayPal(input: SellerPayPalInput!): SellerPayPalStatus! removeCurrentSellerPayPal: SellerPayPalStatus! }
-    `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver, MarketplaceLineWorkshopResolver] },
+    `, resolvers: [MarketplaceAdminResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver] },
     configuration: config => {
         // ECOMM-82: cédula o RUC del cliente y marca de las líneas que vienen de una curva mayorista.
         for (const entity of ['Customer', 'OrderLine'] as const) {

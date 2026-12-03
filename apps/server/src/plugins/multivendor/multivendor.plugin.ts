@@ -1,5 +1,7 @@
 import { PaymentModalitiesResolver } from './api/payment-modalities.resolver';
 import { PluginCommonModule, Type, VendurePlugin } from '@vendure/core';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { CustomerListOrderInterceptor } from './customer-list-order.interceptor';
 import { adminApiExtensions } from './api/admin.graphql';
 import { AdminSellerProfileResolver } from './api/admin-seller-profile.resolver';
 import { shopApiExtensions } from './api/shop.graphql';
@@ -22,25 +24,30 @@ import { WorkshopSizeChartService } from './services/workshop-size-chart.service
 import { AdminWorkshopSizeChartResolver, ShopWorkshopSizeChartResolver } from './api/workshop-size-chart.resolver';
 import { SellerProfileService } from './services/seller-profile.service';
 import { SellerRegistrationService } from './services/seller-registration.service';
+import { SellerConsentService } from './services/seller-consent.service';
+import { SellerConsent } from './entities/seller-consent.entity';
 import { MultivendorPluginOptions } from './types';
 import { SellerStatusAuthenticationStrategy } from './seller-status-authentication';
 
 @VendurePlugin({
     imports: [PluginCommonModule],
-    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser, WorkshopStorefront, WorkshopSizeChart],
+    entities: [SellerProfile, FinancialInstitution, AdministratorPersonalProfile, WarehouseUser, WorkshopStorefront, WorkshopSizeChart, SellerConsent],
     providers: [
         SellerRegistrationService,
+        SellerConsentService,
         SellerProfileService,
         AdministratorPersonalProfileService,
         WarehouseUserService,
         WorkshopStorefrontService,
         WorkshopSizeChartService,
+        { provide: APP_INTERCEPTOR, useClass: CustomerListOrderInterceptor },
         {
             provide: MULTIVENDOR_PLUGIN_OPTIONS,
             useFactory: () => MultivendorPlugin.options,
         },
     ],
-    exports: [SellerProfileService],
+    // ECOMM-147: el contacto público del taller se usa en el avance del pedido (Marketplace).
+    exports: [SellerProfileService, WorkshopStorefrontService],
     shopApiExtensions: {
         schema: shopApiExtensions,
         resolvers: [PaymentModalitiesResolver, ShopSellerRegistrationResolver, ShopProductWorkshopResolver, ShopWorkshopStorefrontResolver, ShopWorkshopSizeChartResolver],

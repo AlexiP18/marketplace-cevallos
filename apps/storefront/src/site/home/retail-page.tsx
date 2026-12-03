@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
     const locale = await getRouteLocale();
     const t = await getTranslations({locale, namespace: 'Home'});
     const ogLocale = toOgLocale(locale);
+    const ogImageUrl = buildCanonicalUrl(`/${locale}/opengraph-image`);
 
     return {
         title: {
@@ -38,6 +39,18 @@ export async function generateMetadata(): Promise<Metadata> {
             type: "website",
             locale: ogLocale,
             url: SITE_URL,
+            images: [
+                {
+                    url: ogImageUrl,
+                    width: 1200,
+                    height: 630,
+                    alt: `${SITE_NAME}: ${t('pageTitle')}`,
+                },
+            ],
+        },
+        twitter: {
+            card: "summary_large_image",
+            images: [ogImageUrl],
         },
     };
 }

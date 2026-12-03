@@ -1,6 +1,21 @@
 # Verificación y correcciones de RNF-MV-02, RNF-MV-03 y RNF-MV-04
 
-Fecha: 3 de noviembre de 2026. Las pruebas que escriben inventario utilizan copias temporales de PostgreSQL y prefijos Redis independientes.
+Fecha: 3 de noviembre de 2026; actualizado el 2 de diciembre de 2026 (ECOMM-182). Las pruebas que escriben inventario utilizan copias temporales de PostgreSQL y prefijos Redis independientes.
+
+## Remedición del 2 de diciembre de 2026 (ECOMM-182)
+
+Los umbrales no cambiaron. Se registran todas las corridas, también las que fallaron; los límites y las salidas literales están en los informes entregados fuera del repositorio. El equipo es compartido (4 CPU) y nada de esto se midió en producción.
+
+| Medida | Resultado |
+|---|---|
+| RNF-MV-03 interno (`f8912fb`, línea base) | Máximo normal 145.7 ms; p95 de ráfagas 604.8 y 282.8 ms. |
+| RNF-MV-03 interno, 13 corridas en 3 series | 10/13 pasan `ENFORCE_PERFORMANCE=1` (2/3, 4/5 y 4/5). Máximo normal 122.1 ms. Mayor p95: 264.5 ms (escasa) y 321.8 ms (suficiente). **No cumple de forma estable.** 128/128 en todas. |
+| RNF-MV-01, k6 HTTP con 100 VUs autenticados | 0/600 órdenes sobrevendidas en 6 ráfagas; 3 aprobadas y 97 `INSUFFICIENT_STOCK` con 3 pares, 100 aprobadas con 100 pares. **Cumple.** |
+| RNF-MV-03 aplicado a HTTP | p95 de `reserveMarketplaceCheckout` entre 1341 y 2764 ms. **No cumple.** |
+| RNF-MV-02, 20000 variantes | p95 20.9 ms; con `inStock` y catálogo público 28.9 ms (90.7 ms antes del cambio), GIN elegido. Cambiar la suela de un producto con 20000 variantes tardó 92 y 95 s. |
+| RNF-03, HTTP en loopback | Lectura QR sin respuestas de 800 ms o más. Catálogo sin ellas con 1 solicitud simultánea; las hay en la búsqueda por término desde 5 y en la portada con 10. **Parcial.** |
+
+Los comandos son `npm run test:reservation-performance -w server`, `node test/run-isolated.cjs k6-reservation.campaign.ts`, `node test/run-isolated.cjs http-latency.campaign.ts` y `npm run test:catalog-search -w server`.
 
 ## Cierre de las pruebas solicitado por el usuario
 
@@ -13,7 +28,7 @@ La ejecución instrumentada del 4 de noviembre a las 00:02 UTC pasó los límite
 | Requisito | Resultado |
 |---|---|
 | RNF-MV-02: JSONB/GIN y consultas p95 ≤85 ms | Implementado. El benchmark interno obtuvo **18.9 ms** de p95, con GIN elegido por PostgreSQL. El alcance y volumen se detallan abajo; no es una certificación HTTP de producción. |
-| RNF-MV-03: reserva ≤150 ms; ráfaga p95 ≤250 ms | **Sin certificación estable.** Una ejecución estricta pasó; la repetición ordinaria obtuvo máximo normal **197.9 ms** y p95 de ráfagas **561.4/219.2 ms**. Se detuvieron las pruebas por solicitud del usuario; la integridad pasa. |
+| RNF-MV-03: reserva ≤150 ms; ráfaga p95 ≤250 ms | **Sin certificación estable** (ver la remedición de ECOMM-182). Una ejecución estricta pasó; la repetición ordinaria obtuvo máximo normal **197.9 ms** y p95 de ráfagas **561.4/219.2 ms**. Se detuvieron las pruebas por solicitud del usuario; la integridad pasa. |
 | RNF-MV-04: persistencia de colas y recuperación | Verificado con reinicio real de Redis y un contenedor Vendure Worker: se conserva el vencimiento y hay una sola liberación y un solo asiento compensatorio. |
 
 ## Catálogo: cambios y evidencia
@@ -46,11 +61,11 @@ La huella persistida detecta cambios del carrito de consumidores internos; las m
 
 El Worker `admission` procesa únicamente stock. El Worker `general` prepara subórdenes, vence reservas, genera archivos y ejecuta trabajos nativos. Preparación y trabajos nativos usan concurrencia uno para contener la competencia por recursos; las colas siguen siendo independientes. Compose define ambos perfiles; el modo `all` mantiene el inicio de desarrollo. La migración `AddCheckoutStockHolds1791776700000` se aplicó localmente y la API y ambos Workers quedaron activos. Se comprobó un consumidor de cada cola personalizada y la respuesta de la Shop API pública.
 
-La espera de stock usa eventos por trabajo y un timeout acotado; retira sus suscripciones al recibir una decisión, fallo o timeout. `marketplaceCheckoutJob(wait: true)` valida primero la sesión y permite esperar a la preparación. El storefront distingue reserva confirmada y preparación, y comprueba que el trabajo corresponde al carrito activo antes del pago. El backend conserva la validación final de propiedad y vencimiento.
+La API recibe las decisiones del lote por Pub/Sub (`<REDIS_PREFIX>:marketplace-stock-decisions`), en un mensaje posterior al COMMIT, y ya no lee el stream de eventos de `marketplace-checkout` (ECOMM-182). Si el mensaje se pierde, la espera vence y `status` lee la decisión guardada. La espera de stock usa eventos por trabajo y un timeout acotado; retira sus suscripciones al recibir una decisión, fallo o timeout. `marketplaceCheckoutJob(wait: true)` valida primero la sesión y permite esperar a la preparación. El storefront distingue reserva confirmada y preparación, y comprueba que el trabajo corresponde al carrito activo antes del pago. El backend conserva la validación final de propiedad y vencimiento.
 
 La API agrupa las solicitudes recibidas en el mismo turno mediante `FlowProducer.addBulk`, con un máximo de 100 nodos sin dependencias en la misma cola. Su MULTI/EXEC evita que el Worker vea una parte del lote mientras termina de entrar el resto; se conservan opciones de retención y orden de envío. El productor comparte la conexión del cliente de checkout. Usa el identificador de carrito de la sesión autenticada y deja la validación completa al Worker bajo bloqueo. Se suscribe antes del envío con un UUID; al recibir la decisión comprometida responde sin repetir lecturas de Redis/PostgreSQL. Los fallos de envío rechazan el lote y permiten otro intento. El contexto de la cola y la retención excluye las cabeceras HTTP. Los identificadores de checkout y su argumento GraphQL son `String`, para evitar la conversión de UUID mediante el codificador numérico de entidades de Vendure; API y consultas del storefront deben desplegarse juntas.
 
-La decisión se guarda y publica con una sola actualización de progreso de BullMQ. Se eliminó la copia duplicada del contexto y la decisión en `job.data`; el lector mantiene compatibilidad con los trabajos anteriores. La programación de preparación y TTL ya no retiene el turno FIFO: se espera al cerrar el Worker y, si se interrumpe, se reconstruye desde la retención. Las pruebas de recuperación esperan la programación asíncrona antes de simular su pérdida.
+La decisión se guarda con una actualización de progreso de BullMQ por trabajo y se avisa con un mensaje por lote. Se eliminó la copia duplicada del contexto y la decisión en `job.data`; el lector mantiene compatibilidad con los trabajos anteriores. La programación de preparación y TTL ya no retiene el turno FIFO: se espera al cerrar el Worker y, si se interrumpe, se reconstruye desde la retención. Las pruebas de recuperación esperan la programación asíncrona antes de simular su pérdida.
 
 El benchmark usa la operación real `ReservationService.enqueue`, con API productora y dos Workers compilados en tres procesos distintos, como el despliegue configurado. Usa sesiones anónimas nativas: 5 calentamientos, 20 reservas normales, una ráfaga de 100 carritos sobre los últimos 3 pares y otra de 100 con stock suficiente. Los carritos se preparan antes de medir. El intervalo incluye la espera del lote en la API, Redis, espera FIFO y transacción PostgreSQL, hasta recibir la decisión persistida y comprometida. Excluye HTTP, autenticación, preparación del carrito y preparación posterior de subórdenes, cuya terminación y precios se verifican por separado. Por tanto, es un límite inferior de la latencia HTTP y no una certificación del tiempo hasta pagar.
 

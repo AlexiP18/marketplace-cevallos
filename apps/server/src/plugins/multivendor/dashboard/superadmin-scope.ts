@@ -2,7 +2,7 @@ import { isSuperadmin } from '../../shared/dashboard/permissions';
 
 export { isSuperadmin };
 export const superadminVisibleSections = new Set(['insights', 'customers', 'multivendor', 'footwear-statistics']);
-const allowedPaths = ['/shipping', '/customers', '/customer-groups', '/seller-profiles', '/financial-institutions', '/estadisticas-calzado', '/profile', '/reviews', '/support'];
+const allowedPaths = ['/shipping', '/customers', '/customer-groups', '/seller-profiles', '/financial-institutions', '/estadisticas-calzado', '/profile', '/reviews', '/support', '/reputation', '/coupons'];
 
 export function landingPath(channels: ReadonlyArray<{ permissions: readonly string[] }> | undefined) {
     if (isSuperadmin(channels)) return '/seller-profiles';
@@ -42,9 +42,10 @@ export function superadminCanVisit(path: string) {
 
 /**
  * Páginas que solo administra el superadministrador: vendedores y canales de Configuración, el listado de
- * vendedores y el catálogo de instituciones financieras. Un almacén edita sus datos en «Mi almacén».
+ * vendedores, el catálogo de instituciones financieras y Ayuda y soporte (ECOMM-139). Un almacén edita sus datos en
+ * «Mi almacén».
  */
-export const warehouseHiddenPaths = ['/sellers', '/channels', '/seller-profiles', '/financial-institutions'];
+export const warehouseHiddenPaths = ['/sellers', '/channels', '/seller-profiles', '/financial-institutions', '/support'];
 
 export function warehouseCanVisit(path: string) {
     return !warehouseHiddenPaths.some(hidden => matches(path, hidden));

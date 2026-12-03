@@ -6,7 +6,9 @@ export const warehouseAdminApi = gql`
     type WarehouseUnlocatedStock { variantId: ID! sourceLocationId: ID! sku: String! sourceName: String! onHand: Int! allocated: Int! }
     type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! }
     type WarehousePickShelf { shelfId: ID! code: String! quantity: Int! scanned: Int! }
-    type WarehousePickLine { id: ID! variantId: ID! sku: String! quantity: Int! scanned: Int! unlocated: Int! shelves: [WarehousePickShelf!]! }
+    type WarehousePickLine { id: ID! variantId: ID! sku: String! "ECOMM-145" productName: String! productCode: String! variantName: String! quantity: Int! scanned: Int! unlocated: Int! shelves: [WarehousePickShelf!]! "Foto del calzado (ECOMM-169): la de la variante o, si no tiene, la del producto." featuredAsset: Asset "ECOMM-180" attributes: WarehousePickAttributes! }
+    "ECOMM-180: atributos del par para encontrarlo en la percha; vacíos si la variante no tiene esa opción."
+    type WarehousePickAttributes { talla: String! color: String! capellada: String! suela: String! }
     type WarehousePickOrder { id: ID! code: String! state: String! lines: [WarehousePickLine!]! }
     type WarehouseScanResult { id: ID! scanned: Int! expected: Int! shelfCode: String! }
     type WarehouseKardexEntry {
@@ -17,6 +19,13 @@ export const warehouseAdminApi = gql`
     type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! }
     type WarehouseKardex { totalItems: Int! items: [WarehouseKardexEntry!]! }
     type WarehouseKardexActor { id: ID! name: String! }
+    type WarehouseDispatchDocument { id: ID! createdAt: DateTime! kind: String! fileName: String! mimeType: String! size: Int! }
+    type WarehouseDispatchCarrier { id: ID! name: String! kind: String! trackingUrl: String! }
+    type WarehouseDispatchShipping { weightKg: Float! carrierId: ID carrier: String price: Int community: Boolean! consolidator: String }
+    "ECOMM-141: datos para despachar un pedido: lo elegido por el comprador, los transportistas del almacén y los documentos."
+    type WarehouseDispatchDetails { shipping: WarehouseDispatchShipping packageValue: Int! carriers: [WarehouseDispatchCarrier!]! documents: [WarehouseDispatchDocument!]! }
+    "Importes en centavos y peso en kg."
+    input WarehouseDispatchInput { carrierId: ID shippingCost: Int packageValue: Int weightKg: Float sendToCustomer: Boolean }
     input CreateWarehouseShelfInput { code: String! description: String sourceLocationId: ID }
     input WarehouseStockInput { variantId: ID! shelfId: ID! quantity: Int! reason: String }
     input WarehousePlacementInput { variantId: ID! sourceLocationId: ID! shelfId: ID! quantity: Int! }
@@ -28,6 +37,9 @@ export const warehouseAdminApi = gql`
         warehousePaymentProof(orderId: ID!): String!
         "Comprobantes de clientes del almacén activo pendientes de revisión."
         warehousePendingProofCount: Int!
+        warehouseDispatchDetails(orderId: ID!): WarehouseDispatchDetails!
+        "Archivo de un documento del despacho, como data URL."
+        warehouseDispatchDocument(id: ID!): String!
         warehouseShelves: [WarehouseShelf!]!
         warehouseInventory(search: String): [WarehouseStock!]!
         "Variante del almacén activo para un QR individual SBX1 o un código de barras con el SKU (solo lectura)."
@@ -39,8 +51,14 @@ export const warehouseAdminApi = gql`
     }
     extend type Mutation {
         saveWarehousePaymentProof(orderId: ID!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean!
-        reviewWarehousePayment(orderId: ID!, approve: Boolean!, reason: String): Boolean!
-        dispatchWarehouseOrder(orderId: ID!, carrier: String!, trackingCode: String!): Boolean!
+        "Aprueba o rechaza el comprobante. Al rechazar se cancela el pedido y se liberan los pares; con keepReservation (ECOMM-164) solo se rechaza el comprobante y la reserva sigue vigente para que el comprador envíe otro."
+        reviewWarehousePayment(orderId: ID!, approve: Boolean!, reason: String, keepReservation: Boolean): Boolean!
+        dispatchWarehouseOrder(orderId: ID!, carrier: String!, trackingCode: String!, details: WarehouseDispatchInput): Boolean!
+        "Guía de remisión o guía de envío (PDF, PNG o JPG), o factura electrónica (PDF o XML), como data URL de hasta 1 MB."
+        addWarehouseDispatchDocument(orderId: ID!, kind: String!, fileName: String!, file: String!): WarehouseDispatchDocument!
+        removeWarehouseDispatchDocument(id: ID!): Boolean!
+        "Envía al comprador, por correo, los datos del despacho y sus documentos."
+        sendWarehouseDispatchDocuments(orderId: ID!): Boolean!
         createWarehouseShelf(input: CreateWarehouseShelfInput!): WarehouseShelf!
         receiveWarehouseStock(input: WarehouseStockInput!): WarehouseReceipt!
         placeWarehouseStock(input: WarehousePlacementInput!): WarehouseReceipt!

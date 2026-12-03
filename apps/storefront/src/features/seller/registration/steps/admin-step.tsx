@@ -19,10 +19,10 @@ import { formatEcuadorianMobile } from '../ruc';
 export function AdminStep({ form }: { form: UseFormReturn<SellerFormData> }) {
     const t = useTranslations('SellerRegistration');
     return (
-            <div className="space-y-5 animate-in fade-in-50 duration-200">
+            <div className="space-y-5 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
                 <div className="border-b pb-3">
                     <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-                        <User className="h-5 w-5 text-primary" />
+                        <User className="h-5 w-5 text-primary" aria-hidden="true" />
                         {t("step3Title")}
                     </h3>
                     <p className="text-xs text-muted-foreground">
@@ -68,7 +68,7 @@ export function AdminStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                             <FormItem>
                                 <FormLabel>{t("emailLabel")}</FormLabel>
                                 <FormControl>
-                                    <Input type="email" placeholder={t("emailPlaceholder")} {...field} />
+                                    <Input type="email" placeholder={t("emailPlaceholder")} data-openreplay-obscured="" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -84,7 +84,9 @@ export function AdminStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                                 <FormControl>
                                     <Input
                                         placeholder="096 264 6958"
+                                        inputMode="tel"
                                         maxLength={12}
+                                        data-openreplay-obscured=""
                                         value={field.value}
                                         onChange={(e) => field.onChange(formatEcuadorianMobile(e.target.value))}
                                     />
@@ -106,7 +108,7 @@ export function AdminStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                             <FormItem>
                                 <FormLabel>{t("passwordLabel")}</FormLabel>
                                 <FormControl>
-                                    <PasswordInput placeholder={t("passwordPlaceholder")} {...field} />
+                                    <PasswordInput placeholder={t("passwordPlaceholder")} data-openreplay-obscured="" {...field} />
                                 </FormControl>
                                 <FormDescription>{t("passwordHelp")}</FormDescription>
                                 <FormMessage />
@@ -121,7 +123,7 @@ export function AdminStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                             <FormItem>
                                 <FormLabel>{t("confirmPasswordLabel")}</FormLabel>
                                 <FormControl>
-                                    <PasswordInput placeholder={t("confirmPasswordPlaceholder")} {...field} />
+                                    <PasswordInput placeholder={t("confirmPasswordPlaceholder")} data-openreplay-obscured="" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>

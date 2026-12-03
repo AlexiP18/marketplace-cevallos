@@ -36,13 +36,12 @@ export function ProductCard({product: productProp, preload, horizontal = false, 
         <Link
             href={`/product/${product.slug}`}
             className={`block overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 ${horizontal ? 'md:grid md:grid-cols-[45%_55%] md:items-center' : ''}`}
-            aria-label={product.productName}
         >
             <div className={`aspect-square relative bg-white overflow-hidden ${horizontal ? 'md:min-h-44' : ''}`}>
                 {product.productAsset ? (
                     <Image
                         src={product.productAsset.preview}
-                        alt={product.productName}
+                        alt=""
                         fill
                         preload={preload}
                         className="object-contain p-4 motion-safe:group-hover:scale-105 group-hover:opacity-90 transition-all duration-500"

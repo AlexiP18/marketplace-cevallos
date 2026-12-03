@@ -171,9 +171,15 @@ async function main() {
             const buffer = await originalBuffer(options);
             if (options.bcid === 'qrcode') {
                 assert.equal(options.eclevel, 'M');
-                const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-                // Mismo decodificador que el escáner del dashboard en el celular.
-                const decoded = (await createLuminanceDecoder(['qr']))(toLuminance(new Uint8ClampedArray(data), info.width, info.height), info.width, info.height);
+                // Mismo decodificador que el escáner del dashboard en el celular, que analiza varios cuadros en distintos ángulos:
+                // ZXing no lee cerca del 6 % de los QR sin girar; ninguno de 1000 falló sumando las tomas giradas.
+                const decode = await createLuminanceDecoder(['qr']);
+                let decoded: string | undefined;
+                for (const angle of [0, 7, 20]) {
+                    const { data, info } = await sharp(buffer).rotate(angle, { background: '#fff' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+                    decoded = decode(toLuminance(new Uint8ClampedArray(data), info.width, info.height), info.width, info.height);
+                    if (decoded) break;
+                }
                 assert.equal(decoded, options.text);
                 qrTexts.push(decoded!);
             }
@@ -232,7 +238,15 @@ async function main() {
         assert.equal((await variantsService.findOne(ctx, variant.id))?.price, (await variantsService.findOne(sellerCtx, variant.id))?.price, 'El precio público debe reflejar el del propietario');
         const products = app.get(ProductService);
         const intentionallyDisabled = await products.create(sellerCtx, { enabled: false, translations: [{ languageCode: sellerCtx.languageCode, name: 'Control desactivado', slug: `disabled-${Date.now()}`, description: '' }] });
-        await app.get(SellerProfileService).suspend(ctx, seller.id, 'Prueba de aislamiento');
+        const profiles = app.get(SellerProfileService);
+        // ECOMM-162: con ventas en curso (los pedidos de esta prueba) no se puede suspender el taller.
+        if (await profiles.activeSales(ctx, seller.channel.id) > 0) {
+            await assert.rejects(profiles.suspend(ctx, seller.id, 'Prueba de aislamiento'), /ventas? en curso/);
+            // Lo que sigue prueba que suspender desactiva sus productos: se simula el taller sin ventas en curso.
+            (profiles as any).activeSales = async () => 0;
+        }
+        await profiles.suspend(ctx, seller.id, 'Prueba de aislamiento');
+        delete (profiles as any).activeSales;
         assert.equal((await products.findOne(ctx, variant.productId))?.enabled, false);
         await app.get(SellerProfileService).approve(ctx, seller.id);
         assert.equal((await products.findOne(ctx, variant.productId))?.enabled, true);

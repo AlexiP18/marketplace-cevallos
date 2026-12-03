@@ -14,6 +14,7 @@ interface PendingApprovalCardProps {
     adminEmail?: string;
     ruc?: string;
     regimenSri?: string;
+    /** ECOMM-134: comprobantes de las aceptaciones registradas. */
     onReset?: () => void;
 }
 
@@ -153,6 +154,7 @@ export function PendingApprovalCard({ profile, adminEmail, ruc, regimenSri }: Pe
                         </div>
                     </div>
                 </div>
+
 
                 {/* Next Steps */}
                 <div className="rounded-xl border bg-card p-5 space-y-3">

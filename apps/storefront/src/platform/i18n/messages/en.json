@@ -6,6 +6,8 @@
     "siteDescription": "Discover footwear from the workshops of Cevallos at {siteName}. Explore models, sizes and colors.",
     "skipToContent": "Skip to content",
     "close": "Close",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "ecuadorIdPlaceholder": "10 or 13 digits"
   },
   "Errors": {
@@ -24,6 +26,8 @@
     "failedPasswordReset": "Failed to request password reset",
     "verificationTokenRequired": "Verification token is required",
     "failedAddToCart": "Failed to add item to cart",
+    "insufficientStock": "There are no pairs left in this combination: another buyer reserved them. Pick another size or colour; availability has been updated.",
+    "pendingPaymentCart": "Your cart has a reserved order awaiting payment. Finish paying or sending the receipt at Checkout, then you can keep shopping.",
     "phoneRequired": "Enter your mobile phone: it is required.",
     "ecuadorId": {
       "format": "An ID has 10 digits and a RUC 13.",
@@ -33,7 +37,18 @@
       "establishment": "The RUC must end with the establishment number (for example 001)."
     },
     "newVersion": "The store was updated to a new version. We will reload the page: please try again.",
+    "newVersionTitle": "The store was updated",
+    "newVersionBody": "There is a new version of the store. Reload the page and try your last action again.",
+    "newVersionReload": "Reload page",
     "pageError": "We could not display this page.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "accountBlocked": "Your account reached 3 strikes and is blocked. Visit the GAD Cevallos to review your case.",
+    "currentPasswordInvalid": "The current password is incorrect. Check it or use “Forgot your password?” to reset it.",
+    "passwordInvalid": "The new password does not meet the requirements. Use at least 8 characters.",
+    "resetTokenInvalid": "The password reset link is not valid. Request a new one.",
+    "resetTokenExpired": "The password reset link has expired. Request a new one.",
+    "emailConflict": "That email already belongs to another account. Use a different email.",
+    "profileLocked": "You have a purchase in progress: you can change your personal details once the workshops ship the order or it is cancelled.",
+    "accountSuspended": "GAD Cevallos suspended your account while it reviews a report. Contact GAD Cevallos to review your case."
   }
 }

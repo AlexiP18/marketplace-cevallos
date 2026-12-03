@@ -4,6 +4,13 @@
 [data-superadmin-dashboard] [data-sidebar="header"] {
     display: none;
 }
+[data-superadmin-dashboard] [data-sidebar="menu-item"]:has(> a[href$="/warehouse-users"]),
+[data-superadmin-dashboard] [data-sidebar="menu-item"]:has(> a[href$="/digital-wallets"]),
+[data-superadmin-dashboard] [data-sidebar="menu-item"]:has(> a[href$="/my-warehouse"]),
+[data-superadmin-dashboard] [data-sidebar="menu-item"]:has(> a[href$="/my-storefront"]),
+[data-superadmin-dashboard] [data-sidebar="menu-item"]:has(> a[href$="/my-size-chart"]),
+[data-superadmin-dashboard] [data-sidebar="menu-item"]:has(> a[href$="/notifications"]),
+[data-superadmin-dashboard] [data-sidebar="menu-item"]:has(> a[href$="/image-storage"]),
 [data-superadmin-dashboard] a[href$="/warehouse-users"],
 [data-superadmin-dashboard] a[href$="/digital-wallets"],
 [data-superadmin-dashboard] a[href$="/my-warehouse"],

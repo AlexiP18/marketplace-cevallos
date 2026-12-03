@@ -2,6 +2,9 @@
   "Product": {
     "inStock": "Auf Lager",
     "outOfStock": "Nicht verfügbar",
+    "quantity": "Menge",
+    "decreaseQuantity": "Menge verringern",
+    "increaseQuantity": "Menge erhöhen",
     "optionUnavailable": "Ausverkauft",
     "clearSelection": "Auswahl zurücksetzen",
     "addToCart": "In den Warenkorb",
@@ -21,6 +24,9 @@
     "notFound": "Produkt nicht gefunden",
     "home": "Startseite",
     "noProductsFound": "Keine Produkte gefunden",
+    "pagination": "Seitennavigation",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
     "shopProductAt": "{name} bei {siteName} kaufen",
     "productCount": "{count, plural, one {# Produkt} other {# Produkte}}",
     "trustBadges": {
@@ -68,9 +74,6 @@
     "nextProducts": "Weitere Produkte",
     "sizeGuideReminder": "Miss vor der Wahl deiner Größe deinen Fuß mit „Fuß messen“. Jede Werkstatt nutzt ihren eigenen Leisten: Dieselbe Größe kann je nach Werkstatt unterschiedlich ausfallen.",
     "measureFoot": "Fuß messen",
-    "sizeChartShow": "Größentabelle von {workshop} ansehen",
-    "sizeChartHide": "Größentabelle ausblenden",
-    "sizeChartTitle": "Größentabelle von {workshop}",
     "sizeChartMissing": "Diese Werkstatt hat noch keine Größentabelle veröffentlicht: Frag vor dem Kauf nach den Maßen.",
     "sizeColumn": "Größe",
     "footLengthColumn": "Fußlänge",
@@ -85,7 +88,7 @@
     "sizeStockColumn": "Bei diesem Modell",
     "sizeLegendAvailable": "Verfügbar",
     "sizeLegendSoldOut": "Ausverkauft",
-    "sizeLegendMissing": "Nicht hergestellt",
+    "sizeLegendMissing": "Nicht vorrätig",
     "pickSize": "Größe {size} wählen",
     "measureDialogIntro": "Miss deinen Fuß und finde deine Größe in der Tabelle. Jede Werkstatt nutzt ihren eigenen Leisten: Prüfe ihre Tabelle.",
     "measureStepLabel": "Schritt {step}",
@@ -101,11 +104,16 @@
     "kidsColumn": "Kinder",
     "adultsColumn": "Erwachsene",
     "selectSizeRow": "Größe {size} anzeigen ({length})",
-    "sizeChartReferenceShow": "Referenz-Größentabelle ansehen",
-    "sizeChartReferenceTitle": "Referenz-Größentabelle (Durchschnittswerte)",
     "sizeChartReferenceNote": "{workshop} hat die Maße seines Leistens noch nicht veröffentlicht: Es werden durchschnittliche Referenzmaße angezeigt. Frag im Zweifel vor dem Kauf nach.",
     "recommendedFromReference": "Empfohlene Größe laut Referenztabelle",
     "sizeLengthApprox": "≈ {length} Fuß",
-    "sizeLength": "{length} Fuß"
+    "sizeLength": "{length} Fuß",
+    "decreaseFootLength": "Fußlänge verringern",
+    "increaseFootLength": "Fußlänge erhöhen",
+    "footLengthDirectInput": "Fußlänge in gewählter Einheit",
+    "sizeAskHint": "Frag {workshop}, welche Größen es gibt oder ob deine angefertigt werden kann.",
+    "sizeAskWhatsapp": "Per WhatsApp fragen",
+    "sizeAskMessage": "Hallo {workshop}, ich habe „{product}“ auf CalzArte gesehen und suche Größe {size}. Welche Größen habt ihr verfügbar?",
+    "optionDeselectHint": "Erneut klicken, um diese Option zu entfernen"
   }
 }

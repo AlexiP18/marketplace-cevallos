@@ -6,6 +6,8 @@
     "siteDescription": "Entdecke Schuhe aus den Werkstätten von Cevallos bei {siteName}. Finde Modelle, Größen und Farben.",
     "skipToContent": "Zum Inhalt springen",
     "close": "Schließen",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
     "ecuadorIdPlaceholder": "10 oder 13 Ziffern"
   },
   "Errors": {
@@ -24,6 +26,8 @@
     "failedPasswordReset": "Passwort-Zurücksetzung konnte nicht angefordert werden",
     "verificationTokenRequired": "Bestätigungs-Token ist erforderlich",
     "failedAddToCart": "Artikel konnte nicht zum Warenkorb hinzugefügt werden",
+    "insufficientStock": "Von dieser Kombination sind keine Paare mehr verfügbar: Ein anderer Kunde hat sie reserviert. Wähle eine andere Größe oder Farbe; die Verfügbarkeit wurde aktualisiert.",
+    "pendingPaymentCart": "Dein Warenkorb enthält eine reservierte Bestellung, die auf die Zahlung wartet. Schließe die Zahlung oder den Beleg an der Kasse ab, dann kannst du weiter einkaufen.",
     "phoneRequired": "Gib deine Mobilnummer ein: Sie ist erforderlich.",
     "ecuadorId": {
       "format": "Die Ausweisnummer hat 10 Ziffern, die RUC 13.",
@@ -33,7 +37,18 @@
       "establishment": "Die RUC muss mit der Betriebsstättennummer enden (zum Beispiel 001)."
     },
     "newVersion": "Der Shop wurde auf eine neue Version aktualisiert. Wir laden die Seite neu: Bitte versuche es erneut.",
+    "newVersionTitle": "Der Shop wurde aktualisiert",
+    "newVersionBody": "Es gibt eine neue Version des Shops. Lade die Seite neu und wiederhole deine letzte Aktion.",
+    "newVersionReload": "Seite neu laden",
     "pageError": "Diese Seite konnte nicht angezeigt werden.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "accountBlocked": "Dein Konto hat 3 Strikes erreicht und ist gesperrt. Wende dich an das GAD Cevallos, um deinen Fall zu prüfen.",
+    "currentPasswordInvalid": "Das aktuelle Passwort ist falsch. Prüfe es oder nutze „Passwort vergessen?“, um es zurückzusetzen.",
+    "passwordInvalid": "Das neue Passwort erfüllt die Anforderungen nicht. Verwende mindestens 8 Zeichen.",
+    "resetTokenInvalid": "Der Link zum Zurücksetzen des Passworts ist ungültig. Fordere einen neuen an.",
+    "resetTokenExpired": "Der Link zum Zurücksetzen des Passworts ist abgelaufen. Fordere einen neuen an.",
+    "emailConflict": "Diese E-Mail gehört bereits zu einem anderen Konto. Verwende eine andere E-Mail.",
+    "profileLocked": "Du hast einen laufenden Kauf: Deine persönlichen Daten kannst du ändern, sobald die Werkstätten die Bestellung versenden oder sie storniert wird.",
+    "accountSuspended": "Das GAD Cevallos hat dein Konto während der Prüfung einer Meldung gesperrt. Wende dich an das GAD Cevallos, um deinen Fall zu klären."
   }
 }

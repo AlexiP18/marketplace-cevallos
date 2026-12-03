@@ -56,10 +56,61 @@ export function validateContactInput(input: Partial<Record<keyof SupportContactI
     if (whatsappRaw && !whatsapp) return { error: 'El WhatsApp debe ser un celular de Ecuador, por ejemplo 096 264 6958.' };
     const hours = text(input.hours);
     if (hours.length > SUPPORT_LIMITS.hoursMax) return { error: `El horario admite hasta ${SUPPORT_LIMITS.hoursMax} caracteres.` };
+    // ECOMM-174: el horario se arma con días y horas de una lista; no se aceptan textos libres.
+    if (hours && !parseSupportHours(hours)) return { error: 'Elige el horario con los días y las horas de la lista, por ejemplo «Lunes a viernes, 08:00 a 17:00».' };
     return { value: { email: email || null, phone, whatsapp, hours: hours || null } };
 }
 
 /** Hay algo que mostrar en la sección de contactos. */
 export function hasSupportContact(contact: Partial<SupportContactInput> | null | undefined): boolean {
     return Boolean(contact && (contact.email || contact.phone || contact.whatsapp));
+}
+
+/** ECOMM-174: días del horario de atención, en orden. */
+export const SUPPORT_DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
+export type SupportDay = (typeof SUPPORT_DAYS)[number];
+export type SupportHours = { fromDay: SupportDay; toDay: SupportDay; opens: string; closes: string };
+
+/** Horas que se pueden elegir: de 05:00 a 23:30, cada media hora. */
+export const SUPPORT_TIMES: readonly string[] = Array.from({ length: 38 }, (_, index) => {
+    const minutes = 5 * 60 + index * 30;
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+});
+
+/** «Lunes a viernes, 08:00 a 17:00», o «Sábado, 09:00 a 13:00» si es un solo día. `null` si no es válido. */
+export function formatSupportHours(hours: SupportHours): string | null {
+    const from = SUPPORT_DAYS.indexOf(hours.fromDay), to = SUPPORT_DAYS.indexOf(hours.toDay);
+    if (from < 0 || to < from || !SUPPORT_TIMES.includes(hours.opens) || !SUPPORT_TIMES.includes(hours.closes) || hours.closes <= hours.opens) return null;
+    const days = from === to ? hours.fromDay : `${hours.fromDay} a ${hours.toDay.toLowerCase()}`;
+    return `${days}, ${hours.opens} a ${hours.closes}`;
+}
+
+/** Lee un horario guardado con `formatSupportHours`; `null` si es otro texto. */
+export function parseSupportHours(value: string | null | undefined): SupportHours | null {
+    const match = /^(\p{L}+)(?: a (\p{L}+))?, (\d{2}:\d{2}) a (\d{2}:\d{2})$/u.exec((value ?? '').trim());
+    if (!match) return null;
+    const day = (text: string | undefined) => SUPPORT_DAYS.find(item => item.toLowerCase() === (text ?? '').toLowerCase());
+    const fromDay = day(match[1]), toDay = match[2] ? day(match[2]) : fromDay;
+    if (!fromDay || !toDay) return null;
+    const hours = { fromDay, toDay, opens: match[3], closes: match[4] };
+    return formatSupportHours(hours) ? hours : null;
+}
+
+/**
+ * ECOMM-174: máscara del teléfono mientras se escribe. Un celular (empieza con 09) admite 10 dígitos y se agrupa
+ * `09X XXX XXXX`; un fijo admite 9 y se agrupa `0X XXX XXXX`. Lo que sobra se descarta.
+ */
+export function maskSupportPhone(value: string, mobileOnly = false): string {
+    const digits = value.replace(/\D/g, '');
+    const mobile = mobileOnly || digits.startsWith('09') || digits.length < 2;
+    const kept = digits.slice(0, mobile ? 10 : 9);
+    const groups = mobile ? [3, 3, 4] : [2, 3, 4];
+    const parts: string[] = [];
+    let index = 0;
+    for (const size of groups) {
+        if (index >= kept.length) break;
+        parts.push(kept.slice(index, index + size));
+        index += size;
+    }
+    return parts.join(' ');
 }

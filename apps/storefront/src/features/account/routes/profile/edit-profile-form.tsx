@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { updateCustomerAction } from './actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,8 @@ import {formatEcuadorId} from '@/lib/ecuador-id';
 import type {CustomerContact} from '@/features/account/identity';
 
 interface EditProfileFormProps {
+    /** ECOMM-170: con una compra en proceso los datos personales no se editan. */
+    locked?: boolean;
     customer: {
         firstName: string;
         lastName: string;
@@ -20,19 +22,12 @@ interface EditProfileFormProps {
     contact: CustomerContact | null;
 }
 
-export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
+export function EditProfileForm({ customer, contact, locked = false }: EditProfileFormProps) {
     const t = useTranslations('Account');
     const common = useTranslations('Common');
     const [state, formAction, isPending] = useActionState(updateCustomerAction, undefined);
     const [phoneNumber, setPhoneNumber] = useState(formatEcuadorianMobile(contact?.phoneNumber ?? ''));
     const [identificacion, setIdentificacion] = useState(contact?.identificacion ?? '');
-
-    useEffect(() => {
-        if (state?.success) {
-            const form = document.getElementById('edit-profile-form') as HTMLFormElement;
-            form?.reset();
-        }
-    }, [state?.success]);
 
     return (
         <Card>
@@ -44,13 +39,14 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
             </CardHeader>
             <form id="edit-profile-form" action={formAction}>
                 <CardContent className="space-y-4">
+                    <fieldset disabled={locked} className="min-w-0 space-y-4 disabled:opacity-60" data-profile-locked={locked || undefined}>
                     <div className="space-y-2">
                         <Label htmlFor="firstName">{t('firstName')}</Label>
                         <Input
                             id="firstName"
                             name="firstName"
                             type="text"
-                            placeholder="John"
+                            placeholder={t('firstNamePlaceholder')}
                             defaultValue={customer?.firstName || ''}
                             required
                             disabled={isPending}
@@ -62,7 +58,7 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
                             id="lastName"
                             name="lastName"
                             type="text"
-                            placeholder="Doe"
+                            placeholder={t('lastNamePlaceholder')}
                             defaultValue={customer?.lastName || ''}
                             required
                             disabled={isPending}
@@ -106,13 +102,14 @@ export function EditProfileForm({ customer, contact }: EditProfileFormProps) {
                         </div>
                     )}
                     {state?.success && (
-                        <div className="text-sm text-green-600">
+                        <div className="text-sm text-green-700 dark:text-green-400" role="status">
                             {t('profileUpdated')}
                         </div>
                     )}
                     <Button type="submit" disabled={isPending}>
                         {isPending ? t('updating') : t('updateProfile')}
                     </Button>
+                    </fieldset>
                 </CardContent>
             </form>
         </Card>

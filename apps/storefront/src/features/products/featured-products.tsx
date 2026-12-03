@@ -56,8 +56,8 @@ export async function FeaturedProductSpotlight() {
         spotlightImage.searchParams.set('mode', 'crop');
     }
     const price = product.priceWithTax.__typename === 'PriceRange' ? product.priceWithTax.min : product.priceWithTax.__typename === 'SinglePrice' ? product.priceWithTax.value : null;
-    return <Link href={`/product/${product.slug}`} className="product-spotlight" aria-label={product.productName}>
-        <div className="relative h-40 sm:h-52 lg:h-60">{spotlightImage && <Image src={spotlightImage.toString()} alt={product.productName} fill preload unoptimized className="object-contain p-3 sm:p-5"/>}</div>
+    return <Link href={`/product/${product.slug}`} className="product-spotlight">
+        <div className="relative h-40 sm:h-52 lg:h-60">{spotlightImage && <Image src={spotlightImage.toString()} alt="" fill preload unoptimized className="object-contain p-3 sm:p-5"/>}</div>
         <div className="flex flex-col gap-1 border-t border-slate-100 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span className="font-semibold">{product.productName}</span>{price !== null && <span className="font-bold"><Price value={price} currencyCode={product.currencyCode}/></span>}
         </div>

@@ -3,6 +3,7 @@
  * Módulo puro, sin dependencias del backend: lo usan el servicio (fuente de verdad) y el dashboard (vista previa).
  * El CSS del fondo solo se arma con valores validados (códigos de la galería, colores hex y ángulos enteros).
  */
+import { formatWorkshopSchedule, validateWorkshopSchedule, type WorkshopSchedule } from './workshop-schedule';
 
 export type WorkshopBackgroundType = 'PRESET' | 'GRADIENT' | 'SOLID' | 'IMAGE';
 export const WORKSHOP_BACKGROUND_TYPES: readonly WorkshopBackgroundType[] = ['PRESET', 'GRADIENT', 'SOLID', 'IMAGE'];
@@ -52,7 +53,10 @@ export interface WorkshopStorefrontSettings {
     accentColor: string;
     tagline: string;
     about: string;
+    /** Texto del horario para la tienda; con `scheduleRules`, se arma a partir de ellas. */
     schedule: string;
+    /** ECOMM-139: horario por días, para editarlo; null en los talleres que aún tienen el texto libre. */
+    scheduleRules: WorkshopSchedule | null;
     showAddress: boolean;
     showPhone: boolean;
     showEmail: boolean;
@@ -75,6 +79,7 @@ export const DEFAULT_WORKSHOP_STOREFRONT: WorkshopStorefrontSettings = {
     tagline: '',
     about: '',
     schedule: '',
+    scheduleRules: null,
     showAddress: true,
     showPhone: true,
     showEmail: true,
@@ -141,7 +146,7 @@ export function resolveWorkshopTheme(settings: WorkshopStorefrontSettings): Work
     }
 }
 
-export type WorkshopStorefrontInput = Partial<Omit<WorkshopStorefrontSettings, 'backgroundImageId'>> & { backgroundImageId?: string | number | null };
+export type WorkshopStorefrontInput = Partial<Omit<WorkshopStorefrontSettings, 'backgroundImageId' | 'scheduleRules'>> & { backgroundImageId?: string | number | null; scheduleRules?: unknown };
 
 /** Quita caracteres de control (conserva saltos de línea si se piden) y espacios sobrantes. */
 function cleanText(value: string, multiline: boolean) {
@@ -189,6 +194,18 @@ export function mergeWorkshopStorefront(current: WorkshopStorefrontSettings, inp
         const text = cleanText(value, key === 'about');
         if (text.length > WORKSHOP_TEXT_LIMITS[key]) return { error: `${{ tagline: 'El lema', about: 'La descripción', schedule: 'El horario' }[key]} admite hasta ${WORKSHOP_TEXT_LIMITS[key]} caracteres.` };
         next[key] = text;
+    }
+    // ECOMM-139: el horario por días reemplaza el texto libre; la tienda recibe las líneas ya armadas.
+    if (input.scheduleRules !== undefined) {
+        if (input.scheduleRules === null) {
+            next.scheduleRules = null;
+            next.schedule = '';
+        } else {
+            const checked = validateWorkshopSchedule(input.scheduleRules);
+            if ('error' in checked) return checked;
+            next.scheduleRules = checked.value;
+            next.schedule = formatWorkshopSchedule(checked.value);
+        }
     }
     for (const key of ['showAddress', 'showPhone', 'showEmail', 'showWhatsapp', 'showSocial', 'showWholesaleLink'] as const) {
         const value = input[key];

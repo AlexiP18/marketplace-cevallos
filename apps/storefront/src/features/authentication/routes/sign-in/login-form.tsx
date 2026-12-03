@@ -1,6 +1,6 @@
 'use client';
 
-import {useState, useTransition} from 'react';
+import {useMemo, useState, useTransition} from 'react';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -19,22 +19,27 @@ import {
 } from '@/components/ui/form';
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
+import {CircleCheck} from 'lucide-react';
 
-const loginSchema = z.object({
-    username: z.email('Please enter a valid email address'),
-    password: z.string().min(1, 'Password is required'),
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
+interface LoginFormData {
+    username: string;
+    password: string;
+}
 
 interface LoginFormProps {
     redirectTo?: string;
+    /** ECOMM-170: viene de restablecer la contraseña; se confirma el cambio y se pide entrar con la nueva. */
+    passwordReset?: boolean;
 }
 
-export function LoginForm({redirectTo}: LoginFormProps) {
+export function LoginForm({redirectTo, passwordReset = false}: LoginFormProps) {
     const t = useTranslations('Auth');
     const [isPending, startTransition] = useTransition();
     const [serverError, setServerError] = useState<string | null>(null);
+    const loginSchema = useMemo(() => z.object({
+        username: z.email(t('emailValidation')),
+        password: z.string().min(1, t('passwordRequired')),
+    }), [t]);
 
     const form = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
@@ -71,6 +76,10 @@ export function LoginForm({redirectTo}: LoginFormProps) {
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)}>
                     <CardContent className="space-y-4">
+                        {passwordReset && <p role="status" data-password-reset className="flex gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+                            <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true"/>
+                            <span>{t('passwordResetDone')}</span>
+                        </p>}
                         <FormField
                             control={form.control}
                             name="username"
@@ -80,7 +89,7 @@ export function LoginForm({redirectTo}: LoginFormProps) {
                                     <FormControl>
                                         <Input
                                             type="email"
-                                            placeholder="you@example.com"
+                                            placeholder={t('emailPlaceholder')}
                                             disabled={isPending}
                                             {...field}
                                         />
@@ -118,7 +127,7 @@ export function LoginForm({redirectTo}: LoginFormProps) {
                         />
 
                         {serverError && (
-                            <div className="text-sm text-destructive">
+                            <div className="text-sm text-destructive" role="alert">
                                 {serverError}
                             </div>
                         )}

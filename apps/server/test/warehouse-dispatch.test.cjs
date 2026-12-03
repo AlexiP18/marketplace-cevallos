@@ -76,3 +76,19 @@ test('el QR individual no permite validar dos veces la misma etiqueta', async ()
     await assert.rejects(service.scan(ctx, input), /ya fue utilizada/);
     await assert.rejects(service.scan(ctx, { ...input, code: 'PV:9' }), /etiquetas anteriores/);
 });
+
+test('ECOMM-164: rechazar y retener la reserva no cancela ni libera, guarda el motivo y avisa al comprador', async () => {
+    const { service, record, calls } = setup();
+    const published = [];
+    service.events = { publish: async event => published.push(event) };
+    const base = service.connection.getRepository;
+    service.connection.getRepository = (c, type) => Object.assign(base(c, type), { query: async () => [{ expiresAt: '2026-11-30T23:00:00Z' }] });
+    await assert.rejects(service.reviewPayment(ctx, 1, false, 'no', true), /motivo/);
+    await service.reviewPayment(ctx, 1, false, 'La referencia no se lee', true);
+    assert.ok(!calls.includes('released') && !calls.includes('cancelled'), 'los pares siguen reservados');
+    assert.deepEqual([record.details.status, record.details.reason, record.details.retained, record.details.reviewedBy], ['REJECTED', 'La referencia no se lee', true, '8']);
+    assert.equal(published.length, 1);
+    assert.equal(published[0].constructor.name, 'PaymentProofRetryEvent');
+    assert.deepEqual([published[0].retry.orderId, published[0].retry.channelId, published[0].retry.reason], [1, 2, 'La referencia no se lee']);
+    assert.equal(published[0].retry.expiresAt.toISOString(), '2026-11-30T23:00:00.000Z');
+});

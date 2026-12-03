@@ -2,6 +2,7 @@ import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/g
 import { Allow, Ctx, Permission, Product, RequestContext } from '@vendure/core';
 import { SellerProfileService } from '../services/seller-profile.service';
 import { SellerRegistrationService } from '../services/seller-registration.service';
+import { SellerConsentService } from '../services/seller-consent.service';
 import { RegisterSellerInput } from '../types';
 
 @Resolver()
@@ -9,7 +10,22 @@ export class ShopSellerRegistrationResolver {
     constructor(
         private sellerRegistrationService: SellerRegistrationService,
         private sellerProfileService: SellerProfileService,
+        private consents: SellerConsentService,
     ) {}
+
+    @Allow(Permission.Public)
+    @Query()
+    sellerLegalDocuments() {
+        return this.consents.documents();
+    }
+
+    @Allow(Permission.Public)
+    @Query()
+    legalDocument(@Args('code') code: string) {
+        return this.consents.document(code);
+    }
+
+
 
     @Allow(Permission.Public)
     @Mutation()

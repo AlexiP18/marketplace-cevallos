@@ -23,6 +23,8 @@ export const adminApiExtensions = gql`
         administrator: Administrator
         logo: Asset
         administratorPhoto: Asset
+        "ECOMM-162: pedidos del taller que esperan el pago o están pagados sin despachar. Con alguno, no se puede suspender ni editar el taller."
+        activeSales: Int!
 
         # 1. Datos Negocio
         businessName: String!
@@ -65,6 +67,8 @@ export const adminApiExtensions = gql`
     input UpdateSellerProfileBusinessInput {
         logoAssetId: ID
         name: String
+        "ECOMM-184: slug nuevo de la tienda; el anterior redirige al nuevo."
+        slug: String
         address: String
         contactPhone: String
         socialLinks: SocialLinksInput
@@ -97,7 +101,27 @@ export const adminApiExtensions = gql`
         secondaryBankAccount: BankAccountInput
     }
 
+    "Evidencia de una aceptación de un documento legal del registro (ECOMM-134)."
+    type SellerConsent {
+        id: ID!
+        documentCode: String!
+        documentTitle: String!
+        documentVersion: String!
+        documentHash: String!
+        subjectEmail: String!
+        subjectRuc: String!
+        acceptedAt: DateTime!
+        clientAcceptedAt: DateTime
+        ipAddress: String
+        userAgent: String
+        evidenceHash: String!
+        "Verdadero si la huella recalculada con los datos guardados coincide con la registrada."
+        verified: Boolean!
+    }
+
     extend type Query {
+        "Aceptaciones de términos y tratamiento de datos de un taller; solo para el superadministrador (ECOMM-134)."
+        sellerProfileConsents(sellerProfileId: ID!): [SellerConsent!]!
         myAdministratorPersonalData: AdministratorPersonalData
         warehouseUsers: WarehouseUsers!
         financialInstitutions: [FinancialInstitution!]!
@@ -179,6 +203,8 @@ export const adminApiExtensions = gql`
         tagline: String
         about: String
         schedule: String
+        "Horario por días (ECOMM-139); nulo para borrarlo."
+        scheduleRules: JSON
         showAddress: Boolean
         showPhone: Boolean
         showEmail: Boolean

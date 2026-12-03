@@ -28,5 +28,8 @@ test('Pagos y despacho envía el comprobante y el despacho, y muestra el resulta
     const page = fs.readFileSync(path.join(root, 'warehouse/dashboard/dispatch-page.tsx'), 'utf8');
     assert.match(page, /<Button type="submit" disabled=\{busy\}>\{busy \? 'Guardando…' : 'Guardar comprobante'\}<\/Button>/);
     assert.match(page, /<Button type="submit"[^>]*>[^<]*Confirmar despacho/);
-    assert.ok(page.indexOf('role="status"') > page.indexOf('Confirmar despacho'), 'el mensaje va después de las acciones');
+    // ECOMM-148: el resultado de cada acción ya no va debajo de los botones: es un mensaje flotante arriba a la derecha.
+    assert.match(page, /try \{ await run\(\); await refetch\(\); if \(success\) showActionToast\(success, 'success'\); return true; \}/);
+    assert.match(page, /catch \(error\) \{ showActionToast\(errorText\(error\), 'error'\); return false; \}/);
+    assert.doesNotMatch(page, /\{notice\}/);
 });

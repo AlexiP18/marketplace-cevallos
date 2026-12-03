@@ -1,0 +1,13 @@
+/*
+ * ECOMM-183: en Multivendedor › Vendedores, las filas de talleres que esperan aprobación tienen fondo del color de
+ * aviso del dashboard (`--warning`, cambia con el tema oscuro) y una franja a la izquierda. La celda Estado conserva
+ * «Pendiente de aprobación» con un reloj: el color no es la única señal.
+ */
+tr:has([data-seller-status="PENDING_APPROVAL"]) {
+    background-color: color-mix(in oklab, var(--warning) 14%, transparent);
+    box-shadow: inset 4px 0 0 var(--warning);
+}
+
+tr:has([data-seller-status="PENDING_APPROVAL"]):hover {
+    background-color: color-mix(in oklab, var(--warning) 22%, transparent);
+}

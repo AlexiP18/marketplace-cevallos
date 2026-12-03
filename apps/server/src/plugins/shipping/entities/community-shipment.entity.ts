@@ -39,7 +39,7 @@ export class CommunityShipmentMessage extends VendureEntity {
     @Column({ type: 'text' }) body: string;
 }
 
-/** Aviso para un almacén (ECOMM-118): por ahora, de envíos comunitarios. */
+/** Aviso para un almacén: envíos comunitarios (ECOMM-118) y pedidos (ECOMM-144: compra, comprobante y pago). */
 @Entity('shipping_notification')
 export class ShippingNotification extends VendureEntity {
     constructor(input?: DeepPartial<ShippingNotification>) { super(input); }
@@ -50,5 +50,7 @@ export class ShippingNotification extends VendureEntity {
     @Column({ type: 'varchar', length: 200 }) title: string;
     @Column({ type: 'text', default: '' }) body: string;
     @Column({ type: 'int', nullable: true }) communityShipmentId: number | null;
+    /** ECOMM-144: pedido del taller al que se refiere el aviso. */
+    @Column({ type: 'int', nullable: true }) orderId: number | null;
     @Column({ type: 'timestamp', nullable: true }) readAt: Date | null;
 }

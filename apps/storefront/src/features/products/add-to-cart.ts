@@ -7,10 +7,11 @@ import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {mutate} from '@/platform/vendure/api';
 import {setAuthToken} from '@/platform/vendure/auth-token';
 import {getActiveCustomer} from '@/features/account/customer';
+import {cartErrorMessage, INSUFFICIENT_STOCK_ERROR} from '@/features/cart/cart-error';
 
 export type AddToCartResult =
     | {success: true; order: unknown}
-    | {success: false; error?: string; requiresLogin?: true};
+    | {success: false; error?: string; requiresLogin?: true; soldOut?: true};
 
 /** Solo los clientes registrados compran (ECOMM-69): sin sesión no se toca el carrito y la tienda pide iniciar sesión. */
 export async function addToCart(variantId: string, quantity = 1): Promise<AddToCartResult> {
@@ -33,7 +34,8 @@ export async function addToCart(variantId: string, quantity = 1): Promise<AddToC
             updateTag('active-order');
             return {success: true, order: result.data.addItemToOrder};
         }
-        return {success: false, error: result.data.addItemToOrder.message};
+        const error = result.data.addItemToOrder;
+        return {success: false, error: await cartErrorMessage(error), ...('errorCode' in error && error.errorCode === INSUFFICIENT_STOCK_ERROR && {soldOut: true as const})};
     } catch {
         return {success: false, error: t('failedAddToCart')};
     }

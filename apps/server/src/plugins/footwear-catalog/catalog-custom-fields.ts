@@ -1,4 +1,13 @@
-import { CustomFields, LanguageCode } from '@vendure/core';
+import { CustomFields, Injector, LanguageCode, RequestContext } from '@vendure/core';
+import type { VocabularyKind } from './catalog-vocabulary';
+import { WorkshopVocabularyService } from './services/workshop-vocabulary.service';
+import { repeatedCombinationMessage, repeatedCombinations } from './product-rules';
+
+/** Vendure llama a `validate` con el inyector y el contexto también en las listas, aunque su tipo no lo diga. */
+function vocabularyValidator(kind: VocabularyKind) {
+    return ((value: string | string[] | null, injector: Injector, ctx: RequestContext) =>
+        injector.get(WorkshopVocabularyService).validate(ctx, kind, value)) as (value: any) => Promise<string | undefined>;
+}
 
 export const footwearCustomFields: CustomFields = {
     Product: [
@@ -8,7 +17,8 @@ export const footwearCustomFields: CustomFields = {
             type: 'struct',
             list: true,
             nullable: true,
-            ui: { component: 'product-color-combinations-input', fullWidth: true },
+            // ECOMM-185: lo pinta el bloque «Combinaciones de color» de la ficha del producto.
+            ui: { component: 'hidden-dashboard-field' },
             fields: [
                 { name: 'primarioNombre', type: 'string' },
                 { name: 'primarioCodigo', type: 'string' },
@@ -26,6 +36,9 @@ export const footwearCustomFields: CustomFields = {
                     if (Boolean(combination.terciarioNombre?.trim()) !== Boolean(combination.terciarioCodigo?.trim())) return 'El color terciario necesita nombre y código.';
                     if (combination.terciarioNombre?.trim() && !combination.secundarioNombre?.trim()) return 'Indica el color secundario antes del terciario.';
                 }
+                // ECOMM-187: una combinación no repite a otra, ni por los nombres ni por los códigos de color.
+                const [repeated] = repeatedCombinations(value as Array<Record<string, string | undefined>>);
+                if (repeated) return repeatedCombinationMessage(repeated);
             },
             label: [
                 { languageCode: LanguageCode.es, value: 'Combinaciones de color' },
@@ -81,19 +94,8 @@ export const footwearCustomFields: CustomFields = {
             name: 'estilo',
             type: 'string',
             ui: { component: 'hidden-dashboard-field' },
-            options: [
-                { value: 'Zapatillas', label: [{ languageCode: LanguageCode.en, value: 'Zapatillas' }, { languageCode: LanguageCode.es, value: 'Zapatillas' }] },
-                { value: 'Casual', label: [{ languageCode: LanguageCode.en, value: 'Casual' }, { languageCode: LanguageCode.es, value: 'Casual' }] },
-                { value: 'Urbano', label: [{ languageCode: LanguageCode.en, value: 'Urbano' }, { languageCode: LanguageCode.es, value: 'Urbano' }] },
-                { value: 'Botas', label: [{ languageCode: LanguageCode.en, value: 'Botas' }, { languageCode: LanguageCode.es, value: 'Botas' }] },
-                { value: 'Sandalias', label: [{ languageCode: LanguageCode.en, value: 'Sandalias' }, { languageCode: LanguageCode.es, value: 'Sandalias' }] },
-                { value: 'Tacones', label: [{ languageCode: LanguageCode.en, value: 'Tacones' }, { languageCode: LanguageCode.es, value: 'Tacones' }] },
-                { value: 'Flats', label: [{ languageCode: LanguageCode.en, value: 'Flats' }, { languageCode: LanguageCode.es, value: 'Flats' }] },
-                { value: 'Botas_Botines', label: [{ languageCode: LanguageCode.en, value: 'Botas / Botines' }, { languageCode: LanguageCode.es, value: 'Botas / Botines' }] },
-                { value: 'Escolares', label: [{ languageCode: LanguageCode.en, value: 'Escolares' }, { languageCode: LanguageCode.es, value: 'Escolares' }] },
-                { value: 'Bebes', label: [{ languageCode: LanguageCode.en, value: 'Bebés' }, { languageCode: LanguageCode.es, value: 'Bebés' }] },
-                { value: 'Primeros_Pasos', label: [{ languageCode: LanguageCode.en, value: 'Primeros pasos' }, { languageCode: LanguageCode.es, value: 'Primeros pasos' }] },
-            ],
+            // ECOMM-186: valores comunes más los propios del taller (catalog-vocabulary.ts); no se comparten entre talleres.
+            validate: vocabularyValidator('ESTILO'),
             nullable: true,
             label: [
                 { languageCode: LanguageCode.en, value: 'Estilo' },
@@ -105,12 +107,8 @@ export const footwearCustomFields: CustomFields = {
             type: 'string',
             list: true,
             ui: { component: 'hidden-dashboard-field' },
-            options: [
-                { value: 'PVC', label: [{ languageCode: LanguageCode.en, value: 'PVC' }] },
-                { value: 'TR', label: [{ languageCode: LanguageCode.en, value: 'TR' }] },
-                { value: 'Caucho', label: [{ languageCode: LanguageCode.en, value: 'Caucho' }] },
-                { value: 'EVA', label: [{ languageCode: LanguageCode.en, value: 'EVA' }] },
-            ],
+            // ECOMM-186: valores comunes más los propios del taller (catalog-vocabulary.ts); no se comparten entre talleres.
+            validate: vocabularyValidator('SUELA'),
             nullable: true,
             label: [
                 { languageCode: LanguageCode.en, value: 'Suela (Material)' },
@@ -122,11 +120,8 @@ export const footwearCustomFields: CustomFields = {
             type: 'string',
             list: true,
             ui: { component: 'hidden-dashboard-field' },
-            options: [
-                { value: 'Cuero', label: [{ languageCode: LanguageCode.en, value: 'Cuero' }, { languageCode: LanguageCode.es, value: 'Cuero' }] },
-                { value: 'Sintetico', label: [{ languageCode: LanguageCode.en, value: 'Sintético' }, { languageCode: LanguageCode.es, value: 'Sintético' }] },
-                { value: 'Otro', label: [{ languageCode: LanguageCode.en, value: 'Otro' }, { languageCode: LanguageCode.es, value: 'Otro' }] },
-            ],
+            // ECOMM-186: valores comunes más los propios del taller (catalog-vocabulary.ts); no se comparten entre talleres.
+            validate: vocabularyValidator('CAPELLADA'),
             nullable: true,
             label: [
                 { languageCode: LanguageCode.en, value: 'Capellada (Material)' },
@@ -138,11 +133,8 @@ export const footwearCustomFields: CustomFields = {
             type: 'string',
             list: true,
             ui: { component: 'hidden-dashboard-field' },
-            options: [
-                { value: 'Pequeno_21_26', label: [{ languageCode: LanguageCode.en, value: 'Pequeño (21-26)' }, { languageCode: LanguageCode.es, value: 'Pequeño (21-26)' }] },
-                { value: 'Mediano_27_36', label: [{ languageCode: LanguageCode.en, value: 'Mediano (27-36)' }, { languageCode: LanguageCode.es, value: 'Mediano (27-36)' }] },
-                { value: 'Grande_37_45', label: [{ languageCode: LanguageCode.en, value: 'Grande (37-45)' }, { languageCode: LanguageCode.es, value: 'Grande (37-45)' }] },
-            ],
+            // ECOMM-186: valores comunes más los propios del taller (catalog-vocabulary.ts); no se comparten entre talleres.
+            validate: vocabularyValidator('RANGO_TALLA'),
             nullable: true,
             label: [
                 { languageCode: LanguageCode.en, value: 'Rango de Tallas' },
@@ -153,7 +145,8 @@ export const footwearCustomFields: CustomFields = {
             name: 'precioBase',
             type: 'int',
             nullable: true,
-            ui: { component: 'product-pricing-input', fullWidth: true },
+            // ECOMM-185: lo pinta el bloque «Precios» de la ficha del producto.
+            ui: { component: 'hidden-dashboard-field' },
             label: [{ languageCode: LanguageCode.es, value: 'Precio base' }],
         },
         {

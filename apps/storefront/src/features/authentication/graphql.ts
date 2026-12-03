@@ -12,6 +12,9 @@ export const LoginMutation = graphql(`
                 errorCode
                 message
             }
+            ... on InvalidCredentialsError {
+                authenticationError
+            }
         }
     }
 `);

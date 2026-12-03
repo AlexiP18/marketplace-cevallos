@@ -1,3 +1,5 @@
+import {parse} from 'graphql';
+import type {TadaDocumentNode} from 'gql.tada';
 import {graphql} from '@/platform/vendure/graphql';
 
 export const ActiveCustomerFragment = graphql(`
@@ -265,3 +267,27 @@ export const UpdateCustomerEmailAddressMutation = graphql(`
         }
     }
 `);
+
+/** ECOMM-140: datos del marketplace para el detalle del pedido: taller de cada línea y envío por taller. */
+/** ECOMM-166: `slug` para enlazar la página del taller desde la cabecera. */
+export type OrderLineWorkshop = {code: string; name: string; slug?: string | null} | null;
+/** ECOMM-160: `consolidatorWhatsapp`, el WhatsApp del taller de turno del envío comunitario. */
+export type OrderShippingDetail = {channelId: string; workshop: string; carrier: string; kind: string; logo: {preview: string} | null; price: number; community: boolean; consolidator: string | null; consolidatorWhatsapp: string | null};
+export type {OrderProgress} from '@/features/orders/progress-actions';
+export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
+    orderByCode(code: $code) {
+        lines { id marketplaceWorkshop }
+        marketplaceShippingDetails { channelId workshop carrier kind logo { preview } price community consolidator consolidatorWhatsapp }
+        marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned
+            rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } }
+    }
+}`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress: import('@/features/orders/progress-actions').OrderProgress} | null}, {code: string}>;
+
+/** ECOMM-172: estado para el comprador según el pedido de cada taller (el principal de varios talleres no avanza). */
+export type OrderMarketplaceState = {state: string; cancelled: number; total: number};
+export const GetOrderStatesQuery = parse(`query GetOrderStates($options: OrderListOptions) {
+    activeCustomer { orders(options: $options) { items { id marketplaceState { state cancelled total } } } }
+}`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{id: string; marketplaceState: OrderMarketplaceState}>}} | null}, {options: {take: number; skip: number; filter: {state: {notEq: string}}}}>;
+
+/** ECOMM-170: pedido que mantiene una compra en proceso; mientras exista, el perfil no se edita. */
+export const PurchaseInProgressQuery = parse(`query PurchaseInProgress { activeCustomerPurchaseInProgress }`) as unknown as TadaDocumentNode<{activeCustomerPurchaseInProgress: string | null}, Record<string, never>>;

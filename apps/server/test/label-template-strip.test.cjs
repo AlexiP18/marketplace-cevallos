@@ -6,12 +6,12 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, '../src/plugins/labeling/dashboard', file), 'utf8');
 
 // ECOMM-77: «Plantillas» arriba del lienzo y de las propiedades, en una sola fila con desplazamiento horizontal.
-test('las plantillas van arriba, a todo el ancho, y el editor queda en dos columnas', () => {
+test('las plantillas van arriba, a todo el ancho, y el editor queda en tres columnas (ECOMM-179)', () => {
     const page = read('labeling-page.tsx');
     const strip = page.indexOf('<TemplateStrip');
-    const canvas = page.indexOf('ref={labelCanvas}');
+    const canvas = page.indexOf('labelCanvas.current = element'); // ECOMM-168: el lienzo va en el modal del editor.
     assert.ok(strip > 0 && strip < canvas, 'TemplateStrip antes del lienzo');
-    assert.match(page, /@\[900px\]:grid-cols-\[minmax\(0,1fr\)_300px\]/);
+    assert.match(page, /lg:grid lg:grid-cols-\[19rem_minmax\(0,1fr\)_20rem\] lg:overflow-hidden/);
     assert.doesNotMatch(page, /grid-cols-\[190px_minmax/, 'sin la columna lateral de plantillas');
 });
 
@@ -24,17 +24,17 @@ test('la fila de plantillas no se parte y se recorre con botones', () => {
     assert.match(strip, /querySelector<HTMLElement>\('\[aria-current="true"\]'\)\?\.scrollIntoView/);
 });
 
-// ECOMM-79: «Propiedades de la etiqueta» en la columna derecha, encima de las propiedades del área o variable.
-test('las propiedades de la etiqueta van en la columna derecha, antes de las del área', () => {
+// ECOMM-179 (antes ECOMM-158, arriba en una fila): «Propiedades de la etiqueta», con sus áreas, en la columna izquierda.
+test('las propiedades de la etiqueta van en la columna izquierda, con las áreas y antes de las variables', () => {
     const page = read('labeling-page.tsx');
-    const section = page.indexOf('<section className="min-w-0 space-y-4 rounded-md border p-4">');
-    const aside = page.indexOf('<aside className="min-w-0 space-y-4">');
-    const properties = page.indexOf('<h2 className="font-medium">Propiedades de la etiqueta</h2>');
-    const areaPanel = page.indexOf('Selecciona un área del lienzo para editarla.');
+    const left = page.indexOf('data-label-left-column');
+    const properties = page.indexOf('Propiedades de la etiqueta</h2>');
+    const areas = page.indexOf('Áreas de la etiqueta</h3>');
+    const variables = page.indexOf('data-label-variables');
+    const canvas = page.indexOf('data-label-canvas-column');
     assert.equal(page.split('Propiedades de la etiqueta</h2>').length, 2, 'un solo bloque');
-    assert.ok(section > 0 && section < aside, 'lienzo a la izquierda');
-    assert.ok(aside < properties && properties < areaPanel, 'propiedades de la etiqueta arriba del panel del área');
-    const block = page.slice(properties, areaPanel);
-    for (const field of ['Nombre<input', 'Ancho<input', 'Alto<input', 'Margen (unidades)<input', 'Cruces de corte']) assert.ok(block.includes(field), field);
-    assert.doesNotMatch(block, /min-w-max|overflow-x-auto/, 'los campos se acomodan al ancho de la columna');
+    assert.ok(left < properties && properties < areas && areas < variables && variables < canvas, 'propiedades (con áreas) y variables a la izquierda del lienzo');
+    const block = page.slice(page.lastIndexOf('<section', properties), variables);
+    for (const field of ['Nombre<input', 'Ancho<input', 'Alto<input', 'Margen<input', 'Cruces de corte', 'Densidad de cuadrícula']) assert.ok(block.includes(field), field);
+    assert.doesNotMatch(block, /min-w-max|overflow-x-auto/, 'los campos se acomodan al ancho');
 });

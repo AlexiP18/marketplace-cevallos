@@ -1,20 +1,36 @@
 import { Inject, Injectable, OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { ActiveOrderService, ChannelService, ConfigService, EventBus, ForbiddenError, GlobalSettingsService, ID, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
+import { ActiveOrderService, ChannelService, ConfigService, EventBus, ForbiddenError, GlobalSettingsService, ID, Logger, Order, OrderLine, OrderService, Permission, ProcessContext, RequestContext, StockMovementService, TransactionalConnection, UserInputError, isGraphQlErrorResult } from '@vendure/core';
 // shortcut: Vendure 3.7.3 exposes no public early split method; rerun integration tests before upgrading.
 import { OrderSplitter } from '@vendure/core/dist/service/helpers/order-splitter/order-splitter';
 import { FlowProducer, Job, Queue, QueueEvents, Worker } from 'bullmq';
+import IORedis from 'ioredis';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { channel } from 'node:diagnostics_channel';
 import { CheckoutStockService, StockDecision } from './checkout-stock.service';
 import { MarketplaceCheckoutHold } from './marketplace-checkout-hold.entity';
 import { WarehouseReservation } from '../warehouse/services/warehouse-reservation';
 import { LessThanOrEqual } from 'typeorm';
 import { MarketplaceReservation } from './marketplace-reservation.entity';
+import { SellerProfileService } from '../multivendor/services/seller-profile.service';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { jobContext } from './job-context';
 import { MarketplaceOrderReservedEvent } from './events/order-reserved.event';
 import { MarketplaceReservationExtendedEvent } from './events/reservation-extended.event';
 import { AGGREGATE_CANCELLED_REASON, RESERVATION_EXPIRED_REASON } from './order-cancellation';
+import { AGGREGATE_VOID_NOTE } from './order-lifecycle';
+
+/**
+ * Cuándo empezó el plazo de pago (ECOMM-154): el primer vencimiento menos la duración de la reserva. No usa `createdAt`,
+ * que es un `timestamp` sin zona horaria y se lee corrido según la zona del proceso.
+ */
+export function reservationStart(row: Pick<MarketplaceReservation, 'expiresAt' | 'extensions'>, ttlMinutes: number): Date {
+    const first = row.extensions?.[0]?.from ? new Date(row.extensions[0].from) : row.expiresAt;
+    return new Date(first.getTime() - ttlMinutes * 60_000);
+}
+
+/** ECOMM-154: botones del contador del despacho. */
+export const QUICK_EXTENSION_MINUTES: readonly number[] = [10, 30, 60];
 const stockTiming=channel('marketplace.stock-admission');
 export function checkoutStockDecision(job:Pick<Job,'data'|'progress'>):StockDecision|undefined {
     return (typeof job.progress==='object' ? (job.progress as {stockDecision?:StockDecision})?.stockDecision : undefined) || job.data.stockDecision;
@@ -27,14 +43,17 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     private expiration: Queue;
     private preparation: Queue;
     private preparationEvents: QueueEvents;
-    private checkoutEvents: QueueEvents;
+    /** ECOMM-182: decisiones de stock recibidas por Pub/Sub, un evento `progress:<id>` por carrito en espera. */
+    private checkoutEvents = new EventEmitter();
+    private decisionClient?: IORedis;
+    private get decisionChannel() { return `${this.options.queuePrefix}:marketplace-stock-decisions`; }
     private workers: Worker[] = [];
     private timer?: ReturnType<typeof setInterval>;
     private paymentChecks = new WeakMap<object, Map<number, Date>>();
     private pendingCheckout:Array<{id:string;data:{ctx:ReturnType<RequestContext['serialize']>;orderId:ID;sessionId:string};resolve:(job:Job)=>void;reject:(error:unknown)=>void}>=[];
     private flushingCheckout=false;
     private scheduling:Promise<void>=Promise.resolve();
-    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation, private events: EventBus) {}
+    constructor(private connection: TransactionalConnection, private orders: OrderService, private activeOrders: ActiveOrderService, private splitter: OrderSplitter, private movements: StockMovementService, private channels: ChannelService, private process: ProcessContext, private settings: GlobalSettingsService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private config: ConfigService, private stock: CheckoutStockService, private inventory: WarehouseReservation, private events: EventBus, private sellerProfiles: SellerProfileService) {}
     async onModuleInit() {
         // Productores con fallo rápido; QueueEvents necesita la conexión bloqueante (maxRetriesPerRequest: null).
         const connection = this.options.redis;
@@ -45,11 +64,19 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         this.checkoutProducer.on('error',error=>console.error('Checkout producer:',error.message));
         this.expiration = new Queue('marketplace-expiration', { connection: producer, prefix, defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true } });
         this.preparation = new Queue('marketplace-preparation', { connection: producer, prefix, defaultJobOptions: { attempts: 3, backoff: {type: 'exponential', delay: 1000}, removeOnComplete: true } });
-        this.preparationEvents = new QueueEvents('marketplace-preparation', {connection,prefix});
-        this.preparationEvents.on('error',error=>console.error('Preparation events:',error.message));
-        this.checkoutEvents = new QueueEvents('marketplace-checkout', { connection, prefix });
-        this.checkoutEvents.on('error', error => console.error('Marketplace events:', error.message));
-        await this.checkoutEvents.waitUntilReady();
+        // ECOMM-182: un Worker dedicado no espera decisiones ni preparaciones.
+        const workerRole=this.options.workerRole||'all';
+        if (!this.process.isWorker || workerRole==='all') {
+            this.preparationEvents = new QueueEvents('marketplace-preparation', {connection,prefix});
+            this.preparationEvents.on('error',error=>console.error('Preparation events:',error.message));
+            // Un mensaje por lote despierta a todas las esperas. Leer el stream de BullMQ costaba a la API unos cinco eventos por carrito.
+            this.decisionClient = new IORedis({...connection as object,enableAutoPipelining:false});
+            this.decisionClient.on('error', error => console.error('Stock decisions:', error.message));
+            this.decisionClient.on('message', (_channel,message) => {
+                for (const [id,stockDecision] of JSON.parse(message)) this.checkoutEvents.emit(`progress:${id}`,{data:{stockDecision}});
+            });
+            await this.decisionClient.subscribe(this.decisionChannel);
+        }
         // shortcut: one global FIFO serializes unrelated variants too; partition only if checkout volume requires it.
         await this.checkout.setGlobalConcurrency(1);
     }
@@ -72,8 +99,9 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         if (this.timer) clearInterval(this.timer);
         await Promise.all(this.workers.map(worker => worker.close()));
         await this.scheduling;
+        this.decisionClient?.disconnect();
         await this.checkoutProducer?.close();
-        await Promise.all([this.checkout?.close(), this.expiration?.close(), this.checkoutEvents?.close(), this.preparation?.close(), this.preparationEvents?.close()]);
+        await Promise.all([this.checkout?.close(), this.expiration?.close(), this.preparation?.close(), this.preparationEvents?.close()]);
     }
     private async processCheckout(job:Job) {
         const entered=Date.now();
@@ -86,10 +114,11 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             const decisions=await this.stock.admit(jobs.map(item=>({ctx:RequestContext.deserialize(item.data.ctx),orderId:Number(item.data.orderId)})),this.options.reservationTtlMinutes*60000);
             const decidedAt=Date.now();
             const preparing=[...decisions.values()].filter(decision=>decision.stockConfirmed && decision.preparing);
-            await Promise.all(jobs.map(async item=>{
-                const stockDecision={...decisions.get(Number(item.data.orderId))!,processedAt:Math.max(startedAt,item.timestamp),decidedAt};
-                await item.updateProgress({stockDecision});
-            }));
+            const decided=jobs.map(item=>({item,stockDecision:{...decisions.get(Number(item.data.orderId))!,processedAt:Math.max(startedAt,item.timestamp),decidedAt}}));
+            // Aviso y progreso salen en el mismo envío a Redis. Si el aviso se pierde, la espera vence y lee el progreso guardado.
+            const announced=this.checkout.client.then(client=>(client as unknown as IORedis).publish(this.decisionChannel,JSON.stringify(decided.map(({item,stockDecision})=>[item.id,stockDecision]))))
+                .catch(error=>console.error('Stock decisions:',error.message));
+            await Promise.all([announced,...decided.map(({item,stockDecision})=>item.updateProgress({stockDecision}))]);
             const notified=Date.now();
             // The durable hold recovers interrupted dispatch; Redis scheduling must not retain the FIFO slot.
             this.scheduling=this.scheduling.then(async()=>{
@@ -109,12 +138,8 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         let finish:(value:StockDecision|undefined)=>void=()=>{};
         const progressed=new Promise<StockDecision|undefined>(resolve=>{finish=resolve;});
         const listener=({data}:any)=>{if (data?.stockDecision) finish(data.stockDecision);};
-        const completed=({returnvalue}:any)=>finish(returnvalue);
-        const failed=()=>finish(undefined);
         this.checkoutEvents.addListener(`progress:${job.id}`,listener);
-        this.checkoutEvents.addListener(`completed:${job.id}`,completed);
-        this.checkoutEvents.addListener(`failed:${job.id}`,failed);
-        const timer=setTimeout(failed,timeout);
+        const timer=setTimeout(()=>finish(undefined),timeout);
         try {
             if(checkExisting){
                 const fresh=await this.checkout.getJob(job.id!);
@@ -127,8 +152,6 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         } finally {
             clearTimeout(timer);
             this.checkoutEvents.removeListener(`progress:${job.id}`,listener);
-            this.checkoutEvents.removeListener(`completed:${job.id}`,completed);
-            this.checkoutEvents.removeListener(`failed:${job.id}`,failed);
         }
     }
     private async prepareHold(orderId:number) {
@@ -209,7 +232,9 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
     }
     async workshopForLine(ctx: RequestContext, line: OrderLine) {
         if (!line.sellerChannelId) return null;
-        const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT c.code,sp."businessName" AS name,
+        // ECOMM-156: `slug` para enlazar la página del taller desde el resumen del checkout. ECOMM-160: `channelId` para
+        // marcar en el resumen los talleres del envío comunitario.
+        const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT c.code,c.id::text AS "channelId",sp."businessName" AS name,sp.slug,
             (sp.status='ACTIVE' AND (coalesce((sp."paymentModalities"::jsonb->>'transferenciaBancaria')::boolean,false)
                 OR jsonb_array_length(coalesce(sp."digitalWallets",'[]')::jsonb) > 0)) AS "acceptsManualPayment",
             -- Revisión de la MR: solo si el taller tiene con qué cobrar, igual que lo que muestra paymentInstructions.
@@ -240,10 +265,16 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         const serverTime = new Date();
         if (!rows.length && this.stock) {
             const hold=await this.stock.get(ctx,Number(orderId));
-            if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime}];
+            if (hold?.status==='PENDING') return [{id:`hold-${hold.id}`,orderCode:order.code,expiresAt:hold.expiresAt,status:'PENDING',serverTime,workshop:null,orderState:order.state}];
+        }
+        // ECOMM-155: nombre del taller de cada reserva, para los contadores separados por taller.
+        const names = new Map<number, string>();
+        for (const channelId of new Set(rows.map(row => row.channelId))) {
+            const profile = await this.sellerProfiles.findByChannel(ctx, channelId).catch(() => null);
+            if (profile) names.set(channelId, profile.businessName);
         }
         return rows.filter(row => ctx.apiType !== 'admin' || ctx.userHasAllPermissions([Permission.SuperAdmin]) || row.channelId === Number(ctx.channelId))
-            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId }));
+            .map(row => ({ id: row.id, orderCode: row.order.code, expiresAt: row.expiresAt, status: row.status, serverTime, channelId: row.channelId, startedAt: reservationStart(row, this.options.reservationTtlMinutes), workshop: names.get(row.channelId) ?? null, orderState: row.order.state }));
     }
     private async orderLock(ctx: RequestContext, id: ID) {
         await this.connection.getRepository(ctx, Order).query('SELECT id FROM "order" WHERE id = $1 FOR UPDATE', [id]);
@@ -396,6 +427,32 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
         if (!Number.isInteger(hours) || hours < 1 || hours > 72) throw new UserInputError('Elige un plazo de 1 a 72 horas.');
         const note = (reason ?? '').trim();
         if (note.length < 5 || note.length > 300) throw new UserInputError('Indica el acuerdo con el comprador (entre 5 y 300 caracteres).');
+        return this.reschedule(ctx, orderId, (current, now) => {
+            const next = new Date(now.getTime() + hours * 3_600_000);
+            if (next <= current) throw new UserInputError('El nuevo plazo debe terminar después del actual.');
+            return { next, entry: { hours, reason: note }, notify: true };
+        });
+    }
+
+    /**
+     * ECOMM-154: el contador del despacho suma 10, 30 o 60 minutos al plazo actual. Queda en el historial de extensiones,
+     * pero no envía correo: el comprador ve el plazo nuevo en su contador. El total no pasa de 72 horas desde ahora.
+     */
+    async addTime(ctx: RequestContext, orderId: ID, minutes: number) {
+        if (!QUICK_EXTENSION_MINUTES.includes(minutes)) throw new UserInputError('Elige +10 min, +30 min o +1 h.');
+        return this.reschedule(ctx, orderId, (current, now) => {
+            const next = new Date(current.getTime() + minutes * 60_000);
+            if (next.getTime() > now.getTime() + 72 * 3_600_000) throw new UserInputError('El plazo no puede pasar de 72 horas desde ahora.');
+            return { next, entry: { hours: Math.round((minutes / 60) * 100) / 100, minutes, reason: `Tiempo adicional desde el contador (+${minutes} min)` }, notify: false };
+        });
+    }
+
+    /** Cambia el vencimiento de una reserva pendiente del canal, lo registra y reprograma su trabajo de vencimiento. */
+    private async reschedule(
+        ctx: RequestContext,
+        orderId: ID,
+        plan: (current: Date, now: Date) => { next: Date; entry: { hours: number; minutes?: number; reason: string }; notify: boolean },
+    ) {
         const expiresAt = await this.connection.withTransaction(ctx, async tx => {
             await this.orderLock(tx, orderId);
             const repo = this.connection.getRepository(tx, MarketplaceReservation);
@@ -403,13 +460,12 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             if (!record || String(record.channelId) !== String(ctx.channelId)) throw new ForbiddenError();
             const now = new Date();
             if (record.status !== 'PENDING' || record.expiresAt <= now) throw new UserInputError('La reserva ya terminó y no se puede extender. El comprador debe hacer un pedido nuevo.');
-            const next = new Date(now.getTime() + hours * 3_600_000);
-            if (next <= record.expiresAt) throw new UserInputError('El nuevo plazo debe terminar después del actual.');
             const previous = record.expiresAt;
-            record.extensions = [...(record.extensions ?? []), { from: previous.toISOString(), to: next.toISOString(), hours, reason: note, by: String(ctx.activeUserId ?? ''), at: now.toISOString() }];
+            const { next, entry, notify } = plan(previous, now);
+            record.extensions = [...(record.extensions ?? []), { from: previous.toISOString(), to: next.toISOString(), ...entry, by: String(ctx.activeUserId ?? ''), at: now.toISOString() }];
             record.expiresAt = next;
             await repo.save(record);
-            await this.events.publish(new MarketplaceReservationExtendedEvent(tx, { orderId: record.orderId, channelId: record.channelId, previousExpiresAt: previous, expiresAt: next, hours, reason: note }));
+            if (notify) await this.events.publish(new MarketplaceReservationExtendedEvent(tx, { orderId: record.orderId, channelId: record.channelId, previousExpiresAt: previous, expiresAt: next, hours: entry.hours, reason: entry.reason }));
             return next;
         });
         // Revisión de la MR: un trabajo con su propio id por extensión. Si el anterior no se puede quitar (está corriendo),
@@ -422,6 +478,41 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             console.error('Reservation extension queue:', error instanceof Error ? error.message : error);
         }
         return expiresAt;
+    }
+
+    /**
+     * ECOMM-131: pedido sobre el que paga el comprador. Sin código, su carrito; con código, un pedido agregado suyo de
+     * este canal, para pagar o reenviar un comprobante desde «Mis pedidos» cuando ya no es su carrito.
+     */
+    /** ECOMM-157: cliente del pedido, para los límites de uso por cliente de un cupón. */
+    async customerIdOfOrder(ctx: RequestContext, orderId: ID): Promise<ID | null> {
+        const [row] = await this.connection.getRepository(ctx, Order).query(`SELECT "customerId" FROM "order" WHERE id = $1`, [orderId]);
+        return row?.customerId ?? null;
+    }
+
+    async customerCheckoutOrderId(ctx: RequestContext, orderCode?: string | null): Promise<ID> {
+        if (!orderCode) {
+            const id = ctx.session?.activeOrderId;
+            if (!id) throw new UserInputError('No existe carrito activo.');
+            return id;
+        }
+        if (!ctx.activeUserId) throw new ForbiddenError();
+        const [row] = await this.connection.getRepository(ctx, Order).query(
+            `SELECT o.id FROM "order" o
+               JOIN customer c ON c.id = o."customerId"
+               JOIN order_channels_channel oc ON oc."orderId" = o.id AND oc."channelId" = $3
+              WHERE o.code = $1 AND o.type = 'Aggregate' AND c."userId" = $2`,
+            [orderCode, ctx.activeUserId, ctx.channelId]);
+        // Mismo error si no existe o es de otra persona: el código no sirve para enumerar pedidos.
+        if (!row) throw new ForbiddenError();
+        return row.id;
+    }
+
+    /** ECOMM-131: el pedido deja de ser el carrito del comprador; Vendure abre uno nuevo al agregar otro producto. */
+    async releaseCart(ctx: RequestContext, orderId: ID) {
+        await this.connection.getRepository(ctx, Order).query(
+            `UPDATE "order" SET active = false, "orderPlacedAt" = COALESCE("orderPlacedAt", now())
+              WHERE id = $1 AND type = 'Aggregate' AND active = true AND state = 'ArrangingPayment'`, [orderId]);
     }
 
     /** Canal de un taller por su código, para ubicar su reserva dentro del pedido activo (ECOMM-127). */
@@ -481,5 +572,32 @@ export class ReservationService implements OnModuleInit, OnApplicationBootstrap,
             WHERE o.type = 'Aggregate' AND o.active = true
               AND EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id)
               AND NOT EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id AND r.status = 'PENDING')`);
+        await this.voidUnpaidAggregates();
+    }
+    /**
+     * ECOMM-172: si se cancelaron los pedidos de todos los talleres (comprobantes rechazados o reservas vencidas), el
+     * pedido principal no tiene validez y pasa a «Cancelled» con una nota pública. Si al menos un taller cobró, solo ese
+     * despacha y el principal sigue mostrando el avance de los talleres vigentes.
+     */
+    private async voidUnpaidAggregates() {
+        const rows: Array<{ id: number }> = await this.connection.rawConnection.query(`SELECT o.id FROM "order" o
+            WHERE o.type = 'Aggregate' AND o.state = 'ArrangingPayment' AND o.active = false
+              AND EXISTS (SELECT 1 FROM "order" c WHERE c."aggregateOrderId" = o.id)
+              AND NOT EXISTS (SELECT 1 FROM "order" c WHERE c."aggregateOrderId" = o.id AND c.state <> 'Cancelled')
+              AND NOT EXISTS (SELECT 1 FROM marketplace_reservation r WHERE r."aggregateOrderId" = o.id AND r.status = 'PENDING')
+            ORDER BY o.id LIMIT 100`);
+        if (!rows.length) return;
+        const channel = await this.channels.getDefaultChannel();
+        const ctx = new RequestContext({ apiType: 'admin', channel, languageCode: channel.defaultLanguageCode, isAuthorized: true, authorizedAsOwnerOnly: false });
+        for (const { id } of rows) {
+            await this.connection.withTransaction(ctx, async tx => {
+                await this.orderLock(tx, id);
+                const order = await this.orders.findOne(tx, id);
+                if (order?.state !== 'ArrangingPayment' || order.active) return;
+                const result = await this.orders.transitionToState(tx, id, 'Cancelled');
+                if (isGraphQlErrorResult(result)) throw new Error(result.message);
+                await this.orders.addNoteToOrder(tx, { id, note: AGGREGATE_VOID_NOTE, isPublic: true });
+            }).catch(error => Logger.warn(`No se pudo anular el pedido principal ${id}: ${error instanceof Error ? error.message : String(error)}`, 'ReservationService'));
+        }
     }
 }

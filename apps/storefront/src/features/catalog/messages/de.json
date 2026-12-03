@@ -84,6 +84,7 @@
     "demoOperations": "Der Demomodus erlaubt keine echten Transaktionen.",
     "cartError": "Der Warenkorb konnte nicht geladen werden.",
     "cartEmpty": "Dein Warenkorb ist noch leer.",
+    "browseFootwear": "Schuhe entdecken",
     "cartReserveHelp": "Die Reservierung von bis zu 45 Minuten beginnt nach Bestätigung der Kunden- und Versanddaten. Das Hinzufügen zum Warenkorb blockiert noch keinen Bestand.",
     "total": "Gesamt",
     "checkout": "Daten ergänzen und reservieren",
@@ -151,6 +152,10 @@
     "quoteAskWhatsapp": "Per WhatsApp fragen",
     "chooseCombination": "Kombination wählen ({count, plural, one {# verfügbar} other {# verfügbar}})",
     "combinationChangesOthers": "Diese Option ändert auch eine andere Eigenschaft des Modells",
-    "sizesLabel": "Größen"
+    "sizesLabel": "Größen",
+    "proofRequiredHint": "Mit * markierte Felder sind Pflichtfelder.",
+    "proofFileRequired": "Hänge den Beleg an (Bild oder PDF).",
+    "referenceRequired": "Gib die Referenznummer ein (3 bis 100 Zeichen).",
+    "bankRequired": "Gib die Bank oder den Aussteller ein (3 bis 150 Zeichen)."
   }
 }

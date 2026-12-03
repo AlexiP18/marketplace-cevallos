@@ -37,3 +37,13 @@ main select {
         height: 44px !important;
     }
 }
+
+/*
+ * ECOMM-185: ningún modal más alto que la pantalla. El de «Insertar imagen» de la descripción se salía por arriba y
+ * por abajo en pantallas bajas y no se podía cerrar ni completar; ahora cabe y se desplaza por dentro.
+ */
+[data-slot="dialog-content"] {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}

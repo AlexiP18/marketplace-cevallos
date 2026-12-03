@@ -26,6 +26,8 @@ import { BullMQJobQueuePlugin } from '@vendure/job-queue-plugin/package/bullmq';
 import { MarketplacePlugin } from './plugins/marketplace/marketplace.plugin';
 import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';
 import { SupportPlugin } from './plugins/support/support.plugin';
+import { ReputationPlugin } from './plugins/reputation/reputation.plugin';
+import { CouponsPlugin } from './plugins/coupons/coupons.plugin';
 import { ShippingPlugin } from './plugins/shipping/shipping.plugin';
 import { NotificationsPlugin } from './plugins/notifications/notifications.plugin';
 import { calzarteEmailHandlers } from './plugins/notifications/email-handlers';
@@ -39,7 +41,6 @@ import { ChannelAssetNamingStrategy } from './plugins/media/channel-asset-naming
 import { mediaStorageFactory } from './plugins/media/asset-storage';
 import { MediaPlugin } from './plugins/media/media.plugin';
 import { RASTER_MIME_TYPES } from './plugins/media/raster-image';
-import { parseCloudinaryUrl } from './plugins/media/cloudinary-asset-storage-strategy';
 import 'dotenv/config';
 import path from 'path';
 
@@ -82,7 +83,7 @@ const configuredPublicOrigin = (() => {
 if (IS_DEV && configuredPublicOrigin?.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(configuredPublicOrigin.hostname)) {
     throw new Error('APP_ENV=dev no se permite con un PUBLIC_API_ORIGIN público: quita APP_ENV o usa el origen local.');
 }
-/** Carpeta raíz de las imágenes en Cloudinary, en la cuenta del sistema y en las de los talleres (ECOMM-102/103). */
+/** Carpeta raíz de las imágenes en la cuenta de Cloudinary de cada taller (ECOMM-103). El sistema guarda en disco (ECOMM-135). */
 const cloudinaryFolder = process.env.CLOUDINARY_FOLDER || (IS_DEV ? 'calzarte-dev' : 'calzarte');
 
 /** Cupo de imágenes de cada taller en el sistema (ECOMM-105): `WORKSHOP_IMAGE_QUOTA_GB`, por defecto 5 GB. */
@@ -93,10 +94,11 @@ const workshopImageQuotaBytes = Math.round(workshopImageQuotaGb * 1024 ** 3);
 /** Lado mayor de las vistas previas de imágenes (ECOMM-101). */
 export const PREVIEW_MAX_SIZE = 1600;
 
+// En producción la tienda y la API comparten origen (deploy/production/nginx.conf).
+const storefrontUrl = process.env.STOREFRONT_URL || (IS_DEV ? 'http://localhost:3001' : publicApiOrigin);
 const emailTemplateVars = emailGlobals({
     fromAddress: process.env.EMAIL_FROM?.trim() || '"CalzArte" <no-reply@calzarte.local>',
-    // En producción la tienda y la API comparten origen (deploy/production/nginx.conf).
-    storefrontUrl: process.env.STOREFRONT_URL || (IS_DEV ? 'http://localhost:3001' : publicApiOrigin),
+    storefrontUrl,
     dashboardUrl: process.env.DASHBOARD_URL || `${publicApiOrigin}/dashboard`,
 });
 
@@ -181,7 +183,7 @@ export const config: VendureConfig = {
     },
 
     plugins: [
-        SecurityPlugin.init({ secret: process.env.JWT_SECRET || '', production: !IS_DEV, publicOrigin: process.env.PUBLIC_API_ORIGIN }),
+        SecurityPlugin.init({ secret: process.env.JWT_SECRET || '', production: !IS_DEV, publicOrigin: process.env.PUBLIC_API_ORIGIN, rateLimitRedis: { host: redis.host, port: redis.port, password: redis.password, prefix: queuePrefix } }),
         // Auditoría S13: el IDE de GraphQL solo en desarrollo.
         ...(IS_DEV ? [GraphiqlPlugin.init()] : []),
         AssetServerPlugin.init({
@@ -195,12 +197,10 @@ export const config: VendureConfig = {
             // 1600 px; las vistas previas quedaban del tamaño del original (una foto de celular: 4160×3120 y 2 MB).
             previewMaxWidth: PREVIEW_MAX_SIZE,
             previewMaxHeight: PREVIEW_MAX_SIZE,
-            // ECOMM-102: carpeta por taller; originales reducidos y sin metadatos; Cloudinary si hay CLOUDINARY_URL.
+            // ECOMM-102: carpeta por taller; originales reducidos y sin metadatos. ECOMM-135: en disco; Cloudinary solo
+            // en la cuenta propia de cada taller.
             namingStrategy: new ChannelAssetNamingStrategy(),
-            storageStrategyFactory: mediaStorageFactory({
-                cloudinaryUrl: process.env.CLOUDINARY_URL,
-                cloudinaryFolder,
-            }),
+            storageStrategyFactory: mediaStorageFactory({ legacyCloudinaryUrl: process.env.CLOUDINARY_URL }),
         }),
         DefaultSchedulerPlugin.init(),
         BullMQJobQueuePlugin.init({ connection: redis, concurrency: 1, queueOptions: { prefix: queuePrefix }, workerOptions: { prefix: queuePrefix } }),
@@ -222,12 +222,16 @@ export const config: VendureConfig = {
         MultivendorPlugin.init({
             autoApproveSellers: false,
         }),
-        LabelingPlugin.init({ privateFiles }),
-        MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, systemCloudName: parseCloudinaryUrl(process.env.CLOUDINARY_URL)?.cloudName, workshopQuotaBytes: workshopImageQuotaBytes }),
+        LabelingPlugin.init({ privateFiles, storefrontUrl }),
+        MediaPlugin.init({ folder: cloudinaryFolder, credentials: paymentCredentials, workshopQuotaBytes: workshopImageQuotaBytes }),
         StatisticsPlugin.init({ privateFiles }),
         WarehousePlugin,
         ReviewsPlugin,
         SupportPlugin,
+        // ECOMM-152: después de multivendedor, del que usa el perfil de taller.
+        ReputationPlugin,
+        // ECOMM-157: cupones del taller; el checkout del marketplace los aplica.
+        CouponsPlugin,
         ShippingPlugin,
         NotificationsPlugin,
         MarketplacePlugin.init({ workerRole: marketplaceWorkerRole, redis, redisProducer, privateFiles, apiOrigin: publicApiOrigin, queuePrefix, reservationTtlMinutes: Number(process.env.RESERVATION_TTL_MINUTES || 45), paymentCredentials }),

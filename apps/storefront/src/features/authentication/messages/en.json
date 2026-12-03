@@ -1,5 +1,6 @@
 {
   "Auth": {
+    "passwordResetDone": "Your password was changed. Sign in with your email and the new password.",
     "pageTitle": "Sign In",
     "signIn": "Sign In",
     "signingIn": "Signing in...",

@@ -38,7 +38,7 @@ Cada área SHALL admitir fondo, margen exterior, padding interior y borde config
 - **THEN** el lienzo distingue visualmente el espacio del margen y del padding
 
 ### Requirement: Variables de calzado
-La etiqueta SHALL admitir producto, código, SKU, talla, color, capellada, suela, precio, foto, logo del negocio, código de barras y QR de alistamiento como contenido variable.
+La etiqueta SHALL ofrecer sus variables en pestañas: «Mi negocio» (logo, nombre, página web, celular, correo y QR de Instagram, Facebook y TikTok), «Producto» (nombre, código, SKU, talla, color, capellada, suela, precio y foto), «Códigos» (QR de un enlace https, QR del taller, código de barras y QR de alistamiento) y «General» (texto, imagen e ícono).
 
 #### Scenario: Vista con datos de variante
 - **GIVEN** un producto con variantes y una plantilla que usa código, talla y foto
@@ -65,13 +65,18 @@ La etiqueta SHALL admitir producto, código, SKU, talla, color, capellada, suela
 - **WHEN** se genera el PDF de etiquetas
 - **THEN** cada etiqueta muestra la talla, la capellada y la suela de su variante en el idioma de la petición
 
+#### Scenario: QR del taller y de un enlace
+- **GIVEN** una plantilla con «QR del taller» y «QR de un enlace» con `https://wa.me/593991234567`
+- **WHEN** se genera el PDF
+- **THEN** cada etiqueta lleva un QR a la página del taller en la tienda y otro al enlace; un enlace sin https no se acepta
+
 ### Requirement: Presentación de color y barras
-El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la imagen del código de barras SHALL mostrarse sin una línea de texto debajo.
+El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la imagen del código de barras SHALL verse en el lienzo y en el PDF, sin una línea de texto debajo.
 
 #### Scenario: Etiqueta con color y código de barras
 - **GIVEN** una plantilla con ambos contenidos
 - **WHEN** se renderiza para una variante
-- **THEN** se ve la muestra de color con su nombre y el código de barras sin texto inferior
+- **THEN** se ve la muestra de color con su nombre y el código de barras sin texto inferior, también en el lienzo del editor
 
 ### Requirement: Selección de producto y cantidades
 «Generar etiquetas» SHALL ofrecer búsqueda y selección de producto, una tabla de cantidades por variante, una o dos etiquetas por par y la acción de usar el stock físico como cantidades.
@@ -82,35 +87,79 @@ El color variable SHALL mostrarse mediante una muestra coloreada y su nombre; la
 - **THEN** cada cantidad de la tabla toma el stock de su variante
 
 ### Requirement: Vista previa y salida PDF
-La vista previa SHALL abrir un modal con el PDF, elección de tamaño y márgenes de hoja, columnas y filas automáticas o ajustables, medida de etiqueta en mm y cm, total de etiquetas, etiquetas por hoja y acciones de descarga e impresión.
+La vista previa SHALL abrir un modal con el PDF, tamaño y márgenes de hoja, columnas y filas automáticas o ajustables, medida de etiqueta, total y etiquetas por hoja, y acciones de descarga e impresión. Mientras se genera SHALL mostrar una barra con su avance. La etiqueta de cada variante SHALL dibujarse una sola vez.
 
 #### Scenario: Distribución en la hoja
 - **GIVEN** una plantilla y cantidades seleccionadas
 - **WHEN** el administrador abre la vista previa y cambia el número de columnas
 - **THEN** se recalculan filas, medidas físicas y etiquetas por hoja y se actualiza el PDF
 
+#### Scenario: Lote grande
+- **WHEN** el administrador genera 200 etiquetas
+- **THEN** ve una barra de avance y el PDF tarda segundos, no minutos
+
 ### Requirement: Plantillas arriba del editor
-El editor de etiquetas SHALL mostrar las plantillas guardadas arriba del lienzo y de las propiedades del área, en una sola fila con desplazamiento horizontal y controles para avanzar y retroceder. La plantilla abierta SHALL quedar resaltada y visible en la fila.
+La página de etiquetas SHALL mostrar las plantillas guardadas en una sola fila con desplazamiento horizontal y controles para avanzar y retroceder. Pulsar una plantilla SHALL solo elegirla para generar etiquetas; SHALL quedar resaltada y visible. Con una elegida, el encabezado del bloque SHALL mostrar «Editar» y «Eliminar». El editor SHALL abrirse en un modal con «Nueva» o «Editar».
 
 #### Scenario: Muchas plantillas
 - **GIVEN** un almacén con más plantillas de las que caben en el ancho de la pantalla
-- **WHEN** abre el editor de etiquetas
-- **THEN** ve las plantillas en una fila arriba del lienzo y puede recorrerlas horizontalmente con los controles o desplazando la fila
+- **WHEN** abre la página de etiquetas
+- **THEN** ve las plantillas en una fila y puede recorrerlas horizontalmente con los controles o desplazando la fila
 
 #### Scenario: Abrir una plantilla
 - **GIVEN** la fila de plantillas desplazada
-- **WHEN** el almacén abre una plantilla
-- **THEN** esa plantilla queda resaltada y visible en la fila y se carga en el lienzo
+- **WHEN** el almacenista pulsa una plantilla
+- **THEN** esa plantilla queda resaltada y elegida para generar etiquetas, sin abrir el editor
+- **AND** «Editar» abre el modal del editor con ella cargada en el lienzo
 
-### Requirement: Propiedades de la etiqueta junto a las del área
-El editor de etiquetas SHALL mostrar «Propiedades de la etiqueta» (nombre, ancho, alto, margen y cruces de corte) en la columna derecha, encima de las propiedades del área o variable seleccionada. El lienzo SHALL quedar en la columna izquierda, debajo de «Variables y contenido». En pantallas angostas, el editor SHALL mostrarse en una columna con el lienzo antes de las propiedades.
+### Requirement: Acciones del área seleccionada
+Con un área seleccionada en el lienzo, el editor SHALL mostrar «Editar área» y «Eliminar área». «Editar área» SHALL llevar a sus propiedades. «Guardar plantilla» SHALL ir en el pie del modal del editor.
 
-#### Scenario: Escritorio
-- **GIVEN** el almacén en el editor de etiquetas en una pantalla ancha
-- **WHEN** abre una plantilla y selecciona un área
-- **THEN** ve «Propiedades de la etiqueta» arriba de la columna derecha y, debajo, las propiedades del área seleccionada, con el lienzo a la izquierda
+#### Scenario: Eliminar un área
+- **WHEN** el administrador selecciona un área y pulsa «Eliminar área»
+- **THEN** el área se quita del lienzo
 
-#### Scenario: Cambiar el tamaño
-- **GIVEN** el bloque «Propiedades de la etiqueta» en la columna derecha
-- **WHEN** el almacén cambia el ancho o el alto
-- **THEN** el lienzo actualiza su proporción como antes
+### Requirement: Propiedades de la etiqueta en la columna izquierda y lienzo estable
+«Propiedades de la etiqueta» (nombre, ancho, alto, margen, cruces de corte y el bloque «Áreas de la etiqueta») SHALL ir en la columna izquierda del editor, arriba de las variables. Elegir un producto en «Generar etiquetas» no SHALL cambiar el tamaño del lienzo ni el de la página. El aviso de logo faltante SHALL indicar «Multivendedor → Mi almacén».
+
+#### Scenario: Producto con muchas tallas
+- **WHEN** el almacenista elige un producto con 14 tallas para generar etiquetas
+- **THEN** la tabla de cantidades se desplaza dentro de su bloque y el lienzo conserva su tamaño
+
+### Requirement: QR de alistamiento obligatorio
+Toda plantilla SHALL incluir la variable «QR de alistamiento». Mientras falte, el editor SHALL avisarlo y no SHALL guardar la plantilla ni generar etiquetas con ella. El servidor SHALL rechazar guardar una plantilla sin esa variable.
+
+#### Scenario: Plantilla sin el QR
+- **GIVEN** una plantilla con la talla y el precio, sin el QR de alistamiento
+- **WHEN** el almacenista intenta guardarla
+- **THEN** ve que falta el QR de alistamiento y la plantilla no se guarda
+
+### Requirement: Generar etiquetas sin plantilla
+Generar etiquetas sin haber elegido ni diseñado una plantilla SHALL pedir que se elija una en «Plantillas».
+
+#### Scenario: Sin plantilla
+- **WHEN** genera etiquetas sin haber elegido una plantilla
+- **THEN** el mensaje dice «Elige una plantilla en Plantillas para generar las etiquetas»
+
+### Requirement: Editor de plantilla en tres columnas
+El editor SHALL tener tres columnas: a la izquierda, las propiedades de la etiqueta, las áreas y las variables; en el centro, el lienzo con zoom y scroll en ambos ejes; a la derecha, las propiedades del área con su propio scroll. Al detener el mouse sobre un área, SHALL mostrarse su nombre. Agregar o editar un área no SHALL redibujar las demás con otro tamaño.
+
+#### Scenario: Agregar una variable
+- **GIVEN** una plantilla con tres áreas
+- **WHEN** el almacenista asigna una cuarta variable
+- **THEN** las tres áreas anteriores conservan su tamaño mientras se dibuja la nueva
+
+### Requirement: Variables de «Mi negocio» sin datos
+«Página web» y los QR de Instagram, Facebook y TikTok SHALL verse desactivados, con la explicación, si «Mi almacén» no tiene ese enlace. La pestaña Códigos no SHALL ofrecer «Texto de barras». Las plantillas guardadas con esa variable SHALL seguir imprimiéndose.
+
+#### Scenario: Sin TikTok
+- **GIVEN** un almacén sin enlace de TikTok
+- **WHEN** abre la pestaña «Mi negocio»
+- **THEN** «QR de TikTok» se ve desactivado y su descripción indica que falta el enlace en «Mi almacén»
+
+### Requirement: Aplicar los cambios de la hoja
+En la vista previa de etiquetas, los cambios de la hoja (tamaño, filas, columnas y márgenes) SHALL aplicarse con «Aplicar cambios». Mientras tanto, la vista previa no SHALL regenerarse.
+
+#### Scenario: Cambiar márgenes
+- **WHEN** el almacenista cambia dos márgenes y pulsa «Aplicar cambios»
+- **THEN** el PDF se genera una sola vez, con los dos márgenes

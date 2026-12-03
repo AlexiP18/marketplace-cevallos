@@ -322,7 +322,7 @@ cp apps/storefront/.env.example apps/storefront/.env.local
 | `DB_*` | `localhost`, `6543`, `vendure`, `vendure`, `vendure_password` |
 | `REDIS_HOST` y `REDIS_PORT` | `127.0.0.1` y `6479` |
 | `EMAIL_FROM` y `SMTP_*` | Para ver los correos en Mailpit: `EMAIL_FROM='"CalzArte" <no-reply@calzarte.local>'`, `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025` y `SMTP_SECURE=false` |
-| `CLOUDINARY_URL` | **Déjala vacía**: sin ella, las imágenes se guardan en `apps/server/static/assets` |
+| `CLOUDINARY_URL` | **No la definas** (ECOMM-135): las imágenes del sistema se guardan en `apps/server/static/assets`; Cloudinary solo existe en la cuenta propia de cada taller |
 
 **`apps/storefront/.env.local`:**
 

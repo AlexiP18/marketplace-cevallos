@@ -41,6 +41,10 @@ export class SellerProfile extends VendureEntity {
     @Column({ type: 'varchar', length: 255 })
     slug: string;
 
+    /** ECOMM-184: slugs que tuvo el taller; sus enlaces (y los QR de etiquetas impresas) redirigen al actual. */
+    @Column({ type: 'jsonb', default: () => "'[]'" })
+    previousSlugs: string[];
+
     @Column({ type: 'text', default: '' })
     address: string;
 

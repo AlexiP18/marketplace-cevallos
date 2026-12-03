@@ -98,3 +98,31 @@ Cuando el taller extiende el plazo de pago de un pedido, el comprador SHALL reci
 #### Scenario: Extensión de 24 horas
 - **WHEN** Taller Artesanal El Colibrí extiende 24 horas el plazo del pedido 2RTAGMWJCB38KLPL
 - **THEN** el comprador recibe «Tienes más tiempo para pagar tu pedido 2RTAGMWJCB38KLPL», con la nueva hora límite y el acuerdo
+
+### Requirement: Correo para restablecer la contraseña del panel
+Cuando un administrador pide restablecer su contraseña, el sistema SHALL enviarle «Restablece tu contraseña del panel de CalzArte», con un botón al inicio de sesión del dashboard que lleva el token en el fragmento de la dirección. El correo SHALL indicar que el enlace vence en una hora y sirve una sola vez.
+
+#### Scenario: Enlace del correo
+- **WHEN** Ana, de Taller Uno, pide el enlace
+- **THEN** recibe el correo y su botón abre `/dashboard/login#restablecer=<token>`
+
+### Requirement: Documentos del envío
+Cuando el taller lo pida, el comprador SHALL recibir un correo «Documentos del envío de tu pedido» con el transportista, la guía y las guías de remisión y la factura electrónica del despacho adjuntas. El taller SHALL poder reenviarlo.
+
+#### Scenario: Reenvío
+- **WHEN** el despachador pulsa «Enviar al cliente» en un pedido despachado
+- **THEN** el comprador recibe el correo con los documentos que tiene el pedido
+
+### Requirement: Correo de bloqueo por strikes
+Cuando un taller quede bloqueado por 3 strikes, su correo de administración SHALL recibir el aviso «Bloqueamos el acceso de {taller} por 3 strikes» con los strikes como motivo y la indicación de acercarse al GAD Cevallos.
+
+#### Scenario: Tercer strike
+- **WHEN** el GAD Cevallos registra el tercer strike de un taller
+- **THEN** su correo de administración recibe el aviso de bloqueo con los tres strikes
+
+### Requirement: Aviso de comprobante rechazado con la reserva vigente
+Cuando el taller rechaza un comprobante y retiene la reserva, el comprador SHALL recibir un correo con el taller, el código del pedido, el motivo, el plazo de la reserva y un enlace a su pedido para enviar otro comprobante.
+
+#### Scenario: Referencia ilegible
+- **WHEN** Wonderland rechaza con la reserva retenida el comprobante del pedido AGG-1 por «La referencia no se lee»
+- **THEN** el comprador recibe «Envía otro comprobante para tu pedido AGG-1», con el motivo, el plazo y el enlace al pedido

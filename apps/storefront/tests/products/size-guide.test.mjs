@@ -39,7 +39,9 @@ test('la ficha y el catálogo usan la tabla del taller y recuerdan medir el pie'
 test('las medidas de la tabla de referencia se rotulan como tales', () => {
     assert.match(read('features/products/components/product-info.tsx'), /sizeChart\?\.isReference \? 'sizeLengthApprox' : 'sizeLength'/);
     const panel = read('features/products/size-guide-panel.tsx');
-    for (const key of ['sizeChartReferenceShow', 'sizeChartReferenceTitle', 'sizeChartReferenceNote']) assert.match(panel, new RegExp(`t\\('${key}'`), key);
+    assert.match(panel, /t\('sizeChartReferenceNote'/);
+    // ECOMM-170: la tabla solo se ve en «Medir mi pie»; el bloque de talla ya no tiene «Ver tabla de tallas».
+    assert.doesNotMatch(panel, /sizeChartReferenceShow|sizeChartShow|showTable|<table/);
     assert.match(panel, /source=\{chart && !chart\.isReference \? \{kind: 'workshop'/);
     assert.match(read('features/products/foot-measure-dialog.tsx'), /source\.kind === 'reference' \? t\('recommendedFromReference'\)/);
     assert.match(read('features/catalog/components/product-card.tsx'), /variant\.lengthReference \? ` · \$\{t\("lengthReference"\)\}`/);

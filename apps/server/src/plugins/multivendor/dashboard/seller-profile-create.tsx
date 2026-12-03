@@ -76,7 +76,7 @@ export function InstitutionPicker({ label, name, institutions, initialValue = ''
     </div>;
 }
 
-function slugify(value: string) {
+export function slugify(value: string) {
     return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 }
 
@@ -193,6 +193,7 @@ function SellerProfileCreatePage() {
                 setError('Las contraseñas no coinciden.');
                 return false;
             }
+            setBusy(true);
             try {
                 const email = value('emailAddress').toLowerCase();
                 const result = await api.query<{ sellerEmailAvailable: boolean }>(sellerEmailAvailableQuery, { email });
@@ -203,6 +204,8 @@ function SellerProfileCreatePage() {
             } catch {
                 setError('No se pudo verificar el correo. Revisa la conexión e inténtalo otra vez.');
                 return false;
+            } finally {
+                setBusy(false);
             }
         }
         if (step === 3) {

@@ -6,13 +6,16 @@ import {
 import { EmailEventListener } from '@vendure/email-plugin';
 import { MarketplaceOrderReservedEvent } from '../marketplace/events/order-reserved.event';
 import { PaymentProofSubmittedEvent } from '../warehouse/events/payment-proof-submitted.event';
+import { DispatchDocumentsSentEvent } from '../warehouse/events/dispatch-documents-sent.event';
+import { PaymentProofRetryEvent } from '../warehouse/events/payment-proof-retry.event';
 import { MarketplaceReservationExtendedEvent } from '../marketplace/events/reservation-extended.event';
-import { orderCancelledVars, orderPlacedVars, reservationExtendedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
+import { dispatchDocumentsVars, orderCancelledVars, orderPlacedVars, paymentProofRetryVars, reservationExtendedVars, orderShippedVars, paymentReceiptVars, sellerNewSaleVars, sellerProfileVars, sellerProofReviewVars } from './email-content';
 import { SellerRegisteredEvent } from '../multivendor/events/seller-registered.event';
 import { SellerProfileStatusChangedEvent } from '../multivendor/events/seller-profile-status-changed.event';
 import { SellerProfileStatus } from '../multivendor/types';
 import { SellerRegistrationAdminNoticeEvent } from './events/seller-registration-admin-notice.event';
 import { emailLinks, firstName, formatDateTime } from './email-format';
+import { AdministratorPasswordResetEvent } from '../security/events/administrator-password-reset.event';
 import { NotificationDataService } from './services/notification-data.service';
 
 /**
@@ -56,6 +59,19 @@ export const passwordResetHandler = new EmailEventListener('password-reset')
     .setFrom(FROM)
     .setSubject('Restablece tu contraseña de CalzArte')
     .setTemplateVars((event, globals) => ({ customerName: firstName(event.data.customer), actionUrl: links(globals).resetPassword(nativeAuth(event.user)?.passwordResetToken) }));
+
+/** ECOMM-132: «¿Olvidaste tu contraseña?» del dashboard; el enlace abre el inicio de sesión con «Nueva contraseña». */
+export const administratorPasswordResetHandler = new EmailEventListener('administrator-password-reset')
+    .on(AdministratorPasswordResetEvent)
+    .filter(event => !!nativeAuth(event.user)?.passwordResetToken && !!event.administrator.emailAddress)
+    .setRecipient(event => event.administrator.emailAddress)
+    .setFrom(FROM)
+    .setSubject('Restablece tu contraseña del panel de CalzArte')
+    .setTemplateVars((event, globals) => ({
+        administratorName: event.administrator.firstName?.trim() || 'administrador',
+        email: event.administrator.emailAddress,
+        actionUrl: links(globals).dashboardResetPassword(nativeAuth(event.user)?.passwordResetToken),
+    }));
 
 /** Aviso de seguridad tanto si cambió la contraseña desde «Mi cuenta» como si la restableció con el enlace. */
 export const passwordChangedHandler = new EmailEventListener('password-changed')
@@ -107,6 +123,16 @@ export const orderShippedHandler = new EmailEventListener('order-shipped')
     .setSubject('Tu pedido {{ orderCode }} va en camino')
     .setTemplateVars((event, globals) => orderShippedVars(event.data, links(globals)));
 
+/** ECOMM-141: el taller envía al comprador las guías (de remisión y de envío, ECOMM-146) y la factura electrónica, adjuntas. */
+export const dispatchDocumentsHandler = new EmailEventListener('dispatch-documents')
+    .on(DispatchDocumentsSentEvent)
+    .loadData(({ event, injector }) => data(injector).sellerOrder(event.ctx, event.orderId))
+    .setRecipient(event => event.data.recipient)
+    .setFrom(FROM)
+    .setSubject('Documentos del envío de tu pedido {{ orderCode }}')
+    .setAttachments(event => event.documents.map(document => ({ filename: document.fileName, content: document.base64, encoding: 'base64', contentType: document.mimeType })))
+    .setTemplateVars((event, globals) => dispatchDocumentsVars(event.data, event.dispatch, event.documents, links(globals)));
+
 /** Comprobante rechazado, reserva vencida o pedido completo cancelado, con el motivo que quedó en el historial. */
 export const orderCancelledHandler = new EmailEventListener('order-cancelled')
     .on(OrderStateTransitionEvent)
@@ -137,6 +163,15 @@ export const reservationExtendedHandler = new EmailEventListener('reservation-ex
     .setFrom(FROM)
     .setSubject('Tienes más tiempo para pagar tu pedido {{ orderCode }}')
     .setTemplateVars((event, globals) => reservationExtendedVars(event.data, event.extension, links(globals)));
+
+/** ECOMM-164: al comprador, cuando el taller rechaza su comprobante pero retiene la reserva para que envíe otro. */
+export const paymentProofRetryHandler = new EmailEventListener('payment-proof-retry')
+    .on(PaymentProofRetryEvent)
+    .loadData(({ event, injector }) => data(injector).sellerOrder(event.ctx, event.retry.orderId))
+    .setRecipient(event => event.data.recipient)
+    .setFrom(FROM)
+    .setSubject('Envía otro comprobante para tu pedido {{ orderCode }}')
+    .setTemplateVars((event, globals) => paymentProofRetryVars(event.data, event.retry, links(globals)));
 
 export const sellerNewSaleHandler = new EmailEventListener('seller-new-sale')
     .on(OrderStateTransitionEvent)
@@ -192,8 +227,17 @@ export const sellerSuspendedHandler = new EmailEventListener('seller-suspended')
     .setSubject('Suspendimos la cuenta de {{ workshop }}')
     .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).help }));
 
+/** ECOMM-152: con el tercer strike el taller queda bloqueado; el motivo lista los strikes y le indica acudir al GAD Cevallos. */
+export const sellerBlockedHandler = new EmailEventListener('seller-blocked')
+    .on(SellerProfileStatusChangedEvent)
+    .filter(sellerReached(SellerProfileStatus.BLOCKED))
+    .setRecipient(event => event.profile.adminEmail)
+    .setFrom(FROM)
+    .setSubject('Bloqueamos el acceso de {{ workshop }} por 3 strikes')
+    .setTemplateVars((event, globals) => ({ ...sellerProfileVars(event.profile, links(globals)), actionUrl: links(globals).help }));
+
 export const calzarteEmailHandlers = [
-    emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler,
-    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler,
-    sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler,
+    emailVerificationHandler, accountWelcomeHandler, passwordResetHandler, passwordChangedHandler, emailAddressChangeHandler, administratorPasswordResetHandler,
+    orderPlacedHandler, paymentReceiptHandler, orderShippedHandler, dispatchDocumentsHandler, orderCancelledHandler, sellerProofReviewHandler, sellerNewSaleHandler, reservationExtendedHandler, paymentProofRetryHandler,
+    sellerRegistrationReceivedHandler, sellerRegistrationAdminHandler, sellerApprovedHandler, sellerRejectedHandler, sellerSuspendedHandler, sellerBlockedHandler,
 ];

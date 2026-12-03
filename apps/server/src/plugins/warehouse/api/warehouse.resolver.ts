@@ -1,6 +1,6 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, Permission, RequestContext, Transaction } from '@vendure/core';
-import { WarehouseService } from '../services/warehouse.service';
+import { WarehouseService, type DispatchDetailsInput } from '../services/warehouse.service';
 
 // Capa de defensa en profundidad: WarehouseService.actor() sigue siendo la autoridad (rol y canal).
 // Cada constante refleja los roles que ese servicio acepta para la misma operación.
@@ -34,12 +34,36 @@ export class WarehouseResolver {
     @Allow(ADMIN_OR_DISPATCH)
     @Transaction()
     @Mutation()
-    reviewWarehousePayment(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('approve') approve: boolean, @Args('reason') reason?: string) { return this.warehouse.reviewPayment(ctx, orderId, approve, reason); }
+    reviewWarehousePayment(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('approve') approve: boolean, @Args('reason') reason?: string, @Args('keepReservation') keepReservation?: boolean | null) { return this.warehouse.reviewPayment(ctx, orderId, approve, reason, Boolean(keepReservation)); }
 
     @Allow(ADMIN_OR_DISPATCH)
     @Transaction()
     @Mutation()
-    dispatchWarehouseOrder(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('carrier') carrier: string, @Args('trackingCode') trackingCode: string) { return this.warehouse.dispatch(ctx, orderId, carrier, trackingCode); }
+    dispatchWarehouseOrder(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('carrier') carrier: string, @Args('trackingCode') trackingCode: string, @Args('details') details?: DispatchDetailsInput | null) { return this.warehouse.dispatch(ctx, orderId, carrier, trackingCode, details ?? {}); }
+
+    // ECOMM-141: documentos del despacho y envío al comprador.
+    @Allow(ADMIN_OR_DISPATCH)
+    @Query()
+    warehouseDispatchDetails(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string) { return this.warehouse.dispatchDetails(ctx, orderId); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Query()
+    warehouseDispatchDocument(@Ctx() ctx: RequestContext, @Args('id') id: string) { return this.warehouse.dispatchDocument(ctx, id); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Transaction()
+    @Mutation()
+    addWarehouseDispatchDocument(@Ctx() ctx: RequestContext, @Args() input: { orderId: string; kind: string; fileName: string; file: string }) { return this.warehouse.addDispatchDocument(ctx, input); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Transaction()
+    @Mutation()
+    removeWarehouseDispatchDocument(@Ctx() ctx: RequestContext, @Args('id') id: string) { return this.warehouse.removeDispatchDocument(ctx, id); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Transaction()
+    @Mutation()
+    sendWarehouseDispatchDocuments(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string) { return this.warehouse.sendDispatchDocuments(ctx, orderId); }
 
     @Allow(ANY_STAFF)
     @Query()

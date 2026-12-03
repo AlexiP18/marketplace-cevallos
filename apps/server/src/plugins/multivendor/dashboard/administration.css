@@ -1,6 +1,13 @@
 /* Public SDK slots only. Role/channel visibility belongs to navigation-scope.css. */
 :root { color-scheme: light; }
-:root.dark { color-scheme: dark; }
+:root.dark {
+    color-scheme: dark;
+    --destructive: #F87171;
+    --destructive-foreground: #101722;
+    --success: #4ADE80;
+    --success-foreground: #0B111C;
+}
+[data-slot="tabs-trigger"][aria-selected="false"] { color: var(--muted-foreground); }
 @theme inline {
     --radius-sm: 0.375rem;
     --radius-md: 0.5rem;
@@ -15,12 +22,11 @@
     background: radial-gradient(ellipse at 15% 15%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 55%), var(--background);
 }
 .min-h-svh.bg-sidebar:has(.calzarte-login-brand) [data-slot="card"] {
-    border-top: 3px solid var(--primary);
     box-shadow: 0 24px 70px -40px color-mix(in srgb, var(--foreground) 35%, transparent);
 }
-.calzarte-login-brand { border: 1px solid #E2DDD5; }
+.calzarte-login-brand { border: 1px solid var(--border); }
 .calzarte-login-intro h1 { line-height: 1.2; letter-spacing: -0.035em; }
-.calzarte-toolbar-brand { border: 1px solid #E2DDD5; }
+.calzarte-toolbar-brand { border: 1px solid var(--border); }
 
 [data-slot="sidebar-inset"] { background: var(--background); min-width: 0; }
 [data-slot="sidebar-inset"] > .container > header {
@@ -88,8 +94,7 @@
 .cevallos-statistics { min-width: 0; max-width: 100%; }
 .calzarte-page-intro { padding-block: 0.5rem; }
 .cevallos-statistics :is(section, div.rounded-md.border) { border-radius: 0.75rem; background: var(--card); }
-.calzarte-filter-panel { background: var(--card); border-left: 3px solid var(--primary); }
-.calzarte-metric-card { border-top: 3px solid var(--primary); }
+.calzarte-filter-panel { background: var(--card); }
 .calzarte-metric-card [data-slot="card-content"] { padding-top: 1.25rem; }
 .calzarte-report-actions { padding-block: 0.5rem; }
 .cevallos-statistics [data-slot="tabs-list"] {
@@ -126,4 +131,8 @@
 @media (prefers-reduced-motion: reduce) {
     [data-sidebar="menu-button"], [data-sidebar="menu-sub-button"],
     [data-slot="sidebar-inset"] :is(input, textarea, select) { transition: none; }
+}
+
+main :is(input, select, textarea).border:not(.border-destructive):not(.border-red-600) {
+    border-color: var(--input);
 }

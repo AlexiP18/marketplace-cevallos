@@ -11,11 +11,13 @@ const navItems = [
     {href: '/account/orders', labelKey: 'orders', icon: 'Package'},
     {href: '/account/addresses', labelKey: 'addresses', icon: 'MapPin'},
     {href: '/account/profile', labelKey: 'profile', icon: 'User'},
+    // ECOMM-152: strikes del cliente.
+    {href: '/account/reputation', labelKey: 'reputation', icon: 'ShieldCheck'},
 ];
 
 export default async function AccountLayout({children}: LayoutProps<'/[locale]/account'>) {
     return (
-        <div className="container mx-auto px-4 py-30">
+        <div className="container mx-auto px-4 py-8">
             {/* Mobile: horizontal tab bar */}
             <div className="md:hidden mb-6">
                 <Suspense>

@@ -262,3 +262,158 @@ El registro público de talleres no SHALL aceptar un asset existente como logo. 
 #### Scenario: Correo ya usado
 - **WHEN** alguien registra un taller desde la tienda con un correo que ya tiene cuenta
 - **THEN** el registro no se crea y el mensaje sugiere usar otro correo o recuperar la contraseña, sin decir que el correo existe
+
+### Requirement: Registro privado para talleres de Cevallos
+El registro de talleres SHALL informar, con un aviso fijo y un modal al entrar, que por ahora está reservado a fabricantes y locales del cantón Cevallos. Los términos y condiciones SHALL incluir esa declaración, y el superadministrador SHALL verificarla al aprobar.
+
+#### Scenario: Primera visita al registro
+- **WHEN** alguien abre el registro de talleres
+- **THEN** ve el aviso «Registro privado para talleres de Cevallos» y puede continuar o volver al inicio
+
+### Requirement: Identificador y dirección del taller
+El identificador de la tienda SHALL admitir solo letras minúsculas, números y guiones mientras se escribe. La dirección del taller SHALL pedirse como calle principal (obligatoria), número y calle secundaria, y SHALL guardarse unida.
+
+#### Scenario: Identificador con espacios y tildes
+- **WHEN** el solicitante escribe «Calzados Los Ándes» en el identificador
+- **THEN** el campo muestra «calzados-los-andes»
+
+### Requirement: Cuenta bancaria única entre talleres
+Una cuenta bancaria (institución y número, sin separadores ni ceros a la izquierda) SHALL pertenecer a un solo taller. El registro y la edición del perfil SHALL rechazar una cuenta de otro taller que no esté rechazado, y el formulario SHALL marcar el campo con ese error. La Shop API no SHALL ofrecer una consulta pública para saber si una cuenta ya es de un taller.
+
+#### Scenario: Cuenta de otro taller
+- **GIVEN** Wonderland registró una cuenta del Banco de la Producción
+- **WHEN** otro solicitante envía el registro con la misma cuenta escrita con ceros a la izquierda
+- **THEN** el número de cuenta muestra «Esta cuenta ya está registrada para otro taller» y no se crea nada
+
+### Requirement: Consentimiento verificable en el registro de talleres
+Al completar el registro, el solicitante SHALL aceptar en orden los términos y condiciones, el tratamiento de datos personales y el acuerdo de uso de datos (paginado), cada uno después de leerlo hasta el final. Sin las tres aceptaciones vigentes, el servidor SHALL rechazar el registro. Si no acepta, el formulario SHALL borrarse y la tienda SHALL volver al inicio.
+
+#### Scenario: Aceptación de los tres documentos
+- **WHEN** el solicitante acepta los tres documentos y completa el registro
+- **THEN** el taller queda pendiente de aprobación y el superadministrador ve tres aceptaciones verificadas; la pantalla final no muestra las huellas
+
+#### Scenario: Rechazo de un documento
+- **WHEN** el solicitante pulsa «No acepto» y lo confirma
+- **THEN** los datos del formulario se borran, vuelve al inicio y no se crea nada
+
+#### Scenario: Texto distinto del vigente
+- **WHEN** el registro llega con la huella de una versión anterior de un documento
+- **THEN** se rechaza y pide recargar y aceptar de nuevo
+
+### Requirement: Evidencia de cada aceptación
+Por cada aceptación, el sistema SHALL guardar la huella SHA-256 del texto, el titular, la hora, la IP, el navegador y una huella de la aceptación. El superadministrador SHALL poder verificarlas en la ficha del taller.
+
+#### Scenario: Revisión del superadministrador
+- **WHEN** el superadministrador abre la ficha de un taller registrado desde la tienda
+- **THEN** ve las tres aceptaciones con su huella y marcadas como verificadas
+
+### Requirement: Calificación artesanal JNDA única
+El N.° de calificación artesanal JNDA, opcional, SHALL pertenecer a un solo taller, comparado sin mayúsculas, espacios ni separadores. El registro y la edición del perfil SHALL rechazar la calificación de otro taller que no esté rechazado, y el formulario SHALL volver al paso 2 con el campo marcado. La Shop API no SHALL ofrecer una consulta pública para saber si una calificación ya es de un taller.
+
+#### Scenario: Calificación de otro taller
+- **GIVEN** un taller activo con la calificación «JNDA-0123 45»
+- **WHEN** otro solicitante envía el registro con «jnda012345»
+- **THEN** el formulario vuelve al paso 2, el campo muestra que la calificación ya está registrada y no se crea nada
+
+### Requirement: Revisión de solicitudes de talleres
+El listado de vendedores del superadministrador SHALL mostrar primero las solicitudes pendientes de revisión y después el orden elegido o las más recientes. Rechazar o suspender un taller SHALL pedir el motivo en un modal, con 10 a 1000 caracteres, y el servidor SHALL rechazar la operación sin motivo.
+
+#### Scenario: Solicitud nueva
+- **GIVEN** talleres activos y una solicitud recién registrada
+- **WHEN** el superadministrador abre Vendedores
+- **THEN** la solicitud pendiente aparece en la primera fila
+
+#### Scenario: Rechazo con motivo
+- **WHEN** el superadministrador pulsa «Rechazar» e intenta confirmar sin escribir el motivo
+- **THEN** el modal pide el motivo y el taller sigue pendiente
+
+### Requirement: Redes sociales en la ficha del vendedor
+La ficha del vendedor SHALL mostrar las redes sociales y enlaces en un bloque propio, uno por fila, recortados para que no se desborden y abiertos en una pestaña nueva.
+
+#### Scenario: Enlace largo
+- **WHEN** un taller tiene un enlace de Google Maps de 200 caracteres
+- **THEN** la ficha lo muestra recortado en su fila, sin cubrir otros datos
+
+### Requirement: Horario de atención por días
+El almacén SHALL configurar su horario con un día de inicio y uno final con sus horas de apertura y cierre, y aparte el sábado y el domingo cuando quedan fuera del rango, y los feriados, cada uno abierto con horas o cerrado. El servidor SHALL validarlo y SHALL publicar en la tienda una línea por grupo de días. Un horario en texto libre anterior SHALL conservarse hasta que se reemplace.
+
+#### Scenario: Lunes a viernes y sábado
+- **WHEN** el almacén elige lunes a viernes de 08:00 a 17:00, sábado de 09:00 a 13:00, domingo y feriados cerrados
+- **THEN** la tienda muestra «Lunes a viernes: 08:00 a 17:00», «Sábado: 09:00 a 13:00», «Domingo: cerrado» y «Feriados: cerrado»
+
+#### Scenario: Cierre antes de la apertura
+- **WHEN** el almacén guarda un horario que cierra antes de abrir
+- **THEN** se rechaza sin guardar cambios
+
+### Requirement: Tabla de tallas por rangos
+El dashboard SHALL mostrar la tabla de tallas en bloques Pequeño (20–26), Mediano (27–36) y Grande (37–45), en dos columnas. Las medidas SHALL verse como texto y editarse solo tras pulsar «Editar» en su bloque, donde SHALL poder agregarse tallas con su medida. Un número escrito en un bloque que no le corresponde SHALL rechazarse.
+
+#### Scenario: Agregar una talla
+- **WHEN** el almacén pulsa «Editar» en Grande, agrega el 46 con 29 cm y guarda
+- **THEN** la tabla guarda el 46 y el bloque vuelve a mostrarse como texto
+
+### Requirement: Taller con ventas en curso
+Mientras un taller tenga una venta en curso (un pedido suyo que espera el pago, o pagado y sin despachar), el superadministrador no SHALL poder suspenderlo ni editar sus datos. El dashboard SHALL mostrar esas acciones bloqueadas, con cuántas ventas hay en curso, y el servidor SHALL rechazarlas. El propio taller SHALL seguir pudiendo editar sus datos.
+
+#### Scenario: Comprador por pagar
+- **GIVEN** Wonderland con un pedido que espera el pago
+- **WHEN** el superadministrador abre Wonderland en Vendedores
+- **THEN** «Suspender» y «Editar datos» están bloqueados, con el aviso «1 venta en curso», y la API rechaza la suspensión
+
+### Requirement: Celular único entre talleres
+Los celulares del taller (negocio, contacto tributario, administrador y WhatsApp), comparados solo por sus dígitos, SHALL pertenecer a un solo taller. El registro y la edición del perfil SHALL rechazar un celular de otro taller que no esté rechazado. Dentro del mismo taller un celular SHALL poder repetirse, y al editar SHALL comprobarse solo los celulares que cambian.
+
+#### Scenario: Celular de otro taller
+- **GIVEN** un taller activo con el celular 096 264 6958
+- **WHEN** otro solicitante se registra con 0962646958 como WhatsApp
+- **THEN** el registro se rechaza con «El celular 0962646958 ya está registrado para otro taller. Usa otro número.» y no se crea nada
+
+#### Scenario: Celular de un taller rechazado
+- **GIVEN** un taller rechazado con ese celular
+- **WHEN** otro solicitante se registra con el mismo celular
+- **THEN** el registro continúa
+
+### Requirement: Responsable nombrado una vez en los textos legales
+Los términos y condiciones, la política de tratamiento de datos, el consentimiento y el acuerdo de uso de datos SHALL nombrar al responsable como «Gobierno Autónomo Descentralizado Municipal del Cantón Cevallos (GAD Municipal de Cevallos)» y SHALL NOT usar «en adelante» para definir su sigla. Cambiar el texto de un documento SHALL subir su versión.
+
+#### Scenario: Documento 3 de 3
+- **WHEN** el solicitante abre el acuerdo de uso de datos en `/seller-registration`
+- **THEN** empieza con «El Gobierno Autónomo Descentralizado Municipal del Cantón Cevallos (GAD Municipal de Cevallos) pone…» sin «en adelante»
+
+### Requirement: Aviso de solicitudes de registro pendientes
+El dashboard del superadministrador SHALL mostrar un modal con las solicitudes de registro que esperan aprobación: al entrar, una vez por inicio de sesión, y cuando llega una solicitud nueva con el dashboard abierto. Cada solicitud SHALL enlazar a su ficha, y el modal SHALL ofrecer «Más tarde» e «Ir a Vendedores». Los administradores de almacén SHALL NOT recibirlo.
+
+#### Scenario: Entrada con solicitudes pendientes
+- **GIVEN** 5 solicitudes pendientes
+- **WHEN** el superadministrador inicia sesión
+- **THEN** ve «Hay 5 solicitudes de registro por aprobar» con las más recientes, y no lo vuelve a ver al recargar en la misma sesión
+
+#### Scenario: Solicitud nueva con el dashboard abierto
+- **WHEN** un taller se registra desde la tienda mientras el superadministrador trabaja en el dashboard
+- **THEN** en menos de 15 segundos ve «Nueva solicitud de registro» y la tabla de Vendedores se actualiza
+
+### Requirement: Solicitudes pendientes resaltadas en Vendedores
+En la tabla de Vendedores, las filas de talleres pendientes de aprobación SHALL tener un fondo y un borde de aviso, y SHALL conservar la etiqueta «Pendiente de aprobación» con un icono, para no depender solo del color.
+
+#### Scenario: Tabla con solicitudes pendientes
+- **WHEN** el superadministrador abre Vendedores
+- **THEN** las filas pendientes se distinguen por el fondo y por su etiqueta
+
+### Requirement: Cambio del slug del taller
+En «Mi almacén», el administrador del taller SHALL poder regenerar el slug desde el nombre del negocio. El servidor SHALL rechazar un slug con formato inválido, en uso por otro taller (actual o anterior) o igual al código o token de otro canal. Al cambiarlo, el slug anterior SHALL guardarse, el rol del almacén SHALL renombrarse y el código y el token del canal SHALL NOT cambiar. La tienda SHALL redirigir de forma permanente la página de un slug anterior a la del slug actual.
+
+#### Scenario: Nombre nuevo
+- **GIVEN** el taller «Taller Desarrollo» con slug `taller-desarrollo`
+- **WHEN** cambia el nombre a «Taller Desarrollo Norte», pulsa «Regenerar» y guarda
+- **THEN** su página es `/workshops/taller-desarrollo-norte` y `/workshops/taller-desarrollo` redirige a ella
+
+#### Scenario: Slug de otro taller
+- **WHEN** el taller intenta usar un slug que otro taller usa o usó antes
+- **THEN** se rechaza con «El identificador URL (slug) "…" ya está en uso. Por favor elija otro.»
+
+### Requirement: Guardar los datos del almacén desde la cabecera
+En «Mi almacén», el botón «Guardar cambios» SHALL estar en la cabecera de la página y SHALL enviar el formulario de datos del taller.
+
+#### Scenario: Guardar sin bajar
+- **WHEN** el administrador cambia un dato y pulsa «Guardar cambios» en la cabecera
+- **THEN** los datos se guardan y ve «Datos guardados.»

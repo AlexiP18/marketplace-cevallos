@@ -1,13 +1,16 @@
 import { DIGITAL_WALLETS } from '../digital-wallets';
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
+import { activeSalesBlock } from '../active-sales';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ResultOf } from 'gql.tada';
-import { type FormEvent, type ReactElement, useState } from 'react';
+import { type FormEvent, type ReactElement, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { institutionsQuery, type Institution } from './financial-institutions';
-import { formatEcuadorianMobile, InstitutionPicker, isEcuadorianIdentityDocument, isEcuadorianRuc } from './seller-profile-create';
+import { formatEcuadorianMobile, InstitutionPicker, isEcuadorianIdentityDocument, isEcuadorianRuc, slugify } from './seller-profile-create';
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
 import { SellerLogoPicker, type SellerLogo } from './seller-logo-picker';
 import { routeParams } from '../../shared/dashboard/routes';
+import { useActionToast } from '../../shared/dashboard/action-toast';
 
 type Profile = NonNullable<ResultOf<typeof sellerProfileDetailDocument>['sellerProfile']>;
 const updateProfile = `mutation UpdateSellerProfile($input: UpdateSellerProfileInput!) {
@@ -26,13 +29,20 @@ export type SellerProfileFormData = Profile;
  * almacén en «Mi almacén»: `afterSave` y `cancel` definen a dónde volver; `editAdministrator` en falso oculta la
  * cuenta de acceso del dueño, que otro administrador del almacén no puede cambiar (el servidor también lo impide).
  */
-export function EditForm({ profile, institutions, initialPhoto, afterSave, cancel, editAdministrator = true }: { profile: Profile; institutions: Institution[]; initialPhoto: SellerLogo | null; afterSave: () => Promise<unknown> | void; cancel?: ReactElement; editAdministrator?: boolean }) {
+export function EditForm({ profile, institutions, initialPhoto, afterSave, cancel, editAdministrator = true, formId, onBusyChange }: { profile: Profile; institutions: Institution[]; initialPhoto: SellerLogo | null; afterSave: () => Promise<unknown> | void; cancel?: ReactElement; editAdministrator?: boolean; formId?: string; onBusyChange?: (busy: boolean) => void }) {
     const queryClient = useQueryClient();
     const [logo, setLogo] = useState<SellerLogo | null>(profile.logo ? { id: String(profile.logo.id), preview: profile.logo.preview } : null);
     const [profilePhoto, setProfilePhoto] = useState<SellerLogo | null>(initialPhoto);
     const [hasSecondary, setHasSecondary] = useState(profile.hasSecondaryAccount);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    // ECOMM-184: el slug puede regenerarse desde un nombre nuevo; el enlace anterior redirige al nuevo.
+    const [businessName, setBusinessName] = useState(profile.businessName);
+    const [slug, setSlug] = useState(profile.slug);
+    const suggestedSlug = slugify(businessName);
+    // ECOMM-184: con `formId` el botón Guardar va fuera del formulario (en la cabecera de «Mi almacén»).
+    useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
+    useActionToast(error, setError, 'error');
     const availableInstitutions = institutions.filter(item => item.active || item.name === profile.primaryBankAccount.bankName || item.name === profile.secondaryBankAccount?.bankName);
     const paymentLabels = [['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const;
 
@@ -52,7 +62,7 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
         try {
             await api.mutate(updateProfile, { input: {
                 id: profile.id,
-                business: { name: value('businessName'), address: value('address'), contactPhone: value('businessPhone'), logoAssetId: logo?.id ?? null, socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website'), googleMaps: value('googleMaps') } },
+                business: { name: value('businessName'), ...(slug !== profile.slug ? { slug } : {}), address: value('address'), contactPhone: value('businessPhone'), logoAssetId: logo?.id ?? null, socialLinks: { whatsapp: value('whatsapp'), instagram: value('instagram'), facebook: value('facebook'), tiktok: value('tiktok'), website: value('website'), googleMaps: value('googleMaps') } },
                 tax: { ruc: value('ruc'), contactPhone: value('taxPhone'), regimenSri: value('regimenSri'), obligadoContabilidad: data.has('obligadoContabilidad'), calificacionArtesanalJnda: value('calificacionArtesanalJnda') },
                 ...(editAdministrator ? { administrator: { firstName: value('firstName'), lastName: value('lastName'), emailAddress: value('emailAddress'), contactPhone: value('adminPhone'), photoAssetId: profilePhoto?.id ?? null } } : {}),
                 paymentModalities: { ...Object.fromEntries(paymentLabels.map(([name]) => [name, data.has(name)])), billeterasDigitales: wallets },
@@ -77,12 +87,24 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
         <TextField label="Cédula o RUC del titular" name={`${prefix}AccountHolderId`} value={account?.accountHolderId} required={prefix === 'primary'} />
     </div>;
 
-    return <form onSubmit={event => void save(event)} className="space-y-5">
+    return <form id={formId} onSubmit={event => void save(event)} className="space-y-5">
         <Card><CardHeader><CardTitle>Datos del negocio</CardTitle></CardHeader><CardContent className="space-y-4">
             <SellerLogoPicker value={logo} onChange={setLogo} />
             <div className="grid gap-4 sm:grid-cols-2">
-                <TextField label="Nombre del negocio" name="businessName" value={profile.businessName} required />
-                <label className="block text-sm">Slug de la tienda<input className={field} value={profile.slug} disabled /></label>
+                <label className="block text-sm">Nombre del negocio *<input className={field} name="businessName" required value={businessName} onChange={event => setBusinessName(event.currentTarget.value)} /></label>
+                <div className="text-sm">
+                    <label htmlFor="seller-slug" className="block">Slug de la tienda</label>
+                    <div className="flex items-end gap-2">
+                        <input id="seller-slug" className={`${field} min-w-0 flex-1`} value={slug} readOnly aria-describedby="seller-slug-help" />
+                        <Button type="button" variant="outline" className="h-9 shrink-0" disabled={busy || !suggestedSlug || suggestedSlug === slug} onClick={() => setSlug(suggestedSlug)}>
+                            <RefreshCw className="size-4" aria-hidden="true" />Regenerar
+                        </Button>
+                    </div>
+                    <p id="seller-slug-help" className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {slug !== profile.slug ? `Al guardar, el enlace pasa a /workshops/${slug}. El anterior (/workshops/${profile.slug}) y los QR ya impresos llevarán al nuevo.`
+                            : suggestedSlug && suggestedSlug !== slug ? `Si cambiaste el nombre, «Regenerar» crea el slug ${suggestedSlug}.` : 'Es parte del enlace de tu página en la tienda.'}
+                    </p>
+                </div>
                 <TextField label="Dirección" name="address" value={profile.address} required />
                 <TextField label="Celular del negocio" name="businessPhone" value={profile.contactPhone} required mobile />
                 <TextField label="WhatsApp" name="whatsapp" value={profile.socialLinks?.whatsapp} mobile />
@@ -117,8 +139,7 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasSecondary} onChange={event => setHasSecondary(event.target.checked)} />Cuenta secundaria</label>
             {hasSecondary && <><h3 className="font-medium">Cuenta secundaria</h3>{bankFields('secondary', profile.secondaryBankAccount)}</>}
         </CardContent></Card>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>{cancel}</div>
+        {!formId && <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>{cancel}</div>}
     </form>;
 }
 
@@ -130,7 +151,11 @@ function SellerProfileEditPage() {
     const institutions = useQuery({ queryKey: ['financial-institutions'], queryFn: () => api.query<{ financialInstitutions: Institution[] }>(institutionsQuery) });
     return <PermissionGuard requires="SuperAdmin"><div className="mx-auto max-w-4xl space-y-5 p-6">
         <h1 className="text-2xl font-semibold">Editar vendedor / almacenista</h1>
-        {(profile.isLoading || institutions.isLoading || photo.isLoading) ? <p>Cargando datos…</p> : profile.error || institutions.error || photo.error ? <p role="alert">No se pudieron cargar los datos del vendedor o las instituciones.</p> : profile.data?.sellerProfile ? <EditForm profile={profile.data.sellerProfile} institutions={institutions.data?.financialInstitutions || []} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null}
+        {(profile.isLoading || institutions.isLoading || photo.isLoading) ? <p>Cargando datos…</p> : profile.error || institutions.error || photo.error ? <p role="alert">No se pudieron cargar los datos del vendedor o las instituciones.</p> : profile.data?.sellerProfile && profile.data.sellerProfile.activeSales > 0 ? <div role="note" className="space-y-3 rounded-md border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" data-active-sales-notice>
+            {/* ECOMM-162: con ventas en curso no se editan los datos del taller (el servidor también lo rechaza). */}
+            <p>{activeSalesBlock(profile.data.sellerProfile.activeSales, 'edit', profile.data.sellerProfile.businessName)}</p>
+            <Button variant="outline" render={<Link to="/seller-profiles/$id" params={routeParams({ id })} />}>Volver al vendedor</Button>
+        </div> : profile.data?.sellerProfile ? <EditForm profile={profile.data.sellerProfile} institutions={institutions.data?.financialInstitutions || []} initialPhoto={photo.data?.sellerProfile?.administratorPhoto ?? null}
             afterSave={() => navigate({ to: '/seller-profiles/$id', params: routeParams({ id }) })}
             cancel={<Button variant="outline" render={<Link to="/seller-profiles/$id" params={routeParams({ id })} />}>Cancelar</Button>} /> : <p>Perfil de vendedor no encontrado.</p>}
     </div></PermissionGuard>;

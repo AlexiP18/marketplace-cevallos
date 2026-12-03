@@ -16,19 +16,23 @@ import {
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
-import { Asset, SessionService, User } from '@vendure/core';
+import { Asset, Role, SessionService, User } from '@vendure/core';
 import { In } from 'typeorm';
-import { formatEcuadorMobile } from '../../shared/ecuador-mobile';
+import { formatEcuadorMobile, whatsappNumber } from '../../shared/ecuador-mobile';
+import { ACTIVE_SALE_STATES, activeSalesBlock, type ActiveSaleAction } from '../active-sales';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, isWalletLinkHost, PAYMENT_URL_MAX_LENGTH, safePaymentUrl, WALLET_LINK_DOMAINS } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
 import { segmentOneCooperativeRucs } from '../segment-one-cooperatives';
+import { phoneKey, sellerPhones } from '../bank-accounts';
 import {
+    BankAccount,
     PaymentModalities,
     SellerProfileStatus,
     UpdateSellerProfileInput,
 } from '../types';
 import { SellerRegistrationService } from './seller-registration.service';
+import { validateStatusReason } from '../status-reason';
 import { AdministratorPersonalProfileService } from './administrator-personal-profile.service';
 import { SellerProfileStatusChangedEvent } from '../events/seller-profile-status-changed.event';
 
@@ -117,6 +121,15 @@ export class SellerProfileService {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) {
             query.andWhere('sellerprofile.channelId = :channelId', { channelId: ctx.channelId });
         }
+        // ECOMM-137: las solicitudes pendientes de revisión van primero; después, el orden elegido o las más recientes.
+        const requested = { ...query.expressionMap.orderBys };
+        query.addSelect(`CASE WHEN sellerprofile.status = '${SellerProfileStatus.PENDING_APPROVAL}' THEN 0 ELSE 1 END`, 'pending_first');
+        query.orderBy('pending_first', 'ASC');
+        if (Object.keys(requested).length) {
+            for (const [sort, order] of Object.entries(requested)) query.addOrderBy(sort, typeof order === 'string' ? order : order.order, typeof order === 'string' ? undefined : order.nulls);
+        } else {
+            query.addOrderBy('sellerprofile.createdAt', 'DESC');
+        }
         return query
             .getManyAndCount()
             .then(([items, totalItems]) => ({
@@ -160,16 +173,36 @@ export class SellerProfileService {
     }
 
     /**
+     * ECOMM-184: cambia el slug público del taller. El anterior se guarda para redirigir sus enlaces y los QR de
+     * etiquetas impresas; el canal interno (código y token) no cambia. El rol de administración del almacén se
+     * busca por el slug (`seller-admin-<slug>`), así que se renombra con él.
+     */
+    private async changeSlug(ctx: RequestContext, profile: SellerProfile, slug: string) {
+        const previous = profile.slug;
+        profile.previousSlugs = [...new Set([...(profile.previousSlugs ?? []).filter(item => item !== slug), previous])];
+        profile.slug = slug;
+        await this.connection.getRepository(ctx, Role).update({ code: `seller-admin-${previous}` }, { code: `seller-admin-${slug}` });
+    }
+
+    /**
      * Perfil público por slug: solo talleres activos, para no exponer la dirección ni el contacto de un
      * taller pendiente, rechazado o suspendido.
      */
     async findActiveBySlug(ctx: RequestContext, slug: string): Promise<SellerProfile | null> {
         const value = (slug || '').trim().toLowerCase();
         if (!value || value.length > 255) return null;
-        return this.connection.getRepository(ctx, SellerProfile).findOne({
+        const current = await this.connection.getRepository(ctx, SellerProfile).findOne({
             where: { slug: value, status: SellerProfileStatus.ACTIVE },
             relations: ['channel', 'logo'],
         });
+        if (current) return current;
+        // ECOMM-184: un slug anterior devuelve el taller con su slug actual; la tienda redirige a ese enlace.
+        return this.connection.getRepository(ctx, SellerProfile).createQueryBuilder('profile')
+            .leftJoinAndSelect('profile.channel', 'channel')
+            .leftJoinAndSelect('profile.logo', 'logo')
+            .where('profile.status = :status', { status: SellerProfileStatus.ACTIVE })
+            .andWhere('profile."previousSlugs" @> CAST(:slugs AS jsonb)', { slugs: JSON.stringify([value]) })
+            .getOne();
     }
 
     /**
@@ -289,6 +322,8 @@ export class SellerProfileService {
         if (!ctx.userHasAllPermissions([Permission.SuperAdmin]) && String(profile.channel.id) !== String(ctx.channelId)) {
             throw new ForbiddenError();
         }
+        // ECOMM-162: el superadministrador no edita los datos de un taller con ventas en curso; el taller sí puede.
+        if (ctx.userHasAllPermissions([Permission.SuperAdmin])) await this.assertNoActiveSales(ctx, profile, 'edit');
         // La cuenta de acceso del dueño (nombre, correo, foto) solo la cambia él mismo o el superadministrador,
         // no otro administrador del almacén con el mismo rol.
         if (input.administrator && profile.administrator && !ctx.userHasAllPermissions([Permission.SuperAdmin])) {
@@ -308,6 +343,9 @@ export class SellerProfileService {
             }
         }
         if (input.business?.name !== undefined && input.business.name.trim().length < 3) throw new UserInputError('El nombre del negocio debe tener al menos 3 caracteres.');
+        // ECOMM-184: slug nuevo (p. ej. regenerado desde otro nombre). Se valida antes de cambiar nada.
+        const newSlug = input.business?.slug !== undefined && input.business.slug !== null ? this.registration.normalizeSlug(input.business.slug) : undefined;
+        if (newSlug !== undefined && newSlug !== profile.slug) await this.registration.assertSlugAvailable(ctx, newSlug, profile.id);
         if (input.business?.address !== undefined && input.business.address.trim().length < 5) throw new UserInputError('Indica una dirección válida.');
         if (input.business?.contactPhone !== undefined) input.business.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.business.contactPhone, 'del negocio');
         if (input.business?.socialLinks) {
@@ -317,6 +355,10 @@ export class SellerProfileService {
         if (input.tax?.ruc !== undefined) this.registration.validateEcuadorianRuc(input.tax.ruc);
         if (input.tax?.contactPhone !== undefined) input.tax.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.tax.contactPhone, 'tributario');
         if (input.administrator?.contactPhone !== undefined) input.administrator.contactPhone = this.registration.validateAndFormatEcuadorianMobile(input.administrator.contactPhone, 'del administrador');
+        // ECOMM-183: un celular nuevo o cambiado no puede ser de otro taller; los que ya tenía se conservan aunque se repitan.
+        const currentPhones = new Set(sellerPhones(profile).map(phoneKey));
+        await this.registration.assertPhonesAvailable(ctx, [input.business?.contactPhone, input.business?.socialLinks?.whatsapp, input.tax?.contactPhone, input.administrator?.contactPhone]
+            .filter(phone => phone && !currentPhones.has(phoneKey(phone))), profile.id);
         const email = input.administrator?.emailAddress?.trim().toLowerCase();
         if (email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserInputError('El correo del administrador no es válido.');
         const currentEmail = profile.administrator?.emailAddress || profile.adminEmail;
@@ -325,6 +367,15 @@ export class SellerProfileService {
             if (account && (!account.bankName?.trim() || !account.accountNumber?.trim() || !account.accountType)) throw new UserInputError('Completa los datos de la cuenta bancaria.');
             if (account?.accountHolderId?.trim()) this.registration.validateEcuadorianIdentityDocument(account.accountHolderId);
             if (account?.bankName && account.bankName !== previous?.bankName) account.bankName = await this.registration.resolveActiveInstitutionName(ctx, account.bankName);
+        }
+        // ECOMM-134: una cuenta nueva o cambiada no puede ser de otro taller.
+        if (input.primaryBankAccount || input.secondaryBankAccount) {
+            // Las cuentas del formulario se combinan con las guardadas, como al aplicarlas más abajo.
+            const primary = { ...profile.primaryBankAccount, ...input.primaryBankAccount } as BankAccount;
+            const secondary = input.hasSecondaryAccount === false ? null
+                : input.secondaryBankAccount ? { ...profile.secondaryBankAccount, ...input.secondaryBankAccount } as BankAccount
+                : profile.secondaryBankAccount;
+            await this.registration.assertBankAccountsAvailable(ctx, [primary, secondary], profile.id);
         }
         // ECOMM-95: las billeteras declaradas cuentan como modalidad; sin la clave se conservan las anteriores.
         if (input.paymentModalities) input.paymentModalities = this.registration.normalizePaymentModalities({ ...profile.paymentModalities, ...input.paymentModalities } as PaymentModalities);
@@ -335,6 +386,7 @@ export class SellerProfileService {
                 profile.businessName = input.business.name.trim();
                 await this.sellerService.update(ctx, { id: profile.seller.id, name: profile.businessName });
             }
+            if (newSlug !== undefined && newSlug !== profile.slug) await this.changeSlug(ctx, profile, newSlug);
             if (input.business.address !== undefined) {
                 profile.address = input.business.address.trim();
             }
@@ -362,7 +414,11 @@ export class SellerProfileService {
                 profile.regimenSri = input.tax.regimenSri;
             }
             if (input.tax.calificacionArtesanalJnda !== undefined) {
-                profile.calificacionArtesanalJnda = input.tax.calificacionArtesanalJnda;
+                // ECOMM-136: la calificación JNDA no puede ser de otro taller.
+                const jnda = input.tax.calificacionArtesanalJnda?.trim() || null;
+                if (jnda && jnda.length > 40) throw new UserInputError('El N.° de calificación artesanal JNDA admite hasta 40 caracteres.');
+                if (jnda) await this.registration.assertJndaAvailable(ctx, jnda, profile.id);
+                profile.calificacionArtesanalJnda = jnda;
             }
         }
 
@@ -421,6 +477,25 @@ export class SellerProfileService {
     }
 
     /**
+     * ECOMM-162: pedidos del taller con una venta en curso: esperan el pago, o están pagados y sin despachar. Lee los
+     * pedidos de taller (Marketplace) por el canal de sus líneas.
+     */
+    async activeSales(ctx: RequestContext, channelId: ID): Promise<number> {
+        const [row] = await this.connection.getRepository(ctx, SellerProfile).query(
+            `SELECT count(*)::int AS count FROM "order" o
+              WHERE o.type = 'Seller' AND o.state = ANY($2::text[])
+                AND EXISTS (SELECT 1 FROM order_line l WHERE l."orderId" = o.id AND l."sellerChannelId" = $1)`,
+            [Number(channelId), [...ACTIVE_SALE_STATES]],
+        );
+        return Number(row?.count ?? 0);
+    }
+
+    private async assertNoActiveSales(ctx: RequestContext, profile: SellerProfile, action: ActiveSaleAction) {
+        const blocked = activeSalesBlock(await this.activeSales(ctx, profile.channel.id), action, profile.businessName);
+        if (blocked) throw new UserInputError(blocked);
+    }
+
+    /**
      * Approves a pending seller profile.
      */
     async approve(ctx: RequestContext, id: ID): Promise<SellerProfile> {
@@ -428,6 +503,36 @@ export class SellerProfileService {
         if (!profile) {
             throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
         }
+        // ECOMM-152: un taller bloqueado por strikes vuelve solo con «Restituir acceso» de Reputación, que resuelve sus
+        // strikes; aprobarlo aquí lo dejaría activo con los 3 strikes vigentes.
+        if (profile.status === SellerProfileStatus.BLOCKED) throw new UserInputError('Este taller está bloqueado por 3 strikes. Restituye su acceso desde Multivendedor › Reputación.');
+        profile.status = SellerProfileStatus.ACTIVE;
+        profile.rejectionReason = null;
+        await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
+        return profile;
+    }
+
+    /**
+     * ECOMM-152: tercer strike. El taller queda bloqueado, se cierran las sesiones de su dueño y de su personal y recibe
+     * el motivo por correo. Lo llama la reputación del marketplace dentro de su transacción.
+     */
+    async blockForStrikes(ctx: RequestContext, id: ID, reason: string): Promise<SellerProfile> {
+        const profile = await this.findOne(ctx, id);
+        if (!profile) throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
+        profile.status = SellerProfileStatus.BLOCKED;
+        profile.rejectionReason = reason;
+        await this.connection.getRepository(ctx, SellerProfile).save(profile);
+        await this.revokeSellerSessions(ctx, profile);
+        await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
+        return profile;
+    }
+
+    /** ECOMM-152: el GAD Cevallos restituye el acceso de un taller bloqueado; vuelve a estar activo. */
+    async restoreFromBlock(ctx: RequestContext, id: ID): Promise<SellerProfile> {
+        const profile = await this.findOne(ctx, id);
+        if (!profile) throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
+        if (profile.status !== SellerProfileStatus.BLOCKED) throw new UserInputError('Este taller no está bloqueado por strikes.');
         profile.status = SellerProfileStatus.ACTIVE;
         profile.rejectionReason = null;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
@@ -443,8 +548,11 @@ export class SellerProfileService {
         if (!profile) {
             throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
         }
+        // ECOMM-137: el motivo es obligatorio; el taller lo recibe por correo.
+        const checked = validateStatusReason(reason);
+        if ('error' in checked) throw new UserInputError(checked.error);
         profile.status = SellerProfileStatus.REJECTED;
-        profile.rejectionReason = reason?.trim() || 'Solicitud rechazada por el administrador.';
+        profile.rejectionReason = checked.value;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
         await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
@@ -459,8 +567,12 @@ export class SellerProfileService {
         if (!profile) {
             throw new UserInputError(`No se encontró el perfil de vendedor con ID ${id}`);
         }
+        // ECOMM-137: el motivo es obligatorio; el taller lo recibe por correo.
+        const checked = validateStatusReason(reason);
+        if ('error' in checked) throw new UserInputError(checked.error);
+        await this.assertNoActiveSales(ctx, profile, 'suspend');
         profile.status = SellerProfileStatus.SUSPENDED;
-        profile.rejectionReason = reason?.trim() || 'Cuenta suspendida por el administrador.';
+        profile.rejectionReason = checked.value;
         await this.connection.getRepository(ctx, SellerProfile).save(profile);
         await this.revokeSellerSessions(ctx, profile);
         await this.events.publish(new SellerProfileStatusChangedEvent(ctx, profile));
@@ -487,8 +599,7 @@ export class SellerProfileService {
      * si el taller lo muestra en su página pública.
      */
     paymentWhatsapp(profile: Pick<SellerProfile, 'socialLinks' | 'contactPhone'>): string | null {
-        const mobile = [profile.socialLinks?.whatsapp, profile.contactPhone].map(value => (value ? formatEcuadorMobile(value) : null)).find(Boolean);
-        return mobile ? `593${mobile.replace(/\D/g, '').slice(1)}` : null;
+        return whatsappNumber(profile.socialLinks?.whatsapp, profile.contactPhone);
     }
 
     /** Billeteras de un perfil con su QR y su enlace de pago; omite las que ya no tienen ninguno (QR borrado, sin enlace). */

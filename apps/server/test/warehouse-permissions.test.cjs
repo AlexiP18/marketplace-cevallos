@@ -7,7 +7,9 @@ const { WarehouseResolver } = require('../src/plugins/warehouse/api/warehouse.re
 
 const KEY = '__permissions__';
 const expected = {
-    ManageWarehouseDispatch: ['warehouseDispatchOrders', 'warehousePendingProofCount', 'warehousePaymentProof', 'saveWarehousePaymentProof', 'reviewWarehousePayment', 'dispatchWarehouseOrder'],
+    ManageWarehouseDispatch: ['warehouseDispatchOrders', 'warehousePendingProofCount', 'warehousePaymentProof', 'saveWarehousePaymentProof', 'reviewWarehousePayment', 'dispatchWarehouseOrder',
+        // ECOMM-141: documentos del despacho y envío al cliente.
+        'warehouseDispatchDetails', 'warehouseDispatchDocument', 'addWarehouseDispatchDocument', 'removeWarehouseDispatchDocument', 'sendWarehouseDispatchDocuments'],
     ReadOrder: ['warehouseShelves', 'warehouseInventory', 'warehouseScanLookup', 'warehousePickOrders', 'warehouseKardex', 'warehouseKardexActors'],
     ReadProduct: ['warehouseUnlocatedStock', 'receiveWarehouseStock', 'moveWarehouseStock', 'scanWarehousePair'],
     UpdateSeller: ['createWarehouseShelf', 'placeWarehouseStock', 'adjustWarehouseStock'],

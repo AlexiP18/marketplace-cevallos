@@ -12,6 +12,7 @@ import { digitalWalletsRoute } from './digital-wallets';
 import { myWarehouseRoute, myWarehouseStorefrontRoute } from './my-warehouse';
 import { sizeChartRoute } from './size-chart';
 import { SuperadminDashboardScope, superadminSectionIcon } from './superadmin-navigation';
+import { PendingRegistrationsNotice } from './pending-registrations-notice';
 import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
 import './navigation-scope.css';
 import './responsive.css';
@@ -19,7 +20,10 @@ import './responsive.css';
 defineDashboardExtension({
     login: { logo: { component: MarketplaceLoginBrand }, beforeForm: { component: WarehouseLoginIntro } },
     toolbarItems: [{ id: 'cevallos-brand', component: MarketplaceToolbarBrand, position: { itemId: 'alerts', order: 'before' } }],
-    customProviders: [{ id: 'superadmin-dashboard-scope', location: 'layout', component: SuperadminDashboardScope }],
+    customProviders: [
+        { id: 'superadmin-dashboard-scope', location: 'layout', component: SuperadminDashboardScope },
+        { id: 'superadmin-pending-registrations-notice', location: 'layout', component: PendingRegistrationsNotice },
+    ],
     navSections: [
         {
             id: 'multivendor',

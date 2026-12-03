@@ -4,12 +4,26 @@ import { pathToFileURL } from 'url';
 import { createRequire } from 'node:module';
 import { defineConfig } from 'vite';
 import { dashboardSessionGuardScript } from './src/plugins/security/dashboard/session-guard';
+import { DASHBOARD_BUNDLE_PATCHES, isDashboardBundleChunk, patchDashboardBundle } from './src/plugins/shared/dashboard/bundle-patches';
+
+/** ECOMM-178: dependencias que importan las extensiones del dashboard (ver `optimizeDeps`). */
+export const DASHBOARD_EXTENSION_DEPS = ['fabric', 'bwip-js', 'qrcode', 'gql.tada', 'react-dom/server', '@formepdf/react', '@formepdf/core/worker', '@zxing/library'];
+
+/** ECOMM-135: ajustes aplicados al bundle del dashboard; en la compilación deben aplicarse todos. */
+const appliedBundlePatches = new Set<string>();
 
 export default defineConfig({
     base: '/dashboard',
     publicDir: resolve(__dirname, 'dashboard-public'),
     build: {
         outDir: join(__dirname, 'dist/dashboard'),
+    },
+    optimizeDeps: {
+        // ECOMM-178: dependencias de nuestras extensiones (etiquetas, escáner, PDF) que Vite descubría al abrir esas
+        // páginas. Al descubrirlas volvía a empaquetar las dependencias con el dashboard abierto; el navegador mezclaba
+        // módulos de las dos versiones y, al cambiar de cuenta, el inicio de sesión quedaba en blanco hasta un Ctrl+Shift+R.
+        // Preparándolas al arrancar, la versión no cambia durante la sesión.
+        include: DASHBOARD_EXTENSION_DEPS,
     },
     plugins: [
         vendureDashboardPlugin({
@@ -40,9 +54,9 @@ export default defineConfig({
                     popover: '#FFFFFF', 'popover-foreground': '#0F172A',
                     primary: '#A04018', 'primary-foreground': '#FFFFFF',
                     secondary: '#F0EBE3', 'secondary-foreground': '#334155',
-                    muted: '#F0EBE3', 'muted-foreground': '#526071',
+                    muted: '#F0EBE3', 'muted-foreground': '#475569',
                     accent: '#F7E8DF', 'accent-foreground': '#843210',
-                    border: '#E2DDD5', input: '#C8C1B7', ring: '#A04018',
+                    border: '#E2DDD5', input: '#8A8177', ring: '#A04018',
                     sidebar: '#0F172A', 'sidebar-foreground': '#D8E0EC',
                     'sidebar-primary': '#F3B48C', 'sidebar-primary-foreground': '#0F172A',
                     'sidebar-accent': '#28364C', 'sidebar-accent-foreground': '#FFFFFF',
@@ -59,7 +73,7 @@ export default defineConfig({
                     secondary: '#253142', 'secondary-foreground': '#E2E8F0',
                     muted: '#222D3C', 'muted-foreground': '#AFBDCE',
                     accent: '#3B2A24', 'accent-foreground': '#FFD1AF',
-                    border: '#354254', input: '#536174', ring: '#F3B48C',
+                    border: '#354254', input: '#6B7C93', ring: '#F3B48C',
                     sidebar: '#0B111C', 'sidebar-foreground': '#D8E0EC',
                     'sidebar-primary': '#F3B48C', 'sidebar-primary-foreground': '#341A0E',
                     'sidebar-accent': '#28364C', 'sidebar-accent-foreground': '#FFFFFF',
@@ -71,6 +85,22 @@ export default defineConfig({
                 additionalStylesheets: [resolve(__dirname, 'src/plugins/multivendor/dashboard/administration.css')],
             },
         }),
+        {
+            // ECOMM-135: selector de imágenes sin SVG y con los formatos permitidos; interfaz en español de Ecuador.
+            name: 'cevallos-dashboard-bundle-patches',
+            transform(code, id) {
+                if (!isDashboardBundleChunk(id)) return;
+                const result = patchDashboardBundle(code);
+                if (!result.applied.length) return;
+                result.applied.forEach(patch => appliedBundlePatches.add(patch));
+                return { code: result.code, map: null };
+            },
+            buildEnd(error) {
+                if (error || this.meta.watchMode) return;
+                const missing = DASHBOARD_BUNDLE_PATCHES.map(patch => patch.id).filter(id => !appliedBundlePatches.has(id));
+                if (missing.length) throw new Error(`Revisar los ajustes del bundle de Vendure (${missing.join(', ')}): el código del dashboard cambió.`);
+            },
+        },
         {
             name: 'cevallos-themed-dashboard-entry',
             transform(code, id) {

@@ -99,21 +99,25 @@ export function usesCommunityShipping(workshops: ReadonlyArray<{ communityShippi
 }
 
 /**
- * Reparte un importe entre talleres según su peso. Los centavos que sobran por redondeo van al taller que consolida
- * (o al primero), así la suma es exacta.
+ * ECOMM-156: talleres del carrito que van en el envío comunitario. Se agrupan los que lo tienen activado si son dos o
+ * más; los demás (o uno solo con envío comunitario) envían por separado.
  */
-export function apportionByWeight(total: number, shares: ReadonlyArray<{ key: string; weightKg: number }>, remainderTo?: string): Map<string, number> {
+export function communityChannelIds(workshops: ReadonlyArray<{ channelId: string; communityShipping: boolean }>): string[] {
+    const members = workshops.filter(workshop => workshop.communityShipping).map(workshop => workshop.channelId);
+    return members.length >= 2 ? members : [];
+}
+
+/**
+ * ECOMM-160: reparte el envío comunitario en partes iguales entre los talleres del grupo (antes, según el peso). Los
+ * centavos que sobran por redondeo van al taller que consolida (o al primero), así la suma es exacta.
+ */
+export function apportionEqually(total: number, keys: readonly string[], remainderTo?: string): Map<string, number> {
     const result = new Map<string, number>();
-    if (!shares.length) return result;
-    const weight = shares.reduce((sum, share) => sum + Math.max(0, share.weightKg), 0);
-    let assigned = 0;
-    for (const share of shares) {
-        const amount = weight > 0 ? Math.floor(total * Math.max(0, share.weightKg) / weight) : Math.floor(total / shares.length);
-        result.set(share.key, amount);
-        assigned += amount;
-    }
-    const target = remainderTo && result.has(remainderTo) ? remainderTo : shares[0].key;
-    result.set(target, (result.get(target) ?? 0) + total - assigned);
+    if (!keys.length) return result;
+    const share = Math.floor(total / keys.length);
+    for (const key of keys) result.set(key, share);
+    const target = remainderTo && result.has(remainderTo) ? remainderTo : keys[0];
+    result.set(target, share + total - share * keys.length);
     return result;
 }
 
@@ -134,4 +138,116 @@ export function validRates(value: unknown): CarrierRate[] {
         if (!Number.isFinite(includedKg) || includedKg < 0 || includedKg > 100) throw new Error('El peso incluido debe estar entre 0 y 100 kg.');
         return { zone: rate.zone as ShippingZone, includedKg, basePrice: money(rate.basePrice), extraKgPrice: money(rate.extraKgPrice), days: String(rate.days ?? '').trim().slice(0, 60) };
     });
+}
+
+// ----- ECOMM-138 -----
+
+/** Tipos de transportista: operadoras de courier, encomiendas en cooperativas de bus y entrega propia del taller. */
+export const CARRIER_KINDS = ['COURIER', 'BUS', 'OWN_DELIVERY'] as const;
+export type CarrierKind = typeof CARRIER_KINDS[number];
+export const CARRIER_KIND_LABELS: Record<CarrierKind, string> = {
+    COURIER: 'Operadoras de courier',
+    BUS: 'Encomiendas en cooperativas de bus',
+    OWN_DELIVERY: 'Entrega propia del taller',
+};
+export const isCarrierKind = (value: unknown): value is CarrierKind => CARRIER_KINDS.includes(value as CarrierKind);
+
+/** Los talleres envían desde la provincia de Tungurahua; el cantón se elige de esta lista. */
+export const ORIGIN_PROVINCE = 'Tungurahua';
+export const TUNGURAHUA_CANTONS = ['Ambato', 'Baños de Agua Santa', 'Cevallos', 'Mocha', 'Patate', 'Quero', 'San Pedro de Pelileo', 'Santiago de Píllaro', 'Tisaleo'] as const;
+/** Cantón de la lista con su escritura oficial, o null si no es de Tungurahua. */
+export function tungurahuaCanton(value: string | null | undefined): string | null {
+    const wanted = normalizePlace(value);
+    return TUNGURAHUA_CANTONS.find(canton => normalizePlace(canton) === wanted) ?? null;
+}
+
+/** Nombres de las provincias con tildes, para mostrarlos. */
+export const PROVINCE_LABELS: Record<string, string> = {
+    azuay: 'Azuay', bolivar: 'Bolívar', canar: 'Cañar', carchi: 'Carchi', chimborazo: 'Chimborazo', cotopaxi: 'Cotopaxi', 'el oro': 'El Oro',
+    esmeraldas: 'Esmeraldas', galapagos: 'Galápagos', guayas: 'Guayas', imbabura: 'Imbabura', loja: 'Loja', 'los rios': 'Los Ríos', manabi: 'Manabí',
+    'morona santiago': 'Morona Santiago', napo: 'Napo', orellana: 'Orellana', pastaza: 'Pastaza', pichincha: 'Pichincha', 'santa elena': 'Santa Elena',
+    'santo domingo de los tsachilas': 'Santo Domingo de los Tsáchilas', sucumbios: 'Sucumbíos', tungurahua: 'Tungurahua', 'zamora chinchipe': 'Zamora Chinchipe',
+};
+
+/** Peso: los almacenistas lo escriben en libras con dos decimales; el sistema calcula en kg. */
+export const KG_PER_LB = 0.45359237;
+export const PAIR_WEIGHT_LIMITS_LB = { min: 0.1, max: 44, step: 0.05 } as const;
+export const kgToLb = (kg: number) => Math.round((kg / KG_PER_LB) * 100) / 100;
+export const lbToKg = (lb: number) => Math.round(lb * KG_PER_LB * 100000) / 100000;
+
+/** Detalle del costo de un envío, para la calculadora; null si el transportista no llega a la zona. */
+export function shippingCostDetail(rates: readonly CarrierRate[], zone: ShippingZone, weightKg: number) {
+    const rate = rates.find(item => item.zone === zone);
+    if (!rate) return null;
+    const extraKg = Math.max(0, Math.ceil(Math.max(0, weightKg) - rate.includedKg - 1e-9));
+    return { basePrice: rate.basePrice, includedKg: rate.includedKg, extraKg, extraKgPrice: rate.extraKgPrice, days: rate.days, total: rate.basePrice + extraKg * rate.extraKgPrice };
+}
+
+/** Pares de referencia de las tablas: lo que suelen pesar 1 o 2 pares de zapatos con su caja. */
+export const REFERENCE_PAIRS = [1, 2] as const;
+
+export type ProvinceRateRow = { key: string; label: string; zone: ShippingZone; costs: Record<string, number | null> };
+
+/**
+ * Tabla referencial del costo hacia cada provincia, por transportista, para un peso. La primera fila es el propio
+ * cantón de origen (zona local); Tungurahua cuenta como provincial (otro cantón).
+ */
+export function provinceRateTable(carriers: ReadonlyArray<{ id: string; rates: readonly CarrierRate[] }>, origin: { province: string; canton: string }, weightKg: number): ProvinceRateRow[] {
+    const row = (key: string, label: string, zone: ShippingZone): ProvinceRateRow => ({
+        key, label, zone, costs: Object.fromEntries(carriers.map(carrier => [carrier.id, shippingCost(carrier.rates, zone, weightKg)])),
+    });
+    const provinces = [...ECUADOR_PROVINCES].sort((a, b) => PROVINCE_LABELS[a].localeCompare(PROVINCE_LABELS[b], 'es'));
+    return [
+        row('local', `${origin.canton} (mismo cantón)`, 'LOCAL'),
+        ...provinces.map(province => row(province, PROVINCE_LABELS[province], shippingZone(origin, { province, city: '' }))),
+    ];
+}
+
+// ----- ECOMM-150 -----
+
+/**
+ * Destino al que el taller entrega por su cuenta: una provincia entera (`canton` nulo) o un cantón, con su costo en
+ * centavos (0 = gratis) y el plazo.
+ */
+export type CoverageArea = { province: string; canton: string | null; price: number; days: string };
+export const COVERAGE_LIMIT = 300;
+
+/** Cobertura válida: provincias y cantones del Ecuador, sin repetidos y con precios de 0 a 1000 dólares. */
+export function validCoverage(value: unknown, cantonsOf: (province: string) => readonly string[]): CoverageArea[] {
+    if (!Array.isArray(value)) throw new Error('La cobertura debe ser una lista.');
+    if (value.length > COVERAGE_LIMIT) throw new Error(`La cobertura admite hasta ${COVERAGE_LIMIT} destinos.`);
+    const seen = new Set<string>();
+    return value.map(item => {
+        const area = item as Partial<CoverageArea>;
+        const province = normalizePlace(area?.province);
+        if (!ECUADOR_PROVINCES.includes(province)) throw new Error('Elige una provincia del Ecuador.');
+        const wanted = area?.canton == null || String(area.canton).trim() === '' ? null : normalizePlace(area.canton);
+        const canton = wanted == null ? null : cantonsOf(province).find(name => normalizePlace(name) === wanted) ?? null;
+        if (wanted != null && !canton) throw new Error(`El cantón no es de ${PROVINCE_LABELS[province]}.`);
+        const key = `${province}|${canton ?? '*'}`;
+        if (seen.has(key)) throw new Error(`${canton ? `${canton} (${PROVINCE_LABELS[province]})` : `Toda la provincia de ${PROVINCE_LABELS[province]}`} está repetido.`);
+        seen.add(key);
+        const price = area?.price;
+        if (typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > 100000) throw new Error('Cada costo debe estar entre 0 (gratis) y 1000 dólares.');
+        return { province, canton, price, days: String(area?.days ?? '').trim().slice(0, 60) };
+    });
+}
+
+/** Costo de la entrega propia hacia un destino: primero el cantón exacto y, si no, la provincia entera. */
+export function coverageMatch(coverage: readonly CoverageArea[] | null | undefined, destination: { province?: string | null; city?: string | null }) {
+    if (!coverage?.length) return null;
+    const province = normalizePlace(destination.province);
+    const city = normalizePlace(destination.city);
+    const inProvince = coverage.filter(area => normalizePlace(area.province) === province);
+    return inProvince.find(area => area.canton != null && normalizePlace(area.canton) === city) ?? inProvince.find(area => area.canton == null) ?? null;
+}
+
+/**
+ * Turno rotativo del envío comunitario: consolida el primer almacén adscrito (en orden estable) que aún no tuvo turno en
+ * el ciclo. Cuando todos lo tuvieron, empieza un ciclo nuevo. Así se sabe quién va después.
+ */
+export function nextInRotation<T extends { channelId: string }>(attached: readonly T[], served: ReadonlySet<string>): { member: T; newRound: boolean } | null {
+    if (!attached.length) return null;
+    const pending = attached.find(item => !served.has(item.channelId));
+    return pending ? { member: pending, newRound: false } : { member: attached[0], newRound: true };
 }

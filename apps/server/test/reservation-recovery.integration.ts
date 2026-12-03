@@ -207,6 +207,12 @@ async function main() {
         const code = await labels.issue(sellerCtx, variant.id, batch, 0);
         await labels.complete(sellerCtx, batch);
         await connection.withTransaction(sellerCtx, tx => warehouse.scan(tx, { orderLineId: paidOrder.lines[0].id, shelfId: restoredShelf.id, code }));
+        // ECOMM-180: sin la guía de remisión, la guía de envío y la factura electrónica no se despacha.
+        await assert.rejects(connection.withTransaction(sellerCtx, tx => warehouse.dispatch(tx, paidOrder.id, 'Entrega de prueba', 'GUIA-REC')), /Adjunta los documentos que faltan/);
+        const factura = `data:text/xml;base64,${Buffer.from('<?xml version="1.0"?><factura/>').toString('base64')}`;
+        for (const [kind, file, fileName] of [['GUIA_REMISION', proof, 'remision.pdf'], ['GUIA_ENVIO', proof, 'envio.pdf'], ['FACTURA', factura, 'factura.xml']]) {
+            await connection.withTransaction(sellerCtx, tx => warehouse.addDispatchDocument(tx, { orderId: String(paidOrder.id), kind, fileName, file }));
+        }
         await connection.withTransaction(sellerCtx, tx => warehouse.dispatch(tx, paidOrder.id, 'Entrega de prueba', 'GUIA-REC'));
         assert.equal((await level()).stockOnHand, 1); assert.equal((await level()).stockAllocated, 0);
         assert.equal((await orders.findOne(sellerCtx, paidOrder.id))?.state, 'Shipped');
