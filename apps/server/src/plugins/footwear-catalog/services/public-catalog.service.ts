@@ -1,27 +1,114 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, OnApplicationBootstrap } from "@nestjs/common";
 import {
+  AssetEvent,
+  CacheService,
+  ChannelEvent,
+  CollectionModificationEvent,
   ConfigService,
+  EventBus,
+  Logger,
+  ProductChannelEvent,
+  ProductEvent,
+  ProductOptionEvent,
+  ProductOptionGroupChangeEvent,
+  ProductOptionGroupEvent,
   ProductVariant,
+  ProductVariantChannelEvent,
+  ProductVariantEvent,
+  ProductVariantPriceEvent,
   ProductVariantService,
   RequestContext,
   TransactionalConnection,
   UserInputError,
+  VendureEvent,
 } from "@vendure/core";
+import type { Type } from "@vendure/common/lib/shared-types";
 import { In } from "typeorm";
+import { SellerProfileStatusChangedEvent } from "../../multivendor/events/seller-profile-status-changed.event";
 import { CatalogAttribute, FootwearSearchInput } from "./catalog-attribute";
 
 /** Modelos por página del catálogo público (ECOMM-98). */
 export const DEFAULT_MODELS_PER_PAGE = 12;
 export const MAX_MODELS_PER_PAGE = 24;
 
+/**
+ * RNF-03: la página del catálogo sin stock (modelos, variantes, totales, talleres y filtros) se guarda unos segundos.
+ * El stock vendible, los umbrales, las perchas con saldo y el estado del taller se leen en cada solicitud, y una
+ * consulta con `inStock` no usa la caché. Los cambios de producto, variante, opción, colección, foto, precio, canal o
+ * estado del taller la invalidan en este proceso; el índice de búsqueda, que el Worker actualiza aparte, se refleja
+ * a más tardar al vencer el plazo.
+ */
+export const PUBLIC_CATALOG_CACHE_TTL_MS = 10_000;
+const PUBLIC_CATALOG_CACHE_TAG = "calzarte-public-catalog";
+export const PUBLIC_CATALOG_INVALIDATING_EVENTS: ReadonlyArray<Type<VendureEvent>> = [
+  ProductEvent,
+  ProductVariantEvent,
+  ProductChannelEvent,
+  ProductVariantChannelEvent,
+  ProductVariantPriceEvent,
+  ProductOptionEvent,
+  ProductOptionGroupEvent,
+  ProductOptionGroupChangeEvent,
+  CollectionModificationEvent,
+  AssetEvent,
+  ChannelEvent,
+  SellerProfileStatusChangedEvent,
+];
+
+type SearchHit = Awaited<ReturnType<CatalogAttribute["getSearchResults"]>>[number];
+type CatalogPage = {
+  hits: SearchHit[];
+  totalItems: number;
+  totalModels: number;
+  workshops: Array<{ code: string; name: string }>;
+  filters: Awaited<ReturnType<CatalogAttribute["filterValues"]>>;
+};
+
+/** La caché del catálogo es opcional: un fallo de su almacenamiento se registra y no corta la solicitud. */
+function warn(message: string, error: unknown): undefined {
+  Logger.warn(`${message}: ${error instanceof Error ? error.message : String(error)}`, "PublicCatalogService");
+  return undefined;
+}
+
+/** JSON con las claves ordenadas: dos entradas iguales dan la misma clave aunque GraphQL cambie el orden. */
+function stableKey(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.keys(value)
+      .filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableKey((value as Record<string, unknown>)[key])}`)
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
 @Injectable()
-export class PublicCatalogService {
+export class PublicCatalogService implements OnApplicationBootstrap {
+  /** Sube con cada invalidación: una página calculada antes de un cambio queda bajo una clave que ya no se lee. */
+  private generation = 0;
+  private pending = new Map<string, Promise<CatalogPage>>();
+
   constructor(
     private catalog: CatalogAttribute,
     private connection: TransactionalConnection,
     private variants: ProductVariantService,
     private config: ConfigService,
+    private cache: CacheService,
+    private events: EventBus,
   ) {}
+
+  onApplicationBootstrap() {
+    for (const event of PUBLIC_CATALOG_INVALIDATING_EVENTS)
+      this.events.ofType(event).subscribe(() => {
+        this.invalidate().catch((error) => warn("No se pudo invalidar la caché del catálogo público", error));
+      });
+  }
+
+  async invalidate() {
+    this.generation++;
+    this.pending.clear();
+    await this.cache.invalidateTags([PUBLIC_CATALOG_CACHE_TAG]);
+  }
 
   /** URL pública de la imagen según el almacenamiento configurado: disco (`/assets/…`) o CDN de Cloudinary (ECOMM-102). */
   private assetUrl(ctx: RequestContext, identifier?: string | null) {
@@ -44,19 +131,9 @@ export class PublicCatalogService {
       take: Math.min(MAX_MODELS_PER_PAGE, Math.max(1, input.take || DEFAULT_MODELS_PER_PAGE)),
       skip: Math.min(10000, Math.max(0, input.skip || 0)),
     };
-    const modelHits = await this.catalog.getSearchResults(ctx, models, true);
-    const totalModels = await this.catalog.getTotalCount(ctx, models, true);
-    const productIds = modelHits.map((hit) => String(hit.productId));
-    const variantFilter = { ...base, groupByProduct: false, productIds, take: 2000, skip: 0 };
-    const order = new Map(productIds.map((id, index) => [id, index]));
-    const hits = productIds.length
-      ? (await this.catalog.getSearchResults(ctx, variantFilter, true)).sort(
-          (a, b) => (order.get(String(a.productId)) ?? 0) - (order.get(String(b.productId)) ?? 0),
-        )
-      : [];
-    // Variantes de todos los modelos que cumplen los filtros (métrica del encabezado del catálogo). RNF-03: sale de la
-    // búsqueda agrupada de esta misma página; antes se repetía la búsqueda sin agrupar solo para contar.
-    const totalItems = await this.catalog.getVariantCount(ctx, models, true);
+    // Con `inStock` el resultado depende del saldo real: se calcula siempre.
+    const { hits, totalItems, totalModels, workshops, filters } =
+      input.inStock != null ? await this.page(ctx, base, models) : await this.cachedPage(ctx, base, models);
     const ids = hits.map((hit) => Number(hit.productVariantId));
     const rows = ids.length
       ? await this.connection.getRepository(ctx, ProductVariant).query(
@@ -138,19 +215,68 @@ export class PublicCatalogService {
         shelves: owner.shelves,
       });
     }
-    const workshops = await this.connection
-      .getRepository(ctx, ProductVariant)
-      .query(
-        `SELECT DISTINCT c.code,sp."businessName" AS name FROM seller_profile sp JOIN channel c ON c.id=sp."channelId" JOIN product_variant_channels_channel own ON own."channelId"=c.id JOIN product_variant v ON v.id=own."productVariantId" AND v.enabled AND v."deletedAt" IS NULL JOIN product p ON p.id=v."productId" AND p.enabled AND p."deletedAt" IS NULL JOIN product_variant_channels_channel visible ON visible."productVariantId"=own."productVariantId" AND visible."channelId"=$1 WHERE sp.status='ACTIVE' ORDER BY name`,
-        [ctx.channelId],
-      );
     return {
       items,
-      totalItems: Number(totalItems),
-      totalModels: Number(totalModels),
+      totalItems,
+      totalModels,
       workshops,
-      filters: await this.catalog.filterValues(ctx),
+      filters,
       elapsedMs: Date.now() - started,
     };
+  }
+
+  private async cachedPage(ctx: RequestContext, base: FootwearSearchInput, models: FootwearSearchInput): Promise<CatalogPage> {
+    const key = `${PUBLIC_CATALOG_CACHE_TAG}:${this.generation}:${stableKey({
+      channel: ctx.channelId,
+      language: ctx.languageCode,
+      currency: ctx.currencyCode,
+      models,
+    })}`;
+    // La caché es opcional: si su almacenamiento falla, la página se lee de la base.
+    const cached = await this.cache.get<any>(key).catch((error) => warn("No se pudo leer la caché del catálogo público", error));
+    if (cached) return cached as CatalogPage;
+    // Las solicitudes simultáneas de la misma página esperan una sola lectura.
+    let page = this.pending.get(key);
+    if (!page) {
+      page = this.page(ctx, base, models)
+        .then(async (result) => {
+          await this.cache
+            .set(key, result as any, { ttl: PUBLIC_CATALOG_CACHE_TTL_MS, tags: [PUBLIC_CATALOG_CACHE_TAG] })
+            .catch((error) => warn("No se pudo guardar la caché del catálogo público", error));
+          return result;
+        })
+        .finally(() => {
+          if (this.pending.get(key) === page) this.pending.delete(key);
+        });
+      this.pending.set(key, page);
+    }
+    return page;
+  }
+
+  /** Modelos, variantes, totales, talleres y filtros: nada que dependa del stock salvo con `inStock`. */
+  private async page(ctx: RequestContext, base: FootwearSearchInput, models: FootwearSearchInput): Promise<CatalogPage> {
+    const modelHits = await this.catalog.getSearchResults(ctx, models, true);
+    const totalModels = await this.catalog.getTotalCount(ctx, models, true);
+    const productIds = modelHits.map((hit) => String(hit.productId));
+    const variantFilter = { ...base, groupByProduct: false, productIds, take: 2000, skip: 0 };
+    const order = new Map(productIds.map((id, index) => [id, index]));
+    const hits = productIds.length
+      ? (await this.catalog.getSearchResults(ctx, variantFilter, true)).sort(
+          (a, b) => (order.get(String(a.productId)) ?? 0) - (order.get(String(b.productId)) ?? 0),
+        )
+      : [];
+    // Variantes de todos los modelos que cumplen los filtros (métrica del encabezado del catálogo). RNF-03: sale de la
+    // búsqueda agrupada de esta misma página; antes se repetía la búsqueda sin agrupar solo para contar.
+    const totalItems = await this.catalog.getVariantCount(ctx, models, true);
+    const [workshops, filters] = await Promise.all([
+      this.connection
+        .getRepository(ctx, ProductVariant)
+        .query(
+          `SELECT DISTINCT c.code,sp."businessName" AS name FROM seller_profile sp JOIN channel c ON c.id=sp."channelId" JOIN product_variant_channels_channel own ON own."channelId"=c.id JOIN product_variant v ON v.id=own."productVariantId" AND v.enabled AND v."deletedAt" IS NULL JOIN product p ON p.id=v."productId" AND p.enabled AND p."deletedAt" IS NULL JOIN product_variant_channels_channel visible ON visible."productVariantId"=own."productVariantId" AND visible."channelId"=$1 WHERE sp.status='ACTIVE' ORDER BY name`,
+          [ctx.channelId],
+        ),
+      this.catalog.filterValues(ctx),
+    ]);
+    return { hits, totalItems: Number(totalItems), totalModels: Number(totalModels), workshops, filters };
   }
 }
