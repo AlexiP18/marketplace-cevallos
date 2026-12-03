@@ -72,10 +72,16 @@ export class PublicCatalogService {
           [ids, ctx.channelId],
         )
       : [];
+    // RNF-03: solo los campos que usa la portada (inventario para getSaleableStockLevel y los colores). Sin
+    // `loadEagerRelations`, ProductVariant traía además sus precios y traducciones (filas × idiomas × precios).
     const entities = ids.length
       ? await this.connection
           .getRepository(ctx, ProductVariant)
-          .find({ where: { id: In(ids) } })
+          .find({
+            where: { id: In(ids) },
+            select: { id: true, trackInventory: true, useGlobalOutOfStockThreshold: true, outOfStockThreshold: true, customFields: { colores: true } } as any,
+            loadEagerRelations: false,
+          })
       : [];
     // ECOMM-182: pedidas juntas, StockLevelService agrupa las lecturas en una consulta; en serie eran dos por variante.
     const saleable = new Map(

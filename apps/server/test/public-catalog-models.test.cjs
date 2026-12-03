@@ -19,8 +19,9 @@ test('el catálogo público pagina por modelo y devuelve todas las variantes de 
         getVariantCount: async (_ctx, input) => { assert.equal(input.groupByProduct, true); return 142; },
         filterValues: async () => ({}),
     };
+    const findOptions = [];
     const rows = [1, 2, 7, 8, 9].map(id => ({ id, code: 'nike', workshop: 'Nike', shelves: [], attributes: { talla: ['38'] } }));
-    const repository = { query: async sql => (sql.includes('SELECT DISTINCT c.code') ? [] : rows), find: async () => [1, 2, 7, 8, 9].map(id => ({ id, customFields: {} })) };
+    const repository = { query: async sql => (sql.includes('SELECT DISTINCT c.code') ? [] : rows), find: async options => { findOptions.push(options); return [1, 2, 7, 8, 9].map(id => ({ id, customFields: {} })); } };
     // La URL de la imagen la decide el almacenamiento configurado (disco o Cloudinary, ECOMM-102).
     const config = { assetOptions: { assetStorageStrategy: { toAbsoluteUrl: (_req, id) => `https://cdn.example/${id}` } } };
     const service = new PublicCatalogService(catalog, { getRepository: () => repository }, { getSaleableStockLevel: async () => 5 }, config);
@@ -31,6 +32,9 @@ test('el catálogo público pagina por modelo y devuelve todas las variantes de 
     assert.deepEqual(result.items.map(item => item.id), ['7', '8', '9', '1', '2'], 'en el orden de los modelos');
     assert.deepEqual([result.totalModels, result.totalItems], [15, 142]);
     assert.equal(calls.length, 2, 'una búsqueda de modelos y otra de sus variantes: el total no repite la búsqueda');
+    // RNF-03: las variantes se leen sin precios ni traducciones (relaciones eager) y solo con los campos que se usan.
+    assert.equal(findOptions[0].loadEagerRelations, false);
+    assert.deepEqual(findOptions[0].select, { id: true, trackInventory: true, useGlobalOutOfStockThreshold: true, outOfStockThreshold: true, customFields: { colores: true } });
     assert.deepEqual(result.items.map(item => item.image), ['https://cdn.example/talleres/nike/preview/3f/m__preview.jpg', null, null, null, null], 'URL absoluta de la imagen');
     assert.equal(DEFAULT_MODELS_PER_PAGE, 12);
 });
