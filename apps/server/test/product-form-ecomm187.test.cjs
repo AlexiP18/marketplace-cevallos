@@ -147,8 +147,14 @@ test('ECOMM-187: el servidor rechaza fichas incompletas y más de 4 fotos', asyn
     await handler({ type: 'created', ctx: { apiType: 'admin' }, entity: { id: 1 }, input: {} });
     await handler({ type: 'created', ctx: { ...ctx, marketplacePublication: true }, entity: { id: 1 }, input: {} });
     await handler({ type: 'deleted', ctx, entity: { id: 1 }, input: {} });
+    // Cambiar solo las fotos de un producto anterior incompleto no exige completar la ficha.
+    await handler({ type: 'updated', ctx, entity: { id: 1 }, input: { assetIds: [] } });
     state.assets = 5;
     await assert.rejects(handler({ type: 'updated', ctx, entity: { id: 1 }, input: { assetIds: [] } }), /hasta 4 fotos y tiene 5/);
+    await assert.rejects(handler({ type: 'updated', ctx, entity: { id: 1 }, input: { customFields: {} } }), /hasta 4 fotos y tiene 5/);
+    // Un producto anterior con más de 4 fotos se sigue pudiendo habilitar, deshabilitar o asignar a un canal.
+    await handler({ type: 'updated', ctx, entity: { id: 1 }, input: { enabled: false } });
+    await handler({ type: 'updated', ctx, entity: { id: 1 }, input: undefined });
     assert.deepEqual(productSnapshot(product({ rangoTallas: ['A', 3], precioBase: '9' }), 2), {
         names: ['Botín'], codigo: null, assetCount: 2, genero: null, tipo: null, estilo: null, combinacionesColores: null,
         precioBase: null, rangoTallas: ['A'], capellada: null, suela: null, pesoParKg: null,

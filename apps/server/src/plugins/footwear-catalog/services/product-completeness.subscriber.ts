@@ -6,9 +6,10 @@ type ProductInput = { customFields?: unknown; translations?: unknown; assetIds?:
 
 /**
  * ECOMM-187: el servidor rechaza, dentro de la misma transacción, un producto guardado por la Admin API con más de 4
- * fotos o sin sus datos obligatorios. Solo revisa los datos obligatorios al crear o al guardar la ficha (la petición
- * trae `customFields` o `translations`): habilitar o deshabilitar desde la lista sigue funcionando en productos
- * anteriores incompletos. No aplica a procesos internos sin petición HTTP (semillas, trabajos del Worker) ni a la
+ * fotos o sin sus datos obligatorios. Las fotos se revisan al crear, al cambiarlas (`assetIds`) o al guardar la ficha;
+ * los datos obligatorios, al crear o al guardar la ficha (la petición trae `customFields` o `translations`). Habilitar o
+ * deshabilitar desde la lista sigue funcionando en productos anteriores incompletos o con más de 4 fotos. No aplica a
+ * procesos internos sin petición HTTP (semillas, trabajos del Worker) ni a la
  * publicación automática por el estado del taller.
  */
 @Injectable()
@@ -22,9 +23,14 @@ export class ProductCompletenessSubscriber implements OnApplicationBootstrap {
             handler: async event => {
                 if (event.type === 'deleted' || !this.appliesTo(event.ctx)) return;
                 const input = event.input as ProductInput;
+                // Habilitar, deshabilitar o asignar a un canal no revisa nada: un producto anterior con más de 4 fotos
+                // o incompleto se sigue pudiendo deshabilitar. Las fotos se revisan al crear, al cambiarlas o al guardar
+                // la ficha; los datos obligatorios, al crear o al guardar la ficha.
+                const savesForm = event.type === 'created' || Boolean(input?.customFields || input?.translations);
+                if (!savesForm && !input?.assetIds) return;
                 const assets = await this.connection.getRepository(event.ctx, ProductAsset).count({ where: { productId: event.entity.id } });
                 if (assets > MAX_PRODUCT_ASSETS) throw new UserInputError(tooManyAssetsMessage(assets));
-                if (event.type !== 'created' && !input?.customFields && !input?.translations) return;
+                if (!savesForm) return;
                 const product = await this.connection.getRepository(event.ctx, Product).findOne({ where: { id: event.entity.id }, relations: ['translations'] });
                 if (!product) return;
                 const missing = missingProductData(productSnapshot(product, assets));
