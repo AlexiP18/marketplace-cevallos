@@ -42,10 +42,12 @@ export async function runCampaign({ baseUrl, levels = LEVELS, samples = SAMPLES,
 
     async function timed(path, init, check) {
         const start = performance.now();
-        const response = await request(new URL(path, base), { ...init, signal: AbortSignal.timeout(15000) });
+        // Sin seguir redirecciones: una respuesta 3xx o de otro origen no se mide como si fuera la tienda.
+        const response = await request(new URL(path, base), { ...init, redirect: 'manual', signal: AbortSignal.timeout(15000) });
         const body = await response.text();
         const ms = performance.now() - start;
         if (response.status !== 200) throw new Error(`${path}: HTTP ${response.status}`);
+        if (response.url && new URL(response.url).origin !== base.origin) throw new Error(`${path}: respondió otro origen (${new URL(response.url).origin})`);
         return { ms, data: check(body, response) };
     }
     const catalog = input => timed('/shop-api', {
@@ -62,41 +64,51 @@ export async function runCampaign({ baseUrl, levels = LEVELS, samples = SAMPLES,
         return null;
     });
 
-    const { data: probe } = await catalog({ take: 24 });
-    if (!probe.items.length) throw new Error('El catálogo público de producción no tiene productos: no hay qué medir');
-    const talla = probe.filters.talla?.[0], term = probe.items[0].name.split(' ')[0];
-    const catalogOps = [
-        ['catálogo: portada (take 24)', () => catalog({ take: 24 })],
-        ['catálogo: filtro de talla e inStock', () => catalog({ take: 24, inStock: true, ...(talla ? { footwear: { talla } } : {}) })],
-        ['catálogo: búsqueda por término', () => catalog({ take: 24, term })],
-    ];
-    const operations = [
-        ...catalogOps,
-        ['tienda: página /es (HTML)', page],
-        ['mixto: 3 catálogo + 1 página', index => (index % 4 === 3 ? page() : catalogOps[index % 4][1]())],
-    ];
-
     const results = [], measuredAt = new Date().toISOString();
-    for (const concurrency of levels) for (const [name, run] of operations) {
-        for (let index = 0; index < warmups; index++) await run(index);
-        const times = [];
-        let next = 0;
-        const start = performance.now();
-        await Promise.all(Array.from({ length: concurrency }, async () => {
-            while (next < samples) times.push((await run(next++)).ms);
-        }));
-        const row = summarize(name, concurrency, times, performance.now() - start);
-        log(row);
-        results.push(row);
-    }
-    const total = results.reduce((sum, row) => sum + row.samples, 0);
-    const over800 = results.reduce((sum, row) => sum + row.over800, 0);
-    return {
+    const report = extra => ({
         measuredAt, finishedAt: new Date().toISOString(), baseUrl: base.origin, thresholdMs: THRESHOLD_MS,
         scope: `HTTPS extremo a extremo contra producción desde un runner de GitLab: red pública, TLS, nginx, API y tienda Next.js. Solo lecturas anónimas; ${levels.join(', ')} solicitudes simultáneas sin pausa, ${warmups} calentamientos por operación y nivel. El QR de bodega no se mide aquí porque requiere sesión de personal.`,
-        probe: { talla: talla ?? null, term, totalItems: probe.totalItems, totalModels: probe.totalModels },
-        samples: total, over800, results,
-    };
+        samples: results.reduce((sum, row) => sum + row.samples, 0), over800: results.reduce((sum, row) => sum + row.over800, 0),
+        ...extra, results,
+    });
+    let probeInfo = null;
+    try {
+        const { data: probe } = await catalog({ take: 24 });
+        if (!probe.items.length) throw new Error('El catálogo público de producción no tiene productos: no hay qué medir');
+        const talla = probe.filters.talla?.[0], term = probe.items[0].name.split(' ')[0];
+        probeInfo = { talla: talla ?? null, term, totalItems: probe.totalItems, totalModels: probe.totalModels };
+        const catalogOps = [
+            ['catálogo: portada (take 24)', () => catalog({ take: 24 })],
+            ['catálogo: filtro de talla e inStock', () => catalog({ take: 24, inStock: true, ...(talla ? { footwear: { talla } } : {}) })],
+            ['catálogo: búsqueda por término', () => catalog({ take: 24, term })],
+        ];
+        const operations = [
+            ...catalogOps,
+            ['tienda: página /es (HTML)', page],
+            ['mixto: 3 catálogo + 1 página', index => (index % 4 === 3 ? page() : catalogOps[index % 4][1]())],
+        ];
+
+        for (const concurrency of levels) for (const [name, run] of operations) {
+            for (let index = 0; index < warmups; index++) await run(index);
+            const times = [];
+            let next = 0, failed = false;
+            const start = performance.now();
+            // Al primer error los demás workers dejan de enviar solicitudes.
+            await Promise.all(Array.from({ length: concurrency }, async () => {
+                while (!failed && next < samples) {
+                    try { times.push((await run(next++)).ms); } catch (error) { failed = true; throw error; }
+                }
+            }));
+            const row = summarize(name, concurrency, times, performance.now() - start);
+            log(row);
+            results.push(row);
+        }
+    } catch (error) {
+        // Informe parcial con las filas ya medidas, para que el artefacto exista aunque la medición se corte.
+        error.report = report({ probe: probeInfo, complete: false, error: error.message });
+        throw error;
+    }
+    return report({ probe: probeInfo, complete: true });
 }
 
 async function main() {
@@ -104,12 +116,18 @@ async function main() {
     if (!output) throw new Error('Uso: node http-latency-production.mjs <informe.json>');
     const baseUrl = process.env.CI_ENVIRONMENT_URL || process.env.PRODUCTION_URL || 'https://marketplace-cevallos.com';
     const fmt = value => value.toFixed(1).padStart(7);
-    const report = await runCampaign({
-        baseUrl,
-        log: row => console.log(`${String(row.concurrency).padStart(2)} ${row.name.padEnd(38)} ${fmt(row.reqPerSec)} req/s p50${fmt(row.p50Ms)} p95${fmt(row.p95Ms)} p99${fmt(row.p99Ms)} máx${fmt(row.maxMs)}  ${row.over800}/${row.samples}`),
-    });
-    report.runner = { description: process.env.CI_RUNNER_DESCRIPTION || null, jobUrl: process.env.CI_JOB_URL || null, commit: process.env.CI_COMMIT_SHA || null };
-    await writeFile(output, JSON.stringify(report, null, 2) + '\n');
+    const runner = { description: process.env.CI_RUNNER_DESCRIPTION || null, jobUrl: process.env.CI_JOB_URL || null, commit: process.env.CI_COMMIT_SHA || null };
+    let report;
+    try {
+        report = await runCampaign({
+            baseUrl,
+            log: row => console.log(`${String(row.concurrency).padStart(2)} ${row.name.padEnd(38)} ${fmt(row.reqPerSec)} req/s p50${fmt(row.p50Ms)} p95${fmt(row.p95Ms)} p99${fmt(row.p99Ms)} máx${fmt(row.maxMs)}  ${row.over800}/${row.samples}`),
+        });
+    } catch (error) {
+        if (error.report) await writeFile(output, JSON.stringify({ ...error.report, runner }, null, 2) + '\n');
+        throw error;
+    }
+    await writeFile(output, JSON.stringify({ ...report, runner }, null, 2) + '\n');
     console.log(`Total: ${report.over800}/${report.samples} respuestas de ${THRESHOLD_MS} ms o más`);
     if (report.over800 > 0) process.exitCode = 1;
 }

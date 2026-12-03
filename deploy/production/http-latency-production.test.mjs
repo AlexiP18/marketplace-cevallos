@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkBaseUrl, runCampaign, summarize } from './http-latency-production.mjs';
 
 async function fakeStore(handler) {
@@ -79,4 +84,62 @@ test('un catálogo vacío no se reporta como medición', async () => {
     const store = await fakeStore((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ data: { calzarteCatalog: { ...catalog, items: [] } } })); });
     try { await assert.rejects(runCampaign({ baseUrl: store.url, levels: [1], samples: 2, warmups: 0 }), /no tiene productos/); }
     finally { await store.close(); }
+});
+
+/** Tienda sana que empieza a responder 502 desde la solicitud número `from` (contando desde 1). */
+function failingFrom(from) {
+    let count = 0;
+    return (req, res, body) => {
+        if (++count >= from) { res.writeHead(502); res.end(); return; }
+        healthy(req, res, body);
+    };
+}
+
+test('un fallo a mitad de la medición entrega un informe parcial con las filas ya medidas', async () => {
+    // Sondeo + 1 fila completa (2 calentamientos + 4 muestras) = 7 solicitudes; la 10.ª falla en la segunda fila.
+    const store = await fakeStore(failingFrom(10));
+    try {
+        const error = await runCampaign({ baseUrl: store.url, levels: [1], samples: 4, warmups: 2 }).then(() => null, e => e);
+        assert.match(error.message, /HTTP 502/);
+        assert.equal(error.report.complete, false);
+        assert.match(error.report.error, /HTTP 502/);
+        assert.deepEqual(error.report.results.map(row => row.name), ['catálogo: portada (take 24)']);
+        assert.equal(error.report.samples, 4);
+        assert.equal(error.report.probe.term, 'Botín');
+    } finally { await store.close(); }
+});
+
+test('al primer error los demás workers dejan de enviar solicitudes', async () => {
+    // Sondeo + 2 calentamientos; solo la 6.ª solicitud (3.ª muestra) falla, con 4 workers y 200 muestras pendientes.
+    let count = 0;
+    const store = await fakeStore((req, res, body) => { if (++count === 6) { res.writeHead(502); res.end(); } else healthy(req, res, body); });
+    try {
+        await assert.rejects(runCampaign({ baseUrl: store.url, levels: [4], samples: 200, warmups: 2 }), /HTTP 502/);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.ok(store.seen.length <= 6 + 4, `se enviaron ${store.seen.length} solicitudes después del fallo`);
+    } finally { await store.close(); }
+});
+
+test('una redirección no se sigue ni se mide como la tienda', async () => {
+    const other = await fakeStore(healthy);
+    const store = await fakeStore((req, res) => { res.writeHead(301, { location: `${other.url}${req.url}` }); res.end(); });
+    try {
+        await assert.rejects(runCampaign({ baseUrl: store.url, levels: [1], samples: 1, warmups: 0 }), /HTTP 301/);
+        assert.equal(other.seen.length, 0);
+    } finally { await store.close(); await other.close(); }
+});
+
+test('el job conserva el informe parcial como artefacto y termina con error', async () => {
+    const store = await fakeStore(failingFrom(4));
+    const dir = await mkdtemp(path.join(tmpdir(), 'rnf03-'));
+    try {
+        const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'http-latency-production.mjs');
+        const output = path.join(dir, 'informe.json');
+        const code = await new Promise(resolve => execFile(process.execPath, [script, output], { env: { ...process.env, CI_ENVIRONMENT_URL: '', PRODUCTION_URL: store.url } }, error => resolve(error ? error.code : 0)));
+        assert.equal(code, 1);
+        const report = JSON.parse(await readFile(output, 'utf8'));
+        assert.equal(report.complete, false);
+        assert.match(report.error, /HTTP 502/);
+        assert.ok('runner' in report);
+    } finally { await store.close(); await rm(dir, { recursive: true, force: true }); }
 });

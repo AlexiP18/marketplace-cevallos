@@ -145,7 +145,7 @@ Si falla esta verificación posterior, el nuevo release puede estar activo y el 
 
 El job manual `rnf03-production-latency` mide desde el runner de GitLab la portada del catálogo, un filtro de talla con `inStock`, una búsqueda por término y la página `/es`, con 1, 5 y 10 solicitudes simultáneas (150 muestras y 10 calentamientos por operación y nivel). Incluye red pública, TLS, nginx, API y tienda. Solo hace lecturas anónimas: no inicia sesión, no usa secretos y no escribe datos; el QR de bodega queda fuera porque requiere sesión de personal.
 
-Pone unas 2400 solicitudes en cerca de 2 minutos sobre la tienda pública, por eso no corre solo: se ejecuta con *Run* en el pipeline de un MR o de `main`. Comparte `resource_group` con el despliegue. El job falla si alguna respuesta tarda 800 ms o más y conserva `rnf-03-produccion.json` como artefacto durante un año. La latencia incluye la distancia entre el runner y Ashburn, que no es la de un comprador en Ecuador.
+Pone unas 2400 solicitudes en cerca de 2 minutos sobre la tienda pública, por eso no corre solo: se ejecuta con *Run* en el pipeline de un MR o de `main`. Comparte `resource_group` con el despliegue. El job falla si alguna respuesta tarda 800 ms o más, si una respuesta no es 200 o si redirige; al primer error deja de enviar solicitudes. Conserva `rnf-03-produccion.json` como artefacto durante un año, también con un informe parcial (`complete: false`) si la medición se corta. La latencia incluye la distancia entre el runner y Ashburn, que no es la de un comprador en Ecuador.
 
 ## OpenSpec, Linear y GitLab
 
