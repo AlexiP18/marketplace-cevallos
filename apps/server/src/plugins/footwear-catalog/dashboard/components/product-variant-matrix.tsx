@@ -1,14 +1,34 @@
-import { api, Button, useQuery } from '@vendure/dashboard';
+import { api, Button, usePage, useQuery } from '@vendure/dashboard';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
 import { CreateFootwearVariant } from './create-footwear-variant';
 import { EditableFootwearVariantMatrix } from './editable-variant-matrix';
 import { createFootwearVariantDocument, fetchVariants, type PendingVariant } from './variant-matrix-model';
 import { VariantMatrixTable } from './variant-matrix-table';
 
+/**
+ * ECOMM-185: al guardar el producto (nombre, colores, tallas, suelas…) la página recibe el producto actualizado; los
+ * bloques de variantes vuelven a leer sus datos para mostrar y generar las variantes con las propiedades nuevas.
+ */
+export function useRefreshAfterProductSave(productId: string | undefined) {
+    const client = useQueryClient();
+    let entity: { id?: string | number; updatedAt?: string } | undefined;
+    try { entity = usePage().entity; } catch { entity = undefined; }
+    const stamp = productId && entity && String(entity.id) === String(productId) ? String(entity.updatedAt ?? '') : '';
+    const seen = useRef(stamp);
+    useEffect(() => {
+        if (!stamp || stamp === seen.current) return;
+        seen.current = stamp;
+        for (const key of [['footwear-color-options', productId], ['footwear-variant-matrix', productId], ['productOptionGroups', productId], ['footwear-inventory-matrix']]) {
+            void client.invalidateQueries({ queryKey: key });
+        }
+    }, [stamp, productId, client]);
+}
+
 export function ProductVariantMatrix({ productId, showManageButton = true }: { productId: string; showManageButton?: boolean }) {
+    useRefreshAfterProductSave(productId);
     const { data, isLoading, error } = useQuery({
         queryKey: ['footwear-variant-matrix', productId],
         queryFn: () => fetchVariants(productId),
@@ -43,6 +63,7 @@ export function ProductVariantsCatalogMatrix() {
 export function ManageFootwearVariants() {
     const { id: productId } = useParams({ strict: false });
     const queryClient = useQueryClient();
+    useRefreshAfterProductSave(productId);
     const [pendingVariants, setPendingVariants] = useState<PendingVariant[]>([]);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');

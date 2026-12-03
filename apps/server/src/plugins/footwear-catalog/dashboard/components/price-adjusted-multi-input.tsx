@@ -54,15 +54,23 @@ export function PriceAdjustedMultiInput({ value, onChange, disabled, name, optio
     </div>;
 }
 
+/**
+ * Oculta la celda de un campo personalizado. ECOMM-185: si el campo va envuelto en su propia celda de la grilla, se
+ * oculta la celda entera; ocultar solo el campo dejaba filas vacías con su separación (un hueco grande en el bloque).
+ */
+export function hideFieldCell(element: HTMLElement | null | undefined): () => void {
+    const field = element?.closest('[data-slot="field"]') as HTMLElement | null;
+    if (!field) return () => undefined;
+    const wrapper = field.parentElement;
+    const target = wrapper && wrapper.children.length === 1 && getComputedStyle(wrapper).display !== 'grid' ? wrapper : field;
+    const display = target.style.display;
+    target.style.display = 'none';
+    return () => { target.style.display = display; };
+}
+
 export function HiddenDashboardField() {
     const field = useRef<HTMLSpanElement>(null);
-    useEffect(() => {
-        const container = field.current?.closest('[data-slot="field"]') as HTMLElement | null;
-        if (!container) return;
-        const display = container.style.display;
-        container.style.display = 'none';
-        return () => { container.style.display = display; };
-    }, []);
+    useEffect(() => hideFieldCell(field.current), []);
     return <span ref={field} className="hidden-dashboard-field" />;
 }
 

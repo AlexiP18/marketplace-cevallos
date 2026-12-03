@@ -1,20 +1,7 @@
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-    type DashboardFormComponent,
-    type DashboardFormComponentProps,
-} from '@vendure/dashboard';
-import { useEffect } from 'react';
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
+import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { ESTILO_OPTIONS_BY_TIPO } from './dependent-estilo-input';
 
 export type ProductColorCombination = {
     primarioNombre: string;
@@ -63,93 +50,80 @@ export function colorAsHex(input: string): string | undefined {
     }
 }
 
-export const ProductColorCombinationsInput: DashboardFormComponent = ({ value, onChange, disabled, name }: DashboardFormComponentProps) => {
+const COMBINATIONS_PATH = 'customFields.combinacionesColores';
+const slotLabel: Record<typeof slots[number], string> = { primario: 'Color primario', secundario: 'Color secundario', terciario: 'Color terciario' };
+const inputClass = 'mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-3';
+
+/**
+ * ECOMM-185: combinaciones de color en un bloque propio, una pestaña por combinación («Color 1», «Color 2», …). El
+ * primario y su código son obligatorios; secundario y terciario, opcionales. Las variantes se arman con estas
+ * combinaciones al guardar el producto.
+ */
+export function ProductColorCombinationsBlock() {
     const form = useFormContext();
+    const value = form.watch(COMBINATIONS_PATH);
     const combinations: ProductColorCombination[] = Array.isArray(value) ? value : [];
-    const prefix = name?.replace(/\.combinacionesColores$/, '') ?? 'customFields';
-    const generoPath = `${prefix}.genero`;
-    const tipoPath = `${prefix}.tipo`;
-    const estiloPath = `${prefix}.estilo`;
-    const genero = form.watch(generoPath);
-    const tipo = form.watch(tipoPath);
-    const estilo = form.watch(estiloPath);
-    const filter = tipo || genero;
-    const estilos = filter ? ESTILO_OPTIONS_BY_TIPO[filter] ?? [] : [];
-    const styleItems = Object.fromEntries([['__none__', '-- Ninguno --'], ...estilos.map(option => [option.value, option.label])]);
+    const [active, setActive] = useState('0');
+    const current = Math.min(Number(active), Math.max(combinations.length - 1, 0));
+    const onChange = (next: ProductColorCombination[]) => form.setValue(COMBINATIONS_PATH, next, { shouldDirty: true, shouldValidate: true });
     const update = (index: number, patch: Partial<ProductColorCombination>) =>
         onChange(combinations.map((combination, item) => item === index ? { ...combination, ...patch } : combination));
+    const add = () => { onChange([...combinations, emptyCombination()]); setActive(String(combinations.length)); };
+    const remove = (index: number) => { onChange(combinations.filter((_, item) => item !== index)); setActive(String(Math.max(0, index - 1))); };
 
-    useEffect(() => {
-        if (estilo && !estilos.some(option => option.value === estilo)) {
-            form.setValue(estiloPath, null, { shouldDirty: true });
-        }
-    }, [estilo, estilos, estiloPath, form]);
-
-    const setField = (path: string, fieldValue: string | null) =>
-        form.setValue(path, fieldValue, { shouldDirty: true, shouldValidate: true });
-
-    return <Card className="product-color-combinations-card">
-        <CardHeader>
-            <CardTitle>Combinaciones de color</CardTitle>
-            <CardDescription>Agrega todas las combinaciones disponibles. El color primario y su código son obligatorios; los demás son opcionales.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
-                <div className="space-y-3">
-                    <datalist id="product-preset-colors">{Object.keys(presetColors).map(color => <option key={color} value={color} />)}</datalist>
-                    <div className="max-h-[23rem] space-y-3 overflow-y-auto pr-1">
-                    {combinations.map((combination, index) => <fieldset key={index} disabled={disabled} className="space-y-3 rounded-md border p-3">
-                        <legend className="px-1 font-medium">Combinación {index + 1}</legend>
+    return <div className="space-y-4" data-product-color-combinations>
+        <p className="text-sm text-muted-foreground">Cada pestaña es una combinación que vendes. El color primario y su código son obligatorios; los demás, opcionales.</p>
+        <datalist id="product-preset-colors">{Object.keys(presetColors).map(color => <option key={color} value={color} />)}</datalist>
+        {combinations.length === 0
+            ? <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4">
+                <p className="text-sm">Aún no hay colores. Agrega la primera combinación para poder crear variantes.</p>
+                <Button type="button" variant="outline" onClick={add}><Plus className="size-4" aria-hidden="true" />Agregar color</Button>
+            </div>
+            : <Tabs value={String(current)} onValueChange={next => setActive(String(next))}>
+                <div className="flex flex-wrap items-center gap-2">
+                    <TabsList className="h-auto max-w-full flex-wrap justify-start">
+                        {combinations.map((combination, index) => {
+                            const hex = colorAsHex(combination.primarioCodigo ?? '');
+                            return <TabsTrigger key={index} value={String(index)} className="gap-2">
+                                <span className="size-3 shrink-0 rounded-full border" style={{ background: hex ?? 'transparent' }} aria-hidden="true" />
+                                Color {index + 1}
+                                {!combination.primarioNombre?.trim() || !hex ? <span className="text-destructive" title="Falta el color primario o su código">*</span> : null}
+                            </TabsTrigger>;
+                        })}
+                    </TabsList>
+                    <Button type="button" variant="outline" size="sm" className="h-9" onClick={add}><Plus className="size-4" aria-hidden="true" />Agregar color</Button>
+                </div>
+                {combinations.map((combination, index) => <TabsContent key={index} value={String(index)} className="mt-4">
+                    <fieldset className="space-y-3">
+                        <legend className="sr-only">Color {index + 1}</legend>
                         {slots.map(slot => {
                             const nameKey = `${slot}Nombre` as keyof ProductColorCombination;
                             const codeKey = `${slot}Codigo` as keyof ProductColorCombination;
                             const code = combination[codeKey] ?? '';
                             const hex = colorAsHex(code);
-                            return <div key={slot} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                                <label className="text-sm">Color {slot}{slot === 'primario' ? ' *' : ''}
-                                    <input list="product-preset-colors" value={combination[nameKey] ?? ''} onChange={event => {
+                            const required = slot === 'primario';
+                            return <div key={slot} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                                <label className="text-sm">{slotLabel[slot]}{required ? ' *' : ''}
+                                    <input list="product-preset-colors" value={combination[nameKey] ?? ''} aria-required={required || undefined} onChange={event => {
                                         const color = event.target.value;
                                         const oldPreset = presetColors[combination[nameKey]];
                                         update(index, { [nameKey]: color, ...(oldPreset === code || !code ? { [codeKey]: presetColors[color] ?? '' } : {}) });
-                                    }} className="mt-1 h-9 w-full rounded-md border bg-background px-3" />
+                                    }} className={inputClass} />
                                 </label>
-                                <label className="text-sm">Código de color{slot === 'primario' ? ' *' : ''}
-                                    <input value={code} onChange={event => update(index, { [codeKey]: event.target.value })} placeholder="#112233, rgb(…), cmyk(…)" className="mt-1 h-9 w-full rounded-md border bg-background px-3" />
+                                <label className="text-sm">Código{required ? ' *' : ''}
+                                    <input value={code} aria-required={required || undefined} aria-invalid={code && !hex ? true : undefined} onChange={event => update(index, { [codeKey]: event.target.value })} placeholder="#112233, rgb(…), cmyk(…)" className={inputClass} />
                                 </label>
-                                <label className="flex items-center gap-2 text-sm">Selector
-                                    <input type="color" value={hex ?? '#000000'} onChange={event => update(index, { [codeKey]: event.target.value })} className="h-9 w-12 cursor-pointer rounded border bg-background" aria-label={`Elegir color ${slot} de la combinación ${index + 1}`} />
+                                <label className="text-sm">Muestra
+                                    <input type="color" value={hex ?? '#000000'} onChange={event => update(index, { [codeKey]: event.target.value })} className="mt-1 block h-9 w-12 cursor-pointer rounded border bg-background" aria-label={`Elegir ${slotLabel[slot].toLowerCase()} del color ${index + 1}`} />
                                 </label>
                                 {code && !hex && <p className="text-sm text-destructive sm:col-span-3">Usa HEX (#RRGGBB), RGB, CMYK o un color predefinido.</p>}
                             </div>;
                         })}
-                        <button type="button" onClick={() => onChange(combinations.filter((_, item) => item !== index))} className="text-sm text-destructive hover:underline">Quitar combinación</button>
-                    </fieldset>)}
-                    </div>
-                    <button type="button" disabled={disabled} onClick={() => onChange([...combinations, emptyCombination()])} className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Agregar combinación</button>
-                </div>
-                <div className="w-full space-y-4">
-            <label className="block w-full text-sm font-medium">Género
-                <Select value={genero ?? '__none__'} onValueChange={next => setField(generoPath, next === '__none__' ? null : next)} disabled={disabled} items={{ Hombre: 'Hombre', Mujer: 'Mujer', Unisex: 'Unisex', __none__: '-- Ninguno --' }}>
-                    <SelectTrigger className="mt-1 w-full"><SelectValue placeholder="Selecciona un género" /></SelectTrigger>
-                    <SelectContent><SelectItem value="__none__">-- Ninguno --</SelectItem><SelectItem value="Hombre">Hombre</SelectItem><SelectItem value="Mujer">Mujer</SelectItem><SelectItem value="Unisex">Unisex</SelectItem></SelectContent>
-                </Select>
-            </label>
-            <label className="block w-full text-sm font-medium">Tipo
-                <Select value={tipo ?? '__none__'} onValueChange={next => setField(tipoPath, next === '__none__' ? null : next)} disabled={disabled} items={{ Adulto: 'Adulto', Teen: 'Teen', Nino: 'Niño', Infantil: 'Infantil', __none__: '-- Ninguno --' }}>
-                    <SelectTrigger className="mt-1 w-full"><SelectValue placeholder="Selecciona un tipo" /></SelectTrigger>
-                    <SelectContent><SelectItem value="__none__">-- Ninguno --</SelectItem><SelectItem value="Adulto">Adulto</SelectItem><SelectItem value="Teen">Teen</SelectItem><SelectItem value="Nino">Niño</SelectItem><SelectItem value="Infantil">Infantil</SelectItem></SelectContent>
-                </Select>
-            </label>
-            <label className="block w-full text-sm font-medium">Estilo
-                <Select value={estilo ?? '__none__'} onValueChange={next => setField(estiloPath, next === '__none__' ? null : next)} disabled={disabled || !filter} items={styleItems}>
-                    <SelectTrigger className="mt-1 w-full"><SelectValue placeholder={filter ? 'Selecciona un estilo' : 'Selecciona género o tipo'} /></SelectTrigger>
-                    <SelectContent><SelectItem value="__none__">-- Ninguno --</SelectItem>{estilos.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
-                </Select>
-            </label>
-                </div>
-            </div>
-        </CardContent>
-    </Card>;
-};
-
-ProductColorCombinationsInput.metadata = { isListInput: true, isFullWidth: true };
+                        <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => remove(index)}>
+                            <Trash2 className="size-4" aria-hidden="true" />Quitar color {index + 1}
+                        </Button>
+                    </fieldset>
+                </TabsContent>)}
+            </Tabs>}
+    </div>;
+}

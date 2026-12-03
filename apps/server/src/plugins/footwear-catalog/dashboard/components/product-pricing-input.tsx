@@ -1,36 +1,50 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger, type DashboardFormComponent, type DashboardFormComponentProps } from '@vendure/dashboard';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
+import { rangeLabel, type Vocabulary, type VocabularyKind } from '../../catalog-vocabulary';
+import { sortPriceRows } from './price-sort';
 import { DecimalCentsInput, PriceAdjustedMultiInput, ProductBasePriceInput } from './price-adjusted-multi-input';
+import { useWorkshopVocabulary, WorkshopVocabularyManager } from './workshop-vocabulary';
 
 type Extra = { nombre: string; ajuste: number };
 type Adjustment = { ajuste?: number; rangoTalla?: string; capellada?: string; suela?: string };
 type PriceOption = { value: string; label: string; amount: number };
 type PriceHeader = 'rangoTallas' | 'capellada' | 'suela';
 
+type SortState = { header: PriceHeader; column: number; direction: 'asc' | 'desc' } | null;
+
+/** ECOMM-186: opciones de cada ajuste: comunes más las propias del taller. */
 const fields = {
-    rangoTallas: {
-        adjustmentsField: 'ajustesRangoTalla', optionField: 'rangoTalla',
-        options: [{ value: 'Pequeno_21_26', label: 'Pequeño (21–26)' }, { value: 'Mediano_27_36', label: 'Mediano (27–36)' }, { value: 'Grande_37_45', label: 'Grande (37–45)' }],
-    },
-    capellada: {
-        adjustmentsField: 'ajustesCapellada', optionField: 'capellada',
-        options: [{ value: 'Cuero', label: 'Cuero' }, { value: 'Sintetico', label: 'Sintético' }, { value: 'Otro', label: 'Otro' }],
-    },
-    suela: {
-        adjustmentsField: 'ajustesSuela', optionField: 'suela',
-        options: [{ value: 'PVC', label: 'PVC' }, { value: 'TR', label: 'TR' }, { value: 'Caucho', label: 'Caucho' }, { value: 'EVA', label: 'EVA' }],
-    },
+    rangoTallas: { adjustmentsField: 'ajustesRangoTalla', optionField: 'rangoTalla', kind: 'RANGO_TALLA' as VocabularyKind, title: 'Ajuste por rango de talla' },
+    capellada: { adjustmentsField: 'ajustesCapellada', optionField: 'capellada', kind: 'CAPELLADA' as VocabularyKind, title: 'Ajuste por capellada' },
+    suela: { adjustmentsField: 'ajustesSuela', optionField: 'suela', kind: 'SUELA' as VocabularyKind, title: 'Ajuste por suela' },
 };
 
-export const ProductPricingInput: DashboardFormComponent = ({ value, onChange, disabled, name }: DashboardFormComponentProps) => {
+function optionsFor(field: keyof typeof fields, vocabulary: Vocabulary) {
+    if (field === 'rangoTallas') return vocabulary.ranges.map(range => ({ value: range.value, label: rangeLabel(range) }));
+    return field === 'capellada' ? vocabulary.capelladas : vocabulary.suelas;
+}
+
+/**
+ * ECOMM-185: precios en un bloque propio (antes compartía tarjeta con los colores). Las columnas de precios estimados
+ * se ordenan de menor a mayor o al revés al hacer clic en su encabezado.
+ */
+export function ProductPricingBlock() {
     const form = useFormContext();
-    const prefix = name?.replace(/\.precioBase$/, '') ?? 'customFields';
+    const disabled = false;
+    const prefix = 'customFields';
+    const basePath = `${prefix}.precioBase`;
+    const value = form.watch(basePath);
+    const onChange = (cents: number) => form.setValue(basePath, cents, { shouldDirty: true, shouldValidate: true });
+    const { vocabulary } = useWorkshopVocabulary();
+    const [sort, setSort] = useState<SortState>(null);
     const fieldProps = (field: keyof typeof fields) => {
         const config = fields[field];
         const path = `${prefix}.${field}`;
         return {
             ...config,
+            options: optionsFor(field, vocabulary),
             name: path,
             value: form.watch(path),
             disabled,
@@ -48,7 +62,7 @@ export const ProductPricingInput: DashboardFormComponent = ({ value, onChange, d
         const config = fields[field];
         const selected = form.watch(`${prefix}.${field}`) as string[] | undefined;
         const adjustments = (form.watch(`${prefix}.${config.adjustmentsField}`) as Adjustment[] | undefined) ?? [];
-        const options = config.options.filter(option => selected?.includes(option.value)).map(option => ({
+        const options = optionsFor(field, vocabulary).filter(option => selected?.includes(option.value)).map(option => ({
             value: option.value,
             label: option.label,
             amount: adjustments.find(item => item[config.optionField] === option.value)?.ajuste ?? 0,
@@ -74,19 +88,25 @@ export const ProductPricingInput: DashboardFormComponent = ({ value, onChange, d
     };
     const rowLabelByHeader: Record<PriceHeader, string> = { rangoTallas: 'Capellada · Suela', capellada: 'Rango de talla · Suela', suela: 'Rango de talla · Capellada' };
 
-    return <Card className="product-pricing-card">
-        <CardHeader>
-            <CardTitle>Precios</CardTitle>
-            <CardDescription>Define el precio base y los ajustes aplicables según las características del calzado.</CardDescription>
-        </CardHeader>
-        <CardContent>
+    const toggleSort = (header: PriceHeader, column: number) => setSort(current =>
+        current?.header === header && current.column === column ? { header, column, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { header, column, direction: 'asc' });
+    const section = (field: keyof typeof fields) => <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">{fields[field].title}</h3>
+            <WorkshopVocabularyManager kind={fields[field].kind} disabled={disabled} />
+        </div>
+        <PriceAdjustedMultiInput {...fieldProps(field)} />
+    </section>;
+
+    return <div className="product-pricing-block" data-product-pricing>
             <div className="space-y-6">
-                <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-[14rem_10rem_1fr] md:items-end">
-                    <label className="block">
-                        <span className="block text-lg font-semibold">Precio base</span>
+                <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Si falta una suela, capellada o rango, usa «Administrar».</p>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-end">
+                    <label className="block text-sm font-medium">
+                        <span className="mb-1 block">Precio base (USD)</span>
                         <ProductBasePriceInput value={value} onChange={onChange} disabled={disabled} />
                     </label>
-                    <label className="text-sm font-medium">Margen de ganancia (%)
+                    <label className="text-sm font-medium"><span className="block">Margen (%)</span>
                         <DecimalCentsInput
                             value={margin}
                             min="0"
@@ -96,32 +116,33 @@ export const ProductPricingInput: DashboardFormComponent = ({ value, onChange, d
                             className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-right"
                         />
                     </label>
-                    <div className="rounded-md border bg-muted/30 px-4 py-2 text-sm">
+                    <div className="rounded-md border bg-muted/30 px-4 py-2 text-sm sm:col-span-2 lg:col-span-1">
                         <div className="text-muted-foreground">Extras acumulados</div>
                         <strong className="text-base">{money(extraTotal)}</strong>
                         <div className="text-xs text-muted-foreground">Se suma una vez a cada precio estimado.</div>
                     </div>
                 </div>
-                <div className="grid gap-6 md:grid-cols-2">
+                <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
                     <div className="space-y-6">
-                        <section><h3 className="mb-2 text-sm font-medium">Ajuste por rango de talla</h3><PriceAdjustedMultiInput {...fieldProps('rangoTallas')} /></section>
-                        <section><h3 className="mb-2 text-sm font-medium">Ajuste por capellada</h3><PriceAdjustedMultiInput {...fieldProps('capellada')} /></section>
+                        {section('rangoTallas')}
+                        {section('capellada')}
                     </div>
                     <div className="space-y-6">
-                        <section><h3 className="mb-2 text-sm font-medium">Ajuste por suela</h3><PriceAdjustedMultiInput {...fieldProps('suela')} /></section>
+                        {section('suela')}
                         <section className="space-y-2">
                             <h3 className="text-sm font-medium">Extras u otros ajustes</h3>
-                            {extras.map((extra, index) => <div key={index} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
-                                <input value={extra.nombre} disabled={disabled} onChange={event => setExtras(extras.map((item, itemIndex) => itemIndex === index ? { ...item, nombre: event.target.value } : item))} placeholder="Nombre" className="h-9 rounded-md border bg-background px-3" />
+                            {extras.length > 0 && <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)_auto] gap-2 text-xs text-muted-foreground" aria-hidden="true"><span>Concepto</span><span className="text-right">Ajuste (USD)</span><span className="w-14" /></div>}
+                            {extras.map((extra, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)_auto] items-center gap-2">
+                                <input value={extra.nombre} disabled={disabled} aria-label={`Concepto del extra ${index + 1}`} onChange={event => setExtras(extras.map((item, itemIndex) => itemIndex === index ? { ...item, nombre: event.target.value } : item))} placeholder="Ej.: Plantilla de gel" className="h-9 w-full min-w-0 rounded-md border bg-background px-3" />
                                 <DecimalCentsInput
                                     value={extra.ajuste}
                                     allowNegative
                                     disabled={disabled}
                                     onChange={cents => setExtras(extras.map((item, itemIndex) => itemIndex === index ? { ...item, ajuste: cents } : item))}
                                     ariaLabel={`Ajuste de ${extra.nombre || 'extra'}`}
-                                    className="h-9 rounded-md border bg-background px-2 text-right"
+                                    className="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-right"
                                 />
-                                <button type="button" disabled={disabled} onClick={() => setExtras(extras.filter((_, itemIndex) => itemIndex !== index))} className="text-sm text-destructive hover:underline">Quitar</button>
+                                <button type="button" disabled={disabled} onClick={() => setExtras(extras.filter((_, itemIndex) => itemIndex !== index))} className="h-9 w-14 text-sm text-destructive hover:underline">Quitar</button>
                             </div>)}
                             <button type="button" disabled={disabled} onClick={() => setExtras([...extras, { nombre: '', ajuste: 0 }])} className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Agregar extra</button>
                         </section>
@@ -143,8 +164,17 @@ export const ProductPricingInput: DashboardFormComponent = ({ value, onChange, d
                                 {(['capellada', 'suela'] as PriceHeader[]).map(header => <TabsContent key={header} value={header} className="mt-3">
                                     <div className="overflow-x-auto rounded-md border">
                                         <table className="w-full text-sm">
-                                            <thead className="bg-muted/50 text-left text-muted-foreground"><tr><th className="px-3 py-2 font-medium">{rowLabelByHeader[header]}</th>{columnsByHeader[header].map(column => <th key={column.value} className="px-3 py-2 text-right font-medium">{column.label}</th>)}</tr></thead>
-                                            <tbody>{matrixRows[header].map(row => <tr key={row.label} className="border-t"><td className="px-3 py-2">{row.label}</td>{row.prices.map((price, index) => <td key={columnsByHeader[header][index].value} className="px-3 py-2 text-right font-medium">{money(price)}</td>)}</tr>)}</tbody>
+                                            <thead className="bg-muted/50 text-left text-muted-foreground"><tr><th scope="col" className="px-3 py-2 font-medium">{rowLabelByHeader[header]}</th>{columnsByHeader[header].map((column, index) => {
+                                                const direction = sort?.header === header && sort.column === index ? sort.direction : undefined;
+                                                const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown;
+                                                return <th key={column.value} scope="col" className="px-1 py-1 text-right font-medium" aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}>
+                                                    <button type="button" onClick={() => toggleSort(header, index)} className="inline-flex min-h-8 items-center gap-1 rounded px-2 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                        title={direction === 'asc' ? 'Ordenado de menor a mayor. Clic para invertir.' : direction === 'desc' ? 'Ordenado de mayor a menor. Clic para invertir.' : 'Ordenar por este precio'}>
+                                                        {column.label}<Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                                                    </button>
+                                                </th>;
+                                            })}</tr></thead>
+                                            <tbody>{sortPriceRows(matrixRows[header], sort?.header === header ? sort.column : undefined, sort?.header === header ? sort.direction : undefined).map(row => <tr key={row.label} className="border-t"><td className="px-3 py-2">{row.label}</td>{row.prices.map((price, index) => <td key={columnsByHeader[header][index].value} className="px-3 py-2 text-right font-medium">{money(price)}</td>)}</tr>)}</tbody>
                                         </table>
                                     </div>
                                 </TabsContent>)}
@@ -182,8 +212,5 @@ export const ProductPricingInput: DashboardFormComponent = ({ value, onChange, d
                     </Tabs>
                 </section>
             </div>
-        </CardContent>
-    </Card>;
-};
-
-ProductPricingInput.metadata = { isFullWidth: true };
+    </div>;
+}

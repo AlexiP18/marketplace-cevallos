@@ -237,29 +237,5 @@ export function colorsFromCombination(combination: {
     ].filter(color => color.nombre || color.codigo);
 }
 
-const sizeRanges: Record<string, readonly [number, number]> = {
-    Pequeno_21_26: [21, 26],
-    Mediano_27_36: [27, 36],
-    Grande_37_45: [37, 45],
-};
-
-export function isAllowedSize(optionName: string, ranges: readonly string[]) {
-    if (!ranges.length) return true;
-    const size = Number(optionName.replace(',', '.'));
-    return Number.isFinite(size) && ranges.some(range => {
-        const limits = sizeRanges[range];
-        return limits !== undefined && size >= limits[0] && size <= limits[1];
-    });
-}
-
-export function rangeForSize(optionName: string) {
-    const size = Number(optionName.replace(',', '.'));
-    return Object.entries(sizeRanges).find(([, limits]) => size >= limits[0] && size <= limits[1])?.[0];
-}
-
-export function sizesFromRanges(ranges: readonly string[]) {
-    return [...new Set(ranges.flatMap(range => {
-        const limits = sizeRanges[range];
-        return limits ? Array.from({ length: limits[1] - limits[0] + 1 }, (_, index) => String(limits[0] + index)) : [];
-    }))].sort((a, b) => Number(a) - Number(b));
-}
+// ECOMM-186: los rangos de talla son los del taller (comunes con su desde/hasta, más los propios); ver catalog-vocabulary.ts.
+export { isAllowedSize, rangeForSize, sizesFromRanges } from '../../catalog-vocabulary';

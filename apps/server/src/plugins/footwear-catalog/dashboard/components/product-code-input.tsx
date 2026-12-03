@@ -1,5 +1,6 @@
-import type { DashboardFormComponent, DashboardFormComponentProps } from '@vendure/dashboard';
+import { Field, FieldLabel, Input, type DashboardFormComponent, type DashboardFormComponentProps } from '@vendure/dashboard';
 import { createPortal } from 'react-dom';
+import { hideFieldCell } from './price-adjusted-multi-input';
 import { useEffect, useRef, useState } from 'react';
 
 export const ProductCodeInput: DashboardFormComponent = ({ value, onChange, disabled }: DashboardFormComponentProps) => {
@@ -13,17 +14,14 @@ export const ProductCodeInput: DashboardFormComponent = ({ value, onChange, disa
 
     useEffect(() => {
         if (!target) return;
-        const field = placeholder.current?.closest('[data-slot="field"]') as HTMLElement | null;
-        if (!field) return;
-        const display = field.style.display;
-        field.style.display = 'none';
-        return () => { field.style.display = display; };
+        return hideFieldCell(placeholder.current);
     }, [target]);
 
-    const input = <div className="product-code-field">
-        <label htmlFor="product-code" className="text-sm font-medium">Código</label>
-        <input id="product-code" value={value ?? ''} onChange={event => onChange(event.target.value)} disabled={disabled} className="mt-1 h-9 w-full rounded-md border bg-background px-3" />
-    </div>;
+    // ECOMM-185: mismo marcado que Nombre y Slug (Field + FieldLabel + Input) para que los tres midan y se alineen igual.
+    const input = <Field className="product-code-field">
+        <FieldLabel htmlFor="product-code">Código</FieldLabel>
+        <Input id="product-code" value={value ?? ''} onChange={event => onChange(event.target.value)} disabled={disabled} />
+    </Field>;
 
     return target
         ? <><span ref={placeholder} className="product-code-portal-placeholder" />{createPortal(input, target)}</>

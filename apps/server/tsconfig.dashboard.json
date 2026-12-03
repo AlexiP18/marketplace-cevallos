@@ -44,6 +44,7 @@
     "src/plugins/reviews/review-rules.ts",
     "src/plugins/reputation/reputation-rules.ts",
     "src/plugins/coupons/coupon-rules.ts",
+    "src/plugins/footwear-catalog/catalog-vocabulary.ts",
     "src/gql/**/*.ts",
     "vite.*.*ts"
   ]

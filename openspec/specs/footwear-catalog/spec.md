@@ -40,23 +40,28 @@ El producto SHALL admitir un código de modelo independiente del SKU de sus vari
 - **THEN** el código del modelo se conserva separado de los SKU de las variantes
 
 ### Requirement: Clasificación de calzado
-El producto SHALL permitir elegir género, tipo y estilo; el tipo SHALL ofrecer Adulto, Teen, Niño e Infantil.
+El producto SHALL permitir elegir género, tipo y estilo; el tipo SHALL ofrecer Adulto, Teen, Niño e Infantil. Estos campos SHALL estar en el bloque «Clasificación» de la columna derecha de la ficha.
 
 #### Scenario: Edición de la clasificación
 - **GIVEN** un producto abierto en el administrador
-- **WHEN** el administrador elige género, tipo y estilo
+- **WHEN** el administrador elige género, tipo y estilo en el bloque «Clasificación»
 - **THEN** la ficha conserva esas elecciones para el producto
 
 ### Requirement: Materiales y rangos disponibles
-El producto SHALL permitir seleccionar materiales de capellada y suela, y los rangos de tallas 21–26, 27–36 y 37–45 que se ofrecen para ese modelo.
+El producto SHALL permitir seleccionar materiales de capellada y suela, y los rangos de tallas que se ofrecen para ese modelo: los comunes 21–26, 27–36 y 37–45 (con el desde/hasta que haya ajustado el taller) y los rangos propios del taller.
 
 #### Scenario: Restricción de oferta
 - **GIVEN** un producto con un único rango y materiales seleccionados
 - **WHEN** se preparan sus opciones de variante
 - **THEN** se ofrecen solo las tallas y materiales seleccionados en ese producto
 
+#### Scenario: Rango propio
+- **GIVEN** el taller creó el rango «Bebé» de 16 a 20
+- **WHEN** lo elige en un producto y prepara sus variantes
+- **THEN** se ofrecen las tallas 16 a 20
+
 ### Requirement: Combinaciones de color del producto
-El producto SHALL permitir varias combinaciones de uno a tres colores; cada combinación requiere nombre y código del color primario, y los colores adicionales requieren nombre y código.
+El producto SHALL permitir varias combinaciones de uno a tres colores; cada combinación requiere nombre y código del color primario, y los colores adicionales requieren nombre y código. El bloque «Combinaciones de color» SHALL mostrar una pestaña por combinación («Color 1», «Color 2», …) y marcar la que tenga incompleto el color primario.
 
 #### Scenario: Combinación de tres colores
 - **GIVEN** una combinación con color primario y secundario completos
@@ -67,6 +72,10 @@ El producto SHALL permitir varias combinaciones de uno a tres colores; cada comb
 - **GIVEN** una combinación sin código primario o con un color adicional incompleto
 - **WHEN** el administrador intenta guardar el producto
 - **THEN** se rechaza la combinación y se indica qué dato falta
+
+#### Scenario: Agregar un color
+- **WHEN** el administrador pulsa «Agregar color»
+- **THEN** aparece la pestaña «Color N» seleccionada, vacía
 
 ### Requirement: Opciones derivadas del producto
 Los grupos de opciones de color, talla, capellada y suela SHALL derivarse de la configuración de cada producto y sincronizarse al gestionar sus variantes.
@@ -164,3 +173,36 @@ La búsqueda SHALL aceptar varias suelas en `SearchInput.footwear.suelas`, hasta
 #### Scenario: Demasiadas suelas
 - **WHEN** se piden once suelas
 - **THEN** la API rechaza la búsqueda con «Elige hasta 10 suelas»
+
+### Requirement: Ficha del producto por bloques
+La ficha del producto SHALL mostrar Nombre, Slug y Código en una fila alineada, y «Combinaciones de color» y «Precios» como bloques propios con los mismos márgenes que los demás. Un producto nuevo SHALL empezar habilitado. Ningún modal del dashboard SHALL ser más alto que la pantalla. Al guardar el producto, los bloques de variantes SHALL usar sus datos nuevos sin recargar la página.
+
+#### Scenario: Color nuevo y variantes
+- **GIVEN** un producto sin variantes con el color Negro
+- **WHEN** el administrador agrega «Color 2» Rojo y pulsa «Actualizar»
+- **THEN** «Variantes de producto» ofrece Negro y Rojo
+
+#### Scenario: Insertar imagen en una pantalla baja
+- **WHEN** el administrador abre «Insertar imagen» en la descripción con una ventana de 560 px de alto
+- **THEN** el modal cabe en la pantalla, se puede cerrar y su contenido se desplaza por dentro
+
+### Requirement: Valores propios de cada taller
+Cada taller SHALL poder agregar estilos, suelas, capelladas y rangos de talla propios, y ajustar el desde/hasta de los rangos comunes. Estos valores SHALL NOT verse ni usarse en otros talleres. El servidor SHALL rechazar un producto con un valor que no sea común ni del taller del canal activo. SHALL rechazar también un nombre repetido, tallas fuera de 15 a 50, y un rango que comparta tallas con otro. Un valor usado en productos del taller SHALL NOT eliminarse.
+
+#### Scenario: Suela propia
+- **WHEN** el taller agrega la suela «Poliuretano» y la elige en un producto
+- **THEN** el producto se guarda con esa suela
+
+#### Scenario: Valor de otro taller
+- **GIVEN** la suela «Poliuretano» existe solo en otro taller
+- **WHEN** este taller intenta guardar un producto con ella
+- **THEN** se rechaza con ««Poliuretano» no es una suela de tu taller…»
+
+#### Scenario: Rangos que se cruzan
+- **WHEN** el taller crea «Juvenil» de 30 a 35
+- **THEN** se rechaza con «Se cruza con Mediano (27–36). Ajusta primero ese rango para que no compartan tallas.»
+
+#### Scenario: Valor en uso
+- **GIVEN** dos productos del taller usan la suela «Poliuretano»
+- **WHEN** el taller intenta eliminarla
+- **THEN** se rechaza indicando que está en 2 productos

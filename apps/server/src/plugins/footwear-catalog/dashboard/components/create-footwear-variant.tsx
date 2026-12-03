@@ -3,6 +3,7 @@ import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
+import { useWorkshopVocabulary } from './workshop-vocabulary';
 import {
     addColorGroupDocument,
     colorOptionCode,
@@ -34,6 +35,8 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
         queryFn: () => api.query(colorOptionsDocument, { id: productId }),
     });
     const product = data?.product;
+    const { vocabulary } = useWorkshopVocabulary();
+    const ranges = vocabulary.ranges;
     const groupFor = (kind: VariantOptionKind) => product?.optionGroups.find(group => optionGroupMatches(group.code, kind));
     const colorGroup = groupFor('color');
     const otherGroups = (['size', 'capellada', 'suela'] as VariantOptionKind[]).flatMap(kind => {
@@ -43,7 +46,7 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
     const selectedRanges = product?.customFields?.rangoTallas ?? [];
     const optionsForGroup = (group: typeof otherGroups[number]) => {
         const isSizeGroup = optionGroupMatches(group.code, 'size');
-        if (isSizeGroup) return group.options.filter(option => isAllowedSize(option.name, selectedRanges) && selectedRanges.length > 0)
+        if (isSizeGroup) return group.options.filter(option => isAllowedSize(option.name, selectedRanges, ranges) && selectedRanges.length > 0)
             .sort((a, b) => Number(a.name.replace(',', '.')) - Number(b.name.replace(',', '.')));
         const selected = optionGroupMatches(group.code, 'capellada') ? product?.customFields?.capellada : product?.customFields?.suela;
         return group.options.filter(option => selected?.some(value => value.toLowerCase() === option.name.toLowerCase() || value.toLowerCase() === option.code.toLowerCase()));
@@ -61,7 +64,7 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
     const optionSetups = product ? [
         {
             kind: 'size' as const, code: `calzado-talla-${productId}`, name: 'Rango de talla',
-            options: sizesFromRanges(product.customFields?.rangoTallas ?? []).map(size => ({ code: `talla-${size}`, name: size })),
+            options: sizesFromRanges(product.customFields?.rangoTallas ?? [], ranges).map(size => ({ code: `talla-${size}`, name: size })),
         },
         {
             kind: 'color' as const, code: `calzado-color-${productId}`, name: 'Color',
@@ -181,7 +184,7 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
             return index < 0 ? undefined : optionsForGroup(otherGroups[index]).find(option => option.id === optionIds[index])?.name;
         };
         const sizeName = selectedName('size');
-        const range = sizeName ? rangeForSize(sizeName) : undefined;
+        const range = sizeName ? rangeForSize(sizeName, ranges.filter(item => selectedRanges.includes(item.value))) : undefined;
         const upper = selectedName('capellada');
         const sole = selectedName('suela');
         const basePrice = product.customFields?.precioBase ?? 0;

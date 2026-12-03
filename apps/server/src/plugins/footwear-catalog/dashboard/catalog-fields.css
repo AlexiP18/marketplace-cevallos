@@ -1,13 +1,7 @@
+/* ECOMM-185: Nombre, Slug y Código en una fila, arriba alineados (el Slug lleva botones y no debe estirar a los otros). */
 @media (min-width: 768px) {
     .grid:has(> [data-slot="field"] #field-name):has(> [data-slot="field"] #field-slug) {
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        align-items: start;
     }
-}
-
-[data-slot="field"]:has([aria-label="Precio base"]) > [data-slot="field-label"] {
-    display: none;
-}
-
-[data-slot="field"]:has(.product-color-combinations-card) > [data-slot="field-label"] {
-    display: none;
 }
