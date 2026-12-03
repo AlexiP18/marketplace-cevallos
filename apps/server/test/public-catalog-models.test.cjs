@@ -140,3 +140,40 @@ test('RNF-03: la página sin stock se guarda 10 s; stock, perchas y estado del t
     await service.list(ctx, { take: 12 });
     assert.equal(count.search, before + 4, 'la página leída antes del cambio no se sirve después');
 });
+
+test('RNF-03: un fallo del almacenamiento de la caché no corta el catálogo ni el proceso', async () => {
+    const hit = (variantId, productId) => ({ productVariantId: variantId, productId, sku: `S${variantId}`, productName: `M${productId}`, slug: 'm', priceWithTax: { value: 100 } });
+    let searches = 0;
+    const catalog = {
+        getSearchResults: async () => { searches++; return [hit(1, 10)]; },
+        getTotalCount: async () => 1,
+        getVariantCount: async () => 1,
+        filterValues: async () => ({}),
+    };
+    const repository = {
+        query: async sql => sql.includes('SELECT DISTINCT c.code') ? [] : [{ id: 1, code: 'nike', workshop: 'Nike', shelves: ['A1'], attributes: {} }],
+        find: async () => [{ id: 1, customFields: {} }],
+    };
+    const down = () => Promise.reject(new Error('redis caído'));
+    const cache = { get: down, set: down, invalidateTags: down };
+    const events = fakeEvents();
+    const service = new PublicCatalogService(catalog, { getRepository: () => repository }, { getSaleableStockLevel: async () => 5 }, { assetOptions: { assetStorageStrategy: {} } }, cache, events);
+    const ctx = { channelId: 1, languageCode: 'es', currencyCode: 'USD' };
+
+    const unhandled = [];
+    const onUnhandled = reason => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+        service.onApplicationBootstrap();
+        for (let i = 0; i < 2; i++) {
+            const page = await service.list(ctx, { take: 24 });
+            assert.deepEqual(page.items.map(item => item.id), ['1'], 'la página se lee de la base');
+        }
+        assert.equal(searches, 4, 'sin caché, cada solicitud busca modelos y variantes');
+        events.emit(ProductEvent);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(unhandled, [], 'la invalidación fallida no deja un rechazo sin capturar');
+    } finally {
+        process.off('unhandledRejection', onUnhandled);
+    }
+});

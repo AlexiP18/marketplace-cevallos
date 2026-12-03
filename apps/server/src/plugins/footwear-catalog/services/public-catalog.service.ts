@@ -6,6 +6,7 @@ import {
   CollectionModificationEvent,
   ConfigService,
   EventBus,
+  Logger,
   ProductChannelEvent,
   ProductEvent,
   ProductOptionEvent,
@@ -63,6 +64,12 @@ type CatalogPage = {
   filters: Awaited<ReturnType<CatalogAttribute["filterValues"]>>;
 };
 
+/** La caché del catálogo es opcional: un fallo de su almacenamiento se registra y no corta la solicitud. */
+function warn(message: string, error: unknown): undefined {
+  Logger.warn(`${message}: ${error instanceof Error ? error.message : String(error)}`, "PublicCatalogService");
+  return undefined;
+}
+
 /** JSON con las claves ordenadas: dos entradas iguales dan la misma clave aunque GraphQL cambie el orden. */
 function stableKey(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`;
@@ -92,7 +99,9 @@ export class PublicCatalogService implements OnApplicationBootstrap {
 
   onApplicationBootstrap() {
     for (const event of PUBLIC_CATALOG_INVALIDATING_EVENTS)
-      this.events.ofType(event).subscribe(() => void this.invalidate());
+      this.events.ofType(event).subscribe(() => {
+        this.invalidate().catch((error) => warn("No se pudo invalidar la caché del catálogo público", error));
+      });
   }
 
   async invalidate() {
@@ -223,14 +232,17 @@ export class PublicCatalogService implements OnApplicationBootstrap {
       currency: ctx.currencyCode,
       models,
     })}`;
-    const cached = await this.cache.get<any>(key);
+    // La caché es opcional: si su almacenamiento falla, la página se lee de la base.
+    const cached = await this.cache.get<any>(key).catch((error) => warn("No se pudo leer la caché del catálogo público", error));
     if (cached) return cached as CatalogPage;
     // Las solicitudes simultáneas de la misma página esperan una sola lectura.
     let page = this.pending.get(key);
     if (!page) {
       page = this.page(ctx, base, models)
         .then(async (result) => {
-          await this.cache.set(key, result as any, { ttl: PUBLIC_CATALOG_CACHE_TTL_MS, tags: [PUBLIC_CATALOG_CACHE_TAG] });
+          await this.cache
+            .set(key, result as any, { ttl: PUBLIC_CATALOG_CACHE_TTL_MS, tags: [PUBLIC_CATALOG_CACHE_TAG] })
+            .catch((error) => warn("No se pudo guardar la caché del catálogo público", error));
           return result;
         })
         .finally(() => {
