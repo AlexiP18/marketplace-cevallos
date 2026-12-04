@@ -32,7 +32,10 @@ export const warehouseAdminApi = gql`
     input WarehouseMoveInput { variantId: ID! fromShelfId: ID! toShelfId: ID! quantity: Int! reason: String! }
     input WarehouseScanInput { orderLineId: ID! shelfId: ID! code: String! }
     input WarehouseKardexFilter { from: String to: String type: String sku: String userId: ID skip: Int take: Int }
+    "ECOMM-158: trabajo pendiente del almacén activo: comprobantes por revisar, pedidos pagados por alistar y alistados por despachar."
+    type WarehousePendingWork { toReview: Int! toPick: Int! toDispatch: Int! }
     extend type Query {
+        warehousePendingWork: WarehousePendingWork!
         warehouseDispatchOrders: [JSON!]!
         warehousePaymentProof(orderId: ID!): String!
         "Comprobantes de clientes del almacén activo pendientes de revisión."

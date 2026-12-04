@@ -145,6 +145,9 @@ export function DispatchPage() {
     // con la página ya abierta (se sigue `?pedido=` de la URL).
     const search = useRouterState({ select: state => state.location.searchStr });
     const wanted = useMemo(() => { try { return new URLSearchParams(search).get('pedido') ?? ''; } catch { return ''; } }, [search]);
+    // ECOMM-158: el modal de entrada abre la sección Despacho con `?vista=despacho`.
+    const wantedView = useMemo(() => { try { return new URLSearchParams(search).get('vista') ?? ''; } catch { return ''; } }, [search]);
+    useEffect(() => { if (wantedView === 'despacho') setView('dispatch'); }, [wantedView]);
     // Se aplica una vez por enlace: si después el pedido cambia de sección (p. ej. al aprobarlo), no se mueve la vista.
     const [focus, setFocus] = useState<(DispatchFocus & { id: string }) | null>(null);
     useEffect(() => {

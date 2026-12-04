@@ -18,6 +18,10 @@ export class WarehouseResolver {
     @Query()
     warehouseDispatchOrders(@Ctx() ctx: RequestContext) { return this.warehouse.dispatchOrders(ctx); }
 
+    @Allow(ANY_STAFF)
+    @Query()
+    warehousePendingWork(@Ctx() ctx: RequestContext) { return this.warehouse.pendingWork(ctx); }
+
     @Allow(ADMIN_OR_DISPATCH)
     @Query()
     warehousePendingProofCount(@Ctx() ctx: RequestContext) { return this.warehouse.pendingProofCount(ctx); }

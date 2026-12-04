@@ -103,6 +103,37 @@ export class WarehouseService {
         }));
     }
 
+    /**
+     * ECOMM-158: trabajo pendiente del almacén activo para el aviso de entrada al dashboard, a partir de los pedidos y no
+     * de los avisos sin leer. Un pago con PayPal se confirma al instante y su aviso de compra deja de estar activo; un aviso
+     * leído tampoco quita el trabajo. Así, mientras haya pedidos pagados sin despachar, el aviso aparece en cada inicio de
+     * sesión. Mismas pestañas que Pagos y despacho: «Por despachar» es PaymentSettled sin despacho registrado; se separan
+     * los que faltan alistar de los ya alistados. Los comprobantes solo cuentan para quien puede revisarlos.
+     */
+    async pendingWork(ctx: RequestContext) {
+        const profile = await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO', 'DESPACHADOR']);
+        const toReview = await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']).then(() => this.pendingProofs(ctx).getCount(), () => 0);
+        const [row]: Array<{ toPick: number; toDispatch: number }> = await this.connection.getRepository(ctx, Order).query(
+            `WITH ready AS (
+                SELECT o.id, sum(l.quantity)::int AS total
+                  FROM "order" o
+                  JOIN order_channels_channel oc ON oc."orderId" = o.id AND oc."channelId" = $1
+                  JOIN order_line l ON l."orderId" = o.id
+                  LEFT JOIN warehouse_order_operation op ON op."orderId" = o.id AND op."channelId" = $1
+                 WHERE o.state = 'PaymentSettled' AND o.type <> 'Aggregate' AND (op.details -> 'delivery') IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM order_line other WHERE other."orderId" = o.id AND other."sellerChannelId" IS NOT NULL AND other."sellerChannelId" <> $1)
+                 GROUP BY o.id
+             ), scans AS (
+                SELECT "orderId", count(*)::int AS scanned FROM warehouse_pick_scan WHERE "orderId" IN (SELECT id FROM ready) GROUP BY "orderId"
+             )
+             SELECT count(*) FILTER (WHERE coalesce(s.scanned, 0) < r.total)::int AS "toPick",
+                    count(*) FILTER (WHERE coalesce(s.scanned, 0) >= r.total)::int AS "toDispatch"
+               FROM ready r LEFT JOIN scans s ON s."orderId" = r.id`,
+            [Number(profile.channel.id)],
+        );
+        return { toReview, toPick: row?.toPick ?? 0, toDispatch: row?.toDispatch ?? 0 };
+    }
+
     /** Comprobantes del taller activo que esperan revisión: alimenta la alerta del dashboard (ECOMM-120). */
     async pendingProofCount(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
