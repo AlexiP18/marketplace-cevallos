@@ -72,3 +72,13 @@ test('los asientos de liberación, venta y cancelación llevan la cantidad de su
         ['onHand', 16, 2], ['onHand', 17, 1],
     ]);
 });
+
+// ECOMM-188: Vendure guarda SALE en negativo. Con `-quantity` el kardex sumaba la venta en vez de restarla: un ingreso
+// de 4 pares seguido de una venta de 1 mostraba saldo 2 en el ingreso (real: 4).
+test('el kardex y las reservas restan las ventas con -abs(), sin importar el signo guardado', () => {
+    const service = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/services/warehouse.service.ts'), 'utf8');
+    const reservation = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/services/warehouse-reservation.ts'), 'utf8');
+    for (const text of [service, reservation, source]) assert.doesNotMatch(text, /WHEN 'SALE' THEN -(movement\.)?"?(m\.)?quantity"?\b(?!\))/);
+    assert.equal((service.match(/WHEN 'SALE' THEN -ABS\(movement\."quantity"\)/g) || []).length, 2);
+    assert.equal((reservation.match(/WHEN 'SALE' THEN -abs\(m\.quantity\)/g) || []).length, 4);
+});

@@ -93,10 +93,10 @@ export class WarehouseReservation {
             });
         }
         const rows=await this.connection.getRepository(ctx,Allocation).query(`SELECT m."productVariantId" AS variant,m."stockLocationId" AS location,m."orderLineId" AS line,
-            sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -m.quantity ELSE 0 END)::int AS quantity
+            sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -abs(m.quantity) ELSE 0 END)::int AS quantity
             FROM stock_movement m JOIN order_line l ON l.id=m."orderLineId" JOIN warehouse_shelf p ON p."stockLocationId"=m."stockLocationId" AND p.active
             WHERE l."orderId"=$1 GROUP BY m."productVariantId",m."stockLocationId",m."orderLineId"
-            HAVING sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -m.quantity ELSE 0 END)>0`,[parent.id]);
+            HAVING sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -abs(m.quantity) ELSE 0 END)>0`,[parent.id]);
         for(const line of parent.lines) {
             if(!mapping.has(Number(line.id))||rows.filter((row:any)=>row.line===Number(line.id)).reduce((sum:number,row:any)=>sum+row.quantity,0)!==line.quantity) throw new Error('La retención física ya no coincide con los pares del carrito.');
         }
@@ -114,10 +114,10 @@ export class WarehouseReservation {
         const repo=this.connection.getRepository(ctx,Release);
         if(!repo.manager.queryRunner?.isTransactionActive) throw new Error('La liberación requiere una transacción.');
         const rows=await repo.query(`SELECT m."productVariantId" AS variant,m."stockLocationId" AS location,m."orderLineId" AS line,
-            sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -m.quantity ELSE 0 END)::int AS quantity
+            sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -abs(m.quantity) ELSE 0 END)::int AS quantity
             FROM stock_movement m JOIN order_line l ON l.id=m."orderLineId" WHERE l."orderId"=$1
             GROUP BY m."productVariantId",m."stockLocationId",m."orderLineId"
-            HAVING sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -m.quantity ELSE 0 END)>0`,[orderId]);
+            HAVING sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -abs(m.quantity) ELSE 0 END)>0`,[orderId]);
         await this.lockVariants(ctx,rows.map((row:any)=>row.variant));
         if (!rows.length) return;
         await repo.query('SELECT id FROM stock_level WHERE "productVariantId"=ANY($1::int[]) ORDER BY "productVariantId","stockLocationId" FOR UPDATE',[rows.map((row:any)=>row.variant)]);
