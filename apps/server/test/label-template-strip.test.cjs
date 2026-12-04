@@ -11,7 +11,12 @@ test('las plantillas van arriba, a todo el ancho, y el editor queda en tres colu
     const strip = page.indexOf('<TemplateStrip');
     const canvas = page.indexOf('labelCanvas.current = element'); // ECOMM-168: el lienzo va en el modal del editor.
     assert.ok(strip > 0 && strip < canvas, 'TemplateStrip antes del lienzo');
-    assert.match(page, /lg:grid lg:grid-cols-\[19rem_minmax\(0,1fr\)_20rem\] lg:overflow-hidden/);
+    // Revisión del 2026-12-04: columna izquierda más ancha (24rem) y columnas laterales plegables (4rem).
+    assert.match(page, /lg:grid lg:grid-cols-\[var\(--label-left\)_minmax\(0,1fr\)_var\(--label-right\)\] lg:overflow-hidden/);
+    assert.match(page, /'--label-left': leftCollapsed \? '4rem' : '24rem', '--label-right': rightCollapsed \? '4rem' : '20rem'/);
+    assert.match(page, /<ColumnToggle side="left"[^>]*onToggle=\{\(\) => setLeftCollapsed\(true\)\} \/>/);
+    assert.match(page, /<ColumnToggle side="right" collapsed=\{rightCollapsed\}[^>]*onToggle=\{\(\) => setRightCollapsed\(value => !value\)\} \/>/);
+    assert.match(page, /aria-expanded=\{!collapsed\} aria-controls=\{controls\} aria-label=\{text\}/);
     assert.doesNotMatch(page, /grid-cols-\[190px_minmax/, 'sin la columna lateral de plantillas');
 });
 
@@ -37,4 +42,17 @@ test('las propiedades de la etiqueta van en la columna izquierda, con las áreas
     const block = page.slice(page.lastIndexOf('<section', properties), variables);
     for (const field of ['Nombre<input', 'Ancho<input', 'Alto<input', 'Margen<input', 'Cruces de corte', 'Densidad de cuadrícula']) assert.ok(block.includes(field), field);
     assert.doesNotMatch(block, /min-w-max|overflow-x-auto/, 'los campos se acomodan al ancho');
+});
+
+test('revisión 2026-12-04: Propiedades y Variables en pestañas; variables en acordeones, una por fila, sin desbordar', () => {
+    const page = read('labeling-page.tsx');
+    assert.match(page, /<TabsTrigger value="PROPERTIES">Propiedades<\/TabsTrigger><TabsTrigger value="VARIABLES">Variables<\/TabsTrigger>/);
+    const properties = page.indexOf('<TabsContent value="PROPERTIES"');
+    const variables = page.indexOf('<TabsContent value="VARIABLES"');
+    assert.ok(properties < page.indexOf('data-label-properties') && page.indexOf('data-label-properties') < variables && variables < page.indexOf('data-label-variables'));
+    assert.match(page, /<Accordion multiple value=\{variableGroups\}/);
+    assert.match(page, /LABEL_FIELD_GROUPS\.filter\(group => group\.id !== 'GENERAL'\)\.map\(group => <AccordionItem key=\{group\.id\} value=\{group\.id\}>/);
+    assert.match(page, /className="h-auto min-h-8 w-full justify-start gap-2 whitespace-normal py-1\.5 text-left"/, 'el nombre se parte antes que salirse');
+    assert.match(page, /<span className="min-w-0 flex-1 break-words">\{field\.label\}<\/span>\{required && <span className="shrink-0 /);
+    assert.doesNotMatch(page, /variableTab/);
 });

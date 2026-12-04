@@ -209,6 +209,12 @@
     "claimDecisionUpheld": "El GAD Cevallos te dio la razón y registró un strike al taller",
     "claimDecisionDismissed": "El GAD Cevallos desestimó el reclamo",
     "reputationSuspended": "El GAD Cevallos suspendió tu cuenta mientras revisa un reporte. Acércate al GAD Cevallos para revisar tu caso.",
-    "claimOrderPlaceholder": "Ej.: K1PYE98JWDAS6F66"
+    "claimOrderPlaceholder": "Ej.: K1PYE98JWDAS6F66",
+    "strikeNoticeTitle": "{count, plural, one {Recibiste un strike} other {Recibiste # strikes}}",
+    "strikeNoticeLevel": "{remaining, plural, =0 {Tienes {active} de {max} strikes vigentes y tu cuenta queda bloqueada.} one {Tienes {active} de {max} strikes vigentes. Te queda # antes del bloqueo de tu cuenta.} other {Tienes {active} de {max} strikes vigentes. Te quedan # antes del bloqueo de tu cuenta.}}",
+    "strikeNoticeAppeal": "Apelar este strike",
+    "strikeNoticeAppealHelp": "Si no estás de acuerdo, apela: el GAD Cevallos revisa tu reclamo con los datos del pedido y la versión del taller, y decide.",
+    "strikeNoticeView": "Ver mi reputación",
+    "strikeNoticeDismiss": "Entendido"
   }
 }

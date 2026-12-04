@@ -5,7 +5,7 @@ import { matchesPickLine } from './pick-line-search';
  */
 export type PickShelf = { shelfId: string; code: string; quantity: number; scanned: number };
 export type PickLine = { id: string; variantId: string; sku: string; productName: string; productCode: string; variantName: string; quantity: number; scanned: number; unlocated: number; shelves: PickShelf[] };
-export type PickOrderCard = { id: string; code: string; state: string; lines: PickLine[] };
+export type PickOrderCard = { id: string; code: string; state: string; placedAt?: string; customer?: { name: string } | null; lines: PickLine[] };
 export type PickStatus = 'READY' | 'IN_PROGRESS' | 'PENDING' | 'BLOCKED';
 
 export function pickSummary(order: PickOrderCard) {
@@ -16,6 +16,15 @@ export function pickSummary(order: PickOrderCard) {
     return { pairs, scanned, status, percent: pairs ? Math.round(scanned * 100 / pairs) : 0 };
 }
 
+/** ECOMM-149: fecha del pedido en las tarjetas («3 dic 2026, 14:05»); vacío si no hay fecha válida. */
+export function pickDate(value?: string | null) {
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? date.toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+}
+
+/** ECOMM-149: el modal de escaneo sigue abierto hasta validar todos los pares del pedido. */
+export const pickComplete = (order: PickOrderCard | null | undefined) => !order || pickSummary(order).status === 'READY';
+
 export const PICK_STATUS_LABELS: Record<PickStatus, string> = { READY: 'Listo', IN_PROGRESS: 'Alistando', PENDING: 'Por alistar', BLOCKED: 'Sin percha' };
 
 /** Primero lo que se puede alistar (en curso, luego por alistar), después lo bloqueado y al final lo listo. */
@@ -24,9 +33,11 @@ export function sortPickOrders<T extends PickOrderCard>(orders: T[]): T[] {
     return [...orders].sort((a, b) => ORDER[pickSummary(a).status] - ORDER[pickSummary(b).status]);
 }
 
-/** Busca por código del pedido, producto, código del producto, variante o SKU de cualquiera de sus líneas. */
+/** Busca por cliente (ECOMM-149), código del pedido, producto, código del producto, variante o SKU de sus líneas. */
 export function matchesPickOrder(order: PickOrderCard, query: string) {
     if (!query.trim()) return true;
+    const folded = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
+    if (order.customer?.name && folded(order.customer.name).includes(folded(query.trim()))) return true;
     return order.lines.some(line => matchesPickLine({ ...line, orderCode: order.code }, query)) || matchesPickLine({ orderCode: order.code, productName: '', productCode: '', variantName: '', sku: '', scanned: 0, quantity: 0 }, query);
 }
 

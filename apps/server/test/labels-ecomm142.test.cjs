@@ -132,8 +132,13 @@ test('ECOMM-142: el editor tiene Editar y Eliminar junto a Guardar plantilla, pe
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
     assert.match(page, /\{selectedArea && <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick=\{\(\) => editSelectedArea\(\)\}>[\s\S]*Editar área<\/Button><Button[^>]*onClick=\{removeSelectedArea\}>[\s\S]*Eliminar área<\/Button><\/div>\}/);
     // ECOMM-168: «Guardar plantilla» pasó al pie del modal del editor.
-    assert.match(page, /<DialogFooter[\s\S]*<Button disabled=\{busy \|\| !hasPickingQr\} onClick=\{\(\) => void save\(\)\}>Guardar plantilla/);
-    assert.match(page, /LABEL_FIELD_GROUPS\.map\(group => <TabsTrigger/);
+    // Revisión del 2026-12-04: «Guardar plantilla» sin el QR muestra el aviso sobre el lienzo y no guarda (el servidor
+    // también lo rechaza, ver labels-ecomm168); los grupos de variables van en acordeones.
+    assert.match(page, /<DialogFooter[\s\S]*<Button disabled=\{busy\} onClick=\{requestSave\}>Guardar plantilla/);
+    assert.match(page, /function requestSave\(\) \{\s+if \(!hasPickingQr\) \{ setSaveAttempted\(true\); return; \}\s+void save\(\);/);
+    assert.match(page, /\{saveAttempted && !hasPickingQr && <div role="alert"[^>]*data-picking-qr-missing>/, 'el aviso solo tras pulsar Guardar');
+    assert.match(page, /useEffect\(\(\) => \{ if \(editorOpen\) setSaveAttempted\(false\); \}, \[editorOpen\]\);/);
+    assert.match(page, /LABEL_FIELD_GROUPS\.filter\(group => group\.id !== 'GENERAL'\)\.map\(group => <AccordionItem/);
     assert.match(page, /role="progressbar"/);
     assert.match(page, /progress => \{ if \(active\) setPdfProgress\(progress\); \}/);
     assert.match(read('src/plugins/shared/dashboard/file-jobs.ts'), /marketplaceFileJob\(id: \$id\) \{ state progress message result downloadUrl \}/);

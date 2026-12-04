@@ -1,8 +1,8 @@
 import { generateWorkerFile, type WorkerFileProgress } from '../../shared/dashboard/file-jobs';
-import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ImageIcon, Maximize, Minus, Pencil, Plus, QrCode, Shapes, Trash2, Type, type LucideIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { AlertTriangle, ImageIcon, Maximize, Minus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, QrCode, Shapes, Trash2, Type, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
@@ -53,6 +53,15 @@ const ZOOM_MIN = 50;
 const ZOOM_MAX = 400;
 const ZOOM_STEP = 25;
 
+/** Revisión del 2026-12-04: oculta o muestra una columna lateral del editor (solo en pantallas anchas). */
+function ColumnToggle({ side, collapsed, controls, label, onToggle }: { side: 'left' | 'right'; collapsed: boolean; controls: string; label: string; onToggle: () => void }) {
+    const Icon = side === 'left' ? (collapsed ? PanelLeftOpen : PanelLeftClose) : (collapsed ? PanelRightOpen : PanelRightClose);
+    const text = `${collapsed ? 'Mostrar' : 'Ocultar'} ${label}`;
+    return <Button type="button" size="icon" variant="ghost" className="hidden size-8 shrink-0 lg:inline-flex" aria-expanded={!collapsed} aria-controls={controls} aria-label={text} title={text} onClick={onToggle} data-column-toggle={side}>
+        <Icon className="size-4" aria-hidden="true" />
+    </Button>;
+}
+
 export function LabelingPage() {
     const { activeChannel } = useChannel();
     const imageInput = useRef<HTMLInputElement>(null);
@@ -63,7 +72,13 @@ export function LabelingPage() {
     const areaPanel = useRef<HTMLDivElement>(null);
     const [activeCell, setActiveCell] = useState<GridPoint>({ column: 0, row: 0 });
     const [areaTab, setAreaTab] = useState<'area' | 'variable' | 'texto'>('area');
-    const [variableTab, setVariableTab] = useState<string>('PRODUCT');
+    // Revisión del 2026-12-04: la columna izquierda va en dos pestañas (Propiedades y Variables) y las variables en
+    // acordeones; las columnas laterales se pueden ocultar para dar ancho al lienzo; el aviso del QR aparece al guardar.
+    const [leftTab, setLeftTab] = useState<'PROPERTIES' | 'VARIABLES'>('PROPERTIES');
+    const [variableGroups, setVariableGroups] = useState<string[]>(['PRODUCT']);
+    const [leftCollapsed, setLeftCollapsed] = useState(false);
+    const [rightCollapsed, setRightCollapsed] = useState(false);
+    const [saveAttempted, setSaveAttempted] = useState(false);
     const [iconColor, setIconColor] = useState('#111827');
     const [pdfProgress, setPdfProgress] = useState<WorkerFileProgress | null>(null);
     const [labelCanvasWidth, setLabelCanvasWidth] = useState(0);
@@ -106,6 +121,8 @@ export function LabelingPage() {
     const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false);
     // ECOMM-168: el editor de la plantilla va en un modal que abren «Nueva» y cada plantilla guardada.
     const [editorOpen, setEditorOpen] = useState(false);
+    // El aviso del QR es de cada intento de guardar: al abrir el editor (nueva o editar) empieza oculto.
+    useEffect(() => { if (editorOpen) setSaveAttempted(false); }, [editorOpen]);
     const [canvasElement, setCanvasElement] = useState<HTMLDivElement | null>(null);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
@@ -446,6 +463,18 @@ export function LabelingPage() {
         return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, widthMm, heightMm, gridDensity, labelMargin, cutMarks) };
     }
 
+    /** Lleva a la variable obligatoria: abre la columna izquierda en «Variables» con el grupo «Códigos» desplegado. */
+    function showPickingQrField() {
+        setLeftCollapsed(false); setLeftTab('VARIABLES');
+        setVariableGroups(groups => (groups.includes('CODES') ? groups : [...groups, 'CODES']));
+    }
+
+    /** Sin el QR de alistamiento no se guarda: se muestra el aviso sobre el lienzo (el servidor también lo rechaza). */
+    function requestSave() {
+        if (!hasPickingQr) { setSaveAttempted(true); return; }
+        void save();
+    }
+
     async function save() {
         setBusy(true); setMessage(''); setFailure('');
         try {
@@ -537,8 +566,17 @@ export function LabelingPage() {
                 {/* ECOMM-179: tres columnas fijas. Izquierda: propiedades de la etiqueta (con sus áreas) y variables, sin scroll.
                     Centro: el lienzo con zoom y scroll en ambos ejes. Derecha: propiedades del área, con su propio scroll.
                     En pantallas angostas las columnas se apilan y desplaza todo el modal. */}
-                <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[19rem_minmax(0,1fr)_20rem] lg:overflow-hidden" data-label-editor-columns>
-                    <div className="space-y-3 border-b p-4 text-sm lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-b-0" data-label-left-column>
+                {/* Revisión del 2026-12-04: columnas laterales plegables (4rem con solo el botón para volver a mostrarlas). */}
+                <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[var(--label-left)_minmax(0,1fr)_var(--label-right)] lg:overflow-hidden lg:transition-[grid-template-columns] lg:duration-200 lg:ease-in-out motion-reduce:transition-none" data-label-editor-columns
+                    style={{ '--label-left': leftCollapsed ? '4rem' : '24rem', '--label-right': rightCollapsed ? '4rem' : '20rem' } as CSSProperties}>
+                    <div id="label-editor-left" className="space-y-3 border-b p-4 text-sm lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-b-0" data-label-left-column data-collapsed={leftCollapsed || undefined}>
+                        {leftCollapsed && <div className="hidden justify-center lg:flex"><ColumnToggle side="left" collapsed controls="label-editor-left" label="propiedades y variables" onToggle={() => setLeftCollapsed(false)} /></div>}
+                        <Tabs value={leftTab} onValueChange={value => setLeftTab(value as 'PROPERTIES' | 'VARIABLES')} className={leftCollapsed ? 'lg:hidden' : undefined}>
+                            <div className="flex items-center gap-2">
+                                <TabsList className="grid min-w-0 flex-1 grid-cols-2" data-label-left-tabs><TabsTrigger value="PROPERTIES">Propiedades</TabsTrigger><TabsTrigger value="VARIABLES">Variables</TabsTrigger></TabsList>
+                                <ColumnToggle side="left" collapsed={false} controls="label-editor-left" label="propiedades y variables" onToggle={() => setLeftCollapsed(true)} />
+                            </div>
+                            <TabsContent value="PROPERTIES" className="mt-3">
                         <section className="space-y-3 rounded-md border p-3" data-label-properties>
                             <h2 className="font-medium">Propiedades de la etiqueta</h2>
                             <label className="block text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
@@ -550,28 +588,37 @@ export function LabelingPage() {
                             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label>
                             <div className="space-y-2 border-t pt-3" data-label-areas>
                                 <h3 className="font-medium">Áreas de la etiqueta</h3>
-                                <p className="text-xs text-muted-foreground">Arrastra sobre las celdas del lienzo para seleccionar un área y elige qué variable la ocupa.</p>
+                                <p className="text-xs text-muted-foreground">Arrastra sobre las celdas del lienzo para seleccionar un área y elige qué variable la ocupa en la pestaña <button type="button" className="underline underline-offset-2" onClick={() => setLeftTab('VARIABLES')}>Variables</button>.</p>
                                 <label className="block text-xs">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value={1}>Normal · 12 × 8</option><option value={2}>Fina · 24 × 16</option><option value={3}>Muy fina · 36 × 24</option><option value={4}>Máxima · 48 × 32</option></select></label>
                                 {selectedArea && <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => editSelectedArea()}><Pencil aria-hidden="true" className="mr-1 h-4 w-4" />Editar área</Button><Button type="button" size="sm" variant="outline" className="text-destructive" onClick={removeSelectedArea}><Trash2 aria-hidden="true" className="mr-1 h-4 w-4" />Eliminar área</Button></div>}
                             </div>
                         </section>
+                            </TabsContent>
+                            <TabsContent value="VARIABLES" className="mt-3">
                         <section className="space-y-2 rounded-md border p-3" data-label-variables>
                             <h2 className="font-medium">Variables de contenido</h2>
-                            {/* ECOMM-142: variables en pestañas: Mi negocio, Producto, Códigos y General. */}
-                            <Tabs value={variableTab} onValueChange={value => setVariableTab(String(value))}>
-                                <TabsList className="grid w-full grid-cols-2">{LABEL_FIELD_GROUPS.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}</TabsTrigger>)}</TabsList>
-                                {LABEL_FIELD_GROUPS.filter(group => group.id !== 'GENERAL').map(group => <TabsContent key={group.id} value={group.id} className="mt-2 space-y-2">
-                                    <div className="flex flex-wrap gap-1">{FIELDS.filter(field => field.group === group.id && !field.legacy).map(field => {
+                            {!selectedRange && <p className="text-xs text-muted-foreground">Selecciona celdas en el lienzo para asignarles una variable.</p>}
+                            {/* ECOMM-142: Mi negocio, Producto, Códigos y General; desde la revisión del 2026-12-04, en acordeones. */}
+                            <Accordion multiple value={variableGroups} onValueChange={value => setVariableGroups(value as string[])} data-label-variable-groups>
+                                {LABEL_FIELD_GROUPS.filter(group => group.id !== 'GENERAL').map(group => <AccordionItem key={group.id} value={group.id}>
+                                    <AccordionTrigger className="py-2.5">{group.label}</AccordionTrigger>
+                                    <AccordionContent className="space-y-2 pb-3">
+                                    <ul className="grid gap-1" data-label-field-list>{FIELDS.filter(field => field.group === group.id && !field.legacy).map(field => {
                                         const Icon = field.icon;
                                         const required = field.key === PICKING_QR_FIELD;
                                         // ECOMM-179: sin el dato en «Mi almacén», la variable se ve pero no se puede usar.
                                         const missing = missingBusinessData(field, business);
-                                        return <span key={field.key} title={missing ?? (required ? `${field.description}. Obligatorio en toda plantilla.` : field.description)}><Button size="sm" variant={required && !hasPickingQr ? 'default' : 'secondary'} type="button" disabled={!selectedRange || Boolean(missing)} aria-describedby={missing ? `missing-${field.key}` : undefined} onClick={() => assign(field.key)} data-required-field={required ? 'true' : undefined} data-missing-business={missing ? 'true' : undefined}><Icon aria-hidden="true" className="mr-1 h-4 w-4" />{field.label}{required && <span className="ml-1.5 rounded-full bg-background/80 px-1.5 text-[10px] font-semibold uppercase text-foreground">Obligatorio</span>}</Button>{missing && <span id={`missing-${field.key}`} className="sr-only">{missing}</span>}</span>;
-                                    })}</div>
+                                        // Una variable por fila, a todo el ancho: el nombre se parte en dos líneas antes que salirse de la columna.
+                                        return <li key={field.key} className="min-w-0" title={missing ?? (required ? `${field.description}. Obligatorio en toda plantilla.` : field.description)}><Button size="sm" variant={required && !hasPickingQr ? 'default' : 'secondary'} type="button" disabled={!selectedRange || Boolean(missing)} aria-describedby={missing ? `missing-${field.key}` : undefined} onClick={() => assign(field.key)} data-required-field={required ? 'true' : undefined} data-missing-business={missing ? 'true' : undefined}
+                                            className="h-auto min-h-8 w-full justify-start gap-2 whitespace-normal py-1.5 text-left"><Icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 break-words">{field.label}</span>{required && <span className="shrink-0 rounded-full bg-background/80 px-1.5 text-[10px] font-semibold uppercase text-foreground">Obligatorio</span>}</Button>{missing && <span id={`missing-${field.key}`} className="sr-only">{missing}</span>}</li>;
+                                    })}</ul>
                                     {group.id === 'BUSINESS' && FIELDS.some(field => missingBusinessData(field, business)) && <p className="text-xs text-muted-foreground" data-missing-business-note>Las variables desactivadas necesitan su enlace en <Link className="underline" to="/my-warehouse">Mi almacén</Link>.</p>}
-                                </TabsContent>)}
-                                <TabsContent value="GENERAL" className="mt-2 space-y-2">
-                                    <div className="flex flex-wrap gap-1">
+                                    </AccordionContent>
+                                </AccordionItem>)}
+                                <AccordionItem value="GENERAL">
+                                    <AccordionTrigger className="py-2.5">General</AccordionTrigger>
+                                    <AccordionContent className="space-y-2 pb-3">
+                                    <div className="flex flex-wrap gap-2">
                                         <span title="Contenido escrito manualmente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={addText}><Type aria-hidden="true" className="mr-1 h-4 w-4" />Texto</Button></span>
                                         <span title="Logotipo u otra imagen permanente"><Button size="sm" variant="outline" type="button" disabled={!selectedRange} onClick={() => imageInput.current?.click()}><ImageIcon aria-hidden="true" className="mr-1 h-4 w-4" />Imagen</Button></span>
                                     </div>
@@ -580,19 +627,22 @@ export function LabelingPage() {
                                         {LABEL_ICONS.map(item => { const Icon = item.icon; return <Button key={item.id} size="icon" variant="outline" type="button" title={item.label} aria-label={`Ícono ${item.label}`} disabled={!selectedRange} onClick={() => void addIcon(item.icon, item.label)}><Icon className="h-4 w-4" aria-hidden="true" /></Button>; })}
                                         <label className="ml-1 flex items-center gap-1 text-xs">Color<input type="color" value={iconColor} onChange={event => setIconColor(event.target.value)} className="h-8 w-10 rounded border p-0.5" /></label>
                                     </div>
-                                </TabsContent>
-                            </Tabs>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            </Accordion>
                             <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => { addImage(event.target.files?.[0]); event.target.value = ''; }} />
-                            {!selectedRange && <p className="text-xs text-muted-foreground">Selecciona celdas en el lienzo para asignarles una variable.</p>}
                         </section>
+                            </TabsContent>
+                        </Tabs>
                     </div>
 
                     <section aria-label="Lienzo de la etiqueta" className="flex min-w-0 flex-col gap-2 border-b p-4 lg:min-h-0 lg:border-b-0" data-label-canvas-column>
-                        {/* ECOMM-168: aviso mientras falta el QR de alistamiento, con acceso directo a la pestaña «Códigos». */}
-                        {!hasPickingQr && <div role="status" className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-picking-qr-missing>
+                        {/* ECOMM-168: aviso si falta el QR de alistamiento, con acceso directo a «Códigos». Desde la revisión del
+                            2026-12-04 aparece solo después de pulsar «Guardar plantilla», y se va al agregar el QR. */}
+                        {saveAttempted && !hasPickingQr && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-picking-qr-missing>
                             <AlertTriangle className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-                            <p className="min-w-0 flex-1">Falta el <strong>QR de alistamiento</strong>. Selecciona un área del lienzo y pulsa «QR de alistamiento» en la pestaña Códigos.</p>
-                            <Button type="button" size="sm" variant="outline" onClick={() => setVariableTab('CODES')}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
+                            <p className="min-w-0 flex-1">No se guardó: falta el <strong>QR de alistamiento</strong>. Selecciona un área del lienzo y pulsa «QR de alistamiento» en Variables › Códigos.</p>
+                            <Button type="button" size="sm" variant="outline" onClick={showPickingQrField}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
                         </div>}
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-label-zoom>
                             <p className="text-xs text-muted-foreground">Detén el mouse sobre un área para ver su nombre.</p>
@@ -641,7 +691,12 @@ export function LabelingPage() {
                         </div>
                     </section>
 
-                    <aside aria-label="Propiedades del área" className="min-w-0 space-y-4 p-4 lg:min-h-0 lg:overflow-y-auto lg:border-l" data-label-area-column>
+                    <aside id="label-editor-right" aria-label="Propiedades del área" className="min-w-0 space-y-4 p-4 lg:min-h-0 lg:overflow-y-auto lg:border-l" data-label-area-column data-collapsed={rightCollapsed || undefined}>
+                        <div className={`hidden items-center gap-2 lg:flex ${rightCollapsed ? 'justify-center' : ''}`}>
+                            <ColumnToggle side="right" collapsed={rightCollapsed} controls="label-editor-right" label="propiedades del área" onToggle={() => setRightCollapsed(value => !value)} />
+                            {!rightCollapsed && <h2 className="text-sm font-medium">Propiedades del área</h2>}
+                        </div>
+                        <div className={`space-y-4 ${rightCollapsed ? 'lg:hidden' : ''}`}>
                         {!selectedArea && <div className="rounded-md border p-4 text-sm text-muted-foreground">Selecciona un área del lienzo para editarla.</div>}
                         {selectedArea && (
                             <AreaInspector
@@ -656,6 +711,7 @@ export function LabelingPage() {
                                 onRemoveSelectedArea={removeSelectedArea}
                             />
                         )}
+                        </div>
                     </aside>
                 </div>
                 <DialogFooter className="shrink-0 flex-wrap gap-2 border-t px-6 py-3 sm:justify-between">
@@ -663,7 +719,7 @@ export function LabelingPage() {
                     <div className="flex flex-wrap gap-2">
                         {templateId && <Button disabled={busy} variant="destructive" onClick={() => setConfirmDeleteTemplate(true)}>Eliminar plantilla</Button>}
                         <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>Cerrar</Button>
-                        <Button disabled={busy || !hasPickingQr} onClick={() => void save()}>Guardar plantilla</Button>
+                        <Button disabled={busy} onClick={requestSave}>Guardar plantilla</Button>
                     </div>
                 </DialogFooter>
             </DialogContent>

@@ -1,7 +1,8 @@
 import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useAuth, useChannel, useQueryClient } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { wasHandled } from './handled-orders';
-import { BellRing, ClipboardCheck, CreditCard, ShoppingBag } from 'lucide-react';
+import { pendingWorkQuery, workItems, type PendingWork } from './pending-work';
+import { BellRing, ClipboardCheck, CreditCard, ScanLine, ShoppingBag, Truck } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 type Notice = { id: string; createdAt: string; kind: 'NEW_ORDER' | 'PAYMENT_PROOF' | 'PAYMENT_CONFIRMED' | string; title: string; body: string; orderId: string | null };
@@ -17,6 +18,7 @@ export const noticeKey = (userId: string, channelId: string) => `calzarte:order-
 /** ECOMM-163: inicio de sesión para el que ya se mostró el modal de entrada (por usuario y almacén). */
 export const entryKey = (userId: string, channelId: string) => `${noticeKey(userId, channelId)}:entrada`;
 const ICONS: Record<string, typeof ShoppingBag> = { NEW_ORDER: ShoppingBag, PAYMENT_PROOF: ClipboardCheck, PAYMENT_CONFIRMED: CreditCard };
+const WORK_ICONS = { review: ClipboardCheck, pick: ScanLine, dispatch: Truck } as const;
 /** ECOMM-148: piden una acción del almacén y abren el modal. */
 export const MODAL_KINDS = ['NEW_ORDER', 'PAYMENT_PROOF'];
 
@@ -45,6 +47,7 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
     const client = useQueryClient();
     const [notices, setNotices] = useState<Notice[]>([]);
     const [pending, setPending] = useState(0);
+    const [work, setWork] = useState<PendingWork | null>(null);
     const [open, setOpen] = useState(false);
     const userId = user?.id ? String(user.id) : '';
     const channelId = activeChannel?.id ? String(activeChannel.id) : '';
@@ -57,10 +60,12 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
         const check = async (initial: boolean) => {
             if (document.hidden && !initial) return;
             // ECOMM-163: al entrar se leen todos los avisos activos sin leer, no solo los posteriores al último visto.
-            const [list, count, login] = await Promise.all([
+            const [list, count, login, pendingWork] = await Promise.all([
                 (api.query(noticesQuery, { afterId: initial ? undefined : lastSeen || undefined }) as Promise<{ warehouseOrderNotices: Notice[] }>).then(result => result.warehouseOrderNotices).catch(() => null),
                 (api.query(countQuery) as Promise<{ warehousePendingProofCount: number }>).then(result => result.warehousePendingProofCount).catch(() => null),
                 initial ? (api.query(loginQuery) as Promise<{ activeAdministrator: { user: { lastLogin: string | null } } | null }>).then(result => result.activeAdministrator?.user.lastLogin ?? null).catch(() => null) : Promise.resolve(null),
+                // ECOMM-158: al entrar, lo que queda por hacer según los pedidos (no solo los avisos sin leer).
+                initial ? (api.query(pendingWorkQuery) as Promise<{ warehousePendingWork: PendingWork }>).then(result => result.warehousePendingWork).catch(() => null) : Promise.resolve(null),
             ]);
             if (cancelled || list === null) return;
             const fresh = list.filter(item => !lastSeen || Number(item.id) > Number(lastSeen));
@@ -77,11 +82,12 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
             const entry = entryKey(userId, channelId);
             const loginStamp = login ?? 'sin-fecha';
             const active = list.filter(item => MODAL_KINDS.includes(item.kind));
-            const showOnEntry = initial && readSeen(entry) !== loginStamp && ((count ?? 0) > 0 || active.length > 0);
+            const showOnEntry = initial && readSeen(entry) !== loginStamp && ((count ?? 0) > 0 || active.length > 0 || workItems(pendingWork).length > 0);
             if (initial) writeSeen(entry, loginStamp);
             if (showOnEntry || (forModal.length && !initial)) {
                 setNotices(showOnEntry ? active : forModal);
                 setPending(count ?? 0);
+                setWork(showOnEntry ? pendingWork : null);
                 setOpen(true);
             }
             if (newest > Number(lastSeen || 0) || lastSeen === null) {
@@ -95,10 +101,12 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
     }, [isAuthenticated, userId, channelId, client]);
 
     const proofs = notices.filter(item => item.kind === 'PAYMENT_PROOF').length;
+    const tasks = workItems(work);
     const onlyPaid = notices.length > 0 && notices.every(item => item.kind === 'PAYMENT_CONFIRMED');
     const title = notices.length === 1 ? notices[0].title
         : notices.length > 1 ? `${notices.length} avisos nuevos de pedidos`
-            : pending === 1 ? 'Tienes 1 pago por revisar' : `Tienes ${pending} pagos por revisar`;
+            : tasks.length > 1 || (tasks.length === 1 && tasks[0].id !== 'review') ? 'Tienes pedidos pendientes en tu almacén'
+                : pending === 1 ? 'Tienes 1 pago por revisar' : `Tienes ${pending} pagos por revisar`;
     return <>
         {children}
         <Dialog open={open} onOpenChange={setOpen}>
@@ -106,11 +114,26 @@ export function PendingReviewNotice({ children }: { children: ReactNode }) {
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2"><BellRing className="size-5 text-amber-600" aria-hidden="true" />{title}</DialogTitle>
                     <DialogDescription>
-                        {pending > 0 ? `${pending === 1 ? 'Hay 1 comprobante' : `Hay ${pending} comprobantes`} por revisar antes de que venza la reserva. ` : ''}
-                        {proofs || pending ? 'Al aprobar el pago, el pedido pasa a Despacho. Si lo rechazas, puedes retener la reserva para que el comprador envíe otro comprobante o liberar los pares.'
-                            : onlyPaid ? 'El pago ya está confirmado: alista los pares en Bodega › Alistamiento y despáchalos desde Pagos y despacho.' : 'Revísalo en Pagos y despacho.'}
+                        {/* ECOMM-158: al entrar, solo la lista de pendientes; con avisos nuevos, el texto de siempre. */}
+                        {tasks.length > 0 && !notices.length ? 'Te recordamos lo que queda por hacer en tu almacén: revisar pagos, alistar los pares y despacharlos.'
+                            : <>{pending > 0 ? `${pending === 1 ? 'Hay 1 comprobante' : `Hay ${pending} comprobantes`} por revisar antes de que venza la reserva. ` : ''}
+                                {proofs || pending ? 'Al aprobar el pago, el pedido pasa a Despacho. Si lo rechazas, puedes retener la reserva para que el comprador envíe otro comprobante o liberar los pares.'
+                                    : onlyPaid ? 'El pago ya está confirmado: alista los pares en Bodega › Alistamiento y despáchalos desde Pagos y despacho.' : 'Revísalo en Pagos y despacho.'}</>}
                     </DialogDescription>
                 </DialogHeader>
+                {tasks.length > 0 && <ul className="space-y-2" data-pending-work>
+                    {tasks.map(task => {
+                        const Icon = WORK_ICONS[task.id];
+                        return <li key={task.id} className="flex gap-3 rounded-md border p-3 text-sm" data-pending-work-item={task.id}>
+                            <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                            <div className="min-w-0 flex-1">
+                                <p className="font-medium">{task.title}</p>
+                                <p className="text-muted-foreground">{task.body}</p>
+                                <Link className="text-primary underline" to={task.to} search={task.search as never} onClick={() => setOpen(false)}>{task.id === 'pick' ? 'Ir a Alistamiento' : task.id === 'dispatch' ? 'Ir a Despacho' : 'Revisar pagos'}</Link>
+                            </div>
+                        </li>;
+                    })}
+                </ul>}
                 {notices.length > 0 && <ul className="max-h-72 space-y-2 overflow-y-auto" data-order-notices>
                     {notices.map(item => {
                         const Icon = ICONS[item.kind] ?? BellRing;

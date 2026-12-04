@@ -222,6 +222,21 @@ export class ReputationService {
         return (await this.strikeRows(ctx, conditions.join(' AND '), params)).map(row => this.view(row));
     }
 
+    /**
+     * Revisión del 2026-12-04: strikes a clientes que el GAD Cevallos todavía no vio, para el aviso en vivo del dashboard.
+     * Con `afterId`, los vigentes posteriores a ese; sin él (primera vez en este navegador), los vigentes de los últimos
+     * 7 días. `latestId` es el último strike a un cliente, para que el navegador recuerde hasta dónde avisó.
+     */
+    async customerStrikeNotices(ctx: RequestContext, afterId?: ID | null) {
+        this.assertSuperadmin(ctx);
+        const after = afterId != null && /^\d+$/.test(String(afterId)) ? Number(afterId) : null;
+        const rows = after === null
+            ? await this.strikeRows(ctx, `s.target = 'CUSTOMER' AND s.status = 'ACTIVE' AND s."createdAt" > now() - interval '7 days'`, [])
+            : await this.strikeRows(ctx, `s.target = 'CUSTOMER' AND s.status = 'ACTIVE' AND s.id > $1`, [after]);
+        const [latest] = await this.repo(ctx).query(`SELECT max(id)::int AS id FROM marketplace_reputation_strike WHERE target = 'CUSTOMER'`) as Array<{ id: number | null }>;
+        return { latestId: latest?.id != null ? String(latest.id) : null, strikes: rows.slice(0, 10).map(row => this.view(row)) };
+    }
+
     /** Reputación del taller del canal activo, para su dashboard. */
     async myWorkshopReputation(ctx: RequestContext) {
         return this.sellerSummary(ctx, await this.ownProfileId(ctx));

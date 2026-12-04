@@ -17,6 +17,7 @@ import {getTranslations} from 'next-intl/server';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {HeaderNav, SignedInOnly} from '@/site/navigation/navbar/header-nav-links';
 import {SessionSync} from '@/features/authentication/session-sync';
+import {StrikeNotice} from '@/features/account/strike-notice';
 import {MenuBar} from '@/site/navigation/navbar/menu-bar';
 
 export async function Navbar() {
@@ -46,6 +47,8 @@ export async function Navbar() {
                 <Suspense><NavbarCart/></Suspense>
                 <Suspense fallback={<NavbarUserSkeleton/>}><NavbarUser/></Suspense>
                 <Suspense><SessionSync/></Suspense>
+                {/* Revisión del 2026-12-04: aviso de strike del taller, con opción de apelar. */}
+                <StrikeNotice/>
             </div>
         </div>
         <MenuBar>

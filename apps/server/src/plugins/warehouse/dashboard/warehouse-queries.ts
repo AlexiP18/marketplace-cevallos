@@ -7,6 +7,9 @@ export type PickOrder = {
     id: string;
     code: string;
     state: string;
+    /** ECOMM-149: fecha del pedido y cliente, para las tarjetas y el modal de escaneo. */
+    placedAt?: string;
+    customer?: { name: string; city: string; phone: string } | null;
     lines: Array<{
         id: string;
         variantId: string;
@@ -44,7 +47,7 @@ export type ScanLookup = { variantId: string; sku: string; variantName: string; 
 export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs } }`;
 export const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
 export const unlocatedQuery = `query WarehouseUnlocated { warehouseUnlocatedStock { variantId sourceLocationId sku sourceName onHand allocated } }`;
-export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
+export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state placedAt customer { name city phone } lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
 export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason onHandAfter allocatedAfter } } }`;
 export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors { id name } }`;
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;

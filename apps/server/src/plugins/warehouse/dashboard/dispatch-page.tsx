@@ -3,7 +3,7 @@ import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { markHandled } from './handled-orders';
-import { AlertTriangle, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
@@ -145,6 +145,9 @@ export function DispatchPage() {
     // con la página ya abierta (se sigue `?pedido=` de la URL).
     const search = useRouterState({ select: state => state.location.searchStr });
     const wanted = useMemo(() => { try { return new URLSearchParams(search).get('pedido') ?? ''; } catch { return ''; } }, [search]);
+    // ECOMM-158: el modal de entrada abre la sección Despacho con `?vista=despacho`.
+    const wantedView = useMemo(() => { try { return new URLSearchParams(search).get('vista') ?? ''; } catch { return ''; } }, [search]);
+    useEffect(() => { if (wantedView === 'despacho') setView('dispatch'); }, [wantedView]);
     // Se aplica una vez por enlace: si después el pedido cambia de sección (p. ej. al aprobarlo), no se mueve la vista.
     const [focus, setFocus] = useState<(DispatchFocus & { id: string }) | null>(null);
     useEffect(() => {
@@ -363,6 +366,10 @@ function DispatchSection({ orders, refetch, workshop, focus }: { orders: Dispatc
                         : <Badge variant="outline">{item.picking?.scanned ? `Alistando ${item.picking.scanned}/${item.picking.total}` : 'Por alistar'}</Badge>)}
                     {tab === 'SHIPPED' && <Badge variant="secondary">{stateLabel(item.state)}</Badge>}
                     {item.operation.delivery && <Badge variant="outline">{item.operation.delivery.carrier} · {item.operation.delivery.trackingCode}</Badge>}
+                    {/* ECOMM-146: fecha del despacho en las tarjetas de «Despachados». */}
+                    {tab === 'SHIPPED' && item.operation.delivery?.date && <span className="inline-flex basis-full items-center gap-1 pt-1 text-xs text-muted-foreground" data-dispatch-date>
+                        <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />Despachado el {dateTime(item.operation.delivery.date)}
+                    </span>}
                 </>} />)}</ul>
                 : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tab === 'READY' ? 'No hay pedidos pagados por despachar.' : 'Aún no despachaste pedidos.'}</p>}
         </aside>

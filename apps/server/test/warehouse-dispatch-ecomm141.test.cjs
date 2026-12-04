@@ -106,7 +106,8 @@ test('ECOMM-141: aviso al iniciar sesión y API del despacho', () => {
     const notice = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/dashboard/pending-review-notice.tsx'), 'utf8');
     // ECOMM-144: el modal ya no se marca como visto si no había nada; consulta en vivo (ver order-notices-ecomm144).
     // ECOMM-163: una vez por inicio de sesión, con todos los avisos activos sin leer.
-    assert.match(notice, /const showOnEntry = initial && readSeen\(entry\) !== loginStamp && \(\(count \?\? 0\) > 0 \|\| active\.length > 0\);/);
+    // ECOMM-158: también con pedidos pagados por alistar o despachar (ver pending-work-ecomm158).
+    assert.match(notice, /const showOnEntry = initial && readSeen\(entry\) !== loginStamp && \(\(count \?\? 0\) > 0 \|\| active\.length > 0 \|\| workItems\(pendingWork\)\.length > 0\);/);
     const schema = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/api/warehouse.graphql.ts'), 'utf8');
     for (const operation of ['warehouseDispatchDetails(orderId: ID!)', 'addWarehouseDispatchDocument(', 'removeWarehouseDispatchDocument(', 'sendWarehouseDispatchDocuments(', 'details: WarehouseDispatchInput']) assert.ok(schema.includes(operation), operation);
     const plugin = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/warehouse.plugin.ts'), 'utf8');
@@ -115,4 +116,10 @@ test('ECOMM-141: aviso al iniciar sesión y API del despacho', () => {
     assert.match(page, /lg:grid-cols-\[22rem_minmax\(0,1fr\)\]/, 'lista a la izquierda y vista previa a la derecha');
     assert.match(page, /max-h-\[70vh\] space-y-2 overflow-y-auto/);
     assert.match(page, /const order = list\.find\(item => item\.id === selected\) \?\? list\[0\];/, 'por defecto, el primero');
+});
+
+test('ECOMM-146 (revisión 2026-12-04): las tarjetas de «Despachados» muestran la fecha del despacho', () => {
+    const page = fs.readFileSync(path.join(__dirname, '..', 'src/plugins/warehouse/dashboard/dispatch-page.tsx'), 'utf8');
+    assert.match(page, /tab === 'SHIPPED' && item\.operation\.delivery\?\.date && <span[^>]*data-dispatch-date>/);
+    assert.match(page, /Despachado el \{dateTime\(item\.operation\.delivery\.date\)\}/);
 });
