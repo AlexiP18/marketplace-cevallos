@@ -122,3 +122,35 @@ rnf03-production-latency:
     paths:
       - rnf-03-produccion.json
     expire_in: 1 year
+
+# ECOMM-188: suite E2E de la tienda en Chromium sin interfaz (Playwright). Manual: recorre como visitante la URL de
+# E2E_BASE_URL (staging o producción), sin iniciar sesión, agregar al carrito ni crear pedidos. Localmente,
+# `npm run build && npm run test:e2e` la ejecuta contra el build de producción sobre una copia de la base.
+storefront-e2e:
+  stage: verify
+  image: mcr.microsoft.com/playwright:v1.65.1-noble
+  needs: []
+  timeout: 20m
+  variables:
+    E2E_BASE_URL: https://marketplace-cevallos.com
+    E2E_JSON_REPORT: e2e-report.json
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_PIPELINE_SOURCE == "web"'
+      when: manual
+      allow_failure: true
+  script:
+    - npm ci --ignore-scripts --cache .npm --prefer-offline
+    - cd apps/storefront && npx playwright test
+  artifacts:
+    name: "e2e-${CI_COMMIT_SHORT_SHA}"
+    when: always
+    paths:
+      - apps/storefront/e2e-report.json
+      - apps/storefront/test-results/
+    expire_in: 30 days
