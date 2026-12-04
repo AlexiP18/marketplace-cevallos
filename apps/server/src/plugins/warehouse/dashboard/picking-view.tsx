@@ -1,7 +1,7 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard, useChannel, useQueryClient } from '@vendure/dashboard';
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Footprints, QrCode, Search, XCircle } from 'lucide-react';
-import { matchesPickOrder, PICK_STATUS_LABELS, pickSummary, pickTarget, sortPickOrders, type PickStatus } from './pick-orders';
+import { CalendarDays, Check, Footprints, MapPin, Phone, QrCode, Search, UserRound, XCircle } from 'lucide-react';
+import { matchesPickOrder, PICK_STATUS_LABELS, pickComplete, pickDate, pickSummary, pickTarget, sortPickOrders, type PickStatus } from './pick-orders';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import {
@@ -77,6 +77,23 @@ function ScanList({ order, fixed }: { order: PickOrder; fixed: { lineId: string;
     </section>;
 }
 
+/** ECOMM-149: quién compró, cuándo y cuánto falta, en la cabecera del modal de escaneo. */
+function ScanCustomer({ order }: { order: PickOrder }) {
+    const summary = pickSummary(order);
+    const left = summary.pairs - summary.scanned;
+    return <dl className="grid gap-x-4 gap-y-1.5 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-2" data-scan-customer>
+        <div className="flex min-w-0 items-center gap-2"><dt className="shrink-0"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" /><span className="sr-only">Cliente</span></dt><dd className="truncate font-medium" title={order.customer?.name}>{order.customer?.name || 'Cliente sin nombre'}</dd></div>
+        <div className="flex min-w-0 items-center gap-2"><dt className="shrink-0"><QrCode className="size-4 text-muted-foreground" aria-hidden="true" /><span className="sr-only">Pedido</span></dt><dd className="truncate font-mono">{order.code}</dd></div>
+        {pickDate(order.placedAt) && <div className="flex min-w-0 items-center gap-2"><dt className="shrink-0"><CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" /><span className="sr-only">Fecha del pedido</span></dt><dd>{pickDate(order.placedAt)}</dd></div>}
+        {order.customer?.city && <div className="flex min-w-0 items-center gap-2"><dt className="shrink-0"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" /><span className="sr-only">Ciudad de envío</span></dt><dd className="truncate">{order.customer.city}</dd></div>}
+        {order.customer?.phone && <div className="flex min-w-0 items-center gap-2"><dt className="shrink-0"><Phone className="size-4 text-muted-foreground" aria-hidden="true" /><span className="sr-only">Teléfono</span></dt><dd className="tabular-nums">{order.customer.phone}</dd></div>}
+        <div className="flex min-w-0 items-center gap-2 font-medium sm:col-span-2" role="status" data-scan-progress>
+            <dt className="sr-only">Avance</dt>
+            <dd>{left > 0 ? `${summary.scanned} de ${summary.pairs} pares validados · faltan ${left}` : `Pedido completo: ${summary.pairs} de ${summary.pairs} pares`}</dd>
+        </div>
+    </dl>;
+}
+
 function PickCard({ order, selected, onSelect, onScan }: { order: PickOrder; selected: boolean; onSelect: () => void; onScan: () => void }) {
     const summary = pickSummary(order);
     const products = [...new Set(order.lines.map(line => line.productName || line.sku))];
@@ -84,9 +101,16 @@ function PickCard({ order, selected, onSelect, onScan }: { order: PickOrder; sel
     const shoes = [...new Map(order.lines.map(line => [line.productName || line.sku, line])).values()];
     return <li className={`flex items-stretch gap-2 rounded-lg border bg-card transition ${selected ? 'border-primary ring-2 ring-primary/30' : 'hover:border-primary/50'}`} data-pick-order={order.code}>
         <button type="button" onClick={onSelect} aria-pressed={selected} className="min-w-0 flex-1 space-y-2 p-3 text-left">
-            <span className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-sm font-semibold">{order.code}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[summary.status]}`} data-pick-status={summary.status}>
+            {/* ECOMM-149: cliente y fecha del pedido; el código queda como dato secundario (sirve para buscar). */}
+            <span className="flex items-start justify-between gap-2">
+                <span className="min-w-0 space-y-0.5">
+                    <span className="block truncate text-sm font-semibold" title={order.customer?.name || order.code} data-pick-customer>{order.customer?.name || 'Cliente sin nombre'}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        {pickDate(order.placedAt) && <span className="inline-flex items-center gap-1" data-pick-date><CalendarDays className="size-3.5" aria-hidden="true" />{pickDate(order.placedAt)}</span>}
+                        <span className="font-mono">{order.code}</span>
+                    </span>
+                </span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[summary.status]}`} data-pick-status={summary.status}>
                     {summary.status === 'IN_PROGRESS' ? `${PICK_STATUS_LABELS.IN_PROGRESS} ${summary.scanned}/${summary.pairs}` : PICK_STATUS_LABELS[summary.status]}
                 </span>
             </span>
@@ -102,7 +126,7 @@ function PickCard({ order, selected, onSelect, onScan }: { order: PickOrder; sel
                 <span className="tabular-nums text-muted-foreground">{summary.scanned}/{summary.pairs} pares</span>
             </span>
         </button>
-        <button type="button" onClick={onScan} disabled={summary.status === 'READY' || summary.status === 'BLOCKED'} aria-label={`Escanear pares del pedido ${order.code} con la cámara`}
+        <button type="button" onClick={onScan} disabled={summary.status === 'READY' || summary.status === 'BLOCKED'} aria-label={`Escanear pares del pedido de ${order.customer?.name || order.code} con la cámara`}
             title={summary.status === 'READY' ? 'Pedido alistado' : summary.status === 'BLOCKED' ? 'Regulariza las perchas antes de alistar' : 'Escanear con la cámara'}
             className="flex w-14 shrink-0 items-center justify-center rounded-r-lg border-l text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent">
             <QrCode className="size-6" aria-hidden="true" />
@@ -125,8 +149,8 @@ function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmi
     return <Card data-pick-detail>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
             <div>
-                <CardTitle>Pedido {order.code}</CardTitle>
-                <p className="text-sm text-muted-foreground">{summary.scanned} de {summary.pairs} pares validados</p>
+                <CardTitle>{order.customer?.name || `Pedido ${order.code}`}</CardTitle>
+                <p className="text-sm text-muted-foreground">Pedido <span className="font-mono">{order.code}</span>{pickDate(order.placedAt) ? ` · ${pickDate(order.placedAt)}` : ''} · {summary.scanned} de {summary.pairs} pares validados</p>
             </div>
             <Button type="button" onClick={onCamera} disabled={summary.status === 'READY' || summary.status === 'BLOCKED'}><QrCode className="mr-1 size-4" />Escanear con la cámara</Button>
         </CardHeader>
@@ -188,6 +212,14 @@ export function PickingView() {
     const selected = orders.find(order => order.id === selectedId) ?? shown[0];
     const scanning = orders.find(order => order.id === scanningId);
     useEffect(() => { setFixed(null); setRejected(''); }, [selected?.id]);
+    // ECOMM-149: el modal de escaneo se cierra solo cuando todos los pares del pedido quedan validados (también si otro
+    // dispositivo terminó el pedido); se deja ver el recuadro verde un momento.
+    const scanningDone = Boolean(scanning) && pickComplete(scanning);
+    useEffect(() => {
+        if (!scanningDone) return;
+        const timer = window.setTimeout(() => setScanningId(''), 900);
+        return () => window.clearTimeout(timer);
+    }, [scanningDone]);
 
     /** Valida un par del pedido; devuelve si se validó, para que la cámara marque verde (y se cierre) o rojo. */
     async function scan(order: PickOrder, value: string): Promise<boolean> {
@@ -198,7 +230,11 @@ export function PickingView() {
             if (!target) throw new Error(`${found.sku} (${found.variantName}) no corresponde a un par pendiente del pedido ${order.code}.`);
             const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
             const done = response.scanWarehousePair.scanned >= response.scanWarehousePair.expected;
-            showActionToast(`Par validado en ${response.scanWarehousePair.shelfCode}: ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected}.${done ? ' Percha completa.' : ''}`, 'success');
+            // ECOMM-149: el modal de escaneo se cierra solo cuando el pedido completo queda alistado.
+            const summary = pickSummary(order);
+            const orderDone = summary.scanned + 1 >= summary.pairs;
+            if (orderDone) showActionToast(`Pedido de ${order.customer?.name || order.code} alistado: ${summary.pairs} de ${summary.pairs} pares.`, 'success');
+            else showActionToast(`Par validado en ${response.scanWarehousePair.shelfCode}: ${response.scanWarehousePair.scanned} de ${response.scanWarehousePair.expected}. Faltan ${summary.pairs - summary.scanned - 1} del pedido.`, 'success');
             setCode('');
             if (done) setFixed(null);
             await client.invalidateQueries({ queryKey: ['warehouse-picking', activeChannel?.id] });
@@ -235,13 +271,15 @@ export function PickingView() {
         <Dialog open={Boolean(scanning)} onOpenChange={open => { if (!open) setScanningId(''); }}>
             <DialogContent className="sm:max-w-3xl" data-pick-scanner>
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2"><QrCode className="size-5" aria-hidden="true" />Escanear pares · Pedido {scanning?.code}</DialogTitle>
-                    <DialogDescription>Apunta al QR de cada caja. Al validarse un par, la cámara se cierra; si no corresponde al pedido, se marca en rojo.</DialogDescription>
+                    <DialogTitle className="flex items-center gap-2"><QrCode className="size-5" aria-hidden="true" />Escanear pares · {scanning?.customer?.name || `Pedido ${scanning?.code}`}</DialogTitle>
+                    <DialogDescription>Apunta al QR de cada caja. La cámara sigue abierta hasta validar todos los pares del pedido; si un par no corresponde, se marca en rojo.</DialogDescription>
                 </DialogHeader>
+                {/* ECOMM-149: cliente del pedido y avance, además del código. */}
+                {scanning && <ScanCustomer order={scanning} />}
                 {/* ECOMM-169: a la izquierda la cámara; a la derecha (debajo en el celular), los zapatos por escanear con su foto. */}
                 {scanning && <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
                     <div className="min-w-0 space-y-3">
-                        <CodeScanner kinds={['qr']} continuous closeOnSuccess autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} onClose={() => setScanningId('')} label="Abrir la cámara" />
+                        <CodeScanner kinds={['qr']} continuous autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} label="Abrir la cámara" hint="Apunta a cada caja; la cámara sigue abierta hasta completar el pedido" />
                         {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200" data-pick-rejected>
                             <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}
                         </p>}

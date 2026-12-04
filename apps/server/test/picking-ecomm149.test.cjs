@@ -36,7 +36,8 @@ test('ECOMM-149: el QR va a la percha fijada si es de su variante; si no corresp
 
 test('ECOMM-149: tarjetas con botón de QR, cámara en un diálogo y alerta visible si no corresponde', () => {
     const page = read('src/plugins/warehouse/dashboard/picking-view.tsx');
-    assert.match(page, /aria-label=\{`Escanear pares del pedido \$\{order\.code\} con la cámara`\}/);
+    // La revisión del 2026-12-04 nombra al cliente; el código queda como respaldo si el pedido no tiene nombre.
+    assert.match(page, /aria-label=\{`Escanear pares del pedido de \$\{order\.customer\?\.name \|\| order\.code\} con la cámara`\}/);
     assert.match(page, /<QrCode className="size-6" aria-hidden="true" \/>/);
     assert.match(page, /<Dialog open=\{Boolean\(scanning\)\}/);
     assert.match(page, /throw new Error\(`\$\{found\.sku\} \(\$\{found\.variantName\}\) no corresponde a un par pendiente del pedido \$\{order\.code\}\.`\)/);
@@ -47,4 +48,22 @@ test('ECOMM-149: tarjetas con botón de QR, cámara en un diálogo y alerta visi
     assert.match(scanner, /scanRejected\(\);\s*setFlash\(true\);/);
     assert.match(scanner, /✗ NO CORRESPONDE/);
     assert.match(read('src/plugins/shared/dashboard/scan-feedback.ts'), /navigator\.vibrate\?\.\(\[220, 90, 220\]\)/);
+});
+
+test('ECOMM-149 (revisión 2026-12-04): tarjetas con cliente y fecha; el modal de escaneo muestra al cliente y espera todo el pedido', () => {
+    const { pickComplete, pickDate } = require('../src/plugins/warehouse/dashboard/pick-orders');
+    const line = (scanned, quantity) => ({ id: 'l', variantId: 'v', sku: 'S', productName: 'Bota', productCode: '', variantName: '', quantity, scanned, unlocated: 0, shelves: [] });
+    const order = { id: '1', code: 'ABC', state: 'PaymentSettled', placedAt: '2026-12-03T19:05:00Z', customer: { name: 'María José Peña' }, lines: [line(1, 2), line(0, 1)] };
+    assert.equal(pickComplete(order), false, 'con pares pendientes el modal sigue abierto');
+    assert.equal(pickComplete({ ...order, lines: [line(2, 2), line(1, 1)] }), true);
+    assert.ok(matchesPickOrder(order, 'maria jose'), 'busca por cliente sin tildes');
+    assert.ok(matchesPickOrder(order, 'ABC'));
+    assert.match(pickDate(order.placedAt), /2026/);
+    assert.equal(pickDate('no-es-fecha'), '');
+    const page = read('src/plugins/warehouse/dashboard/picking-view.tsx');
+    assert.match(page, /data-pick-customer>\{order\.customer\?\.name \|\| 'Cliente sin nombre'\}/);
+    assert.match(page, /data-pick-date/);
+    assert.match(page, /\{scanning && <ScanCustomer order=\{scanning\} \/>\}/);
+    assert.match(read('src/plugins/warehouse/api/warehouse.graphql.ts'), /type WarehousePickOrder \{ id: ID! code: String! state: String! placedAt: DateTime! customer: WarehousePickCustomer!/);
+    assert.match(read('src/plugins/warehouse/services/warehouse.service.ts'), /\.leftJoinAndSelect\('ord\.customer', 'customer'\)/);
 });

@@ -9,7 +9,9 @@ export const warehouseAdminApi = gql`
     type WarehousePickLine { id: ID! variantId: ID! sku: String! "ECOMM-145" productName: String! productCode: String! variantName: String! quantity: Int! scanned: Int! unlocated: Int! shelves: [WarehousePickShelf!]! "Foto del calzado (ECOMM-169): la de la variante o, si no tiene, la del producto." featuredAsset: Asset "ECOMM-180" attributes: WarehousePickAttributes! }
     "ECOMM-180: atributos del par para encontrarlo en la percha; vacíos si la variante no tiene esa opción."
     type WarehousePickAttributes { talla: String! color: String! capellada: String! suela: String! }
-    type WarehousePickOrder { id: ID! code: String! state: String! lines: [WarehousePickLine!]! }
+    "ECOMM-149: cliente del pedido en Alistamiento: nombre, ciudad y provincia de envío, y teléfono."
+    type WarehousePickCustomer { name: String! city: String! phone: String! }
+    type WarehousePickOrder { id: ID! code: String! state: String! placedAt: DateTime! customer: WarehousePickCustomer! lines: [WarehousePickLine!]! }
     type WarehouseScanResult { id: ID! scanned: Int! expected: Int! shelfCode: String! }
     type WarehouseKardexEntry {
         id: ID! createdAt: DateTime! type: String! quantity: Int! sku: String! modelCode: String variantId: ID!

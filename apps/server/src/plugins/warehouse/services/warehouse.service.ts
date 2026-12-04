@@ -731,6 +731,8 @@ export class WarehouseService {
             .leftJoinAndSelect('variant.featuredAsset', 'variantAsset').leftJoinAndSelect('product.featuredAsset', 'productAsset')
             // ECOMM-180: talla, color, capellada y suela, de las opciones de la variante.
             .leftJoinAndSelect('variant.options', 'option').leftJoinAndSelect('option.group', 'optionGroup').leftJoinAndSelect('option.translations', 'optionTranslation')
+            // ECOMM-149: cliente y fecha en las tarjetas y en el modal de escaneo.
+            .leftJoinAndSelect('ord.customer', 'customer')
             .where('ord.state IN (:...states)', { states: ['PaymentSettled', 'PartiallyFulfilled'] })
             .orderBy('ord.createdAt', 'DESC').take(40).getMany();
         const allocations = await this.connection.getRepository(ctx, Allocation).createQueryBuilder('movement')
@@ -741,6 +743,13 @@ export class WarehouseService {
         const scanRows = await this.connection.getRepository(ctx, WarehousePickScan).find({ where: orders.length ? orders.map(o => ({ orderId: Number(o.id) })) : [{ orderId: -1 }] });
         return orders.map(order => ({
             id: order.id, code: order.code, state: order.state,
+            // ECOMM-149: quién compró y cuándo, para reconocer el pedido sin su código. Solo nombre, ciudad y teléfono.
+            placedAt: order.orderPlacedAt ?? order.createdAt,
+            customer: {
+                name: [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' ') || order.shippingAddress?.fullName || '',
+                city: [order.shippingAddress?.city, order.shippingAddress?.province].filter(Boolean).join(', '),
+                phone: order.shippingAddress?.phoneNumber || order.customer?.phoneNumber || '',
+            },
             lines: order.lines.filter(line => !line.sellerChannelId || String(line.sellerChannelId) === String(profile.channel.id)).map(line => {
                 const shelves = shelfRows.map(shelf => ({
                     shelfId: shelf.id, code: shelf.code,
