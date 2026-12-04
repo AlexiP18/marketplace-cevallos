@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {parsePreferences, toggleSaved} from '../../src/features/shopping/preferences-model.mjs';
+import {favoritesKey, parseFavorites, parsePreferences, toggleSaved, withoutLegacyFavorites} from '../../src/features/shopping/preferences-model.mjs';
 
 const shoe = {id: '1', name: 'Samba', slug: 'samba-1'};
 test('los sonidos vienen activados y solo se apagan si el comprador lo eligió (ECOMM-115)', () => {
@@ -31,4 +31,19 @@ test('guardar y retirar no duplica productos y limita el almacenamiento', () => 
     const saved = Array.from({length: 35}, (_, n) => ({id:String(n),name:'Par',slug:`par-${n}`}));
     assert.equal(parsePreferences(JSON.stringify({saved})).saved.length, 30);
     assert.equal(toggleSaved(saved.slice(0,30), {...shoe,id:'new'}).length, 30);
+});
+
+test('cada cuenta tiene su propia lista de favoritos y sin sesión no hay lista (ECOMM-140)', () => {
+    assert.equal(favoritesKey('12'), 'cevallos.favorites.v1.12');
+    assert.notEqual(favoritesKey('12'), favoritesKey('13'));
+    for (const id of [null, undefined, '', 12, '../12', 'a'.repeat(65), '12.13']) assert.equal(favoritesKey(id), null);
+});
+test('la lista de una cuenta usa las mismas reglas que la anterior', () => {
+    const photo = 'https://res.cloudinary.com/demo/image/upload/samba.jpg';
+    assert.deepEqual(parseFavorites(JSON.stringify([{...shoe, image: photo}, shoe, {...shoe, id: '2', slug: '../x'}])), [{...shoe, image: photo}]);
+    for (const raw of [null, '{bad', '{"saved":[]}', '42']) assert.deepEqual(parseFavorites(raw), []);
+});
+test('la lista compartida anterior se descarta y se conserva el sonido (ECOMM-140)', () => {
+    assert.equal(withoutLegacyFavorites(JSON.stringify({sound: false, soundChosen: true, saved: [shoe]})), '{"sound":false,"soundChosen":true}');
+    for (const raw of [null, '{bad', '[]', '{"sound":true}']) assert.equal(withoutLegacyFavorites(raw), null);
 });

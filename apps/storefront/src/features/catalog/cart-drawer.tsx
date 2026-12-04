@@ -20,6 +20,9 @@ import { money } from "./model";
 import { useSignedIn } from "@/features/authentication/session-store";
 import { useLoginRequired } from "@/features/authentication/login-required";
 import { ProductThumbnail } from "@/features/shopping/widgets";
+import { cartLineAttributes } from "./cart-line-model.mjs";
+
+const LINE_LABELS = { color: "lineColor", talla: "lineSize", capellada: "lineUpper", suela: "lineSole" } as const;
 function Clock({
   reservation,
 }: {
@@ -165,26 +168,44 @@ export function CartDrawer({
                       t("workshop", { id })}
                   </h3>
                   <ul>
-                    {lines.map((line) => (
-                      <li key={line.id} className="flex gap-3 border-b p-3 text-sm">
-                        <ProductThumbnail
-                          src={line.productVariant.featuredAsset?.preview ?? line.productVariant.product.featuredAsset?.preview}
-                          name={line.productVariant.name}
-                        />
-                        <div className="min-w-0 flex-1">
-                        <p>{line.productVariant.name}</p>
-                        <div className="mt-1 flex justify-between gap-2 font-mono text-xs">
-                          <span>
-                            {line.productVariant.sku} ·{" "}
-                            {t("pairs", { count: line.quantity })}
-                          </span>
-                          <span>
-                            {money(line.linePriceWithTax, order.currencyCode)}
-                          </span>
-                        </div>
-                        </div>
-                      </li>
-                    ))}
+                    {lines.map((line) => {
+                      const attributes = cartLineAttributes(line.productVariant.options);
+                      return (
+                        <li key={line.id} className="flex gap-3 border-b p-3 text-sm last:border-b-0">
+                          <ProductThumbnail
+                            src={line.productVariant.featuredAsset?.preview ?? line.productVariant.product.featuredAsset?.preview}
+                            name={line.productVariant.name}
+                          />
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 break-words font-semibold leading-snug">
+                                {line.productVariant.product.name || line.productVariant.name}
+                              </p>
+                              <span className="shrink-0 font-mono font-semibold">
+                                {money(line.linePriceWithTax, order.currencyCode)}
+                              </span>
+                            </div>
+                            {/* ECOMM-140: características del par, como en el alistamiento de bodega. */}
+                            {attributes.length > 0 && (
+                              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                                {attributes.map((attribute) => (
+                                  <div key={attribute.key} className="min-w-0">
+                                    <dt className="text-muted-foreground">{t(LINE_LABELS[attribute.key])}</dt>
+                                    <dd className="break-words font-medium">{attribute.value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            )}
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="rounded-full bg-muted px-2 py-0.5 font-medium">
+                                {t("lineQuantity", { count: line.quantity })}
+                              </span>
+                              <span className="font-mono text-muted-foreground">{line.productVariant.sku}</span>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ))}

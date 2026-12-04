@@ -19,6 +19,45 @@ export function safeSavedImage(value) {
     }
 }
 
+/** Clave del navegador con las preferencias del dispositivo (sonido). Desde ECOMM-140 ya no guarda favoritos. */
+export const PREFERENCES_KEY = 'cevallos.shopping.v1';
+
+/**
+ * ECOMM-140: los favoritos se guardan por cuenta. Antes vivían en `PREFERENCES_KEY`, compartidos por todos los
+ * clientes que iniciaban sesión en el mismo navegador. Sin un ID de cliente válido no hay clave: sin sesión no hay
+ * favoritos.
+ * @param {unknown} customerId @returns {string | null}
+ */
+export function favoritesKey(customerId) {
+    return typeof customerId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(customerId) ? `cevallos.favorites.v1.${customerId}` : null;
+}
+
+/** Favoritos de una cuenta, con las mismas reglas que tenía la lista compartida. @returns {SavedProduct[]} */
+export function parseFavorites(raw) {
+    try {
+        const value = JSON.parse(raw || 'null');
+        return parsePreferences(JSON.stringify({saved: Array.isArray(value) ? value : []})).saved;
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * La lista compartida anterior no se puede atribuir a ninguna cuenta: se descarta y se conserva solo el sonido.
+ * Devuelve el texto a guardar, o `null` si no hay nada que limpiar.
+ */
+export function withoutLegacyFavorites(raw) {
+    try {
+        const value = JSON.parse(raw || 'null');
+        if (!value || typeof value !== 'object' || Array.isArray(value) || !('saved' in value)) return null;
+        const rest = {...value};
+        delete rest.saved;
+        return JSON.stringify(rest);
+    } catch {
+        return null;
+    }
+}
+
 /** @returns {{sound: boolean, soundChosen: boolean, saved: SavedProduct[]}} */
 export function parsePreferences(raw) {
     try {

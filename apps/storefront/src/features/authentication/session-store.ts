@@ -7,27 +7,33 @@ import {useEffect, useSyncExternalStore} from 'react';
  * carrito lateral y menú móvil). Lo publica `SessionSync`, un componente de servidor del encabezado que se vuelve a
  * dibujar al iniciar o cerrar sesión. Es solo para la interfaz: el servidor sigue exigiendo sesión para comprar.
  *
- * `null` mientras no se sabe (primer dibujo); los componentes lo tratan como «sin sesión».
+ * ECOMM-140: también publica el ID del cliente, para guardar los favoritos de cada cuenta por separado en el mismo
+ * navegador. `undefined` mientras no se sabe (primer dibujo); los componentes lo tratan como «sin sesión».
  */
-let signedIn: boolean | null = null;
+let customer: string | null | undefined;
 const listeners = new Set<() => void>();
 
-function subscribe(listener: () => void) {
+export function subscribeSession(listener: () => void) {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
 }
 
-export function publishSession(value: boolean) {
-    if (signedIn === value) return;
-    signedIn = value;
+/** ID del cliente con sesión, `null` sin sesión, `undefined` mientras no se sabe. */
+export function getSessionCustomer() {
+    return customer;
+}
+
+export function publishSession(customerId: string | null) {
+    if (customer === customerId) return;
+    customer = customerId;
     listeners.forEach(listener => listener());
 }
 
 export function useSignedIn() {
-    return useSyncExternalStore(subscribe, () => signedIn, () => null);
+    return useSyncExternalStore(subscribeSession, () => customer === undefined ? null : customer !== null, () => null);
 }
 
-export function SessionPublisher({signedIn: value}: {signedIn: boolean}) {
-    useEffect(() => { publishSession(value); }, [value]);
+export function SessionPublisher({customerId}: {customerId: string | null}) {
+    useEffect(() => { publishSession(customerId); }, [customerId]);
     return null;
 }

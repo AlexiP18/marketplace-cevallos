@@ -69,7 +69,7 @@ export async function addCatalogItems(
 }
 export async function catalogCart() {
   const doc = parse(
-    "query CatalogCart{activeOrder{id code state totalQuantity totalWithTax currencyCode marketplaceReservations{id expiresAt serverTime status} lines{id quantity linePriceWithTax marketplaceWorkshop productVariant{id name sku featuredAsset{preview} product{featuredAsset{preview}}}}}}",
+    "query CatalogCart{activeOrder{id code state totalQuantity totalWithTax currencyCode marketplaceReservations{id expiresAt serverTime status} lines{id quantity linePriceWithTax marketplaceWorkshop productVariant{id name sku featuredAsset{preview} options{name group{code}} product{name featuredAsset{preview}}}}}}",
   ) as unknown as TadaDocumentNode<
     { activeOrder: CartOrder | null },
     Record<string, never>
@@ -113,7 +113,9 @@ export interface CartOrder {
       name: string;
       sku: string;
       featuredAsset: { preview: string } | null;
-      product: { featuredAsset: { preview: string } | null };
+      /** ECOMM-140: color, talla, capellada y suela del par en el carrito lateral. */
+      options: { name: string; group: { code: string } | null }[];
+      product: { name: string; featuredAsset: { preview: string } | null };
     };
   }[];
 }
