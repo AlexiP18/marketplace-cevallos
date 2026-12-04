@@ -218,6 +218,9 @@ export const config: VendureConfig = {
         }),
         DashboardPlugin.init({
             route: 'dashboard',
+            // ECOMM-188: con un Vite de desarrollo en 5173 el plugin le reenvía /dashboard. El stack E2E local fija otro
+            // puerto sin servidor para servir el build compilado, como en producción.
+            viteDevServerPort: Number(process.env.DASHBOARD_VITE_PORT) || undefined,
             appDir: IS_DEV
                 ? path.join(__dirname, '../dist/dashboard')
                 : path.join(__dirname, 'dashboard'),

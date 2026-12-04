@@ -11,6 +11,8 @@ function watchErrors(page: Page) {
     const errors: string[] = [];
     page.on('console', message => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
     page.on('pageerror', error => errors.push(`pageerror: ${error.message}`));
+    // La consola de Chrome no dice qué recurso falló: se registra cada respuesta 4xx/5xx con su URL.
+    page.on('response', response => { if (response.status() >= 400) errors.push(`http ${response.status()}: ${response.url()}`); });
     return errors;
 }
 

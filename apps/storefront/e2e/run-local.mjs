@@ -3,7 +3,8 @@
  * Uso, desde la raíz: `npm run build && npm run test:e2e`.
  *
  * 1. Copia la base de desarrollo en una base temporal (`vendure_e2e_<marca>`), igual que test/run-isolated.cjs.
- * 2. Inicia la API compilada (apps/server/dist, con el dashboard) y `next start` de la tienda en puertos propios.
+ * 2. Inicia la API compilada (apps/server/dist, con el dashboard compilado, no el Vite de desarrollo) y `next start` de la
+ *    tienda en puertos propios. Las fotos salen de la API en 127.0.0.1, así que se permite esa IP en el optimizador.
  * 3. Ejecuta Playwright con E2E_BASE_URL (tienda) y E2E_DASHBOARD_URL (API y /dashboard).
  * 4. Detiene los procesos, borra la base temporal y las claves de Redis con su prefijo.
  */
@@ -58,10 +59,15 @@ try {
     const restored = spawnSync('docker', ['exec', '-i', postgres, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', user, '-d', database], { input: dump, maxBuffer: 150 * 1024 * 1024 });
     if (restored.status !== 0) throw new Error(restored.stderr?.toString());
     console.log(`E2E: base temporal ${database}; API en :${API_PORT}, tienda en :${WEB_PORT}`);
-    api = start(process.execPath, ['dist/index.js'], server, { DB_NAME: database, PORT: String(API_PORT), REDIS_PREFIX: prefix });
+    // Un puerto sin servidor para Vite: el plugin del dashboard sirve dist/dashboard aunque haya un Vite de desarrollo en 5173.
+    const vitePort = Number(process.env.E2E_UNUSED_VITE_PORT || API_PORT + 2);
+    if (await fetch(`http://127.0.0.1:${vitePort}`).then(() => true, () => false)) throw new Error(`El puerto ${vitePort} debe estar libre (E2E_UNUSED_VITE_PORT).`);
+    api = start(process.execPath, ['dist/index.js'], server, { DB_NAME: database, PORT: String(API_PORT), REDIS_PREFIX: prefix, DASHBOARD_VITE_PORT: String(vitePort) });
     await waitFor(`http://127.0.0.1:${API_PORT}/dashboard/login`, api.child, api.log);
     web = start(process.execPath, [serverRequire.resolve('next/dist/bin/next', { paths: [storefront] }), 'start', '-p', String(WEB_PORT)], storefront, {
         NODE_ENV: 'production', VENDURE_SHOP_API_URL: `http://127.0.0.1:${API_PORT}/shop-api`,
+        // Las fotos salen de la API local (127.0.0.1); en producción vienen del dominio público.
+        STOREFRONT_ALLOW_LOCAL_IMAGES: '1',
     });
     await waitFor(`http://127.0.0.1:${WEB_PORT}/es`, web.child, web.log);
     const run = spawnSync(process.execPath, [serverRequire.resolve('@playwright/test/cli', { paths: [storefront] }), 'test', ...process.argv.slice(2)], {

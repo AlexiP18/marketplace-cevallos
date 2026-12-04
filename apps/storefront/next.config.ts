@@ -27,7 +27,9 @@ const nextConfig: NextConfig = {
     },
     images: {
         // This is necessary to display images from your local Vendure instance
-        dangerouslyAllowLocalIP: process.env.NODE_ENV !== 'production',
+        // ECOMM-188: el stack E2E local (`npm run test:e2e`) sirve las fotos desde la API en 127.0.0.1; solo ese
+        // ejecutor define STOREFRONT_ALLOW_LOCAL_IMAGES. En producción las fotos vienen del dominio público.
+        dangerouslyAllowLocalIP: process.env.NODE_ENV !== 'production' || process.env.STOREFRONT_ALLOW_LOCAL_IMAGES === '1',
         remotePatterns: [
             ...(process.env.VENDURE_SHOP_API_URL
                 ? [new URL('/assets/**', process.env.VENDURE_SHOP_API_URL)]

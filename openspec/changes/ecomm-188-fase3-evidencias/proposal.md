@@ -9,7 +9,7 @@ La revisión del kardex encontró un tercer defecto, anterior a este cambio: Ven
 - La estrategia de ubicaciones de Bodega calcula las liberaciones, ventas y cancelaciones con el saldo neto de cada percha para la línea (asignado menos liberado y vendido), no con las asignaciones originales.
 - La vista Kardex y la liberación de reservas restan las ventas con `-abs(quantity)`.
 - Prueba de integración aislada `partial-cancellation.integration.ts` que cancela por la Admin API un pedido sin pagar y otro pagado, y comprueba el invariante `stockOnHand >= stockAllocated >= 0` y el cuadre del kardex en cada percha.
-- Suite E2E con Playwright en la tienda (`npm run test:e2e`) y job manual `storefront-e2e` en GitLab CI.
+- Suite E2E con Playwright en la tienda (`npm run test:e2e`) y job manual `storefront-e2e` en GitLab CI. El stack local habilita las fotos de la API en 127.0.0.1 (`STOREFRONT_ALLOW_LOCAL_IMAGES`) y sirve el dashboard compilado aunque haya un Vite de desarrollo en 5173 (`DASHBOARD_VITE_PORT`); los valores por omisión no cambian.
 - `deploy/production/http-latency-production.mjs` acepta medir desde otro origen distinto del runner, cuenta errores HTTP sin cortar la medición cuando se pide y mide el tiempo base de red con `curl`.
 - Script `tools/evidence/sdd-metrics.mjs` con métricas descriptivas del repositorio.
 
@@ -19,4 +19,5 @@ La revisión del kardex encontró un tercer defecto, anterior a este cambio: Ven
 
 ## Impact
 - `apps/server/src/plugins/warehouse/warehouse-stock-location-strategy.ts`
+- `apps/server/src/vendure-config.ts`, `apps/storefront/next.config.ts`
 - `apps/server/test/`, `apps/storefront/e2e/`, `.gitlab-ci.yml`, `deploy/production/`, `tools/evidence/`
