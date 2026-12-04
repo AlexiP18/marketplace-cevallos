@@ -11,4 +11,5 @@ Paquete en `evidencias_cierre_calzarte_fase3/` (fuera del repositorio). Commit p
 - [x] 2.2 E2E contra el build de producción local: 4/4. El primer intento (0/4) falló por el entorno local; corregido en `49183df` sin cambiar las aserciones.
 - [x] 2.3 RNF-03 contra `https://marketplace-cevallos.com` desde Ecuador, 2026-12-04 de 15:47:04 a 15:49:17 UTC: 0/2250 (0,00 %) respuestas de 800 ms o más y 0/2250 (0,00 %) errores HTTP. Mediana TCP de 74 ms y TLS de 80 ms.
 - [x] 2.4 Métricas y suites: servidor 526/526, tienda 249/249, despliegue 28/28, `spec:validate` 26/26 y 145/145.
-- [ ] 2.5 Job `storefront-e2e` en GitLab: pendiente de publicar la rama (sesión de GitLab vencida).
+- [x] 2.5 Revisión de producción durante RNF-03: `87a7919`, último despliegue exitoso según GitLab (job 18621252156); no se leyó `deployed-revision` en la máquina.
+- [ ] 2.6 Job manual `storefront-e2e` en GitLab: sin ejecutar.
