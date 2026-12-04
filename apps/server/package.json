@@ -40,7 +40,8 @@
     "test:shipping": "node --test test/warehouse-shipping.test.cjs test/combined-shipping-preference.test.cjs",
     "test:security": "node --test test/jwt-token.test.cjs test/administrator-password.test.cjs",
     "test:coupons": "node test/run-isolated.cjs coupons.integration.ts",
-    "test:reputation-cases": "node test/run-isolated.cjs reputation-cases.integration.ts"
+    "test:reputation-cases": "node test/run-isolated.cjs reputation-cases.integration.ts",
+    "test:partial-cancellation": "node test/run-isolated.cjs partial-cancellation.integration.ts"
   },
   "dependencies": {
     "@formepdf/core": "0.25.0",

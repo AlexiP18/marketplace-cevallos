@@ -809,10 +809,11 @@ export class WarehouseService {
         if (filter.userId) { params.push(Number(filter.userId)); predicates.push(`note."actorUserId" = $${params.length}`); }
         params.push(take, skip);
         const rows = await this.connection.getRepository(ctx, WarehouseMovementNote).query(`
+            -- ECOMM-188: Vendure guarda las ventas en negativo; -ABS() las resta del saldo físico y del reservado.
             WITH history AS (
-                SELECT movement.*, COALESCE(SUM(CASE movement."type" WHEN 'ADJUSTMENT' THEN movement."quantity" WHEN 'SALE' THEN -movement."quantity" WHEN 'CANCELLATION' THEN movement."quantity" ELSE 0 END)
+                SELECT movement.*, COALESCE(SUM(CASE movement."type" WHEN 'ADJUSTMENT' THEN movement."quantity" WHEN 'SALE' THEN -ABS(movement."quantity") WHEN 'CANCELLATION' THEN movement."quantity" ELSE 0 END)
                     OVER (PARTITION BY movement."productVariantId", movement."stockLocationId" ORDER BY movement."createdAt" DESC, movement."id" DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS later_physical,
-                    COALESCE(SUM(CASE movement."type" WHEN 'ALLOCATION' THEN movement."quantity" WHEN 'RELEASE' THEN -movement."quantity" WHEN 'SALE' THEN -movement."quantity" ELSE 0 END)
+                    COALESCE(SUM(CASE movement."type" WHEN 'ALLOCATION' THEN movement."quantity" WHEN 'RELEASE' THEN -movement."quantity" WHEN 'SALE' THEN -ABS(movement."quantity") ELSE 0 END)
                     OVER (PARTITION BY movement."productVariantId", movement."stockLocationId" ORDER BY movement."createdAt" DESC, movement."id" DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS later_allocated
                 FROM "stock_movement" movement
                 -- Auditoría P1: solo las ubicaciones del almacén, antes de las ventanas. Las ventanas van por variante y
