@@ -143,3 +143,35 @@ test('el job conserva el informe parcial como artefacto y termina con error', as
         assert.ok('runner' in report);
     } finally { await store.close(); await rm(dir, { recursive: true, force: true }); }
 });
+
+test('ECOMM-188: con continueOnError los errores HTTP se cuentan por fila y la medición sigue', async () => {
+    // Sondeo + 2 calentamientos; la 6.ª y la 9.ª solicitudes fallan con 502.
+    let count = 0;
+    const store = await fakeStore((req, res, body) => { count++; if (count === 6 || count === 9) { res.writeHead(502); res.end(); } else healthy(req, res, body); });
+    try {
+        const report = await runCampaign({ baseUrl: store.url, levels: [1], samples: 10, warmups: 2, continueOnError: true, origin: 'el equipo local' });
+        assert.equal(report.complete, true);
+        assert.equal(report.results.length, 5);
+        const first = report.results[0];
+        assert.deepEqual([first.attempts, first.samples, first.errors], [10, 8, 2]);
+        assert.equal(first.errorRate, 0.2);
+        assert.equal(report.errors, 2);
+        assert.equal(report.attempts, 50);
+        assert.equal(report.samples, 48);
+        assert.equal(report.errorMessages.length, 2);
+        assert.match(report.scope, /desde el equipo local/);
+    } finally { await store.close(); }
+});
+
+test('ECOMM-188: el tiempo del servidor (elapsedMs) se resume aparte del tiempo extremo a extremo', async () => {
+    const store = await fakeStore(healthy);
+    try {
+        const report = await runCampaign({ baseUrl: store.url, levels: [1], samples: 4, warmups: 0 });
+        const cover = report.results.find(row => row.name.startsWith('catálogo: portada'));
+        assert.deepEqual([cover.serverSamples, cover.serverP50Ms, cover.serverP95Ms, cover.serverMaxMs], [4, 1, 1, 1]);
+        const page = report.results.find(row => row.name.startsWith('tienda: página'));
+        assert.deepEqual([page.serverSamples, page.serverP50Ms], [0, null]);
+        assert.equal(report.results.find(row => row.name.startsWith('mixto')).serverSamples, 3);
+        assert.equal(report.errors, 0);
+    } finally { await store.close(); }
+});
