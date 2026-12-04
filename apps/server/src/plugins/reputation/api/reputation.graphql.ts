@@ -113,6 +113,16 @@ export const reputationAdminApi = gql`
         sellerStrikeId: ID
     }
 
+    "Revisión del 2026-12-04: aviso en vivo del GAD Cevallos cuando un taller registra un strike a un cliente."
+    type ReputationNotices {
+        "Último strike a un cliente; el navegador lo guarda para avisar solo lo posterior."
+        latestId: ID
+        "Strikes vigentes a clientes posteriores a afterId (sin afterId, los de los últimos 7 días); hasta 10."
+        strikes: [ReputationStrike!]!
+        "Reportes y reclamos que esperan decisión."
+        openCases: Int!
+    }
+
     input ReportCustomerInput {
         orderCode: String!
         category: String!
@@ -161,6 +171,8 @@ export const reputationAdminApi = gql`
         reputationCases(status: String): [ReputationCase!]!
         "ECOMM-173: imagen o PDF del comprobante de un reporte (data URL); solo el GAD Cevallos."
         reputationCaseProof(id: ID!): String!
+        "Solo el GAD Cevallos: strikes nuevos a clientes y casos abiertos, para el aviso del dashboard."
+        reputationNotices(afterId: ID): ReputationNotices!
     }
 
     extend type Mutation {

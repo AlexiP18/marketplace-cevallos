@@ -209,6 +209,12 @@
     "claimDecisionUpheld": "GAD Cevallos upheld your claim and gave the workshop a strike",
     "claimDecisionDismissed": "GAD Cevallos dismissed the claim",
     "reputationSuspended": "GAD Cevallos suspended your account while it reviews a report. Contact GAD Cevallos to review your case.",
-    "claimOrderPlaceholder": "E.g. K1PYE98JWDAS6F66"
+    "claimOrderPlaceholder": "E.g. K1PYE98JWDAS6F66",
+    "strikeNoticeTitle": "{count, plural, one {You received a strike} other {You received # strikes}}",
+    "strikeNoticeLevel": "{remaining, plural, =0 {You have {active} of {max} active strikes and your account is blocked.} one {You have {active} of {max} active strikes. # more blocks your account.} other {You have {active} of {max} active strikes. # more block your account.}}",
+    "strikeNoticeAppeal": "Appeal this strike",
+    "strikeNoticeAppealHelp": "If you disagree, appeal: GAD Cevallos reviews your claim with the order details and the workshop’s account, and decides.",
+    "strikeNoticeView": "View my reputation",
+    "strikeNoticeDismiss": "Got it"
   }
 }

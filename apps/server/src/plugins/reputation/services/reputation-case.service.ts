@@ -159,6 +159,12 @@ export class ReputationCaseService {
         return rows.map(row => this.view(row));
     }
 
+    /** Casos abiertos que esperan la decisión del GAD Cevallos (aviso del dashboard, revisión del 2026-12-04). */
+    async openCount(ctx: RequestContext): Promise<number> {
+        this.reputation.assertSuperadmin(ctx);
+        return this.repo(ctx).count({ where: { status: 'OPEN' } });
+    }
+
     /** Imagen o PDF del comprobante de un reporte (data URL), solo para el GAD Cevallos. */
     async caseProof(ctx: RequestContext, id: ID): Promise<string> {
         this.reputation.assertSuperadmin(ctx);

@@ -15,6 +15,12 @@ export class AdminReputationResolver {
     }
 
     @Allow(Permission.SuperAdmin) @Query()
+    async reputationNotices(@Ctx() ctx: RequestContext, @Args('afterId') afterId?: ID | null) {
+        const [notices, openCases] = await Promise.all([this.reputation.customerStrikeNotices(ctx, afterId), this.cases.openCount(ctx)]);
+        return { ...notices, openCases };
+    }
+
+    @Allow(Permission.SuperAdmin) @Query()
     reputationCaseProof(@Ctx() ctx: RequestContext, @Args('id') id: ID) {
         return this.cases.caseProof(ctx, id);
     }

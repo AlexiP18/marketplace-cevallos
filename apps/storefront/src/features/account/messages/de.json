@@ -209,6 +209,12 @@
     "claimDecisionUpheld": "Das GAD Cevallos hat dir recht gegeben und der Werkstatt einen Strike gegeben",
     "claimDecisionDismissed": "Das GAD Cevallos hat die Beschwerde abgewiesen",
     "reputationSuspended": "Das GAD Cevallos hat dein Konto während der Prüfung einer Meldung gesperrt. Wende dich an das GAD Cevallos, um deinen Fall zu klären.",
-    "claimOrderPlaceholder": "z. B. K1PYE98JWDAS6F66"
+    "claimOrderPlaceholder": "z. B. K1PYE98JWDAS6F66",
+    "strikeNoticeTitle": "{count, plural, one {Du hast einen Strike erhalten} other {Du hast # Strikes erhalten}}",
+    "strikeNoticeLevel": "{remaining, plural, =0 {Du hast {active} von {max} aktiven Strikes und dein Konto ist gesperrt.} one {Du hast {active} von {max} aktiven Strikes. Noch # bis zur Sperrung deines Kontos.} other {Du hast {active} von {max} aktiven Strikes. Noch # bis zur Sperrung deines Kontos.}}",
+    "strikeNoticeAppeal": "Strike anfechten",
+    "strikeNoticeAppealHelp": "Wenn du nicht einverstanden bist, fechte ihn an: Das GAD Cevallos prüft deine Beschwerde mit den Bestelldaten und der Stellungnahme der Werkstatt und entscheidet.",
+    "strikeNoticeView": "Meine Reputation ansehen",
+    "strikeNoticeDismiss": "Verstanden"
   }
 }
