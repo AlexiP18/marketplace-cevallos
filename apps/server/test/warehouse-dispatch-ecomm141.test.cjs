@@ -117,3 +117,9 @@ test('ECOMM-141: aviso al iniciar sesión y API del despacho', () => {
     assert.match(page, /max-h-\[70vh\] space-y-2 overflow-y-auto/);
     assert.match(page, /const order = list\.find\(item => item\.id === selected\) \?\? list\[0\];/, 'por defecto, el primero');
 });
+
+test('ECOMM-146 (revisión 2026-12-04): las tarjetas de «Despachados» muestran la fecha del despacho', () => {
+    const page = fs.readFileSync(path.join(__dirname, '..', 'src/plugins/warehouse/dashboard/dispatch-page.tsx'), 'utf8');
+    assert.match(page, /tab === 'SHIPPED' && item\.operation\.delivery\?\.date && <span[^>]*data-dispatch-date>/);
+    assert.match(page, /Despachado el \{dateTime\(item\.operation\.delivery\.date\)\}/);
+});
