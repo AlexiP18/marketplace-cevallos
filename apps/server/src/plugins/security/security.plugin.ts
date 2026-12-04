@@ -1,6 +1,7 @@
-import { MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { MiddlewareConsumer, NestModule, OnApplicationBootstrap } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import { ConfigService, PluginCommonModule, VendurePlugin } from '@vendure/core';
+import { ConfigService, I18nService, PluginCommonModule, VendurePlugin } from '@vendure/core';
+import { AUTHENTICATION_MESSAGES_ES } from './authentication-messages';
 import { administratorPasswordPlugin } from './api/administrator-password.plugin';
 import { AdministratorPasswordResolver, administratorPasswordApiExtensions } from './api/administrator-password.resolver';
 import { JwtApiMiddleware } from './api/jwt-api.middleware';
@@ -28,8 +29,11 @@ import { SECURITY_OPTIONS, SecurityOptions } from './security.options';
     adminApiExtensions: { schema: administratorPasswordApiExtensions, resolvers: [AdministratorPasswordResolver] },
     compatibility: '^3.7.0',
 })
-export class SecurityPlugin implements NestModule {
-    constructor(private config: ConfigService) {}
+export class SecurityPlugin implements NestModule, OnApplicationBootstrap {
+    constructor(private config: ConfigService, private i18n: I18nService) {}
+    onApplicationBootstrap() {
+        this.i18n.addTranslation('es', { errorResult: AUTHENTICATION_MESSAGES_ES });
+    }
     configure(consumer: MiddlewareConsumer) {
         const { adminApiPath, shopApiPath } = this.config.apiOptions;
         consumer.apply(JwtApiMiddleware).forRoutes(adminApiPath, shopApiPath);

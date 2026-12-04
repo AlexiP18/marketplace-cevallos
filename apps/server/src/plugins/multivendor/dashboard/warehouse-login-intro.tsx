@@ -1,4 +1,5 @@
-import { useAuth } from '@vendure/dashboard';
+import { toast, useAuth } from '@vendure/dashboard';
+import { useEffect } from 'react';
 
 export function MarketplaceLoginBrand() {
     return <div className="calzarte-login-brand mx-auto w-fit rounded-xl bg-white px-6 py-4">
@@ -13,8 +14,23 @@ export function MarketplaceToolbarBrand() {
     </span>;
 }
 
+/**
+ * ECOMM-148: el formulario de login de Vendure muestra el error con `toast.error` en un efecto que se repite cuando
+ * termina la verificación, así que el mismo aviso salía dos veces. Mientras la pantalla de login está abierta, los
+ * avisos de error con el mismo texto comparten un id y el segundo reemplaza al primero. Al salir se restaura.
+ */
+function useSingleLoginErrorToast() {
+    useEffect(() => {
+        const original = toast.error;
+        toast.error = ((message, data) =>
+            original(message, typeof message === 'string' && data?.id === undefined ? { ...data, id: `login-error:${message}` } : data)) as typeof toast.error;
+        return () => { toast.error = original; };
+    }, []);
+}
+
 export function WarehouseLoginIntro() {
     const { authenticationError } = useAuth();
+    useSingleLoginErrorToast();
     return <div className="calzarte-login-intro space-y-3 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">GAD Cevallos Hub</p>
         <h1 className="text-2xl font-semibold tracking-tight">Tu espacio de gestión</h1>
