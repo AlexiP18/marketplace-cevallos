@@ -111,14 +111,14 @@ async function main(){
         async function levels():Promise<Level[]>{
             const rows=await connection.rawConnection.query(`
                 SELECT s."stockLocationId" AS location,s."stockOnHand" AS "onHand",s."stockAllocated" AS allocated,
-                    COALESCE((SELECT sum(CASE m.type WHEN 'ADJUSTMENT' THEN m.quantity WHEN 'SALE' THEN -m.quantity WHEN 'CANCELLATION' THEN m.quantity WHEN 'RETURN' THEN m.quantity ELSE 0 END)
+                    COALESCE((SELECT sum(CASE m.type WHEN 'ADJUSTMENT' THEN m.quantity WHEN 'SALE' THEN -abs(m.quantity) WHEN 'CANCELLATION' THEN m.quantity WHEN 'RETURN' THEN m.quantity ELSE 0 END)
                         FROM stock_movement m WHERE m."productVariantId"=s."productVariantId" AND m."stockLocationId"=s."stockLocationId"),0)::int AS "kardexOnHand",
-                    COALESCE((SELECT sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -m.quantity ELSE 0 END)
+                    COALESCE((SELECT sum(CASE m.type WHEN 'ALLOCATION' THEN m.quantity WHEN 'RELEASE' THEN -m.quantity WHEN 'SALE' THEN -abs(m.quantity) ELSE 0 END)
                         FROM stock_movement m WHERE m."productVariantId"=s."productVariantId" AND m."stockLocationId"=s."stockLocationId"),0)::int AS "kardexAllocated"
                 FROM stock_level s WHERE s."productVariantId"=$1 ORDER BY s."stockLocationId"`,[variant.id]);
             return rows.map((row:any)=>({location:Number(row.location),onHand:Number(row.onHand),allocated:Number(row.allocated),kardexOnHand:Number(row.kardexOnHand),kardexAllocated:Number(row.kardexAllocated)}));
         }
-        const lineHeld=async(lineId:string)=>Number((await connection.rawConnection.query(`SELECT COALESCE(sum(CASE type WHEN 'ALLOCATION' THEN quantity WHEN 'RELEASE' THEN -quantity WHEN 'SALE' THEN -quantity ELSE 0 END),0)::int AS held FROM stock_movement WHERE "orderLineId"=$1`,[lineId]))[0].held);
+        const lineHeld=async(lineId:string)=>Number((await connection.rawConnection.query(`SELECT COALESCE(sum(CASE type WHEN 'ALLOCATION' THEN quantity WHEN 'RELEASE' THEN -quantity WHEN 'SALE' THEN -abs(quantity) ELSE 0 END),0)::int AS held FROM stock_movement WHERE "orderLineId"=$1`,[lineId]))[0].held);
         const totalAllocated=(rows:Level[])=>rows.reduce((sum,row)=>sum+row.allocated,0);
         const lineMovements=async(lineId:string)=>(await connection.rawConnection.query(`SELECT type,"stockLocationId" AS location,quantity FROM stock_movement WHERE "orderLineId"=$1 ORDER BY id`,[lineId])).map((row:any)=>`${row.type}:${row.location}:${row.quantity}`);
 

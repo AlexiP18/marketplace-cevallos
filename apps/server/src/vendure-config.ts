@@ -36,6 +36,7 @@ import { RgeEmailGenerator } from './plugins/notifications/rge-email-generator';
 import { MarketplaceAllocationStrategy, MarketplaceSellerStrategy, marketplaceOrderProcess, marketplacePaymentProcess } from './plugins/marketplace/marketplace-strategies';
 import { warehouseFulfillmentProcess } from './plugins/warehouse/warehouse-fulfillment-process';
 import { WarehouseStockLocationStrategy } from './plugins/warehouse/warehouse-stock-location-strategy';
+import { useLocationQuantitiesInStockMovements } from './plugins/warehouse/stock-movement-quantities';
 import { createPayPalPaymentHandler, CredentialsCipher } from './plugins/payments';
 import { ChannelAssetNamingStrategy } from './plugins/media/channel-asset-naming-strategy';
 import { mediaStorageFactory } from './plugins/media/asset-storage';
@@ -43,6 +44,9 @@ import { MediaPlugin } from './plugins/media/media.plugin';
 import { RASTER_MIME_TYPES } from './plugins/media/raster-image';
 import 'dotenv/config';
 import path from 'path';
+
+// ECOMM-188: asientos de stock con la cantidad de cada percha (corrige Vendure 3.7.3); aplica al servidor y al Worker.
+useLocationQuantitiesInStockMovements();
 
 const IS_DEV = process.env.APP_ENV === 'dev';
 const configuredOrigins = process.env.CORS_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) || [];
