@@ -15,9 +15,10 @@ import {OrderPaymentPanel} from '@/features/checkout/order-payment';
 import {formatDate, formatTime} from '@/platform/i18n/format';
 import {useLocale, useTranslations} from 'next-intl';
 import type {ResultOf} from '@/platform/vendure/graphql';
-import type {GetOrderDetailQuery, OrderLineWorkshop, OrderProgress, OrderShippingDetail} from '@/features/account/graphql';
+import type {GetOrderDetailQuery, OrderLineWorkshop, OrderProgress, OrderShippingDetail, OrderWorkshopWhatsapp} from '@/features/account/graphql';
 import {linesByWorkshop, orderWorkshops, shippingCost, shippingParts} from '@/features/account/order-shipping.mjs';
 import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
+import {PaymentsConfirmed} from '@/features/orders/payment-notice';
 
 type OrderByCode = NonNullable<ResultOf<typeof GetOrderDetailQuery>['orderByCode']>;
 type OrderLineItem = OrderByCode['lines'][number];
@@ -25,7 +26,7 @@ type OrderDiscount = OrderByCode['discounts'][number];
 type OrderPayment = NonNullable<OrderByCode['payments']>[number];
 type OrderShippingLine = NonNullable<OrderByCode['shippingLines']>[number];
 type OrderAddress = NonNullable<OrderByCode['shippingAddress']>;
-type OrderExtras = {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress?: OrderProgress} | null;
+type OrderExtras = {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress?: OrderProgress; marketplaceWorkshopWhatsapp?: OrderWorkshopWhatsapp[]} | null;
 
 interface OrderDetailProps {
     orderPromise: Promise<{ data: ResultOf<typeof GetOrderDetailQuery>; token?: string }>;
@@ -101,6 +102,8 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
     const parts = shippingParts(shippingDetails);
     const turnHref = parts.community?.consolidator ? whatsappPayHref(parts.community.whatsapp, t('communityTurnMessage', {workshop: parts.community.consolidator, code: order.code})) : null;
     const lineGroups = linesByWorkshop(order.lines as OrderLineItem[], line => workshopInfo.get(line.id));
+    // ECOMM-189: WhatsApp de cada taller, solo si lo publica en su página.
+    const workshopWhatsapp = new Map((extras?.marketplaceWorkshopWhatsapp ?? []).map(item => [item.code, item.whatsapp]));
     const sameAddress = order.billingAddress && order.shippingAddress && JSON.stringify(order.billingAddress) === JSON.stringify(order.shippingAddress);
 
     return (
@@ -119,7 +122,8 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                             <div className="min-w-0 space-y-1">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden="true">{t('orderLabel')}</p>
                                 <h1 className="break-all font-mono text-2xl font-bold sm:text-3xl"><span className="sr-only">{t('orderLabel')} </span>{order.code}</h1>
-                                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                                {/* ECOMM-189: la fecha y la hora en una sola fila. */}
+                                <p className="flex items-center gap-1.5 text-sm text-muted-foreground sm:whitespace-nowrap" data-order-date>
                                     <CalendarDays className="size-4 shrink-0" aria-hidden="true"/>
                                     {t('placedOnAt', {date: formatDate(order.createdAt, 'long', locale), time: formatTime(order.createdAt, locale)})}
                                 </p>
@@ -162,6 +166,8 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                     <OrderPaymentPanel orderCode={order.code} variant="order" paymentSent={paymentSent} />
                 </section>
             </>}
+            {/* ECOMM-189: con todos los pagos confirmados, el bloque lo dice en lugar de «Tu pago está en revisión». */}
+            {!awaitingPayment && <PaymentsConfirmed orderCode={order.code} progress={extras?.marketplaceProgress ?? null}/>}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="min-w-0 lg:col-span-2 space-y-6">
                     <Card>
@@ -181,6 +187,10 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                                                 <span className="shrink-0 text-xs font-normal text-muted-foreground">{t('workshopPairs', {count: group.lines.reduce((sum, line) => sum + line.quantity, 0)})}</span>
                                             </h3>
                                         )}
+                                        {group.workshop && (() => {
+                                            const href = whatsappPayHref(workshopWhatsapp.get(group.workshop.code), t('workshopWhatsappMessage', {workshop: group.workshop.name, code: order.code}));
+                                            return href ? <div className="mb-3 flex justify-end" data-order-workshop-whatsapp><WhatsappPayLink href={href} label={t('workshopWhatsapp', {workshop: group.workshop.name})}/></div> : null;
+                                        })()}
                                         <ul className="divide-y">
                                             {group.lines.map((line: OrderLineItem) => {
                                                 return (

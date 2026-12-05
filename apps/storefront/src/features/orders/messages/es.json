@@ -82,6 +82,15 @@
     "shippedBodyMany": "Estos talleres ya despacharon tus pares:",
     "shippedHint": "En el detalle del pedido encuentras el transportista y el número de guía.",
     "shippedView": "Ver pedido",
-    "shippedOk": "Entendido"
+    "shippedOk": "Entendido",
+    "approvedTitle": "Pago aprobado",
+    "approvedTitleMany": "{count} talleres aprobaron tu pago",
+    "approvedBody": "{workshop} aprobó el comprobante del pedido {orderCode}. Ya puede alistar tus pares.",
+    "approvedBodyMany": "Estos talleres aprobaron tu comprobante y ya pueden alistar tus pares.",
+    "approvedHint": "Te avisaremos cuando despachen tu pedido.",
+    "confirmedTitle": "Todos los pagos fueron confirmados",
+    "confirmedBody": "Cada taller confirmó tu pago y alista tus pares. Te avisaremos cuando despachen.",
+    "confirmedBodySingle": "El taller confirmó tu pago y alista tus pares. Te avisaremos cuando despache.",
+    "confirmedToast": "Tus pares pasan al alistamiento."
   }
 }

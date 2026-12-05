@@ -14,11 +14,12 @@ export type ProofRejection = {
     workshopContact: {slug: string; whatsapp: string | null; email: string | null; phone: string | null} | null;
     rebuy: Array<{productVariantId: string; quantity: number}>;
 };
-export type WorkshopProgress = {orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection?: ProofRejection | null};
+/** `approvedAt` (ECOMM-189): cuándo aprobó el taller el comprobante; null con PayPal, sin pagar o cancelado. */
+export type WorkshopProgress = {orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection?: ProofRejection | null; approvedAt?: string | null};
 export type OrderProgress = {stage: OrderStage; workshops: WorkshopProgress[]};
 
 const progressQuery = parse(`query OrderProgress($code: String!) {
-    orderByCode(code: $code) { state marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned
+    orderByCode(code: $code) { state marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned approvedAt
         rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } } }
 }`) as unknown as TadaDocumentNode<{orderByCode: {state: string; marketplaceProgress: OrderProgress} | null}, {code: string}>;
 
@@ -53,12 +54,12 @@ export async function rebuyLines(lines: Array<{productVariantId: string; quantit
 }
 
 /** ECOMM-177: pedido de un taller para el aviso de despacho; `parentCode` es el pedido del comprador que lo agrupa. */
-export type ShipmentEntry = {orderCode: string; workshop: string; stage: OrderStage; parentCode: string};
+export type ShipmentEntry = {orderCode: string; workshop: string; stage: OrderStage; parentCode: string; approvedAt?: string | null};
 
 const recentProgressQuery = parse(`query RecentOrderProgress {
     activeCustomer { orders(options: {take: 10, sort: {createdAt: DESC}, filter: {state: {notEq: "AddingItems"}}}) {
-        items { code marketplaceProgress { workshops { orderCode workshop stage } } } } }
-}`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{code: string; marketplaceProgress: {workshops: Array<{orderCode: string; workshop: string; stage: OrderStage}>}}>}} | null}, Record<string, never>>;
+        items { code marketplaceProgress { workshops { orderCode workshop stage approvedAt } } } } }
+}`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{code: string; marketplaceProgress: {workshops: Array<{orderCode: string; workshop: string; stage: OrderStage; approvedAt: string | null}>}}>}} | null}, Record<string, never>>;
 
 /**
  * ECOMM-177: avance de los talleres de los 10 pedidos más recientes del comprador, para avisar en «Mis pedidos» cuando

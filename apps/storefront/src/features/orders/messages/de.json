@@ -82,6 +82,15 @@
     "shippedBodyMany": "Diese Werkstätten haben Ihre Paare versendet:",
     "shippedHint": "In den Bestelldetails finden Sie den Versanddienst und die Sendungsnummer.",
     "shippedView": "Bestellung ansehen",
-    "shippedOk": "Verstanden"
+    "shippedOk": "Verstanden",
+    "approvedTitle": "Zahlung bestätigt",
+    "approvedTitleMany": "{count} Werkstätten haben deine Zahlung bestätigt",
+    "approvedBody": "{workshop} hat den Beleg zur Bestellung {orderCode} bestätigt und kann deine Paare zusammenstellen.",
+    "approvedBodyMany": "Diese Werkstätten haben deinen Beleg bestätigt und können deine Paare zusammenstellen.",
+    "approvedHint": "Wir melden uns, sobald deine Bestellung versandt wird.",
+    "confirmedTitle": "Alle Zahlungen wurden bestätigt",
+    "confirmedBody": "Jede Werkstatt hat deine Zahlung bestätigt und stellt deine Paare zusammen. Wir melden uns beim Versand.",
+    "confirmedBodySingle": "Die Werkstatt hat deine Zahlung bestätigt und stellt deine Paare zusammen. Wir melden uns beim Versand.",
+    "confirmedToast": "Deine Paare gehen in die Zusammenstellung."
   }
 }

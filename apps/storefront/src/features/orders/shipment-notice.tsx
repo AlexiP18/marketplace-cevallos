@@ -10,6 +10,7 @@ import {Link} from '@/platform/i18n/navigation';
 import {playFeedback} from '@/features/shopping/preferences';
 import {readRecentShipments, type ShipmentEntry} from './progress-actions';
 import {SHIPPED_ANNOUNCED_KEY, shipmentsToAnnounce} from './shipment-rules.mjs';
+import {PaymentApprovedDialog, usePaymentApprovedNotice} from './payment-notice';
 
 /** Cada cuánto «Mis pedidos» revisa si algún taller despachó. */
 export const SHIPMENT_POLL_MS = 30000;
@@ -68,7 +69,7 @@ export function ShippedDialog({shipped, onClose, showOrderLink = false}: {shippe
     </Dialog>;
 }
 
-/** ECOMM-177: en «Mis pedidos», revisa cada 30 s los pedidos recientes y avisa si un taller despachó. */
+/** ECOMM-177: en «Mis pedidos», revisa cada 30 s los pedidos recientes y avisa si un taller despachó. ECOMM-189: y si aprobó el pago. */
 export function ShipmentWatcher() {
     const [entries, setEntries] = useState<ShipmentEntry[]>([]);
     useEffect(() => {
@@ -79,5 +80,9 @@ export function ShipmentWatcher() {
         return () => { active = false; window.clearInterval(timer); };
     }, []);
     const {shipped, close} = useShipmentNotice(entries);
-    return <ShippedDialog shipped={shipped} onClose={close} showOrderLink/>;
+    const approvals = usePaymentApprovedNotice(entries);
+    return <>
+        <ShippedDialog shipped={shipped} onClose={close} showOrderLink/>
+        {!shipped.length && <PaymentApprovedDialog approved={approvals.approved} onClose={approvals.close} showOrderLink/>}
+    </>;
 }

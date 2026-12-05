@@ -149,7 +149,7 @@
     "accountHolder": "Titular",
     "accountHolderId": "Cédula o RUC del titular",
     "proofStatusPending": "Comprobante enviado. El taller lo revisará; el pago aún no está aprobado.",
-    "orderPaidTitle": "Pago confirmado",
+    "orderPaidTitle": "Todos los pagos fueron confirmados",
     "orderPaidBody": "Cada taller confirmó tu pago. Te avisaremos por correo cuando despachen tu pedido.",
     "orderReviewTitle": "Tu pago está en revisión",
     "orderReviewBody": "Recibimos tus comprobantes. Cada taller los revisará y te avisaremos por correo. No tienes que volver a pagar.",

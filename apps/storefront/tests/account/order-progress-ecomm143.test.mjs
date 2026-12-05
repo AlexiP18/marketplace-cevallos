@@ -27,7 +27,7 @@ test('ECOMM-143: el distintivo del pedido muestra el avance y se actualiza solo'
     assert.match(badge, /window\.setInterval\(\(\) => \{\s*if \(document\.hidden\) return;/, 'consulta periódica, no con la pestaña oculta');
     assert.match(badge, /if \(result\.state !== state\.current\) \{ state\.current = result\.state; router\.refresh\(\); \}/, 'al cambiar el estado, se recarga el detalle');
     // ECOMM-147: también trae el rechazo del comprobante, si lo hubo.
-    assert.match(read('features/orders/progress-actions.ts'), /marketplaceProgress \{ stage workshops \{ orderCode workshop stage pairs scanned\s+rejection \{/);
+    assert.match(read('features/orders/progress-actions.ts'), /marketplaceProgress \{ stage workshops \{ orderCode workshop stage pairs scanned approvedAt\s+rejection \{/, 'ECOMM-189 agrega approvedAt');
     for (const locale of ['es', 'en', 'de']) {
         const {OrderProgress} = JSON.parse(read(`features/orders/messages/${locale}.json`));
         for (const stage of ['PENDING_PAYMENT', 'PAYMENT_REVIEW', 'PAYMENT_APPROVED', 'PICKING', 'SHIPPED', 'DELIVERED', 'CANCELLED']) assert.ok(OrderProgress[stage], `${locale}.${stage}`);

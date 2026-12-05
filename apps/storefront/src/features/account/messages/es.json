@@ -215,6 +215,8 @@
     "strikeNoticeAppeal": "Apelar este strike",
     "strikeNoticeAppealHelp": "Si no estás de acuerdo, apela: el GAD Cevallos revisa tu reclamo con los datos del pedido y la versión del taller, y decide.",
     "strikeNoticeView": "Ver mi reputación",
-    "strikeNoticeDismiss": "Entendido"
+    "strikeNoticeDismiss": "Entendido",
+    "workshopWhatsapp": "Escribir a {workshop} por WhatsApp",
+    "workshopWhatsappMessage": "Hola {workshop}, tengo una consulta sobre mis pares del pedido {code} en CalzArte."
   }
 }

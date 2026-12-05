@@ -161,6 +161,11 @@
     "proofRequiredHint": "Mit * markierte Felder sind Pflichtfelder.",
     "proofFileRequired": "Hänge den Beleg an (Bild oder PDF).",
     "referenceRequired": "Gib die Referenznummer ein (3 bis 100 Zeichen).",
-    "bankRequired": "Gib die Bank oder den Aussteller ein (3 bis 150 Zeichen)."
+    "bankRequired": "Gib die Bank oder den Aussteller ein (3 bis 150 Zeichen).",
+    "decreaseLine": "Ein Paar {name} weniger",
+    "increaseLine": "Ein Paar {name} mehr",
+    "removeLine": "{name} aus dem Warenkorb entfernen",
+    "removeLineShort": "Entfernen",
+    "cartLineError": "Das Paar konnte nicht geändert werden. Prüfe deine Verbindung und versuche es erneut."
   }
 }

@@ -82,6 +82,15 @@
     "shippedBodyMany": "These workshops have shipped your pairs:",
     "shippedHint": "The order details show the carrier and the tracking number.",
     "shippedView": "View order",
-    "shippedOk": "Got it"
+    "shippedOk": "Got it",
+    "approvedTitle": "Payment approved",
+    "approvedTitleMany": "{count} workshops approved your payment",
+    "approvedBody": "{workshop} approved the receipt for order {orderCode}. It can now pick your pairs.",
+    "approvedBodyMany": "These workshops approved your receipt and can now pick your pairs.",
+    "approvedHint": "We will let you know when your order ships.",
+    "confirmedTitle": "All payments were confirmed",
+    "confirmedBody": "Every workshop confirmed your payment and is picking your pairs. We will let you know when they ship.",
+    "confirmedBodySingle": "The workshop confirmed your payment and is picking your pairs. We will let you know when it ships.",
+    "confirmedToast": "Your pairs move on to picking."
   }
 }

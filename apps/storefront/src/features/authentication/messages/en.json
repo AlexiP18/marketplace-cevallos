@@ -66,16 +66,26 @@
     "accountVerified": "Account Verified!",
     "accountVerifiedMessage": "Your email has been successfully verified. You can now sign in to your account.",
     "verificationFailed": "Verification Failed",
-    "verificationFailedMessage": "Unable to verify your account. The verification link may have expired.",
+    "verificationFailedMessage": "The account could not be verified. The link expires after 15 minutes; request another one below.",
     "pending": {
       "title": "Check Your Email",
-      "message": "We've sent a verification link to your email address. Please check your inbox and click the link to verify your account.",
-      "spamNote": "Don't see the email? Check your spam folder or request a new verification link.",
+      "message": "We sent a link to your email. Open it within 15 minutes to verify your account.",
+      "spamNote": "If you can't find the email, check your spam folder or request another link below.",
       "goToSignIn": "Go to Sign In"
     },
     "loading": "Loading...",
     "loadingTitle": "Verifying Your Account",
-    "loadingMessage": "Please wait while we verify your email address..."
+    "loadingMessage": "Please wait while we verify your email address...",
+    "resend": {
+      "title": "Request another link",
+      "help": "The link expires after 15 minutes. Enter your account email and we will send a new one.",
+      "email": "Email",
+      "submit": "Send another link",
+      "sent": "If the email has an unverified account, we sent a new link. It expires in 15 minutes.",
+      "invalidEmail": "Enter a valid email, for example name@mail.com.",
+      "limited": "You already requested several links. Wait an hour and try again.",
+      "failed": "The link could not be sent. Check your connection and try again."
+    }
   },
   "LoginRequired": {
     "title": "Sign in to buy",

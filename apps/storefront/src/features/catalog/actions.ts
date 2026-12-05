@@ -11,6 +11,7 @@ import { validateEcuadorId } from "@/lib/ecuador-id";
 import { readFilters } from "./model";
 import { wholesaleAccess } from "./wholesale-access";
 import { cartErrorMessage } from "@/features/cart/cart-error";
+import { AdjustCartItemMutation, RemoveFromCartMutation } from "@/features/cart/graphql";
 /**
  * Lectura periódica del catálogo técnico, que solo se usa en Mayorista B2B: exige el mismo RUC registrado que la
  * página (ECOMM-117), para que no se pueda consultar llamando a la acción directamente.
@@ -66,6 +67,30 @@ export async function addCatalogItems(
     // ECOMM-131: si el carrito ya espera el pago, se explica qué hacer.
     message: (await Promise.all(errors.map((e) => cartErrorMessage(e)))).join(" "),
   };
+}
+/**
+ * ECOMM-189: cambiar la cantidad o quitar un par desde el carrito lateral. El servidor valida las existencias y la
+ * reserva; su mensaje se muestra junto al par.
+ */
+export async function changeCatalogCartLine(
+  lineId: string,
+  quantity: number,
+): Promise<{ error?: string }> {
+  if (!/^\d+$/.test(lineId) || !Number.isInteger(quantity) || quantity < 0 || quantity > 99)
+    throw Error("Cantidad inválida.");
+  try {
+    if (quantity === 0) {
+      const r = await mutate(RemoveFromCartMutation, { lineId }, { useAuthToken: true });
+      return { error: r.data.removeOrderLine.__typename === "Order" ? undefined : await cartErrorMessage(r.data.removeOrderLine) };
+    }
+    const r = await mutate(AdjustCartItemMutation, { lineId, quantity }, { useAuthToken: true });
+    return { error: r.data.adjustOrderLine.__typename === "Order" ? undefined : await cartErrorMessage(r.data.adjustOrderLine) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "" };
+  } finally {
+    updateTag("cart");
+    updateTag("active-order");
+  }
 }
 export async function catalogCart() {
   const doc = parse(

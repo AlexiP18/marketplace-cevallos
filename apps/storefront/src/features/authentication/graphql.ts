@@ -46,6 +46,19 @@ export const VerifyCustomerAccountMutation = graphql(`
     }
 `);
 
+/** ECOMM-189: otro enlace de verificación; Vendure responde igual exista o no la cuenta. */
+export const RefreshCustomerVerificationMutation = graphql(`
+    mutation RefreshCustomerVerification($emailAddress: String!) {
+        refreshCustomerVerification(emailAddress: $emailAddress) {
+            __typename
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
 export const RequestPasswordResetMutation = graphql(`
     mutation RequestPasswordReset($emailAddress: String!) {
         requestPasswordReset(emailAddress: $emailAddress) {

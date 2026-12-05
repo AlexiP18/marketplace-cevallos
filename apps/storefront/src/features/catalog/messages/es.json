@@ -161,6 +161,11 @@
     "proofRequiredHint": "Los campos con * son obligatorios.",
     "proofFileRequired": "Adjunta el comprobante (imagen o PDF).",
     "referenceRequired": "Escribe el número de referencia (de 3 a 100 caracteres).",
-    "bankRequired": "Escribe el banco o la entidad emisora (de 3 a 150 caracteres)."
+    "bankRequired": "Escribe el banco o la entidad emisora (de 3 a 150 caracteres).",
+    "decreaseLine": "Disminuir un par de {name}",
+    "increaseLine": "Aumentar un par de {name}",
+    "removeLine": "Quitar {name} del carrito",
+    "removeLineShort": "Quitar",
+    "cartLineError": "No se pudo cambiar el par. Revisa tu conexión e inténtalo de nuevo."
   }
 }
