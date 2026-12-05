@@ -137,6 +137,9 @@ export const config: VendureConfig = {
     authOptions: {
         tokenMethod: 'bearer',
         sessionDuration: '8h',
+        // ECOMM-189: el enlace de verificación de una cuenta nueva vence a los 15 minutos. Vendure usa el mismo plazo para
+        // restablecer la contraseña y para confirmar un cambio de correo.
+        verificationTokenDuration: '15m',
         passwordHashingStrategy: new BcryptPasswordHashingStrategy(),
         passwordValidationStrategy: new DefaultPasswordValidationStrategy({ minLength: 8, maxLength: 72 }),
         superadminCredentials: {

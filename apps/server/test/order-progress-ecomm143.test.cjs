@@ -26,8 +26,8 @@ test('ECOMM-143: con varios talleres, el avance es el del más atrasado y los ca
         { code: 'B', state: 'PaymentSettled', workshop: 'GUSMAR', pairs: 3, scanned: 5, proof: 'APPROVED' },
     ]);
     assert.deepEqual(progress, { stage: 'PICKING', workshops: [
-        { orderCode: 'A', workshop: 'Wonderland', stage: 'SHIPPED', pairs: 2, scanned: 2, rejection: null },
-        { orderCode: 'B', workshop: 'GUSMAR', stage: 'PICKING', pairs: 3, scanned: 3, rejection: null },
+        { orderCode: 'A', workshop: 'Wonderland', stage: 'SHIPPED', pairs: 2, scanned: 2, rejection: null, approvedAt: null },
+        { orderCode: 'B', workshop: 'GUSMAR', stage: 'PICKING', pairs: 3, scanned: 3, rejection: null, approvedAt: null },
     ] });
 });
 

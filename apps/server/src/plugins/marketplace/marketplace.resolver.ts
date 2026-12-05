@@ -16,7 +16,7 @@ import { PurchaseStateService } from './purchase-state.service';
 
 @Resolver('Order')
 export class MarketplaceOrderResolver {
-    constructor(private reservations: ReservationService, private warehouseProgress: WarehouseService, private purchases: PurchaseStateService) {}
+    constructor(private reservations: ReservationService, private warehouseProgress: WarehouseService, private purchases: PurchaseStateService, private storefronts: WorkshopStorefrontService) {}
     @ResolveField()
     marketplaceReservations(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.reservations.forOrder(ctx, order.id); }
     /** ECOMM-143: avance del pedido para el comprador (Shop API), por taller. */
@@ -25,6 +25,9 @@ export class MarketplaceOrderResolver {
     /** ECOMM-172: el principal de varios talleres se queda en «ArrangingPayment»; vale el de cada taller. */
     @ResolveField()
     marketplaceState(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.purchases.effectiveState(ctx, order); }
+    /** ECOMM-189: el pedido ya viene autorizado por la Shop API; el número es el que el taller publica en su página. */
+    @ResolveField()
+    marketplaceWorkshopWhatsapp(@Ctx() ctx: RequestContext, @Parent() order: Order) { return this.storefronts.orderWorkshopWhatsapp(ctx, order.id); }
 }
 
 /** ECOMM-147: contacto del taller que rechazó el comprobante; solo se consulta si hubo rechazo. */

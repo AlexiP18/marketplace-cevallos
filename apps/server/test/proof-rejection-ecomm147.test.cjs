@@ -50,7 +50,7 @@ test('ECOMM-147: el contacto del taller respeta lo que publica en su página', a
 test('ECOMM-147: el esquema expone el rechazo y el contacto solo se resuelve si lo hubo', () => {
     const schema = read('src/plugins/marketplace/marketplace.plugin.ts');
     assert.match(schema, /type MarketplaceProofRejection \{ reason: String! reviewedAt: DateTime workshopContact: MarketplaceWorkshopContact rebuy: \[MarketplaceRebuyLine!\]! \}/);
-    assert.match(schema, /rejection: MarketplaceProofRejection \}/);
+    assert.match(schema, /rejection: MarketplaceProofRejection "ECOMM-189: cuándo aprobó el taller el comprobante\." approvedAt: DateTime \}/);
     assert.match(read('src/plugins/marketplace/marketplace.resolver.ts'), /@Resolver\('MarketplaceProofRejection'\)/);
     assert.match(read('src/plugins/multivendor/multivendor.plugin.ts'), /exports: \[SellerProfileService, WorkshopStorefrontService\]/);
 });
