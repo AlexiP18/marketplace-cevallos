@@ -9,4 +9,4 @@
 
 ## Verificación
 - [x] 2.1 Pruebas del servidor y de la tienda, tipos, ESLint, build y `upgrade:validate`.
-- [ ] 2.2 Revisión en el navegador del carrito, la verificación y el detalle del pedido. Pendiente: la suite E2E (4/4) navega como visitante y no cubre estos recorridos con sesión.
+- No verificado: la revisión en el navegador del carrito, la verificación y el detalle del pedido con sesión. La suite E2E (4/4) navega como visitante y no cubre esos recorridos; queda pendiente en ECOMM-189.
