@@ -7,4 +7,4 @@
 ## Verificación
 - [x] 2.1 Pruebas del servidor, tipos del dashboard y build.
 - [x] 2.2 Prueba de integración aislada del despacho conjunto (`npm run test:community-dispatch`).
-- [ ] 2.3 Revisión en el dashboard con dos talleres y el almacén de turno.
+- No verificado: la revisión en el dashboard con dos talleres y el almacén de turno. El despacho conjunto se comprobó solo con la prueba de integración aislada (dos talleres, envío 8 SHIPPED, pedidos 100 y 101 Shipped con la guía COM-GUIA-1); queda pendiente en ECOMM-190.
