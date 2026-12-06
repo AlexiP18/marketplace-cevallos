@@ -24,8 +24,17 @@ export const warehouseAdminApi = gql`
     type WarehouseDispatchDocument { id: ID! createdAt: DateTime! kind: String! fileName: String! mimeType: String! size: Int! }
     type WarehouseDispatchCarrier { id: ID! name: String! kind: String! trackingUrl: String! }
     type WarehouseDispatchShipping { weightKg: Float! carrierId: ID carrier: String price: Int community: Boolean! consolidator: String }
+    "ECOMM-190: envío comunitario del pedido: almacén de turno y si este almacén ya le entregó los pares."
+    type WarehouseDispatchCommunity { shipmentId: ID! status: String! consolidator: String! isConsolidator: Boolean! handedOver: Boolean! }
     "ECOMM-141: datos para despachar un pedido: lo elegido por el comprador, los transportistas del almacén y los documentos."
-    type WarehouseDispatchDetails { shipping: WarehouseDispatchShipping packageValue: Int! carriers: [WarehouseDispatchCarrier!]! documents: [WarehouseDispatchDocument!]! }
+    type WarehouseDispatchDetails { shipping: WarehouseDispatchShipping community: WarehouseDispatchCommunity packageValue: Int! carriers: [WarehouseDispatchCarrier!]! documents: [WarehouseDispatchDocument!]! }
+    "ECOMM-190: pedido de un taller en el envío comunitario. status: CANCELLED, AWAITING_PAYMENT, PICKING, NO_INVOICE, READY_TO_HAND_OVER, HANDED_OVER o SHIPPED."
+    type WarehouseCommunityOrder { orderId: ID! code: String! channelId: ID! workshop: String! state: String! pairs: Int! scanned: Int! invoice: Boolean! handedOver: Boolean! status: String! own: Boolean! }
+    "ECOMM-190: envío comunitario que consolida el almacén activo. blocker: lo que falta para despacharlo."
+    type WarehouseCommunityShipment {
+        id: ID! orderCode: String! createdAt: DateTime! status: String! trackingCode: String! carrierName: String! carrierPhone: String! destination: String!
+        totalWeightKg: Float! cost: Int! orders: [WarehouseCommunityOrder!]! documents: [WarehouseDispatchDocument!]! blocker: String
+    }
     "Importes en centavos y peso en kg."
     input WarehouseDispatchInput { carrierId: ID shippingCost: Int packageValue: Int weightKg: Float sendToCustomer: Boolean }
     input CreateWarehouseShelfInput { code: String! description: String sourceLocationId: ID }
@@ -43,6 +52,8 @@ export const warehouseAdminApi = gql`
         "Comprobantes de clientes del almacén activo pendientes de revisión."
         warehousePendingProofCount: Int!
         warehouseDispatchDetails(orderId: ID!): WarehouseDispatchDetails!
+        "ECOMM-190: envíos comunitarios que consolida el almacén activo."
+        warehouseCommunityDispatch: [WarehouseCommunityShipment!]!
         "Archivo de un documento del despacho, como data URL."
         warehouseDispatchDocument(id: ID!): String!
         warehouseShelves: [WarehouseShelf!]!
@@ -62,6 +73,12 @@ export const warehouseAdminApi = gql`
         "Guía de remisión o guía de envío (PDF, PNG o JPG), o factura electrónica (PDF o XML), como data URL de hasta 1 MB."
         addWarehouseDispatchDocument(orderId: ID!, kind: String!, fileName: String!, file: String!): WarehouseDispatchDocument!
         removeWarehouseDispatchDocument(id: ID!): Boolean!
+        "ECOMM-190: el taller entrega (o deshace la entrega de) sus pares al almacén de turno; exige pago, alistamiento y su factura."
+        handOverWarehouseCommunityOrder(orderId: ID!, handedOver: Boolean!): Boolean!
+        "ECOMM-190: guía de remisión, guía de envío o factura del almacén de turno para el envío comunitario."
+        addWarehouseCommunityDocument(shipmentId: ID!, kind: String!, fileName: String!, file: String!): WarehouseDispatchDocument!
+        "ECOMM-190: el almacén de turno despacha a la vez los pedidos de los talleres del envío comunitario."
+        dispatchWarehouseCommunityShipment(shipmentId: ID!, trackingCode: String!, sendToCustomer: Boolean): Boolean!
         "Envía al comprador, por correo, los datos del despacho y sus documentos."
         sendWarehouseDispatchDocuments(orderId: ID!): Boolean!
         createWarehouseShelf(input: CreateWarehouseShelfInput!): WarehouseShelf!

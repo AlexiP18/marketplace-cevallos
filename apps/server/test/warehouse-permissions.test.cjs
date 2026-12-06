@@ -9,7 +9,9 @@ const KEY = '__permissions__';
 const expected = {
     ManageWarehouseDispatch: ['warehouseDispatchOrders', 'warehousePendingProofCount', 'warehousePaymentProof', 'saveWarehousePaymentProof', 'reviewWarehousePayment', 'dispatchWarehouseOrder',
         // ECOMM-141: documentos del despacho y envío al cliente.
-        'warehouseDispatchDetails', 'warehouseDispatchDocument', 'addWarehouseDispatchDocument', 'removeWarehouseDispatchDocument', 'sendWarehouseDispatchDocuments'],
+        'warehouseDispatchDetails', 'warehouseDispatchDocument', 'addWarehouseDispatchDocument', 'removeWarehouseDispatchDocument', 'sendWarehouseDispatchDocuments',
+        // ECOMM-190: entrega al almacén de turno y despacho del envío comunitario.
+        'warehouseCommunityDispatch', 'handOverWarehouseCommunityOrder', 'addWarehouseCommunityDocument', 'dispatchWarehouseCommunityShipment'],
     ReadOrder: ['warehouseShelves', 'warehouseInventory', 'warehouseScanLookup', 'warehousePickOrders', 'warehouseKardex', 'warehouseKardexActors',
         // ECOMM-158: trabajo pendiente para el aviso de entrada; el servicio solo cuenta comprobantes a quien puede revisarlos.
         'warehousePendingWork'],

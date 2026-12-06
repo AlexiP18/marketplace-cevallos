@@ -23,6 +23,7 @@ import { orderProgress, type WorkshopOrderRow } from './order-progress';
 import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-document.entity';
 import { DISPATCH_DOCUMENT_LABELS, DISPATCH_DOCUMENT_LIMITS, missingDispatchDocuments, validateDispatchDocument } from './dispatch-document';
 import { MarketplaceShippingService } from '../../shipping/services/marketplace-shipping.service';
+import { CommunityShipmentService } from '../../shipping/services/community-shipment.service';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
 type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string };
@@ -47,6 +48,7 @@ export class WarehouseService {
         private sellerProfiles: SellerProfileService,
         private events: EventBus,
         private shipping: MarketplaceShippingService,
+        private community: CommunityShipmentService,
     ) {}
 
     private async operationalOrder(ctx: RequestContext, orderId: ID, lock = false) {
@@ -67,6 +69,16 @@ export class WarehouseService {
         await this.operationalOrder(ctx, orderId);
     }
 
+    /** ECOMM-190: pedido del almacén activo, bloqueado hasta el fin de la transacción, para la entrega al turno. */
+    lockedDispatchOrder(ctx: RequestContext, orderId: ID) {
+        return this.operationalOrder(ctx, orderId, true);
+    }
+
+    /** ECOMM-190: exige que el usuario administre o despache el almacén activo. */
+    async assertDispatchActor(ctx: RequestContext) {
+        await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
+    }
+
     async dispatchOrders(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
         const query = () => this.connection.getRepository(ctx, Order).createQueryBuilder('o')
@@ -84,6 +96,9 @@ export class WarehouseService {
         // Auditoría (P3): solo las operaciones de los pedidos listados, no todas las del canal.
         const records = orders.length ? await this.connection.getRepository(ctx, WarehouseOrderOperation).find({ where: { channelId: Number(ctx.channelId), orderId: In(orders.map(order => Number(order.id))) } }) : [];
         // ECOMM-146: pares escaneados y cuándo se terminó el alistamiento, para ordenar «Por despachar».
+        // ECOMM-190: pedidos de un envío comunitario, con el almacén de turno y si ya se le entregaron los pares.
+        const shipments = await this.community.forSellerOrders(ctx, orders.map(order => order.id));
+        const consolidators = new Map(await Promise.all([...new Set(shipments.values())].map(async shipment => [String(shipment.id), await this.community.consolidatorName(ctx, shipment)] as const)));
         const scans: Array<{ orderId: number; scanned: number; lastAt: Date }> = orders.length ? await this.connection.getRepository(ctx, WarehousePickScan).query(
             `SELECT "orderId", count(*)::int AS scanned, max("createdAt") AS "lastAt" FROM warehouse_pick_scan WHERE "orderId" = ANY($1::int[]) GROUP BY "orderId"`, [orders.map(order => Number(order.id))]) : [];
         return orders.filter(order => !order.lines.some(line => line.sellerChannelId && String(line.sellerChannelId) !== String(ctx.channelId))).map(order => ({
@@ -94,6 +109,12 @@ export class WarehouseService {
             phone: order.customer?.phoneNumber || order.shippingAddress?.phoneNumber || '', placedAt: order.orderPlacedAt ?? order.createdAt,
             lines: order.lines.map(line => ({ id: String(line.id), sku: line.productVariant.sku, name: line.productVariant.translations?.[0]?.name || line.productVariant.sku, quantity: line.quantity, total: line.proratedLinePriceWithTax })),
             operation: records.find(record => record.orderId === Number(order.id))?.details || {},
+            community: (() => {
+                const shipment = shipments.get(String(order.id));
+                return shipment ? { shipmentId: String(shipment.id), status: shipment.status, consolidator: consolidators.get(String(shipment.id)) ?? '',
+                    isConsolidator: String(shipment.consolidatorChannelId) === String(ctx.channelId),
+                    handedOver: shipment.participants.some(item => item.channelId === String(ctx.channelId) && item.handedOver) } : null;
+            })(),
             picking: (() => {
                 const total = order.lines.reduce((sum, line) => sum + line.quantity, 0);
                 const row = scans.find(scan => Number(scan.orderId) === Number(order.id));
@@ -121,6 +142,8 @@ export class WarehouseService {
                   JOIN order_line l ON l."orderId" = o.id
                   LEFT JOIN warehouse_order_operation op ON op."orderId" = o.id AND op."channelId" = $1
                  WHERE o.state = 'PaymentSettled' AND o.type <> 'Aggregate' AND (op.details -> 'delivery') IS NULL
+                   -- ECOMM-190: un pedido entregado al almacén de turno ya no espera el despacho de este almacén.
+                   AND (op.details -> 'handover') IS NULL
                    AND NOT EXISTS (SELECT 1 FROM order_line other WHERE other."orderId" = o.id AND other."sellerChannelId" IS NOT NULL AND other."sellerChannelId" <> $1)
                  GROUP BY o.id
              ), scans AS (
@@ -352,6 +375,8 @@ export class WarehouseService {
             const scanned = await this.connection.getRepository(ctx, WarehousePickScan).count({ where: { orderLineId: Number(line.id) } });
             if (scanned < line.quantity) throw new UserInputError('Faltan pares por validar en el alistamiento.');
         }
+        // ECOMM-190: el pedido de un envío comunitario pendiente lo despacha el almacén de turno con los de los demás talleres.
+        if ((await this.community.forSellerOrder(ctx, order.id))?.status === 'PENDING') throw new UserInputError('Este pedido va en el envío comunitario: entrégalo al almacén de turno con tu factura electrónica.');
         // ECOMM-180: guía de remisión, guía de envío y factura electrónica son obligatorias.
         const documents = await this.connection.getRepository(ctx, WarehouseDispatchDocument).find({ select: { kind: true }, where: { channelId: Number(ctx.channelId), orderId: Number(order.id) } });
         const missingDocuments = missingDispatchDocuments(documents.map(document => document.kind));
@@ -409,7 +434,14 @@ export class WarehouseService {
     async dispatchDetails(ctx: RequestContext, orderId: ID) {
         const order = await this.operationalOrder(ctx, orderId);
         const shipping = await this.shipping.sellerOrderShipping(ctx, order).catch(() => null);
+        // ECOMM-190: en un envío comunitario, el taller entrega al almacén de turno en lugar de despachar.
+        const shipment = await this.community.forSellerOrder(ctx, order.id);
         return {
+            community: shipment && {
+                shipmentId: String(shipment.id), status: shipment.status, consolidator: await this.community.consolidatorName(ctx, shipment),
+                isConsolidator: String(shipment.consolidatorChannelId) === String(ctx.channelId),
+                handedOver: shipment.participants.some(item => item.channelId === String(ctx.channelId) && item.handedOver),
+            },
             shipping, packageValue: order.subTotalWithTax,
             carriers: await this.shipping.offeredCarriers(ctx).catch(() => []),
             documents: await this.dispatchDocuments(ctx, order.id),
@@ -451,6 +483,13 @@ export class WarehouseService {
 
     async removeDispatchDocument(ctx: RequestContext, id: ID) {
         const document = await this.ownDocument(ctx, id);
+        // ECOMM-190: con los pares entregados al almacén de turno, la factura va con el envío comunitario.
+        if (document.kind === 'FACTURA') {
+            const shipment = await this.community.forSellerOrder(ctx, document.orderId);
+            if (shipment?.status === 'PENDING' && shipment.participants.some(item => item.channelId === String(ctx.channelId) && item.handedOver)) {
+                throw new UserInputError('Ya entregaste los pares al almacén de turno. Deshaz la entrega para cambiar la factura.');
+            }
+        }
         await this.connection.getRepository(ctx, WarehouseDispatchDocument).delete({ id: document.id });
         return true;
     }

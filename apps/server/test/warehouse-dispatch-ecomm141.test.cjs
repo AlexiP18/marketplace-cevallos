@@ -23,7 +23,7 @@ test('ECOMM-141: guía en PDF o imagen y factura en PDF o XML del SRI, con conte
     assert.throws(() => validateDispatchDocument({ kind: 'GUIA_REMISION', fileName: 'g.pdf', file: big }), /1 MB/);
 });
 
-function dispatchService({ record = { details: {} }, docs = [] } = {}) {
+function dispatchService({ record = { details: {} }, docs = [], community = null } = {}) {
     const calls = [], events = [];
     const repos = {
         WarehousePickScan: { count: async () => 2 },
@@ -39,7 +39,7 @@ function dispatchService({ record = { details: {} }, docs = [] } = {}) {
         createFulfillment: async () => ({ id: 7 }),
     }, { transitionToState: async () => ({}) }, {}, {}, {}, { publish: async event => events.push(event) }, {
         offeredCarriers: async () => [{ id: '1', name: 'Servientrega', kind: 'COURIER', trackingUrl: 'https://rastreo.example/{guia}' }],
-    });
+    }, { forSellerOrder: async () => community });
     service.operationalOrder = async () => ({ id: 5, code: 'ABC', state: 'PaymentSettled', payments: [{ state: 'Settled', amount: 5000 }], totalWithTax: 5000, lines: [{ id: 1, quantity: 2 }], customer: { emailAddress: 'cliente@example.com' } });
     return { service, record, calls, events, docs };
 }
@@ -59,6 +59,14 @@ test('ECOMM-141: el despacho guarda transportista de la lista, costo, peso y val
     assert.ok(events[0] instanceof DispatchDocumentsSentEvent);
     assert.deepEqual(events[0].documents.map(document => document.fileName), ['guia.pdf', 'envio.pdf', 'factura.xml']);
     assert.deepEqual(events[0].documents[0], { fileName: 'guia.pdf', mimeType: 'application/pdf', base64: pdf.split(',')[1] });
+});
+
+test('ECOMM-190: el pedido de un envío comunitario pendiente no se despacha por separado', async () => {
+    const docs = ['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'].map((kind, index) => ({ id: index + 1, kind, fileName: `${kind}.pdf`, mimeType: 'application/pdf', data: pdf }));
+    const pending = dispatchService({ docs, community: { status: 'PENDING', participants: [] } });
+    await assert.rejects(pending.service.dispatch(ctx, 5, 'Servientrega', 'G-1', {}), /Este pedido va en el envío comunitario: entrégalo al almacén de turno con tu factura electrónica\./);
+    const shipped = dispatchService({ docs, community: { status: 'SHIPPED', participants: [] } });
+    assert.equal(await shipped.service.dispatch(ctx, 5, 'Servientrega', 'G-1', {}), true, 'fuera de un envío pendiente sigue el despacho normal');
 });
 
 test('ECOMM-141/148: documentos solo con el pago confirmado, uno de cada tipo, y el envío exige el despacho', async () => {

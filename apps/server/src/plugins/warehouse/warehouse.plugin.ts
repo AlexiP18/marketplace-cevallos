@@ -7,6 +7,7 @@ import { WarehouseMovementNote } from './entities/warehouse-movement-note.entity
 import { WarehousePickScan } from './entities/warehouse-pick-scan.entity';
 import { WarehouseStockSubscriber } from './services/warehouse-stock.subscriber';
 import { WarehouseService } from './services/warehouse.service';
+import { CommunityDispatchService } from './services/community-dispatch.service';
 import { WarehouseOrderOperation } from './entities/warehouse-order-operation.entity';
 import { LabelingPlugin } from '../labeling/labeling.plugin';
 import { MultivendorPlugin } from '../multivendor/multivendor.plugin';
@@ -19,7 +20,7 @@ import { WarehouseReservation } from './services/warehouse-reservation';
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
     entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument],
-    providers: [WarehouseService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
+    providers: [WarehouseService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],
     adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver] },
     dashboard: './dashboard/index.tsx',

@@ -93,14 +93,19 @@ test('coordinación del envío comunitario: solo participantes, y solo el que co
     await service.sendMessage(as('3'), 1, ' Llevo los pares mañana ');
     assert.equal(messages[0].body, 'Llevo los pares mañana');
     assert.deepEqual(notices.map(item => item.channelId), [4], 'avisa a los demás, no a quien escribe');
-    await service.setHandover(as('3'), 1, true);
+    // ECOMM-190: la entrega al turno se registra desde «Pagos y despacho» con el canal del taller.
+    await service.recordHandover(as('3'), 1, '3', true);
     assert.equal(shipment.participants[1].handedOver, true);
     assert.deepEqual(locks, ['pessimistic_write'], 'marcar la entrega bloquea la fila: dos talleres pueden escribir a la vez');
-    await assert.rejects(service.markShipped(as('3'), 1, 'X1'), ForbiddenError, 'solo el que consolida registra la guía');
-    await assert.rejects(service.markShipped(as('4'), 1, '  '), /guía/);
-    await service.markShipped(as('4'), 1, 'SRV-1');
+    assert.equal(notices.at(-1).channelId, 4, 'avisa al almacén de turno');
+    await assert.rejects(service.recordHandover(as('3'), 1, '9', true), ForbiddenError, 'un taller ajeno no entrega');
+    await assert.rejects(service.lockConsolidated(as('3'), 1), ForbiddenError, 'solo el que consolida despacha');
+    const locked = await service.lockConsolidated(as('4'), 1);
+    await service.recordDispatched(as('4'), locked, 'SRV-1', ['Wonderland', 'GUSMAR']);
     assert.equal(shipment.status, 'SHIPPED');
-    await assert.rejects(service.setHandover(as('3'), 1, false), /pendiente/);
+    assert.equal(shipment.trackingCode, 'SRV-1');
+    assert.deepEqual(notices.at(-1).channelId, 3, 'avisa a los demás talleres');
+    await assert.rejects(service.recordHandover(as('3'), 1, '3', false), /pendiente/);
 });
 
 test('ECOMM-118 (revisión de la MR): migración inmutable, parte referencial y sin mensajes en envíos cancelados', () => {
@@ -111,7 +116,7 @@ test('ECOMM-118 (revisión de la MR): migración inmutable, parte referencial y 
     const service = fs.readFileSync(path.join(__dirname, '../src/plugins/shipping/services/community-shipment.service.ts'), 'utf8');
     assert.match(service, /tu parte \(en partes iguales con los demás talleres\)/, 'ECOMM-160: reparto en partes iguales');
     assert.doesNotMatch(service, /cobrada en tu pedido/);
-    const send = service.slice(service.indexOf('async sendMessage'), service.indexOf('async setHandover'));
+    const send = service.slice(service.indexOf('async sendMessage'), service.indexOf('async forSellerOrder'));
     assert.match(send, /if \(shipment\.status === 'CANCELLED'\) throw new UserInputError/);
 });
 

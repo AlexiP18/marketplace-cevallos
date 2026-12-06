@@ -107,8 +107,6 @@ export const shippingAdminApi = gql`
         "Marca como leídos los avisos indicados, o todos si no se indica ninguno. Devuelve los no leídos."
         markShippingNotificationsRead(ids: [ID!]): Int!
         sendCommunityShipmentMessage(id: ID!, body: String!): CommunityShipment!
-        setCommunityShipmentHandover(id: ID!, handedOver: Boolean!): CommunityShipment!
-        markCommunityShipmentShipped(id: ID!, trackingCode: String!): CommunityShipment!
     }
 `;
 

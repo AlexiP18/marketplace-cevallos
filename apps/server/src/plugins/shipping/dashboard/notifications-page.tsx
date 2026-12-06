@@ -22,27 +22,26 @@ const detailQuery = `query CommunityShipment($id: ID!) { communityShipment(id: $
 const unreadQuery = `query UnreadShippingNotifications { unreadShippingNotifications }`;
 const markRead = `mutation MarkShippingNotificationsRead($ids: [ID!]) { markShippingNotificationsRead(ids: $ids) }`;
 const sendMessage = `mutation SendCommunityShipmentMessage($id: ID!, $body: String!) { sendCommunityShipmentMessage(id: $id, body: $body) { id } }`;
-const setHandover = `mutation SetCommunityShipmentHandover($id: ID!, $handedOver: Boolean!) { setCommunityShipmentHandover(id: $id, handedOver: $handedOver) { id } }`;
-const markShipped = `mutation MarkCommunityShipmentShipped($id: ID!, $trackingCode: String!) { markCommunityShipmentShipped(id: $id, trackingCode: $trackingCode) { id } }`;
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const when = (value: string) => new Date(value).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
 const STATUS: Record<Shipment['status'], string> = { PENDING: 'Por despachar', SHIPPED: 'Despachado', CANCELLED: 'Cancelado' };
 
-/** Detalle de un envío comunitario: talleres, entrega de pares al que consolida, guía y mensajes (ECOMM-118). */
+/**
+ * Detalle de un envío comunitario: talleres, entrega de pares al que consolida, guía y mensajes (ECOMM-118). ECOMM-190:
+ * la entrega al turno y el despacho se registran en «Pagos y despacho», con la factura y las guías.
+ */
 function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }) {
     const client = useQueryClient();
     const { data, error, isLoading } = useQuery({ queryKey: ['community-shipment', id], queryFn: () => api.query(detailQuery, { id }) as Promise<{ communityShipment: Shipment }> });
     const [message, setMessage] = useState('');
-    const [tracking, setTracking] = useState('');
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState('');
     useActionToast(failure, setFailure, 'error');
     if (isLoading) return <p className="text-sm text-muted-foreground">Cargando…</p>;
     if (error || !data) return <p role="alert" className="text-sm text-destructive">{reason(error, 'No se pudo cargar el envío.')}</p>;
     const shipment = data.communityShipment;
-    const mine = shipment.participants.find(item => item.channelId === myChannelId);
     const pending = shipment.status === 'PENDING';
 
     async function run(action: () => Promise<unknown>, after?: () => void) {
@@ -63,7 +62,7 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
             <div><dt className="text-muted-foreground">Estado</dt><dd className="font-medium">{STATUS[shipment.status]}{shipment.trackingCode ? ` · guía ${shipment.trackingCode}` : ''}</dd></div>
         </dl>
         <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Taller</th><th>Peso</th><th>Su parte</th><th>Pares entregados</th></tr></thead>
+            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Taller</th><th>Peso</th><th>Su parte</th><th>Entregado al turno</th></tr></thead>
             <tbody>{shipment.participants.map(item => {
                 const consolidates = String(item.channelId) === String(shipment.consolidatorChannelId);
                 return <tr key={item.channelId} className="border-t">
@@ -74,16 +73,12 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
                 </tr>;
             })}</tbody>
         </table>
-        {pending && mine && !shipment.isConsolidator && <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={mine.handedOver} disabled={busy} onChange={event => void run(() => api.mutate(setHandover, { id, handedOver: event.target.checked }))} />
-            Ya entregué mis pares al taller que consolida
-        </label>}
-        {pending && shipment.isConsolidator && <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void run(() => api.mutate(markShipped, { id, trackingCode: tracking }), () => setTracking('')); }}>
-            <label className="text-sm font-medium">Número de guía del transportista
-                <input value={tracking} onChange={event => setTracking(event.target.value)} className="mt-1 h-9 w-64 rounded-md border bg-background px-3" />
-            </label>
-            <Button type="submit" disabled={busy || !tracking.trim()}>Marcar como despachado</Button>
-        </form>}
+        {pending && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 p-3 text-sm" data-community-dispatch-link>
+            <p className="min-w-0">{shipment.isConsolidator
+                ? 'Despacha el envío en Pagos y despacho → Envío comunitario, con las dos guías y tu factura.'
+                : 'Entrega tus pares al almacén de turno en Pagos y despacho, con tu factura electrónica.'}</p>
+            <Button type="button" variant="outline" size="sm" render={<Link to="/warehouse/dispatch" search={{ vista: shipment.isConsolidator ? 'comunitario' : 'despacho' } as never} />}>Ir a Pagos y despacho</Button>
+        </div>}
         <section className="space-y-2">
             <h3 className="text-sm font-semibold">Coordinación entre talleres</h3>
             {shipment.messages?.length
