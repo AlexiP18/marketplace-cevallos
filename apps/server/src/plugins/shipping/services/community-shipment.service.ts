@@ -211,9 +211,13 @@ export class CommunityShipmentService {
         const ids = [...new Set(orderIds.map(Number).filter(Number.isFinite))];
         if (!ids.length) return new Map();
         const rows: Array<{ orderId: number; shipmentId: number }> = await this.connection.getRepository(ctx, CommunityShipment).query(
+            // ECOMM-190: solo los pedidos de los talleres participantes. En un envío mixto (ECOMM-156), el taller que envía
+            // aparte comparte el pedido del comprador, pero no va en el envío comunitario.
             `SELECT child.id AS "orderId", shipment.id AS "shipmentId" FROM "order" child
                JOIN community_shipment shipment ON shipment."aggregateOrderId" = child."aggregateOrderId" AND shipment.status <> 'CANCELLED'
-              WHERE child.id = ANY($1::int[])`, [ids]);
+              WHERE child.id = ANY($1::int[])
+                AND EXISTS (SELECT 1 FROM order_line l WHERE l."orderId" = child.id
+                              AND shipment.participants @> jsonb_build_array(jsonb_build_object('channelId', l."sellerChannelId"::text)))`, [ids]);
         if (!rows.length) return new Map();
         const shipments = await this.connection.getRepository(ctx, CommunityShipment).find({ where: { id: In(rows.map(row => row.shipmentId)) } });
         return new Map(rows.flatMap(row => {
