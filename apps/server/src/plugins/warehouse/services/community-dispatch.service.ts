@@ -42,8 +42,8 @@ export class CommunityDispatchService {
               FROM "order" o
               LEFT JOIN LATERAL (SELECT l."sellerChannelId" FROM order_line l WHERE l."orderId" = o.id AND l."sellerChannelId" IS NOT NULL LIMIT 1) line ON true
               LEFT JOIN seller_profile sp ON sp."channelId" = line."sellerChannelId"
-             WHERE o."aggregateOrderId" = $1
-             ORDER BY o.id`, [shipment.aggregateOrderId]);
+             WHERE o."aggregateOrderId" = $1 AND line."sellerChannelId"::text = ANY($2::text[])
+             ORDER BY o.id`, [shipment.aggregateOrderId, shipment.participants.map(item => String(item.channelId))]);
         return rows.map(row => ({ ...row, handedOver: shipment.participants.some(item => item.channelId === row.channelId && item.handedOver) }));
     }
 
