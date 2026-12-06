@@ -89,7 +89,7 @@
     "total": "Total",
     "checkout": "Complete details and reserve",
     "editCart": "Edit cart quantities",
-    "proofTypeError": "Use PNG, JPG or PDF up to 512 KB.",
+    "proofTypeError": "Use a PNG, JPG or WebP image, or a PDF.",
     "proofReadError": "Could not read the file.",
     "proofLabel": "Payment receipt (wallet or transfer)",
     "proofTitle": "Payment receipt",
@@ -166,6 +166,13 @@
     "increaseLine": "Add one pair of {name}",
     "removeLine": "Remove {name} from the cart",
     "removeLineShort": "Remove",
-    "cartLineError": "The pair could not be changed. Check your connection and try again."
+    "cartLineError": "The pair could not be changed. Check your connection and try again.",
+    "proofSingleFile": "Upload a single file: the proof for this payment.",
+    "proofPdfTooLarge": "The PDF is larger than 512 KB. Upload it as a photo or screenshot: images are compressed automatically.",
+    "proofImageTooLarge": "The image is larger than 20 MB. Take a screenshot of the proof and upload it.",
+    "proofCompressError": "The image could not be compressed. Try a screenshot or a PDF up to 512 KB.",
+    "proofCompressing": "Compressing image…",
+    "proofFileHint": "One file only. Photos and screenshots are compressed automatically; a PDF, up to 512 KB.",
+    "proofCompressed": "Image compressed: {from} KB → {to} KB"
   }
 }

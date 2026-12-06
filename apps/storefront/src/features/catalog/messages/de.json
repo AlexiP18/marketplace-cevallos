@@ -89,7 +89,7 @@
     "total": "Gesamt",
     "checkout": "Daten ergänzen und reservieren",
     "editCart": "Warenkorbmengen bearbeiten",
-    "proofTypeError": "Verwende PNG, JPG oder PDF bis 512 KB.",
+    "proofTypeError": "Verwende ein PNG-, JPG- oder WebP-Bild oder ein PDF.",
     "proofReadError": "Die Datei konnte nicht gelesen werden.",
     "proofLabel": "Zahlungsbeleg (Geldbörse oder Überweisung)",
     "proofTitle": "Zahlungsbeleg",
@@ -166,6 +166,13 @@
     "increaseLine": "Ein Paar {name} mehr",
     "removeLine": "{name} aus dem Warenkorb entfernen",
     "removeLineShort": "Entfernen",
-    "cartLineError": "Das Paar konnte nicht geändert werden. Prüfe deine Verbindung und versuche es erneut."
+    "cartLineError": "Das Paar konnte nicht geändert werden. Prüfe deine Verbindung und versuche es erneut.",
+    "proofSingleFile": "Lade nur eine Datei hoch: den Beleg dieser Zahlung.",
+    "proofPdfTooLarge": "Das PDF ist größer als 512 KB. Lade es als Foto oder Screenshot hoch: Bilder werden automatisch komprimiert.",
+    "proofImageTooLarge": "Das Bild ist größer als 20 MB. Mache einen Screenshot des Belegs und lade ihn hoch.",
+    "proofCompressError": "Das Bild konnte nicht komprimiert werden. Versuche einen Screenshot oder ein PDF bis 512 KB.",
+    "proofCompressing": "Bild wird komprimiert …",
+    "proofFileHint": "Nur eine Datei. Fotos und Screenshots werden automatisch komprimiert; ein PDF bis 512 KB.",
+    "proofCompressed": "Bild komprimiert: {from} KB → {to} KB"
   }
 }

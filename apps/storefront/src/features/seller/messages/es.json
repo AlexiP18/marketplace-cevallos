@@ -106,7 +106,7 @@
     "businessNamePlaceholder": "Ej: Calzados Artesanales Los Andes",
     "businessNameHelp": "El nombre público con el que se identificará tu tienda.",
     "slugLabel": "Identificador URL (Slug) *",
-    "slugHelp": "Solo letras minúsculas, números y guiones. Será la dirección de tu canal propio.",
+    "slugHelp": "Se completa con el nombre comercial. Si lo cambias a mano, deja de seguirlo; bórralo para que vuelva a seguirlo. Solo letras minúsculas, números y guiones.",
     "addressLabel": "Dirección Física del Local o Taller *",
     "businessPhoneLabel": "Teléfono Celular Comercial *",
     "phoneHint": "Máximo 10 caracteres numéricos (Formato: 096 264 6958)",
@@ -258,6 +258,14 @@
     "paymentWallets": "Billeteras digitales",
     "bankNameHint": "Elige de la lista de instituciones financieras del marketplace.",
     "bankNameEmpty": "Ninguna institución coincide con tu búsqueda.",
-    "bankNameUnavailable": "No se pudo cargar la lista de instituciones. Recarga la página."
+    "bankNameUnavailable": "No se pudo cargar la lista de instituciones. Recarga la página.",
+    "errorToastTitle": "Revisa {count, plural, one {# campo} other {# campos}} antes de completar el registro",
+    "errorToastMore": "y {count, plural, one {# campo más} other {# campos más}}",
+    "secondaryFieldLabel": "{label} (cuenta secundaria)",
+    "rateLimitTitle": "Demasiados intentos de registro",
+    "rateLimitWait": "Por seguridad, el registro se pausa tras varios intentos seguidos. Tus datos siguen en el formulario: podrás enviarlo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
+    "rateLimitUnknown": "Por seguridad, el registro se pausa tras varios intentos seguidos. Tus datos siguen en el formulario: espera unos minutos y vuelve a enviarlo.",
+    "rateLimitReady": "Ya puedes volver a enviar el registro. Tus datos siguen en el formulario.",
+    "retryIn": "Reintentar en {time}"
   }
 }

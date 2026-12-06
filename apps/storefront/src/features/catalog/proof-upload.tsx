@@ -1,8 +1,10 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
-import { UploadCloud, FileCheck2, X } from "lucide-react";
+import { UploadCloud, FileCheck2, X, Loader2 } from "lucide-react";
 import type { ProofDraft } from "./purchase";
+import { kilobytes, proofFilePlan } from "./proof-rules.mjs";
+import { compressProofImage } from "./proof-compress";
 
 /**
  * Comprobante controlado por quien lo usa: el checkout mantiene uno por taller. La entidad financiera sugiere las
@@ -10,6 +12,9 @@ import type { ProofDraft } from "./purchase";
  *
  * ECOMM-133: archivo, referencia y entidad son obligatorios y están siempre a la vista; `errors` marca los que faltan
  * y el foco va al primero, con el mensaje junto a su campo.
+ *
+ * ECOMM-192: un solo archivo por comprobante. Una foto o captura de más de 300 KB se comprime en el navegador antes de
+ * guardarla en el borrador, así que se envía y se almacena la versión comprimida. Un PDF mantiene el tope de 512 KB.
  */
 export function ProofUpload({
   proof,
@@ -29,6 +34,8 @@ export function ProofUpload({
   const institutionList = `${id}-institutions`;
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [compressing, setCompressing] = useState(false);
+  const [compressed, setCompressed] = useState<{ from: number; to: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const selectButton = useRef<HTMLButtonElement>(null);
   const referenceInput = useRef<HTMLInputElement>(null);
@@ -39,14 +46,27 @@ export function ProofUpload({
     first?.focus();
   }, [errors]);
   const draft = (patch: Partial<ProofDraft>): ProofDraft => ({ file: "", type: "", name: "", reference: "", institution: "", ...proof, ...patch });
-  function read(file?: File) {
+  async function read(files?: FileList | null) {
+    const file = files?.[0];
     if (!file) return;
     setError("");
-    if (
-      !["image/png", "image/jpeg", "application/pdf"].includes(file.type) ||
-      file.size > 524288
-    ) {
-      setError(t("proofTypeError"));
+    setCompressed(null);
+    const plan = proofFilePlan(files);
+    if (plan === "too-many") return setError(t("proofSingleFile"));
+    if (plan === "type") return setError(t("proofTypeError"));
+    if (plan === "pdf-too-large") return setError(t("proofPdfTooLarge"));
+    if (plan === "image-too-large") return setError(t("proofImageTooLarge"));
+    if (plan === "compress") {
+      setCompressing(true);
+      try {
+        const result = await compressProofImage(file);
+        setProof(draft({ file: result.dataUrl, type: "image/jpeg", name: file.name.replace(/\.[^.]+$/, "") + ".jpg" }));
+        setCompressed({ from: kilobytes(file.size), to: kilobytes(result.size) });
+      } catch {
+        setError(t("proofCompressError"));
+      } finally {
+        setCompressing(false);
+      }
       return;
     }
     const reader = new FileReader();
@@ -69,7 +89,7 @@ export function ProofUpload({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          read(e.dataTransfer.files[0]);
+          void read(e.dataTransfer.files);
         }}
       >
         <UploadCloud className="mx-auto mb-2" aria-hidden="true" />
@@ -78,18 +98,27 @@ export function ProofUpload({
           type="button"
           onClick={() => input.current?.click()}
           className="min-h-11 rounded-md px-3 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          aria-describedby={errors.file ? `${id}-file-error` : undefined}
+          aria-describedby={errors.file ? `${id}-file-error ${id}-file-hint` : `${id}-file-hint`}
+          aria-busy={compressing || undefined}
         >
-          {t("proofSelect")} <span aria-hidden="true">*</span>
+          {compressing ? (
+            <span className="inline-flex items-center gap-2">
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              {t("proofCompressing")}
+            </span>
+          ) : (
+            <>{t("proofSelect")} <span aria-hidden="true">*</span></>
+          )}
         </button>
+        <p id={`${id}-file-hint`} className="mt-1 text-xs text-muted-foreground">{t("proofFileHint")}</p>
         <input
           ref={input}
           type="file"
           tabIndex={-1}
           className="sr-only"
           aria-label={t("proofFile")}
-          accept="image/png,image/jpeg,application/pdf"
-          onChange={(e) => read(e.target.files?.[0])}
+          accept="image/png,image/jpeg,image/webp,application/pdf"
+          onChange={(e) => void read(e.target.files)}
         />
       </div>
       {error && (
@@ -104,13 +133,21 @@ export function ProofUpload({
         <div data-openreplay-hidden="" className="space-y-2">
           <div className="flex items-center gap-2 text-sm">
             <FileCheck2 className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">{proof.name}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{proof.name}</span>
+              {compressed && (
+                <span className="block text-xs text-muted-foreground" data-proof-compressed>
+                  {t("proofCompressed", { from: compressed.from, to: compressed.to })}
+                </span>
+              )}
+            </span>
             <button
               type="button"
               className="grid size-11 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
               aria-label={t("proofRemove")}
               onClick={() => {
                 if (input.current) input.current.value = "";
+                setCompressed(null);
                 setProof(draft({ file: "", type: "", name: "" }));
               }}
             >

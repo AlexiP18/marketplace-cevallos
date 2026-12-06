@@ -106,7 +106,7 @@
     "businessNamePlaceholder": "z. B. Calzados Artesanales Los Andes",
     "businessNameHelp": "Der öffentliche Name, unter dem dein Shop erscheint.",
     "slugLabel": "URL-Kennung (Slug) *",
-    "slugHelp": "Nur Kleinbuchstaben, Zahlen und Bindestriche. Dies wird die Adresse deines eigenen Kanals.",
+    "slugHelp": "Wird aus dem Firmennamen übernommen. Änderst du sie von Hand, folgt sie dem Namen nicht mehr; leere sie, damit sie ihm wieder folgt. Nur Kleinbuchstaben, Zahlen und Bindestriche.",
     "addressLabel": "Physische Adresse des Geschäfts oder der Werkstatt *",
     "businessPhoneLabel": "Geschäftliche Mobilnummer *",
     "phoneHint": "Höchstens 10 Ziffern (Format: 096 264 6958)",
@@ -258,6 +258,14 @@
     "paymentWallets": "Digitale Wallets",
     "bankNameHint": "Wähle aus der Liste der Finanzinstitute des Marktplatzes.",
     "bankNameEmpty": "Kein Institut entspricht deiner Suche.",
-    "bankNameUnavailable": "Die Liste der Institute konnte nicht geladen werden. Lade die Seite neu."
+    "bankNameUnavailable": "Die Liste der Institute konnte nicht geladen werden. Lade die Seite neu.",
+    "errorToastTitle": "Prüfe {count, plural, one {# Feld} other {# Felder}}, bevor du die Registrierung abschließt",
+    "errorToastMore": "und {count, plural, one {# weiteres Feld} other {# weitere Felder}}",
+    "secondaryFieldLabel": "{label} (Zweitkonto)",
+    "rateLimitTitle": "Zu viele Registrierungsversuche",
+    "rateLimitWait": "Aus Sicherheitsgründen pausiert die Registrierung nach mehreren Versuchen hintereinander. Deine Daten bleiben im Formular: Du kannst es in {minutes, plural, one {# Minute} other {# Minuten}} erneut senden.",
+    "rateLimitUnknown": "Aus Sicherheitsgründen pausiert die Registrierung nach mehreren Versuchen hintereinander. Deine Daten bleiben im Formular: Warte ein paar Minuten und sende es erneut.",
+    "rateLimitReady": "Du kannst die Registrierung erneut senden. Deine Daten bleiben im Formular.",
+    "retryIn": "Erneut in {time}"
   }
 }

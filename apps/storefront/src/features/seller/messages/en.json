@@ -106,7 +106,7 @@
     "businessNamePlaceholder": "e.g. Los Andes Handmade Footwear",
     "businessNameHelp": "The public name that will identify your store.",
     "slugLabel": "URL Identifier (Slug) *",
-    "slugHelp": "Lowercase letters, numbers and hyphens only. It will be the address of your own channel.",
+    "slugHelp": "Filled in from the business name. If you change it by hand, it stops following the name; clear it to follow the name again. Lowercase letters, numbers and hyphens only.",
     "addressLabel": "Physical Address of the Store or Workshop *",
     "businessPhoneLabel": "Business Mobile Phone *",
     "phoneHint": "Maximum 10 numeric characters (Format: 096 264 6958)",
@@ -258,6 +258,14 @@
     "paymentWallets": "Digital wallets",
     "bankNameHint": "Choose from the marketplace list of financial institutions.",
     "bankNameEmpty": "No institution matches your search.",
-    "bankNameUnavailable": "The institution list could not be loaded. Reload the page."
+    "bankNameUnavailable": "The institution list could not be loaded. Reload the page.",
+    "errorToastTitle": "Check {count, plural, one {# field} other {# fields}} before completing the registration",
+    "errorToastMore": "and {count, plural, one {# more field} other {# more fields}}",
+    "secondaryFieldLabel": "{label} (secondary account)",
+    "rateLimitTitle": "Too many registration attempts",
+    "rateLimitWait": "For security, registration pauses after several attempts in a row. Your data is still in the form: you can send it again in {minutes, plural, one {# minute} other {# minutes}}.",
+    "rateLimitUnknown": "For security, registration pauses after several attempts in a row. Your data is still in the form: wait a few minutes and send it again.",
+    "rateLimitReady": "You can send the registration again. Your data is still in the form.",
+    "retryIn": "Retry in {time}"
   }
 }

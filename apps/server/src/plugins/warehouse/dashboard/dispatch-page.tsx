@@ -13,6 +13,8 @@ import { ReportCustomerDialog, type RejectedPayment } from './report-customer-di
 import { dispatchTab, isPicked, reviewTab, sectionFor, sortForTab, sortReadyToShip, type DispatchFocus, type DispatchTab, type ReviewTab } from './dispatch-tabs';
 import { useRouterState } from '@tanstack/react-router';
 import { CommunityDispatchSection, useCommunityDispatch } from './community-dispatch';
+import { OrderFiltersBar } from './order-filters-bar';
+import { customerOptions, EMPTY_FILTERS, filterOrders, statusOptions, type FilterFields, type OrderFilters } from './order-filters';
 
 type Operation = {
     status?: string; reference?: string; institution?: string; amount?: number; reason?: string; uploadedAt?: string; uploadedBy?: string; reviewedAt?: string;
@@ -57,6 +59,15 @@ const proofLabel = (order: DispatchOrder) => order.operation.status === 'PENDING
     // ECOMM-164: rechazado con la reserva retenida: el comprador debe enviar otro.
     : order.operation.status === 'REJECTED' && order.state === 'ArrangingPayment' ? 'Rechazado · esperando otro comprobante'
     : order.operation.status ? PROOF_LABELS[order.operation.status] ?? order.operation.status : 'Sin comprobante';
+/** ECOMM-192: fecha y estado con los que se filtra cada lista; son los que muestra la tarjeta. */
+const REVIEW_FIELDS: FilterFields<DispatchOrder> = { dateOf: order => order.operation.uploadedAt ?? order.placedAt, statusOf: order => proofLabel(order) };
+const readyStatus = (order: DispatchOrder) => order.community?.status === 'PENDING' && order.community.handedOver ? 'Entregado al turno'
+    : isPicked(order) ? 'Listo' : order.picking?.scanned ? 'Alistando' : 'Por alistar';
+const DISPATCH_FIELDS: Record<DispatchTab, FilterFields<DispatchOrder> & { statusLabel: string; dateLabel: string }> = {
+    READY: { dateOf: order => order.placedAt, statusOf: readyStatus, statusLabel: 'Alistamiento', dateLabel: 'Fecha del pedido' },
+    SHIPPED: { dateOf: order => order.operation.delivery?.date ?? order.placedAt, statusOf: order => order.operation.delivery?.carrier ?? '', statusLabel: 'Transportista', dateLabel: 'Fecha de despacho' },
+};
+const NO_MATCH = 'Ningún pedido coincide con la búsqueda o los filtros.';
 /** ECOMM-164: rechazo que retiene la reserva o que la libera. */
 type RejectMode = 'keep' | 'release';
 const awaitingReview = (order: DispatchOrder) => order.state === 'ArrangingPayment' && order.operation.status === 'PENDING';
@@ -244,11 +255,16 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
         REVIEWED: sortForTab(orders.filter(order => reviewTab(order) === 'REVIEWED'), 'REVIEWED'),
         CANCELLED: sortForTab(orders.filter(order => reviewTab(order) === 'CANCELLED'), 'CANCELLED'),
     }), [orders]);
-    const list = lists[tab];
+    // ECOMM-192: buscador y filtros sobre la pestaña; el cliente se elige entre los de las tres pestañas.
+    const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
+    const tabList = lists[tab];
+    const list = useMemo(() => filterOrders(tabList, filters, REVIEW_FIELDS), [tabList, filters]);
+    const customers = useMemo(() => customerOptions([...lists.PENDING, ...lists.REVIEWED, ...lists.CANCELLED]), [lists]);
     const [selected, setSelected] = useState(initialOrder);
-    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); } }, [focus?.id, focus?.tab]);
-    // Por defecto se muestra el primero de la pestaña (el que llegó antes).
-    const order = list.find(item => item.id === selected) ?? list[0];
+    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); setFilters(EMPTY_FILTERS); } }, [focus?.id, focus?.tab]);
+    // Por defecto se muestra el primero de la pestaña (el que llegó antes). ECOMM-192: el pedido elegido sigue a la vista
+    // aunque los filtros lo oculten de la lista.
+    const order = list.find(item => item.id === selected) ?? tabList.find(item => item.id === selected) ?? list[0];
     const [reason, setReason] = useState('');
     // ECOMM-146: el motivo aparece al pulsar un rechazo; luego se confirma. ECOMM-164: «keep» retiene la reserva y
     // «release» cancela el pedido y libera los pares.
@@ -282,11 +298,13 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
 
     return <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" data-review-section>
         <aside className="space-y-3">
-            <Tabs value={tab} onChange={value => { setTab(value); setSelected(''); }} options={[
+            <Tabs value={tab} onChange={value => { setTab(value); setSelected(''); setFilters(current => ({ ...current, status: '' })); }} options={[
                 { id: 'PENDING', label: 'Por revisar', count: lists.PENDING.length },
                 { id: 'REVIEWED', label: 'Revisado', count: lists.REVIEWED.length },
                 { id: 'CANCELLED', label: 'Cancelado', count: lists.CANCELLED.length },
             ]} />
+            <OrderFiltersBar filters={filters} onChange={setFilters} customers={customers} statuses={statusOptions(tabList, REVIEW_FIELDS.statusOf)}
+                statusLabel="Comprobante" dateLabel="Fecha" shown={list.length} total={tabList.length} />
             {list.length
                 ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" aria-label="Comprobantes" data-review-list>
                     {list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
@@ -294,7 +312,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                         <span className="text-xs text-muted-foreground">{item.operation.uploadedAt ? `Llegó ${dateTime(item.operation.uploadedAt)}` : `Pedido ${dateTime(item.placedAt)}`}</span>
                     </>} />)}
                 </ul>
-                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tab === 'PENDING' ? 'No hay comprobantes por revisar.' : 'No hay pedidos en esta pestaña.'}</p>}
+                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tabList.length ? NO_MATCH : tab === 'PENDING' ? 'No hay comprobantes por revisar.' : 'No hay pedidos en esta pestaña.'}</p>}
         </aside>
         {order ? <div className="min-w-0 space-y-4" data-review-preview={order.id}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -406,16 +424,24 @@ function DispatchSection({ orders, refetch, workshop, focus }: { orders: Dispatc
         READY: sortReadyToShip(orders.filter(order => dispatchTab(order) === 'READY')),
         SHIPPED: sortForTab(orders.filter(order => dispatchTab(order) === 'SHIPPED'), 'REVIEWED'),
     }), [orders]);
-    const list = lists[tab];
+    // ECOMM-192: buscador y filtros sobre la pestaña; el cliente se elige entre los de ambas pestañas.
+    const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
+    const tabList = lists[tab];
+    const fields = DISPATCH_FIELDS[tab];
+    const list = useMemo(() => filterOrders(tabList, filters, fields), [tabList, filters, fields]);
+    const customers = useMemo(() => customerOptions([...lists.READY, ...lists.SHIPPED]), [lists]);
     const [selected, setSelected] = useState(initialOrder);
-    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); } }, [focus?.id, focus?.tab]);
-    const order = list.find(item => item.id === selected) ?? list[0];
+    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); setFilters(EMPTY_FILTERS); } }, [focus?.id, focus?.tab]);
+    // ECOMM-192: el pedido recién despachado sigue a la vista en «Despachados» aunque los filtros lo oculten de la lista.
+    const order = list.find(item => item.id === selected) ?? tabList.find(item => item.id === selected) ?? list[0];
     return <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" data-dispatch-section>
         <aside className="space-y-3">
             <div role="tablist" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1 text-xs">
-                {([['READY', 'Por despachar'], ['SHIPPED', 'Despachados']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setSelected(''); }}
+                {([['READY', 'Por despachar'], ['SHIPPED', 'Despachados']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setSelected(''); setFilters(current => ({ ...current, status: '' })); }}
                     className={`rounded px-2 py-1.5 font-medium ${tab === id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{label} <span className="tabular-nums">({lists[id].length})</span></button>)}
             </div>
+            <OrderFiltersBar filters={filters} onChange={setFilters} customers={customers} statuses={statusOptions(tabList, fields.statusOf)}
+                statusLabel={fields.statusLabel} dateLabel={fields.dateLabel} shown={list.length} total={tabList.length} />
             {list.length
                 ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" aria-label="Pedidos para despachar">{list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
                     {/* ECOMM-190: pedido del envío comunitario, entregado o por entregar al almacén de turno. */}
@@ -432,7 +458,7 @@ function DispatchSection({ orders, refetch, workshop, focus }: { orders: Dispatc
                         <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />Despachado el {dateTime(item.operation.delivery.date)}
                     </span>}
                 </>} />)}</ul>
-                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tab === 'READY' ? 'No hay pedidos pagados por despachar.' : 'Aún no despachaste pedidos.'}</p>}
+                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tabList.length ? NO_MATCH : tab === 'READY' ? 'No hay pedidos pagados por despachar.' : 'Aún no despachaste pedidos.'}</p>}
         </aside>
         {order ? <DispatchPanel key={order.id} order={order} refetch={refetch} workshop={workshop} onDispatched={() => { setTab('SHIPPED'); setSelected(order.id); }} /> : <p className="text-sm text-muted-foreground">Elige un pedido de la lista.</p>}
     </div>;
