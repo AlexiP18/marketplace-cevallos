@@ -215,6 +215,8 @@
     "strikeNoticeAppeal": "Strike anfechten",
     "strikeNoticeAppealHelp": "Wenn du nicht einverstanden bist, fechte ihn an: Das GAD Cevallos prüft deine Beschwerde mit den Bestelldaten und der Stellungnahme der Werkstatt und entscheidet.",
     "strikeNoticeView": "Meine Reputation ansehen",
-    "strikeNoticeDismiss": "Verstanden"
+    "strikeNoticeDismiss": "Verstanden",
+    "workshopWhatsapp": "{workshop} per WhatsApp schreiben",
+    "workshopWhatsappMessage": "Hallo {workshop}, ich habe eine Frage zu meinen Paaren der Bestellung {code} bei CalzArte."
   }
 }

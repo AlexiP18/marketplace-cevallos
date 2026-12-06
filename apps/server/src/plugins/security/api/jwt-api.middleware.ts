@@ -9,7 +9,7 @@ export type JwtRequest = Request & { incomingJwt?: string; incomingSid?: string 
 function isAuthenticationRequest(req: Request) {
     try {
         const operation = getOperationAST(parse(req.body?.query || ''), req.body?.operationName);
-        return operation?.operation === 'mutation' && operation.selectionSet.selections.every(selection => selection.kind === Kind.FIELD && ['login', 'authenticate', 'logout', 'registerCustomerAccount', 'requestPasswordReset', 'resetPassword', 'verifyCustomerAccount'].includes(selection.name.value));
+        return operation?.operation === 'mutation' && operation.selectionSet.selections.every(selection => selection.kind === Kind.FIELD && ['login', 'authenticate', 'logout', 'registerCustomerAccount', 'requestPasswordReset', 'resetPassword', 'verifyCustomerAccount', 'refreshCustomerVerification'].includes(selection.name.value));
     } catch { return false; }
 }
 

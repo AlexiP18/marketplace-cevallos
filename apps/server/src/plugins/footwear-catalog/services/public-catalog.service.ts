@@ -268,11 +268,12 @@ export class PublicCatalogService implements OnApplicationBootstrap {
     // Variantes de todos los modelos que cumplen los filtros (métrica del encabezado del catálogo). RNF-03: sale de la
     // búsqueda agrupada de esta misma página; antes se repetía la búsqueda sin agrupar solo para contar.
     const totalItems = await this.catalog.getVariantCount(ctx, models, true);
+    // ECOMM-189: los talleres del filtro siguen la misma regla que los modelos: alguna variante con existencias registradas.
     const [workshops, filters] = await Promise.all([
       this.connection
         .getRepository(ctx, ProductVariant)
         .query(
-          `SELECT DISTINCT c.code,sp."businessName" AS name FROM seller_profile sp JOIN channel c ON c.id=sp."channelId" JOIN product_variant_channels_channel own ON own."channelId"=c.id JOIN product_variant v ON v.id=own."productVariantId" AND v.enabled AND v."deletedAt" IS NULL JOIN product p ON p.id=v."productId" AND p.enabled AND p."deletedAt" IS NULL JOIN product_variant_channels_channel visible ON visible."productVariantId"=own."productVariantId" AND visible."channelId"=$1 WHERE sp.status='ACTIVE' ORDER BY name`,
+          `SELECT DISTINCT c.code,sp."businessName" AS name FROM seller_profile sp JOIN channel c ON c.id=sp."channelId" JOIN product_variant_channels_channel own ON own."channelId"=c.id JOIN product_variant v ON v.id=own."productVariantId" AND v.enabled AND v."deletedAt" IS NULL JOIN product p ON p.id=v."productId" AND p.enabled AND p."deletedAt" IS NULL JOIN product_variant_channels_channel visible ON visible."productVariantId"=own."productVariantId" AND visible."channelId"=$1 WHERE sp.status='ACTIVE' AND EXISTS(SELECT 1 FROM stock_movement sm WHERE sm."productVariantId"=v.id) ORDER BY name`,
           [ctx.channelId],
         ),
       this.catalog.filterValues(ctx),

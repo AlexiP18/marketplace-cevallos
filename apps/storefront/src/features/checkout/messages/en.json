@@ -149,7 +149,7 @@
     "accountHolder": "Account holder",
     "accountHolderId": "Holder ID or RUC",
     "proofStatusPending": "Receipt sent. The workshop will review it; the payment is not approved yet.",
-    "orderPaidTitle": "Payment confirmed",
+    "orderPaidTitle": "All payments were confirmed",
     "orderPaidBody": "Each workshop confirmed your payment. We'll email you when they ship your order.",
     "orderReviewTitle": "Your payment is under review",
     "orderReviewBody": "We received your receipts. Each workshop will review them and we'll email you. You don't need to pay again.",

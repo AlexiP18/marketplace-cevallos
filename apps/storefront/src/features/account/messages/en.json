@@ -215,6 +215,8 @@
     "strikeNoticeAppeal": "Appeal this strike",
     "strikeNoticeAppealHelp": "If you disagree, appeal: GAD Cevallos reviews your claim with the order details and the workshop’s account, and decides.",
     "strikeNoticeView": "View my reputation",
-    "strikeNoticeDismiss": "Got it"
+    "strikeNoticeDismiss": "Got it",
+    "workshopWhatsapp": "Message {workshop} on WhatsApp",
+    "workshopWhatsappMessage": "Hello {workshop}, I have a question about my pairs in order {code} on CalzArte."
   }
 }

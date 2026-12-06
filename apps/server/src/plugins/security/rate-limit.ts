@@ -30,6 +30,11 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
     login: loginRules(args => args.username, 'login'),
     authenticate: loginRules(args => args.input?.native?.username, 'authenticate'),
     requestPasswordReset: [{ name: 'reset', key: args => lower(args.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' }],
+    // ECOMM-189: pedir otro enlace de verificación. Por correo, para no inundar un buzón, y por origen, para no probar correos en masa.
+    refreshCustomerVerification: [
+        { name: 'verify-refresh', key: args => lower(args.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' },
+        { name: 'verify-refresh-ip', key: (_args, req) => req.ip || '-', limit: 20, windowMs: HOUR, countOn: 'attempt' },
+    ],
     // ECOMM-132: dashboard. Por correo y por origen, para no inundar un buzón ni probar correos en masa.
     requestAdministratorPasswordReset: [
         { name: 'admin-reset', key: args => lower(args.emailAddress), limit: 3, windowMs: HOUR, countOn: 'attempt' },

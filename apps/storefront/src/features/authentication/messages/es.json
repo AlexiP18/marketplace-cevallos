@@ -66,16 +66,26 @@
     "accountVerified": "¡Cuenta verificada!",
     "accountVerifiedMessage": "Tu correo fue verificado. Ya puedes ingresar a tu cuenta.",
     "verificationFailed": "No se pudo verificar",
-    "verificationFailedMessage": "No se pudo verificar la cuenta. El enlace puede haber vencido.",
+    "verificationFailedMessage": "No se pudo verificar la cuenta. El enlace vence a los 15 minutos; pide otro aquí abajo.",
     "pending": {
       "title": "Revisa tu correo",
-      "message": "Enviamos un enlace a tu correo electrónico. Ábrelo para verificar tu cuenta.",
-      "spamNote": "Si no encuentras el correo, revisa la carpeta de spam o solicita otro enlace.",
+      "message": "Enviamos un enlace a tu correo electrónico. Ábrelo en los próximos 15 minutos para verificar tu cuenta.",
+      "spamNote": "Si no encuentras el correo, revisa la carpeta de spam o pide otro enlace aquí abajo.",
       "goToSignIn": "Ir a ingresar"
     },
     "loading": "Cargando…",
     "loadingTitle": "Verificando tu cuenta",
-    "loadingMessage": "Espera mientras verificamos tu correo electrónico..."
+    "loadingMessage": "Espera mientras verificamos tu correo electrónico...",
+    "resend": {
+      "title": "Pedir otro enlace",
+      "help": "El enlace vence a los 15 minutos. Escribe el correo de tu cuenta y te enviamos uno nuevo.",
+      "email": "Correo electrónico",
+      "submit": "Enviar otro enlace",
+      "sent": "Si el correo tiene una cuenta sin verificar, te enviamos un enlace nuevo. Vence en 15 minutos.",
+      "invalidEmail": "Escribe un correo válido, por ejemplo nombre@correo.com.",
+      "limited": "Ya pediste varios enlaces. Espera una hora e inténtalo de nuevo.",
+      "failed": "No se pudo enviar el enlace. Revisa tu conexión e inténtalo de nuevo."
+    }
   },
   "LoginRequired": {
     "title": "Inicia sesión para comprar",

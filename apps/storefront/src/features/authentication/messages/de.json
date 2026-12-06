@@ -66,16 +66,26 @@
     "accountVerified": "Konto bestätigt!",
     "accountVerifiedMessage": "Ihre E-Mail-Adresse wurde erfolgreich bestätigt. Sie können sich jetzt in Ihr Konto einloggen.",
     "verificationFailed": "Bestätigung fehlgeschlagen",
-    "verificationFailedMessage": "Ihr Konto konnte nicht bestätigt werden. Der Bestätigungslink ist möglicherweise abgelaufen.",
+    "verificationFailedMessage": "Das Konto konnte nicht bestätigt werden. Der Link läuft nach 15 Minuten ab; fordere unten einen neuen an.",
     "pending": {
       "title": "Überprüfen Sie Ihre E-Mails",
-      "message": "Wir haben einen Bestätigungslink an Ihre E-Mail-Adresse gesendet. Bitte überprüfen Sie Ihren Posteingang und klicken Sie auf den Link, um Ihr Konto zu bestätigen.",
-      "spamNote": "Keine E-Mail erhalten? Überprüfen Sie Ihren Spam-Ordner oder fordern Sie einen neuen Bestätigungslink an.",
+      "message": "Wir haben dir einen Link geschickt. Öffne ihn innerhalb von 15 Minuten, um dein Konto zu bestätigen.",
+      "spamNote": "Wenn du die E-Mail nicht findest, prüfe den Spam-Ordner oder fordere unten einen neuen Link an.",
       "goToSignIn": "Zur Anmeldung"
     },
     "loading": "Wird geladen...",
     "loadingTitle": "Dein Konto wird verifiziert",
-    "loadingMessage": "Bitte warte, während wir deine E-Mail-Adresse verifizieren ..."
+    "loadingMessage": "Bitte warte, während wir deine E-Mail-Adresse verifizieren ...",
+    "resend": {
+      "title": "Neuen Link anfordern",
+      "help": "Der Link läuft nach 15 Minuten ab. Gib die E-Mail deines Kontos ein, dann senden wir dir einen neuen.",
+      "email": "E-Mail",
+      "submit": "Neuen Link senden",
+      "sent": "Wenn zu dieser E-Mail ein unbestätigtes Konto gehört, haben wir einen neuen Link gesendet. Er läuft in 15 Minuten ab.",
+      "invalidEmail": "Gib eine gültige E-Mail ein, zum Beispiel name@mail.com.",
+      "limited": "Du hast bereits mehrere Links angefordert. Warte eine Stunde und versuche es erneut.",
+      "failed": "Der Link konnte nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut."
+    }
   },
   "LoginRequired": {
     "title": "Zum Kaufen anmelden",

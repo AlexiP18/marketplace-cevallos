@@ -5,6 +5,7 @@ import {Button} from '@/components/ui/button';
 import { Link } from '@/platform/i18n/navigation';
 import {CheckCircle, XCircle} from 'lucide-react';
 import {useTranslations} from 'next-intl';
+import {ResendVerification} from './resend-verification';
 
 export type VerifyResultValue = {success: boolean; error?: undefined} | {error: string; success?: undefined};
 
@@ -48,6 +49,8 @@ export function VerifyResult({result}: VerifyResultProps) {
                                 {result.error || t('verificationFailedMessage')}
                             </p>
                         </div>
+                        {/* ECOMM-189: el enlace vence a los 15 minutos; aquí se pide otro. */}
+                        <ResendVerification/>
                         <div className="flex flex-col gap-2">
                             <Link href="/register" className="block">
                                 <Button variant="outline" className="w-full">

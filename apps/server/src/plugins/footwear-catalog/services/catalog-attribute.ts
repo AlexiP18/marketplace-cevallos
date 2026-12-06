@@ -113,6 +113,9 @@ export class CatalogAttribute {
         // ECOMM-182: un solo propietario y activo, en una subconsulta por candidato; con dos, PostgreSQL recorría todas las variantes publicadas.
         if (input.publicCatalog) qb.andWhere(`(SELECT count(*)=1 AND bool_and(owner.status='ACTIVE') FROM product_variant_channels_channel own
             JOIN seller_profile owner ON owner."channelId"=own."channelId" WHERE own."productVariantId"=variant.id)`);
+        // ECOMM-189: solo variantes a las que el almacén ya les registró existencias (algún movimiento de stock). Un agotado
+        // sigue visible; una variante recién creada, sin ingresos, no.
+        if (input.publicCatalog) qb.andWhere(`EXISTS(SELECT 1 FROM stock_movement sm WHERE sm."productVariantId"=variant.id)`);
         const style = footwearStyle(input.footwear);
         if (style) qb.andWhere('product."customFieldsEstilo" = :footwearStyle', { footwearStyle: style });
         if (input.workshop) {

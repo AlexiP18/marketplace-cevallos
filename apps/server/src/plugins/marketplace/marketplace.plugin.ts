@@ -36,12 +36,15 @@ const reservationSchema = gql`
     "Comprobante rechazado por el taller (ECOMM-147): motivo, contacto y pares para volver a comprar."
     type MarketplaceProofRejection { reason: String! reviewedAt: DateTime workshopContact: MarketplaceWorkshopContact rebuy: [MarketplaceRebuyLine!]! }
     "Avance de un taller del pedido (ECOMM-143): PENDING_PAYMENT, PAYMENT_REVIEW, PAYMENT_APPROVED, PICKING, SHIPPED, DELIVERED o CANCELLED."
-    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! rejection: MarketplaceProofRejection }
+    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! rejection: MarketplaceProofRejection "ECOMM-189: cuándo aprobó el taller el comprobante." approvedAt: DateTime }
     type MarketplaceOrderProgress { stage: String! workshops: [MarketplaceWorkshopProgress!]! }
     extend type Order { marketplaceProgress: MarketplaceOrderProgress! }
     "ECOMM-172: estado para el comprador según los pedidos de cada taller, y cuántos talleres se cancelaron."
     type MarketplaceOrderState { state: String! cancelled: Int! total: Int! }
     extend type Order { marketplaceState: MarketplaceOrderState! }
+    "ECOMM-189: WhatsApp público de cada taller del pedido, para escribirle desde «Productos del pedido»."
+    type MarketplaceOrderWorkshopWhatsapp { code: String! whatsapp: String }
+    extend type Order { marketplaceWorkshopWhatsapp: [MarketplaceOrderWorkshopWhatsapp!]! }
 `;
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin, MultivendorPlugin, CouponsPlugin],

@@ -2,7 +2,7 @@
 import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingBag, Clock3 } from "lucide-react";
+import { ShoppingBag, Clock3, Minus, Plus, Trash2, Loader2 } from "lucide-react";
 import {
   Sheet,
   SheetTrigger,
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/platform/i18n/navigation";
-import { catalogCart, type CartOrder } from "./actions";
+import { catalogCart, changeCatalogCartLine, type CartOrder } from "./actions";
 import { useCatalogPreview } from "./purchase";
 import { reservationSecondsLeft } from "@/features/orders/reservation-clock.mjs";
 import { money } from "./model";
@@ -53,6 +53,84 @@ function Clock({
         .padStart(2, "0")}
       :{(seconds % 60).toString().padStart(2, "0")}
     </span>
+  );
+}
+type CartLine = NonNullable<CartOrder>["lines"][number];
+/** ECOMM-189: disminuir, aumentar o quitar un par desde el carrito lateral; el error del servidor queda junto al par. */
+function LineQuantity({ line, onChanged }: { line: CartLine; onChanged: () => Promise<unknown> }) {
+  const t = useTranslations("Catalog");
+  const [busy, setBusy] = useState<"less" | "more" | "remove" | null>(null);
+  const [error, setError] = useState("");
+  const name = line.productVariant.product.name || line.productVariant.name;
+  const change = async (kind: "less" | "more" | "remove", quantity: number) => {
+    setBusy(kind);
+    setError("");
+    try {
+      const result = await changeCatalogCartLine(line.id, quantity);
+      if (result.error) setError(result.error);
+      await onChanged();
+    } catch {
+      setError(t("cartLineError"));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const icon = (kind: "less" | "more" | "remove", Icon: typeof Minus) =>
+    busy === kind ? (
+      <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+    ) : (
+      <Icon className="size-4" aria-hidden="true" />
+    );
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2" aria-busy={busy !== null}>
+        <div className="inline-flex items-center rounded-full border">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 rounded-full"
+            aria-label={t("decreaseLine", { name })}
+            disabled={line.quantity <= 1 || (busy !== null && busy !== "less")}
+            onClick={() => busy === null && change("less", line.quantity - 1)}
+          >
+            {icon("less", Minus)}
+          </Button>
+          <span className="min-w-8 text-center font-mono font-semibold tabular-nums" aria-live="polite">
+            <span className="sr-only">{t("lineQuantity", { count: line.quantity })}</span>
+            <span aria-hidden="true">{line.quantity}</span>
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 rounded-full"
+            aria-label={t("increaseLine", { name })}
+            disabled={busy !== null && busy !== "more"}
+            onClick={() => busy === null && change("more", line.quantity + 1)}
+          >
+            {icon("more", Plus)}
+          </Button>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          aria-label={t("removeLine", { name })}
+          disabled={busy !== null && busy !== "remove"}
+          onClick={() => busy === null && change("remove", 0)}
+        >
+          {icon("remove", Trash2)}
+          <span>{t("removeLineShort")}</span>
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 export function CartDrawer({
@@ -126,12 +204,13 @@ export function CartDrawer({
           </span>
         )}
       </SheetTrigger>
-      <SheetContent className="flex flex-col overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
-        <SheetHeader>
+      {/* ECOMM-189: cabecera y pie fijos; solo los pares se desplazan entre ellos. El botón de cerrar es el del Sheet. */}
+      <SheetContent className="flex flex-col gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
+        <SheetHeader className="shrink-0 border-b pe-14">
           <SheetTitle>{t("cartTitle")}</SheetTitle>
           <SheetDescription>{t("cartHelp")}</SheetDescription>
         </SheetHeader>
-        <div className="space-y-6 p-5">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
           {demo ? (
             <p>{t("demoOperations")}</p>
           ) : q.error ? (
@@ -196,12 +275,8 @@ export function CartDrawer({
                                 ))}
                               </dl>
                             )}
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                              <span className="rounded-full bg-muted px-2 py-0.5 font-medium">
-                                {t("lineQuantity", { count: line.quantity })}
-                              </span>
-                              <span className="font-mono text-muted-foreground">{line.productVariant.sku}</span>
-                            </div>
+                            <p className="font-mono text-xs text-muted-foreground">{line.productVariant.sku}</p>
+                            <LineQuantity line={line} onChanged={() => q.refetch()} />
                           </div>
                         </li>
                       );
@@ -226,17 +301,6 @@ export function CartDrawer({
               {!order.marketplaceReservations.some(
                 (r) => r.status === "PENDING",
               ) && <p className="border p-3 text-sm">{t("cartReserveHelp")}</p>}
-              <div className="flex justify-between font-mono text-xl">
-                <span>{t("total")}</span>
-                <strong>{money(order.totalWithTax, order.currencyCode)}</strong>
-              </div>
-              <Link
-                href="/checkout"
-                className="catalog-cta flex min-h-11 items-center justify-center"
-                onClick={() => setOpen(false)}
-              >
-                {t("checkout")}
-              </Link>
               <Link
                 href="/cart"
                 className="block min-h-11 text-center underline"
@@ -247,6 +311,23 @@ export function CartDrawer({
             </>
           )}
         </div>
+        {!demo && order && order.lines.length > 0 && (
+          <div className="shrink-0 space-y-3 border-t bg-background p-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-muted-foreground">
+                {t("total")} · {t("lineQuantity", { count: order.totalQuantity })}
+              </span>
+              <strong className="font-mono text-2xl tabular-nums">{money(order.totalWithTax, order.currencyCode)}</strong>
+            </div>
+            <Link
+              href="/checkout"
+              className="catalog-cta flex min-h-11 items-center justify-center"
+              onClick={() => setOpen(false)}
+            >
+              {t("checkout")}
+            </Link>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

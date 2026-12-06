@@ -6,6 +6,7 @@ import { Link } from '@/platform/i18n/navigation';
 import { CheckCircle } from 'lucide-react';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
+import {ResendVerification} from '../verify/resend-verification';
 
 export const metadata: Metadata = {
     title: 'Verification Pending',
@@ -39,6 +40,7 @@ async function VerifyPendingContent({searchParams}: {searchParams: Promise<Recor
                         {t('pending.spamNote')}
                     </p>
                 </div>
+                <ResendVerification/>
             </CardContent>
             <CardFooter className="flex flex-col space-y-2">
                 <Link href={signInHref} className="w-full">

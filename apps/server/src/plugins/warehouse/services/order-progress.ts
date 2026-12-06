@@ -13,7 +13,8 @@ export type WorkshopOrderRow = {
 };
 /** ECOMM-147: comprobante rechazado por el taller. `sellerChannelId` es interno (no está en el esquema GraphQL). */
 export type ProofRejection = { reason: string; reviewedAt: string | null; sellerChannelId: number | null; rebuy: Array<{ productVariantId: string; quantity: number }> };
-export type WorkshopProgress = { orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection: ProofRejection | null };
+/** `approvedAt` (ECOMM-189): cuándo aprobó el taller el comprobante; null sin comprobante aprobado (PayPal, sin pagar o cancelado). */
+export type WorkshopProgress = { orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection: ProofRejection | null; approvedAt: string | null };
 
 export function workshopStage(row: Pick<WorkshopOrderRow, 'state' | 'scanned' | 'proof'>): OrderStage {
     switch (row.state) {
@@ -32,6 +33,12 @@ export function overallStage(stages: OrderStage[]): OrderStage {
     return live.reduce((slowest, stage) => (ORDER_STAGES.indexOf(stage as typeof ORDER_STAGES[number]) < ORDER_STAGES.indexOf(slowest as typeof ORDER_STAGES[number]) ? stage : slowest));
 }
 
+/** ECOMM-189: el taller aprobó el comprobante (no un pago con PayPal, que no pasa por su revisión) y su pedido sigue vigente. */
+export function proofApprovedAt(row: Pick<WorkshopOrderRow, 'state' | 'proof' | 'reviewedAt'>): string | null {
+    if (row.state === 'Cancelled' || row.proof !== 'APPROVED') return null;
+    return row.reviewedAt ?? null;
+}
+
 /** ECOMM-147: solo un comprobante rechazado que canceló el pedido del taller (no uno vencido sin revisar). */
 export function proofRejection(row: WorkshopOrderRow): ProofRejection | null {
     if (row.state !== 'Cancelled' || row.proof !== 'REJECTED') return null;
@@ -42,6 +49,7 @@ export function orderProgress(rows: WorkshopOrderRow[]) {
     const workshops: WorkshopProgress[] = rows.map(row => ({
         orderCode: row.code, workshop: row.workshop ?? '', stage: workshopStage(row), pairs: Number(row.pairs) || 0, scanned: Math.min(Number(row.scanned) || 0, Number(row.pairs) || 0),
         rejection: proofRejection(row),
+        approvedAt: proofApprovedAt(row),
     }));
     return { stage: overallStage(workshops.map(item => item.stage)), workshops };
 }

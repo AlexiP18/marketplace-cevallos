@@ -274,14 +274,17 @@ export type OrderLineWorkshop = {code: string; name: string; slug?: string | nul
 /** ECOMM-160: `consolidatorWhatsapp`, el WhatsApp del taller de turno del envío comunitario. */
 export type OrderShippingDetail = {channelId: string; workshop: string; carrier: string; kind: string; logo: {preview: string} | null; price: number; community: boolean; consolidator: string | null; consolidatorWhatsapp: string | null};
 export type {OrderProgress} from '@/features/orders/progress-actions';
+/** ECOMM-189: WhatsApp público de cada taller del pedido, por código del taller. */
+export type OrderWorkshopWhatsapp = {code: string; whatsapp: string | null};
 export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
     orderByCode(code: $code) {
         lines { id marketplaceWorkshop }
         marketplaceShippingDetails { channelId workshop carrier kind logo { preview } price community consolidator consolidatorWhatsapp }
-        marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned
+        marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned approvedAt
             rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } }
+        marketplaceWorkshopWhatsapp { code whatsapp }
     }
-}`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress: import('@/features/orders/progress-actions').OrderProgress} | null}, {code: string}>;
+}`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress: import('@/features/orders/progress-actions').OrderProgress; marketplaceWorkshopWhatsapp: OrderWorkshopWhatsapp[]} | null}, {code: string}>;
 
 /** ECOMM-172: estado para el comprador según el pedido de cada taller (el principal de varios talleres no avanza). */
 export type OrderMarketplaceState = {state: string; cancelled: number; total: number};

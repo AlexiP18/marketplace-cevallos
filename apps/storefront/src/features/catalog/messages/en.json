@@ -161,6 +161,11 @@
     "proofRequiredHint": "Fields marked * are required.",
     "proofFileRequired": "Attach the receipt (image or PDF).",
     "referenceRequired": "Enter the reference number (3 to 100 characters).",
-    "bankRequired": "Enter the bank or issuer (3 to 150 characters)."
+    "bankRequired": "Enter the bank or issuer (3 to 150 characters).",
+    "decreaseLine": "Remove one pair of {name}",
+    "increaseLine": "Add one pair of {name}",
+    "removeLine": "Remove {name} from the cart",
+    "removeLineShort": "Remove",
+    "cartLineError": "The pair could not be changed. Check your connection and try again."
   }
 }

@@ -121,6 +121,14 @@ export class WorkshopStorefrontService {
      * ECOMM-147: contacto público de un taller activo para el comprador de un pedido rechazado: WhatsApp (5939…), correo y
      * teléfono, con las mismas reglas de visibilidad que su página en la tienda.
      */
+    /** ECOMM-189: WhatsApp público de cada taller con pares en el pedido (principal o de taller), según su página. */
+    async orderWorkshopWhatsapp(ctx: RequestContext, orderId: ID): Promise<Array<{ code: string; whatsapp: string | null }>> {
+        const rows: Array<{ channelId: number; code: string }> = await this.connection.getRepository(ctx, SellerProfile).query(
+            `SELECT DISTINCT l."sellerChannelId" AS "channelId", c.code FROM order_line l JOIN channel c ON c.id = l."sellerChannelId"
+              WHERE l."orderId" = $1 ORDER BY c.code`, [Number(orderId)]);
+        return Promise.all(rows.map(async row => ({ code: row.code, whatsapp: (await this.publicContact(ctx, row.channelId))?.whatsapp ?? null })));
+    }
+
     async publicContact(ctx: RequestContext, channelId: ID) {
         const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({ where: { channel: { id: channelId }, status: 'ACTIVE' as SellerProfile['status'] } });
         if (!profile) return null;
