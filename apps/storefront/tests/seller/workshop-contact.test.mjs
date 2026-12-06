@@ -4,7 +4,9 @@ import test from 'node:test';
 import ts from 'typescript';
 
 const source = readFileSync(new URL('../../src/features/seller/workshops/contact.ts', import.meta.url), 'utf8');
-const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ESNext}}).outputText;
+// ECOMM-194: el módulo importa lib/whatsapp-link.mjs; desde una URL data: el import relativo se resuelve con la ruta del archivo.
+const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ESNext}}).outputText
+    .replace("'../../../lib/whatsapp-link.mjs'", `'${new URL('../../src/lib/whatsapp-link.mjs', import.meta.url)}'`);
 const {ecuadorPhoneDigits, safeHttpsUrl, workshopContactLinks} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 test('normaliza teléfonos de Ecuador en los formatos guardados por los talleres', () => {

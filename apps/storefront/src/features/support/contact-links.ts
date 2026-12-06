@@ -1,7 +1,9 @@
 /**
  * Enlaces de los contactos de soporte técnico (ECOMM-85): correo, llamada y WhatsApp, construidos solo con datos
- * válidos. Sin dependencias (probado en tests/support).
+ * válidos (probado en tests/support). Solo depende de `lib/whatsapp-link.mjs` (bandeja local en desarrollo, ECOMM-194).
  */
+import {whatsappHref} from '../../lib/whatsapp-link.mjs';
+
 export interface SupportContact {
     email: string | null;
     phone: string | null;
@@ -28,7 +30,7 @@ export function supportContactLinks(contact: SupportContact | null | undefined):
     const phone = internationalDigits(contact.phone);
     if (phone) links.push({kind: 'phone', href: `tel:+${phone}`, label: contact.phone!.trim()});
     const whatsapp = internationalDigits(contact.whatsapp);
-    if (whatsapp && /^5939\d{8}$/.test(whatsapp)) links.push({kind: 'whatsapp', href: `https://wa.me/${whatsapp}`, label: contact.whatsapp!.trim()});
+    if (whatsapp && /^5939\d{8}$/.test(whatsapp)) links.push({kind: 'whatsapp', href: whatsappHref(whatsapp), label: contact.whatsapp!.trim()});
     return links;
 }
 

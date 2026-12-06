@@ -1,6 +1,7 @@
 'use client';
 
 import type {ReactNode} from 'react';
+import {whatsappHref} from '@/lib/whatsapp-link.mjs';
 
 /** Logo de WhatsApp (Simple Icons, CC0) para el botón de contacto del pago. */
 export function WhatsappGlyph({className = 'size-5'}: {className?: string}) {
@@ -9,10 +10,11 @@ export function WhatsappGlyph({className = 'size-5'}: {className?: string}) {
     </svg>;
 }
 
-/** Enlace wa.me: abre la app en el celular y WhatsApp Web en la computadora. Solo números de Ecuador (5939…). */
+/** Enlace wa.me: abre la app en el celular y WhatsApp Web en la computadora. Solo números de Ecuador (5939…).
+ * En desarrollo puede abrir la bandeja local (ECOMM-194). */
 export function whatsappPayHref(number: string | null | undefined, message: string): string | null {
     if (!number || !/^5939\d{8}$/.test(number)) return null;
-    return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+    return whatsappHref(number, message);
 }
 
 /** Botón verde de WhatsApp para coordinar el pago con el taller (ECOMM-123). */
