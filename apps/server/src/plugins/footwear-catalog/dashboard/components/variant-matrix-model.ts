@@ -37,7 +37,7 @@ export const colorOptionsDocument = graphql(`
                 ajustesCapellada { capellada ajuste }
                 ajustesSuela { suela ajuste }
                 extrasPrecio { nombre ajuste }
-                combinacionesColores { primarioNombre primarioCodigo secundarioNombre secundarioCodigo terciarioNombre terciarioCodigo }
+                combinacionesColores { primarioNombre primarioCodigo secundarioNombre secundarioCodigo terciarioNombre terciarioCodigo nombre }
             }
             variants { id sku options { id } }
             optionGroups {
@@ -235,6 +235,13 @@ export function colorsFromCombination(combination: {
         { nombre: combination.secundarioNombre ?? '', codigo: combination.secundarioCodigo ?? '' },
         { nombre: combination.terciarioNombre ?? '', codigo: combination.terciarioCodigo ?? '' },
     ].filter(color => color.nombre || color.codigo);
+}
+
+/** ECOMM-195: texto de una combinación en las listas: su nombre, si tiene, y los colores («Clásico (Negro / Blanco)»). */
+export function combinationOptionLabel(combination: Parameters<typeof colorsFromCombination>[0] & { nombre?: unknown }): string {
+    const colors = colorsFromCombination(combination).map(color => color.nombre).filter(Boolean).join(' / ');
+    const name = typeof combination.nombre === 'string' ? combination.nombre.trim() : '';
+    return name ? `${name} (${colors})` : colors;
 }
 
 // ECOMM-186: los rangos de talla son los del taller (comunes con su desde/hasta, más los propios); ver catalog-vocabulary.ts.

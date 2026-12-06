@@ -7,7 +7,7 @@ export type FieldError = { field: string; step: number; message: string };
 /** Clave del rótulo de cada campo en los mensajes `SellerRegistration`. Las redes sociales usan su nombre propio. */
 export const FIELD_LABEL_KEYS: Record<string, string> = {
     businessName: 'businessNameLabel', slug: 'slugLabel', addressMain: 'addressMainLabel', addressNumber: 'addressNumberLabel',
-    addressCross: 'addressCrossLabel', businessContactPhone: 'businessPhoneLabel', socialWhatsapp: 'whatsappLabel',
+    addressCross: 'addressCrossLabel', addressMaps: 'addressMapsLabel', businessContactPhone: 'businessPhoneLabel', socialWhatsapp: 'whatsappLabel',
     ruc: 'rucLabel', taxContactPhone: 'taxPhoneLabel', regimenSri: 'regimenLabel', calificacionArtesanalJnda: 'jndaLabel',
     obligadoContabilidad: 'accountingLabel', firstName: 'firstNameLabel', lastName: 'lastNameLabel', emailAddress: 'emailLabel',
     password: 'passwordLabel', confirmPassword: 'confirmPasswordLabel', adminContactPhone: 'adminPhoneLabel',
@@ -55,6 +55,7 @@ export function serverErrorField(message: string, values: Record<string, unknown
     if (/cuenta secundaria/i.test(message)) return 'secondaryAccountNumber';
     if (/cuenta bancaria/i.test(message)) return 'primaryAccountNumber';
     if (/slug|identificador URL|token de canal/i.test(message)) return 'slug';
+    if (/Google Maps/i.test(message)) return 'addressMaps';
     const phone = /celular (\S+) ya está registrado/i.exec(message);
     if (phone) {
         const taken = digits(phone[1]).slice(-9);

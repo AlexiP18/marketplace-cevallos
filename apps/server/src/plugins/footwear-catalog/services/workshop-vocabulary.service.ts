@@ -2,19 +2,24 @@ import { Injectable } from '@nestjs/common';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { type ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import {
-    buildVocabulary, DEFAULT_CAPELLADAS, DEFAULT_ESTILOS, DEFAULT_SIZE_RANGES, DEFAULT_SUELAS, KIND_NOUN, LABEL_MAX, LEGACY_OPTIONS,
+    buildVocabulary, COMMON_OPTIONS, DEFAULT_SIZE_RANGES, KIND_NOUN, LABEL_MAX, LEGACY_OPTIONS,
     optionsOf, overlappingRange, rangeLabel, sizeRangeError, VOCABULARY_KINDS, vocabularyValueCode, type VocabularyKind,
-    type VocabularyOption, type WorkshopVocabularyValue,
+    type WorkshopVocabularyValue,
 } from '../catalog-vocabulary';
+import { hexFromColorCode } from '../product-rules';
 import { WorkshopCatalogValue } from '../entities/workshop-catalog-value.entity';
 
-export type SaveWorkshopCatalogValueInput = { id?: ID | null; kind: VocabularyKind; value?: string | null; label: string; sizeFrom?: number | null; sizeTo?: number | null };
+export type SaveWorkshopCatalogValueInput = {
+    id?: ID | null; kind: VocabularyKind; value?: string | null; label: string; sizeFrom?: number | null; sizeTo?: number | null;
+    /** ECOMM-195: código del color (HEX, rgb() o cmyk()); se guarda en HEX. */
+    colorCode?: string | null;
+};
 
 /** Columna del producto donde se guarda cada clase de valor (para saber si un valor está en uso). */
-const PRODUCT_COLUMN: Record<VocabularyKind, string> = { ESTILO: 'customFieldsEstilo', SUELA: 'customFieldsSuela', CAPELLADA: 'customFieldsCapellada', RANGO_TALLA: 'customFieldsRangotallas' };
+const PRODUCT_COLUMN: Record<Exclude<VocabularyKind, 'COLOR'>, string> = { ESTILO: 'customFieldsEstilo', SUELA: 'customFieldsSuela', CAPELLADA: 'customFieldsCapellada', RANGO_TALLA: 'customFieldsRangotallas' };
 /** Grupo de opciones de las variantes con cada clase de valor (`calzado-suela-<producto>`); el estilo y el rango no son opciones. */
 const VARIANT_GROUP: Partial<Record<VocabularyKind, string>> = { SUELA: 'calzado-suela', CAPELLADA: 'calzado-capellada' };
-const COMMON: Record<VocabularyKind, VocabularyOption[]> = { ESTILO: DEFAULT_ESTILOS, SUELA: DEFAULT_SUELAS, CAPELLADA: DEFAULT_CAPELLADAS, RANGO_TALLA: DEFAULT_SIZE_RANGES };
+const COMMON = COMMON_OPTIONS;
 const article = (kind: VocabularyKind) => kind === 'CAPELLADA' || kind === 'SUELA' ? 'la' : 'el';
 
 /**
@@ -85,6 +90,8 @@ export class WorkshopVocabularyService {
             return this.repo(ctx).save(row);
         }
 
+        if (input.kind === 'COLOR') return this.saveColor(ctx, input, label, own, existing, vocabulary.colores);
+
         const noun = KIND_NOUN[input.kind];
         const options = optionsOf(vocabulary, input.kind);
         if (existing && COMMON[input.kind].some(option => option.value.toLowerCase() === existing.value.toLowerCase())) {
@@ -109,6 +116,37 @@ export class WorkshopVocabularyService {
             throw new UserInputError(`Ya existe ${noun === 'estilo' ? 'el' : 'la'} ${noun} «${label}».`);
         }
         return this.repo(ctx).save(new WorkshopCatalogValue({ channelId, kind: input.kind, value, label, sizeFrom: null, sizeTo: null }));
+    }
+
+    /**
+     * ECOMM-195: color de la paleta del taller. Su código es el nombre, que es lo que guardan las combinaciones del
+     * producto; por eso un color en uso no cambia de nombre (sí de tono). Los colores comunes no se editan: se ocultan o
+     * se eliminan para el taller, como los demás valores comunes.
+     */
+    private async saveColor(ctx: RequestContext, input: SaveWorkshopCatalogValueInput, label: string, own: WorkshopCatalogValue[],
+        existing: WorkshopCatalogValue | undefined, colors: ReturnType<typeof buildVocabulary>['colores']): Promise<WorkshopCatalogValue> {
+        const code = hexFromColorCode(input.colorCode ?? '');
+        if (!code) throw new UserInputError('Indica el tono del color en HEX (#RRGGBB), RGB o CMYK.');
+        const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+        if (existing) {
+            if (this.isCommon('COLOR', existing.value)) throw new UserInputError('Los colores comunes no se editan. Puedes ocultarlo o eliminarlo para tu taller y crear uno propio.');
+            if (!same(existing.label, label)) {
+                if (colors.some(option => same(option.label, label))) throw new UserInputError(`Ya existe el color «${label}».`);
+                await this.assertUnused(ctx, 'COLOR', existing.value, existing.label, true);
+                existing.value = label;
+                existing.label = label;
+            }
+            existing.colorCode = code;
+            return this.repo(ctx).save(existing);
+        }
+        const removed = own.find(item => item.kind === 'COLOR' && item.removed && same(item.value, label));
+        if (removed) {
+            removed.removed = false;
+            removed.hidden = false;
+            return this.repo(ctx).save(removed);
+        }
+        if (colors.some(option => same(option.value, label) || same(option.label, label))) throw new UserInputError(`Ya existe el color «${label}».`);
+        return this.repo(ctx).save(new WorkshopCatalogValue({ channelId: Number(ctx.channelId), kind: 'COLOR', value: label, label, sizeFrom: null, sizeTo: null, colorCode: code }));
     }
 
     /**
@@ -168,12 +206,15 @@ export class WorkshopVocabularyService {
         return new WorkshopCatalogValue({ channelId: Number(ctx.channelId), kind, value: common.value, label: common.label, sizeFrom: null, sizeTo: null, hidden: false, removed: false });
     }
 
-    private async assertUnused(ctx: RequestContext, kind: VocabularyKind, value: string, label: string) {
+    private async assertUnused(ctx: RequestContext, kind: VocabularyKind, value: string, label: string, rename = false) {
         const used = await this.productsUsing(ctx, kind, value);
         if (!used) return;
+        if (rename) {
+            throw new UserInputError(`No se puede cambiar el nombre del color «${label}»: ${used === 1 ? '1 producto lo usa' : `${used} productos lo usan`} en sus combinaciones de color. Puedes cambiar su tono, o crear un color nuevo y usarlo en esos productos.`);
+        }
         const feminine = kind === 'CAPELLADA' || kind === 'SUELA';
         const it = feminine ? 'la' : 'lo';
-        const where = VARIANT_GROUP[kind] ? ' en sus datos o en sus variantes' : '';
+        const where = VARIANT_GROUP[kind] ? ' en sus datos o en sus variantes' : kind === 'COLOR' ? ' en sus combinaciones de color' : '';
         throw new UserInputError(`No se puede eliminar ${article(kind)} ${KIND_NOUN[kind]} «${label}»: ${used === 1 ? `1 producto ${it} usa` : `${used} productos ${it} usan`}${where}. Elimina esos productos y sus variantes, o quíta${it} de ellos, antes de eliminar${it}.`);
     }
 
@@ -181,6 +222,17 @@ export class WorkshopVocabularyService {
     async productsUsing(ctx: RequestContext, kind: VocabularyKind, value: string): Promise<number> {
         const params: unknown[] = [Number(ctx.channelId)];
         const param = (item: unknown) => { params.push(item); return `$${params.length}`; };
+        if (kind === 'COLOR') {
+            // ECOMM-195: las combinaciones guardan el nombre de cada color (primario, secundario y terciario).
+            const name = param(value);
+            const [{ count }] = await this.connection.getRepository(ctx, WorkshopCatalogValue).query(
+                `SELECT COUNT(DISTINCT p.id)::int AS count FROM product p JOIN product_channels_channel pc ON pc."productId" = p.id
+                 WHERE pc."channelId" = $1 AND p."deletedAt" IS NULL AND jsonb_typeof(p."customFieldsCombinacionescolores"::jsonb) = 'array'
+                   AND EXISTS (SELECT 1 FROM jsonb_array_elements(p."customFieldsCombinacionescolores"::jsonb) c
+                                WHERE lower(c->>'primarioNombre') = lower(${name}) OR lower(c->>'secundarioNombre') = lower(${name})
+                                   OR lower(c->>'terciarioNombre') = lower(${name}))`, params);
+            return count;
+        }
         const column = PRODUCT_COLUMN[kind];
         // El estilo es un texto; las listas se guardan como JSON en texto (["PVC","TR"]).
         const conditions = [kind === 'ESTILO' ? `lower(p."${column}") = lower(${param(value)})` : `p."${column}" ILIKE ${param(`%${JSON.stringify(value)}%`)}`];
@@ -203,5 +255,5 @@ export class WorkshopVocabularyService {
 }
 
 function toValue(row: WorkshopCatalogValue): WorkshopVocabularyValue {
-    return { id: String(row.id), kind: row.kind, value: row.value, label: row.label, sizeFrom: row.sizeFrom, sizeTo: row.sizeTo, hidden: row.hidden, removed: row.removed };
+    return { id: String(row.id), kind: row.kind, value: row.value, label: row.label, sizeFrom: row.sizeFrom, sizeTo: row.sizeTo, hidden: row.hidden, removed: row.removed, colorCode: row.colorCode };
 }

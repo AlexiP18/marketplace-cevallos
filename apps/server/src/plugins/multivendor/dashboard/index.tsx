@@ -14,6 +14,7 @@ import { sizeChartRoute } from './size-chart';
 import { SuperadminDashboardScope, superadminSectionIcon } from './superadmin-navigation';
 import { PendingRegistrationsNotice } from './pending-registrations-notice';
 import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
+import { WarehouseWelcome } from './warehouse-welcome';
 import './navigation-scope.css';
 import './responsive.css';
 
@@ -23,6 +24,8 @@ defineDashboardExtension({
     customProviders: [
         { id: 'superadmin-dashboard-scope', location: 'layout', component: SuperadminDashboardScope },
         { id: 'superadmin-pending-registrations-notice', location: 'layout', component: PendingRegistrationsNotice },
+        // ECOMM-195: guía de bienvenida del dueño del taller, la primera vez que entra.
+        { id: 'warehouse-welcome', location: 'layout', component: WarehouseWelcome },
     ],
     navSections: [
         {

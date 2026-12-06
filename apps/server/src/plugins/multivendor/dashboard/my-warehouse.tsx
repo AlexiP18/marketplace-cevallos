@@ -1,7 +1,8 @@
 import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, useAuth, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { Building2, ExternalLink, MapPin, Palette, Phone, Store } from 'lucide-react';
+import { BookOpen, Building2, ExternalLink, MapPin, Palette, Phone, Store } from 'lucide-react';
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import './my-warehouse.css';
+import { OPEN_WAREHOUSE_WELCOME } from './warehouse-welcome';
 import { institutionsQuery, type Institution } from './financial-institutions';
 import { EditForm } from './seller-profile-edit';
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
@@ -78,7 +79,11 @@ function MyWarehousePage() {
     const isOwner = !!data?.administrator && String(data.administrator.id) === String(user?.id);
 
     // ECOMM-184: «Guardar cambios» va en la cabecera y envía el formulario de abajo (atributo `form`).
-    const saveButton = data ? <Button type="submit" form={MY_WAREHOUSE_FORM} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button> : null;
+    const saveButton = data ? <div className="flex flex-wrap gap-2">
+        {/* ECOMM-195: vuelve a abrir la guía de bienvenida (solo el dueño la tiene). */}
+        {isOwner && <Button type="button" variant="outline" onClick={() => window.dispatchEvent(new Event(OPEN_WAREHOUSE_WELCOME))}><BookOpen className="size-4" aria-hidden="true" />Guía de inicio</Button>}
+        <Button type="submit" form={MY_WAREHOUSE_FORM} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button>
+    </div> : null;
     return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />} actions={saveButton}>
         {loading ? <p>Cargando datos…</p> : failed ? <p role="alert">{reason(failed, 'No se pudieron cargar los datos del almacén.')}</p> : data ? <>
             {!isOwner && <p className="text-sm text-muted-foreground">La cuenta de acceso del dueño ({data.adminEmail}) solo la cambia el propio dueño.</p>}

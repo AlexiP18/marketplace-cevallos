@@ -41,7 +41,7 @@ import {
 
 /** Campos que valida cada paso antes de avanzar; el paso 4 se valida al enviar. */
 const STEP_FIELDS: Record<number, Array<keyof SellerFormData>> = {
-    1: ['businessName', 'slug', 'addressMain', 'addressNumber', 'addressCross', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'],
+    1: ['businessName', 'slug', 'addressMain', 'addressNumber', 'addressCross', 'addressMaps', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'],
     2: ['ruc', 'taxContactPhone', 'regimenSri'],
     3: ['firstName', 'lastName', 'emailAddress', 'password', 'confirmPassword', 'adminContactPhone'],
 };
@@ -52,6 +52,7 @@ const DEFAULT_VALUES: SellerFormData = {
     addressMain: '',
     addressNumber: '',
     addressCross: '',
+    addressMaps: '',
     businessContactPhone: '',
     socialFacebook: '',
     socialInstagram: '',
@@ -302,6 +303,8 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                         tiktok: data.socialTiktok?.trim() || undefined,
                         whatsapp: data.socialWhatsapp?.trim() || undefined,
                         website: data.socialWebsite?.trim() || undefined,
+                        // ECOMM-195: enlace de Google Maps del local; la página del taller lo muestra.
+                        googleMaps: data.addressMaps?.trim() || undefined,
                     },
                 },
                 tax: {

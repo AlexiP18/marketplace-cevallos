@@ -139,6 +139,8 @@ export const adminApiExtensions = gql`
         Retrieves the seller profile belonging to the currently authenticated administrator.
         """
         currentSellerProfile: SellerProfile
+        "ECOMM-195: guía de bienvenida del almacén; show solo es true para el dueño del taller activo que aún no la cerró."
+        warehouseWelcome: WarehouseWelcome!
 
         """Preferencia de envío del almacén asociado al canal activo."""
         channelCombinedShippingPreference: Boolean
@@ -233,7 +235,14 @@ export const adminApiExtensions = gql`
         paymentUrl: String
     }
 
+    type WarehouseWelcome {
+        show: Boolean!
+        businessName: String
+    }
+
     extend type Mutation {
+        "ECOMM-195: el dueño del taller cerró la guía de bienvenida."
+        completeWarehouseWelcome: Boolean!
         """Sustituye las billeteras digitales (QR y enlace de pago) del taller del canal activo."""
         setCurrentSellerDigitalWallets(wallets: [SellerDigitalWalletInput!]!): [SellerDigitalWallet!]!
         setChannelCombinedShippingPreference(enabled: Boolean!): Boolean!

@@ -12,11 +12,11 @@ export const footwearFiltersSchema = gql`
 
 /** ECOMM-186: estilos, suelas, capelladas y rangos de talla propios del taller activo. */
 export const workshopVocabularyAdminSchema = gql`
-    enum WorkshopCatalogValueKind { ESTILO SUELA CAPELLADA RANGO_TALLA }
+    enum WorkshopCatalogValueKind { ESTILO SUELA CAPELLADA RANGO_TALLA COLOR }
     "Valor propio del taller. Un rango de talla con el código de uno común guarda el desde/hasta que el taller le dio. ECOMM-187: una fila con el código de un valor común guarda también si el taller lo ocultó (hidden) o lo eliminó (removed)."
-    type WorkshopCatalogValue { id: ID! kind: WorkshopCatalogValueKind! value: String! label: String! sizeFrom: Int sizeTo: Int hidden: Boolean! removed: Boolean! }
+    type WorkshopCatalogValue { id: ID! kind: WorkshopCatalogValueKind! value: String! label: String! sizeFrom: Int sizeTo: Int hidden: Boolean! removed: Boolean! "ECOMM-195: HEX de un color propio de la paleta." colorCode: String }
     "value solo se usa para ajustar el desde/hasta de un rango común (Pequeno_21_26, Mediano_27_36, Grande_37_45)."
-    input SaveWorkshopCatalogValueInput { id: ID kind: WorkshopCatalogValueKind! value: String label: String! sizeFrom: Int sizeTo: Int }
+    input SaveWorkshopCatalogValueInput { id: ID kind: WorkshopCatalogValueKind! value: String label: String! sizeFrom: Int sizeTo: Int "ECOMM-195: obligatorio para un color: HEX, rgb() o cmyk()." colorCode: String }
     extend type Query { workshopCatalogValues: [WorkshopCatalogValue!]! }
     extend type Mutation {
         saveWorkshopCatalogValue(input: SaveWorkshopCatalogValueInput!): WorkshopCatalogValue!

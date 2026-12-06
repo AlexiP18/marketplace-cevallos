@@ -8,6 +8,8 @@ export interface SocialLinksInput {
     tiktok?: string;
     whatsapp?: string;
     website?: string;
+    /** ECOMM-195: enlace de Google Maps del local. */
+    googleMaps?: string;
 }
 
 export interface BusinessDataInput {

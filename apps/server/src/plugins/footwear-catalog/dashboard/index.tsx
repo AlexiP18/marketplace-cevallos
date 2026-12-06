@@ -8,6 +8,7 @@ import { VariantBarcode } from './components/variant-barcode';
 import { HiddenDashboardField } from './components/price-adjusted-multi-input';
 import { ProductCodeInput } from './components/product-code-input';
 import { ProductPricingBlock } from './components/product-pricing-input';
+import '../../shared/dashboard/dialog-frame.css';
 import './catalog-fields.css';
 
 defineDashboardExtension({
@@ -42,10 +43,13 @@ defineDashboardExtension({
             location: { pageId: 'product-detail', column: 'main', position: { blockId: 'main-form', order: 'after' } },
             component: ProductColorCombinationsBlock,
         },
+        // ECOMM-195: Precios ocupa el ancho completo, al final de la ficha (debajo de Variantes y de la columna lateral).
+        // Vendure pone los bloques de ancho completo arriba; catalog-fields.css los manda al final. El bloque dibuja su
+        // propia tarjeta porque los de ancho completo no la tienen.
         {
             id: 'product-pricing',
             title: 'Precios',
-            location: { pageId: 'product-detail', column: 'main', position: { blockId: 'main-form', order: 'after' } },
+            location: { pageId: 'product-detail', column: 'full', position: { blockId: 'main-form', order: 'after' } },
             component: ProductPricingBlock,
         },
         // ECOMM-187: sin variantes, el bloque lleva a «Gestionar variantes»; ahí se crean.

@@ -13,10 +13,10 @@ const output = mkdtempSync(path.join(cache, 'seller-registration-'));
 after(() => rmSync(output, {recursive: true, force: true}));
 // El formato de celular vive en `src/lib/ecuador-mobile.ts`, compartido con el registro de clientes (ECOMM-70).
 // ECOMM-95: el esquema también usa la cédula/RUC compartida y la vista previa de redes sociales.
-for (const [name, file] of [['ecuador-mobile', path.join(root, 'src/lib/ecuador-mobile.ts')], ['ecuador-id', path.join(root, 'src/lib/ecuador-id.ts')], ['ruc', path.join(registration, 'ruc.ts')], ['social-links', path.join(registration, 'social-links.ts')], ['institution-search', path.join(registration, 'institution-search.ts')], ['schema', path.join(registration, 'schema.ts')]]) {
+for (const [name, file] of [['ecuador-mobile', path.join(root, 'src/lib/ecuador-mobile.ts')], ['ecuador-id', path.join(root, 'src/lib/ecuador-id.ts')], ['ruc', path.join(registration, 'ruc.ts')], ['social-links', path.join(registration, 'social-links.ts')], ['institution-search', path.join(registration, 'institution-search.ts')], ['google-maps', path.join(root, 'src/features/seller/workshops/google-maps.ts')], ['schema', path.join(registration, 'schema.ts')]]) {
     const source = readFileSync(file, 'utf8');
     const {outputText} = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022}});
-    writeFileSync(path.join(output, `${name}.mjs`), outputText.replace("'./ruc'", "'./ruc.mjs'").replace("'./social-links'", "'./social-links.mjs'").replace("'@/lib/ecuador-mobile'", "'./ecuador-mobile.mjs'").replace("'@/lib/ecuador-id'", "'./ecuador-id.mjs'"));
+    writeFileSync(path.join(output, `${name}.mjs`), outputText.replace("'./ruc'", "'./ruc.mjs'").replace("'./social-links'", "'./social-links.mjs'").replace("'@/lib/ecuador-mobile'", "'./ecuador-mobile.mjs'").replace("'@/lib/ecuador-id'", "'./ecuador-id.mjs'").replace("'../workshops/google-maps'", "'./google-maps.mjs'"));
 }
 const {validateEcuadorianRuc, formatEcuadorianMobile, slugify} = await import(path.join(output, 'ruc.mjs'));
 const {createSellerSchema} = await import(path.join(output, 'schema.mjs'));
@@ -174,9 +174,13 @@ test('el esquema muestra los errores de redes en su campo y con su traducción',
     assert.deepEqual(errors({...valid, socialInstagram: 'facebook.com/x'}), [['socialInstagram', 'vSocialHost']]);
     assert.deepEqual(errors({...valid, socialTiktok: '@a b'}), [['socialTiktok', 'vSocialHandle']]);
     assert.deepEqual(errors({...valid, socialWebsite: 'no es un sitio'}), [['socialWebsite', 'vWebsite']]);
+    // ECOMM-195: el enlace de Google Maps del local es opcional y solo de Google Maps por https.
+    assert.deepEqual(errors({...valid, addressMaps: 'https://maps.app.goo.gl/AbC123'}), []);
+    assert.deepEqual(errors({...valid, addressMaps: 'https://example.com/maps'}), [['addressMaps', 'vAddressMaps']]);
+    assert.deepEqual(errors({...valid, addressMaps: ''}), []);
     for (const locale of locales) for (const key of ['vSocialHandle', 'vSocialHost', 'vWebsite']) assert.ok(messages[locale][key]?.trim(), `${locale}: falta ${key}`);
     const form = readFileSync(path.join(root, 'src/features/seller/seller-registration-form.tsx'), 'utf8');
-    assert.match(form, /1: \['businessName', 'slug', 'addressMain', 'addressNumber', 'addressCross', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'\]/, 'el paso 1 valida la dirección (ECOMM-134) y las redes antes de avanzar');
+    assert.match(form, /1: \['businessName', 'slug', 'addressMain', 'addressNumber', 'addressCross', 'addressMaps', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'\]/, 'el paso 1 valida la dirección (ECOMM-134) y las redes antes de avanzar');
     assert.match(form, /form\.handleSubmit\(onValid, onInvalid\)\(event\)/, 'al enviar con errores vuelve al paso del error; con todo válido abre los documentos (ECOMM-134)');
     assert.match(form, /<form onSubmit=\{handleFormSubmit\}>/);
     assert.match(form, /if \(currentStep < 4\) \{\s*event\.preventDefault\(\);\s*void nextStep\(\);/, 'Enter antes del paso 4 avanza');

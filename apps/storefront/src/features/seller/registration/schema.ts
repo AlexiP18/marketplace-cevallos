@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { validateEcuadorId } from '@/lib/ecuador-id';
 import { validateEcuadorianRuc } from './ruc';
 import { normalizeSocialLink, type SocialNetwork } from './social-links';
+import { safeGoogleMapsUrl } from '../workshops/google-maps';
 
 /** Traductor de next-intl ya enlazado al espacio de nombres `SellerRegistration`. */
 export type Translate = (key: string, values?: Record<string, string>) => string;
@@ -48,6 +49,13 @@ export function createSellerSchema(t: Translate) {
             addressMain: z.string().trim().min(3, t('vAddressMain')).max(100),
             addressNumber: z.string().trim().max(20).optional(),
             addressCross: z.string().trim().max(100).optional(),
+            // ECOMM-195: enlace de Google Maps del local, opcional; mismas reglas que valida el servidor (`isGoogleMapsUrl`).
+            addressMaps: z
+                .string()
+                .trim()
+                .max(500)
+                .optional()
+                .refine((value) => !value || safeGoogleMapsUrl(value) !== null, { message: t('vAddressMaps') }),
             businessContactPhone: z.string().regex(MOBILE, t('vBusinessPhone')),
             socialFacebook: socialLink(t, 'facebook'),
             socialInstagram: socialLink(t, 'instagram'),

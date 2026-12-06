@@ -1,6 +1,6 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
+import { Card, CardContent, CardHeader, CardTitle, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { rangeLabel, visibleOptions, type Vocabulary, type VocabularyKind } from '../../catalog-vocabulary';
 import { MissingHint, RequiredMark, useMissingProductData } from './product-required';
@@ -31,11 +31,17 @@ function optionsFor(field: keyof typeof fields, vocabulary: Vocabulary, selected
     return visibleOptions(field === 'capellada' ? vocabulary.capelladas : vocabulary.suelas, fields[field].kind, selected);
 }
 
+type PricingTab = keyof typeof fields | 'extras';
+const PRICING_TABS: Array<{ value: PricingTab; label: string }> = [
+    { value: 'rangoTallas', label: 'Rangos de talla' }, { value: 'capellada', label: 'Capellada' }, { value: 'suela', label: 'Suela' }, { value: 'extras', label: 'Extras' },
+];
+
 const MISSING_TEXT: Record<keyof typeof fields, string> = { rangoTallas: 'Elige al menos un rango de talla.', capellada: 'Elige al menos una capellada.', suela: 'Elige al menos una suela.' };
 
 /**
  * ECOMM-185: precios en un bloque propio (antes compartía tarjeta con los colores). Las columnas de precios estimados
- * se ordenan de menor a mayor o al revés al hacer clic en su encabezado.
+ * se ordenan de menor a mayor o al revés al hacer clic en su encabezado. ECOMM-195: el bloque ocupa el ancho completo
+ * al final de la ficha (catalog-fields.css); arriba van el precio base y el margen, y los ajustes en pestañas.
  */
 export function ProductPricingBlock() {
     const form = useFormContext();
@@ -47,6 +53,10 @@ export function ProductPricingBlock() {
     const { vocabulary } = useWorkshopVocabulary();
     const { missing } = useMissingProductData();
     const [sort, setSort] = useState<SortState>(null);
+    const [tab, setTab] = useState<PricingTab>('rangoTallas');
+    // Al intentar guardar con datos faltantes, se abre la primera pestaña que los tiene.
+    const firstMissing = (['rangoTallas', 'capellada', 'suela'] as const).find(field => missing.has(field));
+    useEffect(() => { if (firstMissing) setTab(firstMissing); }, [firstMissing]);
     const fieldProps = (field: keyof typeof fields) => {
         const config = fields[field];
         const path = `${prefix}.${field}`;
@@ -107,10 +117,14 @@ export function ProductPricingBlock() {
         <MissingHint show={missing.has(field)}>{MISSING_TEXT[field]}</MissingHint>
     </section>;
 
-    return <div className="product-pricing-block" data-product-pricing>
+    return <Card className="product-pricing-block" data-product-pricing>
+        <CardHeader>
+            <CardTitle>Precios</CardTitle>
+        </CardHeader>
+        <CardContent>
             <div className="space-y-6">
-                <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Elige al menos un rango de talla, una capellada y una suela. Si falta alguno, usa «Administrar».</p>
-                <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+                <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Elige al menos un rango de talla, una capellada y una suela en sus pestañas. Si falta alguno, usa «Administrar».</p>
+                <div className="grid max-w-3xl gap-4 sm:grid-cols-2 sm:items-start">
                     <div className="text-sm font-medium">
                         <label htmlFor="product-base-price" className="mb-1 block">Precio base<RequiredMark /></label>
                         <ProductBasePriceInput id="product-base-price" value={value} onChange={onChange} disabled={disabled} invalid={missing.has('precioBase')} />
@@ -130,13 +144,19 @@ export function ProductPricingBlock() {
                         />
                     </div>
                 </div>
-                <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-                    <div className="space-y-6">
-                        {section('rangoTallas')}
-                        {section('capellada')}
-                    </div>
-                    <div className="space-y-6">
-                        {section('suela')}
+                {/* ECOMM-195: los ajustes van en pestañas; arriba quedan solo el precio base y el margen. */}
+                <Tabs value={tab} onValueChange={next => setTab(String(next) as PricingTab)}>
+                    <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 group-data-horizontal/tabs:h-auto" aria-label="Ajustes de precio">
+                        {PRICING_TABS.map(item => <TabsTrigger key={item.value} value={item.value} className="h-8 flex-none gap-1.5">
+                            {item.label}
+                            {item.value !== 'extras' && missing.has(item.value) && <span className="text-xs font-medium text-destructive">Falta</span>}
+                            {item.value === 'extras' && extras.length > 0 && <span className="text-xs text-muted-foreground tabular-nums">{extras.length}</span>}
+                        </TabsTrigger>)}
+                    </TabsList>
+                    {(['rangoTallas', 'capellada', 'suela'] as const).map(field => <TabsContent key={field} value={field} className="mt-4">
+                        {section(field)}
+                    </TabsContent>)}
+                    <TabsContent value="extras" className="mt-4">
                         <section className="space-y-2" aria-labelledby="pricing-extras">
                             <h3 id="pricing-extras" className="text-sm font-medium">Extras u otros ajustes</h3>
                             {extras.length > 0 && <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] gap-2 text-xs text-muted-foreground" aria-hidden="true"><span>Concepto</span><span className="text-right">Ajuste</span><span className="w-14" /></div>}
@@ -159,8 +179,8 @@ export function ProductPricingBlock() {
                                 <strong className="tabular-nums">{money(extraTotal)}</strong>
                             </div>
                         </section>
-                    </div>
-                </div>
+                    </TabsContent>
+                </Tabs>
                 <section className="space-y-2">
                     <h3 className="text-sm font-medium">Precios estimados por configuración</h3>
                     <Tabs defaultValue="general">
@@ -225,5 +245,6 @@ export function ProductPricingBlock() {
                     </Tabs>
                 </section>
             </div>
-    </div>;
+        </CardContent>
+    </Card>;
 }

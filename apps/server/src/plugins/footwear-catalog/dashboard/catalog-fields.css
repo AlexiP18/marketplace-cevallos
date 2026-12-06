@@ -20,3 +20,9 @@ label[for="name"]:where([data-slot="field-label"])::after {
     content: " *";
     color: var(--destructive);
 }
+
+/* ECOMM-195: Vendure dibuja primero los bloques de ancho completo; el de Precios va al final de la ficha, debajo de la
+   columna principal y la lateral. */
+[class*="col-span-5"]:has([data-product-pricing]) {
+    order: 1;
+}

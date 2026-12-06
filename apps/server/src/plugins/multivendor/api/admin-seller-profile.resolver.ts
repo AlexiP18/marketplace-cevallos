@@ -115,6 +115,19 @@ export class AdminSellerProfileResolver {
 
     @Allow(Permission.Authenticated)
     @Query()
+    warehouseWelcome(@Ctx() ctx: RequestContext) {
+        return this.sellerProfileService.warehouseWelcome(ctx);
+    }
+
+    @Allow(Permission.Authenticated)
+    @Transaction()
+    @Mutation()
+    completeWarehouseWelcome(@Ctx() ctx: RequestContext) {
+        return this.sellerProfileService.completeWarehouseWelcome(ctx);
+    }
+
+    @Allow(Permission.Authenticated)
+    @Query()
     async currentSellerProfile(@Ctx() ctx: RequestContext) {
         if (!ctx.activeUserId) {
             return null;

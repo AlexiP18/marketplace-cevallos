@@ -1,9 +1,12 @@
+import { presetColors } from './product-rules';
+
 /**
- * ECOMM-186: vocabulario del calzado (estilos, suelas, capelladas y rangos de talla). Cada taller usa los valores
+ * ECOMM-186: vocabulario del calzado (estilos, suelas, capelladas y rangos de talla). ECOMM-195: también la paleta de
+ * colores del taller, que usan las combinaciones de color del producto. Cada taller usa los valores
  * comunes y los propios, que no ven los demás talleres. Módulo puro: lo usan el servidor (validación de los campos del
  * producto) y el dashboard (formulario y variantes); no accede a la base de datos.
  */
-export const VOCABULARY_KINDS = ['ESTILO', 'SUELA', 'CAPELLADA', 'RANGO_TALLA'] as const;
+export const VOCABULARY_KINDS = ['ESTILO', 'SUELA', 'CAPELLADA', 'RANGO_TALLA', 'COLOR'] as const;
 export type VocabularyKind = typeof VOCABULARY_KINDS[number];
 
 export type VocabularyOption = {
@@ -14,6 +17,8 @@ export type VocabularyOption = {
     common?: boolean;
     /** ECOMM-187: no se ofrece en las listas; sigue valiendo en los productos que ya lo tienen. */
     hidden?: boolean;
+    /** ECOMM-195: código HEX (#rrggbb) de un color de la paleta. */
+    code?: string;
 };
 export type SizeRange = VocabularyOption & { from: number; to: number; /** Rango común con desde/hasta propios del taller. */ adjusted?: boolean };
 export type WorkshopVocabularyValue = {
@@ -22,8 +27,10 @@ export type WorkshopVocabularyValue = {
     hidden?: boolean | null;
     /** ECOMM-187: valor común que el taller eliminó; no se ofrece ni se acepta en sus productos. */
     removed?: boolean | null;
+    /** ECOMM-195: código HEX de un color propio del taller. */
+    colorCode?: string | null;
 };
-export type Vocabulary = { estilos: VocabularyOption[]; suelas: VocabularyOption[]; capelladas: VocabularyOption[]; ranges: SizeRange[] };
+export type Vocabulary = { estilos: VocabularyOption[]; suelas: VocabularyOption[]; capelladas: VocabularyOption[]; ranges: SizeRange[]; colores: VocabularyOption[] };
 
 /** Tallas que puede tener un rango (numeración ecuatoriana de calzado, de bebé a adulto grande). */
 export const SIZE_LIMITS = { min: 15, max: 50 } as const;
@@ -48,7 +55,18 @@ export const DEFAULT_SIZE_RANGES: SizeRange[] = [
     { value: 'Grande_37_45', label: 'Grande', from: 37, to: 45 },
 ];
 
-export const KIND_NOUN: Record<VocabularyKind, string> = { ESTILO: 'estilo', SUELA: 'suela', CAPELLADA: 'capellada', RANGO_TALLA: 'rango de talla' };
+/**
+ * ECOMM-195: colores comunes de la paleta (los predefinidos de siempre). El código del color es su nombre: las
+ * combinaciones del producto guardan el nombre del color, no un código.
+ */
+export const DEFAULT_COLORES: VocabularyOption[] = Object.entries(presetColors).map(([name, code]) => ({ value: name, label: name, code }));
+
+/** Valores comunes de cada clase. */
+export const COMMON_OPTIONS: Record<VocabularyKind, VocabularyOption[]> = {
+    ESTILO: DEFAULT_ESTILOS, SUELA: DEFAULT_SUELAS, CAPELLADA: DEFAULT_CAPELLADAS, RANGO_TALLA: DEFAULT_SIZE_RANGES, COLOR: DEFAULT_COLORES,
+};
+
+export const KIND_NOUN: Record<VocabularyKind, string> = { ESTILO: 'estilo', SUELA: 'suela', CAPELLADA: 'capellada', RANGO_TALLA: 'rango de talla', COLOR: 'color' };
 
 /** Código guardado en el producto a partir del nombre: sin tildes ni signos («Cuero graso» → «Cuero_graso»). */
 export function vocabularyValueCode(label: string) {
@@ -76,7 +94,7 @@ export function buildVocabulary(custom: readonly WorkshopVocabularyValue[]): Voc
                 return [{ ...option, common: true, hidden: Boolean(row?.hidden), ...(row ? { id: String(row.id) } : {}) }];
             }),
             ...rows.filter(item => !item.removed && !defaults.some(option => sameValue(option.value, item.value)))
-                .map(item => ({ value: item.value, label: item.label, id: String(item.id), common: false, hidden: Boolean(item.hidden) })),
+                .map(item => ({ value: item.value, label: item.label, id: String(item.id), common: false, hidden: Boolean(item.hidden), ...(item.colorCode ? { code: item.colorCode } : {}) })),
         ];
     };
     const rangeRows = own('RANGO_TALLA');
@@ -92,13 +110,15 @@ export function buildVocabulary(custom: readonly WorkshopVocabularyValue[]): Voc
         ...rangeRows.filter(item => !item.removed && sized(item) && !DEFAULT_SIZE_RANGES.some(range => range.value === item.value))
             .map(item => ({ value: item.value, label: item.label, from: item.sizeFrom!, to: item.sizeTo!, id: String(item.id), common: false, hidden: Boolean(item.hidden) })),
     ].sort((a, b) => a.from - b.from || a.to - b.to);
-    return { estilos: merge(DEFAULT_ESTILOS, 'ESTILO'), suelas: merge(DEFAULT_SUELAS, 'SUELA'), capelladas: merge(DEFAULT_CAPELLADAS, 'CAPELLADA'), ranges };
+    return {
+        estilos: merge(DEFAULT_ESTILOS, 'ESTILO'), suelas: merge(DEFAULT_SUELAS, 'SUELA'), capelladas: merge(DEFAULT_CAPELLADAS, 'CAPELLADA'), ranges,
+        colores: merge(DEFAULT_COLORES, 'COLOR'),
+    };
 }
 
 /** ECOMM-187: valores comunes que el taller eliminó, para poder restaurarlos. */
 export function removedCommonOptions(custom: readonly WorkshopVocabularyValue[], kind: VocabularyKind): VocabularyOption[] {
-    const defaults: VocabularyOption[] = kind === 'ESTILO' ? DEFAULT_ESTILOS : kind === 'SUELA' ? DEFAULT_SUELAS : kind === 'CAPELLADA' ? DEFAULT_CAPELLADAS : DEFAULT_SIZE_RANGES;
-    return defaults.flatMap(option => {
+    return COMMON_OPTIONS[kind].flatMap(option => {
         const row = custom.find(item => item.kind === kind && item.removed && sameValue(item.value, option.value));
         return row ? [{ value: option.value, label: option.label, id: String(row.id), common: true }] : [];
     });
@@ -116,7 +136,8 @@ export function visibleOptions<T extends VocabularyOption>(options: readonly T[]
 }
 
 export function optionsOf(vocabulary: Vocabulary, kind: VocabularyKind): VocabularyOption[] {
-    return kind === 'ESTILO' ? vocabulary.estilos : kind === 'SUELA' ? vocabulary.suelas : kind === 'CAPELLADA' ? vocabulary.capelladas : vocabulary.ranges;
+    return kind === 'ESTILO' ? vocabulary.estilos : kind === 'SUELA' ? vocabulary.suelas : kind === 'CAPELLADA' ? vocabulary.capelladas
+        : kind === 'COLOR' ? vocabulary.colores : vocabulary.ranges;
 }
 
 /** Error del desde/hasta de un rango, o nada si es válido. */

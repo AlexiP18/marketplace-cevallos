@@ -11,6 +11,8 @@ import { RASTER_EXTENSIONS, RASTER_FORMATS_LABEL, RASTER_MIME_TYPES } from '../.
  * - Idioma: la interfaz arranca en español de Ecuador (es-EC) en lugar del inglés.
  * - Mensajes (ECOMM-148): los avisos flotantes (sonner) salen arriba a la derecha, con colores por tipo y botón para
  *   cerrarlos, y se cierran solos (5 s; los de error, el tiempo que indique cada aviso).
+ * - Imagen de la descripción (ECOMM-195): el modal «Insertar imagen» del editor de texto usa `dialog-fixed-frame`
+ *   (dialog-frame.css): título y botones fijos, y solo el contenido se desplaza.
  */
 export const ASSET_ACCEPT = [...RASTER_MIME_TYPES, ...RASTER_EXTENSIONS].join(',');
 export const ASSET_TYPES_HINT = `Formatos permitidos: ${RASTER_FORMATS_LABEL}. No se aceptan SVG ni otros archivos.`;
@@ -46,6 +48,11 @@ export const DASHBOARD_BUNDLE_PATCHES: Patch[] = [
         id: 'toaster-top-right',
         find: /(const Toaster = \(\{ \.\.\.props \}\) => \{[\s\S]{0,200}?theme,\s*)position: "top-center",/,
         replace: '$1position: "top-right", richColors: true, closeButton: true, duration: 5000, visibleToasts: 5, expand: true,',
+    },
+    {
+        id: 'rich-text-image-dialog-frame',
+        find: /jsxs\(DialogContent, \{ className: "sm:max-w-\[525px\]",/,
+        replace: 'jsxs(DialogContent, { className: "sm:max-w-[525px] dialog-fixed-frame", "data-rich-text-image-dialog": "",',
     },
     {
         id: 'default-language',

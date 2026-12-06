@@ -1,0 +1,33 @@
+/*
+ * ECOMM-195: modal con título y botones fijos. Solo el cuerpo se desplaza, y el modal no pasa del alto de la ventana.
+ * Lo usan el modal «Insertar imagen» de la descripción (ajuste del bundle) y los de colores, capelladas, suelas y
+ * rangos de talla. El cuerpo es el `div` entre el encabezado y el pie.
+ */
+[data-slot='dialog-content'].dialog-fixed-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    max-block-size: calc(100dvh - 2rem);
+    overflow: hidden;
+}
+
+.dialog-fixed-frame > [data-slot='dialog-header'] {
+    flex: none;
+    padding: 1.5rem 3.5rem 1rem 1.5rem;
+    border-block-end: 1px solid var(--border);
+}
+
+.dialog-fixed-frame > div:not([data-slot]) {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem 1.5rem;
+}
+
+.dialog-fixed-frame > [data-slot='dialog-footer'] {
+    flex: none;
+    padding: 1rem 1.5rem;
+    border-block-start: 1px solid var(--border);
+}

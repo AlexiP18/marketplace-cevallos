@@ -10,6 +10,7 @@ import {
     colorOptionName,
     colorOptionsDocument,
     colorsFromCombination,
+    combinationOptionLabel,
     createColorGroupDocument,
     createColorOptionDocument,
     deleteColorOptionDocument,
@@ -243,7 +244,7 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
         <label className="block text-sm">Combinación de color *
             <select value={selectedCombination} onChange={event => setSelectedCombination(event.target.value)} className="mt-1 h-9 w-full max-w-md rounded-md border bg-background px-3">
                 <option value="">Seleccionar…</option>
-                {combinations.map((combination, index) => <option key={index} value={index}>{[combination.primarioNombre, combination.secundarioNombre, combination.terciarioNombre].filter(Boolean).join(' / ')}</option>)}
+                {combinations.map((combination, index) => <option key={index} value={index}>{combinationOptionLabel(combination)}</option>)}
             </select>
         </label>
         <p className="text-sm text-muted-foreground">Código heredado: <span className="font-mono">{product.customFields?.codigo || 'Sin código de producto'}</span>. El SKU y el código de barras se generan automáticamente.</p>

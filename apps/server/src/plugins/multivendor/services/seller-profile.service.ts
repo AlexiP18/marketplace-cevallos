@@ -309,6 +309,34 @@ export class SellerProfileService {
     }
 
     /**
+     * ECOMM-195: perfil del taller activo si quien consulta es su dueño. Los usuarios del almacén y el superadministrador
+     * no lo tienen: la guía de bienvenida es para quien configura el taller.
+     */
+    private async ownProfileInActiveChannel(ctx: RequestContext): Promise<SellerProfile | null> {
+        if (!ctx.activeUserId) return null;
+        const administrator = await this.administratorService.findOneByUserId(ctx, ctx.activeUserId);
+        if (!administrator) return null;
+        const profile = await this.findOneByAdministratorId(ctx, administrator.id);
+        return profile && String(profile.channel?.id) === String(ctx.channelId) ? profile : null;
+    }
+
+    /** ECOMM-195: si se muestra la guía de bienvenida: solo al dueño del taller, hasta que la cierre. */
+    async warehouseWelcome(ctx: RequestContext): Promise<{ show: boolean; businessName: string | null }> {
+        const profile = await this.ownProfileInActiveChannel(ctx);
+        return { show: Boolean(profile && !profile.welcomeCompletedAt), businessName: profile?.businessName ?? null };
+    }
+
+    /** ECOMM-195: el dueño cerró la guía; no vuelve a abrirse sola (se puede abrir desde «Mi almacén»). */
+    async completeWarehouseWelcome(ctx: RequestContext): Promise<boolean> {
+        const profile = await this.ownProfileInActiveChannel(ctx);
+        if (!profile) return false;
+        if (!profile.welcomeCompletedAt) {
+            await this.connection.getRepository(ctx, SellerProfile).update({ id: profile.id }, { welcomeCompletedAt: new Date() });
+        }
+        return true;
+    }
+
+    /**
      * Updates profile details (business, tax, payment modalities, bank accounts).
      */
     async update(

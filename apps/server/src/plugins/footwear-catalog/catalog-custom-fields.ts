@@ -1,7 +1,7 @@
 import { CustomFields, Injector, LanguageCode, RequestContext } from '@vendure/core';
 import type { VocabularyKind } from './catalog-vocabulary';
 import { WorkshopVocabularyService } from './services/workshop-vocabulary.service';
-import { repeatedCombinationMessage, repeatedCombinations } from './product-rules';
+import { COMBINATION_NAME_MAX, MAX_COLOR_COMBINATIONS, repeatedCombinationMessage, repeatedCombinations } from './product-rules';
 
 /** Vendure llama a `validate` con el inyector y el contexto también en las listas, aunque su tipo no lo diga. */
 function vocabularyValidator(kind: VocabularyKind) {
@@ -26,12 +26,16 @@ export const footwearCustomFields: CustomFields = {
                 { name: 'secundarioCodigo', type: 'string' },
                 { name: 'terciarioNombre', type: 'string' },
                 { name: 'terciarioCodigo', type: 'string' },
+                // ECOMM-195: nombre opcional de la combinación; sin nombre, la ficha la muestra como «Color N».
+                { name: 'nombre', type: 'string' },
             ],
             validate: value => {
                 if (value == null) return;
                 if (!Array.isArray(value)) return 'Las combinaciones deben ser una lista.';
+                if (value.length > MAX_COLOR_COMBINATIONS) return `Un producto admite hasta ${MAX_COLOR_COMBINATIONS} combinaciones de color.`;
                 for (const combination of value as Array<Record<string, string | undefined>>) {
                     if (!combination.primarioNombre?.trim() || !combination.primarioCodigo?.trim()) return 'Cada combinación necesita un color primario y su código.';
+                    if ((combination.nombre?.trim().length ?? 0) > COMBINATION_NAME_MAX) return `El nombre de una combinación admite hasta ${COMBINATION_NAME_MAX} caracteres.`;
                     if (Boolean(combination.secundarioNombre?.trim()) !== Boolean(combination.secundarioCodigo?.trim())) return 'El color secundario necesita nombre y código.';
                     if (Boolean(combination.terciarioNombre?.trim()) !== Boolean(combination.terciarioCodigo?.trim())) return 'El color terciario necesita nombre y código.';
                     if (combination.terciarioNombre?.trim() && !combination.secundarioNombre?.trim()) return 'Indica el color secundario antes del terciario.';

@@ -64,25 +64,7 @@ export function productWhatsappHref(whatsapp: string | null | undefined, message
     return `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`;
 }
 
-const MAPS_HOSTS = new Set(['maps.google.com', 'maps.google.com.ec', 'maps.app.goo.gl']);
-const GOOGLE_HOSTS = new Set(['google.com', 'www.google.com', 'google.com.ec', 'www.google.com.ec']);
-
-/** Enlace de Google Maps del taller (ECOMM-76): solo https y dominios de Google Maps, igual que valida el servidor. */
-export function safeGoogleMapsUrl(value: string | null | undefined): string | null {
-    const raw = (value ?? '').trim();
-    if (!raw || raw.length > 500) return null;
-    try {
-        const url = new URL(raw);
-        if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
-        const host = url.hostname.toLowerCase();
-        const ok = MAPS_HOSTS.has(host)
-            || (GOOGLE_HOSTS.has(host) && (url.pathname === '/maps' || url.pathname.startsWith('/maps/')))
-            || (host === 'goo.gl' && url.pathname.startsWith('/maps'));
-        return ok ? url.toString() : null;
-    } catch {
-        return null;
-    }
-}
+export { safeGoogleMapsUrl } from './google-maps';
 
 /** Talla y pares de una curva mayorista (ECOMM-83). */
 export interface CurvePair {
