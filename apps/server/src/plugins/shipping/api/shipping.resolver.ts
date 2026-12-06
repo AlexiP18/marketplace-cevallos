@@ -66,11 +66,7 @@ export class AdminCommunityShipmentResolver {
     @Transaction() @Mutation() @Allow(Permission.UpdateOrder)
     sendCommunityShipmentMessage(@Ctx() ctx: RequestContext, @Args('id') id: ID, @Args('body') body: string) { return this.community.sendMessage(ctx, id, body); }
 
-    @Transaction() @Mutation() @Allow(Permission.UpdateOrder)
-    setCommunityShipmentHandover(@Ctx() ctx: RequestContext, @Args('id') id: ID, @Args('handedOver') handedOver: boolean) { return this.community.setHandover(ctx, id, handedOver); }
-
-    @Transaction() @Mutation() @Allow(Permission.UpdateOrder)
-    markCommunityShipmentShipped(@Ctx() ctx: RequestContext, @Args('id') id: ID, @Args('trackingCode') trackingCode: string) { return this.community.markShipped(ctx, id, trackingCode); }
+    // ECOMM-190: la entrega al turno y el despacho del envío se registran en «Pagos y despacho» (WarehouseResolver).
 }
 
 @Resolver()

@@ -3,7 +3,7 @@ import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { markHandled } from './handled-orders';
-import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, XCircle } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, Users, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
@@ -12,6 +12,7 @@ import { ReservationCountdown } from './reservation-countdown';
 import { ReportCustomerDialog, type RejectedPayment } from './report-customer-dialog';
 import { dispatchTab, isPicked, reviewTab, sectionFor, sortForTab, sortReadyToShip, type DispatchFocus, type DispatchTab, type ReviewTab } from './dispatch-tabs';
 import { useRouterState } from '@tanstack/react-router';
+import { CommunityDispatchSection, useCommunityDispatch } from './community-dispatch';
 
 type Operation = {
     status?: string; reference?: string; institution?: string; amount?: number; reason?: string; uploadedAt?: string; uploadedBy?: string; reviewedAt?: string;
@@ -21,15 +22,19 @@ export type DispatchOrder = {
     id: string; code: string; state: string; total: number; currency: string; customer: string; email: string; phone?: string; placedAt?: string;
     address: Record<string, string>; lines: Array<{ id: string; sku: string; name: string; quantity: number; total: number }>; operation: Operation;
     picking?: { scanned: number; total: number; completedAt: string | null };
+    /** ECOMM-190: envío comunitario del pedido. */
+    community?: Community | null;
 };
+type Community = { shipmentId: string; status: string; consolidator: string; isConsolidator: boolean; handedOver: boolean };
 type DocumentRow = { id: string; createdAt: string; kind: 'GUIA_REMISION' | 'GUIA_ENVIO' | 'FACTURA'; fileName: string; mimeType: string; size: number };
 type DispatchDetails = {
     shipping: { weightKg: number; carrierId: string | null; carrier: string | null; price: number | null; community: boolean; consolidator: string | null } | null;
     packageValue: number; carriers: Array<{ id: string; name: string; kind: string; trackingUrl: string }>; documents: DocumentRow[];
+    community: Community | null;
 };
 
 const query = `query DispatchOrders { warehouseDispatchOrders }`;
-const detailsQuery = `query DispatchDetails($id: ID!) { warehouseDispatchDetails(orderId: $id) { packageValue shipping { weightKg carrierId carrier price community consolidator } carriers { id name kind trackingUrl } documents { id createdAt kind fileName mimeType size } } }`;
+const detailsQuery = `query DispatchDetails($id: ID!) { warehouseDispatchDetails(orderId: $id) { packageValue community { shipmentId status consolidator isConsolidator handedOver } shipping { weightKg carrierId carrier price community consolidator } carriers { id name kind trackingUrl } documents { id createdAt kind fileName mimeType size } } }`;
 const field = 'mt-1 block h-9 w-full rounded-md border bg-background px-2';
 const money = (value: number, currency: string) => new Intl.NumberFormat('es-EC', { style: 'currency', currency }).format(value / 100);
 const dateTime = (value?: string) => value ? new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
@@ -138,7 +143,11 @@ export function DispatchPage() {
     const { activeChannel } = useChannel();
     const result = useQuery({ queryKey: ['warehouse-dispatch', activeChannel?.id], queryFn: () => api.query<{ warehouseDispatchOrders: DispatchOrder[] }>(query), enabled: Boolean(activeChannel?.id), refetchInterval: 15_000 });
     const orders = result.data?.warehouseDispatchOrders ?? [];
-    const [view, setView] = useState<'review' | 'dispatch'>('review');
+    const [view, setView] = useState<'review' | 'dispatch' | 'community'>('review');
+    // ECOMM-190: envíos comunitarios que consolida este almacén.
+    const community = useCommunityDispatch(activeChannel?.id ? String(activeChannel.id) : undefined);
+    const consolidating = community.data?.warehouseCommunityDispatch ?? [];
+    const toConsolidate = consolidating.filter(item => item.status === 'PENDING').length;
     const pending = orders.filter(awaitingReview).length;
     const toShip = orders.filter(order => dispatchTab(order) === 'READY').length;
     // ECOMM-141/146: el enlace del correo, del modal o de Notificaciones abre el pedido en su sección y pestaña, también
@@ -147,7 +156,7 @@ export function DispatchPage() {
     const wanted = useMemo(() => { try { return new URLSearchParams(search).get('pedido') ?? ''; } catch { return ''; } }, [search]);
     // ECOMM-158: el modal de entrada abre la sección Despacho con `?vista=despacho`.
     const wantedView = useMemo(() => { try { return new URLSearchParams(search).get('vista') ?? ''; } catch { return ''; } }, [search]);
-    useEffect(() => { if (wantedView === 'despacho') setView('dispatch'); }, [wantedView]);
+    useEffect(() => { if (wantedView === 'despacho') setView('dispatch'); if (wantedView === 'comunitario') setView('community'); }, [wantedView]);
     // Se aplica una vez por enlace: si después el pedido cambia de sección (p. ej. al aprobarlo), no se mueve la vista.
     const [focus, setFocus] = useState<(DispatchFocus & { id: string }) | null>(null);
     useEffect(() => {
@@ -166,11 +175,14 @@ export function DispatchPage() {
             <div role="tablist" className="flex rounded-md border p-1 text-sm">
                 <button type="button" role="tab" aria-selected={view === 'review'} onClick={() => setView('review')} className={`rounded px-3 py-1.5 ${view === 'review' ? 'bg-primary text-primary-foreground' : ''}`}>Revisión de pagos{pending ? ` (${pending})` : ''}</button>
                 <button type="button" role="tab" aria-selected={view === 'dispatch'} onClick={() => setView('dispatch')} className={`rounded px-3 py-1.5 ${view === 'dispatch' ? 'bg-primary text-primary-foreground' : ''}`}>Despacho{toShip ? ` (${toShip})` : ''}</button>
+                {/* ECOMM-190: solo para el almacén al que le toca consolidar algún envío comunitario. */}
+                {consolidating.length > 0 && <button type="button" role="tab" aria-selected={view === 'community'} onClick={() => setView('community')} className={`rounded px-3 py-1.5 ${view === 'community' ? 'bg-primary text-primary-foreground' : ''}`} data-community-tab>Envío comunitario{toConsolidate ? ` (${toConsolidate})` : ''}</button>}
             </div>
         </header>
         {result.error && <p role="alert">No se pudieron cargar los pedidos. Comprueba tus permisos y el canal.</p>}
-        {result.isSuccess && !orders.length && <p className="text-sm text-muted-foreground">Todavía no hay pedidos en este almacén.</p>}
-        {result.isSuccess && orders.length > 0 && (view === 'review'
+        {view === 'community' && <CommunityDispatchSection shipments={consolidating} refetch={async () => { await community.refetch(); await result.refetch(); }} />}
+        {view !== 'community' && result.isSuccess && !orders.length && <p className="text-sm text-muted-foreground">Todavía no hay pedidos en este almacén.</p>}
+        {view !== 'community' && result.isSuccess && orders.length > 0 && (view === 'review'
             ? <ReviewSection orders={orders} refetch={() => result.refetch()} focus={focus?.view === 'review' ? { id: focus.id, tab: focus.tab } : null} />
             : <DispatchSection orders={orders} refetch={() => result.refetch()} workshop={activeChannel?.code || ''} focus={focus?.view === 'dispatch' ? { id: focus.id, tab: focus.tab } : null} />)}
     </div>;
@@ -361,7 +373,11 @@ function DispatchSection({ orders, refetch, workshop, focus }: { orders: Dispatc
             </div>
             {list.length
                 ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" aria-label="Pedidos para despachar">{list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
-                    {tab === 'READY' && (isPicked(item)
+                    {/* ECOMM-190: pedido del envío comunitario, entregado o por entregar al almacén de turno. */}
+                    {tab === 'READY' && item.community?.status === 'PENDING' && (item.community.handedOver
+                        ? <Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-handed-over>Entregado al turno</Badge>
+                        : <Badge variant="outline"><Users className="mr-1 size-3" aria-hidden="true" />Envío comunitario</Badge>)}
+                    {tab === 'READY' && !item.community?.handedOver && (isPicked(item)
                         ? <Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-picked>Listo</Badge>
                         : <Badge variant="outline">{item.picking?.scanned ? `Alistando ${item.picking.scanned}/${item.picking.total}` : 'Por alistar'}</Badge>)}
                     {tab === 'SHIPPED' && <Badge variant="secondary">{stateLabel(item.state)}</Badge>}
@@ -404,8 +420,11 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
         setValue((info.packageValue / 100).toFixed(2));
         setWeight(info.shipping?.weightKg ? kgToLb(info.shipping.weightKg).toFixed(2) : '');
     }, [info]);
+    // ECOMM-190: en un envío comunitario pendiente, el taller entrega al almacén de turno solo con su factura.
+    const handover = info?.community?.status === 'PENDING' && !delivery ? info.community : null;
+    const kinds = handover ? (['FACTURA'] as const) : DOCUMENT_KINDS;
     // ECOMM-180: documentos obligatorios que aún no se adjuntan.
-    const missingDocuments = DOCUMENT_KINDS.filter(kind => !(info?.documents ?? []).some(item => item.kind === kind));
+    const missingDocuments = kinds.filter(kind => !(info?.documents ?? []).some(item => item.kind === kind));
     const cents = (text: string) => text.trim() ? Math.round(Number(text.replace(',', '.')) * 100) : null;
 
     async function dispatch(event: FormEvent) {
@@ -456,10 +475,10 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
 
     // ECOMM-180: antes del formulario de despacho, porque los tres documentos son obligatorios para confirmarlo.
     const documentsSection = <>
-        <Section icon={<FileText className="size-4" />} title="Guías de remisión y de envío, y factura electrónica">
+        <Section icon={<FileText className="size-4" />} title={handover ? 'Factura electrónica para el almacén de turno' : 'Guías de remisión y de envío, y factura electrónica'}>
         {/* ECOMM-148: un documento de cada tipo. Para cambiarlo, se quita el anterior y se adjunta el nuevo. */}
         <ul className="divide-y rounded-md border text-sm" data-dispatch-documents>
-            {DOCUMENT_KINDS.map(kind => {
+            {kinds.map(kind => {
                 const document = (info?.documents ?? []).find(item => item.kind === kind);
                 return <li key={kind} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2" data-document-slot={kind}>
                     <span className="min-w-0">
@@ -478,7 +497,9 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
                 </li>;
             })}
         </ul>
-        <p className="text-xs text-muted-foreground">Los tres son obligatorios para despachar. Uno de cada tipo, de hasta 1 MB. Para cambiar un documento, quítalo y adjunta el nuevo.</p>
+        <p className="text-xs text-muted-foreground">{handover
+            ? `Las guías las adjunta ${handover.consolidator}, que despacha el envío. Hasta 1 MB. Con los pares entregados, la factura no se puede quitar.`
+            : 'Los tres son obligatorios para despachar. Uno de cada tipo, de hasta 1 MB. Para cambiar un documento, quítalo y adjunta el nuevo.'}</p>
     </Section>
     </>;
     return <div className="min-w-0 space-y-4" data-dispatch-panel={order.id}>
@@ -494,7 +515,8 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             </Section>
         </div>
         {!delivery && documentsSection}
-        {!delivery && <form onSubmit={event => void dispatch(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2" data-dispatch-form>
+        {handover && <HandoverPanel orderId={order.id} community={handover} picked={isPicked(order)} invoice={missingDocuments.length === 0} busy={busy} action={action} />}
+        {!delivery && !handover && <form onSubmit={event => void dispatch(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2" data-dispatch-form>
             <p className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><Truck className="size-4 text-muted-foreground" />Datos del despacho</p>
             <label className="text-sm">Transportista
                 <select className={field} value={carrierId} onChange={event => { const nextId = event.target.value; const chosen = info?.carriers.find(item => item.id === nextId); setCarrierId(nextId); setCarrierName(nextId ? (chosen?.name ?? '') : ''); }}>
@@ -531,7 +553,7 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             </div>
         </Section>}
         {delivery && documentsSection}
-        {order.state === 'PaymentSettled' && !delivery && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" />Los documentos que adjuntes antes de despachar se envían con el aviso al cliente.</p>}
+        {order.state === 'PaymentSettled' && !delivery && !handover && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" />Los documentos que adjuntes antes de despachar se envían con el aviso al cliente.</p>}
         <ConfirmDialog
             open={Boolean(removingDocument)}
             onOpenChange={open => { if (!open) setRemovingDocument(null); }}
@@ -548,4 +570,31 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             }}
         />
     </div>;
+}
+
+/**
+ * ECOMM-190: el pedido va en el envío comunitario. Con el pago confirmado, todos los pares escaneados y la factura, el
+ * taller registra que entregó sus pares al almacén de turno; hasta el despacho puede deshacerlo.
+ */
+function HandoverPanel({ orderId, community, picked, invoice, busy, action }: {
+    orderId: string; community: Community; picked: boolean; invoice: boolean; busy: boolean;
+    action: (run: () => Promise<unknown>, success?: string | null) => Promise<boolean>;
+}) {
+    const mutation = `mutation HandOver($id: ID!, $handedOver: Boolean!) { handOverWarehouseCommunityOrder(orderId: $id, handedOver: $handedOver) }`;
+    const who = community.isConsolidator ? 'tu envío comunitario (te toca consolidarlo)' : community.consolidator;
+    if (community.handedOver) return <Section icon={<Users className="size-4" />} title="Entregado al almacén de turno">
+        <p className="flex items-start gap-2 text-sm" data-handed-over-panel><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+            Entregaste tus pares y tu factura a {who}. {community.isConsolidator ? 'Despacha el envío en la pestaña Envío comunitario.' : 'El pedido queda despachado cuando el almacén de turno confirme el envío.'}</p>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void action(() => api.mutate(mutation, { id: orderId, handedOver: false }), 'Entrega deshecha: el pedido vuelve a quedar por entregar.')}>
+            <RotateCcw className="mr-1 size-4" />Deshacer entrega
+        </Button>
+    </Section>;
+    const missing = [!picked && 'escanear todos los pares en Alistamiento', !invoice && 'adjuntar tu factura electrónica'].filter(Boolean) as string[];
+    return <Section icon={<Users className="size-4" />} title="Entrega al almacén de turno">
+        <p className="text-sm" data-handover-panel>Este pedido va en el envío comunitario. No lo despaches por separado: entrega tus pares y tu factura a <strong>{who}</strong>, que despacha un solo paquete al cliente.</p>
+        {missing.length > 0 && <p role="status" className="flex items-start gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />Antes de entregar, falta {missing.join(' y ')}.</p>}
+        <Button type="button" aria-busy={busy} disabled={missing.length > 0} onClick={() => { if (!busy) void action(() => api.mutate(mutation, { id: orderId, handedOver: true }), `Pares entregados a ${community.consolidator}.`); }}>
+            <Users className="mr-1 size-4" />Registrar entrega al almacén de turno
+        </Button>
+    </Section>;
 }

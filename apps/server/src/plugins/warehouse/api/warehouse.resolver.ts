@@ -1,6 +1,7 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, Permission, RequestContext, Transaction } from '@vendure/core';
 import { WarehouseService, type DispatchDetailsInput } from '../services/warehouse.service';
+import { CommunityDispatchService } from '../services/community-dispatch.service';
 
 // Capa de defensa en profundidad: WarehouseService.actor() sigue siendo la autoridad (rol y canal).
 // Cada constante refleja los roles que ese servicio acepta para la misma operación.
@@ -12,7 +13,7 @@ const ADMIN_OR_DISPATCH = DISPATCH;
 
 @Resolver()
 export class WarehouseResolver {
-    constructor(private warehouse: WarehouseService) {}
+    constructor(private warehouse: WarehouseService, private communityDispatch: CommunityDispatchService) {}
 
     @Allow(ADMIN_OR_DISPATCH)
     @Query()
@@ -63,6 +64,26 @@ export class WarehouseResolver {
     @Transaction()
     @Mutation()
     removeWarehouseDispatchDocument(@Ctx() ctx: RequestContext, @Args('id') id: string) { return this.warehouse.removeDispatchDocument(ctx, id); }
+
+    // ECOMM-190: envío comunitario. Cada taller entrega al almacén de turno; el almacén de turno despacha el envío.
+    @Allow(ADMIN_OR_DISPATCH)
+    @Query()
+    warehouseCommunityDispatch(@Ctx() ctx: RequestContext) { return this.communityDispatch.board(ctx); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Transaction()
+    @Mutation()
+    handOverWarehouseCommunityOrder(@Ctx() ctx: RequestContext, @Args('orderId') orderId: string, @Args('handedOver') handedOver: boolean) { return this.communityDispatch.handOver(ctx, orderId, handedOver); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Transaction()
+    @Mutation()
+    addWarehouseCommunityDocument(@Ctx() ctx: RequestContext, @Args() input: { shipmentId: string; kind: string; fileName: string; file: string }) { return this.communityDispatch.addDocument(ctx, input); }
+
+    @Allow(ADMIN_OR_DISPATCH)
+    @Transaction()
+    @Mutation()
+    dispatchWarehouseCommunityShipment(@Ctx() ctx: RequestContext, @Args('shipmentId') shipmentId: string, @Args('trackingCode') trackingCode: string, @Args('sendToCustomer') sendToCustomer?: boolean | null) { return this.communityDispatch.dispatch(ctx, shipmentId, trackingCode, sendToCustomer !== false); }
 
     @Allow(ADMIN_OR_DISPATCH)
     @Transaction()

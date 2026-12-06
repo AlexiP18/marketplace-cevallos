@@ -17,7 +17,8 @@ const text = (value: string | null | undefined, max: number) => (value ?? '').tr
 
 /**
  * ECOMM-118: coordinación de los envíos comunitarios entre almacenes y sus avisos. Cada almacén solo ve los envíos en
- * los que participa; solo el que consolida registra la guía y marca el envío como despachado.
+ * los que participa. ECOMM-190: cada taller entrega sus pares al almacén de turno desde «Pagos y despacho», y el almacén de
+ * turno despacha el envío desde ahí (`WarehouseService.dispatchCommunity`).
  */
 @Injectable()
 export class CommunityShipmentService {
@@ -197,29 +198,77 @@ export class CommunityShipmentService {
         return this.shipment(ctx, id);
     }
 
-    /** Un taller indica si ya entregó sus pares al que consolida. */
-    async setHandover(ctx: RequestContext, id: ID, handedOver: boolean) {
-        const shipment = await this.owned(ctx, id, true);
-        if (shipment.status !== 'PENDING') throw new UserInputError('Este envío ya no está pendiente.');
-        shipment.participants = shipment.participants.map(item => item.channelId === String(ctx.channelId) ? { ...item, handedOver } : item);
-        await this.connection.getRepository(ctx, CommunityShipment).save(shipment);
-        if (String(shipment.consolidatorChannelId) !== String(ctx.channelId)) {
-            await this.notify(ctx, [shipment.consolidatorChannelId], 'COMMUNITY_STATUS', `${this.workshopOf(ctx, shipment)} ${handedOver ? 'entregó' : 'aún no entrega'} sus pares del pedido ${shipment.orderCode}`, '', Number(shipment.id));
-        }
-        return this.shipment(ctx, id);
+    /**
+     * ECOMM-190: envío comunitario vigente (no cancelado) del pedido de un taller, por el pedido del comprador que lo
+     * agrupa. Lo usa «Pagos y despacho» para bloquear el despacho por separado y registrar la entrega al turno.
+     */
+    async forSellerOrder(ctx: RequestContext, orderId: ID): Promise<CommunityShipment | null> {
+        return (await this.forSellerOrders(ctx, [orderId])).get(String(orderId)) ?? null;
     }
 
-    /** El taller que consolida registra la guía: el envío queda despachado y se avisa a todos. */
-    async markShipped(ctx: RequestContext, id: ID, trackingCode: string) {
+    /** ECOMM-190: lo mismo para varios pedidos de taller (la lista de «Pagos y despacho»), en una consulta. */
+    async forSellerOrders(ctx: RequestContext, orderIds: ID[]): Promise<Map<string, CommunityShipment>> {
+        const ids = [...new Set(orderIds.map(Number).filter(Number.isFinite))];
+        if (!ids.length) return new Map();
+        const rows: Array<{ orderId: number; shipmentId: number }> = await this.connection.getRepository(ctx, CommunityShipment).query(
+            `SELECT child.id AS "orderId", shipment.id AS "shipmentId" FROM "order" child
+               JOIN community_shipment shipment ON shipment."aggregateOrderId" = child."aggregateOrderId" AND shipment.status <> 'CANCELLED'
+              WHERE child.id = ANY($1::int[])`, [ids]);
+        if (!rows.length) return new Map();
+        const shipments = await this.connection.getRepository(ctx, CommunityShipment).find({ where: { id: In(rows.map(row => row.shipmentId)) } });
+        return new Map(rows.flatMap(row => {
+            const shipment = shipments.find(item => Number(item.id) === Number(row.shipmentId));
+            return shipment ? [[String(row.orderId), shipment] as const] : [];
+        }));
+    }
+
+    /** ECOMM-190: nombre del almacén de turno, aunque no tenga pares en el pedido. */
+    async consolidatorName(ctx: RequestContext, shipment: CommunityShipment) {
+        const own = shipment.participants.find(item => item.channelId === String(shipment.consolidatorChannelId))?.workshop;
+        if (own) return own;
+        return (await this.contacts(ctx, [shipment.consolidatorChannelId])).get(String(shipment.consolidatorChannelId))?.workshop ?? 'el almacén de turno';
+    }
+
+    /** ECOMM-190: envíos que consolida el almacén activo, pendientes primero y después los despachados recientes. */
+    async consolidating(ctx: RequestContext) {
+        return this.connection.getRepository(ctx, CommunityShipment).createQueryBuilder('shipment')
+            .where('shipment.consolidatorChannelId = :channel AND shipment.status <> :cancelled', { channel: Number(ctx.channelId), cancelled: 'CANCELLED' })
+            .orderBy(`CASE WHEN shipment.status = 'PENDING' THEN 0 ELSE 1 END`, 'ASC').addOrderBy('shipment.createdAt', 'DESC').take(50).getMany();
+    }
+
+    /** ECOMM-190: envío que consolida el almacén activo, bloqueado hasta el fin de la transacción. */
+    async lockConsolidated(ctx: RequestContext, id: ID) {
         const shipment = await this.owned(ctx, id, true);
         if (String(shipment.consolidatorChannelId) !== String(ctx.channelId)) throw new ForbiddenError();
-        if (shipment.status !== 'PENDING') throw new UserInputError('Este envío ya no está pendiente.');
-        const code = text(trackingCode, 80);
-        if (!code) throw new UserInputError('Escribe el número de guía del transportista.');
-        Object.assign(shipment, { status: 'SHIPPED', trackingCode: code });
+        return shipment;
+    }
+
+    /**
+     * ECOMM-190: «Pagos y despacho» registra (o deshace) que el taller entregó sus pares al almacén de turno. Quien llama
+     * ya comprobó el pedido del taller; aquí solo se marca y se avisa al almacén de turno.
+     */
+    async recordHandover(ctx: RequestContext, shipmentId: ID, channelId: ID, handedOver: boolean) {
+        const repo = this.connection.getRepository(ctx, CommunityShipment);
+        const shipment = await repo.createQueryBuilder('shipment').where('shipment.id = :id', { id: Number(shipmentId) }).setLock('pessimistic_write').getOne();
+        if (!shipment) throw new ForbiddenError();
+        if (shipment.status !== 'PENDING') throw new UserInputError('Este envío comunitario ya no está pendiente.');
+        const participant = shipment.participants.find(item => item.channelId === String(channelId));
+        if (!participant) throw new ForbiddenError();
+        shipment.participants = shipment.participants.map(item => item.channelId === String(channelId) ? { ...item, handedOver } : item);
+        await repo.save(shipment);
+        if (String(shipment.consolidatorChannelId) !== String(channelId)) {
+            await this.notify(ctx, [shipment.consolidatorChannelId], 'COMMUNITY_STATUS',
+                `${participant.workshop} ${handedOver ? 'te entregó' : 'deshizo la entrega de'} sus pares del pedido ${shipment.orderCode}`,
+                handedOver ? 'Su factura electrónica está adjunta. Revísalo en Pagos y despacho → Envío comunitario.' : 'Vuelve a quedar pendiente de entrega.', Number(shipment.id));
+        }
+        return shipment;
+    }
+
+    /** ECOMM-190: el almacén de turno despachó los pedidos del envío; se guarda la guía y se avisa a los demás talleres. */
+    async recordDispatched(ctx: RequestContext, shipment: CommunityShipment, trackingCode: string, workshops: string[]) {
+        Object.assign(shipment, { status: 'SHIPPED', trackingCode });
         await this.connection.getRepository(ctx, CommunityShipment).save(shipment);
         await this.notify(ctx, shipment.participants.map(item => item.channelId).filter(channelId => channelId !== String(ctx.channelId)), 'COMMUNITY_STATUS',
-            `Envío comunitario del pedido ${shipment.orderCode} despachado`, `${shipment.carrierName}, guía ${code}.`, Number(shipment.id));
-        return this.shipment(ctx, id);
+            `Envío comunitario del pedido ${shipment.orderCode} despachado`, `${shipment.carrierName}, guía ${trackingCode}. Pedidos despachados: ${workshops.join(', ')}.`, Number(shipment.id));
     }
 }

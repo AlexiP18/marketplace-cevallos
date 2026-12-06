@@ -25,7 +25,8 @@ import { MarketplaceShippingService } from './services/marketplace-shipping.serv
     imports: [PluginCommonModule],
     entities: [ShippingCarrier, WarehouseShippingSettings, CommunityShipment, CommunityShipmentMessage, ShippingNotification, CommunityShippingTurn],
     providers: [MarketplaceShippingService, CommunityShipmentService, WarehouseNoticeService],
-    exports: [MarketplaceShippingService],
+    // ECOMM-190: Bodega registra la entrega al turno y el despacho del envío comunitario.
+    exports: [MarketplaceShippingService, CommunityShipmentService],
     configuration: config => {
         config.shippingOptions.shippingCalculators.push(marketplaceShippingCalculator);
         config.shippingOptions.shippingEligibilityCheckers.push(marketplaceShippingEligibility);
