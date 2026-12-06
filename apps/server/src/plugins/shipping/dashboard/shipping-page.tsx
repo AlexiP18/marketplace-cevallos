@@ -488,7 +488,7 @@ function RotationInfo({ round, pending }: { round: number; pending: number }) {
         </button>
         <span id="rotation-help" role="tooltip" className="pointer-events-none invisible absolute right-0 top-full z-30 mt-2 w-72 rounded-md border bg-popover p-3 text-left text-xs font-normal text-popover-foreground opacity-0 shadow-md transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100" data-rotation-help>
             <strong className="mb-1 flex items-center gap-1"><RotateCw className="size-3.5" aria-hidden="true" />Turno rotativo del envío comunitario</strong>
-            Si todos los talleres del carrito tienen el envío comunitario activado, el comprador paga un solo envío. Lo consolida y despacha el taller de turno: cada pedido lo toma el siguiente taller adscrito que aún no tuvo turno en el ciclo. Cuando todos lo tuvieron, empieza un ciclo nuevo.
+            Si dos o más talleres del carrito tienen el envío comunitario activado, el comprador paga un solo envío para ellos; los demás envían por separado. Lo consolida y despacha el taller de turno: cada pedido lo toma el siguiente taller adscrito que aún no tuvo turno en el ciclo. Cuando todos lo tuvieron, empieza un ciclo nuevo.
             <span className="mt-1 block text-muted-foreground">Ciclo {round}: {pending === 1 ? 'falta 1 taller' : `faltan ${pending} talleres`}.</span>
         </span>
     </span>;

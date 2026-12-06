@@ -13,6 +13,17 @@ const TURN_LOCK = 1791779100;
 type AttachedWorkshop = { channelId: string; workshop: string };
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+/** ECOMM-193: peso legible, sin decimales de más por la suma de pares. */
+const kilograms = (value: number) => String(Math.round(value * 100) / 100);
+/** ECOMM-193: estado del pedido de cada taller en el detalle del envío. */
+export type ParticipantOrderState = 'AWAITING_PAYMENT' | 'PAID' | 'SHIPPED' | 'CANCELLED';
+const SHIPPED_STATES = ['PartiallyShipped', 'Shipped', 'PartiallyDelivered', 'Delivered'];
+export function participantOrderState(state: string | null | undefined): ParticipantOrderState | null {
+    if (!state) return null;
+    if (state === 'Cancelled') return 'CANCELLED';
+    if (SHIPPED_STATES.includes(state)) return 'SHIPPED';
+    return state === 'PaymentSettled' ? 'PAID' : 'AWAITING_PAYMENT';
+}
 const text = (value: string | null | undefined, max: number) => (value ?? '').trim().slice(0, max);
 
 /**
@@ -116,12 +127,13 @@ export class CommunityShipmentService {
         const senders = input.participants.filter(item => item.channelId !== input.consolidatorChannelId && item.weightKg > 0);
         for (const participant of input.participants) {
             const own = participant.channelId === input.consolidatorChannelId;
+            // ECOMM-193: el aviso dice qué hacer en «Pagos y despacho», como el flujo de ECOMM-190.
             await this.notify(ctx, [participant.channelId], 'COMMUNITY_SHIPMENT', own ? `Te toca consolidar el envío comunitario del pedido ${input.orderCode}` : `Envío comunitario del pedido ${input.orderCode}`, [
                 own
-                    ? `Es tu turno en la rotación del envío comunitario: recibe los pares de ${senders.map(item => item.workshop).join(', ')} y despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`
-                    : `Entrega tus ${participant.weightKg} kg de pares y tu parte del envío a ${consolidator}, que tiene el turno y despacha un solo paquete con ${input.carrier.name} a ${input.destination}.`,
+                    ? `Es tu turno en la rotación del envío comunitario: recibe los pares de ${senders.map(item => item.workshop).join(', ')} y despacha un solo paquete con ${input.carrier.name} a ${input.destination}. En Pagos y despacho → Envío comunitario adjunta la guía de remisión, la guía de envío y tu factura del envío.${participant.weightKg > 0 ? ' Marca tus propios pares como listos en la pestaña Despacho.' : ''}`
+                    : `Entrega tus ${kilograms(participant.weightKg)} kg de pares y tu parte del envío a ${consolidator}, que tiene el turno y despacha un solo paquete con ${input.carrier.name} a ${input.destination}. Con el pago confirmado, alista tus pares, adjunta tu factura electrónica y registra la entrega en Pagos y despacho.`,
                 // ECOMM-160: la parte es igual para cada taller del grupo; lo cobrado sale del envío del pedido tras descuentos.
-                `Costo total ${money(input.cost)} (${input.totalWeightKg} kg)${participant.weightKg > 0 ? `; tu parte (en partes iguales con los demás talleres): ${money(participant.share)}` : ''}. Lo cobrado en cada pedido puede variar con promociones de envío. El comprador aún debe completar el pago a cada taller.`,
+                `Costo total ${money(input.cost)} (${kilograms(input.totalWeightKg)} kg)${participant.weightKg > 0 ? `; tu parte (en partes iguales con los demás talleres): ${money(participant.share)}` : ''}. Lo cobrado en cada pedido puede variar con promociones de envío. El comprador aún debe completar el pago a cada taller.`,
             ].join(' '), Number(shipment.id));
         }
         return shipment;
@@ -174,7 +186,26 @@ export class CommunityShipmentService {
     async shipment(ctx: RequestContext, id: ID) {
         const shipment = await this.owned(ctx, id);
         const messages = await this.connection.getRepository(ctx, CommunityShipmentMessage).find({ where: { shipmentId: Number(shipment.id) }, order: { createdAt: 'ASC' } });
-        return { ...this.present(ctx, shipment), messages };
+        const orders = await this.participantOrders(ctx, shipment);
+        return {
+            ...this.present(ctx, shipment),
+            participants: shipment.participants.map(item => ({ ...item, orderState: participantOrderState(orders.get(String(item.channelId))?.state) })),
+            ownOrderId: orders.get(String(ctx.channelId))?.id ?? null,
+            messages,
+        };
+    }
+
+    /**
+     * ECOMM-193: pedido de cada taller participante en el envío, por el canal de sus líneas. Lee pedidos de otros canales
+     * del mismo pedido del comprador: solo lo llama `shipment`, después de `owned` (el almacén activo participa).
+     */
+    private async participantOrders(ctx: RequestContext, shipment: CommunityShipment): Promise<Map<string, { id: string; state: string }>> {
+        const rows: Array<{ id: number; state: string; channelId: string }> = await this.connection.getRepository(ctx, CommunityShipment).query(`
+            SELECT o.id, o.state, line."sellerChannelId"::text AS "channelId" FROM "order" o
+              JOIN LATERAL (SELECT l."sellerChannelId" FROM order_line l WHERE l."orderId" = o.id AND l."sellerChannelId" IS NOT NULL LIMIT 1) line ON true
+             WHERE o."aggregateOrderId" = $1 AND line."sellerChannelId"::text = ANY($2::text[])`,
+            [shipment.aggregateOrderId, shipment.participants.map(item => String(item.channelId))]);
+        return new Map(rows.map(row => [String(row.channelId), { id: String(row.id), state: row.state }]));
     }
 
     private present(ctx: RequestContext, shipment: CommunityShipment) {

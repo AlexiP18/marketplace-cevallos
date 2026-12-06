@@ -26,6 +26,7 @@ import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {LabelCodeService} from '../src/plugins/labeling/services/label-code.service';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {CommunityDispatchService} from '../src/plugins/warehouse/services/community-dispatch.service';
+import {CommunityShipmentService} from '../src/plugins/shipping/services/community-shipment.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
 
 async function until(check:()=>Promise<boolean>,message:string){
@@ -145,6 +146,12 @@ async function main(){
         assert.equal(entry.blocker,null,JSON.stringify(entry));
         assert.deepEqual(entry.orders.map((item:any)=>item.status),['HANDED_OVER','HANDED_OVER']);
         assert.ok(!entry.orders.some((item:any)=>item.channelId===separate.channelId),'el pedido que va aparte no está en el envío');
+        // ECOMM-193: el pedido del almacén de turno se marca listo, no se le «entrega»; el detalle muestra el pedido de cada taller.
+        assert.deepEqual(entry.orders.filter((item:any)=>item.consolidates).map((item:any)=>item.channelId),[consolidator.channelId]);
+        const shipments=app.get(CommunityShipmentService);
+        const detail=await connection.withTransaction(other.ctx,tx=>shipments.shipment(tx,shipmentId)) as any;
+        assert.deepEqual(detail.participants.map((item:any)=>[item.channelId,item.orderState]).sort(),members.map(item=>[item.channelId,'PAID']).sort(),'cada taller del envío con su pedido pagado; el que va aparte no figura');
+        assert.equal(detail.ownOrderId,String((await orderOf(other)).id),'el taller llega a su pedido');
         assert.equal(await connection.withTransaction(consolidator.ctx,tx=>community.dispatch(tx,shipmentId,'COM-GUIA-1',true)),true);
 
         const after=await connection.rawConnection.query('SELECT status,"trackingCode" FROM community_shipment WHERE id=$1',[shipmentId]);

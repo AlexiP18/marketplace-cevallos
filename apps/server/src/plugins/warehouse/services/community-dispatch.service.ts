@@ -44,7 +44,11 @@ export class CommunityDispatchService {
               LEFT JOIN seller_profile sp ON sp."channelId" = line."sellerChannelId"
              WHERE o."aggregateOrderId" = $1 AND line."sellerChannelId"::text = ANY($2::text[])
              ORDER BY o.id`, [shipment.aggregateOrderId, shipment.participants.map(item => String(item.channelId))]);
-        return rows.map(row => ({ ...row, handedOver: shipment.participants.some(item => item.channelId === row.channelId && item.handedOver) }));
+        return rows.map(row => ({
+            ...row,
+            handedOver: shipment.participants.some(item => item.channelId === row.channelId && item.handedOver),
+            consolidates: row.channelId === String(shipment.consolidatorChannelId),
+        }));
     }
 
     private documents(ctx: RequestContext, shipment: CommunityShipment) {
