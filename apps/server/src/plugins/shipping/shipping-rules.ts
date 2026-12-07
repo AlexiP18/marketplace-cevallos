@@ -251,3 +251,15 @@ export function nextInRotation<T extends { channelId: string }>(attached: readon
     const pending = attached.find(item => !served.has(item.channelId));
     return pending ? { member: pending, newRound: false } : { member: attached[0], newRound: true };
 }
+
+/**
+ * ECOMM-198: tiempos de entrega que el almacén elige para cada destino de su entrega propia (antes era texto libre).
+ * Los valores anteriores fuera de la lista se conservan al editar.
+ */
+export const DELIVERY_TIME_OPTIONS = ['El mismo día', '1 día', '1 a 2 días', '2 a 3 días', '3 a 5 días', '5 a 7 días'] as const;
+
+/** Opciones del selector: las de la lista y, si el destino tenía otro texto, ese texto al final. */
+export function deliveryTimeChoices(current: string): string[] {
+    const value = current.trim();
+    return value && !(DELIVERY_TIME_OPTIONS as readonly string[]).includes(value) ? [...DELIVERY_TIME_OPTIONS, value] : [...DELIVERY_TIME_OPTIONS];
+}

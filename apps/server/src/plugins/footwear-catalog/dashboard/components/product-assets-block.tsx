@@ -59,7 +59,8 @@ export function ProductAssetsBlock() {
             <span className="text-xs text-muted-foreground" aria-live="polite">{ids.length} de {MAX_PRODUCT_ASSETS}</span>
         </div>
         <p className="text-xs text-muted-foreground">Hasta {MAX_PRODUCT_ASSETS} fotos. La principal se ve en la tienda y en las etiquetas.</p>
-        <ul className="grid grid-cols-2 gap-2">
+        {/* ECOMM-198: en la columna principal caben las 4 fotos en una fila. */}
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {assets.map((asset, index) => {
                 const isFeatured = String(asset.id) === featured;
                 return <li key={asset.id} className={`relative overflow-hidden rounded-md border ${isFeatured ? 'border-primary ring-1 ring-primary' : ''}`}>

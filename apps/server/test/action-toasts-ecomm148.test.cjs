@@ -50,7 +50,7 @@ test('ECOMM-148: las páginas ya no pintan el resultado debajo del formulario', 
     const pages = ['multivendor/dashboard/my-warehouse.tsx', 'multivendor/dashboard/size-chart.tsx', 'multivendor/dashboard/warehouse-users.tsx', 'multivendor/dashboard/administrator-personal-profile.tsx',
         'security/dashboard/administrator-password.tsx', 'multivendor/dashboard/digital-wallets.tsx', 'media/dashboard/image-storage.tsx', 'labeling/dashboard/labeling-page.tsx', 'support/dashboard/support-page.tsx',
         'reviews/dashboard/reviews-page.tsx', 'shipping/dashboard/notifications-page.tsx', 'multivendor/dashboard/seller-profile-edit.tsx', 'multivendor/dashboard/financial-institutions.tsx',
-        'multivendor/dashboard/seller-logo-picker.tsx', 'footwear-catalog/dashboard/components/product-variant-matrix.tsx'];
+        'multivendor/dashboard/seller-logo-picker.tsx', 'footwear-catalog/dashboard/components/editable-variant-matrix.tsx'];
     for (const page of pages) {
         const source = read(`src/plugins/${page}`);
         assert.match(source, /useActionToast\(/, page);

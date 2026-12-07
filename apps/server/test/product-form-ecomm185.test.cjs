@@ -23,7 +23,8 @@ test('ECOMM-185: Clasificacion, Colores y Precios son bloques propios de la fich
     const ids = [...index.matchAll(/id: '(product-[a-z-]+)',\s*title: '([^']+)',\s*location: \{ pageId: 'product-detail', column: '(\w+)', position: \{ blockId: '([\w-]+)'/g)].map(m => m.slice(1).join('|'));
     // ECOMM-187: Clasificación ocupa el lugar de «Valores de faceta» y las fotos tienen su propio bloque.
     // ECOMM-195: Precios pasa a ancho completo (al final de la ficha, por catalog-fields.css).
-    assert.deepEqual(ids, ['product-classification|Clasificación|side|facet-values', 'product-footwear-assets|Fotos|side|assets', 'product-color-combinations|Combinaciones de color|main|main-form', 'product-pricing|Precios|full|main-form']);
+    // ECOMM-198: Fotos pasa a la columna principal, debajo de Combinaciones de color.
+    assert.deepEqual(ids, ['product-classification|Clasificación|side|facet-values', 'product-color-combinations|Combinaciones de color|main|main-form', 'product-footwear-assets|Fotos|main|main-form', 'product-pricing|Precios|full|main-form']);
     const fields = read('footwear-catalog/catalog-custom-fields.ts');
     for (const name of ['combinacionesColores', 'precioBase']) assert.match(fields, new RegExp(`name: '${name}'[\\s\\S]{0,200}?ui: \\{ component: 'hidden-dashboard-field' \\}`), name);
     const colors = read('footwear-catalog/dashboard/components/product-color-combinations-input.tsx');

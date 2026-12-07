@@ -3,7 +3,7 @@ import {
     DropdownMenuTrigger, toast, useAuth,
 } from '@vendure/dashboard';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { Check, CircleHelp } from 'lucide-react';
+import { BookOpen, Check, CircleHelp } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { GUIDED_TOUR_EVENT, requestTour, runTour } from '../../shared/dashboard/guided-tour';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../shared/dashboard/guided-tour-model';
 import { isSuperadmin } from './superadmin-scope';
 import { WAREHOUSE_TOURS } from './warehouse-tours';
+import { OPEN_WAREHOUSE_WELCOME } from './warehouse-welcome';
 
 /** Espera antes de ofrecer el recorrido de una página: que cargue y que no compita con la guía de bienvenida. */
 const OFFER_DELAY_MS = 1500;
@@ -116,6 +117,11 @@ export function WarehouseTourMenu() {
                 <DropdownMenuLabel>{current ? 'Otros recorridos' : 'Recorridos'}</DropdownMenuLabel>
                 {others.map(tour => item(tour.id, tour.title))}
             </DropdownMenuGroup>
+            {/* ECOMM-198: la guía de inicio sigue disponible cuando el botón de la barra ya no se muestra. */}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => window.dispatchEvent(new Event(OPEN_WAREHOUSE_WELCOME))} className="min-h-8 gap-2">
+                <BookOpen className="size-4" aria-hidden="true" />Guía de inicio
+            </DropdownMenuItem>
         </DropdownMenuContent>
     </DropdownMenu>;
 }

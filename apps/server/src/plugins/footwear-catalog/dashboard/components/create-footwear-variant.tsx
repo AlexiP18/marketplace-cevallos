@@ -1,8 +1,7 @@
-import { api, Button, useQuery } from '@vendure/dashboard';
+import { api, useQuery } from '@vendure/dashboard';
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { useActionToast } from '../../../shared/dashboard/action-toast';
+import { useEffect, useRef, useState } from 'react';
 import { useWorkshopVocabulary } from './workshop-vocabulary';
 import {
     addColorGroupDocument,
@@ -10,7 +9,6 @@ import {
     colorOptionName,
     colorOptionsDocument,
     colorsFromCombination,
-    combinationOptionLabel,
     createColorGroupDocument,
     createColorOptionDocument,
     deleteColorOptionDocument,
@@ -18,17 +16,14 @@ import {
     optionGroupMatches,
     rangeForSize,
     sizesFromRanges,
-    validatedColors,
-    type Color,
-    type PendingVariant,
     type VariantOptionKind,
 } from './variant-matrix-model';
 
-export function CreateFootwearVariant({ pendingVariants, setPendingVariants, saving }: {
-    pendingVariants: PendingVariant[];
-    setPendingVariants: Dispatch<SetStateAction<PendingVariant[]>>;
-    saving: boolean;
-}) {
+/**
+ * ECOMM-198: opciones de variante del producto (talla, color, capellada y suela) listas para la tabla de combinaciones.
+ * Crea o retira solas las opciones según la ficha (antes lo hacía el formulario de una variante a la vez).
+ */
+export function useFootwearVariantOptions() {
     const { id: productId } = useParams({ strict: false });
     const queryClient = useQueryClient();
     const { data, refetch } = useQuery({
@@ -52,14 +47,8 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
         const selected = optionGroupMatches(group.code, 'capellada') ? product?.customFields?.capellada : product?.customFields?.suela;
         return group.options.filter(option => selected?.some(value => value.toLowerCase() === option.name.toLowerCase() || value.toLowerCase() === option.code.toLowerCase()));
     };
-    const [selectedCombination, setSelectedCombination] = useState('');
-    const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
     const [configuringOptions, setConfiguringOptions] = useState(false);
     const [syncError, setSyncError] = useState('');
-    const [message, setMessage] = useState('');
-    const [failure, setFailure] = useState('');
-    useActionToast(message, setMessage, 'success');
-    useActionToast(failure, setFailure, 'error');
     const lastSyncAttempt = useRef('');
 
     const optionSetups = product ? [
@@ -139,7 +128,6 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
                     }
                 }
             }
-            setSelectedOptions({});
             await refetch();
             await queryClient.invalidateQueries({ queryKey: ['productOptionGroups', productId] });
         } catch (error) {
@@ -149,116 +137,28 @@ export function CreateFootwearVariant({ pendingVariants, setPendingVariants, sav
         }
     }
 
-    function addVariant() {
-        if (!product) return;
-        setMessage('');
-        setFailure('');
-        if (otherGroups.length !== 3 || !colorGroup) {
-            setFailure('No están disponibles las opciones de talla, color, capellada y suela.');
-            return;
-        }
-        const combination = selectedCombination === '' ? undefined : product.customFields?.combinacionesColores?.[Number(selectedCombination)];
-        if (!combination) {
-            setFailure('Selecciona una combinación de color del producto.');
-            return;
-        }
-        let selectedColors: Color[];
-        try { selectedColors = validatedColors(colorsFromCombination(combination)); } catch (error) {
-            setFailure(error instanceof Error ? error.message : 'Colores inválidos.');
-            return;
-        }
-        const optionIds = otherGroups.map(group => {
-            const options = optionsForGroup(group);
-            return selectedOptions[group.id] || (options.length === 1 ? options[0].id : '');
-        });
-        const otherNames = otherGroups.map((group, index) => optionsForGroup(group).find(option => option.id === optionIds[index])?.name).filter(Boolean);
-        if (optionIds.some(id => !id)) {
-            setFailure('Selecciona las demás opciones permitidas.');
-            return;
-        }
-        if (otherGroups.some((group, index) => !optionsForGroup(group).some(option => option.id === optionIds[index]))) {
-            setFailure('Selecciona una talla, capellada y suela configuradas para este producto.');
-            return;
-        }
-        const selectedName = (kind: VariantOptionKind) => {
-            const index = otherGroups.findIndex(group => optionGroupMatches(group.code, kind));
-            return index < 0 ? undefined : optionsForGroup(otherGroups[index]).find(option => option.id === optionIds[index])?.name;
-        };
-        const sizeName = selectedName('size');
-        const range = sizeName ? rangeForSize(sizeName, ranges.filter(item => selectedRanges.includes(item.value))) : undefined;
-        const upper = selectedName('capellada');
-        const sole = selectedName('suela');
-        const basePrice = product.customFields?.precioBase ?? 0;
-        const rangeAdjustment = product.customFields?.ajustesRangoTalla?.find(item => item.rangoTalla === range)?.ajuste ?? 0;
-        const upperAdjustment = product.customFields?.ajustesCapellada?.find(item => item.capellada === upper)?.ajuste ?? 0;
-        const soleAdjustment = product.customFields?.ajustesSuela?.find(item => item.suela === sole)?.ajuste ?? 0;
-        const extras = product.customFields?.extrasPrecio?.reduce((total, item) => total + (item.ajuste ?? 0), 0) ?? 0;
-        const calculatedPrice = Math.round((basePrice + rangeAdjustment + upperAdjustment + soleAdjustment + extras) * (1 + (product.customFields?.margenGanancia ?? 0) / 10000));
-        if (calculatedPrice < 0) {
-            setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes del producto.');
-            return;
-        }
-        const variantSku = ''; // The backend assigns the final SKU when these rows are saved.
-        const optionName = colorOptionName(selectedColors);
-        const existing = colorGroup?.options.find(option => option.code === colorOptionCode(selectedColors));
-        if (!existing) {
-            setFailure('La combinación de color todavía no está disponible para este producto.');
-            return;
-        }
-        const allOptionIds = [existing.id, ...optionIds].sort();
-        if (product.variants.some(variant => {
-            const ids = variant.options.map(option => option.id);
-            return ids.length === allOptionIds.length && allOptionIds.every(id => ids.includes(id));
-        }) || pendingVariants.some(variant => variant.colorOptionId === existing.id && variant.optionIds.length === optionIds.length && [...variant.optionIds, variant.colorOptionId].sort().every((id, index) => id === allOptionIds[index]))) {
-            setFailure('Ya existe una variante con esta combinación y las mismas opciones.');
-            return;
-        }
-        setPendingVariants(current => [...current, {
-            id: `${existing.id}:${optionIds.join(':')}`,
-            code: product.customFields?.codigo ?? '',
-            colors: selectedColors,
-            colorOptionId: existing.id,
-            optionIds,
-            size: sizeName ?? '-',
-            upper: upper ?? '-',
-            sole: sole ?? '-',
-            price: calculatedPrice,
-            sku: variantSku,
-            name: `${product.name} ${optionName} ${otherNames.join(' ')}`.trim(),
-        }]);
-        setSelectedCombination('');
-        setSelectedOptions({});
-        setMessage('Variante agregada a la tabla. Guarda las variantes cuando termines.');
-    }
-
-    if (!product) return <p className="text-sm text-muted-foreground">Cargando producto…</p>;
-    if (missingConfiguration.length) return <p className="text-sm text-muted-foreground">Configura {missingConfiguration.map(setup => setup.name.toLowerCase()).join(', ')} en el producto para crear variantes.</p>;
-    if (needsSync || configuringOptions) return <div role="status" className="space-y-2 text-sm">
-        <p>{syncError || 'Preparando automáticamente las opciones del producto…'}</p>
-        {syncError && <Button type="button" variant="outline" onClick={() => { lastSyncAttempt.current = ''; void prepareVariantOptions(); }}>Reintentar</Button>}
-    </div>;
-    const combinations = product.customFields?.combinacionesColores ?? [];
-    if (!combinations.length) return <p className="text-sm text-muted-foreground">Configura al menos una combinación de color en el producto antes de crear variantes.</p>;
-    return <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">Las combinaciones se administran en el producto. Selecciona una para esta variante.</p>
-        <label className="block text-sm">Combinación de color *
-            <select value={selectedCombination} onChange={event => setSelectedCombination(event.target.value)} className="mt-1 h-9 w-full max-w-md rounded-md border bg-background px-3">
-                <option value="">Seleccionar…</option>
-                {combinations.map((combination, index) => <option key={index} value={index}>{combinationOptionLabel(combination)}</option>)}
-            </select>
-        </label>
-        <p className="text-sm text-muted-foreground">Código heredado: <span className="font-mono">{product.customFields?.codigo || 'Sin código de producto'}</span>. El SKU y el código de barras se generan automáticamente.</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {otherGroups.map(group => {
-                const options = optionsForGroup(group);
-                return <label key={group.id} className="text-sm">{optionGroupMatches(group.code, 'size') ? 'Talla' : group.name} *
-                    <select value={selectedOptions[group.id] || (options.length === 1 ? options[0].id : '')} onChange={event => setSelectedOptions(current => ({ ...current, [group.id]: event.target.value }))} className="mt-1 h-9 w-full rounded-md border bg-background px-3" disabled={!options.length}>
-                        {options.length !== 1 && <option value="">{options.length ? 'Seleccionar…' : 'Sin opciones disponibles'}</option>}
-                        {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-                    </select>
-                </label>;
-            })}
-        </div>
-        <Button type="button" disabled={saving} onClick={addVariant}>Agregar a la tabla</Button>
-    </div>;
+    const combinations = product?.customFields?.combinacionesColores ?? [];
+    const colorsByCode = new Map(combinations.map(colorsFromCombination).filter(colors => colors[0]?.nombre).map(colors => [colorOptionCode(colors), colors] as const));
+    const sizeGroup = groupFor('size');
+    const upperGroup = groupFor('capellada');
+    const soleGroup = groupFor('suela');
+    const colors = (colorGroup?.options ?? []).filter(option => colorsByCode.has(option.code)).map(option => ({ id: option.id, name: option.name, colors: colorsByCode.get(option.code)! }));
+    const status: 'loading' | 'missing' | 'syncing' | 'error' | 'ready' = !product ? 'loading'
+        : missingConfiguration.length ? 'missing'
+        : syncError ? 'error'
+        : needsSync || configuringOptions ? 'syncing'
+        : 'ready';
+    return {
+        product,
+        status,
+        syncError,
+        missing: missingConfiguration.map(setup => setup.name.toLowerCase()),
+        retry: () => { lastSyncAttempt.current = ''; void prepareVariantOptions(); },
+        colors,
+        sizes: sizeGroup ? optionsForGroup(sizeGroup).map(option => ({ id: option.id, name: option.name })) : [],
+        uppers: upperGroup ? optionsForGroup(upperGroup).map(option => ({ id: option.id, name: option.name })) : [],
+        soles: soleGroup ? optionsForGroup(soleGroup).map(option => ({ id: option.id, name: option.name })) : [],
+        /** Rango de talla de la ficha al que pertenece una talla (para su ajuste de precio). */
+        rangeOf: (size: string) => rangeForSize(size, ranges.filter(item => selectedRanges.includes(item.value))),
+    };
 }

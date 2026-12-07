@@ -30,18 +30,25 @@ defineDashboardExtension({
             location: { pageId: 'product-detail', column: 'side', position: { blockId: 'facet-values', order: 'replace' } },
             component: ({ context }) => <ProductClassificationBlock creating={!context.entity} />,
         },
-        // ECOMM-187: hasta 4 fotos por producto.
-        {
-            id: 'product-footwear-assets',
-            title: 'Fotos',
-            location: { pageId: 'product-detail', column: 'side', position: { blockId: 'assets', order: 'replace' } },
-            component: ProductAssetsBlock,
-        },
         {
             id: 'product-color-combinations',
             title: 'Combinaciones de color',
             location: { pageId: 'product-detail', column: 'main', position: { blockId: 'main-form', order: 'after' } },
             component: ProductColorCombinationsBlock,
+        },
+        // ECOMM-187: hasta 4 fotos por producto. ECOMM-198: en la columna principal, debajo de «Combinaciones de color»
+        // (los bloques «después de main-form» se muestran en el orden en que se registran).
+        {
+            id: 'product-footwear-assets',
+            title: 'Fotos',
+            location: { pageId: 'product-detail', column: 'main', position: { blockId: 'main-form', order: 'after' } },
+            component: ProductAssetsBlock,
+        },
+        // Sin esto, el bloque nativo «Recursos» volvería a la columna lateral.
+        {
+            id: 'native-product-assets-hidden',
+            location: { pageId: 'product-detail', column: 'side', position: { blockId: 'assets', order: 'replace' } },
+            component: () => null,
         },
         // ECOMM-195: Precios ocupa el ancho completo, al final de la ficha (debajo de Variantes y de la columna lateral).
         // Vendure pone los bloques de ancho completo arriba; catalog-fields.css los manda al final. El bloque dibuja su
@@ -94,9 +101,10 @@ defineDashboardExtension({
         {
             id: 'editable-footwear-variant-matrix',
             title: 'Variantes',
+            // ECOMM-198: la tabla de combinaciones ocupa las dos columnas.
             location: {
                 pageId: 'manage-product-variants',
-                column: 'main',
+                column: 'full',
                 position: { blockId: 'product-variants', order: 'replace' },
             },
             component: ManageFootwearVariants,

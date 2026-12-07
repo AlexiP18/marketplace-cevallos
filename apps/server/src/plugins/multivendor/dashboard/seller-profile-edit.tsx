@@ -1,5 +1,5 @@
 import { DIGITAL_WALLETS } from '../digital-wallets';
-import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, Switch, Tabs, TabsContent, TabsList, TabsTrigger, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
 import { activeSalesBlock } from '../active-sales';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ResultOf } from 'gql.tada';
@@ -27,6 +27,14 @@ export type SellerProfileFormData = Profile;
 /** ECOMM-197: pestañas del formulario del vendedor (Mi almacén y la edición del superadministrador). */
 type EditTab = 'business' | 'tax' | 'administrator' | 'payments';
 const tabTrigger = 'h-8 flex-none gap-1.5';
+
+/** ECOMM-198: interruptor con su texto. Con `name`, Base UI agrega un input oculto y FormData lo lee como una casilla. */
+function SwitchRow({ label, hint, ...props }: { label: string; hint?: string; name?: string; defaultChecked?: boolean; checked?: boolean; onCheckedChange?: (checked: boolean) => void }) {
+    return <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm hover:bg-muted/50">
+        <Switch {...props} />
+        <span className="min-w-0"><span className="block font-medium">{label}</span>{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
+    </label>;
+}
 
 /**
  * Formulario de datos del vendedor. Lo usan el superadministrador (`/seller-profiles/$id/edit`) y el propio
@@ -169,10 +177,15 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
         </CardContent></Card></TabsContent>}
         <TabsContent value="payments" keepMounted data-edit-tab="payments" className="mt-4">
         <Card><CardHeader><CardTitle>Modalidades de pago y cuentas</CardTitle></CardHeader><CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-4">{paymentLabels.map(([name, label]) => <label key={name} className="flex items-center gap-2 text-sm"><input type="checkbox" name={name} defaultChecked={profile.paymentModalities[name]} />{label}</label>)}
-                {DIGITAL_WALLETS.map(wallet => <label key={wallet.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name={`wallet-${wallet.code}`} defaultChecked={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />{wallet.name} (billetera digital)</label>)}</div>
+            <fieldset className="space-y-2" data-payment-modalities>
+                <legend className="text-sm font-medium">Modalidades de cobro</legend>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {paymentLabels.map(([name, label]) => <SwitchRow key={name} name={name} label={label} defaultChecked={profile.paymentModalities[name]} />)}
+                    {DIGITAL_WALLETS.map(wallet => <SwitchRow key={wallet.code} name={`wallet-${wallet.code}`} label={wallet.name} hint="Billetera digital" defaultChecked={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />)}
+                </div>
+            </fieldset>
             <h3 className="font-medium">Cuenta principal</h3>{bankFields('primary', profile.primaryBankAccount)}
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasSecondary} onChange={event => setHasSecondary(event.target.checked)} />Cuenta secundaria</label>
+            <div className="max-w-sm"><SwitchRow label="Cuenta secundaria" hint={hasSecondary ? 'Completa sus datos abajo.' : 'Opcional.'} checked={hasSecondary} onCheckedChange={setHasSecondary} /></div>
             {hasSecondary && <><h3 className="font-medium">Cuenta secundaria</h3>{bankFields('secondary', profile.secondaryBankAccount)}</>}
         </CardContent></Card>
         </TabsContent>

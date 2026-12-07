@@ -14,7 +14,7 @@ import { sizeChartRoute } from './size-chart';
 import { SuperadminDashboardScope, superadminSectionIcon } from './superadmin-navigation';
 import { PendingRegistrationsNotice } from './pending-registrations-notice';
 import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
-import { WarehouseWelcome } from './warehouse-welcome';
+import { WarehouseWelcome, WarehouseWelcomeButton } from './warehouse-welcome';
 import { WarehouseGuidedTours, WarehouseTourMenu } from './warehouse-guided-tours';
 import './navigation-scope.css';
 import './responsive.css';
@@ -25,6 +25,8 @@ defineDashboardExtension({
         { id: 'cevallos-brand', component: MarketplaceToolbarBrand, position: { itemId: 'alerts', order: 'before' } },
         // ECOMM-196: recorridos guiados del almacén.
         { id: 'warehouse-tour-menu', component: WarehouseTourMenu, position: { itemId: 'alerts', order: 'before' } },
+        // ECOMM-198: «Guía de inicio · N de 8», hasta completar los pasos.
+        { id: 'warehouse-welcome-progress', component: WarehouseWelcomeButton, position: { itemId: 'warehouse-tour-menu', order: 'before' } },
     ],
     customProviders: [
         { id: 'superadmin-dashboard-scope', location: 'layout', component: SuperadminDashboardScope },

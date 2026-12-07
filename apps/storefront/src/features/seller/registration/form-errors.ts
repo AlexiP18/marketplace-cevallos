@@ -56,10 +56,12 @@ export function serverErrorField(message: string, values: Record<string, unknown
     if (/cuenta bancaria/i.test(message)) return 'primaryAccountNumber';
     if (/slug|identificador URL|token de canal/i.test(message)) return 'slug';
     if (/Google Maps/i.test(message)) return 'addressMaps';
-    const phone = /celular (\S+) ya está registrado/i.exec(message);
+    // ECOMM-198: el servidor devuelve el número como se guardó, con espacios («097 465 4654»); antes solo se leía «097» y
+    // el error caía siempre en el celular del negocio. El WhatsApp también se compara.
+    const phone = /celular ([+\d][\d\s().-]*\d) ya está registrado/i.exec(message);
     if (phone) {
         const taken = digits(phone[1]).slice(-9);
-        const match = ['businessContactPhone', 'taxContactPhone', 'adminContactPhone'].find(field => taken && digits(values[field]).endsWith(taken));
+        const match = ['businessContactPhone', 'socialWhatsapp', 'taxContactPhone', 'adminContactPhone'].find(field => taken && digits(values[field]).slice(-9) === taken);
         return match ?? 'businessContactPhone';
     }
     if (/titular/i.test(message)) return 'primaryAccountHolderId';

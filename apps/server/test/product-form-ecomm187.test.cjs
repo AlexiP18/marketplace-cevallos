@@ -165,7 +165,9 @@ test('ECOMM-187: bloques de la ficha (fotos, peso, aviso, variantes) y facetas f
     const index = read('footwear-catalog/dashboard/index.tsx');
     assert.match(index, /id: 'product-required-guard'[\s\S]{0,200}blockId: 'main-form', order: 'before'/);
     assert.match(index, /blockId: 'facet-values', order: 'replace'/, 'Clasificación ocupa el lugar de las facetas');
-    assert.match(index, /blockId: 'assets', order: 'replace'[\s\S]{0,60}ProductAssetsBlock/);
+    // ECOMM-198: Fotos va en la columna principal; el bloque nativo de recursos sigue reemplazado (por uno vacío).
+    assert.match(index, /column: 'main', position: \{ blockId: 'main-form', order: 'after' \} \},\s*component: ProductAssetsBlock/);
+    assert.match(index, /blockId: 'assets', order: 'replace' \} \},\s*component: \(\) => null/);
     assert.match(index, /blockId: 'generate-variants', order: 'replace' \},\s*\},\s*component: ProductVariantsShortcut/);
     const shipping = read('shipping/dashboard/index.tsx');
     assert.match(shipping, /column: 'side', position: \{ blockId: 'facet-values', order: 'before' \}/, 'el peso queda encima de Clasificación');
