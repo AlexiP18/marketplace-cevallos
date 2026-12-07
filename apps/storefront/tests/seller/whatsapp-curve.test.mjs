@@ -6,7 +6,9 @@ import {IntlMessageFormat} from 'intl-messageformat';
 
 const transpile = file => ts.transpileModule(readFileSync(new URL(`../../src/features/seller/workshops/${file}`, import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.ESNext}}).outputText;
 // ECOMM-195: contact.ts reexporta la validación de Google Maps de google-maps.ts; un módulo data: no resuelve rutas relativas.
-const code = transpile('contact.ts').replace("'./google-maps'", `'data:text/javascript;base64,${Buffer.from(transpile('google-maps.ts')).toString('base64')}'`);
+// ECOMM-194: también importa lib/whatsapp-link.mjs, que se resuelve con la ruta del archivo.
+const code = transpile('contact.ts').replace("'./google-maps'", `'data:text/javascript;base64,${Buffer.from(transpile('google-maps.ts')).toString('base64')}'`)
+    .replace("'../../../lib/whatsapp-link.mjs'", `'${new URL('../../src/lib/whatsapp-link.mjs', import.meta.url)}'`);
 const {curveLines, messageImageUrl} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
 

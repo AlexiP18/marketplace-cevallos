@@ -6,7 +6,9 @@ import ts from 'typescript';
 const transpile = file => ts.transpileModule(readFileSync(new URL(`../../src/features/seller/workshops/${file}`, import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.ESNext}}).outputText;
 const dataUrl = code => `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
 // ECOMM-195: contact.ts reexporta la validación de Google Maps de google-maps.ts; un módulo data: no resuelve rutas relativas.
-const code = transpile('contact.ts').replace("'./google-maps'", `'${dataUrl(transpile('google-maps.ts'))}'`);
+// ECOMM-194: también importa lib/whatsapp-link.mjs, que se resuelve con la ruta del archivo.
+const code = transpile('contact.ts').replace("'./google-maps'", `'${dataUrl(transpile('google-maps.ts'))}'`)
+    .replace("'../../../lib/whatsapp-link.mjs'", `'${new URL('../../src/lib/whatsapp-link.mjs', import.meta.url)}'`);
 const {ecuadorPhoneDigits, safeHttpsUrl, workshopContactLinks} = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 test('normaliza teléfonos de Ecuador en los formatos guardados por los talleres', () => {

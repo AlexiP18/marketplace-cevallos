@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {cartWorkshops, paymentAvailability, paymentCode, paymentKindOf} from '../../src/features/checkout/payment-choice.mjs';
 import {remainingFraction, RESERVATION_WINDOW_SECONDS} from '../../src/features/orders/reservation-clock.mjs';
+import {whatsappHref} from '../../src/lib/whatsapp-link.mjs';
 
 const read = path => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
 const wonderland = {code: 'wonderland', name: 'Wonderland', acceptsTransfer: true, acceptsWallet: false, acceptsPayPal: true};
@@ -51,7 +52,9 @@ test('ECOMM-123: al reservar se pasa al paso 5, «Pago», con el medio elegido y
     assert.match(panel, /const options = kind && offered\.includes\(kind\) \? \[kind\] : offered;/);
     assert.match(panel, /<WhatsappPayLink href=\{whatsapp\}/);
     const link = read('features/checkout/whatsapp-pay-link.tsx');
-    assert.match(link, /https:\/\/wa\.me\/\$\{number\}\?text=\$\{encodeURIComponent\(message\)\}/);
+    // ECOMM-194: el enlace se arma con el constructor común; en producción sigue siendo wa.me con el mensaje codificado.
+    assert.match(link, /return whatsappHref\(number, message\);/);
+    assert.equal(whatsappHref('593962646958', 'Pago del pedido F59EW3K7', ''), 'https://wa.me/593962646958?text=Pago%20del%20pedido%20F59EW3K7');
     assert.match(link, /bg-\[#0E6F3A\]/);
 });
 
