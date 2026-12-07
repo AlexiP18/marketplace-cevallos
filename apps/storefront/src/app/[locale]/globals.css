@@ -120,14 +120,13 @@
 /* Carrusel de talleres del inicio (ECOMM-89): dos copias idénticas recorren la mitad del ancho y el ciclo no salta. */
 @keyframes workshop-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .workshop-track { animation: workshop-marquee var(--marquee-duration, 40s) linear infinite; }
-.workshop-carousel:hover .workshop-track, .workshop-carousel:focus-within .workshop-track, .workshop-carousel[data-paused="true"] .workshop-track { animation-play-state: paused; }
+.workshop-carousel:hover .workshop-track, .workshop-carousel:focus-within .workshop-track, .workshop-carousel:active .workshop-track { animation-play-state: paused; }
 .workshop-viewport { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
 @media (prefers-reduced-motion: reduce) {
   .workshop-track { animation: none; }
   .workshop-viewport { overflow-x: auto; mask-image: none; scroll-snap-type: x mandatory; }
   .workshop-viewport li { scroll-snap-align: start; }
   .workshop-viewport [data-copy] { display: none; }
-  .workshop-pause { display: none; }
 }
 /* Aviso de Mayorista B2B (ECOMM-93): precios a negociar con el taller y cédula o RUC para cotizar. */
 .wholesale-notice { display: flex; gap: .875rem; align-items: flex-start; margin: 1rem 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid #C86428; border-radius: .5rem; background: #FBF1EA; color: #3A1D0C; }

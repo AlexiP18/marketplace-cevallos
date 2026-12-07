@@ -1,10 +1,10 @@
 import { DIGITAL_WALLETS } from '../digital-wallets';
-import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger, type DashboardRouteDefinition, useQuery, useQueryClient } from '@vendure/dashboard';
 import { activeSalesBlock } from '../active-sales';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ResultOf } from 'gql.tada';
 import { type FormEvent, type ReactElement, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Building2, Landmark, Receipt, RefreshCw, UserRound } from 'lucide-react';
 import { institutionsQuery, type Institution } from './financial-institutions';
 import { formatEcuadorianMobile, InstitutionPicker, isEcuadorianIdentityDocument, isEcuadorianRuc, slugify } from './seller-profile-create';
 import { sellerPhotoQuery, sellerProfileDetailDocument } from './seller-profile-detail';
@@ -23,6 +23,10 @@ function TextField({ label, name, value, type = 'text', required = false, mobile
 }
 
 export type SellerProfileFormData = Profile;
+
+/** ECOMM-197: pestañas del formulario del vendedor (Mi almacén y la edición del superadministrador). */
+type EditTab = 'business' | 'tax' | 'administrator' | 'payments';
+const tabTrigger = 'h-8 flex-none gap-1.5';
 
 /**
  * Formulario de datos del vendedor. Lo usan el superadministrador (`/seller-profiles/$id/edit`) y el propio
@@ -45,19 +49,36 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
     useActionToast(error, setError, 'error');
     const availableInstitutions = institutions.filter(item => item.active || item.name === profile.primaryBankAccount.bankName || item.name === profile.secondaryBankAccount?.bankName);
     const paymentLabels = [['paypal', 'PayPal'], ['transferenciaBancaria', 'Transferencia bancaria'], ['pagoEnLocal', 'Pago en local']] as const;
+    const [tab, setTab] = useState<EditTab>('business');
+    /** Abre la pestaña con el error y muestra el mensaje del toast. */
+    const fail = (message: string, where: EditTab) => { setTab(where); setError(message); };
+
+    /**
+     * ECOMM-197: con pestañas, un campo obligatorio vacío puede estar en otra pestaña, donde el navegador no puede
+     * señalarlo. El formulario no usa la validación nativa al enviar: abre la pestaña del primer campo inválido y lo marca.
+     */
+    function showFirstInvalid(form: HTMLFormElement) {
+        const invalid = form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input:invalid, select:invalid, textarea:invalid');
+        if (!invalid) return false;
+        const panel = invalid.closest<HTMLElement>('[data-edit-tab]')?.dataset.editTab as EditTab | undefined;
+        if (panel) setTab(panel);
+        requestAnimationFrame(() => { invalid.focus(); invalid.reportValidity(); });
+        return true;
+    }
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (showFirstInvalid(event.currentTarget)) return;
         const data = new FormData(event.currentTarget);
         const value = (name: string) => String(data.get(name) || '').trim();
         const account = (prefix: string) => ({ bankName: value(`${prefix}BankName`), accountType: value(`${prefix}AccountType`), accountNumber: value(`${prefix}AccountNumber`), accountHolderName: value(`${prefix}AccountHolderName`), accountHolderId: value(`${prefix}AccountHolderId`) });
         const primary = account('primary');
         const secondary = hasSecondary ? account('secondary') : undefined;
-        if (!isEcuadorianRuc(value('ruc'))) { setError('Ingresa un RUC ecuatoriano válido.'); return; }
-        if (!isEcuadorianIdentityDocument(primary.accountHolderId) || (secondary?.accountHolderId && !isEcuadorianIdentityDocument(secondary.accountHolderId))) { setError('La cédula o RUC del titular no es válido.'); return; }
-        if (![primary, ...(secondary ? [secondary] : [])].every(item => availableInstitutions.some(institution => institution.name === item.bankName))) { setError('Selecciona una institución financiera de la lista.'); return; }
+        if (!isEcuadorianRuc(value('ruc'))) { fail('Ingresa un RUC ecuatoriano válido.', 'tax'); return; }
+        if (!isEcuadorianIdentityDocument(primary.accountHolderId) || (secondary?.accountHolderId && !isEcuadorianIdentityDocument(secondary.accountHolderId))) { fail('La cédula o RUC del titular no es válido.', 'payments'); return; }
+        if (![primary, ...(secondary ? [secondary] : [])].every(item => availableInstitutions.some(institution => institution.name === item.bankName))) { fail('Selecciona una institución financiera de la lista.', 'payments'); return; }
         const wallets = DIGITAL_WALLETS.filter(wallet => data.has(`wallet-${wallet.code}`)).map(wallet => wallet.code);
-        if (!paymentLabels.some(([name]) => data.has(name)) && !wallets.length) { setError('Selecciona al menos una modalidad de pago.'); return; }
+        if (!paymentLabels.some(([name]) => data.has(name)) && !wallets.length) { fail('Selecciona al menos una modalidad de pago.', 'payments'); return; }
         setBusy(true); setError('');
         try {
             await api.mutate(updateProfile, { input: {
@@ -75,7 +96,9 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
             await afterSave();
         } catch (cause) {
             const message = cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/i, '') : '';
-            setError(/email-address-conflict|email.*(already|exists)|correo.*(registrado|existe)/i.test(message) ? 'El correo ya está registrado. Usa otro correo para la cuenta administradora.' : message || 'No se pudieron guardar los cambios.');
+            const emailTaken = /email-address-conflict|email.*(already|exists)|correo.*(registrado|existe)/i.test(message);
+            if (emailTaken && editAdministrator) setTab('administrator');
+            setError(emailTaken ? 'El correo ya está registrado. Usa otro correo para la cuenta administradora.' : message || 'No se pudieron guardar los cambios.');
         } finally { setBusy(false); }
     }
 
@@ -87,7 +110,16 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
         <TextField label="Cédula o RUC del titular" name={`${prefix}AccountHolderId`} value={account?.accountHolderId} required={prefix === 'primary'} />
     </div>;
 
-    return <form id={formId} onSubmit={event => void save(event)} className="space-y-5">
+    return <form id={formId} noValidate onSubmit={event => void save(event)} className="space-y-5">
+        <Tabs value={tab} onValueChange={next => setTab(String(next) as EditTab)}>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 group-data-horizontal/tabs:h-auto" aria-label="Secciones de los datos del almacén">
+            <TabsTrigger value="business" className={tabTrigger}><Building2 className="size-4" aria-hidden="true" />Negocio</TabsTrigger>
+            <TabsTrigger value="tax" className={tabTrigger}><Receipt className="size-4" aria-hidden="true" />Tributación</TabsTrigger>
+            {editAdministrator && <TabsTrigger value="administrator" className={tabTrigger}><UserRound className="size-4" aria-hidden="true" />Administrador</TabsTrigger>}
+            <TabsTrigger value="payments" className={tabTrigger} data-tour="payment-data"><Landmark className="size-4" aria-hidden="true" />Cobros</TabsTrigger>
+        </TabsList>
+        {/* keepMounted: los campos de las pestañas ocultas también se envían al guardar. */}
+        <TabsContent value="business" keepMounted data-edit-tab="business" className="mt-4">
         <Card data-tour="business-data"><CardHeader><CardTitle>Datos del negocio</CardTitle></CardHeader><CardContent className="space-y-4">
             <SellerLogoPicker value={logo} onChange={setLogo} />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -118,6 +150,8 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
                 </div>
             </div>
         </CardContent></Card>
+        </TabsContent>
+        <TabsContent value="tax" keepMounted data-edit-tab="tax" className="mt-4">
         <Card><CardHeader><CardTitle>Tributación SRI</CardTitle></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2">
             <TextField label="RUC" name="ruc" value={profile.ruc} required />
             <TextField label="Celular tributario" name="taxPhone" value={profile.taxContactPhone} required mobile />
@@ -125,20 +159,24 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
             <TextField label="Calificación artesanal JNDA" name="calificacionArtesanalJnda" value={profile.calificacionArtesanalJnda} />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="obligadoContabilidad" defaultChecked={profile.obligadoContabilidad} />Obligado a llevar contabilidad</label>
         </CardContent></Card>
-        {editAdministrator && <Card><CardHeader><CardTitle>Administrador</CardTitle></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2">
+        </TabsContent>
+        {editAdministrator && <TabsContent value="administrator" keepMounted data-edit-tab="administrator" className="mt-4"><Card><CardHeader><CardTitle>Administrador</CardTitle></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><SellerLogoPicker label="Foto de perfil" value={profilePhoto} onChange={setProfilePhoto} /></div>
             <TextField label="Nombres" name="firstName" value={profile.adminFirstName} required />
             <TextField label="Apellidos" name="lastName" value={profile.adminLastName} required />
             <TextField label="Correo de acceso" name="emailAddress" value={profile.adminEmail} type="email" required />
             <TextField label="Celular" name="adminPhone" value={profile.adminPhone} required mobile />
-        </CardContent></Card>}
-        <Card data-tour="payment-data"><CardHeader><CardTitle>Modalidades de pago y cuentas</CardTitle></CardHeader><CardContent className="space-y-4">
+        </CardContent></Card></TabsContent>}
+        <TabsContent value="payments" keepMounted data-edit-tab="payments" className="mt-4">
+        <Card><CardHeader><CardTitle>Modalidades de pago y cuentas</CardTitle></CardHeader><CardContent className="space-y-4">
             <div className="flex flex-wrap gap-4">{paymentLabels.map(([name, label]) => <label key={name} className="flex items-center gap-2 text-sm"><input type="checkbox" name={name} defaultChecked={profile.paymentModalities[name]} />{label}</label>)}
                 {DIGITAL_WALLETS.map(wallet => <label key={wallet.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name={`wallet-${wallet.code}`} defaultChecked={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />{wallet.name} (billetera digital)</label>)}</div>
             <h3 className="font-medium">Cuenta principal</h3>{bankFields('primary', profile.primaryBankAccount)}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasSecondary} onChange={event => setHasSecondary(event.target.checked)} />Cuenta secundaria</label>
             {hasSecondary && <><h3 className="font-medium">Cuenta secundaria</h3>{bankFields('secondary', profile.secondaryBankAccount)}</>}
         </CardContent></Card>
+        </TabsContent>
+        </Tabs>
         {!formId && <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</Button>{cancel}</div>}
     </form>;
 }

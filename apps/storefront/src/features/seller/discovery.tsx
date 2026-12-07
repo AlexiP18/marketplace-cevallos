@@ -34,6 +34,6 @@ export async function WorkshopDirectory() {
             </div>
             <Link href="/workshops" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">{t('viewAll', {count: workshops.length})}<ArrowRight className="size-4" aria-hidden="true"/></Link>
         </div>
-        <WorkshopCarousel slides={slides} labels={{region: t('carousel.region'), roledescription: t('carousel.roledescription'), pause: t('carousel.pause'), play: t('carousel.play'), view: t('viewWorkshop')}}/>
+        <WorkshopCarousel slides={slides} labels={{region: t('carousel.region'), roledescription: t('carousel.roledescription'), view: t('viewWorkshop')}}/>
     </section>;
 }

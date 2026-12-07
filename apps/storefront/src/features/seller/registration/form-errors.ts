@@ -84,3 +84,11 @@ export function clock(seconds: number): string {
     const safe = Math.max(0, Math.ceil(seconds));
     return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 }
+
+/**
+ * ECOMM-197: al salir de un campo que muestra un error se vuelve a validar, así el mensaje desaparece si ya se corrigió.
+ * Un valor que el servidor rechazó (RUC, slug o cuenta ya registrados) mantiene su error hasta que se cambie.
+ */
+export function shouldRevalidateOnBlur(hasError: boolean, value: unknown, rejected?: {value: unknown}): boolean {
+    return hasError && !(rejected && Object.is(rejected.value, value));
+}

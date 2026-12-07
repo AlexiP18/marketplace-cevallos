@@ -7,5 +7,16 @@
         order: 0;
         position: sticky;
         top: 1rem;
+        max-height: calc(100dvh - 2rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    /*
+     * ECOMM-197: Vendure pone `overflow-x: hidden` en el contenedor principal, que así se vuelve un contenedor de
+     * desplazamiento que nunca se desplaza, y la vista previa no seguía la página. `clip` recorta igual sin anular sticky.
+     */
+    [data-slot="sidebar-inset"]:has(.my-warehouse-preview) {
+        overflow-x: clip;
     }
 }

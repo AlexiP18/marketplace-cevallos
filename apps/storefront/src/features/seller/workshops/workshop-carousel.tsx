@@ -1,8 +1,8 @@
 'use client';
 
-import {useState, type CSSProperties} from 'react';
+import {type CSSProperties} from 'react';
 import Image from 'next/image';
-import {ArrowRight, Package, Pause, Play} from 'lucide-react';
+import {ArrowRight, Package} from 'lucide-react';
 import {Link} from '@/platform/i18n/navigation';
 
 export interface WorkshopSlide {
@@ -18,8 +18,6 @@ export interface WorkshopSlide {
 interface Labels {
     region: string;
     roledescription: string;
-    pause: string;
-    play: string;
     view: string;
 }
 
@@ -55,24 +53,18 @@ function Slide({slide, view, copy}: {slide: WorkshopSlide; view: string; copy: b
 
 /**
  * Carrusel de talleres del inicio (ECOMM-89): avanza solo en un ciclo continuo. Dos copias idénticas de la fila se
- * desplazan la mitad de su ancho y vuelven al inicio sin salto. Se pausa con el mouse encima, al enfocar una tarjeta
- * o con el botón (contenido en movimiento, WCAG 2.2.2). El teclado y los lectores de pantalla recorren cada taller una
+ * desplazan la mitad de su ancho y vuelven al inicio sin salto. Se pausa con el mouse encima, al enfocar una tarjeta o
+ * al mantenerla pulsada en el celular; ECOMM-197 quitó el botón de pausa a pedido del negocio. El teclado y los lectores de pantalla recorren cada taller una
  * sola vez: las copias llevan `aria-hidden` y `tabIndex={-1}`. No son `inert` (ECOMM-115): un elemento `inert` no
  * recibe clics, y cuando la copia era la tarjeta visible el clic no abría el taller. Con «reducir movimiento» no hay
  * animación y la fila se desplaza a mano (CSS).
  */
 export function WorkshopCarousel({slides, labels}: {slides: WorkshopSlide[]; labels: Labels}) {
-    const [paused, setPaused] = useState(false);
     const repeats = Math.max(1, Math.ceil(MIN_SLIDES / slides.length));
     const row = Array.from({length: repeats}, (_, round) => slides.map(slide => ({slide, copy: round > 0}))).flat();
     const style = {'--marquee-duration': `${row.length * SECONDS_PER_SLIDE}s`} as CSSProperties;
 
-    return <div className="workshop-carousel relative mt-6" data-paused={paused} role="region" aria-roledescription={labels.roledescription} aria-label={labels.region}>
-        <button type="button" onClick={() => setPaused(value => !value)} aria-pressed={paused}
-                className="workshop-pause absolute -top-14 right-0 grid size-11 place-items-center rounded-full border bg-card text-foreground transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-            {paused ? <Play className="size-4" aria-hidden="true"/> : <Pause className="size-4" aria-hidden="true"/>}
-            <span className="sr-only">{paused ? labels.play : labels.pause}</span>
-        </button>
+    return <div className="workshop-carousel relative mt-6" role="region" aria-roledescription={labels.roledescription} aria-label={labels.region}>
         <div className="workshop-viewport overflow-hidden py-1">
             <div className="workshop-track flex w-max" style={style}>
                 {[false, true].map(duplicate => <ul key={String(duplicate)} className="flex gap-4 pr-4" {...(duplicate ? {'aria-hidden': true, 'data-copy': ''} : {})}>

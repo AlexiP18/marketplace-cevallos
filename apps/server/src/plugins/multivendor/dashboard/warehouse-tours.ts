@@ -71,14 +71,14 @@ export const WAREHOUSE_TOURS: Tour[] = [
             {
                 targets: ['[data-tour="business-data"]'],
                 title: 'Datos del negocio',
-                text: 'Nombre, dirección, enlace de Google Maps y contacto. Es lo que ven los compradores en la página de tu taller.',
+                text: 'Nombre, dirección, enlace de Google Maps y contacto. Es lo que ven los compradores en la página de tu taller. Tributación, administrador y cobros van en sus pestañas.',
                 side: 'top',
             },
             {
                 targets: ['[data-tour="payment-data"]'],
                 title: 'Cobros',
-                text: 'Elige cómo te pagan y registra tus cuentas bancarias. La plataforma no vende sin una forma de pago.',
-                side: 'top',
+                text: 'En esta pestaña eliges cómo te pagan y registras tus cuentas bancarias. La plataforma no vende sin una forma de pago.',
+                side: 'bottom',
                 optional: true,
             },
             {

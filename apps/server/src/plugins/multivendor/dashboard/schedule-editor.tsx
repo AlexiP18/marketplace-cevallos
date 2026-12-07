@@ -4,7 +4,6 @@ import {
     rangeIncludes,
     WEEKDAY_LABELS,
     WEEKDAYS,
-    workshopScheduleLines,
     type DayHours,
     type Weekday,
     type WorkshopSchedule,
@@ -68,9 +67,9 @@ export function ScheduleEditor({ value, legacyText, onChange }: { value: Worksho
         {!rangeIncludes(value, 'SAT') && <DayRow label="Sábado" value={value.saturday} onChange={saturday => patch({ saturday })} />}
         {!rangeIncludes(value, 'SUN') && <DayRow label="Domingo" value={value.sunday} onChange={sunday => patch({ sunday })} />}
         <DayRow label="Feriados" value={value.holidays} onChange={holidays => patch({ holidays })} />
-        <div className="flex flex-wrap items-start justify-between gap-2 rounded-md bg-muted/50 p-3 text-xs">
-            <div><p className="font-semibold">Así se verá en tu página</p><ul className="mt-1 space-y-0.5">{workshopScheduleLines(value).map(line => <li key={line}>{line}</li>)}</ul></div>
-            <button type="button" className="text-destructive underline" onClick={() => onChange(null)}>Quitar horario</button>
+        {/* ECOMM-197: el horario resultante se ve en la vista previa de la derecha, que sigue el desplazamiento. */}
+        <div className="flex justify-end">
+            <button type="button" className="min-h-8 rounded-md px-2 text-sm text-destructive underline" onClick={() => onChange(null)}>Quitar horario</button>
         </div>
     </div>;
 }

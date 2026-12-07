@@ -16,10 +16,14 @@ import {
     CardTitle,
     Button,
     PermissionGuard,
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
 } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import { Link, useParams } from '@tanstack/react-router';
-import { CheckCircle, XCircle, Ban, ExternalLink, Lock, ShieldAlert } from 'lucide-react';
+import { CheckCircle, XCircle, Ban, ExternalLink, Lock, ShieldAlert, Building2, Receipt, UserRound, Landmark, FileCheck2, Server } from 'lucide-react';
 import { activeSalesBlock } from '../active-sales';
 import { routeParams } from '../../shared/dashboard/routes';
 import { showActionToast } from '../../shared/dashboard/action-toast';
@@ -349,137 +353,146 @@ function SellerProfileDetailPage() {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {/* Datos del Negocio */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Datos del Negocio</CardTitle>
-                        <CardDescription>Información general del negocio</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <LabeledField label="Nombre" value={profile.businessName} />
-                            <LabeledField label="Slug" value={profile.slug} />
-                            <LabeledField label="Dirección" value={profile.address} />
-                            <LabeledField label="Teléfono" value={profile.contactPhone} />
-                        </dl>
-                        <div className="mt-6 space-y-2">
-                            <h3 className="text-sm font-semibold">Redes sociales y enlaces</h3>
-                            <SocialLinksList links={profile.socialLinks} />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Datos de Tributación */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Datos de Tributación</CardTitle>
-                        <CardDescription>Información tributaria y SRI</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <LabeledField label="RUC" value={profile.ruc} />
-                            <LabeledField label="Obligado a llevar contabilidad" value={profile.obligadoContabilidad} />
-                            <LabeledField label="Régimen SRI" value={regimenLabels[profile.regimenSri] ?? profile.regimenSri} />
-                            <LabeledField label="Teléfono tributación" value={profile.taxContactPhone} />
-                            <LabeledField label="N° Calificación Artesanal JNDA" value={profile.calificacionArtesanalJnda} />
-                        </dl>
-                    </CardContent>
-                </Card>
-
-                {/* Datos del Administrador */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Datos del Propietario / Administrador</CardTitle>
-                        <CardDescription>Información del administrador del taller</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {photo.data?.sellerProfile?.administratorPhoto && <img src={photo.data.sellerProfile.administratorPhoto.preview} alt="Foto de perfil del administrador" className="mb-4 h-20 w-20 rounded-full border object-cover" />}
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <LabeledField label="Nombres" value={profile.adminFirstName} />
-                            <LabeledField label="Apellidos" value={profile.adminLastName} />
-                            <LabeledField label="Correo Electrónico" value={profile.adminEmail} />
-                            <LabeledField label="Teléfono" value={profile.adminPhone} />
-                        </dl>
-                    </CardContent>
-                </Card>
-
-                {/* Modalidades de Pago */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Modalidades de Pago</CardTitle>
-                        <CardDescription>Métodos de pago habilitados</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex flex-wrap gap-2">
-                            <PaymentBadge label="PayPal" enabled={profile.paymentModalities.paypal} />
-                            <PaymentBadge label="Transferencia Bancaria" enabled={profile.paymentModalities.transferenciaBancaria} />
-                            <PaymentBadge label="Pago en Local" enabled={profile.paymentModalities.pagoEnLocal} />
-                            {DIGITAL_WALLETS.map(wallet => <PaymentBadge key={wallet.code} label={wallet.name} enabled={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />)}
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Datos Bancarios - Cuenta Primaria */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Cuenta Bancaria Principal</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <LabeledField label="Institución Financiera" value={profile.primaryBankAccount.bankName} />
-                            <LabeledField label="Tipo de Cuenta" value={accountTypeLabels[profile.primaryBankAccount.accountType] ?? profile.primaryBankAccount.accountType} />
-                            <LabeledField label="Número de Cuenta" value={profile.primaryBankAccount.accountNumber} />
-                            <LabeledField label="Titular" value={profile.primaryBankAccount.accountHolderName} />
-                            <LabeledField label="Cédula / RUC Titular" value={profile.primaryBankAccount.accountHolderId} />
-                        </dl>
-                    </CardContent>
-                </Card>
-
-                {/* Datos Bancarios - Cuenta Secundaria */}
-                {profile.hasSecondaryAccount && profile.secondaryBankAccount && (
+            {/* ECOMM-197: la información del vendedor va en pestañas en lugar de bloques. */}
+            <Tabs defaultValue="business">
+                <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 group-data-horizontal/tabs:h-auto" aria-label="Secciones del vendedor">
+                    <TabsTrigger value="business" className="h-8 flex-none gap-1.5"><Building2 className="size-4" aria-hidden="true" />Negocio</TabsTrigger>
+                    <TabsTrigger value="tax" className="h-8 flex-none gap-1.5"><Receipt className="size-4" aria-hidden="true" />Tributación</TabsTrigger>
+                    <TabsTrigger value="administrator" className="h-8 flex-none gap-1.5"><UserRound className="size-4" aria-hidden="true" />Administrador</TabsTrigger>
+                    <TabsTrigger value="payments" className="h-8 flex-none gap-1.5"><Landmark className="size-4" aria-hidden="true" />Pagos y cuentas</TabsTrigger>
+                    <TabsTrigger value="consents" className="h-8 flex-none gap-1.5"><FileCheck2 className="size-4" aria-hidden="true" />Aceptaciones</TabsTrigger>
+                    <TabsTrigger value="system" className="h-8 flex-none gap-1.5"><Server className="size-4" aria-hidden="true" />Sistema</TabsTrigger>
+                </TabsList>
+                <TabsContent value="business" className="mt-4">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Cuenta Bancaria Secundaria</CardTitle>
+                            <CardTitle>Datos del Negocio</CardTitle>
+                            <CardDescription>Información general del negocio</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <LabeledField label="Institución Financiera" value={profile.secondaryBankAccount.bankName} />
-                                <LabeledField label="Tipo de Cuenta" value={accountTypeLabels[profile.secondaryBankAccount.accountType] ?? profile.secondaryBankAccount.accountType} />
-                                <LabeledField label="Número de Cuenta" value={profile.secondaryBankAccount.accountNumber} />
-                                <LabeledField label="Titular" value={profile.secondaryBankAccount.accountHolderName} />
-                                <LabeledField label="Cédula / RUC Titular" value={profile.secondaryBankAccount.accountHolderId} />
+                                <LabeledField label="Nombre" value={profile.businessName} />
+                                <LabeledField label="Slug" value={profile.slug} />
+                                <LabeledField label="Dirección" value={profile.address} />
+                                <LabeledField label="Teléfono" value={profile.contactPhone} />
+                            </dl>
+                            <div className="mt-6 space-y-2">
+                                <h3 className="text-sm font-semibold">Redes sociales y enlaces</h3>
+                                <SocialLinksList links={profile.socialLinks} />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+                <TabsContent value="tax" className="mt-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Datos de Tributación</CardTitle>
+                            <CardDescription>Información tributaria y SRI</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <LabeledField label="RUC" value={profile.ruc} />
+                                <LabeledField label="Obligado a llevar contabilidad" value={profile.obligadoContabilidad} />
+                                <LabeledField label="Régimen SRI" value={regimenLabels[profile.regimenSri] ?? profile.regimenSri} />
+                                <LabeledField label="Teléfono tributación" value={profile.taxContactPhone} />
+                                <LabeledField label="N° Calificación Artesanal JNDA" value={profile.calificacionArtesanalJnda} />
                             </dl>
                         </CardContent>
                     </Card>
-                )}
-
-                {/* ECOMM-134: evidencia de las aceptaciones del registro. */}
-                <SellerConsentsCard sellerProfileId={String(profile.id)} />
-
-                {/* Info del sistema Vendure */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Información del Sistema</CardTitle>
-                        <CardDescription>Recursos asociados en Vendure</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <LabeledField label="Seller" value={profile.seller.name} />
-                            <LabeledField label="Canal" value={profile.channel.code} />
-                            <LabeledField label="Token Canal" value={profile.channel.token} />
-                            {profile.administrator && (
-                                <LabeledField
-                                    label="Administrador Vendure"
-                                    value={`${profile.administrator.firstName} ${profile.administrator.lastName} (${profile.administrator.emailAddress})`}
-                                />
-                            )}
-                            <LabeledField label="Creado" value={new Date(profile.createdAt).toLocaleString()} />
-                            <LabeledField label="Actualizado" value={new Date(profile.updatedAt).toLocaleString()} />
-                        </dl>
-                    </CardContent>
-                </Card>
-            </div>
+                </TabsContent>
+                <TabsContent value="administrator" className="mt-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Datos del Propietario / Administrador</CardTitle>
+                            <CardDescription>Información del administrador del taller</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {photo.data?.sellerProfile?.administratorPhoto && <img src={photo.data.sellerProfile.administratorPhoto.preview} alt="Foto de perfil del administrador" className="mb-4 h-20 w-20 rounded-full border object-cover" />}
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <LabeledField label="Nombres" value={profile.adminFirstName} />
+                                <LabeledField label="Apellidos" value={profile.adminLastName} />
+                                <LabeledField label="Correo Electrónico" value={profile.adminEmail} />
+                                <LabeledField label="Teléfono" value={profile.adminPhone} />
+                            </dl>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+                <TabsContent value="payments" className="mt-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Modalidades de Pago</CardTitle>
+                            <CardDescription>Métodos de pago habilitados</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex flex-wrap gap-2">
+                                <PaymentBadge label="PayPal" enabled={profile.paymentModalities.paypal} />
+                                <PaymentBadge label="Transferencia Bancaria" enabled={profile.paymentModalities.transferenciaBancaria} />
+                                <PaymentBadge label="Pago en Local" enabled={profile.paymentModalities.pagoEnLocal} />
+                                {DIGITAL_WALLETS.map(wallet => <PaymentBadge key={wallet.code} label={wallet.name} enabled={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />)}
+                            </div>
+                        </CardContent>
+                    </Card>
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Cuenta Bancaria Principal</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <LabeledField label="Institución Financiera" value={profile.primaryBankAccount.bankName} />
+                                    <LabeledField label="Tipo de Cuenta" value={accountTypeLabels[profile.primaryBankAccount.accountType] ?? profile.primaryBankAccount.accountType} />
+                                    <LabeledField label="Número de Cuenta" value={profile.primaryBankAccount.accountNumber} />
+                                    <LabeledField label="Titular" value={profile.primaryBankAccount.accountHolderName} />
+                                    <LabeledField label="Cédula / RUC Titular" value={profile.primaryBankAccount.accountHolderId} />
+                                </dl>
+                            </CardContent>
+                        </Card>
+                        {profile.hasSecondaryAccount && profile.secondaryBankAccount && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Cuenta Bancaria Secundaria</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <LabeledField label="Institución Financiera" value={profile.secondaryBankAccount.bankName} />
+                                    <LabeledField label="Tipo de Cuenta" value={accountTypeLabels[profile.secondaryBankAccount.accountType] ?? profile.secondaryBankAccount.accountType} />
+                                    <LabeledField label="Número de Cuenta" value={profile.secondaryBankAccount.accountNumber} />
+                                    <LabeledField label="Titular" value={profile.secondaryBankAccount.accountHolderName} />
+                                    <LabeledField label="Cédula / RUC Titular" value={profile.secondaryBankAccount.accountHolderId} />
+                                </dl>
+                            </CardContent>
+                        </Card>
+                    )}
+                    </div>
+                </TabsContent>
+                <TabsContent value="consents" className="mt-4">
+                    {/* ECOMM-134: evidencia de las aceptaciones del registro. */}
+                    <SellerConsentsCard sellerProfileId={String(profile.id)} />
+                </TabsContent>
+                <TabsContent value="system" className="mt-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Información del Sistema</CardTitle>
+                            <CardDescription>Recursos asociados en Vendure</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <LabeledField label="Seller" value={profile.seller.name} />
+                                <LabeledField label="Canal" value={profile.channel.code} />
+                                <LabeledField label="Token Canal" value={profile.channel.token} />
+                                {profile.administrator && (
+                                    <LabeledField
+                                        label="Administrador Vendure"
+                                        value={`${profile.administrator.firstName} ${profile.administrator.lastName} (${profile.administrator.emailAddress})`}
+                                    />
+                                )}
+                                <LabeledField label="Creado" value={new Date(profile.createdAt).toLocaleString()} />
+                                <LabeledField label="Actualizado" value={new Date(profile.updatedAt).toLocaleString()} />
+                            </dl>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+            </Tabs>
         </div>
     );
 }

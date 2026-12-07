@@ -1,5 +1,5 @@
-import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, useAuth, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { BookOpen, Building2, ExternalLink, MapPin, Palette, Phone, Store } from 'lucide-react';
+import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, Switch, useAuth, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { BookOpen, Building2, ExternalLink, Globe, Mail, MapPin, MessageCircle, Palette, Phone, Store, Warehouse, type LucideIcon } from 'lucide-react';
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import './my-warehouse.css';
 import { OPEN_WAREHOUSE_WELCOME } from './warehouse-welcome';
@@ -119,8 +119,9 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
 }
 
 const BACKGROUND_TYPES: Array<[WorkshopBackgroundType, string]> = [['PRESET', 'Galería'], ['GRADIENT', 'Degradado'], ['SOLID', 'Color sólido'], ['IMAGE', 'Imagen propia']];
-const VISIBILITY: Array<[keyof Pick<WorkshopStorefrontSettings, 'showAddress' | 'showPhone' | 'showEmail' | 'showWhatsapp' | 'showSocial' | 'showWholesaleLink'>, string]> = [
-    ['showAddress', 'Dirección'], ['showPhone', 'Teléfono'], ['showEmail', 'Correo'], ['showWhatsapp', 'WhatsApp'], ['showSocial', 'Redes sociales y sitio web'], ['showWholesaleLink', 'Enlace al catálogo mayorista'],
+const VISIBILITY: Array<[keyof Pick<WorkshopStorefrontSettings, 'showAddress' | 'showPhone' | 'showEmail' | 'showWhatsapp' | 'showSocial' | 'showWholesaleLink'>, string, LucideIcon]> = [
+    ['showAddress', 'Dirección', MapPin], ['showPhone', 'Teléfono', Phone], ['showEmail', 'Correo', Mail], ['showWhatsapp', 'WhatsApp', MessageCircle],
+    ['showSocial', 'Redes sociales y sitio web', Globe], ['showWholesaleLink', 'Enlace al catálogo mayorista', Warehouse],
 ];
 
 /** Réplica simplificada de la cabecera de `/workshops/[slug]` para ver el resultado antes de guardar. */
@@ -244,8 +245,17 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
                     </fieldset>
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-medium">Mostrar en la página</legend>
+                        {/* ECOMM-197: interruptores con su icono; el estado también se lee en el texto «Visible» u «Oculto». */}
                         <div className="grid gap-2 sm:grid-cols-2">
-                            {VISIBILITY.map(([key, label]) => <label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings[key]} onChange={event => set(key, event.target.checked)} />{label}</label>)}
+                            {VISIBILITY.map(([key, label, Icon]) => <label key={key} data-visibility={key}
+                                className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted/50 has-[[data-checked]]:border-primary/50">
+                                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block font-medium">{label}</span>
+                                    <span className="block text-xs text-muted-foreground">{settings[key] ? 'Visible' : 'Oculto'}</span>
+                                </span>
+                                <Switch checked={settings[key]} onCheckedChange={checked => set(key, checked)} />
+                            </label>)}
                         </div>
                     </fieldset>
                 </CardContent>

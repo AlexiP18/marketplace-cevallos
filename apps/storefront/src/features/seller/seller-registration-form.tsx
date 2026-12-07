@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type FocusEvent, type FormEvent } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useForm, type FieldErrors } from 'react-hook-form';
@@ -19,7 +19,7 @@ import { ConsentFlow } from './registration/consent-flow';
 import { PendingApprovalCard } from './pending-approval-card';
 import { LegalConsentInput, RegisteredSellerProfile, RegisterSellerInput } from './types';
 import { followBusinessName } from './registration/slug';
-import { FIELD_LABEL_KEYS, SOCIAL_LABELS, clock, orderedErrors, plainLabel, rateLimitWait, serverErrorField, stepOfField, type FieldError } from './registration/form-errors';
+import { FIELD_LABEL_KEYS, SOCIAL_LABELS, clock, orderedErrors, plainLabel, rateLimitWait, serverErrorField, shouldRevalidateOnBlur, stepOfField, type FieldError } from './registration/form-errors';
 import { createSellerSchema, type SellerFormData } from './registration/schema';
 import { BusinessStep } from './registration/steps/business-step';
 import { TaxStep } from './registration/steps/tax-step';
@@ -123,6 +123,18 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         resolver: zodResolver(schema),
         defaultValues: DEFAULT_VALUES,
     });
+
+    /** ECOMM-197: valores que el servidor rechazó, por campo; su error se conserva hasta que el valor cambie. */
+    const serverRejected = useRef(new Map<string, { value: unknown }>());
+    const rememberRejected = (field: keyof SellerFormData) => serverRejected.current.set(field, { value: form.getValues(field) });
+    /** ECOMM-197: al salir de un campo con error se vuelve a validar; si ya se corrigió, el mensaje se quita. */
+    const revalidateOnBlur = (event: FocusEvent<HTMLElement>) => {
+        const name = (event.target as HTMLElement).closest('[data-field]')?.getAttribute('data-field') as keyof SellerFormData | null | undefined;
+        if (!name) return;
+        if (!shouldRevalidateOnBlur(Boolean(form.getFieldState(name).error), form.getValues(name), serverRejected.current.get(name))) return;
+        serverRejected.current.delete(name);
+        void form.trigger(name);
+    };
 
 
     /**
@@ -370,12 +382,14 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                 if (/JNDA/.test(message)) {
                     setCurrentStep(2);
                     form.setError('calificacionArtesanalJnda', { message: t('jndaTaken') }, { shouldFocus: true });
+                    rememberRejected('calificacionArtesanalJnda');
                 } else if (/cuenta bancaria/i.test(message)) {
                     form.setError('primaryAccountNumber', { message: t('bankAccountTaken') }, { shouldFocus: true });
+                    rememberRejected('primaryAccountNumber');
                 } else {
                     // ECOMM-192: otros errores del servidor sobre un campo (slug en uso, celular repetido, RUC) también lo marcan.
                     const field = serverErrorField(message, data);
-                    if (field) form.setError(field as keyof SellerFormData, { message });
+                    if (field) { form.setError(field as keyof SellerFormData, { message }); rememberRejected(field as keyof SellerFormData); }
                 }
                 setServerError(message);
                 const field = serverErrorField(message, data);
@@ -479,7 +493,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
 
             <Form {...form}>
                 <form onSubmit={handleFormSubmit}>
-                    <CardContent ref={stepsRef} className="p-6 sm:p-8 space-y-6">
+                    <CardContent ref={stepsRef} className="p-6 sm:p-8 space-y-6" onBlur={revalidateOnBlur}>
                         {rateLimit && (
                             <Alert className="border-amber-500/50 bg-amber-500/10" data-rate-limit>
                                 <Clock className="h-4 w-4" aria-hidden="true" />
