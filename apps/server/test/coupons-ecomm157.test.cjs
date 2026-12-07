@@ -62,6 +62,7 @@ test('ECOMM-157: cableado del plugin, la API, el dashboard y el paso «Pago»', 
     assert.match(read('src/plugins/coupons/dashboard/coupons-page.tsx'), /path: '\/coupons'/);
     assert.match(read('src/plugins/multivendor/dashboard/superadmin-scope.ts'), /'\/coupons'/);
     const panel = fs.readFileSync(path.join(__dirname, '../../storefront/src/features/checkout/routes/steps/manual-payment-panel.tsx'), 'utf8');
-    assert.match(panel, /\{canSend && <WorkshopCoupon instruction=\{instruction\} orderCode=\{orderCode\} onChanged=\{onCouponChanged\} \/>\}/);
+    // ECOMM-191: dentro del panel de su viñeta, con la misma condición.
+    assert.match(panel, /\{canSend && \(\s*<div id=\{`\$\{instruction\.channelCode\}-coupon`\} hidden=\{extra !== \"coupon\"\} data-extra-panel=\"coupon\">\s*<WorkshopCoupon instruction=\{instruction\} orderCode=\{orderCode\} onChanged=\{onCouponChanged\} \/>\s*<\/div>\s*\)\}/);
     assert.match(read('package.json'), /"test:coupons": "node test\/run-isolated\.cjs coupons\.integration\.ts"/);
 });

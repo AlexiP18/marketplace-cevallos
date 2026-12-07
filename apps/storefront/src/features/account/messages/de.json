@@ -217,6 +217,7 @@
     "strikeNoticeView": "Meine Reputation ansehen",
     "strikeNoticeDismiss": "Verstanden",
     "workshopWhatsapp": "{workshop} per WhatsApp schreiben",
-    "workshopWhatsappMessage": "Hallo {workshop}, ich habe eine Frage zu meinen Paaren der Bestellung {code} bei CalzArte."
+    "workshopWhatsappMessage": "Hallo {workshop}, ich habe eine Frage zu meinen Paaren der Bestellung {code} bei CalzArte.",
+    "workshopWhatsappPill": "WhatsApp"
   }
 }
