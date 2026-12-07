@@ -6,7 +6,7 @@ import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useStaleDeploymentHandler } from "@/platform/stale-deployment";
-import { BadgePercent, CheckCircle2, CircleDashed, Clock3, ExternalLink, Globe, Hourglass, Info, Landmark, LifeBuoy, Loader2, QrCode, Store, TicketPercent, XCircle } from "lucide-react";
+import { BadgePercent, CheckCircle2, ChevronDown, CircleDashed, Clock3, ExternalLink, Globe, Hourglass, Info, Landmark, LifeBuoy, Loader2, QrCode, Store, TicketPercent, XCircle } from "lucide-react";
 import { safeHttpsUrl } from "@/features/seller/workshops/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,7 +26,7 @@ import { playFeedback } from "@/features/shopping/preferences";
 import { initialPaymentTab, nextPaymentPanel, retryNoticeKey, workshopPaymentStatus, type WorkshopPaymentKind, type WorkshopPaymentStatus } from "../../payment-choice.mjs";
 import { Accordion, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tooltip } from "@/components/ui/tooltip";
-import { whatsappPayHref, WhatsappPayLink, WhatsappQuickLink } from "../../whatsapp-pay-link";
+import { whatsappPayHref, WhatsappGlyph, WhatsappPayLink, WhatsappQuickLink } from "../../whatsapp-pay-link";
 
 /**
  * Pago a cada taller tras reservar: por cada taller muestra el importe exacto de su parte y sus formas
@@ -222,6 +222,26 @@ function TransferRow({ label, value, copy, mono }: { label: string; value: React
  * ECOMM-157: cupón del taller. Se aplica antes de pagar o enviar el comprobante: baja el importe a pagar a ese taller
  * (el descuento va a cada producto del cupón). Con el cupón aplicado, se puede quitar.
  */
+/**
+ * ECOMM-191: viñeta que despliega el cupón o el WhatsApp del taller. Botón de divulgación (`aria-expanded`), de 40 px de
+ * alto; con un cupón aplicado muestra el código en verde.
+ */
+function ExtraPill({ id, open, onToggle, icon, label, applied = false, whatsapp = false }: { id: string; open: boolean; onToggle: () => void; icon: ReactNode; label: string; applied?: boolean; whatsapp?: boolean }) {
+  const tone = whatsapp
+    ? "border-[#0E6F3A]/50 text-[#0E6F3A] hover:bg-[#0E6F3A]/10 dark:text-emerald-300"
+    : applied
+      ? "border-emerald-600/60 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+      : "border-border text-foreground hover:bg-accent";
+  return (
+    <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} data-extra-pill={id}
+      className={`inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tone} ${open ? "ring-2 ring-primary/30" : ""}`}>
+      {icon}
+      <span className="min-w-0 truncate">{label}</span>
+      <ChevronDown className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+    </button>
+  );
+}
+
 function WorkshopCoupon({ instruction, orderCode, onChanged }: { instruction: PaymentInstruction; orderCode: string | null; onChanged: () => void }) {
   const t = useTranslations("Checkout");
   const [code, setCode] = useState("");
@@ -275,6 +295,8 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
   const [error, setError] = useState("");
   // ECOMM-133: cada campo del comprobante muestra su propio error, junto al campo.
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<"file" | "reference" | "institution", true>>>({});
+  // ECOMM-191: viñeta abierta («Cupón» o «WhatsApp y preguntas»); cerradas al inicio y una a la vez.
+  const [extra, setExtra] = useState<"coupon" | "whatsapp" | null>(null);
   const status = instruction.proofStatus;
   const paid = instruction.paid;
   const canSend = !paid && (status === null || status === "REJECTED");
@@ -344,14 +366,32 @@ function WorkshopPayment({ jobId, orderCode, instruction, details, kind, onSent,
           <Price value={instruction.amount} currencyCode={instruction.currencyCode} />
         </p>
       </div>
+      {/* ECOMM-191: el cupón y el WhatsApp se despliegan desde dos viñetas, cerradas al inicio, para no ocupar espacio. */}
+      {(canSend || (whatsapp && showOptions)) && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("workshopExtrasLabel", { workshop: instruction.workshop })} data-workshop-extras={instruction.channelCode}>
+          {canSend && (
+            <ExtraPill id={`${instruction.channelCode}-coupon`} open={extra === "coupon"} onToggle={() => setExtra(extra === "coupon" ? null : "coupon")}
+              icon={<TicketPercent className="size-4" aria-hidden="true" />} applied={Boolean(instruction.couponCodes?.length)}
+              label={instruction.couponCodes?.length ? t("couponPillApplied", { code: instruction.couponCodes.join(", ") }) : t("couponPill")} />
+          )}
+          {whatsapp && showOptions && (
+            <ExtraPill id={`${instruction.channelCode}-whatsapp`} open={extra === "whatsapp"} onToggle={() => setExtra(extra === "whatsapp" ? null : "whatsapp")}
+              icon={<WhatsappGlyph className="size-4" />} whatsapp label={t("whatsappPill")} />
+          )}
+        </div>
+      )}
       {/* ECOMM-157: cupón del taller, mientras esa parte sigue sin pagar ni con comprobante enviado. ECOMM-161: junto al
-          importe de ese taller, dentro de su pestaña. */}
-      {canSend && <WorkshopCoupon instruction={instruction} orderCode={orderCode} onChanged={onCouponChanged} />}
+          importe de ese taller. ECOMM-191: dentro de su viñeta; sigue montado al cerrarse para no perder lo escrito. */}
+      {canSend && (
+        <div id={`${instruction.channelCode}-coupon`} hidden={extra !== "coupon"} data-extra-panel="coupon">
+          <WorkshopCoupon instruction={instruction} orderCode={orderCode} onChanged={onCouponChanged} />
+        </div>
+      )}
       {!instruction.acceptsManualPayment && !instruction.paypal && !paid && <p role="alert" className="text-sm text-destructive">{t("workshopNoManualPayment")}</p>}
 
       {/* ECOMM-123: coordinar el pago y la entrega con el taller por WhatsApp (app en el celular, WhatsApp Web en la computadora). */}
       {whatsapp && showOptions && (
-        <div className="space-y-3 rounded-xl border border-[#0E6F3A]/30 bg-[#0E6F3A]/5 p-3" data-whatsapp-pay>
+        <div id={`${instruction.channelCode}-whatsapp`} hidden={extra !== "whatsapp"} className="space-y-3 rounded-xl border border-[#0E6F3A]/30 bg-[#0E6F3A]/5 p-3" data-whatsapp-pay data-extra-panel="whatsapp">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">{t("whatsappPayHint", { workshop: instruction.workshop })}</p>
             <WhatsappPayLink href={whatsapp} label={t("whatsappPayButton")} className="shrink-0" />

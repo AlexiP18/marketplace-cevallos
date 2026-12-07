@@ -17,7 +17,7 @@ import {useLocale, useTranslations} from 'next-intl';
 import type {ResultOf} from '@/platform/vendure/graphql';
 import type {GetOrderDetailQuery, OrderLineWorkshop, OrderProgress, OrderShippingDetail, OrderWorkshopWhatsapp} from '@/features/account/graphql';
 import {linesByWorkshop, orderWorkshops, shippingCost, shippingParts} from '@/features/account/order-shipping.mjs';
-import {whatsappPayHref, WhatsappPayLink} from '@/features/checkout/whatsapp-pay-link';
+import {whatsappPayHref, WhatsappPayLink, WhatsappPill} from '@/features/checkout/whatsapp-pay-link';
 import {PaymentsConfirmed} from '@/features/orders/payment-notice';
 
 type OrderByCode = NonNullable<ResultOf<typeof GetOrderDetailQuery>['orderByCode']>;
@@ -179,17 +179,20 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                             <div className="space-y-6" data-order-lines>
                                 {lineGroups.map(group => (
                                     <section key={group.workshop?.code ?? 'sin-taller'} aria-label={group.workshop ? t('itemsFromWorkshop', {workshop: group.workshop.name}) : t('orderItems')} data-order-workshop={group.workshop?.code ?? ''}>
-                                        {group.workshop && (
-                                            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold" data-order-workshop-header>
-                                                <Store className="size-4 shrink-0 text-primary" aria-hidden="true"/>
-                                                <span className="min-w-0 truncate">{group.workshop.name}</span>
-                                                <span className="h-px flex-1 bg-border" aria-hidden="true"/>
-                                                <span className="shrink-0 text-xs font-normal text-muted-foreground">{t('workshopPairs', {count: group.lines.reduce((sum, line) => sum + line.quantity, 0)})}</span>
-                                            </h3>
-                                        )}
+                                        {/* ECOMM-191: el WhatsApp del taller es una viñeta compacta en la fila de su nombre. */}
                                         {group.workshop && (() => {
                                             const href = whatsappPayHref(workshopWhatsapp.get(group.workshop.code), t('workshopWhatsappMessage', {workshop: group.workshop.name, code: order.code}));
-                                            return href ? <div className="mb-3 flex justify-end" data-order-workshop-whatsapp><WhatsappPayLink href={href} label={t('workshopWhatsapp', {workshop: group.workshop.name})}/></div> : null;
+                                            return (
+                                                <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-2" data-order-workshop-row>
+                                                    <h3 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold" data-order-workshop-header>
+                                                        <Store className="size-4 shrink-0 text-primary" aria-hidden="true"/>
+                                                        <span className="min-w-0 truncate">{group.workshop.name}</span>
+                                                        <span className="h-px min-w-4 flex-1 bg-border" aria-hidden="true"/>
+                                                        <span className="shrink-0 text-xs font-normal text-muted-foreground">{t('workshopPairs', {count: group.lines.reduce((sum, line) => sum + line.quantity, 0)})}</span>
+                                                    </h3>
+                                                    {href && <span data-order-workshop-whatsapp><WhatsappPill href={href} label={t('workshopWhatsapp', {workshop: group.workshop.name})} text={t('workshopWhatsappPill')}/></span>}
+                                                </div>
+                                            );
                                         })()}
                                         <ul className="divide-y">
                                             {group.lines.map((line: OrderLineItem) => {

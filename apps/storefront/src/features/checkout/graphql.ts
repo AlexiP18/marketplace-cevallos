@@ -63,6 +63,12 @@ export const GetActiveOrderForCheckoutQuery = graphql(`
                     id
                     name
                     sku
+                    options {
+                        name
+                        group {
+                            code
+                        }
+                    }
                     product {
                         id
                         name
