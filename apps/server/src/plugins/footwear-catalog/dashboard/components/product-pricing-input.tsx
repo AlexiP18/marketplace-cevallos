@@ -124,7 +124,7 @@ export function ProductPricingBlock() {
         <CardContent>
             <div className="space-y-6">
                 <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Elige al menos un rango de talla, una capellada y una suela en sus pestañas. Si falta alguno, usa «Administrar».</p>
-                <div className="grid max-w-3xl gap-4 sm:grid-cols-2 sm:items-start">
+                <div className="grid max-w-3xl gap-4 sm:grid-cols-2 sm:items-start" data-tour="pricing-header">
                     <div className="text-sm font-medium">
                         <label htmlFor="product-base-price" className="mb-1 block">Precio base<RequiredMark /></label>
                         <ProductBasePriceInput id="product-base-price" value={value} onChange={onChange} disabled={disabled} invalid={missing.has('precioBase')} />
@@ -145,7 +145,7 @@ export function ProductPricingBlock() {
                     </div>
                 </div>
                 {/* ECOMM-195: los ajustes van en pestañas; arriba quedan solo el precio base y el margen. */}
-                <Tabs value={tab} onValueChange={next => setTab(String(next) as PricingTab)}>
+                <Tabs value={tab} onValueChange={next => setTab(String(next) as PricingTab)} data-tour="pricing-tabs">
                     <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 group-data-horizontal/tabs:h-auto" aria-label="Ajustes de precio">
                         {PRICING_TABS.map(item => <TabsTrigger key={item.value} value={item.value} className="h-8 flex-none gap-1.5">
                             {item.label}

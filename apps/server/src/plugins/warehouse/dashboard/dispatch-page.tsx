@@ -217,8 +217,8 @@ export function DispatchPage() {
                 <p className="text-sm text-muted-foreground">Revisa los comprobantes en orden de llegada. Con el pago aprobado, el pedido pasa a Despacho.</p>
             </div>
             <div role="tablist" className="flex rounded-md border p-1 text-sm">
-                <button type="button" role="tab" aria-selected={view === 'review'} onClick={() => setView('review')} className={`rounded px-3 py-1.5 ${view === 'review' ? 'bg-primary text-primary-foreground' : ''}`}>Revisión de pagos{pending ? ` (${pending})` : ''}</button>
-                <button type="button" role="tab" aria-selected={view === 'dispatch'} onClick={() => setView('dispatch')} className={`rounded px-3 py-1.5 ${view === 'dispatch' ? 'bg-primary text-primary-foreground' : ''}`}>Despacho{toShip ? ` (${toShip})` : ''}</button>
+                <button type="button" role="tab" data-tour="dispatch-review-tab" aria-selected={view === 'review'} onClick={() => setView('review')} className={`rounded px-3 py-1.5 ${view === 'review' ? 'bg-primary text-primary-foreground' : ''}`}>Revisión de pagos{pending ? ` (${pending})` : ''}</button>
+                <button type="button" role="tab" data-tour="dispatch-ship-tab" aria-selected={view === 'dispatch'} onClick={() => setView('dispatch')} className={`rounded px-3 py-1.5 ${view === 'dispatch' ? 'bg-primary text-primary-foreground' : ''}`}>Despacho{toShip ? ` (${toShip})` : ''}</button>
                 {/* ECOMM-190: solo para el almacén al que le toca consolidar algún envío comunitario. */}
                 {consolidating.length > 0 && <button type="button" role="tab" aria-selected={view === 'community'} onClick={() => setView('community')} className={`rounded px-3 py-1.5 ${view === 'community' ? 'bg-primary text-primary-foreground' : ''}`} data-community-tab>Envío comunitario{toConsolidate ? ` (${toConsolidate})` : ''}</button>}
             </div>

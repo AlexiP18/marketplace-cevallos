@@ -15,17 +15,23 @@ import { SuperadminDashboardScope, superadminSectionIcon } from './superadmin-na
 import { PendingRegistrationsNotice } from './pending-registrations-notice';
 import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
 import { WarehouseWelcome } from './warehouse-welcome';
+import { WarehouseGuidedTours, WarehouseTourMenu } from './warehouse-guided-tours';
 import './navigation-scope.css';
 import './responsive.css';
 
 defineDashboardExtension({
     login: { logo: { component: MarketplaceLoginBrand }, beforeForm: { component: WarehouseLoginIntro } },
-    toolbarItems: [{ id: 'cevallos-brand', component: MarketplaceToolbarBrand, position: { itemId: 'alerts', order: 'before' } }],
+    toolbarItems: [
+        { id: 'cevallos-brand', component: MarketplaceToolbarBrand, position: { itemId: 'alerts', order: 'before' } },
+        // ECOMM-196: recorridos guiados del almacén.
+        { id: 'warehouse-tour-menu', component: WarehouseTourMenu, position: { itemId: 'alerts', order: 'before' } },
+    ],
     customProviders: [
         { id: 'superadmin-dashboard-scope', location: 'layout', component: SuperadminDashboardScope },
         { id: 'superadmin-pending-registrations-notice', location: 'layout', component: PendingRegistrationsNotice },
         // ECOMM-195: guía de bienvenida del dueño del taller, la primera vez que entra.
         { id: 'warehouse-welcome', location: 'layout', component: WarehouseWelcome },
+        { id: 'warehouse-guided-tours', location: 'layout', component: WarehouseGuidedTours },
     ],
     navSections: [
         {

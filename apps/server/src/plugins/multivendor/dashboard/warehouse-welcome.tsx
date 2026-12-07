@@ -1,8 +1,10 @@
 import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useAuth, useChannel } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2, MousePointerClick } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import '../../shared/dashboard/dialog-frame.css';
+import { requestTour } from '../../shared/dashboard/guided-tour';
+import { WELCOME_STEP_TOURS } from './warehouse-tours';
 
 const welcomeQuery = `query WarehouseWelcome { warehouseWelcome { show businessName } }`;
 const completeMutation = `mutation CompleteWarehouseWelcome { completeWarehouseWelcome }`;
@@ -132,6 +134,12 @@ export function WarehouseWelcome({ children }: { children: ReactNode }) {
                 <DialogHeader>
                     <DialogTitle className="text-xl font-semibold">{businessName ? `Bienvenido a ${businessName}` : 'Bienvenido a tu almacén'}</DialogTitle>
                     <DialogDescription>Ocho pasos para dejar listo tu taller. Puedes hacerlos en cualquier orden y volver a esta guía desde Mi almacén.</DialogDescription>
+                    {/* ECOMM-196: recorrido por el menú y la barra superior, sobre la interfaz real. */}
+                    <div>
+                        <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => { later(); requestTour('panel'); }}>
+                            <MousePointerClick className="size-4" aria-hidden="true" />Recorrer el panel
+                        </Button>
+                    </div>
                 </DialogHeader>
                 <div className="grid gap-6 sm:grid-cols-[13rem_minmax(0,1fr)]">
                     <nav aria-label="Pasos de la guía">
@@ -155,6 +163,11 @@ export function WarehouseWelcome({ children }: { children: ReactNode }) {
                             </li>)}
                         </ul>
                         <div className="flex flex-wrap gap-2">
+                            {/* ECOMM-196: recorrido guiado sobre la página real del paso. */}
+                            {current.links.flatMap(link => WELCOME_STEP_TOURS[link.to] ? [WELCOME_STEP_TOURS[link.to]] : []).slice(0, 1).map(tour =>
+                                <Button key={tour} size="sm" className="h-9" onClick={() => { later(); requestTour(tour); }}>
+                                    <MousePointerClick className="size-4" aria-hidden="true" />Mostrarme cómo
+                                </Button>)}
                             {current.links.map(link => <Button key={link.to} variant="outline" size="sm" className="h-9" render={<Link to={link.to as never} onClick={later} />}>
                                 {link.label}<ArrowRight className="size-4" aria-hidden="true" />
                             </Button>)}

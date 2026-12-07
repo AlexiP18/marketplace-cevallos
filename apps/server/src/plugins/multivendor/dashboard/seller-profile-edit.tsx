@@ -88,7 +88,7 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
     </div>;
 
     return <form id={formId} onSubmit={event => void save(event)} className="space-y-5">
-        <Card><CardHeader><CardTitle>Datos del negocio</CardTitle></CardHeader><CardContent className="space-y-4">
+        <Card data-tour="business-data"><CardHeader><CardTitle>Datos del negocio</CardTitle></CardHeader><CardContent className="space-y-4">
             <SellerLogoPicker value={logo} onChange={setLogo} />
             <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm">Nombre del negocio *<input className={field} name="businessName" required value={businessName} onChange={event => setBusinessName(event.currentTarget.value)} /></label>
@@ -132,7 +132,7 @@ export function EditForm({ profile, institutions, initialPhoto, afterSave, cance
             <TextField label="Correo de acceso" name="emailAddress" value={profile.adminEmail} type="email" required />
             <TextField label="Celular" name="adminPhone" value={profile.adminPhone} required mobile />
         </CardContent></Card>}
-        <Card><CardHeader><CardTitle>Modalidades de pago y cuentas</CardTitle></CardHeader><CardContent className="space-y-4">
+        <Card data-tour="payment-data"><CardHeader><CardTitle>Modalidades de pago y cuentas</CardTitle></CardHeader><CardContent className="space-y-4">
             <div className="flex flex-wrap gap-4">{paymentLabels.map(([name, label]) => <label key={name} className="flex items-center gap-2 text-sm"><input type="checkbox" name={name} defaultChecked={profile.paymentModalities[name]} />{label}</label>)}
                 {DIGITAL_WALLETS.map(wallet => <label key={wallet.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name={`wallet-${wallet.code}`} defaultChecked={profile.paymentModalities.billeterasDigitales.includes(wallet.code)} />{wallet.name} (billetera digital)</label>)}</div>
             <h3 className="font-medium">Cuenta principal</h3>{bankFields('primary', profile.primaryBankAccount)}

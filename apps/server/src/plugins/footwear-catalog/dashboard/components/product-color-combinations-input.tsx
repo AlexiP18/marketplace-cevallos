@@ -66,14 +66,14 @@ export function ProductColorCombinationsBlock() {
     const repeatOf = (index: number) => repeated.find(item => item.index === index);
     const { missing } = useMissingProductData();
     const { vocabulary } = useWorkshopVocabulary();
-    const addButton = <Button type="button" variant="outline" size="sm" className="h-9" onClick={add} disabled={full}>
+    const addButton = <Button type="button" variant="outline" size="sm" className="h-9" onClick={add} disabled={full} data-tour="add-combination">
         <Plus className="size-4" aria-hidden="true" />Agregar color
     </Button>;
 
     return <div className="space-y-4" data-product-color-combinations>
         <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="min-w-0 flex-1 basis-72 text-sm text-muted-foreground">Cada pestaña es una combinación que vendes; necesitas al menos una<RequiredMark />. Elige los colores de tu paleta: el primario es obligatorio y los demás, opcionales. No repitas una combinación.</p>
-            <WorkshopVocabularyManager kind="COLOR" label="Administrar colores" />
+            <div data-tour="color-palette"><WorkshopVocabularyManager kind="COLOR" label="Administrar colores" /></div>
         </div>
         <MissingHint show={missing.has('colores')}>Agrega al menos una combinación con su color primario.</MissingHint>
         {combinations.length === 0
@@ -119,7 +119,7 @@ export function ProductColorCombinationsBlock() {
                             const required = slot === 'primario';
                             const id = `color-${index}-${slot}`;
                             return <div key={slot} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
-                                <div className="text-sm">
+                                <div className="text-sm" data-tour={required ? 'combination-primary' : undefined}>
                                     <label htmlFor={id}>{slotLabel[slot]}{required ? ' *' : ''}</label>
                                     <ColorSelect id={id} colors={vocabulary.colores} name={name} code={code} mandatory={required}
                                         invalid={required && missing.has('colores') && !name.trim()} label={`${slotLabel[slot]} de ${combination.nombre?.trim() || `Color ${index + 1}`}`}

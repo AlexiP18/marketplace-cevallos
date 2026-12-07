@@ -81,7 +81,7 @@ function MyWarehousePage() {
     // ECOMM-184: «Guardar cambios» va en la cabecera y envía el formulario de abajo (atributo `form`).
     const saveButton = data ? <div className="flex flex-wrap gap-2">
         {/* ECOMM-195: vuelve a abrir la guía de bienvenida (solo el dueño la tiene). */}
-        {isOwner && <Button type="button" variant="outline" onClick={() => window.dispatchEvent(new Event(OPEN_WAREHOUSE_WELCOME))}><BookOpen className="size-4" aria-hidden="true" />Guía de inicio</Button>}
+        {isOwner && <Button type="button" variant="outline" data-tour="welcome-guide" onClick={() => window.dispatchEvent(new Event(OPEN_WAREHOUSE_WELCOME))}><BookOpen className="size-4" aria-hidden="true" />Guía de inicio</Button>}
         <Button type="submit" form={MY_WAREHOUSE_FORM} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button>
     </div> : null;
     return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />} actions={saveButton}>

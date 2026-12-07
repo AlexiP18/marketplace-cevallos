@@ -1,0 +1,109 @@
+/*
+ * ECOMM-196: globos de los recorridos guiados (driver.js) con los colores del dashboard. Usan las variables del tema,
+ * así que siguen el modo oscuro. Botones de al menos 32 px de alto y foco visible.
+ */
+.driver-popover.calzarte-tour {
+    --driver-popover-font-family: inherit;
+    --driver-animation-duration: 0.2s;
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.35);
+    padding: 1rem 1.125rem;
+    min-inline-size: 260px;
+    max-inline-size: min(380px, calc(100vw - 2rem));
+}
+
+.calzarte-tour .driver-popover-title {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    padding-inline-end: 2rem;
+}
+
+.calzarte-tour .driver-popover-description {
+    margin-block-start: 0.375rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+}
+
+.calzarte-tour .driver-popover-instruction {
+    color: var(--popover-foreground);
+    font-size: 0.875rem;
+}
+
+.calzarte-tour .driver-popover-progress-text {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.calzarte-tour .driver-popover-footer {
+    gap: 0.5rem;
+    margin-block-start: 1rem;
+}
+
+.calzarte-tour .driver-popover-navigation-btns {
+    gap: 0.5rem;
+}
+
+.calzarte-tour .driver-popover-footer-btn {
+    min-block-size: 2rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-shadow: none;
+}
+
+.calzarte-tour .driver-popover-footer-btn:hover {
+    background-color: var(--muted);
+}
+
+.calzarte-tour .driver-popover-next-btn {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.calzarte-tour .driver-popover-next-btn:hover {
+    background-color: var(--primary);
+    filter: brightness(1.1);
+}
+
+.calzarte-tour .driver-popover-close-btn {
+    inline-size: 2rem;
+    block-size: 2rem;
+    inset-block-start: 0.5rem;
+    inset-inline-end: 0.5rem;
+    border-radius: 0.5rem;
+    color: var(--muted-foreground);
+}
+
+.calzarte-tour .driver-popover-close-btn:hover {
+    color: var(--foreground);
+    background-color: var(--muted);
+}
+
+.calzarte-tour :is(.driver-popover-footer-btn, .driver-popover-close-btn):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+/* La flecha toma el color del globo solo en su lado visible; los otros tres siguen transparentes. */
+.calzarte-tour .driver-popover-arrow-side-left { border-left-color: var(--popover); }
+.calzarte-tour .driver-popover-arrow-side-right { border-right-color: var(--popover); }
+.calzarte-tour .driver-popover-arrow-side-top { border-top-color: var(--popover); }
+.calzarte-tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--popover); }
+
+@media (prefers-reduced-motion: reduce) {
+    .driver-popover.calzarte-tour {
+        animation: none;
+    }
+}
