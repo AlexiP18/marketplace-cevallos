@@ -1,7 +1,7 @@
 import { generateWorkerFile, type WorkerFileProgress } from '../../shared/dashboard/file-jobs';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Switch, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ImageIcon, Maximize, Minus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, QrCode, Shapes, Trash2, Type, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ImageIcon, Maximize, Minus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, QrCode, Redo2, Shapes, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
@@ -13,6 +13,8 @@ import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { AreaInspector } from './components/area-inspector';
 import { LabelBatchGenerator } from './components/label-batch-generator';
 import { SelectedSpacing } from './components/selected-spacing';
+import { exampleVariant as buildExample, missingExample } from './label-example';
+import { createHistory, recordHistory, redoHistory, undoHistory } from './label-history';
 import {
     COLUMNS,
     contains,
@@ -22,6 +24,7 @@ import {
     FIELDS,
     fetchSampleVariant,
     fetchVariants,
+    fetchWarehouseBusiness,
     gridAreasFromDesign,
     iconImage,
     INITIAL_SHEET_LAYOUT,
@@ -52,6 +55,12 @@ export const NO_TEMPLATE_MESSAGE = 'Elige una plantilla en «Plantillas» para g
 const ZOOM_MIN = 50;
 const ZOOM_MAX = 400;
 const ZOOM_STEP = 25;
+/** ECOMM-199: paso del zoom con la rueda del mouse y desplazamiento acumulado que lo dispara. */
+const WHEEL_ZOOM_STEP = 10;
+const WHEEL_THRESHOLD = 40;
+/** Cambios seguidos dentro de este tiempo se deshacen como uno solo. */
+const HISTORY_MERGE_MS = 500;
+type Snapshot = { areas: GridArea[]; widthMm: number; heightMm: number; labelMargin: number; cutMarks: boolean; gridDensity: number };
 
 /** Revisión del 2026-12-04: oculta o muestra una columna lateral del editor (solo en pantallas anchas). */
 function ColumnToggle({ side, collapsed, controls, label, onToggle }: { side: 'left' | 'right'; collapsed: boolean; controls: string; label: string; onToggle: () => void }) {
@@ -119,6 +128,10 @@ export function LabelingPage() {
     const [manualColumns, setManualColumns] = useState(false);
     const [busy, setBusy] = useState(false);
     const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false);
+    // ECOMM-199: deshacer y rehacer. `historyKey` cambia al abrir otra plantilla: ahí el historial empieza de nuevo.
+    const [historyKey, setHistoryKey] = useState(0);
+    const [history, setHistory] = useState(() => createHistory<Snapshot>({ areas: [], widthMm: 70, heightMm: 40, labelMargin: 0, cutMarks: false, gridDensity: 1 }));
+    const historySeen = useRef({ key: 0, time: 0, areas: 0 });
     // ECOMM-168: el editor de la plantilla va en un modal que abren «Nueva» y cada plantilla guardada.
     const [editorOpen, setEditorOpen] = useState(false);
     // El aviso del QR es de cada intento de guardar: al abrir el editor (nueva o editar) empieza oculto.
@@ -142,17 +155,20 @@ export function LabelingPage() {
     // ECOMM-179: la variante de ejemplo siempre trae los datos del negocio (para saber qué variables de «Mi negocio» se pueden
     // usar) y conserva la anterior mientras se actualiza: antes, al agregar la primera variable del negocio, la consulta
     // cambiaba y el lienzo se dibujaba un momento sin datos, con otros tamaños.
-    const exampleVariant = useQuery({ queryKey: ['footwear-label-example', activeChannel?.id, exampleProductId, logoSellerId], queryFn: () => fetchSampleVariant(exampleProductId, logoSellerId, true), enabled: Boolean(exampleProductId), placeholderData: previous => previous });
-    const business = exampleVariant.data?.businessLogo?.business ?? null;
+    const sampleQuery = useQuery({ queryKey: ['footwear-label-example', activeChannel?.id, exampleProductId, logoSellerId], queryFn: () => fetchSampleVariant(exampleProductId, logoSellerId), enabled: !products.isLoading, placeholderData: previous => previous });
+    const warehouseBusiness = useQuery({ queryKey: ['footwear-label-warehouse-business', activeChannel?.id], queryFn: fetchWarehouseBusiness, refetchOnMount: 'always' });
+    // ECOMM-199: siempre hay una variante de ejemplo (la real o una de muestra) con los datos del almacén.
+    const example = useMemo(() => buildExample(sampleQuery.data ?? undefined, warehouseBusiness.data), [sampleQuery.data, warehouseBusiness.data]);
+    // Las variables de «Mi negocio» se activan según lo que registró el almacén activo.
+    const business = warehouseBusiness.data?.business ?? example.businessLogo?.business ?? null;
 
     useEffect(() => {
         let active = true;
-        if (!exampleVariant.data?.id) { setQrPreview(''); return; }
         void QRCode.toDataURL(QR_PREVIEW, { margin: 4, errorCorrectionLevel: 'M' })
             .then(value => { if (active) setQrPreview(value); })
             .catch(() => { if (active) setQrPreview(''); });
         return () => { active = false; };
-    }, [exampleVariant.data?.id]);
+    }, []);
 
     const quantityMatrix = useMemo(() => {
         const sizes = new Set<string>();
@@ -237,6 +253,7 @@ export function LabelingPage() {
 
     const selectedRange = selectionStart && selectionEnd ? range(selectionStart, selectionEnd) : null;
     const selectedArea = areas.find(area => area.id === selectedAreaId);
+    const selectionConflict = Boolean(selectedRange && !selectedAreaId && areas.some(area => overlaps(area, selectedRange)));
     const hasPickingQr = areas.some(area => area.kind === 'field' && area.field === PICKING_QR_FIELD);
     const canvasScale = labelCanvasWidth && widthMm > 0 ? labelCanvasWidth / (widthMm * SCALE) : 1;
     const visibleLabelMargin = [widthMm, heightMm, labelMargin].every(Number.isFinite) ? Math.max(0, Math.min(labelMargin, Math.min(widthMm, heightMm) / 2 - 0.5)) : 0;
@@ -245,24 +262,83 @@ export function LabelingPage() {
     // ECOMM-179: ancho de la etiqueta con zoom 100 %: entra entera en el área del lienzo (descontando su relleno).
     const fitWidth = viewport.width > 0 && widthMm > 0 && heightMm > 0 ? Math.max(120, Math.min(viewport.width - 32, (viewport.height - 32) * widthMm / heightMm)) : 0;
     const totalLabels = previewRequest?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
-    const exampleFields = useMemo(() => exampleVariant.data ? labelFields(exampleVariant.data) : null, [exampleVariant.data]);
+    const exampleFields = useMemo(() => labelFields(example), [example]);
     const selectedTextSizing = useMemo(() => selectedArea && isTextArea(selectedArea)
-        ? textSizing(selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields || undefined, exampleVariant.data ? labelColors(exampleVariant.data) : [])
-        : null, [selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields, exampleVariant.data]);
+        ? textSizing(selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields, labelColors(example))
+        : null, [selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields, example]);
 
     useEffect(() => {
         let active = true;
         // ECOMM-179: la vista dibujada anterior se conserva hasta que llega la nueva (antes se borraba y, durante la espera,
         // las áreas se mostraban con la vista aproximada, con otros tamaños).
-        if (!exampleVariant.data || !areas.length || !(widthMm > 0) || !(heightMm > 0)) { setRenderedLabel(null); return; }
+        if (!areas.length || !(widthMm > 0) || !(heightMm > 0)) { setRenderedLabel(null); return; }
         const timer = window.setTimeout(() => {
             const design = createDesign(areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks);
-            void renderLabel({ name, widthMm, heightMm, design }, exampleVariant.data!)
+            void renderLabel({ name, widthMm, heightMm, design }, example)
                 .then(image => { if (active) setRenderedLabel(image); })
                 .catch(() => { if (active) setRenderedLabel(null); });
         }, 150);
         return () => { active = false; window.clearTimeout(timer); };
-    }, [areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks, exampleVariant.data, name]);
+    }, [areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks, example, name]);
+
+    useEffect(() => {
+        const snapshot: Snapshot = { areas, widthMm, heightMm, labelMargin, cutMarks, gridDensity };
+        const now = Date.now();
+        const seen = historySeen.current;
+        if (seen.key !== historyKey) {
+            historySeen.current = { key: historyKey, time: 0, areas: areas.length };
+            setHistory(createHistory(snapshot));
+            return;
+        }
+        const merge = now - seen.time < HISTORY_MERGE_MS && seen.areas === areas.length;
+        historySeen.current = { key: historyKey, time: now, areas: areas.length };
+        setHistory(current => recordHistory(current, snapshot, merge));
+    }, [historyKey, areas, widthMm, heightMm, labelMargin, cutMarks, gridDensity]);
+
+    /** Aplica un paso del historial al editor. */
+    function travel(next: ReturnType<typeof createHistory<Snapshot>>) {
+        if (next === history) return;
+        const state = next.present;
+        // El efecto que registra cambios ve el mismo estado que `present` y no agrega otro paso.
+        historySeen.current = { ...historySeen.current, time: 0, areas: state.areas.length };
+        setHistory(next);
+        setAreas(state.areas); setWidthMm(state.widthMm); setHeightMm(state.heightMm); setLabelMargin(state.labelMargin); setCutMarks(state.cutMarks); setGridDensity(state.gridDensity);
+        setSelectionStart(null); setSelectionEnd(null);
+        if (!state.areas.some(area => area.id === selectedAreaId)) setSelectedAreaId('');
+    }
+    const undo = () => travel(undoHistory(history));
+    const redo = () => travel(redoHistory(history));
+
+    // ECOMM-199: la rueda del mouse acerca y aleja el lienzo; con Mayús sigue desplazándolo.
+    useEffect(() => {
+        if (!viewportElement) return;
+        let pending = 0;
+        const onWheel = (event: WheelEvent) => {
+            if (event.shiftKey) return;
+            event.preventDefault();
+            pending += event.deltaMode === 1 ? event.deltaY * 40 : event.deltaY;
+            if (Math.abs(pending) < WHEEL_THRESHOLD) return;
+            const direction = pending < 0 ? 1 : -1;
+            pending = 0;
+            setZoom(current => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current + direction * WHEEL_ZOOM_STEP)));
+        };
+        viewportElement.addEventListener('wheel', onWheel, { passive: false });
+        return () => viewportElement.removeEventListener('wheel', onWheel);
+    }, [viewportElement]);
+
+    /** Supr o Retroceso quitan el área elegida; Ctrl+Z y Ctrl+Y deshacen y rehacen. En un campo de texto no actúan. */
+    function handleEditorKeys(event: KeyboardEvent<HTMLElement>) {
+        const target = event.target as HTMLElement;
+        if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        const key = event.key.toLowerCase();
+        if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
+            event.preventDefault();
+            if (key === 'y' || event.shiftKey) redo(); else undo();
+        } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedAreaId) {
+            event.preventDefault();
+            removeSelectedArea();
+        }
+    }
 
     function changeDensity(next: number) {
         if (next === gridDensity) return;
@@ -289,9 +365,9 @@ export function LabelingPage() {
     function areaPreview(area: GridArea) {
         const imageSource = area.kind === 'image' ? area.image : area.kind === 'field' && area.field === 'foto' ? exampleFields?.foto : area.kind === 'field' && area.field === 'logoNegocio' ? exampleFields?.logoNegocio : area.kind === 'field' && area.field === 'barcode' && exampleFields?.codigoBarras ? safeBarcode(exampleFields.codigoBarras) : area.kind === 'field' && area.field === 'qr' ? qrPreview : '';
         if (imageSource) return <img src={imageSource} alt="Vista previa del área" className="max-h-full max-w-full object-contain" style={{ transform: `scale(${Math.min(area.kind === 'field' && ['qr', 'barcode'].includes(area.field) ? 100 : 200, area.contentScale) / 100})` }} />;
-        if (area.kind === 'field' && area.field === 'color' && exampleVariant.data) {
+        if (area.kind === 'field' && area.field === 'color') {
             return <span className="inline-flex max-h-full max-w-full flex-col justify-center">
-                {labelColors(exampleVariant.data).map((color, index) => (
+                {labelColors(example).map((color, index) => (
                     <span key={index} className="inline-flex items-center gap-[0.35em] whitespace-nowrap">
                         <span className="inline-block h-[0.9em] w-[0.9em] shrink-0 border border-slate-800" style={{ backgroundColor: color.fill, borderRadius: area.colorShape === 'circle' ? '50%' : 0, clipPath: area.colorShape === 'star' ? 'polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)' : area.colorShape === 'heart' ? 'polygon(50% 90%,5% 45%,5% 20%,25% 5%,50% 22%,75% 5%,95% 20%,95% 45%)' : undefined }} />
                         {color.name}
@@ -302,7 +378,7 @@ export function LabelingPage() {
         if (area.kind === 'text') return area.text;
         if (area.kind === 'image') return 'Imagen fija';
         if (isImageField(area.field)) return FIELD_LABELS[area.field];
-        return exampleFields ? exampleFields[area.field] : `{{${area.field}}}`;
+        return exampleFields[area.field] || FIELD_LABELS[area.field];
     }
 
     /** ECOMM-179: nombre del área para el tooltip del lienzo. */
@@ -318,6 +394,7 @@ export function LabelingPage() {
     }
 
     function resetTemplate() {
+        setHistoryKey(key => key + 1);
         setTemplateId(''); setName('Etiqueta de calzado'); setWidthMm(70); setHeightMm(40); setLabelMargin(0); setCutMarks(false); setGridDensity(1); setAreas([]);
         setActiveCell({ column: 0, row: 0 }); setSelectionStart(null); setSelectionEnd(null); setSelectedAreaId(''); setMessage(''); setFailure('');
     }
@@ -327,6 +404,7 @@ export function LabelingPage() {
         const loadedAreas = gridAreasFromDesign(template.design);
         const settings = JSON.parse(template.design) as { gridDensity?: number; labelMargin?: number; cutMarks?: boolean; objects?: unknown[] };
         const density = settings.gridDensity;
+        setHistoryKey(key => key + 1);
         setTemplateId(template.id); setName(template.name); setWidthMm(template.widthMm); setHeightMm(template.heightMm);
         setLabelMargin(typeof settings.labelMargin === 'number' && Number.isFinite(settings.labelMargin) ? Math.max(0, Math.min(settings.labelMargin, Math.min(template.widthMm, template.heightMm) / 2 - 0.5)) : 0);
         setCutMarks(settings.cutMarks === true);
@@ -380,40 +458,46 @@ export function LabelingPage() {
         }
     }
 
+    /** Agrega el área en las celdas elegidas. ECOMM-199: no pisa otra (antes la borraba sin avisar). */
     function addArea(area: NewArea) {
-        if (!selectedRange) { setFailure('Primero selecciona una o más celdas de la cuadrícula.'); return; }
+        if (!selectedRange) { setFailure('Primero selecciona una o más celdas de la cuadrícula.'); return false; }
+        const taken = areas.filter(current => overlaps(current, selectedRange));
+        if (taken.length) {
+            setFailure(`No se puede colocar ahí: ese espacio ya lo usa ${taken.map(current => `«${areaName(current)}»`).join(', ')}. Elige celdas libres o elimina primero esa área.`);
+            return false;
+        }
         const id = `area-${Date.now()}`;
-        setAreas(current => [...current.filter(currentArea => !overlaps(currentArea, selectedRange)), { id, ...selectedRange, ...area } as GridArea]);
+        setAreas(current => [...current, { id, ...selectedRange, ...area } as GridArea]);
         setSelectedAreaId(id);
         setSelectionStart(null);
         setSelectionEnd(null);
+        return true;
     }
 
     function assign(field: LabelField) {
-        addArea({ kind: 'field', field, ...(field === 'qrLink' ? { link: '' } : {}), ...DEFAULT_AREA_STYLE } as NewArea);
-        setMessage(field === 'qrLink' ? 'Escribe el enlace del QR en «Variable», a la derecha.' : `${FIELD_LABELS[field]} asignado al área seleccionada.`);
-        if (field === 'qrLink') window.setTimeout(() => editSelectedArea('variable'), 0);
+        // ECOMM-199: sin aviso por cada variable; el lienzo ya muestra el resultado.
+        const added = addArea({ kind: 'field', field, ...(field === 'qrLink' ? { link: '' } : {}), ...DEFAULT_AREA_STYLE } as NewArea);
+        if (added && field === 'qrLink') window.setTimeout(() => editSelectedArea('variable'), 0);
     }
 
     /** ECOMM-142: «Editar» junto a «Guardar plantilla» lleva a las propiedades del área seleccionada. */
     function editSelectedArea(tab: 'area' | 'variable' | 'texto' = 'area') {
+        setRightCollapsed(false);
         setAreaTab(tab);
         areaPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         window.setTimeout(() => areaPanel.current?.querySelector<HTMLElement>('input, select, textarea')?.focus(), 150);
     }
 
-    async function addIcon(icon: LucideIcon, label: string) {
+    async function addIcon(icon: LucideIcon) {
         if (!selectedRange) { setFailure('Primero selecciona un área para el ícono.'); return; }
         try {
             addArea({ kind: 'image', image: await iconImage(icon, iconColor), ...DEFAULT_AREA_STYLE });
-            setMessage(`Ícono «${label}» asignado al área seleccionada.`);
         } catch (error) { setFailure(error instanceof Error ? error.message : 'No se pudo agregar el ícono.'); }
     }
 
     function addText() {
         if (!selectedRange) { setFailure('Primero selecciona una o más celdas de la cuadrícula.'); return; }
         addArea({ kind: 'text', text: 'Texto fijo', ...DEFAULT_AREA_STYLE });
-        setMessage('Texto fijo asignado al área seleccionada.');
     }
 
     function addImage(file?: File) {
@@ -423,10 +507,7 @@ export function LabelingPage() {
             setFailure('Usa una imagen PNG, JPEG o WebP de hasta 300 KB.'); return;
         }
         const reader = new FileReader();
-        reader.onload = () => {
-            addArea({ kind: 'image', image: String(reader.result), ...DEFAULT_AREA_STYLE });
-            setMessage('Imagen fija asignada al área seleccionada.');
-        };
+        reader.onload = () => { addArea({ kind: 'image', image: String(reader.result), ...DEFAULT_AREA_STYLE }); };
         reader.readAsDataURL(file);
     }
 
@@ -450,7 +531,7 @@ export function LabelingPage() {
     function removeSelectedArea() {
         if (!selectedAreaId) return;
         setAreas(current => current.filter(area => area.id !== selectedAreaId));
-        setSelectedAreaId(''); setMessage('Área eliminada.');
+        setSelectedAreaId(''); setSelectionStart(null); setSelectionEnd(null);
     }
 
     function draft(): LabelTemplateDraft {
@@ -557,8 +638,9 @@ export function LabelingPage() {
             plantilla; «Editar» y «Eliminar» van en el encabezado del bloque. */}
         <TemplateStrip templates={templates.data?.labelTemplates ?? []} selectedId={templateId} loading={templates.isLoading} failed={!!templates.error} busy={busy}
             onSelect={selectTemplate} onEdit={() => setEditorOpen(true)} onDelete={() => setConfirmDeleteTemplate(true)} onNew={newTemplate} />
-        <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-            <DialogContent className="flex h-[94vh] w-[98vw] flex-col gap-0 p-0 sm:max-w-[1600px]" data-label-editor>
+        {/* ECOMM-199: solo se cierra con la X del encabezado o con «Cerrar»; ni con un clic fuera ni con Escape. */}
+        <Dialog open={editorOpen} disablePointerDismissal onOpenChange={(open, details) => { if (!open && details?.reason === 'escape-key') return; setEditorOpen(open); }}>
+            <DialogContent className="flex h-[94vh] w-[98vw] flex-col gap-0 p-0 sm:max-w-[1600px]" data-label-editor onKeyDown={handleEditorKeys}>
                 <DialogHeader className="shrink-0 border-b px-6 py-4">
                     <DialogTitle>{templateId ? `Editar plantilla: ${name}` : 'Nueva plantilla de etiqueta'}</DialogTitle>
                     <DialogDescription>Selecciona celdas del lienzo y asígnales una variable. El QR de alistamiento es obligatorio.</DialogDescription>
@@ -585,12 +667,11 @@ export function LabelingPage() {
                                 <label className="min-w-0 text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" /></label>
                                 <label className="min-w-0 text-xs">Margen<input aria-label="Margen de la etiqueta en unidades" type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" /></label>
                             </div>
-                            <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={cutMarks} onChange={event => setCutMarks(event.target.checked)} />Cruces de corte</label>
+                            <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs" data-cut-marks><Switch checked={cutMarks} onCheckedChange={(value: boolean) => setCutMarks(value)} />Cruces de corte</label>
                             <div className="space-y-2 border-t pt-3" data-label-areas>
                                 <h3 className="font-medium">Áreas de la etiqueta</h3>
                                 <p className="text-xs text-muted-foreground">Arrastra sobre las celdas del lienzo para seleccionar un área y elige qué variable la ocupa en la pestaña <button type="button" className="underline underline-offset-2" onClick={() => setLeftTab('VARIABLES')}>Variables</button>.</p>
                                 <label className="block text-xs">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value={1}>Normal · 12 × 8</option><option value={2}>Fina · 24 × 16</option><option value={3}>Muy fina · 36 × 24</option><option value={4}>Máxima · 48 × 32</option></select></label>
-                                {selectedArea && <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => editSelectedArea()}><Pencil aria-hidden="true" className="mr-1 h-4 w-4" />Editar área</Button><Button type="button" size="sm" variant="outline" className="text-destructive" onClick={removeSelectedArea}><Trash2 aria-hidden="true" className="mr-1 h-4 w-4" />Eliminar área</Button></div>}
                             </div>
                         </section>
                             </TabsContent>
@@ -603,14 +684,14 @@ export function LabelingPage() {
                                 {LABEL_FIELD_GROUPS.filter(group => group.id !== 'GENERAL').map(group => <AccordionItem key={group.id} value={group.id}>
                                     <AccordionTrigger className="py-2.5">{group.label}</AccordionTrigger>
                                     <AccordionContent className="space-y-2 pb-3">
-                                    <ul className="grid gap-1" data-label-field-list>{FIELDS.filter(field => field.group === group.id && !field.legacy).map(field => {
+                                    <ul className="flex flex-wrap gap-1" data-label-field-list>{FIELDS.filter(field => field.group === group.id && !field.legacy).map(field => {
                                         const Icon = field.icon;
                                         const required = field.key === PICKING_QR_FIELD;
                                         // ECOMM-179: sin el dato en «Mi almacén», la variable se ve pero no se puede usar.
                                         const missing = missingBusinessData(field, business);
-                                        // Una variable por fila, a todo el ancho: el nombre se parte en dos líneas antes que salirse de la columna.
-                                        return <li key={field.key} className="min-w-0" title={missing ?? (required ? `${field.description}. Obligatorio en toda plantilla.` : field.description)}><Button size="sm" variant={required && !hasPickingQr ? 'default' : 'secondary'} type="button" disabled={!selectedRange || Boolean(missing)} aria-describedby={missing ? `missing-${field.key}` : undefined} onClick={() => assign(field.key)} data-required-field={required ? 'true' : undefined} data-missing-business={missing ? 'true' : undefined}
-                                            className="h-auto min-h-8 w-full justify-start gap-2 whitespace-normal py-1.5 text-left"><Icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 break-words">{field.label}</span>{required && <span className="shrink-0 rounded-full bg-background/80 px-1.5 text-[10px] font-semibold uppercase text-foreground">Obligatorio</span>}</Button>{missing && <span id={`missing-${field.key}`} className="sr-only">{missing}</span>}</li>;
+                                        // ECOMM-199: una al lado de otra según el ancho de su nombre.
+                                        return <li key={field.key} className="min-w-0 max-w-full grow" title={missing ?? (required ? `${field.description}. Obligatorio en toda plantilla.` : field.description)}><Button size="sm" variant={required && !hasPickingQr ? 'default' : 'secondary'} type="button" disabled={!selectedRange || Boolean(missing)} aria-describedby={missing ? `missing-${field.key}` : undefined} onClick={() => assign(field.key)} data-required-field={required ? 'true' : undefined} data-missing-business={missing ? 'true' : undefined}
+                                            className="h-auto min-h-8 w-full justify-start gap-1.5 whitespace-normal px-2 py-1.5 text-left"><Icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{field.label}</span>{required && <span className="shrink-0 rounded-full bg-background/80 px-1.5 text-[10px] font-semibold uppercase text-foreground">Obligatorio</span>}</Button>{missing && <span id={`missing-${field.key}`} className="sr-only">{missing}</span>}</li>;
                                     })}</ul>
                                     {group.id === 'BUSINESS' && FIELDS.some(field => missingBusinessData(field, business)) && <p className="text-xs text-muted-foreground" data-missing-business-note>Las variables desactivadas necesitan su enlace en <Link className="underline" to="/my-warehouse">Mi almacén</Link>.</p>}
                                     </AccordionContent>
@@ -624,7 +705,7 @@ export function LabelingPage() {
                                     </div>
                                     <div className="flex flex-wrap items-center gap-1" data-label-icons>
                                         <span className="mr-1 flex items-center gap-1 text-xs text-muted-foreground"><Shapes className="h-4 w-4" aria-hidden="true" />Ícono</span>
-                                        {LABEL_ICONS.map(item => { const Icon = item.icon; return <Button key={item.id} size="icon" variant="outline" type="button" title={item.label} aria-label={`Ícono ${item.label}`} disabled={!selectedRange} onClick={() => void addIcon(item.icon, item.label)}><Icon className="h-4 w-4" aria-hidden="true" /></Button>; })}
+                                        {LABEL_ICONS.map(item => { const Icon = item.icon; return <Button key={item.id} size="icon" variant="outline" type="button" title={item.label} aria-label={`Ícono ${item.label}`} disabled={!selectedRange} onClick={() => void addIcon(item.icon)}><Icon className="h-4 w-4" aria-hidden="true" /></Button>; })}
                                         <label className="ml-1 flex items-center gap-1 text-xs">Color<input type="color" value={iconColor} onChange={event => setIconColor(event.target.value)} className="h-8 w-10 rounded border p-0.5" /></label>
                                     </div>
                                     </AccordionContent>
@@ -645,8 +726,14 @@ export function LabelingPage() {
                             <Button type="button" size="sm" variant="outline" onClick={showPickingQrField}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
                         </div>}
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-label-zoom>
-                            <p className="text-xs text-muted-foreground">Detén el mouse sobre un área para ver su nombre.</p>
-                            <div className="flex items-center gap-1">
+                            <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">Detén el mouse sobre un área para ver su nombre. La rueda del mouse acerca y aleja; Supr quita el área elegida.</p>
+                            <div className="flex flex-wrap items-center gap-1">
+                                <Button type="button" size="icon" variant="outline" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!history.past.length} onClick={undo} data-label-undo><Undo2 className="h-4 w-4" aria-hidden="true" /></Button>
+                                <Button type="button" size="icon" variant="outline" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" disabled={!history.future.length} onClick={redo} data-label-redo><Redo2 className="h-4 w-4" aria-hidden="true" /></Button>
+                                <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+                                <Button type="button" size="icon" variant="outline" aria-label="Editar área" title="Editar área" disabled={!selectedArea} onClick={() => editSelectedArea()} data-area-edit><Pencil className="h-4 w-4" aria-hidden="true" /></Button>
+                                <Button type="button" size="icon" variant="outline" className="text-destructive" aria-label="Eliminar área" title="Eliminar área (Supr)" disabled={!selectedArea} onClick={removeSelectedArea} data-area-delete><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
+                                <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
                                 <Button type="button" size="icon" variant="outline" aria-label="Alejar" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(current => Math.max(ZOOM_MIN, current - ZOOM_STEP))}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
                                 <span className="w-14 text-center text-sm tabular-nums" aria-live="polite">{zoom} %</span>
                                 <Button type="button" size="icon" variant="outline" aria-label="Acercar" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(current => Math.min(ZOOM_MAX, current + ZOOM_STEP))}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
@@ -659,7 +746,7 @@ export function LabelingPage() {
                             const point = { column: index % (COLUMNS * gridDensity), row: Math.floor(index / (COLUMNS * gridDensity)) };
                             const area = areas.find(value => contains(value, point));
                             const isSelected = selectedRange && contains(selectedRange, point);
-                            return <button key={index} type="button" data-grid-cell data-col={point.column} data-row={point.row} tabIndex={activeCell.column === point.column && activeCell.row === point.row ? 0 : -1} aria-label={`Columna ${point.column + 1}, fila ${point.row + 1}${area ? ` · ${areaName(area)}` : ''}`} title={area ? areaName(area) : undefined} onPointerDown={event => { event.preventDefault(); setActiveCell(point); startSelection(point); }} onPointerEnter={() => extendSelection(point)} onKeyDown={event => handleCellKeyDown(event, point)} style={{ gridColumn: point.column + 1, gridRow: point.row + 1 }} className={`z-10 ${!area ? `border border-slate-200/70 ${point.column % gridDensity === 0 ? 'border-l-slate-400/70' : ''} ${point.row % gridDensity === 0 ? 'border-t-slate-400/70' : ''}` : ''} ${isSelected && !selectedArea ? 'bg-blue-200/30 ring-2 ring-inset ring-primary' : ''}`} />;
+                            return <button key={index} type="button" data-grid-cell data-col={point.column} data-row={point.row} tabIndex={activeCell.column === point.column && activeCell.row === point.row ? 0 : -1} aria-label={`Columna ${point.column + 1}, fila ${point.row + 1}${area ? ` · ${areaName(area)}` : ''}`} title={area ? areaName(area) : undefined} onPointerDown={event => { event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); setActiveCell(point); startSelection(point); }} onPointerEnter={() => extendSelection(point)} onKeyDown={event => handleCellKeyDown(event, point)} style={{ gridColumn: point.column + 1, gridRow: point.row + 1 }} className={`z-10 ${!area ? `border border-slate-200/70 ${point.column % gridDensity === 0 ? 'border-l-slate-400/70' : ''} ${point.row % gridDensity === 0 ? 'border-t-slate-400/70' : ''}` : ''} ${isSelected && !selectedArea ? (selectionConflict ? 'bg-destructive/25 ring-2 ring-inset ring-destructive' : 'bg-blue-200/30 ring-2 ring-inset ring-primary') : ''}`} />;
                         })}
                         {!renderedLabel && areas.map(area => {
                             const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, area, area.marginMm, area.paddingMm, gridDensity, visibleLabelMargin);
@@ -681,13 +768,17 @@ export function LabelingPage() {
                                 textAlign: area.horizontalAlign,
                             }}><span className="inline-flex max-h-full max-w-full items-center justify-center" style={{ transform: `rotate(${area.rotation}deg)` }}>{areaPreview(area)}</span></div>;
                         })}
+                        {/* ECOMM-199: un área sin dato de ejemplo muestra el nombre de su variable en vez de quedar en blanco. */}
+                        {renderedLabel && areas.map(area => area.kind === 'field' && missingExample(area.field, example, area.link) ? <div key={`empty-${area.id}`} className="pointer-events-none z-20 flex min-h-0 min-w-0 items-center justify-center overflow-hidden p-0.5 text-center text-[10px] leading-tight text-slate-500" style={{ gridColumn: `${area.fromColumn + 1} / ${area.toColumn + 2}`, gridRow: `${area.fromRow + 1} / ${area.toRow + 2}` }} data-empty-example={area.field}>{FIELD_LABELS[area.field]}</div> : null)}
                         {selectedArea && <SelectedSpacing area={selectedArea} widthMm={widthMm} heightMm={heightMm} density={gridDensity} labelMargin={visibleLabelMargin} />}
                     </div>{cutMarks && <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible" viewBox={`0 0 ${Math.max(1, widthMm)} ${Math.max(1, heightMm)}`} preserveAspectRatio="none">{[0, Math.max(1, widthMm)].flatMap(x => [0, Math.max(1, heightMm)].map(y => <g key={`${x}-${y}`} stroke="#111827" strokeWidth="0.35"><line x1={x - 1.5} y1={y} x2={x + 1.5} y2={y} /><line x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} /></g>))}</svg>}</div>
                         </div>
-                        <div className="shrink-0 space-y-1">
-                            {selectedArea && <p className="text-xs text-muted-foreground"><span className="text-amber-600">■</span> Margen: espacio exterior al borde · <span className="text-sky-600">■</span> Padding: espacio entre el borde y el contenido</p>}
-                            <p className="text-xs text-muted-foreground">Vista de ejemplo: {exampleVariant.isLoading ? 'cargando variante…' : exampleVariant.data ? `${exampleVariant.data.product.name} · ${exampleVariant.data.name}` : 'selecciona un producto con variantes en Generar etiquetas.'}</p>
-                            {needsBusinessLogo && exampleVariant.data?.businessLogo && exampleVariant.data.businessLogo.status !== 'AVAILABLE' && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{logoNotice(exampleVariant.data.businessLogo.status, exampleVariant.data.businessLogo.candidates.length > 0)}</p>}
+                        {/* ECOMM-199: alto fijo. Antes la leyenda aparecía al elegir un área, el lienzo perdía altura y la etiqueta se encogía. */}
+                        <div className="shrink-0 space-y-1 lg:h-[3.75rem] lg:overflow-y-auto" data-label-canvas-notes>
+                            {selectionConflict && !selectedArea ? <p role="status" className="text-xs text-destructive">La selección pisa un área ocupada: ahí no se puede colocar otra variable.</p>
+                                : <p className={`text-xs text-muted-foreground ${selectedArea ? '' : 'invisible'}`}><span className="text-amber-600">■</span> Margen: espacio exterior al borde · <span className="text-sky-600">■</span> Padding: espacio entre el borde y el contenido</p>}
+                            <p className="text-xs text-muted-foreground">Vista de ejemplo: {sampleQuery.isLoading ? 'cargando variante…' : sampleQuery.data ? `${sampleQuery.data.product.name} · ${sampleQuery.data.name}` : 'modelo de muestra con los datos de tu almacén (aún no tienes variantes).'}</p>
+                            {needsBusinessLogo && example.businessLogo && example.businessLogo.status !== 'AVAILABLE' && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{logoNotice(example.businessLogo.status, example.businessLogo.candidates.length > 0)}</p>}
                         </div>
                     </section>
 

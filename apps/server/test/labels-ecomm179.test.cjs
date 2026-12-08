@@ -27,7 +27,7 @@ test('ECOMM-179: el lienzo conserva la vista dibujada y la variante de ejemplo m
     const effect = page.slice(page.indexOf('// ECOMM-179: la vista dibujada anterior se conserva'), page.indexOf('function changeDensity('));
     assert.doesNotMatch(effect.split('const timer')[0], /setRenderedLabel\(null\);\s*const timer/, 'no se borra antes de dibujar');
     assert.match(effect, /\}, 150\);/);
-    assert.match(page, /queryKey: \['footwear-label-example', activeChannel\?\.id, exampleProductId, logoSellerId\], queryFn: \(\) => fetchSampleVariant\(exampleProductId, logoSellerId, true\), enabled: Boolean\(exampleProductId\), placeholderData: previous => previous/);
+    assert.match(page, /queryKey: \['footwear-label-example', activeChannel\?\.id, exampleProductId, logoSellerId\], queryFn: \(\) => fetchSampleVariant\(exampleProductId, logoSellerId\), enabled: !products\.isLoading, placeholderData: previous => previous/);
 });
 
 test('ECOMM-179: editor en tres columnas, zoom en el lienzo y nombre del área al pasar el mouse', () => {

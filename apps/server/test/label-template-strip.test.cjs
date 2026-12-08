@@ -44,7 +44,7 @@ test('las propiedades de la etiqueta van en la columna izquierda, con las áreas
     assert.doesNotMatch(block, /min-w-max|overflow-x-auto/, 'los campos se acomodan al ancho');
 });
 
-test('revisión 2026-12-04: Propiedades y Variables en pestañas; variables en acordeones, una por fila, sin desbordar', () => {
+test('revisión 2026-12-04: Propiedades y Variables en pestañas; variables en acordeones, sin desbordar (ECOMM-199: una al lado de otra)', () => {
     const page = read('labeling-page.tsx');
     assert.match(page, /<TabsTrigger value="PROPERTIES">Propiedades<\/TabsTrigger><TabsTrigger value="VARIABLES">Variables<\/TabsTrigger>/);
     const properties = page.indexOf('<TabsContent value="PROPERTIES"');
@@ -52,7 +52,7 @@ test('revisión 2026-12-04: Propiedades y Variables en pestañas; variables en a
     assert.ok(properties < page.indexOf('data-label-properties') && page.indexOf('data-label-properties') < variables && variables < page.indexOf('data-label-variables'));
     assert.match(page, /<Accordion multiple value=\{variableGroups\}/);
     assert.match(page, /LABEL_FIELD_GROUPS\.filter\(group => group\.id !== 'GENERAL'\)\.map\(group => <AccordionItem key=\{group\.id\} value=\{group\.id\}>/);
-    assert.match(page, /className="h-auto min-h-8 w-full justify-start gap-2 whitespace-normal py-1\.5 text-left"/, 'el nombre se parte antes que salirse');
-    assert.match(page, /<span className="min-w-0 flex-1 break-words">\{field\.label\}<\/span>\{required && <span className="shrink-0 /);
+    assert.match(page, /className="h-auto min-h-8 w-full justify-start gap-1\.5 whitespace-normal px-2 py-1\.5 text-left"/, 'el nombre se parte antes que salirse');
+    assert.match(page, /<span className="min-w-0 break-words">\{field\.label\}<\/span>\{required && <span className="shrink-0 /);
     assert.doesNotMatch(page, /variableTab/);
 });

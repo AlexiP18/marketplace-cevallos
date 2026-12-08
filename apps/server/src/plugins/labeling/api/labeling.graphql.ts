@@ -27,6 +27,8 @@ export const labelingAdminApi = gql`
         labelTemplates: [LabelTemplate!]!
         labelTemplate(id: ID!): LabelTemplate
         labelProductBusinessLogo(productId: ID!, sellerProfileId: ID): LabelBusinessLogo!
+        "ECOMM-199: datos y logo del almacén del canal activo, para la vista de ejemplo del editor aunque no haya productos."
+        labelWarehouseBusiness: LabelBusinessLogo!
     }
 
     extend type Mutation {

@@ -309,7 +309,10 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                             : qrLink ? await QRCode.toDataURL(qrLink, { margin: 2, errorCorrectionLevel: 'M', width: 512 })
                                 : field === 'logoNegocio' ? fields.logoNegocio : field === 'foto' ? fields.foto : '';
                 if (!source) { canvas.remove(object); continue; }
-                const image = await loadImage(source);
+                // ECOMM-199: en la vista de ejemplo, un recurso que no carga no deja en blanco toda la etiqueta. El PDF
+                // (omitQr) sigue fallando, para no imprimir etiquetas incompletas.
+                const image = await loadImage(source).catch(error => { if (omitQr) throw error; return null; });
+                if (!image) { canvas.remove(object); continue; }
                 const contentBox = box || { left: object.left || 0, top: object.top || 0, width: object.getScaledWidth(), height: object.getScaledHeight() };
                 const fit = Math.min((sideways ? contentBox.height : contentBox.width) / (image.width || 1), (sideways ? contentBox.width : contentBox.height) / (image.height || 1));
                 const scale = fit * Math.max(0.25, Math.min(field === 'qr' || field === 'barcode' || qrLink ? 1 : 2, (data?.contentScale ?? 100) / 100));
@@ -333,8 +336,11 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                     object.set({ width: sideways ? box.height : box.width, angle: 0 });
                     object.initDimensions();
                     const availableHeight = sideways ? box.width : box.height;
-                    while (object.getScaledHeight() > availableHeight && (object.fontSize || 0) > 2) {
-                        object.set('fontSize', Math.max(2, (object.fontSize || 2.5) - 0.5));
+                    const availableWidth = sideways ? box.height : box.width;
+                    // ECOMM-199: también por ancho. Una palabra que no se puede partir (un enlace, un correo, un SKU)
+                    // ensancha el Textbox más allá del área y salía cortada.
+                    while ((object.getScaledHeight() > availableHeight || (object.width || 0) > availableWidth + 0.5) && (object.fontSize || 0) > 2) {
+                        object.set({ fontSize: Math.max(2, (object.fontSize || 2.5) - 0.5), width: availableWidth });
                         object.initDimensions();
                     }
                     const displayWidth = sideways ? object.getScaledHeight() : object.getScaledWidth();

@@ -50,6 +50,15 @@ export class LabelTemplateService {
     }
 
 
+    /** ECOMM-199: solo el perfil del canal activo; en el canal principal no hay almacén. */
+    async warehouseBusiness(ctx: RequestContext) {
+        const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({
+            where: { channel: { id: ctx.channelId } }, relations: ['logo'],
+        });
+        if (!profile) return { status: 'NO_SELLER', logo: null, candidates: [], business: null };
+        return { status: profile.logo ? 'AVAILABLE' : 'MISSING', logo: profile.logo ?? null, candidates: [], business: labelBusiness(profile, this.options?.storefrontUrl) };
+    }
+
     findAll(ctx: RequestContext) {
         return this.connection.getRepository(ctx, LabelTemplate).find({
             where: { channel: { id: ctx.channelId } },

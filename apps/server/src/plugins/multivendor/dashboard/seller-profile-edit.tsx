@@ -28,10 +28,15 @@ export type SellerProfileFormData = Profile;
 type EditTab = 'business' | 'tax' | 'administrator' | 'payments';
 const tabTrigger = 'h-8 flex-none gap-1.5';
 
-/** ECOMM-198: interruptor con su texto. Con `name`, Base UI agrega un input oculto y FormData lo lee como una casilla. */
-function SwitchRow({ label, hint, ...props }: { label: string; hint?: string; name?: string; defaultChecked?: boolean; checked?: boolean; onCheckedChange?: (checked: boolean) => void }) {
+/**
+ * ECOMM-198: interruptor con su texto. Con `name`, Base UI agrega un input oculto y FormData lo lee como una casilla.
+ * ECOMM-199: siempre controlado. El `Switch` del dashboard convierte un `checked` ausente en `false`, así que con solo
+ * `defaultChecked` quedaba apagado y no respondía al clic; el valor inicial se guarda aquí.
+ */
+function SwitchRow({ label, hint, name, defaultChecked = false, checked, onCheckedChange }: { label: string; hint?: string; name?: string; defaultChecked?: boolean; checked?: boolean; onCheckedChange?: (checked: boolean) => void }) {
+    const [own, setOwn] = useState(defaultChecked);
     return <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm hover:bg-muted/50">
-        <Switch {...props} />
+        <Switch name={name} checked={checked ?? own} onCheckedChange={(value: boolean) => { setOwn(value); onCheckedChange?.(value); }} />
         <span className="min-w-0"><span className="block font-medium">{label}</span>{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
     </label>;
 }

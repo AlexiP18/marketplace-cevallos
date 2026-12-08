@@ -75,6 +75,13 @@ export const saveTemplateMutation = `mutation SaveFootwearLabelTemplate($input: 
 export const deleteTemplateMutation = `mutation DeleteFootwearLabelTemplate($id: ID!) { deleteLabelTemplate(id: $id) { result message } }`;
 export const productsQuery = `query FootwearLabelProducts($search: String!) { products(options: { take: 30, filter: { _or: [{ name: { contains: $search } }, { codigo: { contains: $search } }] } }) { items { id name customFields { codigo } } } }`;
 export const businessLogoQuery = `query FootwearLabelBusinessLogo($productId: ID!, $sellerProfileId: ID) { labelProductBusinessLogo(productId: $productId, sellerProfileId: $sellerProfileId) { status logo { preview } candidates { id name hasLogo } business { name phone email website storefrontUrl instagram facebook tiktok } } }`;
+const variantFields = `id name sku priceWithTax currencyCode customFields { codigoBarras colores { nombre codigo } }
+            featuredAsset { preview }
+            stockLevels { stockOnHand }
+            product { id name customFields { codigo } featuredAsset { preview } }
+            options { name group { code } customFields { colores { nombre codigo } } }`;
+export const anyVariantQuery = `query FootwearLabelAnyVariant { productVariants(options: { take: 1 }) { items { ${variantFields} } } }`;
+export const warehouseBusinessQuery = `query FootwearLabelWarehouseBusiness { labelWarehouseBusiness { status logo { preview } candidates { id name hasLogo } business { name phone email website storefrontUrl instagram facebook tiktok } } }`;
 export const variantsQuery = `query FootwearLabelVariants($productId: ID!, $skip: Int!, $take: Int!) {
     productVariants(productId: $productId, options: { take: $take, skip: $skip }) {
         totalItems
@@ -263,14 +270,27 @@ export async function fetchVariants(productId: string, sellerProfileId: string, 
     }
 }
 
-export async function fetchSampleVariant(productId: string, sellerProfileId: string, needsLogo: boolean) {
-    const [response, logo] = await Promise.all([
-        api.query<{ productVariants: { items: LabelVariant[] } }>(variantsQuery, { productId, skip: 0, take: 1 }),
-        needsLogo
-            ? api.query<{ labelProductBusinessLogo: NonNullable<LabelVariant['businessLogo']> }>(businessLogoQuery, { productId, sellerProfileId: sellerProfileId || undefined })
-            : Promise.resolve(undefined),
-    ]);
-    return response.productVariants.items[0] ? { ...response.productVariants.items[0], businessLogo: logo?.labelProductBusinessLogo } : undefined;
+/**
+ * Variante para la vista de ejemplo. ECOMM-199: si el producto indicado no tiene variantes (o no se indicó), se usa la
+ * primera variante del canal; antes el lienzo quedaba sin datos cuando el primer producto aún no tenía variantes.
+ */
+export async function fetchSampleVariant(productId: string, sellerProfileId: string) {
+    let variant = productId
+        ? (await api.query<{ productVariants: { items: LabelVariant[] } }>(variantsQuery, { productId, skip: 0, take: 1 })).productVariants.items[0]
+        : undefined;
+    let owner = productId;
+    if (!variant) {
+        const any = (await api.query<{ productVariants: { items: Array<LabelVariant & { product: { id: string } }> } }>(anyVariantQuery)).productVariants.items[0];
+        variant = any;
+        owner = any?.product.id ?? '';
+    }
+    if (!variant) return null;
+    const logo = (await api.query<{ labelProductBusinessLogo: NonNullable<LabelVariant['businessLogo']> }>(businessLogoQuery, { productId: owner, sellerProfileId: sellerProfileId || undefined })).labelProductBusinessLogo;
+    return { ...variant, businessLogo: logo };
+}
+
+export async function fetchWarehouseBusiness() {
+    return (await api.query<{ labelWarehouseBusiness: NonNullable<LabelVariant['businessLogo']> }>(warehouseBusinessQuery)).labelWarehouseBusiness;
 }
 
 export function range(first: GridPoint, last: GridPoint) {

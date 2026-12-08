@@ -1,7 +1,7 @@
 import { api, Button, useQuery } from '@vendure/dashboard';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Loader2, PackagePlus, Trash2 } from 'lucide-react';
+import { Layers, ListChecks, Loader2, PackagePlus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../../shared/dashboard/confirm-dialog';
@@ -17,8 +17,10 @@ import {
     type Color,
 } from './variant-matrix-model';
 import {
+    allCombinations,
     cellKey,
     cellOptionIds,
+    chosenRows,
     gridRows,
     gridSummary,
     gridTotals,
@@ -26,6 +28,7 @@ import {
     parseQuantity,
     variantForCell,
     variantPrice,
+    type CombinationChoice,
     type GridOption,
     type GridRow,
     type GridVariant,
@@ -72,6 +75,10 @@ export function EditableFootwearVariantMatrix() {
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
+    // ECOMM-199: antes de la tabla se elige qué combinaciones manejar; `null` mientras no se haya elegido.
+    const [choice, setChoice] = useState<CombinationChoice | null>(null);
+    const [choosing, setChoosing] = useState(false);
+    const [confirmCreateAll, setConfirmCreateAll] = useState(false);
     useActionToast(message, setMessage, 'success');
     useActionToast(failure, setFailure, 'error');
 
@@ -86,15 +93,16 @@ export function EditableFootwearVariantMatrix() {
 
     const product = setup.product!;
     const sizes = setup.sizes;
-    const rows = gridRows(setup.colors, setup.uppers, setup.soles);
+    const allRows = gridRows(setup.colors, setup.uppers, setup.soles);
     const colorsOfRow = new Map(setup.colors.map(color => [color.id, color.colors]));
     const gridVariants: Array<GridVariant & { sku: string; split: ReturnType<typeof stockSplit> }> = (variants ?? []).map(variant => {
         const split = stockSplit(variant.stockLevels, shelfLocations);
         return { id: variant.id, sku: variant.sku, optionIds: variant.options.map(option => option.id), stock: split.sellable, split };
     });
+    const rows = chosenRows(allRows, choice, sizes, gridVariants);
     const totals = gridTotals(rows, sizes, quantities);
     const summary = gridSummary(rows, sizes, gridVariants, quantities);
-    const inGrid = new Set(rows.flatMap(row => sizes.map(size => variantForCell(gridVariants, cellOptionIds(row, size))?.id)).filter(Boolean));
+    const inGrid = new Set(allRows.flatMap(row => sizes.map(size => variantForCell(gridVariants, cellOptionIds(row, size))?.id)).filter(Boolean));
     const outside = gridVariants.filter(variant => !inGrid.has(variant.id)).length;
     const shelves = shelvesQuery.data;
     const onlyCreate = shelfId === ONLY_CREATE;
@@ -102,6 +110,58 @@ export function EditableFootwearVariantMatrix() {
     const busy = saving || deleting;
     const label = (row: GridRow) => `${row.color.name}, ${row.upper.name}, ${row.sole.name}`;
     const rowVariants = (row: GridRow) => sizes.flatMap(size => { const variant = variantForCell(gridVariants, cellOptionIds(row, size)); return variant ? [variant] : []; });
+    const missingCells = rows.flatMap(row => sizes.flatMap(size => variantForCell(gridVariants, cellOptionIds(row, size)) ? [] : [{ row, size }]));
+    type Cell = { row: GridRow; size: GridOption };
+    const priceOf = (cell: Cell) => variantPrice(product.customFields ?? {}, { range: setup.rangeOf(cell.size.name), upper: cell.row.upper.name, sole: cell.row.sole.name });
+
+    /** Crea las variantes de esas celdas, en tandas de 100, y devuelve su id por celda. */
+    async function createVariants(cells: Cell[]) {
+        const ids = new Map<string, string>();
+        for (let start = 0; start < cells.length; start += 100) {
+            const batch = cells.slice(start, start + 100);
+            const result = await api.mutate(createFootwearVariantDocument, {
+                input: batch.map(cell => {
+                    const name = `${product.name} ${cell.row.color.name} ${cell.size.name} ${cell.row.upper.name} ${cell.row.sole.name}`.trim();
+                    const [color, size, upper, sole] = cellOptionIds(cell.row, cell.size);
+                    return {
+                        productId, sku: '', price: priceOf(cell), stockOnHand: 0,
+                        optionIds: [color, size, upper, sole],
+                        customFields: { colores: colorsOfRow.get(cell.row.color.id) ?? [] },
+                        translations: [{ languageCode: 'en', name }, { languageCode: 'es', name }],
+                    };
+                }),
+            }) as { createProductVariants: Array<{ id: string } | null> };
+            result.createProductVariants.forEach((variant, index) => { if (variant?.id) ids.set(cellKey(batch[index].row, batch[index].size), variant.id); });
+        }
+        return ids;
+    }
+
+    async function refreshAll() {
+        await refetch();
+        await queryClient.invalidateQueries({ queryKey: ['footwear-color-options', productId] });
+        await queryClient.invalidateQueries({ queryKey: ['DetailPage', 'product', productId] });
+        await queryClient.invalidateQueries({ queryKey: ['footwear-inventory-matrix'] });
+    }
+
+    /** ECOMM-199: todas las variantes que faltan en las combinaciones elegidas, sin stock. */
+    async function createAllMissing() {
+        setConfirmCreateAll(false);
+        setMessage('');
+        setFailure('');
+        if (missingCells.some(cell => priceOf(cell) < 0)) { setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes en la ficha del producto.'); return; }
+        setSaving(true);
+        setProgress(`Creando ${missingCells.length === 1 ? '1 variante' : `${missingCells.length} variantes`}…`);
+        try {
+            const created = await createVariants(missingCells);
+            setMessage(`Listo: creaste ${created.size === 1 ? '1 variante' : `${created.size} variantes`} sin stock.`);
+        } catch (cause) {
+            setFailure(`No se completó la creación: ${cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : 'Error desconocido.'}`);
+        } finally {
+            setSaving(false);
+            setProgress('');
+            await refreshAll();
+        }
+    }
 
     async function save() {
         setMessage('');
@@ -114,8 +174,7 @@ export function EditableFootwearVariantMatrix() {
         if (!cells.length) { setFailure('Escribe cuántos pares ingresan en al menos una celda.'); return; }
         if (!shelfId) { setFailure('Elige la percha donde ingresan los pares, o «Solo crear variantes».'); return; }
         const toCreate = cells.filter(cell => !cell.variant);
-        const prices = toCreate.map(cell => variantPrice(product.customFields ?? {}, { range: setup.rangeOf(cell.size.name), upper: cell.row.upper.name, sole: cell.row.sole.name }));
-        if (prices.some(price => price < 0)) { setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes en la ficha del producto.'); return; }
+        if (toCreate.some(cell => priceOf(cell) < 0)) { setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes en la ficha del producto.'); return; }
         setSaving(true);
         let created = 0;
         let received = 0;
@@ -124,20 +183,9 @@ export function EditableFootwearVariantMatrix() {
             const variantIds = new Map(cells.flatMap(cell => cell.variant ? [[cellKey(cell.row, cell.size), cell.variant.id] as const] : []));
             if (toCreate.length) {
                 setProgress(`Creando ${toCreate.length === 1 ? '1 variante' : `${toCreate.length} variantes`}…`);
-                const result = await api.mutate(createFootwearVariantDocument, {
-                    input: toCreate.map((cell, index) => {
-                        const name = `${product.name} ${cell.row.color.name} ${cell.size.name} ${cell.row.upper.name} ${cell.row.sole.name}`.trim();
-                        const [color, size, upper, sole] = cellOptionIds(cell.row, cell.size);
-                        return {
-                            productId, sku: '', price: prices[index], stockOnHand: 0,
-                            optionIds: [color, size, upper, sole],
-                            customFields: { colores: colorsOfRow.get(cell.row.color.id) ?? [] },
-                            translations: [{ languageCode: 'en', name }, { languageCode: 'es', name }],
-                        };
-                    }),
-                }) as { createProductVariants: Array<{ id: string } | null> };
-                result.createProductVariants.forEach((variant, index) => { if (variant?.id) variantIds.set(cellKey(toCreate[index].row, toCreate[index].size), variant.id); });
-                created = result.createProductVariants.filter(Boolean).length;
+                const ids = await createVariants(toCreate);
+                ids.forEach((id, key) => variantIds.set(key, id));
+                created = ids.size;
             }
             if (!onlyCreate) {
                 for (const cell of cells) {
@@ -162,10 +210,7 @@ export function EditableFootwearVariantMatrix() {
         } finally {
             setSaving(false);
             setProgress('');
-            await refetch();
-            await queryClient.invalidateQueries({ queryKey: ['footwear-color-options', productId] });
-            await queryClient.invalidateQueries({ queryKey: ['DetailPage', 'product', productId] });
-            await queryClient.invalidateQueries({ queryKey: ['footwear-inventory-matrix'] });
+            await refreshAll();
         }
     }
 
@@ -193,6 +238,10 @@ export function EditableFootwearVariantMatrix() {
     const toggleRow = (key: string, checked: boolean) => setSelectedRows(current => { const next = new Set(current); if (checked) next.add(key); else next.delete(key); return next; });
     const setCell = (key: string, value: string) => setQuantities(current => ({ ...current, [key]: value }));
 
+    if (choosing || !rows.length) return <CombinationChooser colors={setup.colors} uppers={setup.uppers} soles={setup.soles} sizes={sizes} initial={choice}
+        onCancel={rows.length ? () => setChoosing(false) : undefined}
+        onConfirm={next => { setChoice(next); setChoosing(false); setSelectedRows(new Set()); }} />;
+
     return <section className="space-y-5" data-variant-stock-grid>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-end">
             <div className="space-y-1">
@@ -211,6 +260,15 @@ export function EditableFootwearVariantMatrix() {
                         : onlyCreate ? 'Cada celda con un número crea su variante sin stock.' : 'Cada ingreso queda en el kardex como recepción.'}
                 </span>
             </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm" data-combination-bar>
+            <p>Mostrando <strong>{rows.length}</strong> de {allRows.length} combinaciones de color, capellada y suela.</p>
+            <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setChoosing(true)}><ListChecks className="size-4" aria-hidden="true" />Elegir combinaciones</Button>
+                <Button type="button" variant="outline" size="sm" disabled={busy || !missingCells.length} onClick={() => setConfirmCreateAll(true)}>
+                    <Layers className="size-4" aria-hidden="true" />{missingCells.length ? `Crear las ${missingCells.length} variantes que faltan` : 'No faltan variantes'}
+                </Button>
+            </div>
         </div>
         {/* La tabla se desplaza a lo ancho dentro de su marco; la barra de desplazamiento queda visible. */}
         <div role="region" aria-label="Combinaciones por talla" tabIndex={0} className="overflow-x-auto rounded-md border [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring">
@@ -272,6 +330,14 @@ export function EditableFootwearVariantMatrix() {
         </div>
         <GridSummaryView summary={summary} sizes={sizes} rows={rows} outside={outside} />
         <ConfirmDialog
+            open={confirmCreateAll}
+            onOpenChange={setConfirmCreateAll}
+            title={missingCells.length === 1 ? 'Crear 1 variante' : `Crear ${missingCells.length} variantes`}
+            description={`Se crearán sin stock todas las tallas que faltan en las ${rows.length} combinaciones que muestra la tabla.`}
+            confirmLabel="Crear variantes"
+            onConfirm={createAllMissing}
+        />
+        <ConfirmDialog
             open={confirmDelete}
             onOpenChange={setConfirmDelete}
             title={ids.length === 1 ? 'Eliminar 1 variante' : `Eliminar ${ids.length} variantes`}
@@ -281,6 +347,65 @@ export function EditableFootwearVariantMatrix() {
             busy={deleting}
             onConfirm={removeSelected}
         />
+    </section>;
+}
+
+/**
+ * ECOMM-199: paso previo a la tabla. El almacén decide si maneja todas las combinaciones de la ficha o solo algunos
+ * colores, capelladas y suelas. No crea nada: solo define las filas de la tabla.
+ */
+function CombinationChooser({ colors, uppers, soles, sizes, initial, onConfirm, onCancel }: {
+    colors: Array<GridOption & { colors: Color[] }>;
+    uppers: GridOption[];
+    soles: GridOption[];
+    sizes: GridOption[];
+    initial: CombinationChoice | null;
+    onConfirm: (choice: CombinationChoice) => void;
+    onCancel?: () => void;
+}) {
+    const [mode, setMode] = useState<'all' | 'custom' | ''>(initial ? 'custom' : '');
+    const [picked, setPicked] = useState<CombinationChoice>(initial ?? { colors: [], uppers: [], soles: [] });
+    const choice = mode === 'all' ? allCombinations(colors, uppers, soles) : picked;
+    const rows = mode ? choice.colors.length * choice.uppers.length * choice.soles.length : 0;
+    const toggle = (key: keyof CombinationChoice, id: string, on: boolean) =>
+        setPicked(current => ({ ...current, [key]: on ? [...current[key], id] : current[key].filter(item => item !== id) }));
+    const group = (key: keyof CombinationChoice, title: string, options: Array<GridOption & { colors?: Color[] }>) => <fieldset className="space-y-2" data-choice-group={key}>
+        <legend className="text-sm font-medium">{title} <span className="font-normal text-muted-foreground">({picked[key].length} de {options.length})</span></legend>
+        <div className="flex flex-wrap gap-2">
+            {options.map(option => <label key={option.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="checkbox" className="size-4" checked={picked[key].includes(option.id)} onChange={event => toggle(key, option.id, event.target.checked)} />
+                {option.colors && <ColorSwatches colors={option.colors} />}{option.name}
+            </label>)}
+        </div>
+    </fieldset>;
+    const modes = [
+        ['all', 'Todas las combinaciones', `${colors.length * uppers.length * soles.length} filas: cada color con cada capellada y cada suela.`],
+        ['custom', 'Elegir cuáles', 'Marca los colores, capelladas y suelas que fabricas.'],
+    ] as const;
+    return <section className="space-y-5" aria-labelledby="combination-chooser-title" data-combination-chooser>
+        <div className="space-y-1">
+            <h3 id="combination-chooser-title" className="text-base font-semibold">¿Qué combinaciones vas a manejar?</h3>
+            <p className="max-w-prose text-sm text-muted-foreground">Todavía no se crea nada. Con tu elección se arma la tabla; ahí indicas los pares que ingresan o creas las variantes sin stock.</p>
+        </div>
+        <div role="radiogroup" aria-labelledby="combination-chooser-title" className="grid gap-3 sm:grid-cols-2">
+            {modes.map(([value, title, hint]) => <label key={value} className="flex cursor-pointer gap-3 rounded-lg border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="radio" name="combination-mode" className="mt-0.5 size-4" checked={mode === value} onChange={() => setMode(value)} />
+                <span><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
+            </label>)}
+        </div>
+        {mode === 'custom' && <div className="space-y-4">
+            {group('colors', 'Colores', colors)}
+            {group('uppers', 'Capelladas', uppers)}
+            {group('soles', 'Suelas', soles)}
+        </div>}
+        <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" disabled={!rows} onClick={() => onConfirm(choice)}>Continuar con la tabla</Button>
+            {onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>}
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+                {rows ? `${rows} ${rows === 1 ? 'fila' : 'filas'} × ${sizes.length} ${sizes.length === 1 ? 'talla' : 'tallas'} = ${rows * sizes.length} variantes posibles.`
+                    : mode === 'custom' ? 'Marca al menos un color, una capellada y una suela.' : 'Elige una opción para continuar.'}
+            </p>
+        </div>
     </section>;
 }
 

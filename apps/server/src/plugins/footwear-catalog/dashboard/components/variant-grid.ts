@@ -15,6 +15,22 @@ export function gridRows(colors: GridOption[], uppers: GridOption[], soles: Grid
     return colors.flatMap(color => uppers.flatMap(upper => soles.map(sole => ({ key: [color.id, upper.id, sole.id].join('|'), color, upper, sole }))));
 }
 
+/** ECOMM-199: colores, capelladas y suelas que el almacén eligió manejar. */
+export type CombinationChoice = { colors: string[]; uppers: string[]; soles: string[] };
+
+export const allCombinations = (colors: GridOption[], uppers: GridOption[], soles: GridOption[]): CombinationChoice =>
+    ({ colors: colors.map(item => item.id), uppers: uppers.map(item => item.id), soles: soles.map(item => item.id) });
+
+/**
+ * ECOMM-199: filas de la tabla según lo elegido. Una combinación que ya tiene variantes se muestra siempre, para que su
+ * stock no desaparezca de la tabla. Sin elección (`null`) quedan solo esas.
+ */
+export function chosenRows(rows: GridRow[], choice: CombinationChoice | null, sizes: GridOption[], variants: GridVariant[]): GridRow[] {
+    return rows.filter(row =>
+        (choice && choice.colors.includes(row.color.id) && choice.uppers.includes(row.upper.id) && choice.soles.includes(row.sole.id))
+        || sizes.some(size => variantForCell(variants, cellOptionIds(row, size))));
+}
+
 export const cellKey = (row: Pick<GridRow, 'key'>, size: GridOption) => `${row.key}|${size.id}`;
 
 /** Opciones de la variante de una celda, en el orden en que se crean: color, talla, capellada y suela. */
