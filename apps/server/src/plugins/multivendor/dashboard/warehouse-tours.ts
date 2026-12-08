@@ -162,7 +162,7 @@ export const WAREHOUSE_TOURS: Tour[] = [
             },
             {
                 title: 'Guardar y crear variantes',
-                text: 'Guarda el producto con el botón de arriba. Después, en «Gestionar variantes», escribe cuántos pares ingresan por combinación y talla: las variantes se crean al guardar.',
+                text: 'Guarda el producto con el botón de arriba. Después, en «Gestionar variantes», elige qué combinaciones manejas y escribe cuántos pares ingresan por talla: las variantes se crean al guardar.',
             },
         ],
     },

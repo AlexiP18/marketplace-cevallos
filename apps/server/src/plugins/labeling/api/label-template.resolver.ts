@@ -14,6 +14,12 @@ export class LabelTemplateResolver {
 
     @Allow(Permission.ReadCatalog)
     @Query()
+    labelWarehouseBusiness(@Ctx() ctx: RequestContext) {
+        return this.templates.warehouseBusiness(ctx);
+    }
+
+    @Allow(Permission.ReadCatalog)
+    @Query()
     labelTemplates(@Ctx() ctx: RequestContext) {
         return this.templates.findAll(ctx);
     }

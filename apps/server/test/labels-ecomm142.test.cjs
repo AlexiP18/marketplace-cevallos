@@ -130,7 +130,9 @@ test('ECOMM-142: la plantilla rechaza un QR de enlace sin https y una variable d
 
 test('ECOMM-142: el editor tiene Editar y Eliminar junto a Guardar plantilla, pestañas y barra de avance', () => {
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
-    assert.match(page, /\{selectedArea && <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick=\{\(\) => editSelectedArea\(\)\}>[\s\S]*Editar área<\/Button><Button[^>]*onClick=\{removeSelectedArea\}>[\s\S]*Eliminar área<\/Button><\/div>\}/);
+    // ECOMM-199: son botones de solo ícono en la barra del lienzo, junto al zoom.
+    assert.match(page, /aria-label="Editar área"[^>]*onClick=\{\(\) => editSelectedArea\(\)\}[^>]*data-area-edit/);
+    assert.match(page, /aria-label="Eliminar área"[^>]*onClick=\{removeSelectedArea\}[^>]*data-area-delete/);
     // ECOMM-168: «Guardar plantilla» pasó al pie del modal del editor.
     // Revisión del 2026-12-04: «Guardar plantilla» sin el QR muestra el aviso sobre el lienzo y no guarda (el servidor
     // también lo rechaza, ver labels-ecomm168); los grupos de variables van en acordeones.
