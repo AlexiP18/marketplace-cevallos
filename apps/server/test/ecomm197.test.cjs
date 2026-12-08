@@ -43,7 +43,7 @@ test('ECOMM-197: «Página en la tienda» con vista previa que sigue el desplaza
     assert.match(page, /<Switch checked=\{settings\[key\]\} onCheckedChange=\{checked => set\(key, checked\)\} \/>/);
     assert.doesNotMatch(page, /type="checkbox" checked=\{settings\[key\]\}/);
     const visibility = [...page.matchAll(/\['(show[A-Za-z]+)', '[^']+', ([A-Za-z]+)\]/g)].map(match => [match[1], match[2]]);
-    assert.deepEqual(visibility, [['showAddress', 'MapPin'], ['showPhone', 'Phone'], ['showEmail', 'Mail'], ['showWhatsapp', 'MessageCircle'], ['showSocial', 'Globe'], ['showWholesaleLink', 'Warehouse']]);
+    assert.deepEqual(visibility, [['showAddress', 'MapPin'], ['showPhone', 'Phone'], ['showEmail', 'Mail'], ['showWhatsapp', 'MessageCircle'], ['showSocial', 'Globe']], 'ECOMM-198: sin el enlace al catálogo mayorista');
     assert.match(page, /\{settings\[key\] \? 'Visible' : 'Oculto'\}/, 'el estado no depende solo del color');
     const schedule = read('multivendor/dashboard/schedule-editor.tsx');
     assert.doesNotMatch(schedule, /Así se verá en tu página|workshopScheduleLines/);

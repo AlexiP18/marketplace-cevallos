@@ -55,9 +55,16 @@ export const WAREHOUSE_TOURS: Tour[] = [
                 side: 'bottom',
             },
             {
+                targets: ['[data-tour="welcome-guide"]'],
+                title: 'Guía de inicio',
+                text: 'Los pasos para dejar listo tu taller y cuántos llevas. Cada paso se marca solo cuando tu almacén tiene sus datos; el botón desaparece al completarlos.',
+                side: 'bottom',
+                optional: true,
+            },
+            {
                 targets: ['[data-tour="tour-menu"]'],
                 title: 'Recorridos',
-                text: 'Vuelve a ver este recorrido, o el de la página en la que estás, cuando quieras.',
+                text: 'Vuelve a ver este recorrido, o el de la página en la que estás, cuando quieras. La guía de inicio también está aquí.',
                 side: 'bottom',
             },
         ],
@@ -87,13 +94,6 @@ export const WAREHOUSE_TOURS: Tour[] = [
                 text: 'Los cambios se aplican al guardar. Si falta un dato, el formulario te lleva al campo.',
                 side: 'bottom',
             },
-            {
-                targets: ['[data-tour="welcome-guide"]'],
-                title: 'Guía de inicio',
-                text: 'Los pasos para dejar listo tu taller, con un enlace a cada página.',
-                side: 'bottom',
-                optional: true,
-            },
         ],
     },
     {
@@ -118,7 +118,7 @@ export const WAREHOUSE_TOURS: Tour[] = [
                 targets: ['[data-product-assets]'],
                 title: 'Fotos',
                 text: 'Hasta 4 fotos. La primera es la que se ve en el catálogo.',
-                side: 'left',
+                side: 'top',
                 optional: true,
             },
             {
@@ -162,7 +162,7 @@ export const WAREHOUSE_TOURS: Tour[] = [
             },
             {
                 title: 'Guardar y crear variantes',
-                text: 'Guarda el producto con el botón de arriba. Después crea sus variantes por color y talla desde «Gestionar variantes».',
+                text: 'Guarda el producto con el botón de arriba. Después, en «Gestionar variantes», escribe cuántos pares ingresan por combinación y talla: las variantes se crean al guardar.',
             },
         ],
     },

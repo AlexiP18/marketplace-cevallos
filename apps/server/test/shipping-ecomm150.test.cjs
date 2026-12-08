@@ -96,10 +96,12 @@ test('ECOMM-150: el turno rotativo sigue un orden fijo y se sabe quién va despu
 test('ECOMM-150: Envíos por pestañas, cobertura de la entrega propia y turno en el interruptor', () => {
     const page = read('src/plugins/shipping/dashboard/shipping-page.tsx');
     assert.match(page, /const TAB_LABELS: Record<ShippingTab, string> = \{ calculator: 'Calculadora', courier: 'Operadoras courier', bus: 'Cooperativas de bus', own: 'Entrega propia' \};/);
-    assert.match(page, /<PlaceSelect id="origin" label="Origen" value=\{origin\} onChange=\{onOrigin\} \/>/);
+    // ECOMM-198: el almacén elige su cantón en «Envías desde»; solo el superadministrador elige cualquier origen.
+    assert.match(page, /<PlaceSelect id="origin" label="Origen" value=\{baseOrigin\} onChange=\{setBaseOrigin\} \/>/);
     assert.match(page, /<PlaceSelect id="destination" label="Destino" value=\{destination\} onChange=\{setDestination\} \/>/);
     assert.match(page, /\{cantonsOf\(row\.province\)\.map\(item => <option key=\{item\} value=\{item\}>\{item\}<\/option>\)\}/, 'los cantones dependen de la provincia');
-    assert.match(page, /<TabsContent value="calculator"[\s\S]*<ReferenceTable carriers=\{offered\}[\s\S]*<\/TabsContent>\s*<TabsContent value="courier"/, 'costos referenciales en la primera pestaña');
+    assert.match(page, /<TabsContent value="calculator"[^>]*>\s*<CalculatorTab carriers=\{offered\}[^>]*\/>\s*<\/TabsContent>\s*<TabsContent value="courier"/, 'calculadora y costos referenciales en la primera pestaña');
+    assert.match(page, /function CalculatorTab[\s\S]*<ReferenceTable carriers=\{carriers\}/);
     assert.match(page, /data-next-turn/);
     assert.match(page, /role="tooltip"[^>]*group-hover:visible/, 'la explicación aparece al pasar el cursor');
     assert.doesNotMatch(page, /function RotationCard/, 'sin el bloque de turnos');

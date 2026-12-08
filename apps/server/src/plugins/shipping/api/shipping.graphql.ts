@@ -60,7 +60,7 @@ export const shippingAdminApi = gql`
         active: Boolean
         rates: [ShippingCarrierRateInput!]!
     }
-    input WarehouseShippingSettingsInput { originProvince: String originCanton: String! defaultPairWeightKg: Float! communityShipping: Boolean }
+    input WarehouseShippingSettingsInput { originProvince: String originCanton: String! "ECOMM-198: opcional; sin él se conserva el peso guardado." defaultPairWeightKg: Float communityShipping: Boolean }
     type ShippingNotification { id: ID! createdAt: DateTime! kind: String! title: String! body: String! communityShipmentId: ID "Pedido del taller (ECOMM-144)." orderId: ID readAt: DateTime }
     type CommunityShipmentParticipant {
         channelId: ID! workshop: String! weightKg: Float! share: Int! handedOver: Boolean!

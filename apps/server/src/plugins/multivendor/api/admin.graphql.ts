@@ -238,6 +238,14 @@ export const adminApiExtensions = gql`
     type WarehouseWelcome {
         show: Boolean!
         businessName: String
+        "ECOMM-198: pasos de la guía de inicio y si ya tienen datos; vacío para quien no es el dueño del taller."
+        steps: [WarehouseWelcomeStep!]!
+    }
+
+    type WarehouseWelcomeStep {
+        "profile, storefront, wallets, shipping, catalog, product, stock o team, en el orden de la guía."
+        key: String!
+        done: Boolean!
     }
 
     extend type Mutation {

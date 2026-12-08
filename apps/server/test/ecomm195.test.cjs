@@ -135,10 +135,13 @@ test('ECOMM-195: la guía de bienvenida es solo del dueño del taller activo y s
     const service = Object.create(SellerProfileService.prototype);
     service.administratorService = { findOneByUserId: async (_ctx, userId) => (userId === 'dueño' ? { id: 3 } : userId === 'empleado' ? { id: 5 } : undefined) };
     service.findOneByAdministratorId = async (_ctx, id) => (id === 3 ? profile : null);
-    service.connection = { getRepository: () => ({ update: async (where, patch) => { updates.push([where, patch]); Object.assign(profile, patch); } }) };
-    assert.deepEqual(await service.warehouseWelcome({ activeUserId: 'dueño', channelId: 9 }), { show: true, businessName: 'Calzado Andino' });
-    assert.deepEqual(await service.warehouseWelcome({ activeUserId: 'dueño', channelId: 1 }), { show: false, businessName: null }, 'en otro canal no');
-    assert.deepEqual(await service.warehouseWelcome({ activeUserId: 'empleado', channelId: 9 }), { show: false, businessName: null }, 'un usuario del almacén no');
+    // ECOMM-198: la respuesta incluye los pasos de la guía (vacíos para quien no es el dueño); la consulta de progreso se simula.
+    service.connection = { getRepository: () => ({ update: async (where, patch) => { updates.push([where, patch]); Object.assign(profile, patch); }, query: async () => [{}] }) };
+    const owner = await service.warehouseWelcome({ activeUserId: 'dueño', channelId: 9 });
+    assert.deepEqual({ show: owner.show, businessName: owner.businessName }, { show: true, businessName: 'Calzado Andino' });
+    assert.equal(owner.steps.length, 8);
+    assert.deepEqual(await service.warehouseWelcome({ activeUserId: 'dueño', channelId: 1 }), { show: false, businessName: null, steps: [] }, 'en otro canal no');
+    assert.deepEqual(await service.warehouseWelcome({ activeUserId: 'empleado', channelId: 9 }), { show: false, businessName: null, steps: [] }, 'un usuario del almacén no');
     assert.equal(await service.completeWarehouseWelcome({ activeUserId: 'empleado', channelId: 9 }), false);
     assert.equal(await service.completeWarehouseWelcome({ activeUserId: 'dueño', channelId: 9 }), true);
     assert.equal(updates.length, 1);
@@ -151,10 +154,12 @@ test('ECOMM-195: la guía de bienvenida es solo del dueño del taller activo y s
     assert.match(migration, /u\."lastLogin" IS NOT NULL/, 'los talleres que ya entraron no la ven');
     assert.match(migration, /ADD "colorCode" character varying\(7\)/);
     const welcome = read('multivendor/dashboard/warehouse-welcome.tsx');
-    assert.equal((welcome.match(/^    \{\n        title: '/gm) ?? []).length, 8, 'ocho pasos');
+    // ECOMM-198: cada paso lleva su clave antes del título.
+    assert.equal((welcome.match(/^    \{\n        key: '[a-z]+',\n        title: '/gm) ?? []).length, 8, 'ocho pasos');
     for (const route of ['/my-warehouse', '/my-storefront', '/digital-wallets', '/shipping', '/products/new', '/my-size-chart', '/warehouse/receipts', '/etiquetas', '/warehouse-users']) {
         assert.ok(welcome.includes(`to: '${route}'`), route);
     }
     assert.match(read('multivendor/dashboard/index.tsx'), /\{ id: 'warehouse-welcome', location: 'layout', component: WarehouseWelcome \}/);
-    assert.match(read('multivendor/dashboard/my-warehouse.tsx'), /window\.dispatchEvent\(new Event\(OPEN_WAREHOUSE_WELCOME\)\)/);
+    // ECOMM-198: la guía se abre desde la barra superior («Guía de inicio · N de 8») y desde «Recorridos», no desde Mi almacén.
+    assert.match(welcome, /onClick=\{\(\) => window\.dispatchEvent\(new Event\(OPEN_WAREHOUSE_WELCOME\)\)\}/);
 });

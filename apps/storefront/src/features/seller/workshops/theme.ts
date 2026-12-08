@@ -22,7 +22,6 @@ export interface WorkshopStorefront {
     showEmail: boolean;
     showWhatsapp: boolean;
     showSocial: boolean;
-    showWholesaleLink: boolean;
 }
 
 export interface WorkshopHeaderTheme {
