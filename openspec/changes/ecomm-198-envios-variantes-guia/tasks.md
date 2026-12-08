@@ -9,5 +9,5 @@
 ## Verificación
 - [x] 2.1 Servidor: 593/593 pruebas, tipos del dashboard y build completo.
 - [x] 2.2 Storefront: 277/277 pruebas, `upgrade:validate`, lint (0 errores) y `tsc`.
-- [x] 2.3 Migración: consulta de inserción ejecutada en modo solo lectura sobre la base de desarrollo (0 filas: los 20 almacenes ya tienen preferencia).
+- [x] 2.3 Migración: el servidor local en ejecución la aplicó sobre la base de desarrollo el 2026-12-07 y creó 20 preferencias de cooperativa de bus, todas habilitadas (ids 14 a 33). Equivalen al comportamiento anterior: sin preferencia, la cooperativa se ofrecía.
 - [ ] 2.4 Revisión en el navegador: guía de inicio, Mi almacén, Página en la tienda, Envíos y Gestionar variantes con un ingreso real a percha.
