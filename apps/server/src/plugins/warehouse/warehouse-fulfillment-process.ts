@@ -2,11 +2,19 @@ import { Allocation, FulfillmentLine, FulfillmentProcess, TransactionalConnectio
 import { In } from 'typeorm';
 import { WarehousePickScan } from './entities/warehouse-pick-scan.entity';
 import { WarehouseShelf } from './entities/warehouse-shelf.entity';
+import { WarehousePairService } from './services/warehouse-pair.service';
 
 let connection: TransactionalConnection;
+let pairs: WarehousePairService;
 
 export const warehouseFulfillmentProcess: FulfillmentProcess<string> = {
-    init(injector) { connection = injector.get(TransactionalConnection); },
+    init(injector) { connection = injector.get(TransactionalConnection); pairs = injector.get(WarehousePairService); },
+    /** ECOMM-200: un despacho enviado (de un taller o comunitario) saca del almacén los pares alistados, en la misma transacción. */
+    async onTransitionEnd(_from, to, { ctx, fulfillment }) {
+        if (to !== 'Shipped') return;
+        const lines = await connection.getRepository(ctx, FulfillmentLine).find({ where: { fulfillment: { id: fulfillment.id } } });
+        await pairs.dispatchLines(ctx, lines.map(line => ({ orderLineId: line.orderLineId, quantity: line.quantity })));
+    },
     async onTransitionStart(from, to, { ctx, fulfillment }) {
         if (!(from === 'Created' && to === 'Pending') && to !== 'Shipped' && to !== 'Cancelled') return;
         const lines = await connection.getRepository(ctx, FulfillmentLine).find({

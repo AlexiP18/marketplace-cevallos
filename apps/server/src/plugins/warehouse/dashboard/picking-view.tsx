@@ -228,7 +228,13 @@ export function PickingView() {
             const found = await lookupScan(value);
             const target = pickTarget(order, found.variantId, order.id === selected?.id ? fixed : null);
             if (!target) throw new Error(`${found.sku} (${found.variantName}) no corresponde a un par pendiente del pedido ${order.code}.`);
-            const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
+            // ECOMM-200: con un QR de par, el servidor usa la percha donde está registrado; shelfId solo cuenta para etiquetas anteriores.
+            const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string; repeated?: boolean | null } };
+            if (response.scanWarehousePair.repeated) {
+                showActionToast(`Ese par ya estaba validado en ${response.scanWarehousePair.shelfCode}; no se contó dos veces.`, 'success');
+                setCode('');
+                return true;
+            }
             const done = response.scanWarehousePair.scanned >= response.scanWarehousePair.expected;
             // ECOMM-149: el modal de escaneo se cierra solo cuando el pedido completo queda alistado.
             const summary = pickSummary(order);

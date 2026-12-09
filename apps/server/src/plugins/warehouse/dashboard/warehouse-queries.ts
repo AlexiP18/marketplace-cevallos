@@ -1,6 +1,12 @@
 import { api, useChannel, useQuery } from '@vendure/dashboard';
 
-export type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number };
+export type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number; /** ECOMM-200: contenido del QR de la percha. */ scanCode: string };
+/** ECOMM-200: resultado de un ingreso o una serialización. */
+export type ReceiptResult = { variantId: string; shelfCode: string; onHand: number; receiptId?: string | null; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null };
+export type PairPlacement = { code: string; variantId: string; sku: string; shelfCode: string; state: string; alreadyThere: boolean };
+export type SerializationRow = { shelfId: string; shelfCode: string; variantId: string; sku: string; variantName: string; onHand: number; serialized: number; pending: number };
+export type ReceiptRecord = { id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number };
+export type ReceptionStock = { variantId: string; sku: string; count: number };
 export type Stock = { variantId: string; sku: string; variantName: string; shelfId: string; shelfCode: string; onHand: number; allocated: number; available: number };
 export type Unlocated = { variantId: string; sourceLocationId: string; sku: string; sourceName: string; onHand: number; allocated: number };
 export type PickOrder = {
@@ -42,28 +48,45 @@ export type KardexEntry = {
     onHandAfter: number;
     allocatedAfter: number;
 };
-export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE' };
+export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE'; pairState?: string | null; pairShelfCode?: string | null };
 
-export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs } }`;
+export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs scanCode } }`;
 export const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
 export const unlocatedQuery = `query WarehouseUnlocated { warehouseUnlocatedStock { variantId sourceLocationId sku sourceName onHand allocated } }`;
 export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state placedAt customer { name city phone } lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
 export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason onHandAfter allocatedAfter } } }`;
 export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors { id name } }`;
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
-export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseStockInput!) { receiveWarehouseStock(input: $input) { variantId onHand } }`;
+export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
+export const serializeMutation = `mutation SerializeWarehouseStock($input: WarehouseSerializeInput!) { serializeWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
+export const placePairMutation = `mutation PlaceWarehousePair($input: WarehousePlacePairInput!) { placeWarehousePair(input: $input) { code variantId sku shelfCode state alreadyThere } }`;
+export const serializationQuery = `query WarehouseSerializationPending { warehouseSerializationPending { shelfId shelfCode variantId sku variantName onHand serialized pending } }`;
+export const receiptsQuery = `query WarehouseReceipts { warehouseReceipts { receipts { id createdAt kind variantId sku quantity labelBatchId reason located } inReception { variantId sku count } } }`;
 export const placeMutation = `mutation PlaceWarehouseStock($input: WarehousePlacementInput!) { placeWarehouseStock(input: $input) { variantId onHand } }`;
 export const moveMutation = `mutation MoveWarehouseStock($input: WarehouseMoveInput!) { moveWarehouseStock(input: $input) { variantId onHand } }`;
 export const adjustMutation = `mutation AdjustWarehouseStock($input: WarehouseStockInput!) { adjustWarehouseStock(input: $input) { variantId onHand } }`;
-export const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode } }`;
+export const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode repeated } }`;
 export const variantsQuery = `query WarehouseVariantSearch($search: String!) { productVariants(options: { take: 30, filter: { sku: { contains: $search } } }) { items { id sku name } } }`;
-export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source } }`;
+export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source pairState pairShelfCode } }`;
 
 export const fieldClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
 
 /** Variante del almacén para un QR individual o un código de barras leído con la cámara o un lector. */
 export async function lookupScan(code: string) {
     return (await api.query(scanLookupQuery, { code }) as { warehouseScanLookup: ScanLookup }).warehouseScanLookup;
+}
+
+/**
+ * ECOMM-200: clave de una solicitud que cambia stock. Se crea una por envío y se conserva si falla, para que el
+ * reintento no sume dos veces; tras un envío correcto se usa otra.
+ */
+export function newRequestKey() {
+    return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+/** Parámetros del enlace a Etiquetas para imprimir los QR de un ingreso (los mismos códigos, sin crear nuevos). */
+export function reprintSearch(receipt: { labelBatchId: string; variantId: string; pairs: number }) {
+    return { lote: receipt.labelBatchId, variante: receipt.variantId, pares: String(receipt.pairs) };
 }
 
 export function messageOf(error: unknown) {

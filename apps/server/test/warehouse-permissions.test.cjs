@@ -15,7 +15,9 @@ const expected = {
     ReadOrder: ['warehouseShelves', 'warehouseInventory', 'warehouseScanLookup', 'warehousePickOrders', 'warehouseKardex', 'warehouseKardexActors',
         // ECOMM-158: trabajo pendiente para el aviso de entrada; el servicio solo cuenta comprobantes a quien puede revisarlos.
         'warehousePendingWork'],
-    ReadProduct: ['warehouseUnlocatedStock', 'receiveWarehouseStock', 'moveWarehouseStock', 'scanWarehousePair'],
+    ReadProduct: ['warehouseUnlocatedStock', 'receiveWarehouseStock', 'moveWarehouseStock', 'scanWarehousePair',
+        // ECOMM-200: serialización, ubicación por escaneo e ingresos con su lote de etiquetas (administrador y bodeguero).
+        'serializeWarehouseStock', 'placeWarehousePair', 'warehouseSerializationPending', 'warehouseReceipts'],
     UpdateSeller: ['createWarehouseShelf', 'placeWarehouseStock', 'adjustWarehouseStock'],
 };
 

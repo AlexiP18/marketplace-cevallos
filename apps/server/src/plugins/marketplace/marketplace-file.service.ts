@@ -44,8 +44,9 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
         }
     }
     async labels(ctx: RequestContext, input: any) {
-        await this.labelPdf.validate(ctx, input);
-        return this.add(ctx, 'labels', { ...input, batchCode: randomUUID() });
+        // ECOMM-200: el lote lo decide el servicio de etiquetas: uno nuevo, o el de un ingreso para reimprimir sus QR.
+        const batchCode = await this.labelPdf.validate(ctx, input);
+        return this.add(ctx, 'labels', { ...input, batchCode });
     }
     async report(ctx: RequestContext, startDate: Date, endDate: Date) {
         return this.add(ctx, 'report', await this.reports.validate(ctx, startDate, endDate));

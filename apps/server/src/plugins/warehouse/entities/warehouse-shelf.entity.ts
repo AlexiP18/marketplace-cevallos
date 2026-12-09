@@ -21,6 +21,11 @@ export class WarehouseShelf extends VendureEntity {
     @Column({ type: 'varchar', length: 255, default: '' })
     description: string;
 
+    /** ECOMM-200: contenido del QR de la etiqueta de la percha. Es opaco y no cambia aunque se renombre la percha. */
+    @Index('warehouse_shelf_scan_code_unique', { unique: true })
+    @Column({ type: 'varchar', length: 42, default: () => "'SBS1:' || gen_random_uuid()" })
+    scanCode: string;
+
     @Column({ type: 'boolean', default: true })
     active: boolean;
 }

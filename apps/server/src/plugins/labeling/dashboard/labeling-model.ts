@@ -428,3 +428,20 @@ export function createDesign(areas: GridArea[], widthMm: number, heightMm: numbe
     }).flat();
     return JSON.stringify({ version: fabric.version, gridDensity: density, labelMargin, cutMarks, objects, background: '#ffffff' });
 }
+
+/** ECOMM-200: reimpresión de un ingreso de bodega, desde el enlace «Imprimir etiquetas» de Recepción. */
+export type ReceiptReprint = { batch: string; variantId: string; pairs: number };
+
+/** Lee `?lote=&variante=&pares=`, con o sin comillas; devuelve `null` si falta algo o no es válido. Un PDF admite hasta 1000 etiquetas. */
+export function readReceiptReprint(search: string): ReceiptReprint | null {
+    const params = new URLSearchParams(search);
+    // El router de TanStack escribe entre comillas los valores que parecen números (`variante="387"`).
+    const read = (name: string) => (params.get(name) ?? '').replace(/^"(.*)"$/, '$1');
+    const batch = read('lote');
+    const variantId = read('variante');
+    const pairs = Number(read('pares'));
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(batch) || !/^\d+$/.test(variantId) || !Number.isInteger(pairs) || pairs < 1) return null;
+    return { batch, variantId, pairs: Math.min(pairs, 1000) };
+}
+
+export const reprintVariantQuery = `query ReceiptReprintVariant($id: ID!) { productVariant(id: $id) { id sku product { id name customFields { codigo } } } }`;

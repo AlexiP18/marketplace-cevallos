@@ -56,7 +56,24 @@ export class LabelPdfService {
         const total = input.items.reduce((sum: number, item: any) => sum + item.quantity, 0);
         if (!total || total > 1000) throw new UserInputError('Selecciona de 1 a 1000 etiquetas.');
         for (const item of input.items) if (!await this.variants.findOne(ctx, item.variantId)) throw new ForbiddenError();
+        return this.batchFor(ctx, input);
+    }
 
+    /**
+     * ECOMM-200: lote de códigos del PDF. Sin `reprintBatch` es un lote nuevo. Con él (el lote de un ingreso de bodega) se
+     * imprimen los mismos QR ya emitidos: la variante debe ser la del lote y no se pueden pedir más pares de los que tiene,
+     * para que la impresión nunca cree códigos sin par.
+     */
+    private async batchFor(ctx: RequestContext, input: any) {
+        if (input.reprintBatch == null) return randomUUID();
+        if (typeof input.reprintBatch !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(input.reprintBatch)) throw new UserInputError('El lote de etiquetas no es válido.');
+        const batch = await this.labelCodes.batchSummary(ctx, input.reprintBatch);
+        if (!batch) throw new UserInputError('El lote de etiquetas no existe en este almacén.');
+        // El dashboard envía todas las variantes del producto; solo cuentan las que llevan etiquetas.
+        const items = input.items.filter((item: any) => item.quantity > 0);
+        const pairs = items.reduce((sum: number, item: any) => sum + Math.ceil(item.quantity / (item.copiesPerPair === 2 ? 2 : 1)), 0);
+        if (items.some((item: any) => String(item.variantId) !== batch.variantId) || pairs > batch.count) throw new UserInputError(`Este ingreso tiene ${batch.count} pares: pide como máximo una etiqueta por par (o dos si imprimes dos por par).`);
+        return input.reprintBatch as string;
     }
     /**
      * Foto o logo para la etiqueta. ECOMM-142: se reduce a 800 px (la etiqueta se dibuja a 12 px por mm) y se guarda en

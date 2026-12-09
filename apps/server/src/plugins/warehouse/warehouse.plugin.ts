@@ -16,11 +16,17 @@ import { WarehouseDispatchDocument } from './entities/warehouse-dispatch-documen
 import { APP_GUARD } from '@nestjs/core';
 import { WarehouseManualPaymentGuard } from './api/warehouse-manual-payment.guard';
 import { WarehouseReservation } from './services/warehouse-reservation';
+import { WarehousePair } from './entities/warehouse-pair.entity';
+import { WarehousePairEvent } from './entities/warehouse-pair-event.entity';
+import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
+import { WarehouseReceptionArea } from './entities/warehouse-reception-area.entity';
+import { WarehousePairService } from './services/warehouse-pair.service';
+import { warehouseOrderProcess } from './warehouse-order-process';
 
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
-    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument],
-    providers: [WarehouseService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
+    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument, WarehousePair, WarehousePairEvent, WarehouseReceipt, WarehouseReceptionArea],
+    providers: [WarehouseService, WarehousePairService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],
     adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver] },
     dashboard: './dashboard/index.tsx',
@@ -30,6 +36,8 @@ import { WarehouseReservation } from './services/warehouse-reservation';
         // documents of up to 1 MB (about 1.4 MB as base64); the public Shop API keeps 1 MB.
         const limits: Array<[string, string]> = [[config.apiOptions.shopApiPath || 'shop-api', '1mb'], [config.apiOptions.adminApiPath || 'admin-api', '2mb']];
         config.apiOptions.middleware = [...(config.apiOptions.middleware || []), ...limits.map(([route, limit]) => ({route: '/' + route, beforeListen: true, handler: json({limit})}))];
+        // ECOMM-200: libera los escaneos de alistamiento de un pedido cancelado.
+        config.orderOptions.process = [...(config.orderOptions.process ?? []), warehouseOrderProcess];
         config.authOptions.customPermissions.push(new PermissionDefinition({ name: 'ManageWarehouseDispatch', description: 'Validar pagos y despachar pedidos del almacén' }));
         return config;
     },

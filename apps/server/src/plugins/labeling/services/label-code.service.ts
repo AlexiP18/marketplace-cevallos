@@ -18,14 +18,27 @@ export class LabelCodeService {
      * ECOMM-142: los códigos de varios pares de una variante en dos consultas (antes, dos por par). Igual que `issue`, se
      * puede repetir: si el trabajo se reintenta, devuelve los mismos códigos.
      */
-    async issueMany(ctx: RequestContext, variantId: ID, batchId: string, fromIndex: number, count: number) {
+    async issueMany(ctx: RequestContext, variantId: ID, batchId: string, fromIndex: number, count: number, ready = false) {
         if (count <= 0) return [];
         const repo = this.connection.getRepository(ctx, LabelCode);
-        const values = Array.from({ length: count }, (_, offset) => ({ code: `SBX1:${randomUUID()}`, batchId, pairIndex: fromIndex + offset, productVariantId: Number(variantId), channelId: Number(ctx.channelId), ready: false }));
+        const values = Array.from({ length: count }, (_, offset) => ({ code: `SBX1:${randomUUID()}`, batchId, pairIndex: fromIndex + offset, productVariantId: Number(variantId), channelId: Number(ctx.channelId), ready }));
         await repo.createQueryBuilder().insert().values(values).onConflict('("batchId", "pairIndex") DO NOTHING').execute();
         const codes = await repo.createQueryBuilder('code').where('code.batchId = :batchId AND code.pairIndex BETWEEN :from AND :to', { batchId, from: fromIndex, to: fromIndex + count - 1 }).orderBy('code.pairIndex', 'ASC').getMany();
         if (codes.length !== count || codes.some(code => code.productVariantId !== Number(variantId) || code.channelId !== Number(ctx.channelId))) throw new Error('El lote no corresponde a esta variante o almacén.');
         return codes.map(code => code.code);
+    }
+    /**
+     * ECOMM-200: códigos de un lote ya emitido, en orden de par. Sirve para dar a cada código su par y para imprimir de
+     * nuevo un ingreso con los mismos QR.
+     */
+    listBatch(ctx: RequestContext, batchId: string) {
+        return this.connection.getRepository(ctx, LabelCode).find({ where: { batchId, channelId: Number(ctx.channelId) }, order: { pairIndex: 'ASC' } });
+    }
+    /** ECOMM-200: variante y cantidad de códigos de un lote del canal activo, o `null` si el lote no existe. */
+    async batchSummary(ctx: RequestContext, batchId: string) {
+        const [row] = await this.connection.getRepository(ctx, LabelCode).query(
+            'SELECT "productVariantId" AS "variantId", count(*)::int AS count FROM label_code WHERE "batchId" = $1 AND "channelId" = $2 GROUP BY "productVariantId"', [batchId, Number(ctx.channelId)]);
+        return row ? { variantId: String(row.variantId), count: Number(row.count) } : null;
     }
     async complete(ctx: RequestContext, batchId: string) {
         await this.connection.getRepository(ctx, LabelCode).update({ batchId, channelId: Number(ctx.channelId) }, { ready: true });
