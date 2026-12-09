@@ -6,13 +6,14 @@ import { WarehousePair, type PairState } from '../entities/warehouse-pair.entity
 import { WarehousePairEvent } from '../entities/warehouse-pair-event.entity';
 import { WarehousePickScan } from '../entities/warehouse-pick-scan.entity';
 import { WarehouseReceipt } from '../entities/warehouse-receipt.entity';
-import { PAIR_STATE_LABEL, canTransition } from '../pair-states';
+import { IN_STOCK_SQL, PAIR_STATE_LABEL, canTransition } from '../pair-states';
 
 /** Cuántos códigos se emiten por consulta: una fila usa 6 parámetros y PostgreSQL admite 65535 por sentencia. */
 const LABEL_CHUNK = 2000;
 
 type Next = { state: PairState; stockLocationId?: number | null; orderLineId?: number | null };
-type EventInput = { type: string; actorUserId: number; note?: string; requestKey?: string | null; stockMovementId?: number | null };
+/** `orderLineId` del evento: por defecto, la línea que queda en el par; una devolución guarda la línea de la que vuelve. */
+type EventInput = { type: string; actorUserId: number; note?: string; requestKey?: string | null; stockMovementId?: number | null; orderLineId?: number | null };
 
 /**
  * ECOMM-200: pares serializados, sus ingresos y su historial inmutable. Solo lleva el estado de los pares: el stock de
@@ -71,7 +72,7 @@ export class WarehousePairService {
         if (next.stockLocationId !== undefined) pair.stockLocationId = next.stockLocationId;
         if (next.orderLineId !== undefined) pair.orderLineId = next.orderLineId;
         await this.connection.getRepository(ctx, WarehousePair).save(pair);
-        await this.writeEvent(ctx, { labelCodeId: pair.labelCodeId, pairId: Number(pair.id), fromState: from, toState: next.state, stockLocationId: pair.stockLocationId, orderLineId: pair.orderLineId }, event);
+        await this.writeEvent(ctx, { labelCodeId: pair.labelCodeId, pairId: Number(pair.id), fromState: from, toState: next.state, stockLocationId: pair.stockLocationId, orderLineId: event.orderLineId !== undefined ? event.orderLineId : pair.orderLineId }, event);
     }
 
     private writeEvent(ctx: RequestContext, data: Partial<WarehousePairEvent>, event: EventInput) {
@@ -81,10 +82,10 @@ export class WarehousePairService {
         }));
     }
 
-    /** Pares que siguen en el almacén en una ubicación: respaldan el stock físico de esa ubicación en Vendure. */
+    /** Pares que siguen en el almacén en una ubicación (en recepción, percha, alistados o aislados): respaldan su stock físico en Vendure. */
     async activeCount(ctx: RequestContext, variantId: ID, locationId: ID) {
         const [row] = await this.connection.getRepository(ctx, WarehousePair).query(
-            `SELECT count(*)::int AS count FROM warehouse_pair WHERE "productVariantId" = $1 AND "stockLocationId" = $2 AND state <> 'DESPACHADO'`, [Number(variantId), Number(locationId)]);
+            `SELECT count(*)::int AS count FROM warehouse_pair WHERE "productVariantId" = $1 AND "stockLocationId" = $2 AND state IN (${IN_STOCK_SQL})`, [Number(variantId), Number(locationId)]);
         return Number(row?.count ?? 0);
     }
 
@@ -112,6 +113,32 @@ export class WarehousePairService {
         return released;
     }
 
+    /** ECOMM-201: historial de un QR, del más reciente al más antiguo, con el pedido de cada línea y el nombre de la ubicación. */
+    async history(ctx: RequestContext, labelCodeId: ID, take = 30) {
+        const rows: Array<{ type: string; fromState: string | null; toState: string | null; location: string | null; note: string; orderCode: string | null; createdAt: Date }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT e.type, e."fromState", e."toState", COALESCE(s.code, a.kind, l.name) AS location, e.note, o.code AS "orderCode", e."createdAt"
+               FROM warehouse_pair_event e
+               LEFT JOIN warehouse_shelf s ON s."stockLocationId" = e."stockLocationId"
+               LEFT JOIN warehouse_reception_area a ON a."stockLocationId" = e."stockLocationId"
+               LEFT JOIN stock_location l ON l.id = e."stockLocationId"
+               LEFT JOIN order_line ol ON ol.id = e."orderLineId"
+               LEFT JOIN "order" o ON o.id = ol."orderId"
+              WHERE e."channelId" = $1 AND e."labelCodeId" = $2 ORDER BY e.id DESC LIMIT $3`, [Number(ctx.channelId), Number(labelCodeId), take]);
+        return rows;
+    }
+
+    /** ECOMM-201: pares aislados (cuarentena, dañados o impares) con la nota de cuando se aislaron. */
+    async isolated(ctx: RequestContext) {
+        const rows: Array<{ code: string; sku: string; variantName: string; state: string; since: Date; note: string }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT c.code, v.sku,
+                    COALESCE((SELECT t.name FROM product_variant_translation t WHERE t."baseId" = v.id ORDER BY (t."languageCode" = $2) DESC LIMIT 1), v.sku) AS "variantName",
+                    p.state, p."updatedAt" AS since,
+                    COALESCE((SELECT e.note FROM warehouse_pair_event e WHERE e."pairId" = p.id ORDER BY e.id DESC LIMIT 1), '') AS note
+               FROM warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId" JOIN product_variant v ON v.id = p."productVariantId"
+              WHERE p."channelId" = $1 AND p.state IN ('CUARENTENA', 'DANADO', 'IMPAR') ORDER BY p."updatedAt" DESC LIMIT 500`, [Number(ctx.channelId), ctx.languageCode]);
+        return rows;
+    }
+
     /** Un despacho enviado saca del almacén los pares alistados de sus líneas (tantos como la cantidad despachada). */
     async dispatchLines(ctx: RequestContext, lines: Array<{ orderLineId: ID; quantity: number }>) {
         const actorUserId = Number(ctx.activeUserId || 0);
@@ -133,7 +160,7 @@ export class WarehousePairService {
                FROM warehouse_shelf s
                JOIN stock_level l ON l."stockLocationId" = s."stockLocationId"
                JOIN product_variant v ON v.id = l."productVariantId" AND v."deletedAt" IS NULL
-               LEFT JOIN (SELECT "stockLocationId", "productVariantId", count(*) AS count FROM warehouse_pair WHERE state <> 'DESPACHADO' GROUP BY 1, 2) p
+               LEFT JOIN (SELECT "stockLocationId", "productVariantId", count(*) AS count FROM warehouse_pair WHERE state IN (${IN_STOCK_SQL}) GROUP BY 1, 2) p
                       ON p."stockLocationId" = s."stockLocationId" AND p."productVariantId" = l."productVariantId"
               WHERE s."channelId" = $1 AND l."stockOnHand" <> COALESCE(p.count, 0)
               ORDER BY s.code, v.sku`, [Number(ctx.channelId), ctx.languageCode]);

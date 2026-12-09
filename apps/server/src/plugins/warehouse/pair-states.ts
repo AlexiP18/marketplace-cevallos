@@ -1,34 +1,57 @@
 import type { PairState } from './entities/warehouse-pair.entity';
 
 /**
- * ECOMM-200: transiciones permitidas de un par (Fase 1). Cada cambio exige además un evento en el historial y, cuando
- * cambia el stock vendible de Vendure, el asiento del kardex en la misma transacción.
+ * ECOMM-200 y ECOMM-201: transiciones permitidas de un par. Cada cambio exige además un evento en el historial y, cuando
+ * cambia el stock de Vendure, el asiento del kardex en la misma transacción.
  *
  *   EN_RECEPCION -> EN_PERCHA                 ubicar el par escaneando su QR y la percha
  *   EN_PERCHA    -> EN_PERCHA (otra percha)   trasladar sin entradas ni salidas del stock global
  *   EN_PERCHA    -> ALISTADO                  alistar el par para una línea de pedido
  *   ALISTADO     -> EN_PERCHA                 liberar el par al cancelarse el pedido
  *   ALISTADO     -> DESPACHADO                el despacho (Fulfillment enviado) lo saca del almacén
+ *   EN_PERCHA    -> DESPACHADO                par que sale en un cambio de talla (−1 en la percha)
+ *   *            -> CUARENTENA, DANADO, IMPAR aislar el par en la ubicación de cuarentena (no se vende)
+ *   aislado      -> EN_PERCHA o ANULADO       volver a una percha o darlo de baja (−1)
+ *   EN_PERCHA    -> PERDIDO                   baja por pérdida (−1), por ejemplo tras un conteo
+ *   PERDIDO      -> EN_PERCHA                 el par apareció (+1 en la percha)
+ *   DESPACHADO   -> EN_PERCHA o aislado       devolución del comprador (+1)
  */
 export const PAIR_TRANSITIONS: Record<PairState, readonly PairState[]> = {
-    EN_RECEPCION: ['EN_PERCHA'],
-    EN_PERCHA: ['EN_PERCHA', 'ALISTADO'],
+    EN_RECEPCION: ['EN_PERCHA', 'CUARENTENA', 'DANADO', 'IMPAR', 'ANULADO'],
+    EN_PERCHA: ['EN_PERCHA', 'ALISTADO', 'DESPACHADO', 'CUARENTENA', 'DANADO', 'IMPAR', 'PERDIDO'],
     ALISTADO: ['EN_PERCHA', 'DESPACHADO'],
-    DESPACHADO: [],
+    DESPACHADO: ['EN_PERCHA', 'CUARENTENA', 'DANADO', 'IMPAR'],
+    CUARENTENA: ['EN_PERCHA', 'DANADO', 'IMPAR', 'ANULADO'],
+    DANADO: ['EN_PERCHA', 'CUARENTENA', 'IMPAR', 'ANULADO'],
+    IMPAR: ['EN_PERCHA', 'CUARENTENA', 'DANADO', 'ANULADO'],
+    PERDIDO: ['EN_PERCHA'],
+    ANULADO: [],
 };
+
+/** Estados de un par aislado en la ubicación de cuarentena. */
+export const ISOLATED_STATES = ['CUARENTENA', 'DANADO', 'IMPAR'] as const satisfies readonly PairState[];
+export type IsolatedState = typeof ISOLATED_STATES[number];
+export function isIsolated(state: PairState): state is IsolatedState {
+    return (ISOLATED_STATES as readonly PairState[]).includes(state);
+}
+
+/** Estados de un par que sigue dentro del almacén: respaldan el stock físico de su ubicación en Vendure. */
+export const IN_STOCK_STATES = ['EN_RECEPCION', 'EN_PERCHA', 'ALISTADO', 'CUARENTENA', 'DANADO', 'IMPAR'] as const satisfies readonly PairState[];
+/** Lista SQL de esos estados, para las consultas que cuentan pares por ubicación. */
+export const IN_STOCK_SQL = IN_STOCK_STATES.map(state => `'${state}'`).join(', ');
 
 export function canTransition(from: PairState, to: PairState) {
     return PAIR_TRANSITIONS[from].includes(to);
 }
 
-/** Solo un par en percha puede venderse: el de recepción todavía no tiene ubicación y el alistado ya tiene dueño. */
+/** Solo un par en percha puede venderse: el de recepción todavía no tiene ubicación, el alistado ya tiene dueño y el aislado no se vende. */
 export function isSellableState(state: PairState) {
     return state === 'EN_PERCHA';
 }
 
 /** Los pares que siguen dentro del almacén son los que respaldan el stock físico de Vendure. */
 export function countsInStock(state: PairState) {
-    return state !== 'DESPACHADO';
+    return (IN_STOCK_STATES as readonly PairState[]).includes(state);
 }
 
 export const PAIR_STATE_LABEL: Record<PairState, string> = {
@@ -36,6 +59,11 @@ export const PAIR_STATE_LABEL: Record<PairState, string> = {
     EN_PERCHA: 'en percha',
     ALISTADO: 'alistado para un pedido',
     DESPACHADO: 'despachado',
+    CUARENTENA: 'en cuarentena',
+    DANADO: 'dañado',
+    IMPAR: 'impar',
+    PERDIDO: 'perdido',
+    ANULADO: 'anulado',
 };
 
 /** Qué hacer con un par que no está en percha cuando se intenta alistar o trasladar. */
@@ -43,7 +71,10 @@ export function pairStateAdvice(state: PairState) {
     switch (state) {
         case 'EN_RECEPCION': return 'Está en recepción: ubícalo primero en una percha escaneando su QR y el código de la percha.';
         case 'ALISTADO': return 'Ya está alistado para un pedido.';
-        case 'DESPACHADO': return 'Ya fue despachado.';
+        case 'DESPACHADO': return 'Ya fue despachado. Si el comprador lo devolvió, regístralo en «Control de pares».';
+        case 'CUARENTENA': case 'DANADO': case 'IMPAR': return `Está ${PAIR_STATE_LABEL[state]}: un administrador debe devolverlo a una percha en «Control de pares».`;
+        case 'PERDIDO': return 'Está registrado como perdido: un administrador puede recuperarlo escaneándolo con su percha.';
+        case 'ANULADO': return 'Fue dado de baja y ya no se puede usar.';
         default: return '';
     }
 }

@@ -59,6 +59,26 @@ export const warehouseAdminApi = gql`
     input WarehouseKardexFilter { from: String to: String type: String sku: String userId: ID skip: Int take: Int }
     "ECOMM-158: trabajo pendiente del almacén activo: comprobantes por revisar, pedidos pagados por alistar y alistados por despachar."
     type WarehousePendingWork { toReview: Int! toPick: Int! toDispatch: Int! }
+    "ECOMM-201: un evento del historial de un par."
+    type WarehousePairEventRecord { type: String! fromState: String toState: String location: String note: String! orderCode: String createdAt: DateTime! }
+    "ECOMM-201: estado actual de un QR. state es SIN_PAR si el código es de stock anterior."
+    type WarehousePairInfo { code: String! variantId: ID! sku: String! variantName: String! state: String! stateLabel: String! location: String orderCode: String events: [WarehousePairEventRecord!]! }
+    "ECOMM-201: resultado de un cambio de un par; repeated indica que ya estaba hecho."
+    type WarehousePairChange { code: String! sku: String! state: String! location: String repeated: Boolean! message: String! }
+    type WarehousePairReturn { returned: WarehousePairChange! replacement: WarehousePairChange }
+    type WarehouseIsolatedPair { code: String! sku: String! variantName: String! state: String! since: DateTime! note: String! }
+    "ECOMM-201: action es CONTADO, FALTA, MOVER, ENCONTRADO o REVISAR."
+    type WarehouseCountLine { code: String! sku: String! state: String location: String action: String! }
+    type WarehouseCountUnserialized { sku: String! pending: Int! }
+    "ECOMM-201: conteo cíclico de una percha. Las diferencias solo se calculan mientras está ABIERTO; result guarda lo aplicado (JSON)."
+    type WarehouseCount { id: ID! shelfId: ID! shelfCode: String! state: String! createdAt: DateTime! closedAt: DateTime scanned: Int! expected: Int! counted: Int! missing: [WarehouseCountLine!]! extra: [WarehouseCountLine!]! unserialized: [WarehouseCountUnserialized!]! result: String }
+    type WarehouseCountScanResult { repeated: Boolean! line: WarehouseCountLine! scanned: Int! }
+    "ECOMM-201: state es CUARENTENA, DANADO o IMPAR."
+    input WarehouseIsolatePairInput { code: String! state: String! reason: String! }
+    "ECOMM-201: state es PERDIDO (par en percha que no aparece) o ANULADO (par aislado o en recepción)."
+    input WarehouseWriteOffPairInput { code: String! state: String! reason: String! }
+    "ECOMM-201: shelf (QR o código de la percha) o isolateAs; replacementCode para un cambio de talla."
+    input WarehouseReturnPairInput { code: String! shelf: String isolateAs: String reason: String! replacementCode: String }
     extend type Query {
         warehousePendingWork: WarehousePendingWork!
         warehouseDispatchOrders: [JSON!]!
@@ -82,6 +102,11 @@ export const warehouseAdminApi = gql`
         warehouseSerializationPending: [WarehouseSerializationRow!]!
         "ECOMM-200: ingresos recientes con su lote de etiquetas y pares que esperan percha."
         warehouseReceipts: WarehouseReceipts!
+        "ECOMM-201: estado, ubicación e historial de un QR."
+        warehousePair(code: String!): WarehousePairInfo!
+        warehouseIsolatedPairs: [WarehouseIsolatedPair!]!
+        warehouseCounts: [WarehouseCount!]!
+        warehouseCount(id: ID!): WarehouseCount!
     }
     extend type Mutation {
         saveWarehousePaymentProof(orderId: ID!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean!
@@ -109,5 +134,16 @@ export const warehouseAdminApi = gql`
         moveWarehouseStock(input: WarehouseMoveInput!): WarehouseReceipt!
         adjustWarehouseStock(input: WarehouseStockInput!): WarehouseReceipt!
         scanWarehousePair(input: WarehouseScanInput!): WarehouseScanResult!
+        "ECOMM-201: aísla un par en cuarentena (no se vende)."
+        isolateWarehousePair(input: WarehouseIsolatePairInput!): WarehousePairChange!
+        "ECOMM-201: baja de un par (−1). Solo el Administrador."
+        writeOffWarehousePair(input: WarehouseWriteOffPairInput!): WarehousePairChange!
+        "ECOMM-201: devolución de un par despachado (+1), con cambio de talla opcional."
+        returnWarehousePair(input: WarehouseReturnPairInput!): WarehousePairReturn!
+        startWarehouseCount(shelfId: ID!): WarehouseCount!
+        scanWarehouseCount(countId: ID!, code: String!): WarehouseCountScanResult!
+        cancelWarehouseCount(id: ID!): WarehouseCount!
+        "ECOMM-201: aplica las diferencias del conteo. Solo el Administrador."
+        applyWarehouseCount(id: ID!): WarehouseCount!
     }
 `;

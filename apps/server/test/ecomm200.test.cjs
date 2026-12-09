@@ -6,17 +6,18 @@ require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'),
 const { PAIR_TRANSITIONS, canTransition, isSellableState, countsInStock, parseShelfScan, SHELF_CODE_PATTERN } = require('../src/plugins/warehouse/pair-states');
 const { PAIR_STATES } = require('../src/plugins/warehouse/entities/warehouse-pair.entity');
 
-test('ECOMM-200: la máquina de estados del par solo admite las transiciones de la Fase 1', () => {
+// ECOMM-201 amplía la máquina de estados (devoluciones, aislamiento y bajas); la lista completa está en ecomm201.test.cjs.
+test('ECOMM-200: la máquina de estados del par mantiene las transiciones de la Fase 1', () => {
     assert.deepEqual(Object.keys(PAIR_TRANSITIONS).sort(), [...PAIR_STATES].sort());
-    const allowed = PAIR_STATES.flatMap(from => PAIR_STATES.filter(to => canTransition(from, to)).map(to => `${from}>${to}`));
-    assert.deepEqual(allowed.sort(), ['ALISTADO>DESPACHADO', 'ALISTADO>EN_PERCHA', 'EN_PERCHA>ALISTADO', 'EN_PERCHA>EN_PERCHA', 'EN_RECEPCION>EN_PERCHA'].sort());
+    for (const [from, to] of [['EN_RECEPCION', 'EN_PERCHA'], ['EN_PERCHA', 'EN_PERCHA'], ['EN_PERCHA', 'ALISTADO'], ['ALISTADO', 'EN_PERCHA'], ['ALISTADO', 'DESPACHADO']]) {
+        assert.equal(canTransition(from, to), true, `${from} -> ${to}`);
+    }
     assert.equal(canTransition('EN_RECEPCION', 'ALISTADO'), false, 'un par en recepción no se alista sin percha');
-    assert.equal(canTransition('DESPACHADO', 'EN_PERCHA'), false, 'las devoluciones llegan en la Fase 2');
 });
 
 test('ECOMM-200: solo el par en percha es vendible y el despachado ya no respalda stock', () => {
     assert.deepEqual(PAIR_STATES.filter(isSellableState), ['EN_PERCHA']);
-    assert.deepEqual(PAIR_STATES.filter(state => !countsInStock(state)), ['DESPACHADO']);
+    assert.equal(countsInStock('DESPACHADO'), false);
 });
 
 test('ECOMM-200: la percha se lee por su QR (sin importar mayúsculas) o por su código visible', () => {

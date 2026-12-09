@@ -21,14 +21,18 @@ import { WarehousePairEvent } from './entities/warehouse-pair-event.entity';
 import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
 import { WarehouseReceptionArea } from './entities/warehouse-reception-area.entity';
 import { WarehousePairService } from './services/warehouse-pair.service';
+import { WarehouseCount } from './entities/warehouse-count.entity';
+import { WarehouseCountScan } from './entities/warehouse-count-scan.entity';
+import { WarehouseControlService } from './services/warehouse-control.service';
+import { WarehouseControlResolver } from './api/warehouse-control.resolver';
 import { warehouseOrderProcess } from './warehouse-order-process';
 
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
-    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument, WarehousePair, WarehousePairEvent, WarehouseReceipt, WarehouseReceptionArea],
-    providers: [WarehouseService, WarehousePairService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
+    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument, WarehousePair, WarehousePairEvent, WarehouseReceipt, WarehouseReceptionArea, WarehouseCount, WarehouseCountScan],
+    providers: [WarehouseService, WarehousePairService, WarehouseControlService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],
-    adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver] },
+    adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver, WarehouseControlResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
     configuration: config => {

@@ -15,7 +15,7 @@ export class WarehousePairEvent extends VendureEntity {
     @Column({ type: 'int' }) channelId: number;
     @Column({ type: 'int' }) labelCodeId: number;
     @Column({ type: 'int', nullable: true }) pairId: number | null;
-    /** RECIBIDO, SERIALIZADO, UBICADO, TRASLADADO, ALISTADO o LIBERADO. */
+    /** RECIBIDO, SERIALIZADO, UBICADO, TRASLADADO, ALISTADO, LIBERADO, DESPACHADO y, desde ECOMM-201, AISLADO, RECLASIFICADO, REUBICADO, BAJA, PERDIDO, ENCONTRADO, DEVUELTO o CAMBIO. */
     @Column({ type: 'varchar', length: 24 }) type: string;
     @Column({ type: 'varchar', length: 24, nullable: true }) fromState: string | null;
     @Column({ type: 'varchar', length: 24, nullable: true }) toState: string | null;
