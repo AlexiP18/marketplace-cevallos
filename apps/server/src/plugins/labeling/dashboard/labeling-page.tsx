@@ -748,7 +748,7 @@ export function LabelingPage() {
             </DialogContent>
         </Dialog>
         {reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-            <p><strong>Reimpresión de un ingreso de bodega.</strong> Se imprimen los mismos QR de sus {reprint.pairs} pares: no se crean códigos nuevos. Elige la plantilla y pulsa «Vista previa».</p>
+            <p><strong>Reimpresión de QR de bodega.</strong> Se imprimen los QR vigentes de {reprint.pairs === 1 ? 'su par' : `sus ${reprint.pairs} pares`}: no se crean códigos nuevos. Elige la plantilla y pulsa «Vista previa».</p>
             <Button type="button" size="sm" variant="outline" onClick={stopReprint}>Imprimir etiquetas nuevas</Button>
         </div>}
         <LabelBatchGenerator

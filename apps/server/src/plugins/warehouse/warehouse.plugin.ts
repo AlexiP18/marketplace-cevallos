@@ -24,13 +24,14 @@ import { WarehousePairService } from './services/warehouse-pair.service';
 import { WarehouseCount } from './entities/warehouse-count.entity';
 import { WarehouseCountScan } from './entities/warehouse-count-scan.entity';
 import { WarehouseControlService } from './services/warehouse-control.service';
+import { WarehouseRelabelService } from './services/warehouse-relabel.service';
 import { WarehouseControlResolver } from './api/warehouse-control.resolver';
 import { warehouseOrderProcess } from './warehouse-order-process';
 
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
     entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument, WarehousePair, WarehousePairEvent, WarehouseReceipt, WarehouseReceptionArea, WarehouseCount, WarehouseCountScan],
-    providers: [WarehouseService, WarehousePairService, WarehouseControlService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
+    providers: [WarehouseService, WarehousePairService, WarehouseControlService, WarehouseRelabelService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],
     adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver, WarehouseControlResolver] },
     dashboard: './dashboard/index.tsx',

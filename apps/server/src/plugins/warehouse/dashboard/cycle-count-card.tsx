@@ -115,7 +115,7 @@ export function CycleCountCard() {
                 <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0"><label className="block text-sm font-medium" htmlFor="count-code">QR del par</label>
                     <input id="count-code" ref={input} className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="SBX1:…" autoComplete="off" /></div>
                 <Button type="submit" aria-busy={busy === 'scan'}>{busy === 'scan' ? 'Registrando…' : 'Registrar'}</Button>
-                <CodeScanner kinds={['qr']} label="Leer con la cámara" onCode={value => { void scan(value); return true; }} />
+                <CodeScanner manual={false} kinds={['qr']} label="Leer con la cámara" onCode={value => { void scan(value); return true; }} />
             </form>
             {!!log.length && <ul aria-live="polite" className="space-y-1 text-sm">{log.map((item, index) => <li key={`${item.line.code}-${index}`}>
                 <span className="font-medium [overflow-wrap:anywhere]">{item.line.sku}</span> <span className="font-mono text-xs">…{item.line.code.slice(-8)}</span> · {item.repeated ? 'ya estaba contado' : COUNT_ACTION_TEXT[item.line.action]}</li>)}</ul>}

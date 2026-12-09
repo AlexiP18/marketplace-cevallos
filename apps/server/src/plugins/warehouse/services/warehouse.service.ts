@@ -17,6 +17,8 @@ import { WarehouseOrderOperation } from '../entities/warehouse-order-operation.e
 import { WarehouseReceptionArea, type HoldingAreaKind } from '../entities/warehouse-reception-area.entity';
 import { WarehousePairService } from './warehouse-pair.service';
 import { isIsolated, pairStateAdvice, parseShelfScan } from '../pair-states';
+import { normalizeScannedCode } from '../../shared/scanned-code';
+import { isAdjustmentReason, minimumAdjustmentNote, type AdjustmentReason } from '../adjustment-reasons';
 import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
@@ -30,7 +32,7 @@ import { MarketplaceShippingService } from '../../shipping/services/marketplace-
 import { CommunityShipmentService } from '../../shipping/services/community-shipment.service';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID };
-type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string };
+type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string; reasonCode?: string };
 /** ECOMM-200: sin `shelfId` el ingreso queda en recepción y se ubica después escaneando cada par. `requestKey` evita sumar dos veces un reintento. */
 type ReceiveInput = { variantId: ID; shelfId?: ID | null; quantity: number; reason?: string; requestKey?: string | null };
 type SerializeInput = { variantId: ID; shelfId: ID; quantity: number; requestKey?: string | null };
@@ -651,7 +653,8 @@ export class WarehouseService {
      */
     async scanLookup(ctx: RequestContext, value: string) {
         const profile = await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO', 'DESPACHADOR']);
-        const raw = (value || '').trim();
+        // ECOMM-202: corrige la lectura de un lector USB con el teclado latinoamericano.
+        const raw = normalizeScannedCode(value || '');
         if (!raw || raw.length > 200) throw new UserInputError('Lee un código QR o de barras válido.');
         const isLabel = /^sbx1:/i.test(raw);
         const variantId = isLabel ? (await this.labelCodes.find(ctx, raw)).productVariantId : undefined;
@@ -771,9 +774,10 @@ export class WarehouseService {
         return { variantId, shelfCode: shelf.code, onHand: (to?.stockOnHand || 0) + quantity, incomingMovementId: incoming[0]?.id ?? null };
     }
 
-    async record(ctx: RequestContext, movementId: ID, operation: string, reason: string) {
+    /** Nota del kardex de un movimiento. ECOMM-202: se escribe una sola vez (un trigger rechaza cambiarla después). */
+    async record(ctx: RequestContext, movementId: ID, operation: string, reason: string, reasonCode: AdjustmentReason | null = null) {
         await this.connection.getRepository(ctx, WarehouseMovementNote).upsert({
-            stockMovementId: Number(movementId), actorUserId: Number(ctx.activeUserId || 0), operation, reason,
+            stockMovementId: Number(movementId), actorUserId: Number(ctx.activeUserId || 0), operation, reason, reasonCode,
         }, ['stockMovementId']);
     }
 
@@ -910,19 +914,23 @@ export class WarehouseService {
         const profile = await this.actor(ctx, ['ADMINISTRADOR']);
         const shelf = await this.shelf(ctx, profile, input.shelfId);
         const variant = await this.variant(ctx, input.variantId);
+        // ECOMM-202: el ajuste lleva un código de motivo además de la nota.
+        if (!isAdjustmentReason(input.reasonCode)) throw new UserInputError('Elige el motivo del ajuste.');
+        const reasonCode = input.reasonCode;
         const reason = (input.reason || '').trim();
-        if (reason.length < 8 || reason.length > 500) throw new UserInputError('Justifica el ajuste con al menos 8 caracteres.');
+        const minimum = minimumAdjustmentNote(reasonCode);
+        if (reason.length < minimum || reason.length > 500) throw new UserInputError(`Explica el ajuste con al menos ${minimum} caracteres${reasonCode === 'OTRO' ? ', porque el motivo es «Otro»' : ''}.`);
         if (!Number.isInteger(input.quantity) || input.quantity === 0 || Math.abs(input.quantity) > 100000) throw new UserInputError('El ajuste debe ser un entero distinto de cero.');
         await this.connection.getRepository(ctx, StockLevel).query('SELECT pg_advisory_xact_lock($1, $2)', [Number(variant.id), 0]);
         await this.connection.getRepository(ctx, StockLevel).query('SELECT pg_advisory_xact_lock($1, $2)', [Number(variant.id), Number(shelf.stockLocation.id)]);
         const level = await this.connection.getRepository(ctx, StockLevel).findOne({ where: { productVariantId: variant.id, stockLocationId: shelf.stockLocation.id } });
         const after = (level?.stockOnHand || 0) + input.quantity;
         if (after < (level?.stockAllocated || 0)) throw new UserInputError('El ajuste dejaría menos pares físicos que los reservados.');
-        // ECOMM-200: un par con QR no desaparece por cantidad; la baja de pares con QR llega con la Fase 3 (ajuste por par).
+        // ECOMM-200: un par con QR no desaparece por cantidad; se da de baja por par en «Control de pares» (ECOMM-201).
         const withCode = input.quantity < 0 ? await this.pairs.activeCount(ctx, variant.id, shelf.stockLocation.id) : 0;
-        if (after < withCode) throw new UserInputError(`En ${shelf.code} hay ${withCode} pares con QR de esta variante; el ajuste solo puede bajar los pares sin QR (${Math.max(0, (level?.stockOnHand || 0) - withCode)}).`);
+        if (after < withCode) throw new UserInputError(`En ${shelf.code} hay ${withCode} pares con QR de esta variante; el ajuste solo puede bajar los pares sin QR (${Math.max(0, (level?.stockOnHand || 0) - withCode)}). Los pares con QR se dan de baja en «Control de pares».`);
         const movements = await this.adjustStock(ctx, variant.id, shelf.stockLocation.id, after);
-        for (const movement of movements) await this.record(ctx, movement.id, 'AJUSTE', reason);
+        for (const movement of movements) await this.record(ctx, movement.id, 'AJUSTE', reason, reasonCode);
         return { variantId: variant.id, shelfCode: shelf.code, onHand: after };
     }
 
@@ -1052,7 +1060,7 @@ export class WarehouseService {
             SELECT m."id", m."createdAt", m."type", m."quantity", v."sku", product."customFieldsCodigo" AS "modelCode", m."productVariantId" AS "variantId",
                 m."orderLineId", COALESCE(shelf."code", location."name") AS "locationCode",
                 note."actorUserId", COALESCE(NULLIF(TRIM(CONCAT_WS(' ', admin."firstName", admin."lastName")), ''), actor."identifier", 'Sistema') AS "actorName",
-                note."operation", note."reason",
+                note."operation", note."reason", note."reasonCode",
                 COALESCE(level."stockOnHand", 0) - m.later_physical AS "onHandAfter",
                 COALESCE(level."stockAllocated", 0) - m.later_allocated AS "allocatedAfter",
                 COUNT(*) OVER() AS "totalItems"

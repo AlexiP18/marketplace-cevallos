@@ -21,4 +21,8 @@ export class WarehouseMovementNote extends VendureEntity {
 
     @Column({ type: 'varchar', length: 500 })
     reason: string;
+
+    /** ECOMM-202: código de motivo de un ajuste (`ADJUSTMENT_REASONS`); vacío en los demás movimientos. */
+    @Column({ type: 'varchar', length: 24, nullable: true })
+    reasonCode: string | null;
 }

@@ -159,7 +159,7 @@ export class WarehouseResolver {
     @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
-    adjustWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string }) { return this.warehouse.adjust(ctx, input); }
+    adjustWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string; reasonCode?: string }) { return this.warehouse.adjust(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()

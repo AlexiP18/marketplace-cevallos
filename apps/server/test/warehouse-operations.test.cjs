@@ -99,7 +99,7 @@ test('el bodeguero no puede crear perchas ni registrar ajustes administrativos',
     const service = new WarehouseService(connection, {}, {}, {});
     const ctx = { activeUserId: '42', channelId: '7', userHasAllPermissions: () => false };
     await assert.rejects(service.createShelf(ctx, { code: 'P-A01' }));
-    await assert.rejects(service.adjust(ctx, { variantId: '5', shelfId: '9', quantity: -1, reason: 'Merma por daño' }));
+    await assert.rejects(service.adjust(ctx, { variantId: '5', shelfId: '9', quantity: -1, reason: 'Merma por daño', reasonCode: 'DETERIORO' }));
 });
 
 test('las reservas excluyen ubicaciones sin percha y conservan el orden de las perchas', () => {

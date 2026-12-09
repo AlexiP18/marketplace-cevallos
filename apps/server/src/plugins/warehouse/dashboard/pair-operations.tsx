@@ -73,9 +73,9 @@ export function PairPlacementCard() {
         <p className="text-sm text-muted-foreground">Escanea el QR del par y después el QR de la percha. Un par en recepción pasa a la percha y empieza a venderse; un par que ya estaba en otra percha se traslada. El total de existencias no cambia.</p>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1"><label className="block text-sm" htmlFor="pair-code">1. QR del par</label><input id="pair-code" ref={pairInput} className={fieldClass} value={pair} onChange={event => setPair(event.target.value)} onKeyDown={onPairKey} placeholder="SBX1:…" autoComplete="off" />
-                <CodeScanner kinds={['qr']} label="Leer el par con la cámara" onCode={code => { setPair(code); if (keepShelf && shelf.trim()) void place(code); else shelfInput.current?.focus(); return true; }} closeOnSuccess /></div>
+                <CodeScanner manual={false} kinds={['qr']} label="Leer el par con la cámara" onCode={code => { setPair(code); if (keepShelf && shelf.trim()) void place(code); else shelfInput.current?.focus(); return true; }} closeOnSuccess /></div>
             <div className="space-y-1"><label className="block text-sm" htmlFor="pair-shelf">2. Percha (QR o código)</label><input id="pair-shelf" ref={shelfInput} className={fieldClass} value={shelf} onChange={event => setShelf(event.target.value)} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                <CodeScanner kinds={['qr']} label="Leer la percha con la cámara" onCode={code => { setShelf(code); if (pair.trim()) void place(pair, code); return true; }} closeOnSuccess /></div>
+                <CodeScanner manual={false} kinds={['qr']} label="Leer la percha con la cámara" onCode={code => { setShelf(code); if (pair.trim()) void place(pair, code); return true; }} closeOnSuccess /></div>
             <label className="flex min-h-6 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="size-4" checked={keepShelf} onChange={event => setKeepShelf(event.target.checked)} />Mantener la percha para los siguientes pares</label>
             <div className="sm:col-span-2"><Button type="submit" aria-busy={busy}>{busy ? 'Ubicando…' : 'Ubicar par'}</Button></div>
         </form>

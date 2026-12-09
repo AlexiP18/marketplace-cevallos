@@ -1,4 +1,5 @@
 import type { PairState } from './entities/warehouse-pair.entity';
+import { normalizeScannedCode } from '../shared/scanned-code';
 
 /**
  * ECOMM-200 y ECOMM-201: transiciones permitidas de un par. Cada cambio exige además un evento en el historial y, cuando
@@ -84,7 +85,8 @@ export const SHELF_CODE_PATTERN = /^SBS1:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[8
 
 /** Lo leído en una percha: el QR `SBS1:` o, como alternativa tecleada, el código visible (`P-A01`). */
 export function parseShelfScan(value: string): { scanCode: string } | { code: string } {
-    const raw = value.trim();
+    // ECOMM-202: corrige la lectura de un lector USB con el teclado latinoamericano (`SBS1Ñ…`).
+    const raw = normalizeScannedCode(value);
     if (/^sbs1:/i.test(raw)) {
         return { scanCode: `SBS1:${raw.slice(5).toLowerCase()}` };
     }

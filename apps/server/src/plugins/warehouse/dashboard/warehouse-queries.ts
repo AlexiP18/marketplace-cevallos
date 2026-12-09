@@ -45,6 +45,7 @@ export type KardexEntry = {
     actorName?: string;
     operation?: string;
     reason?: string;
+    reasonCode?: string | null;
     onHandAfter: number;
     allocatedAfter: number;
 };
@@ -54,7 +55,7 @@ export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code
 export const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
 export const unlocatedQuery = `query WarehouseUnlocated { warehouseUnlocatedStock { variantId sourceLocationId sku sourceName onHand allocated } }`;
 export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state placedAt customer { name city phone } lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
-export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason onHandAfter allocatedAfter } } }`;
+export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason reasonCode onHandAfter allocatedAfter } } }`;
 export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors { id name } }`;
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
 export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;

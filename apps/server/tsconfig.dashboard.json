@@ -40,6 +40,8 @@
     "src/plugins/marketplace/ecuador-regions.ts",
     "src/plugins/shared/ecuador-mobile.ts",
     "src/plugins/shared/google-maps.ts",
+    "src/plugins/shared/scanned-code.ts",
+    "src/plugins/warehouse/adjustment-reasons.ts",
     "src/plugins/media/raster-types.ts",
     "src/plugins/reviews/review-rules.ts",
     "src/plugins/reputation/reputation-rules.ts",

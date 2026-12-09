@@ -5,11 +5,12 @@ import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { CycleCountCard } from './cycle-count-card';
 import {
-    EVENT_TEXT, ISOLATION_OPTIONS, STATE_TEXT, isolatedPairsQuery, isolateMutation, pairInfoQuery, returnMutation, stateTone, writeOffMutation,
-    type IsolatedPair, type PairChange, type PairInfo,
+    EVENT_TEXT, ISOLATION_OPTIONS, RELABEL_STATES, STATE_TEXT, isolatedPairsQuery, isolateMutation, pairInfoQuery, replaceLabelMutation, returnMutation, stateTone, writeOffMutation,
+    type IsolatedPair, type PairChange, type PairInfo, type RelabelResult,
 } from './control-queries';
 import { PAIR_QUERY_KEYS } from './pair-operations';
-import { fieldClass, messageOf, placePairMutation, useWarehouseQuery } from './warehouse-queries';
+import { RelabelNotice, UnreadableLabelsCard } from './relabel-card';
+import { fieldClass, messageOf, newRequestKey, placePairMutation, useWarehouseQuery } from './warehouse-queries';
 
 const ISOLATED = ['CUARENTENA', 'DANADO', 'IMPAR'];
 
@@ -30,11 +31,12 @@ export function ControlPage() {
     return <div className="space-y-5 p-4 lg:p-6">
         <header className="space-y-1">
             <h1 className="text-3xl font-semibold tracking-tight">Control de pares</h1>
-            <p className="max-w-[65ch] text-sm text-muted-foreground">Escanea un par para ver dónde está y qué le pasó. Desde aquí lo aíslas si está dañado o incompleto, registras una devolución o un cambio de talla, y cuentas una percha para corregir diferencias.</p>
+            <p className="max-w-[65ch] text-sm text-muted-foreground">Escanea un par para ver dónde está y qué le pasó. Desde aquí lo aíslas si está dañado o incompleto, registras una devolución o un cambio de talla, reemplazas una etiqueta dañada y cuentas una percha para corregir diferencias.</p>
         </header>
         <PairPanel opened={opened} />
         <IsolatedCard onOpen={code => setOpened({ code, at: Date.now() })} />
         <CycleCountCard />
+        <UnreadableLabelsCard />
         <p className="text-xs text-muted-foreground">Cada cambio queda en el historial del par y en el kardex. Dar de baja, devolver a percha un par aislado o recuperado y aplicar un conteo corresponden al administrador.</p>
     </div>;
 }
@@ -46,6 +48,7 @@ function PairPanel({ opened }: { opened: { code: string; at: number } | null }) 
     const [info, setInfo] = useState<PairInfo | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [relabeled, setRelabeled] = useState<RelabelResult | null>(null);
 
     async function load(value = code) {
         const trimmed = value.trim();
@@ -56,9 +59,16 @@ function PairPanel({ opened }: { opened: { code: string; at: number } | null }) 
         } catch (cause) { setInfo(null); setError(messageOf(cause)); } finally { setLoading(false); }
     }
     // Abrir un par desde «Pares aislados» lo carga aquí.
-    useEffect(() => { if (opened) { setCode(opened.code); void load(opened.code); } }, [opened?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { if (opened) { setRelabeled(null); setCode(opened.code); void load(opened.code); } }, [opened?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const submit = (event: FormEvent) => { event.preventDefault(); void load(); };
+    const submit = (event: FormEvent) => { event.preventDefault(); setRelabeled(null); void load(); };
+    // ECOMM-202: tras reemplazar el QR, el par se consulta con su QR nuevo y queda el enlace para imprimirlo.
+    const onRelabeled = async (result: RelabelResult) => {
+        setRelabeled(result);
+        showActionToast(result.message, 'success');
+        setCode(result.codes[0]);
+        await Promise.all([load(result.codes[0]), refresh()]);
+    };
     const after = async (message: string) => {
         showActionToast(message, 'success');
         await Promise.all([load(info?.code ?? code), refresh()]);
@@ -69,15 +79,17 @@ function PairPanel({ opened }: { opened: { code: string; at: number } | null }) 
             <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0"><label className="block text-sm font-medium" htmlFor="control-pair">QR del par</label>
                 <input id="control-pair" ref={input} className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="SBX1:…" autoComplete="off" autoFocus /></div>
             <Button type="submit" aria-busy={loading}>{loading ? 'Buscando…' : 'Consultar'}</Button>
-            <CodeScanner kinds={['qr']} label="Leer con la cámara" onCode={value => { setCode(value); void load(value); return true; }} closeOnSuccess />
+            <CodeScanner manual={false} kinds={['qr']} label="Leer con la cámara" onCode={value => { setRelabeled(null); setCode(value); void load(value); return true; }} closeOnSuccess />
         </form>
         {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
         {!info && !error && <p className="text-sm text-muted-foreground">Lee el QR de la caja con el lector o la cámara. Verás su estado, su ubicación y lo que se puede hacer con él.</p>}
-        {info && <PairDetail key={`${info.code}-${info.state}-${info.events.length}`} info={info} onDone={after} />}
+        {relabeled && <RelabelNotice result={relabeled} />}
+        {info && <PairDetail key={`${info.code}-${info.state}-${info.events.length}`} info={info} onDone={after} onRelabeled={onRelabeled} />}
     </CardContent></Card>;
 }
 
-function PairDetail({ info, onDone }: { info: PairInfo; onDone: (message: string) => Promise<void> }) {
+function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (message: string) => Promise<void>; onRelabeled: (result: RelabelResult) => Promise<void> }) {
+    const relabelKey = useRef(newRequestKey());
     const [reason, setReason] = useState('');
     const [isolateAs, setIsolateAs] = useState<string>(ISOLATED.includes(info.state) ? info.state : 'CUARENTENA');
     const [shelf, setShelf] = useState('');
@@ -108,6 +120,16 @@ function PairDetail({ info, onDone }: { info: PairInfo; onDone: (message: string
         const result = (await api.mutate(writeOffMutation, { input: { code: info.code, state, reason: needReason() } }) as { writeOffWarehousePair: PairChange }).writeOffWarehousePair;
         return result.message;
     });
+    // ECOMM-202: la clave se conserva si falla, para que el reintento no emita otro QR.
+    const replaceLabel = async () => {
+        if (busy) return;
+        setBusy('relabel'); setError('');
+        try {
+            const result = (await api.mutate(replaceLabelMutation, { input: { code: info.code, reason: needReason(), requestKey: relabelKey.current } }) as { replaceWarehousePairLabel: RelabelResult }).replaceWarehousePairLabel;
+            relabelKey.current = newRequestKey();
+            await onRelabeled(result);
+        } catch (cause) { setError(messageOf(cause)); } finally { setBusy(''); }
+    };
     const restore = (event: FormEvent) => { event.preventDefault(); void run('restore', async () => {
         if (!shelf.trim()) throw new Error('Escanea la percha donde se guarda el par.');
         const result = (await api.mutate(placePairMutation, { input: { code: info.code, shelf: shelf.trim() } }) as { placeWarehousePair: { shelfCode: string } }).placeWarehousePair;
@@ -150,7 +172,7 @@ function PairDetail({ info, onDone }: { info: PairInfo; onDone: (message: string
             <h2 id="control-restore" className="text-sm font-semibold">{info.state === 'PERDIDO' ? 'El par apareció: guardarlo en una percha' : 'Volver a una percha'}</h2>
             <div className="flex flex-wrap items-center gap-2">
                 <input aria-label="Percha (QR o código)" className={`${fieldClass} max-w-xs`} value={shelf} onChange={event => setShelf(event.target.value)} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                <CodeScanner kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); return true; }} closeOnSuccess />
+                <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); return true; }} closeOnSuccess />
                 <Button type="submit" aria-busy={busy === 'restore'}>{busy === 'restore' ? 'Guardando…' : 'Guardar en la percha'}</Button>
             </div>
         </form></PermissionGuard>}
@@ -165,10 +187,10 @@ function PairDetail({ info, onDone }: { info: PairInfo; onDone: (message: string
             <div className="grid items-start gap-3 sm:grid-cols-2">
                 {returnTo === 'PERCHA'
                     ? <div className="space-y-1"><label className="block text-sm" htmlFor="return-shelf">Percha (QR o código)</label><input id="return-shelf" className={fieldClass} value={shelf} onChange={event => setShelf(event.target.value)} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                        <CodeScanner kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); return true; }} closeOnSuccess /></div>
+                        <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); return true; }} closeOnSuccess /></div>
                     : <div className="space-y-1"><label className="block text-sm" htmlFor="return-isolate">Clasificación</label><select id="return-isolate" className={fieldClass} value={isolateAs} onChange={event => setIsolateAs(event.target.value)}>{ISOLATION_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>}
                 <div className="space-y-1"><label className="block text-sm" htmlFor="return-replacement">Par que sale por cambio (opcional)</label><input id="return-replacement" className={fieldClass} value={replacement} onChange={event => setReplacement(event.target.value)} placeholder="SBX1:…" autoComplete="off" />
-                    <CodeScanner kinds={['qr']} label="Leer el par de cambio" onCode={value => { setReplacement(value); return true; }} closeOnSuccess /></div>
+                    <CodeScanner manual={false} kinds={['qr']} label="Leer el par de cambio" onCode={value => { setReplacement(value); return true; }} closeOnSuccess /></div>
             </div>
             <Button type="submit" aria-busy={busy === 'return'}>{busy === 'return' ? 'Registrando…' : replacement.trim() ? 'Registrar devolución y cambio' : 'Registrar devolución'}</Button>
         </form>}
@@ -181,6 +203,12 @@ function PairDetail({ info, onDone }: { info: PairInfo; onDone: (message: string
             </div>
             {info.state === 'EN_PERCHA' && <p className="text-xs text-muted-foreground">Para anular un par dañado, primero aíslalo como dañado o impar.</p>}
         </section></PermissionGuard>}
+
+        {RELABEL_STATES.includes(info.state) && <section className="space-y-2" aria-labelledby="control-relabel">
+            <h2 id="control-relabel" className="text-sm font-semibold">La etiqueta está dañada</h2>
+            <p className="text-sm text-muted-foreground">Emite un QR nuevo para este par e imprime su etiqueta. El QR actual deja de servir; el stock no cambia. Si el QR ya no se lee, usa «QR ilegible» más abajo.</p>
+            <Button type="button" variant="outline" aria-busy={busy === 'relabel'} onClick={() => void replaceLabel()}>{busy === 'relabel' ? 'Emitiendo…' : 'Emitir QR nuevo'}</Button>
+        </section>}
 
         {(info.state === 'ALISTADO' || info.state === 'ANULADO' || info.state === 'SIN_PAR') && <p className="text-sm text-muted-foreground">
             {info.state === 'ANULADO' ? 'Este par fue dado de baja; su QR ya no se usa.' : info.state === 'SIN_PAR' ? 'Este QR es de stock anterior: serializa ese stock en «Recepción y perchas» para controlarlo por par.' : 'Para devolverlo a la percha, cancela el pedido o aíslalo si tiene un problema.'}</p>}

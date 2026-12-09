@@ -39,7 +39,9 @@ test('ECOMM-201: cada operación de control exige el permiso de su rol', () => {
     const KEY = '__permissions__';
     const expected = {
         ReadOrder: ['warehousePair'],
-        ReadProduct: ['warehouseIsolatedPairs', 'warehouseCounts', 'warehouseCount', 'isolateWarehousePair', 'returnWarehousePair', 'startWarehouseCount', 'scanWarehouseCount', 'cancelWarehouseCount'],
+        ReadProduct: ['warehouseIsolatedPairs', 'warehouseCounts', 'warehouseCount', 'isolateWarehousePair', 'returnWarehousePair', 'startWarehouseCount', 'scanWarehouseCount', 'cancelWarehouseCount',
+            // ECOMM-202: reemplazo de QR dañados.
+            'warehouseShelfPairs', 'replaceWarehousePairLabel', 'replaceUnreadableWarehouseLabels'],
         UpdateSeller: ['writeOffWarehousePair', 'applyWarehouseCount'],
     };
     const proto = WarehouseControlResolver.prototype;

@@ -44,7 +44,8 @@
     "test:partial-cancellation": "node test/run-isolated.cjs partial-cancellation.integration.ts",
     "test:community-dispatch": "node test/run-isolated.cjs community-dispatch.integration.ts",
     "test:warehouse-pairs": "node test/run-isolated.cjs warehouse-pairs.integration.ts",
-    "test:warehouse-control": "node test/run-isolated.cjs warehouse-control.integration.ts"
+    "test:warehouse-control": "node test/run-isolated.cjs warehouse-control.integration.ts",
+    "test:warehouse-relabel": "node test/run-isolated.cjs warehouse-relabel.integration.ts"
   },
   "dependencies": {
     "@formepdf/core": "0.25.0",

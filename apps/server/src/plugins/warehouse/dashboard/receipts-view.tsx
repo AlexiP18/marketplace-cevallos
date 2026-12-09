@@ -1,6 +1,7 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, useChannel, useQueryClient } from '@vendure/dashboard';
 import { type FormEvent, useRef, useState } from 'react';
 import { PairPlacementCard, ReceiptNotice, RecentReceiptsCard, SerializationCard } from './pair-operations';
+import { ADJUSTMENT_REASONS, ADJUSTMENT_REASON_LABEL, minimumAdjustmentNote, type AdjustmentReason } from '../adjustment-reasons';
 import { printShelfLabels } from './shelf-labels';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { useActionToast } from '../../shared/dashboard/action-toast';
@@ -41,6 +42,8 @@ export function ReceiptsView() {
     useActionToast(failure, setFailure, 'error');
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState<'receive' | 'adjust'>('receive');
+    // ECOMM-202: el ajuste lleva un código de motivo; «Otro» pide una nota más larga.
+    const [adjustReason, setAdjustReason] = useState<AdjustmentReason | ''>('');
     // ECOMM-200: una clave por ingreso; si el envío falla se reutiliza, así un reintento no suma dos veces.
     const requestKey = useRef(newRequestKey());
     const [receipt, setReceipt] = useState<ReceiptResult | null>(null);
@@ -111,8 +114,9 @@ export function ReceiptsView() {
                 requestKey.current = newRequestKey();
                 setReceipt(result.receiveWarehouseStock);
             } else {
-                await api.mutate(adjustMutation, { input: { ...base, shelfId } });
+                await api.mutate(adjustMutation, { input: { ...base, shelfId, reasonCode: String(data.get('reasonCode') || '') } });
                 setMessage('Ajuste registrado en el kardex.');
+                setAdjustReason('');
             }
             form.reset(); setSelectedVariant(''); setVariantSearch('');
             await Promise.all(['warehouse-inventory', 'warehouse-unlocated', 'warehouse-shelves', 'warehouse-kardex', 'warehouse-receipts', 'warehouse-serialization'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
@@ -175,7 +179,8 @@ export function ReceiptsView() {
                     <label className="block text-sm">Buscar variante por SKU<input className={fieldClass} value={variantSearch} onChange={event => { setVariantSearch(event.target.value); setSelectedVariant(''); }} placeholder="Código SKU" /></label>
                     <label className="block text-sm">Variante<select className={fieldClass} value={selectedVariant} onChange={event => setSelectedVariant(event.target.value)} required><option value="">Selecciona una variante</option>{variantsData?.productVariants.items.map(variant => <option key={variant.id} value={variant.id}>{variant.sku} · {variant.name}</option>)}</select></label>
                     <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Percha<select key={mode} name="shelfId" className={fieldClass} required={mode === 'adjust'}><option value="">{mode === 'receive' ? 'En recepción, sin percha' : 'Selecciona una percha'}</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">{mode === 'receive' ? 'Pares recibidos' : 'Diferencia de pares (+ / -)'}<input name="quantity" type="number" step="1" min={mode === 'receive' ? 1 : undefined} className={fieldClass} required /></label></div>
-                    <label className="block text-sm">Referencia o motivo<input name="reason" className={fieldClass} placeholder={mode === 'receive' ? 'Remisión del taller' : 'Explica el conteo o merma'} minLength={mode === 'adjust' ? 8 : undefined} required={mode === 'adjust'} maxLength={500} /></label>
+                    {mode === 'adjust' && <label className="block text-sm">Motivo del ajuste<select name="reasonCode" className={fieldClass} required value={adjustReason} onChange={event => setAdjustReason(event.target.value as AdjustmentReason | '')}><option value="">Elige el motivo</option>{ADJUSTMENT_REASONS.map(code => <option key={code} value={code}>{ADJUSTMENT_REASON_LABEL[code]}</option>)}</select></label>}
+                    <label className="block text-sm">{mode === 'receive' ? 'Referencia' : 'Nota del ajuste'}<input name="reason" className={fieldClass} placeholder={mode === 'receive' ? 'Remisión del taller' : adjustReason === 'OTRO' ? 'Explica el motivo (al menos 15 caracteres)' : 'Qué se encontró y dónde'} minLength={mode === 'adjust' ? (adjustReason ? minimumAdjustmentNote(adjustReason) : 8) : undefined} required={mode === 'adjust'} maxLength={500} /></label>
                     <Button type="submit" disabled={!selectedVariant} aria-busy={busy}>{busy ? 'Guardando…' : mode === 'receive' ? 'Confirmar recepción' : 'Registrar ajuste'}</Button>
                 </form>
                 {receipt && <div className="mt-3"><ReceiptNotice result={receipt} onClose={() => setReceipt(null)} /></div>}

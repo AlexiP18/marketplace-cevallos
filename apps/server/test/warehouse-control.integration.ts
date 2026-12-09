@@ -223,7 +223,7 @@ async function main(){
         // 7. Conteo cíclico de A: falta un par, aparece uno de B, uno perdido y uno despachado; un par sin QR se informa aparte.
         await tx(c=>warehouse.receive(c,{variantId:variant.id,shelfId:shelfA.id,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-c-${stamp}`}));
         await tx(c=>warehouse.receive(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-d-${stamp}`}));
-        await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfA.id,quantity:1,reason:'Par sin etiqueta encontrado ECOMM-201'}));
+        await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfA.id,quantity:1,reason:'Par sin etiqueta encontrado ECOMM-201',reasonCode:'DIFERENCIA_CONTEO'}));
         rows=await pairs();
         const atA=rows.filter((row:any)=>row.state==='EN_PERCHA'&&row.loc===locA);
         const atB=rows.filter((row:any)=>row.state==='EN_PERCHA'&&row.loc===locB);

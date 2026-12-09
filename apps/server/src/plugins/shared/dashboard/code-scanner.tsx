@@ -1,5 +1,6 @@
 import { Button } from '@vendure/dashboard';
-import { useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { normalizeScannedCode } from '../scanned-code';
 import { createLocatingDecoder, detectionBox, formatsFor, toLuminance, type ScanKind, type ScanPoint } from './code-scan';
 import { scanOk, scanRejected } from './scan-feedback';
 
@@ -35,8 +36,12 @@ const BOX_COLORS: Record<BoxState, string> = { tracking: '#facc15', valid: '#22c
  *
  * ECOMM-149: `autoStart` abre la cámara al montarse (desde un botón con icono de QR). Si la lectura no corresponde, toda
  * la imagen se marca en rojo con «No corresponde», suena un aviso y vibra; `rejectedText` dice por qué.
+ *
+ * ECOMM-202: junto a la cámara hay un campo para el lector USB o Bluetooth (que escribe el código y pulsa Enter) o para
+ * teclearlo. La lectura se corrige si el lector escribe con el teclado latinoamericano (`SBX1Ñ…`). Las pantallas que ya
+ * tienen su propio campo de lectura lo ocultan con `manual={false}`. No es un formulario: puede ir dentro de otro.
  */
-export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = false, closeOnSuccess = false, autoStart = false, onClose, rejectedText, label = 'Escanear con la cámara', hint }: {
+export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = false, closeOnSuccess = false, autoStart = false, onClose, rejectedText, label = 'Escanear con la cámara', hint, manual = true }: {
     onCode: (code: string) => ScanOutcome | Promise<ScanOutcome>;
     kinds?: ScanKind[];
     continuous?: boolean;
@@ -47,6 +52,8 @@ export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = fa
     rejectedText?: string;
     label?: string;
     hint?: string;
+    /** Muestra el campo para el lector USB o el teclado (por defecto). */
+    manual?: boolean;
 }) {
     const video = useRef<HTMLVideoElement>(null);
     const overlay = useRef<HTMLCanvasElement>(null);
@@ -60,6 +67,27 @@ export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = fa
     const [last, setLast] = useState('');
     const [result, setResult] = useState<{ state: BoxState; text: string } | null>(null);
     const kindsKey = kinds.join(',');
+    const [typed, setTyped] = useState('');
+    const [typedBusy, setTypedBusy] = useState(false);
+    const [typedRejected, setTypedRejected] = useState(false);
+
+    async function submitTyped() {
+        const value = normalizeScannedCode(typed);
+        if (!value || typedBusy) return;
+        setTypedBusy(true); setTypedRejected(false); setLast(value);
+        let outcome: ScanOutcome;
+        try { outcome = await callback.current(value); } catch { outcome = false; }
+        setTypedBusy(false);
+        if (outcome === false) { scanRejected(); setTypedRejected(true); return; }
+        if (outcome === true) scanOk();
+        setTyped('');
+    }
+    const onTypedKey = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key !== 'Enter') return;
+        // Sin enviar el formulario de la pantalla: el Enter del lector solo usa el código leído.
+        event.preventDefault();
+        void submitTyped();
+    };
 
     useEffect(() => {
         if (!enabled) return;
@@ -194,9 +222,18 @@ export function CodeScanner({ onCode, kinds = ['qr', 'barcode'], continuous = fa
     }, [enabled, continuous, closeOnSuccess, kindsKey]);
 
     return <div className="space-y-2">
-        <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setError(''); setResult(null); setEnabled(!enabled); }}>
-            {enabled ? 'Cerrar cámara' : label}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setError(''); setResult(null); setEnabled(!enabled); }}>
+                {enabled ? 'Cerrar cámara' : label}
+            </Button>
+            {manual && <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
+                <input className={`h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm ${typedRejected ? 'border-destructive' : ''}`} value={typed} autoComplete="off" spellCheck={false}
+                    onChange={event => { setTyped(event.target.value); setTypedRejected(false); }} onKeyDown={onTypedKey}
+                    aria-label={`${label}: o usa el lector USB o el teclado`} aria-invalid={typedRejected || undefined} placeholder="o lector USB" />
+                <Button type="button" variant="outline" aria-busy={typedBusy} onClick={() => void submitTyped()}>{typedBusy ? 'Leyendo…' : 'Usar'}</Button>
+            </div>}
+        </div>
+        {typedRejected && <p role="alert" className="text-sm text-destructive">{rejectedText || 'Ese código no corresponde aquí.'}</p>}
         {enabled && <div className="relative overflow-hidden rounded-md bg-black" data-code-scanner>
             <video ref={video} muted playsInline className="max-h-72 w-full object-contain" />
             <canvas ref={overlay} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-detection-overlay />

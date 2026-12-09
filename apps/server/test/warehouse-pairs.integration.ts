@@ -106,12 +106,12 @@ async function main(){
         assert.equal((await pairs())[0].loc,locB);
         await tx(c=>warehouse.placePair(c,{code:rows[0].code,shelf:shelfA.code}));
         await assert.rejects(tx(c=>warehouse.move(c,{variantId:variant.id,fromShelfId:shelfA.id,toShelfId:shelfB.id,quantity:1,reason:'Reorganización'})),/pares con QR/);
-        await assert.rejects(tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfA.id,quantity:-1,reason:'Merma de prueba ECOMM-200'})),/con QR/);
+        await assert.rejects(tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfA.id,quantity:-1,reason:'Merma de prueba ECOMM-200',reasonCode:'DETERIORO'})),/con QR/);
         assert.equal(await sellable(),3);
         await check('traslados');
 
         // 4. Stock sin QR (ajuste positivo): aparece como pendiente, se serializa sin mover stock y no admite de más.
-        await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Conteo con sobrante ECOMM-200'}));
+        await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Conteo con sobrante ECOMM-200',reasonCode:'DIFERENCIA_CONTEO'}));
         let pending=(await warehouse.pendingSerialization(sellerCtx)).filter((row:any)=>String(row.variantId)===String(variant.id));
         assert.deepEqual(pending.map((row:any)=>[row.shelfCode,row.pending]),[[shelfB.code,2]]);
         const serial=await tx(c=>warehouse.serialize(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,requestKey:`serie-${stamp}`}));

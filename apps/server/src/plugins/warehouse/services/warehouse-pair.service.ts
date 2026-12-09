@@ -75,6 +75,27 @@ export class WarehousePairService {
         await this.writeEvent(ctx, { labelCodeId: pair.labelCodeId, pairId: Number(pair.id), fromState: from, toState: next.state, stockLocationId: pair.stockLocationId, orderLineId: event.orderLineId !== undefined ? event.orderLineId : pair.orderLineId }, event);
     }
 
+    /**
+     * ECOMM-202: el par pasa a usar un QR nuevo (el anterior estaba dañado). Las lecturas del QR anterior en un conteo
+     * abierto pasan al nuevo para que el conteo no lo dé por faltante. El evento queda con el QR nuevo.
+     */
+    async relabel(ctx: RequestContext, pair: WarehousePair, labelCodeId: number, event: EventInput) {
+        const previous = pair.labelCodeId;
+        await this.connection.getRepository(ctx, WarehousePair).query('UPDATE warehouse_pair SET "labelCodeId" = $1, "updatedAt" = now() WHERE id = $2', [labelCodeId, Number(pair.id)]);
+        pair.labelCodeId = labelCodeId;
+        await this.connection.getRepository(ctx, WarehousePair).query(
+            `UPDATE warehouse_count_scan s SET "labelCodeId" = $1 FROM warehouse_count c
+              WHERE c.id = s."countId" AND c.state = 'ABIERTO' AND s."labelCodeId" = $2`, [labelCodeId, previous]);
+        await this.writeEvent(ctx, { labelCodeId, pairId: Number(pair.id), fromState: pair.state, toState: pair.state, stockLocationId: pair.stockLocationId, orderLineId: pair.orderLineId }, event);
+    }
+
+    /** ECOMM-202: eventos ya escritos con esta clave de solicitud, para repetir un reemplazo sin hacerlo dos veces. */
+    eventsByRequest(ctx: RequestContext, prefix: string) {
+        return this.connection.getRepository(ctx, WarehousePairEvent).createQueryBuilder('event')
+            .where('event.channelId = :channelId AND event.requestKey LIKE :prefix', { channelId: Number(ctx.channelId), prefix: `${prefix}#%` })
+            .orderBy('event.id', 'ASC').getMany();
+    }
+
     private writeEvent(ctx: RequestContext, data: Partial<WarehousePairEvent>, event: EventInput) {
         return this.connection.getRepository(ctx, WarehousePairEvent).insert(new WarehousePairEvent({
             channelId: Number(ctx.channelId), ...data, type: event.type, actorUserId: event.actorUserId, requestKey: event.requestKey ?? null,
@@ -123,7 +144,10 @@ export class WarehousePairService {
                LEFT JOIN stock_location l ON l.id = e."stockLocationId"
                LEFT JOIN order_line ol ON ol.id = e."orderLineId"
                LEFT JOIN "order" o ON o.id = ol."orderId"
-              WHERE e."channelId" = $1 AND e."labelCodeId" = $2 ORDER BY e.id DESC LIMIT $3`, [Number(ctx.channelId), Number(labelCodeId), take]);
+              WHERE e."channelId" = $1
+                -- ECOMM-202: el historial es del par, así que incluye lo ocurrido con sus QR anteriores.
+                AND (e."labelCodeId" = $2 OR e."pairId" = (SELECT p.id FROM warehouse_pair p WHERE p."labelCodeId" = $2 AND p."channelId" = $1))
+              ORDER BY e.id DESC LIMIT $3`, [Number(ctx.channelId), Number(labelCodeId), take]);
         return rows;
     }
 

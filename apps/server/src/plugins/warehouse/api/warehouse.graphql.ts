@@ -23,7 +23,7 @@ export const warehouseAdminApi = gql`
     type WarehouseScanResult { id: ID! scanned: Int! expected: Int! shelfCode: String! "ECOMM-200: el mismo QR ya estaba validado para esta línea." repeated: Boolean }
     type WarehouseKardexEntry {
         id: ID! createdAt: DateTime! type: String! quantity: Int! sku: String! modelCode: String variantId: ID!
-        orderLineId: ID locationCode: String! actorUserId: ID actorName: String operation: String reason: String
+        orderLineId: ID locationCode: String! actorUserId: ID actorName: String operation: String reason: String reasonCode: String
         onHandAfter: Int! allocatedAfter: Int!
     }
     type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! "ECOMM-200: estado y percha del par del QR; vacíos para un código de barras o un QR sin par." pairState: String pairShelfCode: String }
@@ -46,7 +46,8 @@ export const warehouseAdminApi = gql`
     "Importes en centavos y peso en kg."
     input WarehouseDispatchInput { carrierId: ID shippingCost: Int packageValue: Int weightKg: Float sendToCustomer: Boolean }
     input CreateWarehouseShelfInput { code: String! description: String sourceLocationId: ID }
-    input WarehouseStockInput { variantId: ID! shelfId: ID! quantity: Int! reason: String }
+    "ECOMM-202: reasonCode es obligatorio en un ajuste: DIFERENCIA_CONTEO, DETERIORO, ERROR_REGISTRO, MUESTRA u OTRO."
+    input WarehouseStockInput { variantId: ID! shelfId: ID! quantity: Int! reason: String reasonCode: String }
     "ECOMM-200: sin shelfId el ingreso queda en recepción. requestKey (8 a 100 caracteres) hace que un reintento no sume dos veces."
     input WarehouseReceiveInput { variantId: ID! shelfId: ID quantity: Int! reason: String requestKey: String }
     input WarehouseSerializeInput { variantId: ID! shelfId: ID! quantity: Int! requestKey: String }
@@ -59,6 +60,13 @@ export const warehouseAdminApi = gql`
     input WarehouseKardexFilter { from: String to: String type: String sku: String userId: ID skip: Int take: Int }
     "ECOMM-158: trabajo pendiente del almacén activo: comprobantes por revisar, pedidos pagados por alistar y alistados por despachar."
     type WarehousePendingWork { toReview: Int! toPick: Int! toDispatch: Int! }
+    "ECOMM-202: batchId es el lote de los QR nuevos, para imprimirlos desde Etiquetas; repeated indica que la solicitud ya se había hecho."
+    type WarehouseRelabelResult { batchId: String! variantId: ID! sku: String! codes: [String!]! repeated: Boolean! message: String! }
+    type WarehouseShelfPairs { shelfId: ID! shelfCode: String! variantId: ID! sku: String! registered: Int! }
+    "ECOMM-202: requestKey (8 a 80 letras, números o guiones) hace que un reintento devuelva el mismo resultado."
+    input WarehouseReplaceLabelInput { code: String! reason: String! requestKey: String! }
+    "ECOMM-202: readableCodes son los QR legibles de la variante leídos en la percha; damaged, las cajas con QR ilegible."
+    input WarehouseReplaceUnreadableInput { shelf: String! variantId: ID! readableCodes: [String!]! damaged: Int! reason: String! requestKey: String! }
     "ECOMM-201: un evento del historial de un par."
     type WarehousePairEventRecord { type: String! fromState: String toState: String location: String note: String! orderCode: String createdAt: DateTime! }
     "ECOMM-201: estado actual de un QR. state es SIN_PAR si el código es de stock anterior."
@@ -107,6 +115,8 @@ export const warehouseAdminApi = gql`
         warehouseIsolatedPairs: [WarehouseIsolatedPair!]!
         warehouseCounts: [WarehouseCount!]!
         warehouseCount(id: ID!): WarehouseCount!
+        "ECOMM-202: pares EN_PERCHA de una variante en una percha (QR o código visible), para el reemplazo por descarte."
+        warehouseShelfPairs(shelf: String!, variantId: ID!): WarehouseShelfPairs!
     }
     extend type Mutation {
         saveWarehousePaymentProof(orderId: ID!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean!
@@ -145,5 +155,9 @@ export const warehouseAdminApi = gql`
         cancelWarehouseCount(id: ID!): WarehouseCount!
         "ECOMM-201: aplica las diferencias del conteo. Solo el Administrador."
         applyWarehouseCount(id: ID!): WarehouseCount!
+        "ECOMM-202: QR nuevo para un par cuya etiqueta está dañada pero se lee."
+        replaceWarehousePairLabel(input: WarehouseReplaceLabelInput!): WarehouseRelabelResult!
+        "ECOMM-202: QR nuevos, por descarte, para las cajas de una percha cuyo QR ya no se lee."
+        replaceUnreadableWarehouseLabels(input: WarehouseReplaceUnreadableInput!): WarehouseRelabelResult!
     }
 `;

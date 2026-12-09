@@ -26,6 +26,16 @@ export const scanCountMutation = `mutation ScanWarehouseCount($countId: ID!, $co
 export const cancelCountMutation = `mutation CancelWarehouseCount($id: ID!) { cancelWarehouseCount(id: $id) { ${count} } }`;
 export const applyCountMutation = `mutation ApplyWarehouseCount($id: ID!) { applyWarehouseCount(id: $id) { ${count} } }`;
 
+/** ECOMM-202: QR nuevos tras un reemplazo; `batchId` se imprime desde Etiquetas. */
+export type RelabelResult = { batchId: string; variantId: string; sku: string; codes: string[]; repeated: boolean; message: string };
+export type ShelfPairs = { shelfId: string; shelfCode: string; variantId: string; sku: string; registered: number };
+const relabel = 'batchId variantId sku codes repeated message';
+export const replaceLabelMutation = `mutation ReplaceWarehousePairLabel($input: WarehouseReplaceLabelInput!) { replaceWarehousePairLabel(input: $input) { ${relabel} } }`;
+export const replaceUnreadableMutation = `mutation ReplaceUnreadableWarehouseLabels($input: WarehouseReplaceUnreadableInput!) { replaceUnreadableWarehouseLabels(input: $input) { ${relabel} } }`;
+export const shelfPairsQuery = `query WarehouseShelfPairs($shelf: String!, $variantId: ID!) { warehouseShelfPairs(shelf: $shelf, variantId: $variantId) { shelfId shelfCode variantId sku registered } }`;
+/** Estados en los que un par puede cambiar de QR (en el almacén y sin un pedido que use su QR). */
+export const RELABEL_STATES = ['EN_RECEPCION', 'EN_PERCHA', 'CUARENTENA', 'DANADO', 'IMPAR'];
+
 export const ISOLATION_OPTIONS = [
     { value: 'CUARENTENA', label: 'Cuarentena (por revisar)' },
     { value: 'DANADO', label: 'Dañado' },
@@ -48,7 +58,7 @@ export function stateTone(state: string | null) {
 export const EVENT_TEXT: Record<string, string> = {
     RECIBIDO: 'Recibido', SERIALIZADO: 'QR asignado', UBICADO: 'Ubicado', TRASLADADO: 'Trasladado', ALISTADO: 'Alistado', LIBERADO: 'Liberado del pedido',
     DESPACHADO: 'Despachado', AISLADO: 'Aislado', RECLASIFICADO: 'Reclasificado', REUBICADO: 'Vuelto a percha', BAJA: 'Anulado', PERDIDO: 'Perdido',
-    ENCONTRADO: 'Encontrado', DEVUELTO: 'Devuelto', CAMBIO: 'Salió por cambio',
+    ENCONTRADO: 'Encontrado', DEVUELTO: 'Devuelto', CAMBIO: 'Salió por cambio', QR_REEMPLAZADO: 'QR reemplazado',
 };
 
 export const COUNT_ACTION_TEXT: Record<CountLine['action'], string> = {
