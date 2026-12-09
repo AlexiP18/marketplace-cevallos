@@ -298,6 +298,14 @@
     "shippingPartSeparate": "Separate shipping · {workshop}",
     "freeShippingCovers": "Takes off the shipping cost.",
     "freeShippingCoversCommunity": "Takes off the community shipping.",
-    "freeShippingCoversBoth": "Takes off the community shipping plus the separate shipping."
+    "freeShippingCoversBoth": "Takes off the community shipping plus the separate shipping.",
+    "summaryColor": "Color",
+    "summarySize": "Size",
+    "summaryUpper": "Upper",
+    "summarySole": "Sole",
+    "couponPill": "Coupon",
+    "couponPillApplied": "Coupon {code}",
+    "whatsappPill": "WhatsApp and questions",
+    "workshopExtrasLabel": "Coupon and contact for {workshop}"
   }
 }

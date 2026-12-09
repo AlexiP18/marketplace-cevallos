@@ -24,7 +24,9 @@ test('ECOMM-167: pagos por taller en acordeones con nombre, estado e importe en 
     assert.match(panel, /const next = nextPaymentPanel\(loaded, finished\.channelCode\);/);
 });
 
-test('ECOMM-167: el cupón está abierto desde el inicio', () => {
+// ECOMM-191: el cupón dejó de estar abierto desde el inicio; se despliega desde su viñeta (tests/checkout/ecomm191.test.mjs).
+// Dentro del bloque desplegado, el campo sigue visible sin otra pregunta y sin robar el foco.
+test('ECOMM-167/191: el campo del cupón se ve al desplegar su viñeta, sin otro paso', () => {
     const panel = read('features/checkout/routes/steps/manual-payment-panel.tsx');
     const coupon = panel.slice(panel.indexOf('function WorkshopCoupon('), panel.indexOf('function WorkshopPayment('));
     assert.doesNotMatch(coupon, /setOpen|aria-expanded/, 'sin el paso de abrirlo');

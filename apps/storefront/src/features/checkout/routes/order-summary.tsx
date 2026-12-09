@@ -17,6 +17,10 @@ import {linesByWorkshop} from '../payment-choice.mjs';
 import {getShippingQuote} from './shipping-actions';
 import {InfoHint} from '@/components/ui/info-hint';
 import {shippingBreakdown, shippingDiscount} from '../shipping-breakdown.mjs';
+import {cartLineAttributes} from '@/features/catalog/cart-line-model.mjs';
+
+/** ECOMM-191: etiquetas de las características del par, en el orden de `cartLineAttributes`. */
+const ATTRIBUTE_LABELS = {color: 'summaryColor', talla: 'summarySize', capellada: 'summaryUpper', suela: 'summarySole'} as const;
 
 function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckout>['order']; t: ReturnType<typeof useTranslations<'Checkout'>> }) {
   // El taller de cada línea sale del carrito (la misma consulta que el encabezado y el paso de pago).
@@ -56,10 +60,14 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
                 <InfoHint label={t('summaryCommunityInfoLabel')} content={t('summaryCommunityInfo')} />
               </div>
             )}
-            {group.lines.map((line: OrderLine) => (
-                <div key={line.id} className="flex gap-3">
+            {/* ECOMM-191: cada par con sus características por etiqueta (como el carrito lateral), no el nombre largo de la variante. */}
+            <ul className="divide-y rounded-xl border" data-summary-lines>
+            {group.lines.map((line: OrderLine) => {
+              const attributes = cartLineAttributes(line.productVariant.options);
+              return (
+                <li key={line.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 p-3" data-summary-line>
                   {line.productVariant.product.featuredAsset ? (
-                    <div className="flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-muted">
+                    <div className="row-span-2 size-14 overflow-hidden rounded-lg border bg-white">
                       <ProductImage
                         src={line.productVariant.product.featuredAsset.preview}
                         alt={line.productVariant.name}
@@ -69,28 +77,39 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
                       />
                     </div>
                   ) : (
-                    <div className="flex-shrink-0 w-14 h-14 rounded-lg bg-muted flex items-center justify-center">
-                      <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+                    <div className="row-span-2 flex size-14 items-center justify-center rounded-lg bg-muted">
+                      <ShoppingBag className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                     </div>
                   )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium line-clamp-2">
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <p className="min-w-0 break-words text-sm font-semibold leading-snug line-clamp-2">
                       {line.productVariant.product.name}
                     </p>
-                    {line.productVariant.name !== line.productVariant.product.name && (
-                      <p className="text-xs text-muted-foreground">
-                        {line.productVariant.name}
-                      </p>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      <Price value={line.linePriceWithTax} currencyCode={order.currencyCode} />
+                    </span>
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    {attributes.length > 0 ? (
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs" data-summary-attributes>
+                        {attributes.map(attribute => (
+                          <div key={attribute.key} className="min-w-0">
+                            <dt className="text-muted-foreground">{t(ATTRIBUTE_LABELS[attribute.key])}</dt>
+                            <dd className="break-words font-medium">{attribute.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : line.productVariant.name !== line.productVariant.product.name && (
+                      <p className="break-words text-xs text-muted-foreground">{line.productVariant.name}</p>
                     )}
-                    <p className="text-xs text-muted-foreground">
-                      {t('qty', {quantity: line.quantity})}
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {t('qty', {quantity: line.quantity})} × <Price value={line.unitPriceWithTax} currencyCode={order.currencyCode} />
                     </p>
                   </div>
-                  <div className="text-sm font-medium">
-                    <Price value={line.linePriceWithTax} currencyCode={order.currencyCode} />
-                  </div>
-                </div>
-            ))}
+                </li>
+              );
+            })}
+            </ul>
           </section>
         ))}
       </div>

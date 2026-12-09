@@ -298,6 +298,14 @@
     "shippingPartSeparate": "Separater Versand · {workshop}",
     "freeShippingCovers": "Zieht die Versandkosten ab.",
     "freeShippingCoversCommunity": "Zieht den Gemeinschaftsversand ab.",
-    "freeShippingCoversBoth": "Zieht die Summe aus Gemeinschaftsversand und separatem Versand ab."
+    "freeShippingCoversBoth": "Zieht die Summe aus Gemeinschaftsversand und separatem Versand ab.",
+    "summaryColor": "Farbe",
+    "summarySize": "Größe",
+    "summaryUpper": "Schaft",
+    "summarySole": "Sohle",
+    "couponPill": "Gutschein",
+    "couponPillApplied": "Gutschein {code}",
+    "whatsappPill": "WhatsApp und Fragen",
+    "workshopExtrasLabel": "Gutschein und Kontakt für {workshop}"
   }
 }

@@ -4,7 +4,7 @@ import { showActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { markHandled } from './handled-orders';
 import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, Users, XCircle } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
 import { DeliveryNotePdf } from './delivery-note-pdf';
@@ -83,6 +83,39 @@ function Tabs<T extends string>({ value, options, onChange }: { value: T; option
             {option.label} <span className="tabular-nums">({option.count})</span>
         </button>)}
     </div>;
+}
+
+/** ECOMM-191: pestañas del pedido en la revisión de pagos. «Tiempo» solo existe mientras el pedido espera el pago. */
+type DetailTab = 'time' | 'customer' | 'proof';
+const DETAIL_TABS: Array<{ id: DetailTab; label: string; icon: ReactNode }> = [
+    { id: 'time', label: 'Tiempo', icon: <Clock3 className="size-4" aria-hidden="true" /> },
+    { id: 'customer', label: 'Cliente', icon: <User className="size-4" aria-hidden="true" /> },
+    { id: 'proof', label: 'Comprobante', icon: <FileText className="size-4" aria-hidden="true" /> },
+];
+
+/** Pestañas con el patrón de ARIA: flechas izquierda y derecha, Inicio y Fin; solo la activa entra en el orden de tabulación. */
+function DetailTabs({ id, value, options, onChange }: { id: string; value: DetailTab; options: typeof DETAIL_TABS; onChange: (value: DetailTab) => void }) {
+    const refs = useRef<Array<HTMLButtonElement | null>>([]);
+    function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+        const index = options.findIndex(option => option.id === value);
+        const next = event.key === 'ArrowRight' ? (index + 1) % options.length : event.key === 'ArrowLeft' ? (index - 1 + options.length) % options.length
+            : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : -1;
+        if (next < 0) return;
+        event.preventDefault();
+        onChange(options[next].id);
+        refs.current[next]?.focus();
+    }
+    return <div role="tablist" aria-label="Datos del pedido" className="flex gap-1 rounded-md bg-muted p-1 text-sm" onKeyDown={onKeyDown} data-detail-tabs>
+        {options.map((option, index) => <button key={option.id} ref={element => { refs.current[index] = element; }} type="button" role="tab" id={`${id}-tab-${option.id}`}
+            aria-selected={value === option.id} aria-controls={`${id}-panel-${option.id}`} tabIndex={value === option.id ? 0 : -1} onClick={() => onChange(option.id)}
+            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${value === option.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+            {option.icon}{option.label}
+        </button>)}
+    </div>;
+}
+
+function DetailPanel({ id, tab, value, children }: { id: string; tab: DetailTab; value: DetailTab; children: ReactNode }) {
+    return <div role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} hidden={value !== tab} className="space-y-4" data-detail-panel={tab}>{children}</div>;
 }
 
 /** Productos que muestra cada tarjeta de pedido; el resto se resume. */
@@ -228,6 +261,13 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
     const canReport = hasPermissions(['UpdateSeller']) && !isSuperadmin(channels);
     const { busy, action } = useAction(refetch);
     useEffect(() => { setReason(''); setRejecting(null); }, [order?.id]);
+    // ECOMM-191: tiempo, cliente y comprobante en pestañas. Un pedido por pagar abre en «Tiempo»; los demás, en «Comprobante».
+    const pendingPayment = order?.state === 'ArrangingPayment';
+    const detailTabs = pendingPayment ? DETAIL_TABS : DETAIL_TABS.filter(item => item.id !== 'time');
+    const [detailTab, setDetailTab] = useState<DetailTab>('time');
+    useEffect(() => { setDetailTab(pendingPayment ? 'time' : 'proof'); }, [order?.id, pendingPayment]);
+    const shownTab: DetailTab = detailTabs.some(item => item.id === detailTab) ? detailTab : detailTabs[0].id;
+    const detailId = `review-${order?.id ?? ''}`;
 
     async function upload(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -261,7 +301,9 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                 <h2 className="font-mono text-lg font-semibold">{order.code}</h2>
                 <span className="flex flex-wrap gap-1"><Badge variant="secondary">{stateLabel(order.state)}</Badge><Badge variant={awaitingReview(order) ? 'destructive' : 'outline'}>{proofLabel(order)}</Badge></span>
             </div>
-            {/* ECOMM-154: el contador (con +10 min, +30 min y +1 h) y la extensión del plazo van arriba del pedido. */}
+            <DetailTabs id={detailId} value={shownTab} options={detailTabs} onChange={setDetailTab} />
+            {/* ECOMM-154: el contador (con +10 min, +30 min y +1 h) y la extensión del plazo van arriba del pedido. ECOMM-191: en la pestaña «Tiempo». */}
+            {pendingPayment && <DetailPanel id={detailId} tab="time" value={shownTab}>
             {order.state === 'ArrangingPayment' && <ReservationCountdown orderId={order.id} canAddTime />}
             {/* ECOMM-127: con un acuerdo con el comprador, el taller extiende el plazo antes de que venza la reserva. ECOMM-154: va arriba, bajo el contador. */}
             {order.state === 'ArrangingPayment' && <form className="flex flex-wrap items-end gap-3 rounded-md border border-dashed p-4" data-extend-reservation onSubmit={event => {
@@ -279,8 +321,11 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                 <label className="min-w-64 flex-1 text-sm">Acuerdo con el comprador<input name="agreement" className={field} required minLength={5} maxLength={300} placeholder="Ej.: paga mañana por transferencia, confirmado por WhatsApp" /></label>
                 <Button type="submit" variant="outline" disabled={busy}>Extender plazo</Button>
             </form>}
-            <div className="grid gap-4 xl:grid-cols-2">
+            </DetailPanel>}
+            <DetailPanel id={detailId} tab="customer" value={shownTab}>
                 <CustomerInfo order={order} />
+            </DetailPanel>
+            <DetailPanel id={detailId} tab="proof" value={shownTab}>
                 <Section icon={<FileText className="size-4" />} title="Comprobante">
                     <dl className="space-y-1">
                         <Row label="Importe del pedido">{money(order.total, order.currency)}</Row>
@@ -292,10 +337,10 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                         {order.operation.reason && <Row label="Motivo">{order.operation.reason}</Row>}
                     </dl>
                 </Section>
-            </div>
-            <Section icon={<FileText className="size-4" />} title="Imagen del comprobante">
-                <ProofViewer key={`${order.id}-${order.operation.uploadedAt ?? ''}`} orderId={order.id} code={order.code} />
-            </Section>
+                <Section icon={<FileText className="size-4" />} title="Imagen del comprobante">
+                    <ProofViewer key={`${order.id}-${order.operation.uploadedAt ?? ''}`} orderId={order.id} code={order.code} />
+                </Section>
+            </DetailPanel>
             {awaitingReview(order) && <div className="space-y-3 rounded-md border border-amber-400 p-4" data-review-actions>
                 {order.operation.amount != null && order.operation.amount !== order.total && (
                     <p role="alert" className="flex items-start gap-2 rounded-md border border-amber-500 bg-amber-50 p-3 text-sm font-medium text-amber-950 dark:bg-amber-950/50 dark:text-amber-200">

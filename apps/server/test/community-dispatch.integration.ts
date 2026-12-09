@@ -2,11 +2,13 @@
  * ECOMM-190: despacho conjunto del envío comunitario por el almacén de turno, sobre una copia temporal de PostgreSQL.
  * Uso: node test/run-isolated.cjs community-dispatch.integration.ts
  *
- * Dos talleres con envío comunitario venden un par cada uno en el mismo carrito (Shop API real, reserva por el Worker).
+ * Dos talleres con envío comunitario y un tercero sin él venden un par cada uno en el mismo carrito (Shop API real, reserva
+ * por el Worker): un envío mixto (ECOMM-156).
  * Cada taller aprueba su pago, escanea su par, adjunta su factura y entrega al almacén de turno. Se comprueba:
  *  - un pedido del envío no se despacha por separado;
  *  - el almacén de turno no despacha sin las entregas ni sin sus tres documentos, y otro taller no puede despacharlo;
- *  - al confirmar, cada pedido de taller queda Shipped en su canal con la guía del envío, y el envío queda SHIPPED.
+ *  - al confirmar, cada pedido de taller queda Shipped en su canal con la guía del envío, y el envío queda SHIPPED;
+ *  - el pedido del taller que envía aparte no figura en el envío comunitario y se despacha por separado con su guía.
  */
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -49,8 +51,8 @@ async function main(){
         const community=app.get(CommunityDispatchService),labels=app.get(LabelCodeService);
         const user=await connection.rawConnection.getRepository(User).findOneOrFail({where:{identifier:process.env.SUPERADMIN_USERNAME},relations:['roles.channels']});
         const ctx=await app.get(RequestContextService).create({apiType:'admin',channelOrToken:await channels.getDefaultChannel(),user});
-        const sellers=await connection.rawConnection.query("SELECT \"channelId\" id FROM seller_profile WHERE status='ACTIVE' ORDER BY id LIMIT 2");
-        assert.equal(sellers.length,2,'Se requieren dos talleres activos en la copia');
+        const sellers=await connection.rawConnection.query("SELECT \"channelId\" id FROM seller_profile WHERE status='ACTIVE' ORDER BY id LIMIT 3");
+        assert.equal(sellers.length,3,'Se requieren tres talleres activos en la copia');
         assert.ok(await marketplaceShippingMethod(connection,ctx));
         const stamp=Date.now();
         // Cada taller: transferencia, envío comunitario, un producto con 2 pares en una percha y sus etiquetas QR.
@@ -58,7 +60,8 @@ async function main(){
         for(const [index,seller] of sellers.entries()){
             const channel=(await channels.findOne(ctx,seller.id))!;
             const sellerCtx=ctx.copy();(sellerCtx as any)._channel=channel;
-            await connection.rawConnection.query('UPDATE seller_profile SET "paymentModalities"=$1,"allowsCombinedShipping"=true WHERE "channelId"=$2',[JSON.stringify({transferenciaBancaria:true}),seller.id]);
+            // Los dos primeros van en el envío comunitario; el tercero envía aparte.
+            await connection.rawConnection.query('UPDATE seller_profile SET "paymentModalities"=$1,"allowsCombinedShipping"=$3 WHERE "channelId"=$2',[JSON.stringify({transferenciaBancaria:true}),seller.id,index<2]);
             const product=await app.get(ProductService).create(sellerCtx,{translations:[{languageCode:ctx.languageCode,name:`Prueba envío comunitario ${index}`,slug:`comunitario-${stamp}-${index}`,description:''}]});
             const [variant]=await app.get(ProductVariantService).create(sellerCtx,[{productId:product.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:`Par comunitario ${index}`}]}]);
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`COM-${stamp}-${index}`}));
@@ -86,18 +89,21 @@ async function main(){
             assert.equal(added.__typename,'Order',JSON.stringify(added));aggregateId=String(added.id);
         }
         await shop('mutation {setOrderShippingAddress(input:{fullName:"Prueba comunitario",streetLine1:"Dirección de prueba",city:"Quito",province:"Pichincha",postalCode:"170150",countryCode:"EC"}){__typename}}');
-        const quote=(await shop('{marketplaceShippingOptions{community{channelIds options{carrierId}} groups{channelId}}}')).marketplaceShippingOptions;
+        const [first,second,separate]=workshops;
+        const members=[first,second];
+        const quote=(await shop('{marketplaceShippingOptions{community{channelIds options{carrierId}} groups{channelId options{carrierId}}}}')).marketplaceShippingOptions;
         assert.ok(quote.community,'Los dos talleres deben ofrecer envío comunitario');
-        assert.deepEqual([...quote.community.channelIds].sort(),workshops.map(item=>item.channelId).sort());
+        assert.deepEqual([...quote.community.channelIds].sort(),members.map(item=>item.channelId).sort(),'el tercer taller envía aparte');
         const carrierId=quote.community.options[0].carrierId;
-        await shop(`mutation {setMarketplaceShipping(input:{community:true,choices:[${workshops.map(item=>`{channelId:"${item.channelId}",carrierId:"${carrierId}"}`).join(',')}]}){mode}}`);
+        const separateCarrier=quote.groups.find((group:any)=>group.channelId===separate.channelId).options[0].carrierId;
+        await shop(`mutation {setMarketplaceShipping(input:{community:true,choices:[${members.map(item=>`{channelId:"${item.channelId}",carrierId:"${carrierId}"}`).join(',')},{channelId:"${separate.channelId}",carrierId:"${separateCarrier}"}]}){mode}}`);
         const job=(await shop('mutation {reserveMarketplaceCheckout{id state result errorCode message}}')).reserveMarketplaceCheckout;
         assert.equal(job.errorCode,null,JSON.stringify(job));
         await until(async()=>(await shop(`{marketplaceCheckoutJob(id:"${job.id}",wait:true){state}}`)).marketplaceCheckoutJob.state==='completed','No se preparó el pedido');
 
         const [shipment]=await connection.rawConnection.query('SELECT id,"consolidatorChannelId" AS consolidator,status FROM community_shipment WHERE "aggregateOrderId"=$1',[aggregateId]);
         assert.ok(shipment,'El pedido debe registrar el envío comunitario');assert.equal(shipment.status,'PENDING');
-        const consolidator=workshops.find(item=>item.channelId===String(shipment.consolidator))!,other=workshops.find(item=>item!==consolidator)!;
+        const consolidator=members.find(item=>item.channelId===String(shipment.consolidator))!,other=members.find(item=>item!==consolidator)!;
         assert.ok(consolidator,'El almacén de turno debe ser uno de los talleres del carrito');
         const sellerOrders=await orders.getSellerOrders(ctx,(await orders.findOne(ctx,aggregateId))!);
         const orderOf=async(workshop:typeof workshops[number])=>{
@@ -106,11 +112,20 @@ async function main(){
         };
         const pdf=`data:application/pdf;base64,${Buffer.from('%PDF-1.4\nPrueba ECOMM-190').toString('base64')}`;
         const shipmentId=String(shipment.id);
-        // Cada taller: pago aprobado, par escaneado, factura y entrega al turno.
+        // Cada taller: pago aprobado y par escaneado. Los del envío comunitario: factura y entrega al turno.
         for(const workshop of workshops){
             const order=await orderOf(workshop);
             await connection.withTransaction(workshop.ctx,tx=>warehouse.saveProof(tx,{orderId:order.id,reference:`COM-${stamp}-${workshop.channelId}`,institution:'Banco de prueba',amount:order.totalWithTax,file:pdf}));
             await connection.withTransaction(workshop.ctx,tx=>warehouse.reviewPayment(tx,order.id,true));
+            if(workshop===separate){
+                // ECOMM-190: el taller que envía aparte no entrega al turno y despacha su pedido con su propia guía.
+                await connection.withTransaction(workshop.ctx,tx=>warehouse.scan(tx,{orderLineId:order.lines[0].id,shelfId:workshop.shelfId,code:workshop.codes[0]}));
+                await assert.rejects(connection.withTransaction(workshop.ctx,tx=>community.handOver(tx,order.id,true)),/no está en un envío comunitario pendiente/,'no figura en el envío comunitario');
+                for(const kind of ['GUIA_REMISION','GUIA_ENVIO','FACTURA'])
+                    await connection.withTransaction(workshop.ctx,tx=>warehouse.addDispatchDocument(tx,{orderId:order.id,kind,fileName:`${kind.toLowerCase()}.pdf`,file:pdf}));
+                assert.equal(await connection.withTransaction(workshop.ctx,tx=>warehouse.dispatch(tx,order.id,'Servientrega','APARTE-1',{})),true,'se despacha por separado');
+                continue;
+            }
             await assert.rejects(connection.withTransaction(workshop.ctx,tx=>community.handOver(tx,order.id,true)),/Faltan pares/,'sin alistar no se entrega');
             await connection.withTransaction(workshop.ctx,tx=>warehouse.scan(tx,{orderLineId:order.lines[0].id,shelfId:workshop.shelfId,code:workshop.codes[0]}));
             await assert.rejects(connection.withTransaction(workshop.ctx,tx=>community.handOver(tx,order.id,true)),/factura electrónica/,'sin factura no se entrega');
@@ -129,6 +144,7 @@ async function main(){
         const entry=board.find((item:any)=>String(item.id)===shipmentId) as any;
         assert.equal(entry.blocker,null,JSON.stringify(entry));
         assert.deepEqual(entry.orders.map((item:any)=>item.status),['HANDED_OVER','HANDED_OVER']);
+        assert.ok(!entry.orders.some((item:any)=>item.channelId===separate.channelId),'el pedido que va aparte no está en el envío');
         assert.equal(await connection.withTransaction(consolidator.ctx,tx=>community.dispatch(tx,shipmentId,'COM-GUIA-1',true)),true);
 
         const after=await connection.rawConnection.query('SELECT status,"trackingCode" FROM community_shipment WHERE id=$1',[shipmentId]);
@@ -139,6 +155,12 @@ async function main(){
             const [operation]=await connection.rawConnection.query('SELECT details FROM warehouse_order_operation WHERE "orderId"=$1',[order.id]);
             const fulfillments=await connection.rawConnection.query(`SELECT f.state,f."trackingCode" FROM fulfillment f JOIN order_line_reference r ON r."fulfillmentId"=f.id JOIN order_line l ON l.id=r."orderLineId" WHERE l."orderId"=$1 GROUP BY f.id`,[order.id]);
             assert.equal(order.state,'Shipped',`El pedido de ${workshop.channelId} debe quedar despachado`);
+            if(workshop===separate){
+                assert.deepEqual(fulfillments,[{state:'Shipped',trackingCode:'APARTE-1'}],'el despacho conjunto no toca el pedido que va aparte');
+                assert.equal(operation.details.delivery.communityShipmentId,undefined);
+                result.push({channelId:workshop.channelId,orderId:String(order.id),state:order.state,fulfillments,separate:true});
+                continue;
+            }
             assert.deepEqual(fulfillments,[{state:'Shipped',trackingCode:'COM-GUIA-1'}]);
             assert.equal(operation.details.delivery.communityShipmentId,shipmentId);
             assert.ok(operation.details.delivery.sentToCustomerAt,'queda constancia del correo al cliente');
@@ -146,7 +168,7 @@ async function main(){
         }
         await assert.rejects(connection.withTransaction(consolidator.ctx,tx=>community.dispatch(tx,shipmentId,'COM-GUIA-2',false)),/ya no está pendiente/);
         console.log(`COMMUNITY_DISPATCH_RESULT ${JSON.stringify({database,shipmentId,consolidator:consolidator.channelId,orders:result})}`);
-        console.log('PASS Envío comunitario: cada taller entrega al turno con su factura y el almacén de turno despacha a la vez los dos pedidos (ECOMM-190).');
+        console.log('PASS Envío comunitario: cada taller entrega al turno con su factura, el almacén de turno despacha a la vez los dos pedidos y el taller que envía aparte despacha el suyo (ECOMM-190).');
     }catch(error){
         console.error(workerLog.slice(-2000));throw error;
     }finally{

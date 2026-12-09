@@ -25,6 +25,18 @@ export function WhatsappPayLink({href, label, className = ''}: {href: string; la
 }
 
 /**
+ * ECOMM-191: viñeta compacta de WhatsApp (32 px de alto) para la fila del nombre del taller. El texto visible es corto;
+ * `label` da el nombre accesible completo.
+ */
+export function WhatsappPill({href, label, text}: {href: string; label: string; text: string}) {
+    return <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#0E6F3A]/50 bg-[#0E6F3A]/5 px-3 py-1 text-xs font-semibold text-[#0E6F3A] no-underline transition-colors hover:bg-[#0E6F3A]/15 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6F3A] dark:text-emerald-300">
+        <WhatsappGlyph className="size-4"/>
+        <span>{text}</span>
+    </a>;
+}
+
+/**
  * Pedido rápido al taller por WhatsApp (ECOMM-153): botón con borde verde, un icono y un mensaje ya escrito. Va junto
  * al botón principal «Coordinar por WhatsApp».
  */

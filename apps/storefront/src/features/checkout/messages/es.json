@@ -298,6 +298,14 @@
     "shippingPartSeparate": "Envío aparte · {workshop}",
     "freeShippingCovers": "Descuenta el costo del envío.",
     "freeShippingCoversCommunity": "Descuenta el envío comunitario.",
-    "freeShippingCoversBoth": "Descuenta la suma del envío comunitario y del envío aparte."
+    "freeShippingCoversBoth": "Descuenta la suma del envío comunitario y del envío aparte.",
+    "summaryColor": "Color",
+    "summarySize": "Talla",
+    "summaryUpper": "Capellada",
+    "summarySole": "Suela",
+    "couponPill": "Cupón",
+    "couponPillApplied": "Cupón {code}",
+    "whatsappPill": "WhatsApp y preguntas",
+    "workshopExtrasLabel": "Cupón y contacto de {workshop}"
   }
 }
