@@ -167,8 +167,8 @@ export function useFootwearVariantOptions() {
         soles: soleGroup ? optionsForGroup(soleGroup).map(option => ({ id: option.id, name: option.name })) : [],
         /** Rango de talla de la ficha al que pertenece una talla (para su ajuste de precio). */
         rangeOf: (size: string) => rangeForSize(size, productRanges),
-        /** ECOMM-203: rangos del producto, en el orden de la ficha, con su nombre visible. */
-        ranges: productRanges.map(range => ({ id: range.value, name: range.label })),
+        /** ECOMM-203: rangos del producto, en el orden de la ficha, con su nombre visible. ECOMM-204: y las tallas que incluyen. */
+        ranges: productRanges.map(range => ({ id: range.value, name: range.label, sizes: range.from === range.to ? `Talla ${range.from}` : `Tallas ${range.from} a ${range.to}` })),
         /** ECOMM-203: todos los rangos del producto que contienen una talla (pueden solaparse). */
         rangesOf: (size: string) => productRanges.filter(range => isAllowedSize(size, [range.value], productRanges)).map(range => range.value),
     };

@@ -35,26 +35,35 @@ export function sizeApplies(size: string, colorRanges: readonly string[], chosen
     return ranges.some(range => (!colorRanges.length || colorRanges.includes(range)) && (!chosen.length || chosen.includes(range)));
 }
 
-/** ECOMM-203: filtros de la tabla. Vacío o `false`: sin filtrar. */
-export type GridFilters = { color: string; upper: string; sole: string; range: string; withoutStock: boolean };
-export const NO_FILTERS: GridFilters = { color: '', upper: '', sole: '', range: '', withoutStock: false };
+/** ECOMM-203: filtros de la tabla. ECOMM-204: cada filtro admite varias opciones; vacío o `false`: sin filtrar. */
+export type GridFilters = { colors: string[]; uppers: string[]; soles: string[]; ranges: string[]; withoutStock: boolean };
+export const NO_FILTERS: GridFilters = { colors: [], uppers: [], soles: [], ranges: [], withoutStock: false };
 export const activeFilters = (filters: GridFilters) =>
-    [filters.color, filters.upper, filters.sole, filters.range].filter(Boolean).length + (filters.withoutStock ? 1 : 0);
+    [filters.colors, filters.uppers, filters.soles, filters.ranges].filter(list => list.length).length + (filters.withoutStock ? 1 : 0);
 
 /**
- * ECOMM-203: filas y tallas visibles con los filtros. «Sin existencias» deja las filas sin pares en percha en ninguna de
- * sus tallas visibles (ni variantes con stock). El filtro de rango deja solo sus tallas y las filas que aplican a él.
+ * ECOMM-203: filas y tallas visibles con los filtros. El filtro de rango deja solo sus tallas y las filas que aplican a
+ * ellos. ECOMM-204: «Sin existencias» deja las filas con alguna talla en 0 pares en percha y, de las tallas, solo las que
+ * están en 0 en alguna de esas filas. `withStock` marca las celdas que quedan a la vista pero tienen pares: la tabla las
+ * muestra vacías.
  */
 export function filterGrid(rows: GridRow[], sizes: GridOption[], variants: GridVariant[], filters: GridFilters,
     applies: CellApplies = always, sizeInRange: (size: GridOption, range: string) => boolean = () => true) {
-    const visibleSizes = filters.range ? sizes.filter(size => sizeInRange(size, filters.range)) : sizes;
+    const ranged = filters.ranges.length ? sizes.filter(size => filters.ranges.some(range => sizeInRange(size, range))) : sizes;
+    const exists = (row: GridRow, size: GridOption) => applies(row, size) || Boolean(variantForCell(variants, cellOptionIds(row, size)));
+    const empty = (row: GridRow, size: GridOption) => exists(row, size) && (variantForCell(variants, cellOptionIds(row, size))?.stock ?? 0) <= 0;
     const visibleRows = rows.filter(row =>
-        (!filters.color || row.color.id === filters.color)
-        && (!filters.upper || row.upper.id === filters.upper)
-        && (!filters.sole || row.sole.id === filters.sole)
-        && (!filters.range || visibleSizes.some(size => applies(row, size) || variantForCell(variants, cellOptionIds(row, size))))
-        && (!filters.withoutStock || visibleSizes.every(size => (variantForCell(variants, cellOptionIds(row, size))?.stock ?? 0) <= 0)));
-    return { rows: visibleRows, sizes: visibleSizes };
+        (!filters.colors.length || filters.colors.includes(row.color.id))
+        && (!filters.uppers.length || filters.uppers.includes(row.upper.id))
+        && (!filters.soles.length || filters.soles.includes(row.sole.id))
+        && (!filters.ranges.length || ranged.some(size => exists(row, size)))
+        && (!filters.withoutStock || ranged.some(size => empty(row, size))));
+    const visibleSizes = filters.withoutStock ? ranged.filter(size => visibleRows.some(row => empty(row, size))) : ranged;
+    return {
+        rows: visibleRows,
+        sizes: visibleSizes,
+        withStock: (row: GridRow, size: GridOption) => filters.withoutStock && exists(row, size) && !empty(row, size),
+    };
 }
 
 /**
@@ -65,6 +74,32 @@ export function chosenRows(rows: GridRow[], choice: CombinationChoice | null, si
     return rows.filter(row =>
         (choice && choice.colors.includes(row.color.id) && choice.uppers.includes(row.upper.id) && choice.soles.includes(row.sole.id))
         || sizes.some(size => variantForCell(variants, cellOptionIds(row, size))));
+}
+
+/** ECOMM-204: columnas de atributos que pueden quedar fijas, en el orden de la tabla. «Subtotal» queda siempre fija. */
+export const PINNABLE_COLUMNS = ['color', 'upper', 'sole'] as const;
+export type PinnedColumn = typeof PINNABLE_COLUMNS[number];
+export const MAX_PINNED = 2;
+
+/**
+ * ECOMM-204: columnas fijas guardadas en el navegador. Acepta la lista nueva o el valor único de ECOMM-203 («none» era
+ * ninguna). Deja solo columnas conocidas, sin repetir, en el orden de la tabla y hasta dos.
+ */
+export function normalizePinned(value: unknown): PinnedColumn[] {
+    const list = Array.isArray(value) ? value : typeof value === 'string' && value !== 'none' ? [value] : [];
+    return PINNABLE_COLUMNS.filter(column => list.includes(column)).slice(0, MAX_PINNED);
+}
+
+/** ECOMM-204: distancia al borde izquierdo de cada columna fija: la suma de los anchos de las fijas anteriores. */
+export function pinnedOffsets(pinned: readonly PinnedColumn[], widths: Partial<Record<PinnedColumn, number>>) {
+    const offsets: Partial<Record<PinnedColumn, number>> = {};
+    let left = 0;
+    for (const column of PINNABLE_COLUMNS) {
+        if (!pinned.includes(column)) continue;
+        offsets[column] = left;
+        left += widths[column] ?? 0;
+    }
+    return offsets;
 }
 
 export const cellKey = (row: Pick<GridRow, 'key'>, size: GridOption) => `${row.key}|${size.id}`;

@@ -165,7 +165,8 @@ test('ECOMM-198: Variantes a ancho completo con ingreso a percha; Fotos en la co
     assert.match(matrix, /receiveWarehouseStock\(input: \$input\)/);
     assert.match(matrix, /await api\.mutate\(receiveMutation, \{ input: \{ variantId, shelfId, quantity: cell\.quantity, reason:/);
     assert.match(matrix, /<option value=\{ONLY_CREATE\}>Solo crear variantes \(sin ingresar pares\)<\/option>/);
-    assert.match(matrix, /<th scope="row" colSpan=\{4\} className="[^"]*">Subtotal por talla<\/th>/);
+    // ECOMM-204: el rótulo del pie va en la primera columna fija para seguir a la vista al desplazar la tabla.
+    assert.match(matrix, /<th scope="row" key=\{column\} style=\{pinStyle\(column\)\} className=\{`[^`]*`\}>Subtotal por talla<\/th>/);
     assert.match(matrix, />Subtotal<\/th>/);
     assert.match(matrix, /<GridSummaryView summary=\{summary\}/);
     assert.match(matrix, /role="region" aria-label="Combinaciones por talla" tabIndex=\{0\}/);

@@ -1,8 +1,10 @@
-import { api, Button, useQuery } from '@vendure/dashboard';
+import {
+    api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Popover, PopoverContent, PopoverTrigger, useQuery,
+} from '@vendure/dashboard';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Filter, Layers, ListChecks, Loader2, PackagePlus, Pin, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronDown, EyeOff, Filter, Layers, ListChecks, Loader2, PackagePlus, Pin, Trash2, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../../shared/dashboard/confirm-dialog';
 import { useFootwearVariantOptions } from './create-footwear-variant';
@@ -27,8 +29,12 @@ import {
     gridSummary,
     gridTotals,
     MAX_CELL_QUANTITY,
+    MAX_PINNED,
     NO_FILTERS,
+    normalizePinned,
     parseQuantity,
+    PINNABLE_COLUMNS,
+    pinnedOffsets,
     sizeApplies,
     variantForCell,
     variantPrice,
@@ -38,6 +44,7 @@ import {
     type GridOption,
     type GridRow,
     type GridVariant,
+    type PinnedColumn,
 } from './variant-grid';
 
 const shelvesListQuery = `query FootwearReceiptShelves { warehouseShelves { id code description active } }`;
@@ -46,20 +53,112 @@ type Shelf = { id: string; code: string; description: string; active: boolean };
 /** Valor del selector de percha para crear variantes sin ingresar pares. */
 const ONLY_CREATE = 'only-create';
 
-/** ECOMM-203: columna que queda fija al desplazar la tabla a lo ancho; se recuerda en este navegador. */
-type PinnedColumn = 'color' | 'upper' | 'sole' | 'none';
+/**
+ * ECOMM-203: columnas que quedan fijas al desplazar la tabla a lo ancho; se recuerdan en este navegador. ECOMM-204: hasta
+ * dos, con «Color» por defecto; «Subtotal» queda siempre fija a la derecha.
+ */
 const PINNED_KEY = 'footwear-variant-grid-pinned';
-const PINNED_LABELS: Record<PinnedColumn, string> = { color: 'Color', upper: 'Capellada', sole: 'Suela', none: 'Ninguna' };
-function usePinnedColumn() {
-    const [pinned, setPinned] = useState<PinnedColumn>(() => {
-        try { const saved = window.localStorage.getItem(PINNED_KEY); return saved && saved in PINNED_LABELS ? saved as PinnedColumn : 'color'; } catch { return 'color'; }
+const PINNED_LABELS: Record<PinnedColumn, string> = { color: 'Color', upper: 'Capellada', sole: 'Suela' };
+function usePinnedColumns() {
+    const [pinned, setPinned] = useState<PinnedColumn[]>(() => {
+        try {
+            const saved = window.localStorage.getItem(PINNED_KEY);
+            return saved == null ? ['color'] : normalizePinned(saved.startsWith('[') ? JSON.parse(saved) : saved);
+        } catch { return ['color']; }
     });
-    useEffect(() => { try { window.localStorage.setItem(PINNED_KEY, pinned); } catch { /* sin almacenamiento: solo esta visita */ } }, [pinned]);
-    return [pinned, setPinned] as const;
+    useEffect(() => { try { window.localStorage.setItem(PINNED_KEY, JSON.stringify(pinned)); } catch { /* sin almacenamiento: solo esta visita */ } }, [pinned]);
+    return [pinned, (next: string[]) => setPinned(normalizePinned(next))] as const;
 }
+
+/** ECOMM-204: ancho real de las cabeceras que pueden quedar fijas, para poner dos columnas fijas una junto a otra. */
+function useColumnWidths() {
+    const [widths, setWidths] = useState<Partial<Record<PinnedColumn, number>>>({});
+    const observer = useRef<ResizeObserver | null>(null);
+    const columns = useRef(new Map<Element, PinnedColumn>());
+    const callbacks = useRef(new Map<PinnedColumn, (element: HTMLElement | null) => void>());
+    useEffect(() => () => observer.current?.disconnect(), []);
+    const ref = (column: PinnedColumn) => {
+        const known = callbacks.current.get(column);
+        if (known) return known;
+        let current: HTMLElement | null = null;
+        const callback = (element: HTMLElement | null) => {
+            if (current) { observer.current?.unobserve(current); columns.current.delete(current); }
+            current = element;
+            if (!element || typeof ResizeObserver === 'undefined') return;
+            observer.current ??= new ResizeObserver(() => setWidths(previous => {
+                let next = previous;
+                columns.current.forEach((name, target) => {
+                    const width = (target as HTMLElement).offsetWidth;
+                    if (next[name] !== width) next = { ...next, [name]: width };
+                });
+                return next;
+            }));
+            columns.current.set(element, column);
+            observer.current.observe(element);
+        };
+        callbacks.current.set(column, callback);
+        return callback;
+    };
+    return [widths, ref] as const;
+}
+
 /** Celda fija: fondo opaco para tapar lo que pasa por debajo y borde derecho que marca el corte. */
 const pinnedCell = (header: boolean) => `sticky left-0 z-10 border-r ${header ? 'bg-muted' : 'bg-background'}`;
-const filterSelectClass = 'mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm';
+/** ECOMM-204: «Subtotal» queda siempre fija a la derecha, con fondo opaco. */
+const subtotalCell = 'sticky right-0 z-10 border-l bg-muted';
+const triggerClass = 'mt-1 flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-background px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+type SelectOption = { id: string; name: string; hint?: string };
+
+/**
+ * ECOMM-204: lista desplegable de opción múltiple para los filtros y las columnas fijas. Sin nada marcado muestra
+ * `emptyLabel`. Con `max`, las opciones sin marcar se desactivan al llegar al límite.
+ */
+function MultiSelect({ label, icon, options, value, onChange, emptyLabel, max, hint }: {
+    label: string;
+    icon?: ReactNode;
+    options: SelectOption[];
+    value: string[];
+    onChange: (next: string[]) => void;
+    emptyLabel: string;
+    max?: number;
+    hint?: string;
+}) {
+    const id = useId();
+    const chosen = options.filter(option => value.includes(option.id));
+    const summary = !chosen.length ? emptyLabel : chosen.length === 1 ? chosen[0].name : chosen.length === 2 ? `${chosen[0].name} y ${chosen[1].name}` : `${chosen.length} elegidos`;
+    const full = max != null && chosen.length >= max;
+    const toggle = (optionId: string, on: boolean) => onChange(on ? [...value, optionId] : value.filter(item => item !== optionId));
+    return <div className="min-w-0 text-sm" data-multi-select>
+        <span id={`${id}-label`} className="flex items-center gap-1">{icon}{label}</span>
+        <Popover>
+            <PopoverTrigger render={<button type="button" aria-labelledby={`${id}-label ${id}-value`} aria-describedby={hint ? `${id}-hint` : undefined}
+                className={`${triggerClass} ${chosen.length ? 'border-primary bg-primary/5' : ''}`} />}>
+                <span id={`${id}-value`} className="truncate">{summary}</span>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64 p-2">
+                <fieldset>
+                    <legend className="px-2 pb-1 text-xs text-muted-foreground">{max ? `${label}: elige hasta ${max}` : `${label}: elige una o varias`}</legend>
+                    <ul className="max-h-64 space-y-0.5 overflow-y-auto">
+                        {options.map(option => {
+                            const checked = value.includes(option.id);
+                            const disabled = !checked && full;
+                            return <li key={option.id}>
+                                <label className={`flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-muted'}`}>
+                                    <input type="checkbox" className="size-4 shrink-0" checked={checked} disabled={disabled} onChange={event => toggle(option.id, event.target.checked)} />
+                                    <span className="min-w-0"><span className="block">{option.name}</span>{option.hint && <span className="block text-xs text-muted-foreground">{option.hint}</span>}</span>
+                                </label>
+                            </li>;
+                        })}
+                    </ul>
+                </fieldset>
+                {chosen.length > 0 && <Button type="button" variant="ghost" size="sm" className="mt-1 w-full" onClick={() => onChange([])}><X className="size-4" aria-hidden="true" />Limpiar</Button>}
+            </PopoverContent>
+        </Popover>
+        {hint && <span id={`${id}-hint`} className="sr-only">{hint}</span>}
+    </div>;
+}
 
 function ColorSwatches({ colors }: { colors: Color[] }) {
     return <span className="inline-flex shrink-0 overflow-hidden rounded-full border" aria-hidden="true">
@@ -98,10 +197,14 @@ export function EditableFootwearVariantMatrix() {
     const [failure, setFailure] = useState('');
     // ECOMM-199: antes de la tabla se elige qué combinaciones manejar; `null` mientras no se haya elegido.
     const [choice, setChoice] = useState<CombinationChoice | null>(null);
+    // ECOMM-204: «Elegir combinaciones» abre un modal sobre la tabla.
     const [choosing, setChoosing] = useState(false);
     const [confirmCreateAll, setConfirmCreateAll] = useState(false);
     const [filters, setFilters] = useState<GridFilters>(NO_FILTERS);
-    const [pinned, setPinned] = usePinnedColumn();
+    const [pinned, setPinned] = usePinnedColumns();
+    const [widths, headerRef] = useColumnWidths();
+    // ECOMM-204: filas sin variantes que el almacén quitó de la tabla; vuelven al elegir combinaciones otra vez.
+    const [excluded, setExcluded] = useState<Set<string>>(new Set());
     useActionToast(message, setMessage, 'success');
     useActionToast(failure, setFailure, 'error');
 
@@ -122,7 +225,9 @@ export function EditableFootwearVariantMatrix() {
         const split = stockSplit(variant.stockLevels, shelfLocations);
         return { id: variant.id, sku: variant.sku, optionIds: variant.options.map(option => option.id), stock: split.sellable, split };
     });
-    const rows = chosenRows(allRows, choice, sizes, gridVariants);
+    const rowVariants = (row: GridRow) => sizes.flatMap(size => { const variant = variantForCell(gridVariants, cellOptionIds(row, size)); return variant ? [variant] : []; });
+    // ECOMM-204: una fila quitada de la tabla vuelve a verse si tiene variantes (su stock no desaparece).
+    const rows = chosenRows(allRows, choice, sizes, gridVariants).filter(row => !excluded.has(row.key) || rowVariants(row).length > 0);
     // ECOMM-203: una celda aplica si su talla cae en un rango de su combinación y en los elegidos; una variante ya creada
     // se muestra siempre, para que su stock no desaparezca.
     const rangesOfColor = new Map(setup.colors.map(color => [color.id, color.ranges]));
@@ -142,7 +247,6 @@ export function EditableFootwearVariantMatrix() {
     const shelf = shelves?.find(item => item.id === shelfId);
     const busy = saving || deleting;
     const label = (row: GridRow) => `${row.color.name}, ${row.upper.name}, ${row.sole.name}`;
-    const rowVariants = (row: GridRow) => sizes.flatMap(size => { const variant = variantForCell(gridVariants, cellOptionIds(row, size)); return variant ? [variant] : []; });
     // ECOMM-203: «Crear las que faltan» crea lo que muestra la tabla con sus filtros, y solo tallas que aplican.
     const missingCells = view.rows.flatMap(row => view.sizes.flatMap(size => !applies(row, size) || variantForCell(gridVariants, cellOptionIds(row, size)) ? [] : [{ row, size }]));
     type Cell = { row: GridRow; size: GridOption };
@@ -249,7 +353,13 @@ export function EditableFootwearVariantMatrix() {
         }
     }
 
-    const ids = rows.filter(row => selectedRows.has(row.key)).flatMap(row => rowVariants(row).map(variant => variant.id));
+    // ECOMM-204: cada fila tiene su casilla. Las filas sin variantes se quitan de la tabla; las que tienen variantes se
+    // eliminan con confirmación y después también salen de la tabla.
+    const selected = rows.filter(row => selectedRows.has(row.key));
+    const selectedEmpty = selected.filter(row => !rowVariants(row).length);
+    const selectedWithVariants = selected.filter(row => rowVariants(row).length > 0);
+    const ids = selectedWithVariants.flatMap(row => rowVariants(row).map(variant => variant.id));
+    const visibleSelected = view.rows.filter(row => selectedRows.has(row.key)).length;
     async function removeSelected() {
         if (!ids.length) return;
         setDeleting(true);
@@ -259,30 +369,48 @@ export function EditableFootwearVariantMatrix() {
             const response = await api.mutate(deleteFootwearVariantsDocument, { ids });
             const failed = response.deleteProductVariants.filter(result => result.result !== 'DELETED');
             if (failed.length) throw new Error(failed.map(result => result.message).filter(Boolean).join(' ') || 'No se pudieron eliminar las variantes seleccionadas.');
+            const keys = selectedWithVariants.map(row => row.key);
             setConfirmDelete(false);
-            setSelectedRows(new Set());
+            setExcluded(current => new Set([...current, ...keys]));
+            setSelectedRows(current => { const next = new Set(current); keys.forEach(key => next.delete(key)); return next; });
             await refetch();
             await queryClient.invalidateQueries({ queryKey: ['footwear-inventory-matrix'] });
-            setMessage('Variantes eliminadas.');
+            setMessage(`Eliminaste ${ids.length === 1 ? '1 variante' : `${ids.length} variantes`} y ${keys.length === 1 ? 'su fila salió' : 'sus filas salieron'} de la tabla.`);
         } catch (deleteError) {
             setFailure(deleteError instanceof Error ? deleteError.message : 'No se pudieron eliminar las variantes.');
         } finally {
             setDeleting(false);
         }
     }
+    function hideSelected() {
+        const keys = selectedEmpty.map(row => row.key);
+        if (!keys.length) return;
+        setExcluded(current => new Set([...current, ...keys]));
+        setSelectedRows(current => { const next = new Set(current); keys.forEach(key => next.delete(key)); return next; });
+        setQuantities(current => Object.fromEntries(Object.entries(current).filter(([cell]) => !keys.some(key => cell.startsWith(`${key}|`)))));
+        setMessage(`Quitaste ${keys.length === 1 ? '1 fila' : `${keys.length} filas`} de la tabla. Vuelven con «Elegir combinaciones».`);
+    }
     const toggleRow = (key: string, checked: boolean) => setSelectedRows(current => { const next = new Set(current); if (checked) next.add(key); else next.delete(key); return next; });
+    const selectVisible = (checked: boolean) => setSelectedRows(current => { const next = new Set(current); view.rows.forEach(row => { if (checked) next.add(row.key); else next.delete(row.key); }); return next; });
     const setCell = (key: string, value: string) => setQuantities(current => ({ ...current, [key]: value }));
 
     // ECOMM-203: variantes posibles de una elección, contando solo las tallas de los rangos de cada combinación.
     const possibleCells = (next: CombinationChoice) => gridRows(setup.colors.filter(color => next.colors.includes(color.id)),
         setup.uppers.filter(upper => next.uppers.includes(upper.id)), setup.soles.filter(sole => next.soles.includes(sole.id)))
         .reduce((total, row) => total + sizes.filter(size => sizeApplies(size.name, rangesOfColor.get(row.color.id) ?? [], next.ranges, setup.rangesOf)).length, 0);
-    if (choosing || !rows.length) return <CombinationChooser colors={setup.colors} uppers={setup.uppers} soles={setup.soles} ranges={setup.ranges} possibleCells={possibleCells} initial={choice}
-        onCancel={rows.length ? () => setChoosing(false) : undefined}
-        onConfirm={next => { setChoice(next); setChoosing(false); setSelectedRows(new Set()); setFilters(NO_FILTERS); }} />;
+    const confirmChoice = (next: CombinationChoice) => { setChoice(next); setChoosing(false); setSelectedRows(new Set()); setExcluded(new Set()); setFilters(NO_FILTERS); };
+    const chooser = (dialog: boolean) => <CombinationChooser colors={setup.colors} uppers={setup.uppers} soles={setup.soles} ranges={setup.ranges} possibleCells={possibleCells} initial={choice}
+        dialog={dialog} onCancel={dialog ? () => setChoosing(false) : undefined} onConfirm={confirmChoice} />;
+    // Sin filas todavía, la elección ocupa la sección; después se abre en un modal sobre la tabla.
+    if (!rows.length) return chooser(false);
     const setFilter = <K extends keyof GridFilters>(key: K, value: GridFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
     const hiddenPairs = totals.total - viewTotals.total;
-    const pin = (column: PinnedColumn, header = false) => pinned === column ? pinnedCell(header) : '';
+    const offsets = pinnedOffsets(pinned, widths);
+    const pinClass = (column: PinnedColumn, header = false) => pinned.includes(column) ? pinnedCell(header) : '';
+    const pinStyle = (column: PinnedColumn) => pinned.includes(column) ? { left: offsets[column] ?? 0 } : undefined;
+    // El rótulo del pie va en la primera columna fija, para que siga a la vista al desplazar la tabla.
+    const footerLabelColumn = PINNABLE_COLUMNS.find(column => pinned.includes(column)) ?? 'color';
+    const rangeOptions = setup.ranges.filter(range => !choice?.ranges.length || choice.ranges.includes(range.id)).map(range => ({ id: range.id, name: range.name, hint: range.sizes }));
 
     return <section className="space-y-5" data-variant-stock-grid>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-end">
@@ -306,52 +434,45 @@ export function EditableFootwearVariantMatrix() {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm" data-combination-bar>
             <p>Mostrando <strong>{view.rows.length}</strong> de {allRows.length} combinaciones de color, capellada y suela{filterCount ? ` (${filterCount === 1 ? '1 filtro' : `${filterCount} filtros`})` : ''}.</p>
             <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setChoosing(true)}><ListChecks className="size-4" aria-hidden="true" />Elegir combinaciones</Button>
+                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setChoosing(true)} aria-haspopup="dialog"><ListChecks className="size-4" aria-hidden="true" />Elegir combinaciones</Button>
                 <Button type="button" variant="outline" size="sm" disabled={busy || !missingCells.length} onClick={() => setConfirmCreateAll(true)}>
                     <Layers className="size-4" aria-hidden="true" />{missingCells.length ? `Crear las ${missingCells.length} variantes que faltan` : 'No faltan variantes'}
                 </Button>
             </div>
         </div>
-        <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto_minmax(0,10rem)] lg:items-end" data-grid-filters>
+        <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto_minmax(0,12rem)] lg:items-end" data-grid-filters>
             <p className="flex items-center gap-2 text-sm font-medium sm:col-span-2 lg:col-span-6"><Filter className="size-4 text-muted-foreground" aria-hidden="true" />Filtrar la tabla</p>
-            {setup.ranges.length > 1 && <label className="block text-sm">Rango de talla
-                <select value={filters.range} onChange={event => setFilter('range', event.target.value)} className={filterSelectClass}>
-                    <option value="">Todos</option>
-                    {setup.ranges.filter(range => !choice?.ranges.length || choice.ranges.includes(range.id)).map(range => <option key={range.id} value={range.id}>{range.name}</option>)}
-                </select>
-            </label>}
-            <label className="block text-sm">Color
-                <select value={filters.color} onChange={event => setFilter('color', event.target.value)} className={filterSelectClass}>
-                    <option value="">Todos</option>
-                    {setup.colors.filter(color => rows.some(row => row.color.id === color.id)).map(color => <option key={color.id} value={color.id}>{color.name}</option>)}
-                </select>
-            </label>
-            <label className="block text-sm">Capellada
-                <select value={filters.upper} onChange={event => setFilter('upper', event.target.value)} className={filterSelectClass}>
-                    <option value="">Todas</option>
-                    {setup.uppers.filter(upper => rows.some(row => row.upper.id === upper.id)).map(upper => <option key={upper.id} value={upper.id}>{upper.name}</option>)}
-                </select>
-            </label>
-            <label className="block text-sm">Suela
-                <select value={filters.sole} onChange={event => setFilter('sole', event.target.value)} className={filterSelectClass}>
-                    <option value="">Todas</option>
-                    {setup.soles.filter(sole => rows.some(row => row.sole.id === sole.id)).map(sole => <option key={sole.id} value={sole.id}>{sole.name}</option>)}
-                </select>
-            </label>
-            <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                <input type="checkbox" className="size-4" checked={filters.withoutStock} onChange={event => setFilter('withoutStock', event.target.checked)} />
+            {setup.ranges.length > 1 && <MultiSelect label="Rango de talla" emptyLabel="Todos" value={filters.ranges} onChange={value => setFilter('ranges', value)} options={rangeOptions} />}
+            <MultiSelect label="Color" emptyLabel="Todos" value={filters.colors} onChange={value => setFilter('colors', value)}
+                options={setup.colors.filter(color => rows.some(row => row.color.id === color.id))} />
+            <MultiSelect label="Capellada" emptyLabel="Todas" value={filters.uppers} onChange={value => setFilter('uppers', value)}
+                options={setup.uppers.filter(upper => rows.some(row => row.upper.id === upper.id))} />
+            <MultiSelect label="Suela" emptyLabel="Todas" value={filters.soles} onChange={value => setFilter('soles', value)}
+                options={setup.soles.filter(sole => rows.some(row => row.sole.id === sole.id))} />
+            <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5" title="Muestra solo las tallas con 0 pares en percha">
+                <input type="checkbox" className="size-4" checked={filters.withoutStock} onChange={event => setFilter('withoutStock', event.target.checked)} aria-describedby="without-stock-hint" />
                 Sin existencias
+                <span id="without-stock-hint" className="sr-only">Deja las filas y las tallas con 0 pares en percha.</span>
             </label>
-            <label className="block text-sm"><span className="flex items-center gap-1"><Pin className="size-3.5 text-muted-foreground" aria-hidden="true" />Columna fija</span>
-                <select value={pinned} onChange={event => setPinned(event.target.value as PinnedColumn)} className={filterSelectClass} aria-describedby="pinned-hint">
-                    {(Object.keys(PINNED_LABELS) as PinnedColumn[]).map(column => <option key={column} value={column}>{PINNED_LABELS[column]}</option>)}
-                </select>
-                <span id="pinned-hint" className="sr-only">La columna elegida queda visible al desplazar la tabla a lo ancho.</span>
-            </label>
+            <MultiSelect label="Columna fija" icon={<Pin className="size-3.5 text-muted-foreground" aria-hidden="true" />} emptyLabel="Ninguna" max={MAX_PINNED}
+                value={pinned} onChange={setPinned} options={PINNABLE_COLUMNS.map(column => ({ id: column, name: PINNED_LABELS[column] }))}
+                hint={`Hasta ${MAX_PINNED} columnas quedan visibles al desplazar la tabla a lo ancho. «Subtotal» siempre queda fija.`} />
             {filterCount > 0 && <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-6">
                 <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}><X className="size-4" aria-hidden="true" />Quitar filtros</Button>
-                {hiddenPairs > 0 && <p className="text-xs text-muted-foreground">{hiddenPairs === 1 ? 'Hay 1 par escrito' : `Hay ${hiddenPairs} pares escritos`} en filas que los filtros ocultan; también se guardan.</p>}
+                {hiddenPairs > 0 && <p className="text-xs text-muted-foreground">{hiddenPairs === 1 ? 'Hay 1 par escrito' : `Hay ${hiddenPairs} pares escritos`} en celdas que los filtros ocultan; también se guardan.</p>}
             </div>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-selection-bar>
+            <p className="mr-auto text-muted-foreground" aria-live="polite">{selected.length ? `${selected.length === 1 ? '1 fila seleccionada' : `${selected.length} filas seleccionadas`}` : 'Marca filas en la primera columna para quitarlas de la tabla.'}</p>
+            {view.rows.length > 0 && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => selectVisible(visibleSelected < view.rows.length)}>
+                {visibleSelected < view.rows.length ? 'Seleccionar las filas visibles' : 'Quitar la selección'}
+            </Button>}
+            <Button type="button" variant="outline" size="sm" disabled={!selectedEmpty.length || busy} onClick={hideSelected}>
+                <EyeOff className="size-4" aria-hidden="true" />Quitar de la tabla ({selectedEmpty.length})
+            </Button>
+            <Button type="button" variant="destructive" size="sm" disabled={!ids.length || busy} onClick={() => setConfirmDelete(true)}>
+                <Trash2 className="size-4" aria-hidden="true" />{deleting ? 'Eliminando…' : `Eliminar variantes de filas seleccionadas (${selectedWithVariants.length})`}
+            </Button>
         </div>
         {/* La tabla se desplaza a lo ancho dentro de su marco; la barra de desplazamiento queda visible. */}
         <div role="region" aria-label="Combinaciones por talla" tabIndex={0} className="overflow-x-auto rounded-md border [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring">
@@ -359,12 +480,12 @@ export function EditableFootwearVariantMatrix() {
                 <caption className="sr-only">Pares a ingresar por combinación y talla, con subtotales por fila y por talla</caption>
                 <thead className="bg-muted/40">
                     <tr className="border-b text-left">
-                        <th scope="col" className="w-12 px-2 py-2 text-center font-medium"><span className="sr-only">Seleccionar para eliminar</span><Trash2 className="mx-auto size-4 text-muted-foreground" aria-hidden="true" /></th>
-                        <th scope="col" className={`min-w-44 px-3 py-2 font-medium ${pin('color', true)}`}>Color</th>
-                        <th scope="col" className={`min-w-28 px-3 py-2 font-medium ${pin('upper', true)}`}>Capellada</th>
-                        <th scope="col" className={`min-w-24 px-3 py-2 font-medium ${pin('sole', true)}`}>Suela</th>
+                        <th scope="col" className="w-12 px-2 py-2 text-center font-medium"><span className="sr-only">Seleccionar filas para quitar o eliminar</span><Trash2 className="mx-auto size-4 text-muted-foreground" aria-hidden="true" /></th>
+                        <th scope="col" ref={headerRef('color')} style={pinStyle('color')} className={`min-w-44 px-3 py-2 font-medium ${pinClass('color', true)}`}>Color</th>
+                        <th scope="col" ref={headerRef('upper')} style={pinStyle('upper')} className={`min-w-28 px-3 py-2 font-medium ${pinClass('upper', true)}`}>Capellada</th>
+                        <th scope="col" ref={headerRef('sole')} style={pinStyle('sole')} className={`min-w-24 px-3 py-2 font-medium ${pinClass('sole', true)}`}>Suela</th>
                         {view.sizes.map(size => <th scope="col" key={size.id} className="min-w-16 px-1 py-2 text-center font-medium tabular-nums">{size.name}</th>)}
-                        <th scope="col" className="min-w-20 border-l bg-muted/60 px-3 py-2 text-right font-semibold">Subtotal</th>
+                        <th scope="col" className={`min-w-20 px-3 py-2 text-right font-semibold ${subtotalCell}`}>Subtotal</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -374,16 +495,25 @@ export function EditableFootwearVariantMatrix() {
                     {view.rows.map(row => {
                         const existingInRow = rowVariants(row).length;
                         return <tr key={row.key} className="border-b last:border-b-0" data-grid-row={row.key}>
-                            <td className="px-2 py-2 text-center">{existingInRow > 0 && <input type="checkbox" className="size-4" checked={selectedRows.has(row.key)} onChange={event => toggleRow(row.key, event.target.checked)} disabled={busy} aria-label={`Seleccionar ${label(row)} para eliminar sus variantes`} />}</td>
-                            <th scope="row" className={`px-3 py-2 text-left font-normal ${pin('color')}`}><span className="flex items-center gap-2"><ColorSwatches colors={colorsOfRow.get(row.color.id) ?? []} />{row.color.name}</span></th>
-                            <td className={`px-3 py-2 ${pin('upper')}`}>{row.upper.name}</td>
-                            <td className={`px-3 py-2 ${pin('sole')}`}>{row.sole.name}</td>
+                            <td className="px-2 py-1 text-center">
+                                <label className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-muted">
+                                    <input type="checkbox" className="size-4" checked={selectedRows.has(row.key)} onChange={event => toggleRow(row.key, event.target.checked)} disabled={busy}
+                                        aria-label={`Seleccionar ${label(row)}${existingInRow ? `: tiene ${existingInRow === 1 ? '1 variante creada' : `${existingInRow} variantes creadas`}` : ': sin variantes creadas'}`} />
+                                </label>
+                            </td>
+                            <th scope="row" style={pinStyle('color')} className={`px-3 py-2 text-left font-normal ${pinClass('color')}`}><span className="flex items-center gap-2"><ColorSwatches colors={colorsOfRow.get(row.color.id) ?? []} />{row.color.name}</span></th>
+                            <td style={pinStyle('upper')} className={`px-3 py-2 ${pinClass('upper')}`}>{row.upper.name}</td>
+                            <td style={pinStyle('sole')} className={`px-3 py-2 ${pinClass('sole')}`}>{row.sole.name}</td>
                             {view.sizes.map(size => {
                                 const key = cellKey(row, size);
                                 if (!applies(row, size)) return <td key={size.id} className="px-1 py-1.5 text-center align-middle text-muted-foreground" title="Esta combinación no se fabrica en esta talla">
                                     <span aria-hidden="true">—</span><span className="sr-only">{label(row)}, talla {size.name}: no se fabrica en esta talla</span>
                                 </td>;
                                 const variant = gridVariants.find(item => item.id === variantForCell(gridVariants, cellOptionIds(row, size))?.id);
+                                // ECOMM-204: con «Sin existencias», la talla con pares en percha queda vacía en esta fila.
+                                if (view.withStock(row, size)) return <td key={size.id} className="px-1 py-1.5 text-center align-middle text-muted-foreground" title="Tiene pares en percha; quita «Sin existencias» para verla">
+                                    <span aria-hidden="true">·</span><span className="sr-only">{label(row)}, talla {size.name}: tiene {variant?.split.sellable ?? 0} en percha</span>
+                                </td>;
                                 const invalid = totals.invalid.includes(key);
                                 return <td key={size.id} className="px-1 py-1.5 text-center align-top">
                                     <input inputMode="numeric" pattern="[0-9]*" value={quantities[key] ?? ''} placeholder="0" disabled={busy}
@@ -395,15 +525,18 @@ export function EditableFootwearVariantMatrix() {
                                     </span>
                                 </td>;
                             })}
-                            <td className="border-l bg-muted/30 px-3 py-2 text-right font-semibold tabular-nums">{viewTotals.rows[row.key] || <span className="font-normal text-muted-foreground">0</span>}</td>
+                            <td className={`px-3 py-2 text-right font-semibold tabular-nums ${subtotalCell}`}>{viewTotals.rows[row.key] || <span className="font-normal text-muted-foreground">0</span>}</td>
                         </tr>;
                     })}
                 </tbody>
                 <tfoot className="border-t-2 bg-muted/40">
                     <tr>
-                        <th scope="row" colSpan={4} className="px-3 py-2 text-left font-semibold">Subtotal por talla</th>
+                        <td className="px-2 py-2" />
+                        {PINNABLE_COLUMNS.map(column => column === footerLabelColumn
+                            ? <th scope="row" key={column} style={pinStyle(column)} className={`px-3 py-2 text-left font-semibold ${pinClass(column, true)}`}>Subtotal por talla</th>
+                            : <td key={column} style={pinStyle(column)} className={`px-3 py-2 ${pinClass(column, true)}`} />)}
                         {view.sizes.map(size => <td key={size.id} className="px-1 py-2 text-center font-semibold tabular-nums">{viewTotals.columns[size.id] || <span className="font-normal text-muted-foreground">0</span>}</td>)}
-                        <td className="border-l bg-muted/60 px-3 py-2 text-right text-base font-bold tabular-nums" data-grid-total>{viewTotals.total}</td>
+                        <td className={`px-3 py-2 text-right text-base font-bold tabular-nums ${subtotalCell}`} data-grid-total>{viewTotals.total}</td>
                     </tr>
                 </tfoot>
             </table>
@@ -415,9 +548,11 @@ export function EditableFootwearVariantMatrix() {
             </Button>
             <Button type="button" variant="outline" disabled={busy || !Object.keys(quantities).length} onClick={() => setQuantities({})}>Limpiar cantidades</Button>
             <Link to="/warehouse/receipts" className="text-sm underline">Gestionar stock por percha</Link>
-            <Button type="button" variant="destructive" className="ml-auto" disabled={!ids.length || busy} onClick={() => setConfirmDelete(true)}>{deleting ? 'Eliminando…' : `Eliminar variantes de filas seleccionadas (${selectedRows.size})`}</Button>
         </div>
         <GridSummaryView summary={summary} sizes={chosenSizes} rows={rows} outside={outside} />
+        {choosing && <Dialog open onOpenChange={open => { if (!open) setChoosing(false); }}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">{chooser(true)}</DialogContent>
+        </Dialog>}
         <ConfirmDialog
             open={confirmCreateAll}
             onOpenChange={setConfirmCreateAll}
@@ -430,7 +565,7 @@ export function EditableFootwearVariantMatrix() {
             open={confirmDelete}
             onOpenChange={setConfirmDelete}
             title={ids.length === 1 ? 'Eliminar 1 variante' : `Eliminar ${ids.length} variantes`}
-            description={`Eliminarás ${ids.length === 1 ? '1 variante' : `${ids.length} variantes`} de ${selectedRows.size === 1 ? '1 fila' : `${selectedRows.size} filas`}, con todas sus tallas. Esta acción no se puede deshacer.`}
+            description={`Eliminarás ${ids.length === 1 ? '1 variante' : `${ids.length} variantes`} de ${selectedWithVariants.length === 1 ? '1 fila' : `${selectedWithVariants.length} filas`}, con todas sus tallas, y ${selectedWithVariants.length === 1 ? 'esa fila saldrá' : 'esas filas saldrán'} de la tabla. Esta acción no se puede deshacer.`}
             confirmLabel={deleting ? 'Eliminando…' : 'Eliminar'}
             variant="destructive"
             busy={deleting}
@@ -440,66 +575,81 @@ export function EditableFootwearVariantMatrix() {
 }
 
 /**
- * ECOMM-199: paso previo a la tabla. El almacén decide si maneja todas las combinaciones de la ficha o solo algunos
- * colores, capelladas y suelas. No crea nada: solo define las filas de la tabla.
+ * ECOMM-199: paso previo a la tabla. El almacén decide qué colores, capelladas y suelas maneja. No crea nada: solo define
+ * las filas de la tabla. ECOMM-204: cuatro columnas iguales (colores, capelladas, suelas y rangos de talla) con sus
+ * opciones en lista; cada rango muestra sus tallas. Dentro del modal usa el título y la descripción del diálogo.
  */
-function CombinationChooser({ colors, uppers, soles, ranges, possibleCells, initial, onConfirm, onCancel }: {
+function CombinationChooser({ colors, uppers, soles, ranges, possibleCells, initial, onConfirm, onCancel, dialog = false }: {
     colors: Array<GridOption & { colors: Color[] }>;
     uppers: GridOption[];
     soles: GridOption[];
-    /** ECOMM-203: rangos de talla del producto; con más de uno, también se eligen. */
-    ranges: GridOption[];
+    /** ECOMM-203: rangos de talla del producto. ECOMM-204: con las tallas que incluyen. */
+    ranges: Array<GridOption & { sizes?: string }>;
     possibleCells: (choice: CombinationChoice) => number;
     initial: CombinationChoice | null;
     onConfirm: (choice: CombinationChoice) => void;
     onCancel?: () => void;
+    dialog?: boolean;
 }) {
-    const [mode, setMode] = useState<'all' | 'custom' | ''>(initial ? 'custom' : '');
-    const [picked, setPicked] = useState<CombinationChoice>(initial ?? { colors: [], uppers: [], soles: [], ranges: [] });
-    const pickRanges = ranges.length > 1;
-    const choice = mode === 'all' ? allCombinations(colors, uppers, soles) : pickRanges ? picked : { ...picked, ranges: [] };
-    const rows = mode && (!pickRanges || mode === 'all' || choice.ranges.length) ? choice.colors.length * choice.uppers.length * choice.soles.length : 0;
-    const cells = rows ? possibleCells(choice) : 0;
+    const all = allCombinations(colors, uppers, soles, ranges.map(range => range.id));
+    // Sin elección previa se parte de todo marcado; una elección sin rangos (todos) los marca todos.
+    const [picked, setPicked] = useState<CombinationChoice>(() => initial ? { ...initial, ranges: initial.ranges.length ? initial.ranges : all.ranges } : all);
+    const rows = picked.ranges.length || !ranges.length ? picked.colors.length * picked.uppers.length * picked.soles.length : 0;
+    const cells = rows ? possibleCells(picked) : 0;
     const toggle = (key: keyof CombinationChoice, id: string, on: boolean) =>
         setPicked(current => ({ ...current, [key]: on ? [...current[key], id] : current[key].filter(item => item !== id) }));
-    const group = (key: keyof CombinationChoice, title: string, options: Array<GridOption & { colors?: Color[] }>) => <fieldset className="space-y-2" data-choice-group={key}>
-        <legend className="text-sm font-medium">{title} <span className="font-normal text-muted-foreground">({picked[key].length} de {options.length})</span></legend>
-        <div className="flex flex-wrap gap-2">
-            {options.map(option => <label key={option.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                <input type="checkbox" className="size-4" checked={picked[key].includes(option.id)} onChange={event => toggle(key, option.id, event.target.checked)} />
-                {option.colors && <ColorSwatches colors={option.colors} />}{option.name}
-            </label>)}
+    const setGroup = (key: keyof CombinationChoice, ids: string[]) => setPicked(current => ({ ...current, [key]: ids }));
+    const group = (key: keyof CombinationChoice, title: string, options: Array<GridOption & { colors?: Color[]; sizes?: string }>) => <fieldset className="flex min-w-0 flex-col rounded-lg border" data-choice-group={key}>
+        <legend className="sr-only">{title}</legend>
+        <div className="flex items-baseline justify-between gap-2 border-b px-3 py-2" aria-hidden="true">
+            <span className="text-sm font-semibold">{title}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{picked[key].length} de {options.length}</span>
         </div>
+        <div className="flex gap-1 border-b px-2 py-1">
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={picked[key].length === options.length} onClick={() => setGroup(key, options.map(option => option.id))}>Marcar todos<span className="sr-only"> en {title}</span></Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={!picked[key].length} onClick={() => setGroup(key, [])}>Quitar todos<span className="sr-only"> en {title}</span></Button>
+        </div>
+        <ul className="max-h-72 flex-1 space-y-0.5 overflow-y-auto p-2">
+            {options.map(option => <li key={option.id}>
+                <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted has-[:checked]:bg-primary/5">
+                    <input type="checkbox" className="size-4 shrink-0" checked={picked[key].includes(option.id)} onChange={event => toggle(key, option.id, event.target.checked)} />
+                    {option.colors && <ColorSwatches colors={option.colors} />}
+                    <span className="min-w-0"><span className="block">{option.name}</span>{option.sizes && <span className="block text-xs text-muted-foreground">{option.sizes}</span>}</span>
+                </label>
+            </li>)}
+        </ul>
     </fieldset>;
-    const modes = [
-        ['all', 'Todas las combinaciones', `${colors.length * uppers.length * soles.length} filas: cada color con cada capellada y cada suela.`],
-        ['custom', 'Elegir cuáles', `Marca los colores, capelladas y suelas${pickRanges ? ', y los rangos de talla,' : ''} que fabricas.`],
-    ] as const;
+    const title = '¿Qué combinaciones vas a manejar?';
+    const description = 'Todavía no se crea nada. Con tu elección se arma la tabla; ahí indicas los pares que ingresan o creas las variantes sin stock.';
+    const status = rows ? `${rows} ${rows === 1 ? 'fila' : 'filas'}: ${cells === 1 ? '1 variante posible' : `${cells} variantes posibles`} con las tallas de los rangos de cada color.`
+        : `Marca al menos un color, una capellada y una suela${ranges.length ? ', y un rango de talla' : ''}.`;
+    const actions = <>
+        {onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>}
+        <Button type="button" disabled={!rows} onClick={() => onConfirm(picked)}>Continuar con la tabla</Button>
+    </>;
+    const columns = <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4" data-choice-columns>
+        {group('colors', 'Colores', colors)}
+        {group('uppers', 'Capelladas', uppers)}
+        {group('soles', 'Suelas', soles)}
+        {group('ranges', 'Rangos de talla', ranges)}
+    </div>;
+    const statusLine = <p className="text-sm text-muted-foreground" aria-live="polite">{status}</p>;
+    if (dialog) return <div className="space-y-4" data-combination-chooser>
+        <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {columns}
+        {statusLine}
+        <DialogFooter>{actions}</DialogFooter>
+    </div>;
     return <section className="space-y-5" aria-labelledby="combination-chooser-title" data-combination-chooser>
         <div className="space-y-1">
-            <h3 id="combination-chooser-title" className="text-base font-semibold">¿Qué combinaciones vas a manejar?</h3>
-            <p className="max-w-prose text-sm text-muted-foreground">Todavía no se crea nada. Con tu elección se arma la tabla; ahí indicas los pares que ingresan o creas las variantes sin stock.</p>
+            <h3 id="combination-chooser-title" className="text-base font-semibold">{title}</h3>
+            <p className="max-w-prose text-sm text-muted-foreground">{description}</p>
         </div>
-        <div role="radiogroup" aria-labelledby="combination-chooser-title" className="grid gap-3 sm:grid-cols-2">
-            {modes.map(([value, title, hint]) => <label key={value} className="flex cursor-pointer gap-3 rounded-lg border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                <input type="radio" name="combination-mode" className="mt-0.5 size-4" checked={mode === value} onChange={() => setMode(value)} />
-                <span><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
-            </label>)}
-        </div>
-        {mode === 'custom' && <div className="space-y-4">
-            {group('colors', 'Colores', colors)}
-            {group('uppers', 'Capelladas', uppers)}
-            {group('soles', 'Suelas', soles)}
-            {pickRanges && group('ranges', 'Rangos de talla', ranges)}
-        </div>}
-        <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" disabled={!rows} onClick={() => onConfirm(choice)}>Continuar con la tabla</Button>
-            {onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>}
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-                {rows ? `${rows} ${rows === 1 ? 'fila' : 'filas'}: ${cells === 1 ? '1 variante posible' : `${cells} variantes posibles`} con las tallas de los rangos de cada color.`
-                    : mode === 'custom' ? `Marca al menos un color, una capellada y una suela${pickRanges ? ', y un rango de talla' : ''}.` : 'Elige una opción para continuar.'}
-            </p>
-        </div>
+        {columns}
+        <div className="flex flex-wrap items-center gap-3">{actions}{statusLine}</div>
     </section>;
 }
 
