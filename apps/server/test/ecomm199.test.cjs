@@ -80,6 +80,9 @@ test('ECOMM-199: la tabla muestra las combinaciones elegidas y conserva las que 
     assert.deepEqual(grid.chosenRows(rows, { colors: ['negro'], uppers: ['cuero'], soles: ['tr'] }, sizes, existing).map(row => row.key), ['negro|cuero|tr', 'cafe|cuero|caucho']);
     assert.deepEqual(grid.chosenRows(rows, null, sizes, existing).map(row => row.key), ['cafe|cuero|caucho']);
     const matrix = read('footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
-    assert.match(matrix, /if \(choosing \|\| !rows\.length\) return <CombinationChooser/);
+    // ECOMM-204: sin filas la elección ocupa la sección; después se abre en un modal sobre la tabla.
+    assert.match(matrix, /if \(!rows\.length\) return chooser\(false\);/);
+    assert.match(matrix, /const chooser = \(dialog: boolean\) => <CombinationChooser /);
+    assert.match(matrix, /\{choosing && <Dialog open onOpenChange=\{open => \{ if \(!open\) setChoosing\(false\); \}\}>/);
     assert.match(matrix, /¿Qué combinaciones vas a manejar\?/);
 });

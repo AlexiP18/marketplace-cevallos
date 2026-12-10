@@ -46,14 +46,19 @@ test('ECOMM-203: tallas que aplican a cada combinación, filtros y totales de la
     const quantities = { [grid.cellKey(rows[0], sizes[3])]: '5', [grid.cellKey(rows[2], sizes[3])]: '2' };
     assert.equal(grid.gridTotals(rows, sizes, quantities, applies).total, 2, 'la talla 37 del rojo no se fabrica: no suma');
     const inRange = (size, range) => rangesOf(size.name).includes(range);
-    let view = grid.filterGrid(rows, sizes, variants, { ...grid.NO_FILTERS, range: 'B' }, applies, inRange);
+    // ECOMM-204: los filtros pasan a listas de opciones.
+    let view = grid.filterGrid(rows, sizes, variants, { ...grid.NO_FILTERS, ranges: ['B'] }, applies, inRange);
     assert.deepEqual(view.sizes.map(size => size.name), ['36', '37']);
     assert.equal(view.rows.length, 4, 'el rojo tiene la 36 en el rango A y B');
-    view = grid.filterGrid(rows, sizes, variants, { ...grid.NO_FILTERS, color: 'rojo', withoutStock: true }, applies, inRange);
-    assert.deepEqual(view.rows.map(row => row.key), ['rojo|cuero|pu'], 'la fila con 4 pares en percha queda fuera');
-    view = grid.filterGrid(rows, sizes, variants, { ...grid.NO_FILTERS, sole: 'pu' }, applies, inRange);
+    // ECOMM-204: «Sin existencias» deja las filas con alguna talla en 0 y, de las tallas, las que están en 0 en alguna fila.
+    view = grid.filterGrid(rows, sizes, variants, { ...grid.NO_FILTERS, colors: ['rojo'], withoutStock: true }, applies, inRange);
+    assert.deepEqual(view.rows.map(row => row.key), ['rojo|cuero|caucho', 'rojo|cuero|pu'], 'la fila con 4 pares en la 34 sigue: tiene la 35 y la 36 en 0');
+    assert.deepEqual(view.sizes.map(size => size.name), ['34', '35', '36'], 'la 37 no se fabrica en rojo');
+    assert.equal(view.withStock(rows[0], sizes[0]), true, 'la 34 con 4 pares queda vacía en su fila');
+    assert.equal(view.withStock(rows[1], sizes[0]), false);
+    view = grid.filterGrid(rows, sizes, variants, { ...grid.NO_FILTERS, soles: ['pu'] }, applies, inRange);
     assert.deepEqual(view.rows.map(row => row.color.id), ['rojo', 'azul']);
-    assert.equal(grid.activeFilters({ ...grid.NO_FILTERS, color: 'rojo', withoutStock: true }), 2);
+    assert.equal(grid.activeFilters({ ...grid.NO_FILTERS, colors: ['rojo'], withoutStock: true }), 2);
     assert.deepEqual(grid.allCombinations([option('rojo')], [option('cuero')], [option('pu')], ['A']), { colors: ['rojo'], uppers: ['cuero'], soles: ['pu'], ranges: ['A'] });
 });
 
