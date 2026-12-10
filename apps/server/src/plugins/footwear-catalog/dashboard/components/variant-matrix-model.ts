@@ -37,7 +37,7 @@ export const colorOptionsDocument = graphql(`
                 ajustesCapellada { capellada ajuste }
                 ajustesSuela { suela ajuste }
                 extrasPrecio { nombre ajuste }
-                combinacionesColores { primarioNombre primarioCodigo secundarioNombre secundarioCodigo terciarioNombre terciarioCodigo nombre }
+                combinacionesColores { primarioNombre primarioCodigo secundarioNombre secundarioCodigo terciarioNombre terciarioCodigo nombre rangosTalla }
             }
             variants { id sku options { id } }
             optionGroups {

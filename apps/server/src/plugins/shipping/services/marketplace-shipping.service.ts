@@ -5,7 +5,7 @@ import { SellerProfile } from '../../multivendor/entities/seller-profile.entity'
 import { ShippingCarrier } from '../entities/shipping-carrier.entity';
 import { WarehouseShippingSettings } from '../entities/warehouse-shipping-settings.entity';
 import { CommunityShipmentService } from './community-shipment.service';
-import { apportionEqually, coverageMatch, isCarrierKind, linesWeight, ORIGIN_PROVINCE, PROVINCE_LABELS, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, communityChannelIds, validCoverage, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type CoverageArea, type ShippingZone } from '../shipping-rules';
+import { apportionEqually, coverageMatch, isCarrierKind, linesWeight, ORIGIN_PROVINCE, PROVINCE_LABELS, shippingCost, shippingZone, TUNGURAHUA_CANTONS, tungurahuaCanton, communityChannelIds, validCarrierContacts, validCoverage, validRates, ZONE_LABELS, type CarrierKind, type CarrierRate, type CoverageArea, type ShippingZone } from '../shipping-rules';
 import { cantonsOf } from '../ecuador-places';
 
 export const MARKETPLACE_SHIPPING_CODE = 'envio-por-taller';
@@ -20,7 +20,7 @@ export type LockedShipping = { total: number; shares: Record<string, number>; co
 export type ShippingChoices = { community: boolean; choices: Array<{ channelId: string; carrierId: string }>; locked?: LockedShipping | null };
 
 export type CarrierInput = {
-    id?: ID | null; name: string; kind?: string | null; service?: string | null; phone?: string | null; email?: string | null; website?: string | null;
+    id?: ID | null; name: string; kind?: string | null; service?: string | null; phone?: string | null; mobilePhone?: string | null; whatsapp?: string | null; email?: string | null; website?: string | null;
     trackingUrl?: string | null; notes?: string | null; active?: boolean | null; logoAssetId?: ID | null; rates: unknown;
 };
 export type SettingsInput = { originProvince?: string | null; originCanton: string; defaultPairWeightKg?: number | null; communityShipping?: boolean | null };
@@ -168,6 +168,11 @@ export class MarketplaceShippingService {
         let rates: CarrierRate[];
         try { rates = validRates(input.rates); } catch (error) { throw new UserInputError((error as Error).message); }
         if (!rates.length) throw new UserInputError('Agrega la tarifa de al menos una zona.');
+        // ECOMM-203: una operadora de courier necesita su servicio y el teléfono fijo o el celular, con formato de Ecuador.
+        const service = text(input.service, 120);
+        if (kind === 'COURIER' && !service) throw new UserInputError('Elige el servicio de la operadora.');
+        const contacts = validCarrierContacts({ phone: input.phone ?? '', mobilePhone: input.mobilePhone ?? '', whatsapp: input.whatsapp ?? '' }, kind);
+        if (!contacts.value) throw new UserInputError(contacts.error!);
         const website = text(input.website, 255), trackingUrl = text(input.trackingUrl, 255);
         for (const url of [website, trackingUrl]) if (url && !/^https:\/\/[^\s]+$/.test(url)) throw new UserInputError('Los enlaces deben empezar con https://.');
         let logoId: number | null = null;
@@ -180,7 +185,7 @@ export class MarketplaceShippingService {
         const carrier = input.id ? await repo.findOne({ where: { id: Number(input.id) } }) : new ShippingCarrier({ channelId: null, position: await repo.count({ where: { channelId: IsNull() } }) });
         if (!carrier || carrier.channelId != null) throw new ForbiddenError();
         Object.assign(carrier, {
-            name, kind, service: text(input.service, 120), phone: text(input.phone, 30), email: text(input.email, 120), website, trackingUrl,
+            name, kind, service, ...contacts.value, email: text(input.email, 120), website, trackingUrl,
             notes: text(input.notes, 2000), active: input.active ?? true, rates, logoId, logo: logoId ? { id: logoId } : null,
         });
         const saved = await repo.save(carrier);
@@ -529,7 +534,7 @@ export class MarketplaceShippingService {
         if (!participants.some(item => item.channelId === turn.channelId)) participants.push({ channelId: turn.channelId, workshop: turn.workshop, weightKg: 0, share: 0, handedOver: true });
         await this.community.create(ctx, {
             aggregateOrderId: aggregate.id, orderCode: aggregate.code, consolidatorChannelId: turn.channelId,
-            carrier: { name: carrier?.name ?? 'Transportista', phone: carrier?.phone ?? '', trackingUrl: carrier?.trackingUrl ?? '' },
+            carrier: { name: carrier?.name ?? 'Transportista', phone: carrier?.phone || carrier?.mobilePhone || '', trackingUrl: carrier?.trackingUrl ?? '' },
             destination: [address?.city, address?.province].filter(Boolean).join(', '),
             totalWeightKg: members.reduce((sum, group) => sum + group.weightKg, 0),
             // ECOMM-156: en un envío mixto, solo el costo del grupo comunitario.

@@ -139,10 +139,17 @@ export function useFootwearVariantOptions() {
 
     const combinations = product?.customFields?.combinacionesColores ?? [];
     const colorsByCode = new Map(combinations.map(colorsFromCombination).filter(colors => colors[0]?.nombre).map(colors => [colorOptionCode(colors), colors] as const));
+    // ECOMM-203: rangos de talla de cada combinación (solo los que siguen en la ficha; vacío: todos los del producto).
+    const rangesByCode = new Map(combinations.flatMap(combination => {
+        const colors = colorsFromCombination(combination);
+        return colors[0]?.nombre ? [[colorOptionCode(colors), (combination.rangosTalla ?? []).filter(range => selectedRanges.includes(range))] as const] : [];
+    }));
+    const productRanges = ranges.filter(item => selectedRanges.includes(item.value));
     const sizeGroup = groupFor('size');
     const upperGroup = groupFor('capellada');
     const soleGroup = groupFor('suela');
-    const colors = (colorGroup?.options ?? []).filter(option => colorsByCode.has(option.code)).map(option => ({ id: option.id, name: option.name, colors: colorsByCode.get(option.code)! }));
+    const colors = (colorGroup?.options ?? []).filter(option => colorsByCode.has(option.code))
+        .map(option => ({ id: option.id, name: option.name, colors: colorsByCode.get(option.code)!, ranges: rangesByCode.get(option.code) ?? [] }));
     const status: 'loading' | 'missing' | 'syncing' | 'error' | 'ready' = !product ? 'loading'
         : missingConfiguration.length ? 'missing'
         : syncError ? 'error'
@@ -159,6 +166,10 @@ export function useFootwearVariantOptions() {
         uppers: upperGroup ? optionsForGroup(upperGroup).map(option => ({ id: option.id, name: option.name })) : [],
         soles: soleGroup ? optionsForGroup(soleGroup).map(option => ({ id: option.id, name: option.name })) : [],
         /** Rango de talla de la ficha al que pertenece una talla (para su ajuste de precio). */
-        rangeOf: (size: string) => rangeForSize(size, ranges.filter(item => selectedRanges.includes(item.value))),
+        rangeOf: (size: string) => rangeForSize(size, productRanges),
+        /** ECOMM-203: rangos del producto, en el orden de la ficha, con su nombre visible. */
+        ranges: productRanges.map(range => ({ id: range.value, name: range.label })),
+        /** ECOMM-203: todos los rangos del producto que contienen una talla (pueden solaparse). */
+        rangesOf: (size: string) => productRanges.filter(range => isAllowedSize(size, [range.value], productRanges)).map(range => range.value),
     };
 }

@@ -8,6 +8,8 @@ export const MAX_PRODUCT_ASSETS = 4;
 /** ECOMM-195: combinaciones de color que admite un producto, y largo del nombre opcional de cada una. */
 export const MAX_COLOR_COMBINATIONS = 20;
 export const COMBINATION_NAME_MAX = 40;
+/** ECOMM-203: largo máximo del nombre de un color guardado en una variante: el mismo de un valor de la paleta (LABEL_MAX). */
+export const COLOR_NAME_MAX = 60;
 
 /** ECOMM-195: nombre de una combinación en la ficha: el que le dio el almacenista o, si no tiene, «Color N». */
 export function combinationTitle(combination: { nombre?: string | null }, index: number) {

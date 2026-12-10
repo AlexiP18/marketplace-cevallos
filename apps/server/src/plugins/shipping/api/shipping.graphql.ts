@@ -15,6 +15,8 @@ export const shippingAdminApi = gql`
         name: String!
         service: String!
         phone: String!
+        mobilePhone: String!
+        whatsapp: String!
         email: String!
         website: String!
         trackingUrl: String!
@@ -53,6 +55,8 @@ export const shippingAdminApi = gql`
         logoAssetId: ID
         service: String
         phone: String
+        mobilePhone: String
+        whatsapp: String
         email: String
         website: String
         trackingUrl: String

@@ -1,4 +1,4 @@
-import { formatEcuadorMobile } from '../shared/ecuador-mobile';
+import { formatEcuadorLandline, formatEcuadorMobile } from '../shared/ecuador-mobile';
 
 /**
  * Ayuda y soporte (ECOMM-85): preguntas frecuentes para compradores y para talleres, y contactos de soporte técnico.
@@ -36,12 +36,7 @@ const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 
 /** Celular (`09X XXX XXXX`) o fijo de Ecuador (`0X XXX XXXX`, provincias 02 a 07). */
 export function formatEcuadorPhone(value: string): string | null {
-    const mobile = formatEcuadorMobile(value);
-    if (mobile) return mobile;
-    const raw = value.trim();
-    if (!/^[\d\s().-]+$/.test(raw)) return null;
-    const digits = raw.replace(/\D/g, '');
-    return /^0[2-7]\d{7}$/.test(digits) ? `${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5)}` : null;
+    return formatEcuadorMobile(value) ?? formatEcuadorLandline(value);
 }
 
 export function validateContactInput(input: Partial<Record<keyof SupportContactInput, unknown>>): { value?: SupportContactInput; error?: string } {
