@@ -112,16 +112,20 @@ async function main(){
         await tx(c=>warehouse.placePair(c,{code:a0.code,shelf:shelfA.code}));
         assert.deepEqual([(await pair(a0.code)).state,(await pair(a0.code)).loc],['EN_PERCHA',locA]);
         assert.equal(await sellable(),4);
-        await assert.rejects(tx(c=>control.writeOff(c,{code:a0.code,state:'ANULADO',reason:'Sin arreglo'})),/aíslalo/);
+        // ECOMM-205: la baja exige un código de motivo.
+        await assert.rejects(tx(c=>control.writeOff(c,{code:a0.code,state:'ANULADO',reason:'Sin arreglo'})),/Elige el motivo de la baja/);
+        await assert.rejects(tx(c=>control.writeOff(c,{code:a0.code,state:'ANULADO',reason:'Sin arreglo',reasonCode:'DETERIORO'})),/aíslalo/);
         await tx(c=>control.isolate(c,{code:a0.code,state:'DANADO',reason:'Suela rota'}));
-        const annulled=await tx(c=>control.writeOff(c,{code:a0.code,state:'ANULADO',reason:'Sin arreglo posible'}));
+        const annulled=await tx(c=>control.writeOff(c,{code:a0.code,state:'ANULADO',reason:'Sin arreglo posible',reasonCode:'DETERIORO'}));
         assert.equal(annulled.state,'ANULADO');assert.equal(annulled.location,null);
         assert.equal(await sellable(),3);
         await assert.rejects(tx(c=>warehouse.placePair(c,{code:a0.code,shelf:shelfA.code})),/baja/);
         await check('baja anulada');
 
         // 4. Perdido (−1) y recuperado al escanearlo en otra percha (+1).
-        await tx(c=>control.writeOff(c,{code:a1.code,state:'PERDIDO',reason:'No aparece en la percha'}));
+        await tx(c=>control.writeOff(c,{code:a1.code,state:'PERDIDO',reason:'No aparece en la percha',reasonCode:'PERDIDA'}));
+        const [lossNote]=await connection.rawConnection.query(`SELECT n."reasonCode",n.reason FROM warehouse_movement_note n JOIN stock_movement m ON m.id=n."stockMovementId" WHERE m."productVariantId"=$1 ORDER BY n.id DESC LIMIT 1`,[variant.id]);
+        assert.deepEqual([lossNote.reasonCode,lossNote.reason],['PERDIDA','Pérdida: No aparece en la percha'],'el kardex guarda el código de la baja');
         assert.deepEqual([(await pair(a1.code)).state,(await pair(a1.code)).loc],['PERDIDO',null]);
         assert.equal(await sellable(),2);
         await tx(c=>warehouse.placePair(c,{code:a1.code,shelf:shelfB.scanCode}));
@@ -229,7 +233,7 @@ async function main(){
         const atB=rows.filter((row:any)=>row.state==='EN_PERCHA'&&row.loc===locB);
         assert.ok(atA.length>=2&&atB.length>=2,`faltan pares para el conteo: A=${atA.length} B=${atB.length}`);
         const lost=atB[1];
-        await tx(c=>control.writeOff(c,{code:lost.code,state:'PERDIDO',reason:'No aparece en la percha B'}));
+        await tx(c=>control.writeOff(c,{code:lost.code,state:'PERDIDO',reason:'No aparece en la percha B',reasonCode:'PERDIDA'}));
         const opened=await tx(c=>control.startCount(c,shelfA.id));
         assert.equal(opened.state,'ABIERTO');assert.equal(opened.expected,atA.length);
         assert.equal((await tx(c=>control.startCount(c,shelfA.id))).id,opened.id,'una percha tiene un solo conteo abierto');

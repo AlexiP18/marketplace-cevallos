@@ -6,6 +6,8 @@
  * percha, bloqueo de traslados y ajustes por cantidad sobre pares con QR, serialización del stock anterior, alistamiento
  * por par, liberación del QR al cancelar el pedido, despacho, historial inmutable y reimpresión del mismo lote.
  * Tras cada paso, los saldos de stock_level cuadran con el kardex y los pares activos de cada percha no superan su stock.
+ * ECOMM-205: tareas «por reubicar» al cancelar, aviso en el alistamiento, percha con niveles y columnas (posición, mapa,
+ * tabla y cambio de forma protegido), plantilla con código de barras obligatorio y registro de reimpresiones.
  */
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -23,6 +25,7 @@ import {LabelingPlugin} from '../src/plugins/labeling/labeling.plugin';
 import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {LabelPdfService} from '../src/plugins/labeling/services/label-pdf.service';
+import {LabelCodeService} from '../src/plugins/labeling/services/label-code.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
 
 async function until(check:()=>Promise<boolean>,message:string){
@@ -194,8 +197,22 @@ async function main(){
         assert.equal(released[0].n,2);
         await check('cancelación');
 
+        // ECOMM-205: los pares liberados siguen en su percha y quedan por reubicar con el pedido cancelado; ubicarlos otra vez quita la tarea.
+        const ownTasks=async()=>(await warehouse.relocationTasks(sellerCtx)).filter((task:any)=>[p1.code,p2.code].includes(task.code));
+        assert.deepEqual((await ownTasks()).map((task:any)=>[task.code,task.orderCode]).sort(),[[p1.code,order1.code],[p2.code,order1.code]].sort(),'los dos pares liberados quedan por reubicar');
+        const back=await tx(c=>warehouse.placePair(c,{code:p1.code,shelf:p1.loc===locA?shelfA.code:shelfB.code}));
+        assert.equal(back.alreadyThere,false,'un par por reubicar escaneado en su percha se confirma');
+        assert.deepEqual((await ownTasks()).map((task:any)=>task.code),[p2.code]);
+        const [{type:lastType}]=await connection.rawConnection.query(`SELECT e.type FROM warehouse_pair_event e JOIN label_code c ON c.id=e."labelCodeId" WHERE c.code=$1 ORDER BY e.id DESC LIMIT 1`,[p1.code]);
+        assert.equal(lastType,'REUBICADO');
+        await check('reubicación');
+
         // 7. El mismo QR alista un pedido nuevo; con los documentos, el despacho deja los pares DESPACHADO.
         const order2=await paidOrder(1,'despachado');
+        // ECOMM-205: el alistamiento avisa que la variante tiene un par por reubicar y dice dónde están sus pares.
+        const line2=(await warehouse.orders(sellerCtx)).find(order=>String(order.id)===order2.id)!.lines[0];
+        assert.equal(line2.relocationPending,1,'el par por reubicar se avisa al alistar');
+        assert.ok(line2.positions.length>0&&line2.positions.every((position:any)=>position.code==='N1'),JSON.stringify(line2.positions));
         const [again1]=await pickable(order2.id);
         await tx(c=>warehouse.scan(c,{orderLineId:order2.lineId,code:again1.code}));
         const proof=`data:application/pdf;base64,${Buffer.from('%PDF-1.4\nPrueba').toString('base64')}`;
@@ -216,11 +233,38 @@ async function main(){
         const history=(await connection.rawConnection.query(`SELECT e.type FROM warehouse_pair_event e JOIN label_code c ON c.id=e."labelCodeId" WHERE c.code=$1 ORDER BY e.id`,[again1.code])).map((row:any)=>row.type);
         assert.equal(history[0],'RECIBIDO');assert.equal(history[history.length-1],'DESPACHADO');assert.ok(history.includes('UBICADO'));
 
+        // ECOMM-205: percha con niveles y columnas: la posición se valida, se ve en el mapa y en la tabla, y la forma no deja cajas sin lugar.
+        const shelfC=await tx(c=>warehouse.createShelf(c,{code:`PAR-${stamp}-C`,levels:2,columnsPerLevel:[3,0]}));
+        assert.deepEqual([shelfC.levels,shelfC.columnsPerLevel],[2,[3,0]]);
+        const free=(await pairs()).filter((row:any)=>row.state==='EN_PERCHA');
+        assert.ok(free.length>=2,'faltan pares en percha para probar posiciones');
+        await assert.rejects(tx(c=>warehouse.placePair(c,{code:free[0].code,shelf:shelfC.code})),/Elige el nivel/);
+        await assert.rejects(tx(c=>warehouse.placePair(c,{code:free[0].code,shelf:shelfC.code,level:2,column:1})),/no tiene columnas/);
+        assert.equal((await tx(c=>warehouse.placePair(c,{code:free[0].code,shelf:shelfC.scanCode,level:1,column:2}))).position,'N1-C2');
+        assert.equal((await tx(c=>warehouse.placePair(c,{code:free[1].code,shelf:shelfC.code,level:2}))).position,'N2');
+        assert.equal((await tx(c=>warehouse.placePair(c,{code:free[0].code,shelf:shelfC.code,level:1,column:2}))).alreadyThere,true);
+        const onHandC=async()=>Number((await connection.rawConnection.query('SELECT "stockOnHand" FROM stock_level WHERE "productVariantId"=$1 AND "stockLocationId"=$2',[variant.id,shelfC.stockLocationId]))[0].stockOnHand);
+        assert.equal(await onHandC(),2);
+        await tx(c=>warehouse.placePair(c,{code:free[0].code,shelf:shelfC.code,level:1,column:3}));
+        assert.equal(await onHandC(),2,'cambiar de posición en la misma percha no mueve stock');
+        const [{type:moveType}]=await connection.rawConnection.query(`SELECT e.type FROM warehouse_pair_event e JOIN label_code c ON c.id=e."labelCodeId" WHERE c.code=$1 ORDER BY e.id DESC LIMIT 1`,[free[0].code]);
+        assert.equal(moveType,'POSICION');
+        const map=await warehouse.shelfMap(sellerCtx);
+        assert.deepEqual(map.cells.filter((cell:any)=>cell.shelfId===String(shelfC.id)).map((cell:any)=>[cell.level,cell.column,cell.pairs]).sort(),[[1,3,1],[2,null,1]]);
+        const listed=await warehouse.pairList(sellerCtx,{shelfId:shelfC.id,level:1,column:3});
+        assert.deepEqual([listed.totalItems,listed.items[0]?.code,listed.items[0]?.position],[1,free[0].code,'N1-C3']);
+        await assert.rejects(tx(c=>warehouse.updateShelf(c,{id:shelfC.id,levels:1,columnsPerLevel:[3]})),/Hay 1 par en N2, que ya no existiría/);
+        const reshaped=await tx(c=>warehouse.updateShelf(c,{id:shelfC.id,levels:2,columnsPerLevel:[4,0]}));
+        assert.deepEqual(reshaped.columnsPerLevel,[4,0]);
+        await check('posiciones');
+
         // 9. Reimprimir un ingreso usa su mismo lote y no admite más pares de los que tiene.
         const pdf=app.get(LabelPdfService);
-        const draft={design:JSON.stringify({objects:[]}),widthMm:50,heightMm:30};
+        const draft={design:JSON.stringify({objects:[{data:{field:'qr'}},{data:{field:'barcode'}}]}),widthMm:50,heightMm:30};
         const layout={paper:'a4',columns:3,rows:8,marginTopMm:10,marginRightMm:10,marginBottomMm:10,marginLeftMm:10};
         const labelCtx=sellerCtx.copy();(labelCtx as any).userHasAllPermissions=(permissions:string[])=>!permissions.includes('SuperAdmin');
+        // ECOMM-205: la plantilla debe llevar el QR de alistamiento y el código de barras.
+        await assert.rejects(pdf.validate(labelCtx,{draft:{...draft,design:JSON.stringify({objects:[{data:{field:'qr'}}]})},layout,items:[{variantId:String(variant.id),quantity:1}],reprintBatch:first.labelBatchId}),/Código de barras/);
         assert.equal(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3}],reprintBatch:first.labelBatchId}),first.labelBatchId);
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:4}],reprintBatch:first.labelBatchId}),/tiene 3 pares/);
         // El dashboard envía todas las variantes del producto: las que van en 0 no cuentan; otra variante con etiquetas se rechaza.
@@ -229,9 +273,13 @@ async function main(){
         assert.equal(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3},{variantId:String(sibling.id),quantity:0}],reprintBatch:first.labelBatchId}),first.labelBatchId);
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:2},{variantId:String(sibling.id),quantity:1}],reprintBatch:first.labelBatchId}),/tiene 3 pares/);
         assert.notEqual(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:1}]}),first.labelBatchId);
+        // ECOMM-205: cada reimpresión queda registrada con su usuario.
+        const prints=await app.get(LabelCodeService).prints(sellerCtx,[first.labelBatchId]);
+        assert.deepEqual(prints.map((row:any)=>row.labels),[3,3],'las dos reimpresiones aceptadas del ingreso');
+        assert.ok(prints.every((row:any)=>row.actorName));
 
         console.log(`PAIRS_RESULT ${JSON.stringify({database,variantId:String(variant.id),pairs:await pairs(),levels:await check('final')})}`);
-        console.log('PASS ECOMM-200: recepción idempotente, ubicación y traslado por escaneo, serialización, alistamiento por par, liberación al cancelar, despacho e historial inmutable.');
+        console.log('PASS ECOMM-200 y ECOMM-205: recepción idempotente, ubicación y traslado por escaneo, serialización, alistamiento por par, liberación al cancelar con tarea por reubicar, despacho, historial inmutable, posiciones por nivel y columna y registro de reimpresiones.');
     }catch(error){
         console.error(workerLog.slice(-2000));throw error;
     }finally{

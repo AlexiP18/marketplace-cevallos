@@ -122,7 +122,8 @@ test('ECOMM-142: la plantilla rechaza un QR de enlace sin https y una variable d
     const service = new LabelPdfService({}, { findOne: async () => ({}) }, {}, {}, { privateFiles: os.tmpdir() });
     const ctx = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
     const base = { layout: { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 }, items: [{ variantId: '1', quantity: 1 }] };
-    const make = data => ({ ...base, draft: { name: 'x', widthMm: 60, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'group', data }] }) } });
+    // ECOMM-205: el diseño lleva también las variables obligatorias (QR de alistamiento y código de barras).
+    const make = data => ({ ...base, draft: { name: 'x', widthMm: 60, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'group', data }, { type: 'group', data: { field: 'qr' } }, { type: 'group', data: { field: 'barcode' } }] }) } });
     await assert.rejects(service.validate(ctx, make({ field: 'qrLink', link: 'http://x.ec' })), /https/);
     await assert.rejects(service.validate(ctx, make({ field: 'contrasena' })), /variable desconocida/);
     await service.validate(ctx, make({ field: 'qrLink', link: 'https://x.ec' }));

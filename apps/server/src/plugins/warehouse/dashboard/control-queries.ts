@@ -1,20 +1,22 @@
 /** ECOMM-201: consultas y tipos de «Control de pares» (incidencias, devoluciones y conteo cíclico). */
 
 export type PairEventRecord = { type: string; fromState: string | null; toState: string | null; location: string | null; note: string; orderCode: string | null; createdAt: string };
-export type PairInfo = { code: string; variantId: string; sku: string; variantName: string; state: string; stateLabel: string; location: string | null; orderCode: string | null; events: PairEventRecord[] };
+export type PairInfo = { code: string; variantId: string; sku: string; variantName: string; state: string; stateLabel: string; location: string | null; orderCode: string | null; events: PairEventRecord[];
+    /** ECOMM-205: posición en la percha, tarea por reubicar y fechas del pedido y del despacho. */
+    position: string; relocationPending: boolean; orderPlacedAt: string | null; dispatchedAt: string | null };
 export type PairChange = { code: string; sku: string; state: string; location: string | null; repeated: boolean; message: string };
 export type IsolatedPair = { code: string; sku: string; variantName: string; state: string; since: string; note: string };
 export type CountLine = { code: string; sku: string; state: string | null; location: string | null; action: 'CONTADO' | 'FALTA' | 'MOVER' | 'ENCONTRADO' | 'REVISAR' };
 export type WarehouseCount = {
-    id: string; shelfId: string; shelfCode: string; state: 'ABIERTO' | 'APLICADO' | 'ANULADO'; createdAt: string; closedAt: string | null;
+    id: string; shelfId: string; shelfCode: string; /** ECOMM-205 */ shelfScanCode: string; state: 'ABIERTO' | 'APLICADO' | 'ANULADO'; createdAt: string; closedAt: string | null;
     scanned: number; expected: number; counted: number; missing: CountLine[]; extra: CountLine[]; unserialized: Array<{ sku: string; pending: number }>; result: string | null;
 };
 export type CountResult = { lost: string[]; moved: string[]; found: string[]; skipped: Array<{ code: string; reason: string }> };
 
 const change = 'code sku state location repeated message';
-const count = 'id shelfId shelfCode state createdAt closedAt scanned expected counted missing { code sku state location action } extra { code sku state location action } unserialized { sku pending } result';
+const count = 'id shelfId shelfCode shelfScanCode state createdAt closedAt scanned expected counted missing { code sku state location action } extra { code sku state location action } unserialized { sku pending } result';
 
-export const pairInfoQuery = `query WarehousePair($code: String!) { warehousePair(code: $code) { code variantId sku variantName state stateLabel location orderCode events { type fromState toState location note orderCode createdAt } } }`;
+export const pairInfoQuery = `query WarehousePair($code: String!) { warehousePair(code: $code) { code variantId sku variantName state stateLabel location orderCode position relocationPending orderPlacedAt dispatchedAt events { type fromState toState location note orderCode createdAt } } }`;
 export const isolatedPairsQuery = `query WarehouseIsolatedPairs { warehouseIsolatedPairs { code sku variantName state since note } }`;
 export const isolateMutation = `mutation IsolateWarehousePair($input: WarehouseIsolatePairInput!) { isolateWarehousePair(input: $input) { ${change} } }`;
 export const writeOffMutation = `mutation WriteOffWarehousePair($input: WarehouseWriteOffPairInput!) { writeOffWarehousePair(input: $input) { ${change} } }`;
@@ -59,6 +61,8 @@ export const EVENT_TEXT: Record<string, string> = {
     RECIBIDO: 'Recibido', SERIALIZADO: 'QR asignado', UBICADO: 'Ubicado', TRASLADADO: 'Trasladado', ALISTADO: 'Alistado', LIBERADO: 'Liberado del pedido',
     DESPACHADO: 'Despachado', AISLADO: 'Aislado', RECLASIFICADO: 'Reclasificado', REUBICADO: 'Vuelto a percha', BAJA: 'Anulado', PERDIDO: 'Perdido',
     ENCONTRADO: 'Encontrado', DEVUELTO: 'Devuelto', CAMBIO: 'Salió por cambio', QR_REEMPLAZADO: 'QR reemplazado',
+    // ECOMM-205
+    POSICION: 'Cambió de posición', IMPRESO: 'Etiquetas impresas', REIMPRESO: 'Etiquetas reimpresas',
 };
 
 export const COUNT_ACTION_TEXT: Record<CountLine['action'], string> = {

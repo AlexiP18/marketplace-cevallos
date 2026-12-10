@@ -53,6 +53,7 @@ test('revisión 2026-12-04: Propiedades y Variables en pestañas; variables en a
     assert.match(page, /<Accordion multiple value=\{variableGroups\}/);
     assert.match(page, /LABEL_FIELD_GROUPS\.filter\(group => group\.id !== 'GENERAL'\)\.map\(group => <AccordionItem key=\{group\.id\} value=\{group\.id\}>/);
     assert.match(page, /className="h-auto min-h-8 w-full justify-start gap-1\.5 whitespace-normal px-2 py-1\.5 text-left"/, 'el nombre se parte antes que salirse');
-    assert.match(page, /<span className="min-w-0 break-words">\{field\.label\}<\/span>\{required && <span className="shrink-0 /);
+    // ECOMM-205: la insignia «Obligatorio» va en el QR de alistamiento y en el código de barras.
+    assert.match(page, /<span className="min-w-0 break-words">\{field\.label\}<\/span>\{mandatory && <span className="shrink-0 /);
     assert.doesNotMatch(page, /variableTab/);
 });

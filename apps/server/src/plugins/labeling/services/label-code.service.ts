@@ -3,6 +3,7 @@ import { ID, RequestContext, TransactionalConnection, UserInputError } from '@ve
 import { randomUUID } from 'node:crypto';
 import { normalizeScannedCode } from '../../shared/scanned-code';
 import { LabelCode } from '../entities/label-code.entity';
+import { LabelPrint } from '../entities/label-print.entity';
 
 const REPLACED = 'Este QR fue reemplazado porque su etiqueta estaba dañada. Usa la etiqueta nueva del par.';
 
@@ -97,5 +98,30 @@ export class LabelCodeService {
         if (!label) throw new UserInputError('La etiqueta no está emitida o no pertenece a este almacén.');
         if (label.voidedAt) throw new UserInputError(REPLACED);
         return label;
+    }
+
+    /**
+     * ECOMM-205: deja constancia de una impresión de un lote ya emitido (quién y cuándo). La primera es la impresión del
+     * ingreso; las siguientes son reimpresiones con los mismos QR.
+     */
+    async recordPrint(ctx: RequestContext, batchId: string, labels: number) {
+        await this.connection.getRepository(ctx, LabelPrint).insert(new LabelPrint({ channelId: Number(ctx.channelId), batchId, actorUserId: Number(ctx.activeUserId), labels }));
+    }
+
+    /**
+     * ECOMM-205: impresiones de varios lotes del canal activo, de la más antigua a la más reciente, con el nombre de quien
+     * las pidió. Bodega lo usa para el historial del par y la lista de ingresos.
+     */
+    async prints(ctx: RequestContext, batchIds: string[]) {
+        if (!batchIds.length) return [];
+        const rows: Array<{ batchId: string; createdAt: Date; labels: number; actorName: string | null }> = await this.connection.getRepository(ctx, LabelPrint).query(
+            `SELECT p."batchId", p."createdAt", p.labels,
+                    COALESCE(NULLIF(trim(concat(a."firstName", ' ', a."lastName")), ''), u.identifier) AS "actorName"
+               FROM label_print p
+               LEFT JOIN "user" u ON u.id = p."actorUserId"
+               LEFT JOIN administrator a ON a."userId" = u.id
+              WHERE p."channelId" = $1 AND p."batchId" = ANY($2::uuid[])
+              ORDER BY p.id`, [Number(ctx.channelId), batchIds]);
+        return rows.map(row => ({ batchId: String(row.batchId), createdAt: row.createdAt, labels: Number(row.labels), actorName: row.actorName ?? '' }));
     }
 }

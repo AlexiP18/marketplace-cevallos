@@ -10,7 +10,9 @@ import {
 } from './control-queries';
 import { PAIR_QUERY_KEYS } from './pair-operations';
 import { RelabelNotice, UnreadableLabelsCard } from './relabel-card';
-import { fieldClass, messageOf, newRequestKey, placePairMutation, useWarehouseQuery } from './warehouse-queries';
+import { fieldClass, messageOf, newRequestKey, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
+import { positionInput, ShelfPositionFields } from './shelf-editor';
+import { WRITE_OFF_REASONS, WRITE_OFF_REASON_LABEL, type WriteOffReason } from '../adjustment-reasons';
 
 const ISOLATED = ['CUARENTENA', 'DANADO', 'IMPAR'];
 
@@ -98,6 +100,12 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
     const [busy, setBusy] = useState('');
     const [error, setError] = useState('');
     const [confirm, setConfirm] = useState<'PERDIDO' | 'ANULADO' | null>(null);
+    // ECOMM-205: motivo de la baja, y nivel y columna de la percha donde vuelve el par.
+    const [writeOffReason, setWriteOffReason] = useState<WriteOffReason | ''>('');
+    const [level, setLevel] = useState('');
+    const [column, setColumn] = useState('');
+    const { data: shelvesData } = useWarehouseQuery<{ warehouseShelves: Shelf[] }>('warehouse-shelves', shelvesQuery);
+    const chosenShelf = shelfFromInput((shelvesData?.warehouseShelves ?? []).filter(item => item.active), shelf);
     const isolated = ISOLATED.includes(info.state);
     const canIsolate = ['EN_PERCHA', 'EN_RECEPCION', 'ALISTADO', ...ISOLATED].includes(info.state);
 
@@ -109,6 +117,7 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
     const needReason = () => { if (reason.trim().length < 4) throw new Error('Escribe el motivo o la nota (al menos 4 caracteres).'); return reason.trim(); };
     // El motivo se pide antes de abrir la confirmación, no después.
     const askWriteOff = (state: 'PERDIDO' | 'ANULADO') => {
+        if (!writeOffReason) { setError('Elige el motivo de la baja: robo, daño, pérdida u otro.'); document.getElementById('control-writeoff-reason')?.focus(); return; }
         if (reason.trim().length < 4) { setError('Escribe el motivo de la baja (al menos 4 caracteres).'); document.getElementById('control-reason')?.focus(); return; }
         setError(''); setConfirm(state);
     };
@@ -117,7 +126,7 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
         return result.message;
     });
     const writeOff = (state: 'PERDIDO' | 'ANULADO') => run(state, async () => {
-        const result = (await api.mutate(writeOffMutation, { input: { code: info.code, state, reason: needReason() } }) as { writeOffWarehousePair: PairChange }).writeOffWarehousePair;
+        const result = (await api.mutate(writeOffMutation, { input: { code: info.code, state, reason: needReason(), reasonCode: writeOffReason } }) as { writeOffWarehousePair: PairChange }).writeOffWarehousePair;
         return result.message;
     });
     // ECOMM-202: la clave se conserva si falla, para que el reintento no emita otro QR.
@@ -132,11 +141,11 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
     };
     const restore = (event: FormEvent) => { event.preventDefault(); void run('restore', async () => {
         if (!shelf.trim()) throw new Error('Escanea la percha donde se guarda el par.');
-        const result = (await api.mutate(placePairMutation, { input: { code: info.code, shelf: shelf.trim() } }) as { placeWarehousePair: { shelfCode: string } }).placeWarehousePair;
-        return `El par volvió a ${result.shelfCode} y se vende otra vez.`;
+        const result = (await api.mutate(placePairMutation, { input: { code: info.code, shelf: shelf.trim(), ...positionInput(level, column) } }) as { placeWarehousePair: { shelfCode: string; position: string } }).placeWarehousePair;
+        return `El par volvió a ${result.shelfCode}${result.position ? ` ${result.position}` : ''} y se vende otra vez.`;
     }); };
     const registerReturn = (event: FormEvent) => { event.preventDefault(); void run('return', async () => {
-        const input = { code: info.code, reason: needReason(), shelf: returnTo === 'PERCHA' ? shelf.trim() || null : null, isolateAs: returnTo === 'CUARENTENA' ? isolateAs : null, replacementCode: replacement.trim() || null };
+        const input = { code: info.code, reason: needReason(), shelf: returnTo === 'PERCHA' ? shelf.trim() || null : null, ...(returnTo === 'PERCHA' ? positionInput(level, column) : {}), isolateAs: returnTo === 'CUARENTENA' ? isolateAs : null, replacementCode: replacement.trim() || null };
         if (returnTo === 'PERCHA' && !input.shelf) throw new Error('Escanea la percha donde se guarda el par devuelto.');
         const result = (await api.mutate(returnMutation, { input }) as { returnWarehousePair: { returned: PairChange; replacement: PairChange | null } }).returnWarehousePair;
         return [result.returned.message, result.replacement?.message].filter(Boolean).join(' ');
@@ -151,8 +160,10 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
             </div>
             <div className="space-y-1 text-right text-sm">
                 <span className={`inline-flex min-h-6 items-center rounded-full border px-2 font-medium ${stateTone(info.state)}`}>{STATE_TEXT[info.state] ?? info.state}</span>
-                {info.location && <p>Ubicación: <strong>{info.location}</strong></p>}
-                {info.orderCode && <p>Pedido: <strong>{info.orderCode}</strong></p>}
+                {info.location && <p>Ubicación: <strong>{info.location}{info.position ? ` ${info.position}` : ''}</strong></p>}
+                {info.relocationPending && <p className="font-medium">Por reubicar: volvió de un pedido cancelado</p>}
+                {info.orderCode && <p>Pedido: <strong>{info.orderCode}</strong>{info.orderPlacedAt ? ` del ${new Date(info.orderPlacedAt).toLocaleDateString('es-EC', { dateStyle: 'medium' })}` : ''}</p>}
+                {info.dispatchedAt && <p>Despachado el <strong>{new Date(info.dispatchedAt).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' })}</strong></p>}
             </div>
         </div>
 
@@ -171,10 +182,11 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
         {(isolated || info.state === 'PERDIDO') && <PermissionGuard requires="UpdateSeller"><form onSubmit={restore} className="space-y-2" aria-labelledby="control-restore">
             <h2 id="control-restore" className="text-sm font-semibold">{info.state === 'PERDIDO' ? 'El par apareció: guardarlo en una percha' : 'Volver a una percha'}</h2>
             <div className="flex flex-wrap items-center gap-2">
-                <input aria-label="Percha (QR o código)" className={`${fieldClass} max-w-xs`} value={shelf} onChange={event => setShelf(event.target.value)} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); return true; }} closeOnSuccess />
+                <input aria-label="Percha (QR o código)" className={`${fieldClass} max-w-xs`} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="SBS1:… o P-A01" autoComplete="off" />
+                <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
                 <Button type="submit" aria-busy={busy === 'restore'}>{busy === 'restore' ? 'Guardando…' : 'Guardar en la percha'}</Button>
             </div>
+            <ShelfPositionFields idPrefix="restore" shelf={chosenShelf} level={level} column={column} onLevel={setLevel} onColumn={setColumn} />
         </form></PermissionGuard>}
 
         {info.state === 'DESPACHADO' && <form onSubmit={registerReturn} className="space-y-3" aria-labelledby="control-return">
@@ -186,8 +198,9 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
             </fieldset>
             <div className="grid items-start gap-3 sm:grid-cols-2">
                 {returnTo === 'PERCHA'
-                    ? <div className="space-y-1"><label className="block text-sm" htmlFor="return-shelf">Percha (QR o código)</label><input id="return-shelf" className={fieldClass} value={shelf} onChange={event => setShelf(event.target.value)} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                        <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); return true; }} closeOnSuccess /></div>
+                    ? <div className="space-y-1"><label className="block text-sm" htmlFor="return-shelf">Percha (QR o código)</label><input id="return-shelf" className={fieldClass} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="SBS1:… o P-A01" autoComplete="off" />
+                        <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
+                        <ShelfPositionFields idPrefix="return" shelf={chosenShelf} level={level} column={column} onLevel={setLevel} onColumn={setColumn} /></div>
                     : <div className="space-y-1"><label className="block text-sm" htmlFor="return-isolate">Clasificación</label><select id="return-isolate" className={fieldClass} value={isolateAs} onChange={event => setIsolateAs(event.target.value)}>{ISOLATION_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>}
                 <div className="space-y-1"><label className="block text-sm" htmlFor="return-replacement">Par que sale por cambio (opcional)</label><input id="return-replacement" className={fieldClass} value={replacement} onChange={event => setReplacement(event.target.value)} placeholder="SBX1:…" autoComplete="off" />
                     <CodeScanner manual={false} kinds={['qr']} label="Leer el par de cambio" onCode={value => { setReplacement(value); return true; }} closeOnSuccess /></div>
@@ -197,6 +210,8 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
 
         {(info.state === 'EN_PERCHA' || info.state === 'EN_RECEPCION' || isolated) && <PermissionGuard requires="UpdateSeller"><section className="space-y-2" aria-labelledby="control-writeoff">
             <h2 id="control-writeoff" className="text-sm font-semibold">Dar de baja (descuenta del stock)</h2>
+            <label className="block max-w-xs text-sm" htmlFor="control-writeoff-reason">Motivo de la baja<select id="control-writeoff-reason" className={fieldClass} value={writeOffReason} onChange={event => setWriteOffReason(event.target.value as WriteOffReason | '')}>
+                <option value="">Elige el motivo</option>{WRITE_OFF_REASONS.map(code => <option key={code} value={code}>{WRITE_OFF_REASON_LABEL[code]}</option>)}</select></label>
             <div className="flex flex-wrap gap-2">
                 {info.state === 'EN_PERCHA' && <Button type="button" variant="destructive" onClick={() => askWriteOff('PERDIDO')}>Registrar como perdido</Button>}
                 {info.state !== 'EN_PERCHA' && <Button type="button" variant="destructive" onClick={() => askWriteOff('ANULADO')}>Anular el par</Button>}
@@ -228,7 +243,7 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
 
         <ConfirmDialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }} busy={busy === confirm}
             title={confirm === 'PERDIDO' ? 'Registrar el par como perdido' : 'Anular el par'}
-            description={`${info.sku}: se descuenta 1 par del stock${confirm === 'PERDIDO' ? '. Si aparece, se recupera guardándolo en una percha.' : ' y su QR deja de usarse. No se puede deshacer.'}`}
+            description={`${info.sku}${writeOffReason ? ` (${WRITE_OFF_REASON_LABEL[writeOffReason].toLowerCase()})` : ''}: se descuenta 1 par del stock${confirm === 'PERDIDO' ? '. Si aparece, se recupera guardándolo en una percha.' : ' y su QR deja de usarse. No se puede deshacer.'}`}
             confirmLabel={confirm === 'PERDIDO' ? 'Registrar como perdido' : 'Anular el par'} variant="destructive"
             onConfirm={() => { if (confirm) void writeOff(confirm); }} />
     </div>;

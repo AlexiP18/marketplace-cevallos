@@ -5,7 +5,7 @@ const path = require('node:path');
 require('reflect-metadata');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
 const { LabelTemplateService } = require('../src/plugins/labeling/services/label-template.service');
-const { designHasPickingQr, PICKING_QR_REQUIRED_MESSAGE } = require('../src/plugins/labeling/shared/label-fields');
+const { BARCODE_REQUIRED_MESSAGE, designHasPickingQr, PICKING_QR_REQUIRED_MESSAGE } = require('../src/plugins/labeling/shared/label-fields');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const area = field => ({ type: 'group', data: { field, grid: { fromColumn: 0, toColumn: 3, fromRow: 0, toRow: 3 } } });
@@ -25,7 +25,10 @@ test('ECOMM-168: el servidor no guarda una plantilla sin el QR de alistamiento',
     const input = objects => ({ name: 'Caja', widthMm: 70, heightMm: 40, design: JSON.stringify({ objects }) });
     await assert.rejects(service.save(ctx, input([area('talla')])), error => error.message === PICKING_QR_REQUIRED_MESSAGE);
     assert.equal(saved.length, 0);
-    await service.save(ctx, input([area('talla'), area('qr')]));
+    // ECOMM-205: con el QR pero sin el código de barras tampoco se guarda.
+    await assert.rejects(service.save(ctx, input([area('talla'), area('qr')])), error => error.message === BARCODE_REQUIRED_MESSAGE);
+    assert.equal(saved.length, 0);
+    await service.save(ctx, input([area('talla'), area('qr'), area('barcode')]));
     assert.equal(saved.length, 1);
 });
 

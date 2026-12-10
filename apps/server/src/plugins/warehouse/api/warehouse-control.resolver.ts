@@ -51,12 +51,12 @@ export class WarehouseControlResolver {
     @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
-    writeOffWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; state: string; reason: string }) { return this.control.writeOff(ctx, input); }
+    writeOffWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; state: string; reason: string; reasonCode: string }) { return this.control.writeOff(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    returnWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; shelf?: string | null; isolateAs?: string | null; reason: string; replacementCode?: string | null }) { return this.control.returnPair(ctx, input); }
+    returnWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; shelf?: string | null; level?: number | null; column?: number | null; isolateAs?: string | null; reason: string; replacementCode?: string | null }) { return this.control.returnPair(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()

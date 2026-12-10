@@ -1,6 +1,8 @@
 import QRCode from 'qrcode';
+import { layoutSummary } from '../shelf-layout';
 
-export type ShelfLabel = { code: string; description: string; scanCode: string };
+/** ECOMM-205: la etiqueta dice también los niveles y columnas, que se eligen en pantalla al ubicar. */
+export type ShelfLabel = { code: string; description: string; scanCode: string; levels?: number; columnsPerLevel?: number[] };
 
 const escape = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 
@@ -22,7 +24,7 @@ export async function printShelfLabels(shelves: ShelfLabel[]) {
         .code { font-size: 22pt; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; }
         .description { font-size: 10pt; margin-top: 2mm; overflow-wrap: anywhere; }
         .hint { font-size: 7pt; margin-top: 2mm; color: #333; }
-    </style></head><body><div class="sheet">${labels.map(label => `<div class="label"><img src="${label.qr}" alt="QR de la percha ${escape(label.code)}"><div><div class="code">${escape(label.code)}</div>${label.description ? `<div class="description">${escape(label.description)}</div>` : ''}<div class="hint">Percha. Escanea el QR o teclea el código.</div></div></div>`).join('')}</div></body></html>`);
+    </style></head><body><div class="sheet">${labels.map(label => `<div class="label"><img src="${label.qr}" alt="QR de la percha ${escape(label.code)}"><div><div class="code">${escape(label.code)}</div>${label.description ? `<div class="description">${escape(label.description)}</div>` : ''}${label.levels ? `<div class="description">${escape(layoutSummary({ levels: label.levels, columnsPerLevel: label.columnsPerLevel ?? [] }))}</div>` : ''}<div class="hint">Percha. Escanea el QR o teclea el código; el nivel y la columna se eligen en pantalla.</div></div></div>`).join('')}</div></body></html>`);
     tab.document.close();
     const images = Array.from(tab.document.images);
     await Promise.all(images.map(image => image.complete ? undefined : new Promise(resolve => { image.onload = image.onerror = resolve; })));

@@ -1,5 +1,5 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { showActionToast } from '../../shared/dashboard/action-toast';
@@ -8,7 +8,9 @@ import {
     type CountLine, type CountResult, type WarehouseCount,
 } from './control-queries';
 import { PAIR_QUERY_KEYS } from './pair-operations';
-import { fieldClass, messageOf, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
+import { fieldClass, messageOf, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
+import { positionInput, ShelfPositionFields } from './shelf-editor';
+import { isSimpleShelf, levelColumns } from '../shelf-layout';
 
 type ScanLog = { line: CountLine; repeated: boolean };
 
@@ -47,14 +49,19 @@ export function CycleCountCard() {
     const [log, setLog] = useState<ScanLog[]>([]);
     const [confirm, setConfirm] = useState<'apply' | 'cancel' | null>(null);
     const [applied, setApplied] = useState<WarehouseCount | null>(null);
+    // ECOMM-205: lo leído en la etiqueta de la percha y la posición a la que se traen los mal ubicados.
+    const [shelfScan, setShelfScan] = useState('');
+    const [level, setLevel] = useState('');
+    const [column, setColumn] = useState('');
+    const countedShelf = shelves.find(shelf => shelf.id === (current?.shelfId ?? shelfId));
 
     const refresh = () => Promise.all([...PAIR_QUERY_KEYS, 'warehouse-counts', 'warehouse-count', 'warehouse-isolated'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
 
-    async function start() {
-        if (!shelfId || busy) return;
+    async function start(id = shelfId) {
+        if (!id || busy) return;
         setBusy('start'); setError(''); setApplied(null);
         try {
-            const count = (await api.mutate(startCountMutation, { shelfId }) as { startWarehouseCount: WarehouseCount }).startWarehouseCount;
+            const count = (await api.mutate(startCountMutation, { shelfId: id }) as { startWarehouseCount: WarehouseCount }).startWarehouseCount;
             setActiveId(count.id); setLog([]);
             await refresh();
             input.current?.focus();
@@ -76,6 +83,30 @@ export function CycleCountCard() {
     }
     const submit = (event: FormEvent) => { event.preventDefault(); void scan(); };
 
+    /** ECOMM-205: el conteo empieza (o continúa) leyendo la etiqueta de la percha. */
+    function startFromLabel(value = shelfScan) {
+        const shelf = shelfFromInput(shelves, value);
+        if (!shelf) { setError('No hay una percha con ese código en este almacén. Lee el QR de su etiqueta.'); return; }
+        setShelfScan(''); setShelfId(shelf.id); setActiveId(''); setLog([]); setLevel(''); setColumn('');
+        void start(shelf.id);
+    }
+
+    /** ECOMM-205: trae a la percha contada un par registrado en otra ubicación (traslado de un clic). */
+    const positionReady = !countedShelf || isSimpleShelf(countedShelf) || (Boolean(level) && (!levelColumns(countedShelf, Number(level)) || Boolean(column)));
+    async function bringHere(lines: CountLine[]) {
+        if (!current || busy || !lines.length) return;
+        if (!positionReady) { setError(`Elige el nivel${countedShelf && level && levelColumns(countedShelf, Number(level)) ? ' y la columna' : ''} de ${current.shelfCode} donde quedan los pares.`); document.getElementById('count-level')?.focus(); return; }
+        setBusy(lines.length === 1 ? `move-${lines[0].code}` : 'move-all'); setError('');
+        let moved = 0;
+        try {
+            for (const line of lines) {
+                await api.mutate(placePairMutation, { input: { code: line.code, shelf: current.shelfScanCode, ...positionInput(level, column) } });
+                moved++;
+            }
+            showActionToast(moved === 1 ? `Par traído a ${current.shelfCode}.` : `${moved} pares traídos a ${current.shelfCode}.`, 'success');
+        } catch (cause) { setError(`${moved ? `Se trajeron ${moved}; ` : ''}${messageOf(cause)}`); } finally { setBusy(''); await refresh(); }
+    }
+
     async function close(kind: 'apply' | 'cancel') {
         if (!countId) return;
         setBusy(kind); setError('');
@@ -90,14 +121,22 @@ export function CycleCountCard() {
         } catch (cause) { setError(messageOf(cause)); } finally { setBusy(''); setConfirm(null); }
     }
 
-    const movable = current?.extra.filter(line => line.action === 'MOVER').length ?? 0;
+    const misplaced = current?.extra.filter(line => line.action === 'MOVER') ?? [];
+    const inconsistent = current?.extra.filter(line => line.action === 'ENCONTRADO' || line.action === 'REVISAR') ?? [];
+    const movable = misplaced.length;
     const found = current?.extra.filter(line => line.action === 'ENCONTRADO').length ?? 0;
     const review = current?.extra.filter(line => line.action === 'REVISAR') ?? [];
 
     return <Card><CardHeader><CardTitle>Conteo cíclico por percha</CardTitle></CardHeader><CardContent className="space-y-4">
         <p className="max-w-[65ch] text-sm text-muted-foreground">Elige una percha, escanea todos los pares que hay en ella y revisa las diferencias. Varias personas pueden escanear el mismo conteo. Las diferencias se aplican solo cuando el administrador lo confirma.</p>
+        <form onSubmit={event => { event.preventDefault(); startFromLabel(); }} className="flex flex-wrap items-end gap-2" data-count-shelf-scan>
+            <div className="min-w-0 flex-1 basis-48 space-y-1"><label className="block text-sm font-medium" htmlFor="count-shelf-label">Etiqueta de la percha</label>
+                <input id="count-shelf-label" className={fieldClass} value={shelfScan} onChange={event => setShelfScan(event.target.value)} placeholder="SBS1:… o P-A01" autoComplete="off" /></div>
+            <Button type="submit" variant="outline" aria-busy={busy === 'start'}>Contar esta percha</Button>
+            <CodeScanner manual={false} kinds={['qr']} label="Leer la percha con la cámara" onCode={value => { startFromLabel(value); return true; }} closeOnSuccess />
+        </form>
         <div className="flex flex-wrap items-end gap-2">
-            <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="count-shelf">Percha</label>
+            <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="count-shelf">O elige la percha</label>
                 <select id="count-shelf" className={`${fieldClass} w-auto min-w-48`} value={shelfId} onChange={event => { setShelfId(event.target.value); setActiveId(''); setLog([]); setApplied(null); }}>
                     <option value="">Elige una percha</option>
                     {shelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}{counts.some(count => count.state === 'ABIERTO' && count.shelfId === shelf.id) ? ' · conteo abierto' : ''}</option>)}
@@ -120,8 +159,20 @@ export function CycleCountCard() {
             {!!log.length && <ul aria-live="polite" className="space-y-1 text-sm">{log.map((item, index) => <li key={`${item.line.code}-${index}`}>
                 <span className="font-medium [overflow-wrap:anywhere]">{item.line.sku}</span> <span className="font-mono text-xs">…{item.line.code.slice(-8)}</span> · {item.repeated ? 'ya estaba contado' : COUNT_ACTION_TEXT[item.line.action]}</li>)}</ul>}
 
-            <CountLines title={`Faltan (${current.missing.length})`} empty="Todos los pares registrados en la percha están contados." lines={current.missing} />
-            <CountLines title={`Leídos fuera de lugar (${current.extra.length})`} empty="Ningún par leído pertenece a otra ubicación." lines={current.extra} />
+            {/* ECOMM-205: tres grupos al cerrar el conteo. */}
+            <CountLines title={`Faltantes (${current.missing.length})`} empty="Todos los pares registrados en la percha están contados." lines={current.missing}
+                hint="Registrados aquí y no leídos. Al aplicar, pasan a perdidos." />
+            <section className="space-y-2" data-count-misplaced>
+                <CountLines title={`Mal ubicados (${misplaced.length})`} empty="Ningún par leído está registrado en otra percha o en recepción." lines={misplaced}
+                    hint={`Están físicamente en ${current.shelfCode} pero registrados en otra ubicación. Tráelos con un clic o al aplicar.`}
+                    action={line => <Button type="button" size="sm" variant="outline" aria-busy={busy === `move-${line.code}`} onClick={() => void bringHere([line])}>{busy === `move-${line.code}` ? 'Trayendo…' : `Traer a ${current.shelfCode}`}</Button>} />
+                {misplaced.length > 0 && <div className="space-y-2 rounded-md border p-2">
+                    <ShelfPositionFields idPrefix="count" shelf={countedShelf} level={level} column={column} onLevel={setLevel} onColumn={setColumn} />
+                    {misplaced.length > 1 && <Button type="button" size="sm" aria-busy={busy === 'move-all'} onClick={() => void bringHere(misplaced.slice(0, VISIBLE_LINES))}>{busy === 'move-all' ? 'Trayendo…' : `Traer ${Math.min(misplaced.length, VISIBLE_LINES)} a ${current.shelfCode}`}</Button>}
+                </div>}
+            </section>
+            <CountLines title={`Sobrantes o inconsistentes (${inconsistent.length})`} empty="Ningún QR leído tiene un estado que no corresponde." lines={inconsistent}
+                hint="Están aquí físicamente pero su QR figura despachado, anulado, perdido, alistado, aislado o sin par. Revísalos en «Estado del par»." />
             {!!current.unserialized.length && <div role="status" className="space-y-1 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
                 <p><strong>{plural(current.unserialized.reduce((sum, row) => sum + row.pending, 0), 'par', 'pares')} sin QR en esta percha</strong> ({plural(current.unserialized.length, 'variante', 'variantes')}). No se comprueban escaneando; dales QR en «Recepción y perchas» para contarlos.</p>
                 <details><summary className="cursor-pointer">Ver variantes</summary><ul className="mt-1 space-y-0.5">{current.unserialized.map(row => <li key={row.sku} className="[overflow-wrap:anywhere]">{row.sku}: {row.pending}</li>)}</ul></details>
@@ -153,13 +204,15 @@ export function CycleCountCard() {
     </CardContent></Card>;
 }
 
-function CountLines({ title, empty, lines }: { title: string; empty: string; lines: CountLine[] }) {
+function CountLines({ title, empty, lines, hint, action }: { title: string; empty: string; lines: CountLine[]; hint?: string; action?: (line: CountLine) => ReactNode }) {
     return <section className="space-y-1"><h3 className="text-sm font-semibold">{title}</h3>
-        {!lines.length ? <p className="text-sm text-muted-foreground">{empty}</p> : <ul className="space-y-1 text-sm">{lines.slice(0, VISIBLE_LINES).map(line => <li key={line.code} className="flex flex-wrap gap-x-2 [overflow-wrap:anywhere]">
+        {hint && lines.length > 0 && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {!lines.length ? <p className="text-sm text-muted-foreground">{empty}</p> : <ul className="space-y-1 text-sm">{lines.slice(0, VISIBLE_LINES).map(line => <li key={line.code} className="flex flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
             <span className="font-medium">{line.sku}</span>
             <span className="font-mono text-xs leading-5">…{line.code.slice(-8)}</span>
             <span className="text-muted-foreground">{line.state ? STATE_TEXT[line.state] ?? line.state : 'sin par'}{line.location ? ` en ${line.location}` : ''}</span>
             <span>· {COUNT_ACTION_TEXT[line.action]}</span>
+            {action?.(line)}
         </li>)}{lines.length > VISIBLE_LINES && <li className="text-muted-foreground">y {lines.length - VISIBLE_LINES} más</li>}</ul>}
     </section>;
 }

@@ -1,6 +1,8 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, useChannel, useQueryClient } from '@vendure/dashboard';
 import { type FormEvent, useRef, useState } from 'react';
-import { PairPlacementCard, ReceiptNotice, RecentReceiptsCard, SerializationCard } from './pair-operations';
+import { PairPlacementCard, ReceiptNotice, RecentReceiptsCard, RelocationTasksCard, SerializationCard } from './pair-operations';
+import { readShelfLayout, ShelfEditorDialog, ShelfLayoutFields } from './shelf-editor';
+import { layoutSummary } from '../shelf-layout';
 import { ADJUSTMENT_REASONS, ADJUSTMENT_REASON_LABEL, minimumAdjustmentNote, type AdjustmentReason } from '../adjustment-reasons';
 import { printShelfLabels } from './shelf-labels';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
@@ -50,6 +52,11 @@ export function ReceiptsView() {
     const [placeSource, setPlaceSource] = useState('');
     const [moveSource, setMoveSource] = useState('');
     const [stockFilter, setStockFilter] = useState('');
+    // ECOMM-205: forma de la percha nueva, la percha en edición y el QR que «Por reubicar» manda a la tarjeta de ubicación.
+    const [newLevels, setNewLevels] = useState('1');
+    const [newColumns, setNewColumns] = useState('');
+    const [editing, setEditing] = useState<Shelf | null>(null);
+    const [presetCode, setPresetCode] = useState('');
     const filteredStock = (stockData?.warehouseInventory ?? []).filter(row => !stockFilter || `${row.sku} ${row.variantName}`.toLowerCase().includes(stockFilter.toLowerCase()));
     const unlocatedRows = unlocatedData?.warehouseUnlocatedStock ?? [];
     const unlocatedPairs = unlocatedRows.reduce((sum, row) => sum + Math.max(0, row.onHand - row.allocated), 0);
@@ -92,10 +99,12 @@ export function ReceiptsView() {
         event.preventDefault();
         const form = event.currentTarget;
         const data = new FormData(form);
+        const { layout, error } = readShelfLayout(newLevels, newColumns);
+        if (!layout) { setFailure(error); return; }
         setBusy(true); setMessage(''); setFailure('');
         try {
-            await api.mutate(createShelfMutation, { input: { code: String(data.get('code') || ''), description: String(data.get('description') || ''), sourceLocationId: String(data.get('sourceLocationId') || '') || undefined } });
-            form.reset(); await Promise.all(['warehouse-shelves', 'warehouse-inventory', 'warehouse-unlocated', 'warehouse-picking'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
+            await api.mutate(createShelfMutation, { input: { code: String(data.get('code') || ''), description: String(data.get('description') || ''), sourceLocationId: String(data.get('sourceLocationId') || '') || undefined, levels: layout.levels, columnsPerLevel: layout.columnsPerLevel } });
+            form.reset(); setNewLevels('1'); setNewColumns(''); await Promise.all(['warehouse-shelves', 'warehouse-inventory', 'warehouse-unlocated', 'warehouse-picking'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
             setMessage(data.get('sourceLocationId') ? 'Ubicación vinculada a la percha; se conservaron las existencias, reservas e historial.' : 'Percha creada.');
         } catch (error) { setFailure(messageOf(error)); } finally { setBusy(false); }
     }
@@ -166,11 +175,13 @@ export function ReceiptsView() {
             <Card data-tour="shelves"><CardHeader><CardTitle>Perchas y ubicaciones</CardTitle></CardHeader><CardContent className="space-y-4">
                 <PermissionGuard requires="UpdateSeller"><form onSubmit={event => void createShelf(event)} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
                     <label className="text-sm">Código<input name="code" className={fieldClass} placeholder="P-A01" required maxLength={60} /></label>
-                    <label className="text-sm">Descripción<input name="description" className={fieldClass} placeholder="Fila A, nivel 1" maxLength={255} /></label>
+                    <label className="text-sm">Descripción<input name="description" className={fieldClass} placeholder="Pasillo A, junto a la puerta" maxLength={255} /></label>
+                    <div className="sm:col-span-3"><ShelfLayoutFields idPrefix="new-shelf" levels={newLevels} columns={newColumns} onLevels={setNewLevels} onColumns={setNewColumns} /></div>
                     <label className="text-sm sm:col-span-2">Ubicación anterior (opcional)<select name="sourceLocationId" className={fieldClass}><option value="">Crear una ubicación nueva</option>{Array.from(new Map((unlocatedData?.warehouseUnlocatedStock || []).map(row => [row.sourceLocationId, row])).values()).map(row => <option key={row.sourceLocationId} value={row.sourceLocationId}>{row.sourceName}</option>)}</select><span className="mt-1 block text-xs text-muted-foreground">Vincula una ubicación existente para conservar sus pares y reservas sin mover ni duplicar stock.</span></label><Button type="submit" disabled={busy} className="self-end">Agregar</Button>
                 </form></PermissionGuard>
                 {!!shelvesData?.warehouseShelves.some(shelf => shelf.active) && <div className="flex flex-wrap items-center gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void printShelfLabels(shelvesData.warehouseShelves.filter(shelf => shelf.active)).then(opened => { if (!opened) setFailure('El navegador bloqueó la pestaña de impresión. Permite ventanas emergentes para imprimir.'); })}>Imprimir etiquetas de perchas</Button><span className="text-xs text-muted-foreground">Cada etiqueta lleva el QR de la percha para ubicar, trasladar y alistar sin elegirla en una lista.</span></div>}
-                <div className="max-h-72 overflow-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-muted/50"><tr><th className="p-2 text-left">Percha</th><th className="p-2 text-left">Descripción</th><th className="p-2 text-right">Pares</th></tr></thead><tbody>{shelvesData?.warehouseShelves.map(shelf => <tr key={shelf.id} className="border-t"><td className="p-2 font-medium">{shelf.code}</td><td className="p-2">{shelf.description || '-'}</td><td className="p-2 text-right">{shelf.pairs}</td></tr>)}</tbody></table></div>
+                <div className="max-h-72 overflow-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-muted/50"><tr><th className="p-2 text-left">Percha</th><th className="p-2 text-left">Descripción</th><th className="p-2 text-left">Forma</th><th className="p-2 text-right">Pares</th><PermissionGuard requires="UpdateSeller"><th className="p-2"><span className="sr-only">Acciones</span></th></PermissionGuard></tr></thead><tbody>{shelvesData?.warehouseShelves.map(shelf => <tr key={shelf.id} className="border-t"><td className="p-2 font-medium">{shelf.code}</td><td className="p-2">{shelf.description || '-'}</td><td className="p-2 text-xs">{layoutSummary(shelf)}</td><td className="p-2 text-right">{shelf.pairs}</td><PermissionGuard requires="UpdateSeller"><td className="p-2 text-right"><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(shelf)} aria-label={`Editar la percha ${shelf.code}`}>Editar</Button></td></PermissionGuard></tr>)}</tbody></table></div>
+                {editing && <ShelfEditorDialog shelf={editing} onClose={() => setEditing(null)} onSaved={text => { setEditing(null); setMessage(text); void Promise.all(['warehouse-shelves', 'warehouse-shelf-map'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] }))); }} />}
             </CardContent></Card>
             <Card data-tour="stock-movement"><CardHeader><CardTitle>Registrar movimiento físico</CardTitle></CardHeader><CardContent>
                 <form onSubmit={event => void postStock(event)} className="space-y-3">
@@ -186,7 +197,8 @@ export function ReceiptsView() {
                 {receipt && <div className="mt-3"><ReceiptNotice result={receipt} onClose={() => setReceipt(null)} /></div>}
             </CardContent></Card>
         </div>
-        <PairPlacementCard />
+        <RelocationTasksCard onPlace={code => { setPresetCode(code); document.querySelector('[data-pair-placement]')?.scrollIntoView({ block: 'start' }); }} />
+        <PairPlacementCard presetCode={presetCode} onPresetUsed={() => setPresetCode('')} />
         <RecentReceiptsCard />
         <SerializationCard />
         <PermissionGuard requires="UpdateSeller">{!!unlocatedData?.warehouseUnlocatedStock.length && <Card><CardHeader><CardTitle>Stock anterior sin percha</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">Ubica pares ya registrados. Este traslado conserva el total de existencias y excluye pares reservados.</p><form onSubmit={event => void placeStock(event)} className="grid gap-3 sm:grid-cols-4"><div className="sm:col-span-4"><CodeScanner onCode={scanForPlacement} label="Escanear etiqueta para ubicar" /></div><label className="text-sm">Origen<select name="source" className={fieldClass} required value={placeSource} onChange={event => setPlaceSource(event.target.value)}><option value="">Selecciona variante</option>{unlocatedData.warehouseUnlocatedStock.map(row => <option key={`${row.variantId}:${row.sourceLocationId}`} value={`${row.variantId}:${row.sourceLocationId}`}>{row.sku} · {row.sourceName} · {row.onHand - row.allocated} libres</option>)}</select></label><label className="text-sm">Percha de destino<select name="shelfId" className={fieldClass} required><option value="">Selecciona percha</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">Pares<input name="quantity" type="number" min="1" step="1" className={fieldClass} required /></label><Button type="submit" className="self-end" disabled={busy}>Ubicar pares</Button></form></CardContent></Card>}</PermissionGuard>

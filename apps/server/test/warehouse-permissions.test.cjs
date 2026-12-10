@@ -14,11 +14,15 @@ const expected = {
         'warehouseCommunityDispatch', 'handOverWarehouseCommunityOrder', 'addWarehouseCommunityDocument', 'dispatchWarehouseCommunityShipment'],
     ReadOrder: ['warehouseShelves', 'warehouseInventory', 'warehouseScanLookup', 'warehousePickOrders', 'warehouseKardex', 'warehouseKardexActors',
         // ECOMM-158: trabajo pendiente para el aviso de entrada; el servicio solo cuenta comprobantes a quien puede revisarlos.
-        'warehousePendingWork'],
+        'warehousePendingWork',
+        // ECOMM-205: mapa de perchas, tabla de cajas y cajas por reubicar (solo lectura, todo el personal del almacén).
+        'warehouseShelfMap', 'warehousePairs', 'warehouseRelocationTasks'],
     ReadProduct: ['warehouseUnlocatedStock', 'receiveWarehouseStock', 'moveWarehouseStock', 'scanWarehousePair',
         // ECOMM-200: serialización, ubicación por escaneo e ingresos con su lote de etiquetas (administrador y bodeguero).
         'serializeWarehouseStock', 'placeWarehousePair', 'warehouseSerializationPending', 'warehouseReceipts'],
-    UpdateSeller: ['createWarehouseShelf', 'placeWarehouseStock', 'adjustWarehouseStock'],
+    UpdateSeller: ['createWarehouseShelf', 'placeWarehouseStock', 'adjustWarehouseStock',
+        // ECOMM-205: niveles y columnas de una percha (solo el administrador).
+        'updateWarehouseShelf'],
 };
 
 test('cada operación de bodega exige el permiso de su rol y no solo Authenticated', () => {

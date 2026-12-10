@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, EyeOff, Filter, Layers, ListChecks, Loader2, PackagePlus, Pin, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
+import { MAX_REPRINT_BATCHES, receiptReprintSearch, type ReceiptReprintEntry } from '../../../labeling/shared/receipt-reprint';
 import { ConfirmDialog } from '../../../shared/dashboard/confirm-dialog';
 import { useFootwearVariantOptions } from './create-footwear-variant';
 import { StockCell } from './variant-matrix-table';
@@ -48,10 +49,16 @@ import {
 } from './variant-grid';
 
 const shelvesListQuery = `query FootwearReceiptShelves { warehouseShelves { id code description active } }`;
-const receiveMutation = `mutation ReceiveFootwearStock($input: WarehouseStockInput!) { receiveWarehouseStock(input: $input) { variantId onHand } }`;
+// ECOMM-205: desde las fases de Bodega (ECOMM-200) el ingreso usa WarehouseReceiveInput y devuelve el lote de etiquetas.
+const receiveMutation = `mutation ReceiveFootwearStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId onHand labelBatchId pairs repeated } }`;
+type ReceiveResult = { variantId: string; onHand: number; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null };
 type Shelf = { id: string; code: string; description: string; active: boolean };
 /** Valor del selector de percha para crear variantes sin ingresar pares. */
 const ONLY_CREATE = 'only-create';
+/** ECOMM-205: los pares quedan en recepción con su QR; se imprimen las etiquetas y se ubican escaneando percha y posición. */
+const RECEPTION = 'reception';
+/** Clave de un ingreso para que un reintento no sume dos veces (Bodega la guarda con el ingreso). */
+const newRequestKey = () => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 /**
  * ECOMM-203: columnas que quedan fijas al desplazar la tabla a lo ancho; se recuerdan en este navegador. ECOMM-204: hasta
@@ -194,6 +201,9 @@ export function EditableFootwearVariantMatrix() {
     const [deleting, setDeleting] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [message, setMessage] = useState('');
+    // ECOMM-205: ingresos del último guardado, para imprimir las etiquetas de todas sus cajas en un PDF.
+    const [printable, setPrintable] = useState<ReceiptReprintEntry[]>([]);
+    const requestKeys = useRef(new Map<string, string>());
     const [failure, setFailure] = useState('');
     // ECOMM-199: antes de la tabla se elige qué combinaciones manejar; `null` mientras no se haya elegido.
     const [choice, setChoice] = useState<CombinationChoice | null>(null);
@@ -311,10 +321,12 @@ export function EditableFootwearVariantMatrix() {
             return quantity > 0 ? [{ row, size, quantity, variant: variantForCell(gridVariants, cellOptionIds(row, size)) }] : [];
         }));
         if (!cells.length) { setFailure('Escribe cuántos pares ingresan en al menos una celda.'); return; }
-        if (!shelfId) { setFailure('Elige la percha donde ingresan los pares, o «Solo crear variantes».'); return; }
+        if (!shelfId) { setFailure('Elige dónde ingresan los pares: en recepción, en una percha, o «Solo crear variantes».'); return; }
         const toCreate = cells.filter(cell => !cell.variant);
         if (toCreate.some(cell => priceOf(cell) < 0)) { setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes en la ficha del producto.'); return; }
         setSaving(true);
+        setPrintable([]);
+        const receipts: ReceiptReprintEntry[] = [];
         let created = 0;
         let received = 0;
         let pairs = 0;
@@ -332,7 +344,11 @@ export function EditableFootwearVariantMatrix() {
                     const variantId = variantIds.get(key);
                     if (!variantId) continue;
                     setProgress(`Ingresando ${received + 1} de ${cells.length}…`);
-                    await api.mutate(receiveMutation, { input: { variantId, shelfId, quantity: cell.quantity, reason: `Ingreso desde Variantes de ${product.name}`.slice(0, 500) } });
+                    // Una clave por celda: si el envío falla y se reintenta, el servidor no suma dos veces.
+                    if (!requestKeys.current.has(key)) requestKeys.current.set(key, newRequestKey());
+                    const result = (await api.mutate(receiveMutation, { input: { variantId, shelfId: shelfId === RECEPTION ? null : shelfId, quantity: cell.quantity, reason: `Ingreso desde Variantes de ${product.name}`.slice(0, 500), requestKey: requestKeys.current.get(key) } }) as { receiveWarehouseStock: ReceiveResult }).receiveWarehouseStock;
+                    requestKeys.current.delete(key);
+                    if (result.labelBatchId && result.pairs) receipts.push({ batch: result.labelBatchId, variantId: String(variantId), pairs: result.pairs });
                     received += 1;
                     pairs += cell.quantity;
                     setQuantities(current => { const next = { ...current }; delete next[key]; return next; });
@@ -340,13 +356,15 @@ export function EditableFootwearVariantMatrix() {
             } else {
                 setQuantities({});
             }
-            const parts = [created ? `creaste ${created === 1 ? '1 variante' : `${created} variantes`}` : '', pairs ? `ingresaste ${pairs === 1 ? '1 par' : `${pairs} pares`} en ${shelf?.code ?? 'la percha'}` : ''].filter(Boolean);
+            const parts = [created ? `creaste ${created === 1 ? '1 variante' : `${created} variantes`}` : '', pairs ? `ingresaste ${pairs === 1 ? '1 par' : `${pairs} pares`} ${shelfId === RECEPTION ? 'en recepción' : `en ${shelf?.code ?? 'la percha'}`}` : ''].filter(Boolean);
             setMessage(parts.length ? `Listo: ${parts.join(' y ')}.` : 'Sin cambios.');
         } catch (cause) {
             const detail = cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : 'Error desconocido.';
             const done = [created ? `${created === 1 ? 'se creó 1 variante' : `se crearon ${created} variantes`}` : '', received ? `${received === 1 ? 'entró 1 celda' : `entraron ${received} celdas`}` : ''].filter(Boolean).join(' y ');
             setFailure(`No se completó el ingreso${done ? ` (${done}; esas celdas ya no aparecen con cantidad)` : ''}: ${detail}`);
         } finally {
+            // ECOMM-205: las etiquetas de lo que sí entró se pueden imprimir aunque el guardado se haya cortado.
+            setPrintable(receipts.slice(0, MAX_REPRINT_BATCHES));
             setSaving(false);
             setProgress('');
             await refreshAll();
@@ -420,14 +438,17 @@ export function EditableFootwearVariantMatrix() {
             </div>
             <label className="block text-sm font-medium">Percha de ingreso
                 <select value={shelfId} onChange={event => setShelfId(event.target.value)} disabled={busy} className="mt-1 h-9 w-full rounded-md border bg-background px-3" data-receipt-shelf>
-                    <option value="">Elegir percha…</option>
+                    <option value="">Elegir dónde ingresan…</option>
+                    {shelves !== null && <option value={RECEPTION}>En recepción: imprimir etiquetas y ubicar escaneando</option>}
                     {(shelves ?? []).map(item => <option key={item.id} value={item.id}>{item.code}{item.description ? ` · ${item.description}` : ''}</option>)}
                     <option value={ONLY_CREATE}>Solo crear variantes (sin ingresar pares)</option>
                 </select>
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">
                     {shelves === null ? 'Tu rol no consulta perchas: solo puedes crear variantes.'
                         : shelves && !shelves.length ? <>Aún no tienes perchas. <Link to="/warehouse/receipts" className="underline">Crea una en Recepción y perchas</Link>.</>
-                        : onlyCreate ? 'Cada celda con un número crea su variante sin stock.' : 'Cada ingreso queda en el kardex como recepción.'}
+                        : onlyCreate ? 'Cada celda con un número crea su variante sin stock.'
+                        : shelfId === RECEPTION ? 'Cada par recibe su QR y espera en recepción (no se vende) hasta ubicarlo escaneando la percha, el nivel y la columna.'
+                        : 'Cada ingreso queda en el kardex como recepción. Cada par recibe su QR.'}
                 </span>
             </label>
         </div>
@@ -549,6 +570,13 @@ export function EditableFootwearVariantMatrix() {
             <Button type="button" variant="outline" disabled={busy || !Object.keys(quantities).length} onClick={() => setQuantities({})}>Limpiar cantidades</Button>
             <Link to="/warehouse/receipts" className="text-sm underline">Gestionar stock por percha</Link>
         </div>
+        {printable.length > 0 && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-receipt-labels>
+            <p className="min-w-0 flex-1 basis-64"><strong>{printable.reduce((sum, entry) => sum + entry.pairs, 0)} cajas con QR</strong> en {printable.length === 1 ? '1 variante' : `${printable.length} variantes`}. Imprime sus etiquetas (código de barras con el SKU y QR del par) y pégalas en las cajas{shelfId === RECEPTION ? '; después ubícalas escaneando la percha' : ''}.</p>
+            <div className="flex flex-wrap items-center gap-2">
+                <Link to="/etiquetas" search={receiptReprintSearch(printable) as never} className="inline-flex min-h-9 items-center rounded-md bg-primary px-3 font-medium text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Imprimir etiquetas de las cajas</Link>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setPrintable([])}>Cerrar aviso</Button>
+            </div>
+        </div>}
         <GridSummaryView summary={summary} sizes={chosenSizes} rows={rows} outside={outside} />
         {choosing && <Dialog open onOpenChange={open => { if (!open) setChoosing(false); }}>
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">{chooser(true)}</DialogContent>

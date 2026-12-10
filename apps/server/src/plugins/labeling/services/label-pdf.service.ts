@@ -12,7 +12,8 @@ import { SellerProfile } from '../../multivendor/entities/seller-profile.entity'
 import { LABELING_OPTIONS, LabelingOptions } from '../labeling.options';
 import { LabelCodeService } from './label-code.service';
 import { labelFields, labelSheetMetrics, renderLabelBase, LabelVariant } from '../shared/label-renderer';
-import { isLabelField, validLabelLink } from '../shared/label-fields';
+import { isLabelField, missingRequiredField, validLabelLink } from '../shared/label-fields';
+import { MAX_REPRINT_BATCHES } from '../shared/receipt-reprint';
 import { labelBusiness } from './label-business';
 import { code128Options, QR_OPTIONS } from '../shared/label-symbols';
 
@@ -51,6 +52,9 @@ export class LabelPdfService {
             if (image && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new UserInputError('Las imágenes fijas deben ser PNG, JPG o WebP incorporados en la plantilla.');
             if (object.type === 'image' && object.src && !object.data?.image) throw new UserInputError('Vuelve a incorporar la imagen fija en su área.');
         }
+        // ECOMM-205: una plantilla sin el QR de alistamiento o sin el código de barras no imprime hasta que se agreguen.
+        const missing = missingRequiredField(design.objects);
+        if (missing) throw new UserInputError(missing);
         labelSheetMetrics(input.draft, input.layout);
         if (!Array.isArray(input.items) || !input.items.length || input.items.length > 1000 || input.items.some((item: any) => !Number.isInteger(item.quantity) || item.quantity < 0 || ![1, 2].includes(item.copiesPerPair ?? 1))) throw new UserInputError('Las cantidades de etiquetas no son válidas.');
         const total = input.items.reduce((sum: number, item: any) => sum + item.quantity, 0);
@@ -65,6 +69,7 @@ export class LabelPdfService {
      * para que la impresión nunca cree códigos sin par.
      */
     private async batchFor(ctx: RequestContext, input: any) {
+        if (input.reprintBatches != null) return this.receiptBatches(ctx, input);
         if (input.reprintBatch == null) return randomUUID();
         if (typeof input.reprintBatch !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(input.reprintBatch)) throw new UserInputError('El lote de etiquetas no es válido.');
         const batch = await this.labelCodes.batchSummary(ctx, input.reprintBatch);
@@ -73,8 +78,35 @@ export class LabelPdfService {
         const items = input.items.filter((item: any) => item.quantity > 0);
         const pairs = items.reduce((sum: number, item: any) => sum + Math.ceil(item.quantity / (item.copiesPerPair === 2 ? 2 : 1)), 0);
         if (items.some((item: any) => String(item.variantId) !== batch.variantId) || pairs > batch.count) throw new UserInputError(`Este ingreso tiene ${batch.count} pares: pide como máximo una etiqueta por par (o dos si imprimes dos por par).`);
+        // ECOMM-205: cada impresión de un ingreso queda registrada (quién, cuándo y cuántas etiquetas).
+        await this.labelCodes.recordPrint(ctx, input.reprintBatch, items.reduce((sum: number, item: any) => sum + item.quantity, 0));
         return input.reprintBatch as string;
     }
+    /**
+     * ECOMM-205: un PDF con los QR ya emitidos de varios ingresos (uno por variante, como los de la tabla de
+     * combinaciones). Cada variante con etiquetas debe tener su ingreso y no puede pedir más pares de los que tiene.
+     * Cada ingreso deja su registro de impresión. El lote del trabajo no emite códigos.
+     */
+    private async receiptBatches(ctx: RequestContext, input: any) {
+        const entries = input.reprintBatches;
+        if (!Array.isArray(entries) || !entries.length || entries.length > MAX_REPRINT_BATCHES
+            || entries.some((entry: any) => typeof entry?.batch !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(entry.batch))) throw new UserInputError('Los lotes de etiquetas no son válidos.');
+        const byVariant = new Map<string, string>(entries.map((entry: any) => [String(entry.variantId), entry.batch]));
+        const items = input.items.filter((item: any) => item.quantity > 0);
+        const prints: Array<[string, number]> = [];
+        for (const item of items) {
+            const batchId = byVariant.get(String(item.variantId));
+            const batch = batchId ? await this.labelCodes.batchSummary(ctx, batchId) : null;
+            if (!batch || batch.variantId !== String(item.variantId)) throw new UserInputError('Una de las variantes no tiene un ingreso con etiquetas en este almacén.');
+            const pairs = Math.ceil(item.quantity / (item.copiesPerPair === 2 ? 2 : 1));
+            if (pairs > batch.count) throw new UserInputError(`Un ingreso tiene ${batch.count} pares: pide como máximo una etiqueta por par (o dos si imprimes dos por par).`);
+            prints.push([batchId!, item.quantity]);
+        }
+        // Se registra solo cuando todos los ingresos pasaron la revisión.
+        for (const [batchId, labels] of prints) await this.labelCodes.recordPrint(ctx, batchId, labels);
+        return randomUUID();
+    }
+
     /**
      * Foto o logo para la etiqueta. ECOMM-142: se reduce a 800 px (la etiqueta se dibuja a 12 px por mm) y se guarda en
      * caché durante el trabajo: las variantes de un producto comparten foto y todas comparten el logo.
@@ -146,6 +178,8 @@ export class LabelPdfService {
             const toMmX = metrics.labelWidthMm / (input.draft.widthMm * 4);
             const toMmY = metrics.labelHeightMm / (input.draft.heightMm * 4);
             const capacity = input.layout.columns * input.layout.rows;
+            // ECOMM-205: con varios ingresos, cada variante imprime los QR de su propio lote desde el primero.
+            const ownBatch = new Map<string, string>((input.reprintBatches ?? []).map((entry: any) => [String(entry.variantId), entry.batch]));
             for (const item of input.items) {
                 if (!item.quantity) continue;
                 const raw = await this.variants.findOne(ctx, item.variantId, ['product', 'product.featuredAsset', 'featuredAsset', 'options.group', 'options.translations']);
@@ -155,8 +189,9 @@ export class LabelPdfService {
                 const base = await renderLabelBase(draft, variant, { barcode: `data:image/png;base64,${barcode}` });
                 const baseImage = openImage(Buffer.from(base.image.split(',')[1], 'base64'));
                 const perPair = item.copiesPerPair === 2 ? 2 : 1;
-                const codes = await this.labelCodes.issueMany(ctx, variant.id, input.batchCode, pairIndex, Math.ceil(item.quantity / perPair));
-                pairIndex += codes.length;
+                const receiptBatch = ownBatch.get(String(item.variantId));
+                const codes = await this.labelCodes.issueMany(ctx, variant.id, receiptBatch ?? input.batchCode, receiptBatch ? 0 : pairIndex, Math.ceil(item.quantity / perPair));
+                if (!receiptBatch) pairIndex += codes.length;
                 let qrImage: Buffer | null = null;
                 for (let copy = 0; copy < item.quantity; copy++) {
                     if (copy % perPair === 0 && base.qr.length) qrImage = openImage(await bwipjs.toBuffer({ ...QR_OPTIONS, text: codes[copy / perPair | 0] }));

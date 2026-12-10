@@ -9,12 +9,14 @@ import { WarehousePickScan } from '../entities/warehouse-pick-scan.entity';
 import { WarehouseReceptionArea } from '../entities/warehouse-reception-area.entity';
 import { WarehouseShelf } from '../entities/warehouse-shelf.entity';
 import { ISOLATED_STATES, PAIR_STATE_LABEL, isIsolated, pairStateAdvice, type IsolatedState } from '../pair-states';
+import { WRITE_OFF_REASON_LABEL, isWriteOffReason, type KardexReason } from '../adjustment-reasons';
+import { positionCode } from '../shelf-layout';
 import { WarehousePairService } from './warehouse-pair.service';
 import { WarehouseService } from './warehouse.service';
 
 type IsolateInput = { code: string; state: string; reason: string };
-type WriteOffInput = { code: string; state: string; reason: string };
-type ReturnInput = { code: string; shelf?: string | null; isolateAs?: string | null; reason: string; replacementCode?: string | null };
+type WriteOffInput = { code: string; state: string; reason: string; reasonCode?: string | null };
+type ReturnInput = { code: string; shelf?: string | null; level?: number | null; column?: number | null; isolateAs?: string | null; reason: string; replacementCode?: string | null };
 /** Qué pasa con un QR leído en un conteo: contado aquí, falta, otra ubicación que se trae aquí, perdido que apareció, o algo que revisar. */
 type CountAction = 'CONTADO' | 'FALTA' | 'MOVER' | 'ENCONTRADO' | 'REVISAR';
 
@@ -43,11 +45,16 @@ export class WarehouseControlService {
         const [named] = await this.connection.getRepository(ctx, WarehousePair).query(
             'SELECT name FROM product_variant_translation WHERE "baseId" = $1 ORDER BY ("languageCode" = $2) DESC LIMIT 1', [Number(variant.id), ctx.languageCode]);
         const name: string = named?.name || variant.sku;
-        const orderCode = pair?.orderLineId ? (await this.connection.getRepository(ctx, OrderLine).findOne({ where: { id: pair.orderLineId }, relations: ['order'] }))?.order?.code ?? null : null;
+        const order = pair?.orderLineId ? (await this.connection.getRepository(ctx, OrderLine).findOne({ where: { id: pair.orderLineId }, relations: ['order'] }))?.order ?? null : null;
         return {
             code: label.code, variantId: String(variant.id), sku: variant.sku, variantName: name,
             state: pair?.state ?? 'SIN_PAR', stateLabel: pair ? PAIR_STATE_LABEL[pair.state] : 'sin par registrado (stock anterior)',
-            location: pair ? await this.locationName(ctx, pair.stockLocationId) : null, orderCode,
+            location: pair ? await this.locationName(ctx, pair.stockLocationId) : null, orderCode: order?.code ?? null,
+            // ECOMM-205: posición en la percha, tarea por reubicar y fechas del pedido para la devolución.
+            position: pair ? positionCode({ level: pair.shelfLevel, column: pair.shelfColumn }) : '',
+            relocationPending: Boolean(pair?.relocationPendingAt),
+            orderPlacedAt: order ? order.orderPlacedAt ?? order.createdAt : null,
+            dispatchedAt: pair?.state === 'DESPACHADO' ? await this.pairs.dispatchedAt(ctx, pair.id) : null,
             events: (await this.pairs.history(ctx, label.id)).map(event => ({ ...event, note: event.note ?? '' })),
         };
     }
@@ -96,6 +103,9 @@ export class WarehouseControlService {
     async writeOff(ctx: RequestContext, input: WriteOffInput) {
         await this.warehouse.actor(ctx, ['ADMINISTRADOR']);
         if (input.state !== 'PERDIDO' && input.state !== 'ANULADO') throw new UserInputError('Elige si el par está perdido o se anula.');
+        // ECOMM-205: la baja lleva un código de motivo (robo, daño, pérdida u otro) que queda en el kardex.
+        if (!isWriteOffReason(input.reasonCode)) throw new UserInputError('Elige el motivo de la baja: robo, daño, pérdida u otro.');
+        const reasonCode = input.reasonCode;
         const reason = this.reason(input.reason, 'Justifica la baja del par (de 4 a 400 caracteres).');
         const { label, pair } = await this.lockPair(ctx, input.code);
         if (pair.state === input.state) return this.change(ctx, label.code, pair, true, `El par ya estaba ${PAIR_STATE_LABEL[pair.state]}.`);
@@ -105,7 +115,7 @@ export class WarehouseControlService {
                 ? `Solo un par en percha se registra como perdido; este está ${PAIR_STATE_LABEL[pair.state]}.`
                 : `Para anular un par primero aíslalo como dañado o impar; este está ${PAIR_STATE_LABEL[pair.state]}.`);
         }
-        await this.removeOne(ctx, pair, input.state, input.state === 'PERDIDO' ? 'PERDIDO' : 'BAJA', reason);
+        await this.removeOne(ctx, pair, input.state, input.state === 'PERDIDO' ? 'PERDIDO' : 'BAJA', `${WRITE_OFF_REASON_LABEL[reasonCode]}: ${reason}`, reasonCode);
         return this.change(ctx, label.code, pair, false, input.state === 'PERDIDO' ? 'El par quedó como perdido y se descontó del stock.' : 'El par quedó anulado y se descontó del stock.');
     }
 
@@ -119,9 +129,10 @@ export class WarehouseControlService {
         const reason = this.reason(input.reason, 'Indica el motivo de la devolución (de 4 a 400 caracteres).');
         const isolateAs = input.isolateAs ? this.isolatedState(input.isolateAs) : null;
         if (!isolateAs && !input.shelf) throw new UserInputError('Escanea la percha donde se guarda el par o envíalo a cuarentena.');
-        const target = isolateAs
-            ? { stockLocation: await this.warehouse.holdingLocation(ctx, scope, 'CUARENTENA'), code: 'CUARENTENA' }
-            : await this.warehouse.shelfByScan(ctx, scope, input.shelf!);
+        const shelf = isolateAs ? null : await this.warehouse.shelfByScan(ctx, scope, input.shelf!);
+        const target = shelf ?? { stockLocation: await this.warehouse.holdingLocation(ctx, scope, 'CUARENTENA'), code: 'CUARENTENA' };
+        // ECOMM-205: el par devuelto a una percha queda en el nivel y la columna elegidos.
+        const position = shelf ? this.warehouse.position(shelf, input.level, input.column) : null;
         const returned = await this.lockPair(ctx, input.code);
         const replacement = input.replacementCode ? await this.lockPair(ctx, input.replacementCode) : null;
         if (replacement && replacement.label.id === returned.label.id) throw new UserInputError('El par de cambio debe ser otro QR.');
@@ -154,11 +165,11 @@ export class WarehouseControlService {
         for (const movement of movements) await this.warehouse.record(ctx, movement.id, 'DEVOLUCION', `Devolución del pedido ${orderCode}: ${reason}`);
         // El escaneo del pedido original se borra para que el QR pueda alistarse otra vez; el historial conserva la línea.
         await this.connection.getRepository(ctx, WarehousePickScan).delete({ labelCodeId: Number(returned.label.id) });
-        await this.pairs.transition(ctx, returned.pair, { state: isolateAs ?? 'EN_PERCHA', stockLocationId: Number(target.stockLocation.id), orderLineId: null }, {
+        await this.pairs.transition(ctx, returned.pair, { state: isolateAs ?? 'EN_PERCHA', stockLocationId: Number(target.stockLocation.id), orderLineId: null, position }, {
             type: 'DEVUELTO', actorUserId, note: `${orderCode ? `Pedido ${orderCode}: ` : ''}${reason}`, orderLineId: lineId, stockMovementId: movements[0] ? Number(movements[0].id) : null,
         });
         return {
-            returned: await this.change(ctx, returned.label.code, returned.pair, false, isolateAs ? `Devolución registrada: el par quedó ${PAIR_STATE_LABEL[isolateAs]}.` : `Devolución registrada en ${target.code}.`),
+            returned: await this.change(ctx, returned.label.code, returned.pair, false, isolateAs ? `Devolución registrada: el par quedó ${PAIR_STATE_LABEL[isolateAs]}.` : `Devolución registrada en ${target.code}${position ? ` ${positionCode(position)}` : ''}.`),
             replacement: replacement ? await this.change(ctx, replacement.label.code, replacement.pair, false, `Sale ${replacement.pair.productVariantId === returned.pair.productVariantId ? 'el par de reemplazo' : 'el par de la otra talla'} para el pedido ${orderCode}.`) : null,
         };
     }
@@ -240,7 +251,7 @@ export class WarehouseControlService {
             // El par pudo cambiar desde que se leyó la lista (por ejemplo, alistado mientras se contaba).
             if (!pair || pair.state !== 'EN_PERCHA' || pair.stockLocationId !== count.stockLocationId) { result.skipped.push({ code: row.code, reason: 'cambió durante el conteo' }); continue; }
             try {
-                await this.removeOne(ctx, pair, 'PERDIDO', 'PERDIDO', note);
+                await this.removeOne(ctx, pair, 'PERDIDO', 'PERDIDO', note, 'DIFERENCIA_CONTEO');
                 result.lost.push(row.code);
             } catch (error) {
                 if (!(error instanceof UserInputError)) throw error;
@@ -287,6 +298,8 @@ export class WarehouseControlService {
         const comparison = open ? await this.compare(ctx, count) : null;
         return {
             id: String(count.id), shelfId: String(count.shelfId), shelfCode: shelf?.code ?? '', state: count.state, createdAt: count.createdAt, closedAt: count.closedAt,
+            // ECOMM-205: el QR de la percha, para traer con un clic los pares mal ubicados.
+            shelfScanCode: shelf?.scanCode ?? '',
             scanned, expected: comparison?.expected ?? 0, counted: comparison?.counted ?? 0,
             missing: comparison?.missing.map(({ pairId: _pairId, ...row }) => row) ?? [], extra: comparison?.extra.map(({ pairId: _pairId, ...row }) => row) ?? [],
             unserialized: comparison?.unserialized ?? [],
@@ -340,14 +353,14 @@ export class WarehouseControlService {
     }
 
     /** Descuenta un par de su ubicación (−1) y lo deja perdido o anulado. Rechaza dejar menos pares que los reservados. */
-    private async removeOne(ctx: RequestContext, pair: WarehousePair, state: 'PERDIDO' | 'ANULADO', type: string, reason: string) {
+    private async removeOne(ctx: RequestContext, pair: WarehousePair, state: 'PERDIDO' | 'ANULADO', type: string, reason: string, reasonCode: KardexReason) {
         const location = pair.stockLocationId;
         if (location == null) throw new UserInputError('El par no tiene ubicación registrada.');
         await this.warehouse.lockStock(ctx, [[pair.productVariantId, location]]);
         const level = await this.level(ctx, pair.productVariantId, location);
         if (!level || level.stockOnHand - 1 < level.stockAllocated) throw new UserInputError('Los pares de esta percha están reservados para pedidos: alista o libera esos pedidos antes de dar de baja el par.');
         const movements = await this.warehouse.adjustStock(ctx, pair.productVariantId, location, level.stockOnHand - 1);
-        for (const movement of movements) await this.warehouse.record(ctx, movement.id, state === 'PERDIDO' ? 'PAR_PERDIDO' : 'PAR_ANULADO', reason);
+        for (const movement of movements) await this.warehouse.record(ctx, movement.id, state === 'PERDIDO' ? 'PAR_PERDIDO' : 'PAR_ANULADO', reason, reasonCode);
         await this.pairs.transition(ctx, pair, { state, stockLocationId: null }, { type, actorUserId: Number(ctx.activeUserId), note: reason, stockMovementId: movements[0] ? Number(movements[0].id) : null });
     }
 

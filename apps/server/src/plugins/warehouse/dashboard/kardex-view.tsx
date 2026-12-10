@@ -10,11 +10,11 @@ import {
     useWarehouseQuery,
     type KardexEntry,
 } from './warehouse-queries';
-import { ADJUSTMENT_REASON_LABEL, isAdjustmentReason } from '../adjustment-reasons';
+import { kardexReasonLabel } from '../adjustment-reasons';
 
 /** ECOMM-202: nota del movimiento, con el código de motivo de un ajuste delante. */
 function kardexReason(row: { reason?: string; reasonCode?: string | null }) {
-    const code = isAdjustmentReason(row.reasonCode) ? ADJUSTMENT_REASON_LABEL[row.reasonCode] : '';
+    const code = kardexReasonLabel(row.reasonCode);
     const text = [code, row.reason].filter(Boolean).join(': ');
     return text ? ` · ${text}` : '';
 }

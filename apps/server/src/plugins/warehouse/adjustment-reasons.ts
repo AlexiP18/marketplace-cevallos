@@ -21,3 +21,31 @@ export function isAdjustmentReason(value: unknown): value is AdjustmentReason {
 export function minimumAdjustmentNote(code: AdjustmentReason) {
     return code === 'OTRO' ? 15 : 8;
 }
+
+/**
+ * ECOMM-205: códigos de motivo de la baja de un par (solo el Administrador). Van al kardex como `reasonCode`; la
+ * migración `1791780900000` amplía el CHECK con ROBO y PERDIDA.
+ */
+export const WRITE_OFF_REASONS = ['ROBO', 'DETERIORO', 'PERDIDA', 'OTRO'] as const;
+export type WriteOffReason = (typeof WRITE_OFF_REASONS)[number];
+
+export const WRITE_OFF_REASON_LABEL: Record<WriteOffReason, string> = {
+    ROBO: 'Robo',
+    DETERIORO: 'Daño o deterioro',
+    PERDIDA: 'Pérdida',
+    OTRO: 'Otro motivo',
+};
+
+export function isWriteOffReason(value: unknown): value is WriteOffReason {
+    return typeof value === 'string' && (WRITE_OFF_REASONS as readonly string[]).includes(value);
+}
+
+/** Todo código que puede guardar el kardex: los de ajuste y los de baja. */
+export type KardexReason = AdjustmentReason | WriteOffReason;
+
+/** Etiqueta de cualquier código del kardex, o vacía si no se conoce. */
+export function kardexReasonLabel(value: unknown) {
+    if (isAdjustmentReason(value)) return ADJUSTMENT_REASON_LABEL[value];
+    if (isWriteOffReason(value)) return WRITE_OFF_REASON_LABEL[value];
+    return '';
+}

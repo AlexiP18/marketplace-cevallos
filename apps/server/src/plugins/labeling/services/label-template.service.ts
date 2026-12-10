@@ -5,7 +5,7 @@ import { SellerProfile } from '../../multivendor/entities/seller-profile.entity'
 import { LabelTemplate } from '../entities/label-template.entity';
 import { LABELING_OPTIONS, type LabelingOptions } from '../labeling.options';
 import { labelBusiness } from './label-business';
-import { designHasPickingQr, PICKING_QR_REQUIRED_MESSAGE } from '../shared/label-fields';
+import { missingRequiredField } from '../shared/label-fields';
 
 export interface SaveLabelTemplateInput {
     id?: ID;
@@ -85,7 +85,9 @@ export class LabelTemplateService {
             throw new UserInputError('El diseño debe contener un máximo de 100 elementos.');
         }
         // ECOMM-168: sin el QR de alistamiento, las etiquetas impresas no se podrían escanear en Alistamiento.
-        if (!designHasPickingQr(design.objects)) throw new UserInputError(PICKING_QR_REQUIRED_MESSAGE);
+        // ECOMM-205: el código de barras con el SKU también es obligatorio.
+        const missing = missingRequiredField(design.objects);
+        if (missing) throw new UserInputError(missing);
 
         const repository = this.connection.getRepository(ctx, LabelTemplate);
         const template = input.id ? await this.findOne(ctx, input.id) : new LabelTemplate({ channel: ctx.channel });

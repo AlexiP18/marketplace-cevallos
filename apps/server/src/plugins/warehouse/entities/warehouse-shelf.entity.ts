@@ -28,4 +28,12 @@ export class WarehouseShelf extends VendureEntity {
 
     @Column({ type: 'boolean', default: true })
     active: boolean;
+
+    /** ECOMM-205: niveles de la percha (el 1 es el de abajo). */
+    @Column({ type: 'int', default: 1 })
+    levels: number;
+
+    /** ECOMM-205: columnas de cada nivel; vacío si ningún nivel tiene columnas, y 0 en un nivel sin columnas. */
+    @Column({ type: 'int', array: true, default: () => "'{}'" })
+    columnsPerLevel: number[];
 }

@@ -121,7 +121,24 @@ export class WarehouseResolver {
     @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
-    createWarehouseShelf(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; description?: string; sourceLocationId?: string }) { return this.warehouse.createShelf(ctx, input); }
+    createWarehouseShelf(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; description?: string; sourceLocationId?: string; levels?: number | null; columnsPerLevel?: number[] | null }) { return this.warehouse.createShelf(ctx, input); }
+
+    @Allow(ADMIN_ONLY)
+    @Transaction()
+    @Mutation()
+    updateWarehouseShelf(@Ctx() ctx: RequestContext, @Args('input') input: { id: string; description?: string | null; levels: number; columnsPerLevel?: number[] | null }) { return this.warehouse.updateShelf(ctx, input); }
+
+    @Allow(ANY_STAFF)
+    @Query()
+    warehouseShelfMap(@Ctx() ctx: RequestContext) { return this.warehouse.shelfMap(ctx); }
+
+    @Allow(ANY_STAFF)
+    @Query()
+    warehousePairs(@Ctx() ctx: RequestContext, @Args('filter') filter?: { shelfId?: string | null; level?: number | null; column?: number | null; state?: string | null; search?: string | null; skip?: number | null; take?: number | null }) { return this.warehouse.pairList(ctx, filter ?? {}); }
+
+    @Allow(ANY_STAFF)
+    @Query()
+    warehouseRelocationTasks(@Ctx() ctx: RequestContext) { return this.warehouse.relocationTasks(ctx); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
@@ -136,7 +153,7 @@ export class WarehouseResolver {
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    placeWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; shelf: string }) { return this.warehouse.placePair(ctx, input); }
+    placeWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; shelf: string; level?: number | null; column?: number | null }) { return this.warehouse.placePair(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Query()

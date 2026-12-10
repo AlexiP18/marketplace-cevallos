@@ -13,6 +13,7 @@ export type PairState = typeof PAIR_STATES[number];
 @Unique('warehouse_pair_label_unique', ['labelCodeId'])
 @Index('warehouse_pair_variant_state_idx', ['channelId', 'productVariantId', 'state'])
 @Index('warehouse_pair_location_state_idx', ['stockLocationId', 'state'])
+@Index('warehouse_pair_relocation_idx', ['channelId'], { where: '"relocationPendingAt" IS NOT NULL' })
 export class WarehousePair extends VendureEntity {
     constructor(input?: DeepPartial<WarehousePair>) { super(input); }
 
@@ -24,4 +25,9 @@ export class WarehousePair extends VendureEntity {
     /** Ubicación de Vendure donde está el par: recepción, una percha o cuarentena. Vacía al despachar, perder o anular. */
     @Column({ type: 'int', nullable: true }) stockLocationId: number | null;
     @Column({ type: 'int', nullable: true }) orderLineId: number | null;
+    /** ECOMM-205: nivel y columna dentro de la percha; vacíos si se ubicó sin elegirlos o fuera de una percha. */
+    @Column({ type: 'int', nullable: true }) shelfLevel: number | null;
+    @Column({ type: 'int', nullable: true }) shelfColumn: number | null;
+    /** ECOMM-205: el par volvió a la percha al cancelarse su pedido y espera que alguien lo deje en su lugar. */
+    @Column({ type: 'timestamp', nullable: true }) relocationPendingAt: Date | null;
 }

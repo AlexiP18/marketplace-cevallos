@@ -1,10 +1,18 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, ID, Permission, RequestContext } from '@vendure/core';
 import { LabelTemplateService, SaveLabelTemplateInput } from '../services/label-template.service';
+import { LabelCodeService } from '../services/label-code.service';
 
 @Resolver()
 export class LabelTemplateResolver {
-    constructor(private templates: LabelTemplateService) {}
+    constructor(private templates: LabelTemplateService, private labelCodes: LabelCodeService) {}
+
+    @Allow(Permission.ReadCatalog)
+    @Query()
+    async labelBatchPrints(@Ctx() ctx: RequestContext, @Args('batchId') batchId: string) {
+        if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(batchId)) return [];
+        return this.labelCodes.prints(ctx, [batchId]);
+    }
 
     @Allow(Permission.ReadCatalog)
     @Query()
