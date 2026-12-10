@@ -1,7 +1,7 @@
 import { CustomFields, Injector, LanguageCode, RequestContext } from '@vendure/core';
 import type { VocabularyKind } from './catalog-vocabulary';
 import { WorkshopVocabularyService } from './services/workshop-vocabulary.service';
-import { COMBINATION_NAME_MAX, MAX_COLOR_COMBINATIONS, repeatedCombinationMessage, repeatedCombinations } from './product-rules';
+import { COLOR_NAME_MAX, COMBINATION_NAME_MAX, MAX_COLOR_COMBINATIONS, repeatedCombinationMessage, repeatedCombinations } from './product-rules';
 
 /** Vendure llama a `validate` con el inyector y el contexto también en las listas, aunque su tipo no lo diga. */
 function vocabularyValidator(kind: VocabularyKind) {
@@ -28,6 +28,8 @@ export const footwearCustomFields: CustomFields = {
                 { name: 'terciarioCodigo', type: 'string' },
                 // ECOMM-195: nombre opcional de la combinación; sin nombre, la ficha la muestra como «Color N».
                 { name: 'nombre', type: 'string' },
+                // ECOMM-203: rangos de talla en que se fabrica esta combinación (de los de la ficha). Vacío: todos.
+                { name: 'rangosTalla', type: 'string', list: true },
             ],
             validate: value => {
                 if (value == null) return;
@@ -39,6 +41,8 @@ export const footwearCustomFields: CustomFields = {
                     if (Boolean(combination.secundarioNombre?.trim()) !== Boolean(combination.secundarioCodigo?.trim())) return 'El color secundario necesita nombre y código.';
                     if (Boolean(combination.terciarioNombre?.trim()) !== Boolean(combination.terciarioCodigo?.trim())) return 'El color terciario necesita nombre y código.';
                     if (combination.terciarioNombre?.trim() && !combination.secundarioNombre?.trim()) return 'Indica el color secundario antes del terciario.';
+                    const ranges = (combination as { rangosTalla?: unknown }).rangosTalla;
+                    if (ranges != null && (!Array.isArray(ranges) || ranges.length > 20 || ranges.some(range => typeof range !== 'string' || range.length > 40))) return 'Los rangos de talla de una combinación no son válidos.';
                 }
                 // ECOMM-187: una combinación no repite a otra, ni por los nombres ni por los códigos de color.
                 const [repeated] = repeatedCombinations(value as Array<Record<string, string | undefined>>);
@@ -252,23 +256,16 @@ export const footwearCustomFields: CustomFields = {
             list: true,
             nullable: true,
             fields: [
-                {
-                    name: 'nombre',
-                    type: 'string',
-                    options: [
-                        'Negro', 'Blanco', 'Café', 'Beige', 'Azul', 'Rojo',
-                        'Rosa', 'Miel', 'Gris', 'Verde', 'Amarillo', 'Morado',
-                    ].map(value => ({
-                        value,
-                        label: [
-                            { languageCode: LanguageCode.es, value },
-                            { languageCode: LanguageCode.en, value },
-                        ],
-                    })),
-                },
+                // ECOMM-203: el nombre viene de la paleta del taller (ECOMM-195), no de una lista fija: antes solo admitía los
+                // 12 colores comunes y rechazaba al crear variantes los colores propios («Aqua Marina»).
+                { name: 'nombre', type: 'string' },
                 { name: 'codigo', type: 'string' },
             ],
-            validate: value => value.length <= 3 ? undefined : 'Se permite un máximo de 3 colores por variante.',
+            validate: (value: Array<{ nombre?: string | null } | null> | null) => {
+                if (!value) return;
+                if (value.length > 3) return 'Se permite un máximo de 3 colores por variante.';
+                if (value.some(color => (color?.nombre?.trim().length ?? 0) > COLOR_NAME_MAX)) return `El nombre de un color admite hasta ${COLOR_NAME_MAX} caracteres.`;
+            },
             label: [
                 { languageCode: LanguageCode.es, value: 'Colores de la variante' },
                 { languageCode: LanguageCode.en, value: 'Variant colors' },

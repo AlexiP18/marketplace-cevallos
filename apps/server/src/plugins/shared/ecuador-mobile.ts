@@ -21,3 +21,28 @@ export function whatsappNumber(...values: Array<string | null | undefined>): str
     const mobile = values.map(value => (value ? formatEcuadorMobile(value) : null)).find(Boolean);
     return mobile ? `593${mobile.replace(/\D/g, '').slice(1)}` : null;
 }
+
+/** ECOMM-203: teléfono fijo de Ecuador (9 dígitos, provincias 02 a 07), guardado como `03 274 1234`; null si no lo es. */
+export function formatEcuadorLandline(value: string): string | null {
+    const raw = value.trim();
+    if (!/^[\d\s().-]+$/.test(raw)) return null;
+    const digits = raw.replace(/\D/g, '');
+    return /^0[2-7]\d{7}$/.test(digits) ? `${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5)}` : null;
+}
+
+/**
+ * ECOMM-203: máscara mientras se escribe. Un celular admite 10 dígitos y se agrupa `09X XXX XXXX`; un fijo admite 9 y
+ * se agrupa `0X XXX XXXX`. Lo que sobra se descarta.
+ */
+export function maskEcuadorPhone(value: string, kind: 'mobile' | 'landline'): string {
+    const digits = value.replace(/\D/g, '').slice(0, kind === 'mobile' ? 10 : 9);
+    const groups = kind === 'mobile' ? [3, 3, 4] : [2, 3, 4];
+    const parts: string[] = [];
+    let index = 0;
+    for (const size of groups) {
+        if (index >= digits.length) break;
+        parts.push(digits.slice(index, index + size));
+        index += size;
+    }
+    return parts.join(' ');
+}

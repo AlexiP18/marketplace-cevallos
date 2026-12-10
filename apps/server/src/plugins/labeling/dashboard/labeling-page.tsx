@@ -218,7 +218,17 @@ export function LabelingPage() {
 
     useEffect(() => {
         if (!viewportElement) return;
-        const observer = new ResizeObserver(entries => setViewport({ width: entries[0].contentRect.width, height: entries[0].contentRect.height }));
+        // ECOMM-203: se mide sin descontar las barras de desplazamiento. Con `contentRect`, al acercar aparecían las barras,
+        // el área medida se achicaba, la etiqueta se dibujaba más chica, las barras desaparecían y volvía a crecer: el lienzo
+        // parpadeaba sin parar cerca del 120-130 %, sobre todo con las columnas laterales abiertas, que angostan el área.
+        const measure = (element: HTMLElement) => {
+            const style = window.getComputedStyle(element);
+            const px = (value: string) => Number.parseFloat(value) || 0;
+            const width = element.offsetWidth - px(style.borderLeftWidth) - px(style.borderRightWidth) - px(style.paddingLeft) - px(style.paddingRight);
+            const height = element.offsetHeight - px(style.borderTopWidth) - px(style.borderBottomWidth) - px(style.paddingTop) - px(style.paddingBottom);
+            setViewport(current => current.width === width && current.height === height ? current : { width, height });
+        };
+        const observer = new ResizeObserver(entries => measure(entries[0].target as HTMLElement));
         observer.observe(viewportElement);
         return () => observer.disconnect();
     }, [viewportElement]);

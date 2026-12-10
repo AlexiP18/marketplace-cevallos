@@ -2,6 +2,7 @@
  * ECOMM-118: reglas puras de envío. Zonas por distancia dentro del Ecuador, costo por zona y peso, y reparto de un
  * envío comunitario entre talleres. Sin dependencias de Vendure: se prueban por separado.
  */
+import { formatEcuadorLandline, formatEcuadorMobile } from '../shared/ecuador-mobile';
 
 export const SHIPPING_ZONES = ['LOCAL', 'PROVINCIAL', 'REGIONAL', 'NACIONAL', 'GALAPAGOS'] as const;
 export type ShippingZone = typeof SHIPPING_ZONES[number];
@@ -262,4 +263,33 @@ export const DELIVERY_TIME_OPTIONS = ['El mismo día', '1 día', '1 a 2 días', 
 export function deliveryTimeChoices(current: string): string[] {
     const value = current.trim();
     return value && !(DELIVERY_TIME_OPTIONS as readonly string[]).includes(value) ? [...DELIVERY_TIME_OPTIONS, value] : [...DELIVERY_TIME_OPTIONS];
+}
+
+/**
+ * ECOMM-203: servicios que ofrece una operadora de courier. El editor del superadministrador los muestra en una lista,
+ * con «Otro» para escribir uno distinto; la operadora no se guarda sin servicio.
+ */
+export const COURIER_SERVICE_OPTIONS = [
+    'Courier nacional',
+    'Encomienda nacional puerta a puerta',
+    'Entrega en oficina o agencia',
+    'Courier express (mismo día)',
+] as const;
+
+export type CarrierContacts = { phone: string; mobilePhone: string; whatsapp: string };
+
+/**
+ * ECOMM-203: teléfonos de un transportista con formato de Ecuador: fijo `0X XXX XXXX`, celular y WhatsApp `09X XXX XXXX`.
+ * Una operadora de courier necesita el fijo o el celular. Devuelve los teléfonos con formato o el mensaje del error.
+ */
+export function validCarrierContacts(input: Partial<CarrierContacts>, kind: CarrierKind): { value?: CarrierContacts; error?: string } {
+    const raw = { phone: String(input.phone ?? '').trim(), mobilePhone: String(input.mobilePhone ?? '').trim(), whatsapp: String(input.whatsapp ?? '').trim() };
+    const phone = raw.phone ? formatEcuadorLandline(raw.phone) : '';
+    if (phone === null) return { error: 'El teléfono fijo debe tener 9 dígitos con el código de provincia, por ejemplo 03 274 1234.' };
+    const mobilePhone = raw.mobilePhone ? formatEcuadorMobile(raw.mobilePhone) : '';
+    if (mobilePhone === null) return { error: 'El celular debe tener 10 dígitos y empezar con 09, por ejemplo 096 264 6958.' };
+    const whatsapp = raw.whatsapp ? formatEcuadorMobile(raw.whatsapp) : '';
+    if (whatsapp === null) return { error: 'El WhatsApp debe ser un celular de Ecuador, por ejemplo 096 264 6958.' };
+    if (kind === 'COURIER' && !phone && !mobilePhone) return { error: 'Escribe el teléfono fijo o el celular de la operadora.' };
+    return { value: { phone, mobilePhone, whatsapp } };
 }
