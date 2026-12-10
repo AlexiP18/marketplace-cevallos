@@ -57,15 +57,20 @@ test('la recepción suma stock en la percha indicada y asienta el usuario', asyn
     };
     const movements = { adjustProductVariantStock: async (_ctx, id, levels) => { calls.push(['stock', id, levels]); return [{ id: '80' }]; } };
     const service = new WarehouseService(connection, {}, movements, {});
+    // ECOMM-200: cada ingreso crea sus pares con QR en el mismo paso.
+    service.pairs = { findReceipt: async () => null, createReceipt: async (_ctx, input) => { calls.push(['pairs', input]); return { id: '30', labelBatchId: 'lote', quantity: input.quantity }; } };
     const ctx = { activeUserId: '42', channelId: '7', userHasAllPermissions: () => true };
-    assert.deepEqual(await service.receive(ctx, { variantId: '5', shelfId: '9', quantity: 3 }), { variantId: '5', shelfCode: 'P-A01', onHand: 7 });
+    assert.deepEqual(await service.receive(ctx, { variantId: '5', shelfId: '9', quantity: 3 }), { variantId: '5', shelfCode: 'P-A01', onHand: 7, receiptId: '30', labelBatchId: 'lote', pairs: 3, repeated: false });
     assert.equal(calls[0][2][0].stockLocationId, '15');
     assert.equal(calls[0][2][0].stockOnHand, 7);
     assert.equal(calls[1][1].actorUserId, 42);
-    assert.deepEqual(locks, [[5, 0], [5, 15]], 'La recepción se coordina primero con las reservas de toda la variante');
+    assert.deepEqual([calls[2][1].state, calls[2][1].quantity, calls[2][1].stockMovementId], ['EN_PERCHA', 3, '80']);
+    // El primer bloqueo es el de la clave de la solicitud (otro espacio de bloqueos); después, los de stock.
+    assert.equal(locks[0][0], 17917762);
+    assert.deepEqual(locks.slice(1), [[5, 0], [5, 15]], 'La recepción se coordina primero con las reservas de toda la variante');
     await assert.rejects(service.receive(ctx, { variantId: '5', shelfId: '9', quantity: -1 }), /cantidad/);
     await assert.rejects(service.receive(ctx, { variantId: '5', shelfId: '10', quantity: 1 }), /percha/);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
 });
 
 test('un ajuste nativo no puede saltarse la percha una vez activada la bodega', async () => {
@@ -94,7 +99,7 @@ test('el bodeguero no puede crear perchas ni registrar ajustes administrativos',
     const service = new WarehouseService(connection, {}, {}, {});
     const ctx = { activeUserId: '42', channelId: '7', userHasAllPermissions: () => false };
     await assert.rejects(service.createShelf(ctx, { code: 'P-A01' }));
-    await assert.rejects(service.adjust(ctx, { variantId: '5', shelfId: '9', quantity: -1, reason: 'Merma por daño' }));
+    await assert.rejects(service.adjust(ctx, { variantId: '5', shelfId: '9', quantity: -1, reason: 'Merma por daño', reasonCode: 'DETERIORO' }));
 });
 
 test('las reservas excluyen ubicaciones sin percha y conservan el orden de las perchas', () => {
@@ -124,6 +129,8 @@ test('el traslado entre perchas conserva pares y excluye los reservados', async 
         },
     };
     const service = new WarehouseService(connection, {}, { adjustProductVariantStock: async (_ctx, _id, values) => { stockChanges.push(values[0]); return [{ id: String(stockChanges.length) }]; } }, {});
+    // ECOMM-200: sin pares con QR en el origen, el traslado por cantidad sigue permitido.
+    service.pairs = { activeCount: async () => 0 };
     const ctx = { activeUserId: '42', channelId: '7', userHasAllPermissions: () => true };
     const input = { variantId: '5', fromShelfId: '9', toShelfId: '10', reason: 'Reorganización', quantity: 4 };
     await assert.rejects(service.move(ctx, input), /pares libres/);

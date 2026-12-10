@@ -228,7 +228,13 @@ export function PickingView() {
             const found = await lookupScan(value);
             const target = pickTarget(order, found.variantId, order.id === selected?.id ? fixed : null);
             if (!target) throw new Error(`${found.sku} (${found.variantName}) no corresponde a un par pendiente del pedido ${order.code}.`);
-            const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
+            // ECOMM-200: con un QR de par, el servidor usa la percha donde está registrado; shelfId solo cuenta para etiquetas anteriores.
+            const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string; repeated?: boolean | null } };
+            if (response.scanWarehousePair.repeated) {
+                showActionToast(`Ese par ya estaba validado en ${response.scanWarehousePair.shelfCode}; no se contó dos veces.`, 'success');
+                setCode('');
+                return true;
+            }
             const done = response.scanWarehousePair.scanned >= response.scanWarehousePair.expected;
             // ECOMM-149: el modal de escaneo se cierra solo cuando el pedido completo queda alistado.
             const summary = pickSummary(order);
@@ -279,7 +285,7 @@ export function PickingView() {
                 {/* ECOMM-169: a la izquierda la cámara; a la derecha (debajo en el celular), los zapatos por escanear con su foto. */}
                 {scanning && <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
                     <div className="min-w-0 space-y-3">
-                        <CodeScanner kinds={['qr']} continuous autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} label="Abrir la cámara" hint="Apunta a cada caja; la cámara sigue abierta hasta completar el pedido" />
+                        <CodeScanner kinds={['qr']} continuous autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} manual={false} label="Abrir la cámara" hint="Apunta a cada caja; la cámara sigue abierta hasta completar el pedido" />
                         {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200" data-pick-rejected>
                             <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}
                         </p>}

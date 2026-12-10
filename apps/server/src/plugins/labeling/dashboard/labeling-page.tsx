@@ -33,6 +33,9 @@ import {
     logoNotice,
     overlaps,
     productLabel,
+    readReceiptReprint,
+    reprintVariantQuery,
+    type ReceiptReprint,
     productsQuery,
     range,
     ROWS,
@@ -120,7 +123,9 @@ export function LabelingPage() {
     const [zoom, setZoom] = useState(100);
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
-    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }> } | null>(null);
+    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string } | null>(null);
+    // ECOMM-200: al llegar desde un ingreso de Recepción se imprimen los QR ya emitidos de sus pares, no códigos nuevos.
+    const [reprint, setReprint] = useState<ReceiptReprint | null>(() => readReceiptReprint(window.location.search));
     const [pdfPreview, setPdfPreview] = useState<{ url: string; result: LabelPdfSummary } | null>(null);
     const [pdfBusy, setPdfBusy] = useState(false);
     const [pdfError, setPdfError] = useState('');
@@ -249,7 +254,7 @@ export function LabelingPage() {
         setPdfPreview(null);
         setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout } }, () => !active, progress => { if (active) setPdfProgress(progress); })
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
                 .then(result => {
                     if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
                 })
@@ -260,6 +265,24 @@ export function LabelingPage() {
     }, [previewRequest, sheetLayout]);
 
     useEffect(() => () => { if (pdfPreview?.url) URL.revokeObjectURL(pdfPreview.url); }, [pdfPreview?.url]);
+    useEffect(() => {
+        if (!reprint) return;
+        let active = true;
+        api.query<{ productVariant: { id: string; product: ProductChoice } | null }>(reprintVariantQuery, { id: reprint.variantId })
+            .then(result => {
+                if (!active) return;
+                if (!result.productVariant) { setFailure('La variante de ese ingreso ya no está en este almacén.'); setReprint(null); return; }
+                selectProduct(result.productVariant.product);
+                setQuantities({ [reprint.variantId]: reprint.pairs });
+            })
+            .catch(() => { if (active) setFailure('No se pudo cargar la variante del ingreso.'); });
+        return () => { active = false; };
+    }, [reprint?.batch]);
+
+    function stopReprint() {
+        setReprint(null);
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
 
     const selectedRange = selectionStart && selectionEnd ? range(selectionStart, selectionEnd) : null;
     const selectedArea = areas.find(area => area.id === selectedAreaId);
@@ -597,7 +620,7 @@ export function LabelingPage() {
             if (!Number.isInteger(total) || total < 1 || total > 1000 || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 0)) {
                 throw new Error('Indica cantidades enteras para generar entre 1 y 1000 etiquetas.');
             }
-            const request = { draft: draft(), items };
+            const request = { draft: draft(), items, reprintBatch: reprint?.batch };
             const grid = recommendedSheetGrid(request.draft, sheetLayout);
             setAutomaticRows(true);
             setManualColumns(false);
@@ -825,6 +848,10 @@ export function LabelingPage() {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        {reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+            <p><strong>Reimpresión de QR de bodega.</strong> Se imprimen los QR vigentes de {reprint.pairs === 1 ? 'su par' : `sus ${reprint.pairs} pares`}: no se crean códigos nuevos. Elige la plantilla y pulsa «Vista previa».</p>
+            <Button type="button" size="sm" variant="outline" onClick={stopReprint}>Imprimir etiquetas nuevas</Button>
+        </div>}
         <LabelBatchGenerator
             productPicker={productPicker}
             productPickerOpen={productPickerOpen}

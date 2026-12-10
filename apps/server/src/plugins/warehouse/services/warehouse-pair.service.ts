@@ -1,0 +1,211 @@
+import { Injectable } from '@nestjs/common';
+import { FulfillmentLine, ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
+import { randomUUID } from 'node:crypto';
+import { LabelCodeService } from '../../labeling/services/label-code.service';
+import { WarehousePair, type PairState } from '../entities/warehouse-pair.entity';
+import { WarehousePairEvent } from '../entities/warehouse-pair-event.entity';
+import { WarehousePickScan } from '../entities/warehouse-pick-scan.entity';
+import { WarehouseReceipt } from '../entities/warehouse-receipt.entity';
+import { IN_STOCK_SQL, PAIR_STATE_LABEL, canTransition } from '../pair-states';
+
+/** Cuántos códigos se emiten por consulta: una fila usa 6 parámetros y PostgreSQL admite 65535 por sentencia. */
+const LABEL_CHUNK = 2000;
+
+type Next = { state: PairState; stockLocationId?: number | null; orderLineId?: number | null };
+/** `orderLineId` del evento: por defecto, la línea que queda en el par; una devolución guarda la línea de la que vuelve. */
+type EventInput = { type: string; actorUserId: number; note?: string; requestKey?: string | null; stockMovementId?: number | null; orderLineId?: number | null };
+
+/**
+ * ECOMM-200: pares serializados, sus ingresos y su historial inmutable. Solo lleva el estado de los pares: el stock de
+ * Vendure lo mueve `WarehouseService` en la misma transacción y le pasa aquí el asiento del kardex que corresponde.
+ */
+@Injectable()
+export class WarehousePairService {
+    constructor(private connection: TransactionalConnection, private labelCodes: LabelCodeService) {}
+
+    findReceipt(ctx: RequestContext, key: string) {
+        return this.connection.getRepository(ctx, WarehouseReceipt).findOne({ where: { channelId: Number(ctx.channelId), idempotencyKey: key } });
+    }
+
+    /**
+     * Crea un ingreso con un par por unidad y un QR único para cada uno, todo ya escaneable: la etiqueta se imprime
+     * después y se puede imprimir de nuevo con los mismos códigos. Los eventos RECIBIDO o SERIALIZADO enlazan el asiento
+     * del kardex del ingreso, si lo hubo.
+     */
+    async createReceipt(ctx: RequestContext, input: { variantId: ID; quantity: number; key: string; kind: WarehouseReceipt['kind']; locationId: ID; state: PairState; actorUserId: number; reason: string; stockMovementId?: ID | null }) {
+        const channelId = Number(ctx.channelId);
+        const variantId = Number(input.variantId);
+        const receipt = await this.connection.getRepository(ctx, WarehouseReceipt).save(new WarehouseReceipt({
+            channelId, idempotencyKey: input.key, kind: input.kind, productVariantId: variantId, quantity: input.quantity, labelBatchId: randomUUID(),
+            stockLocationId: Number(input.locationId), actorUserId: input.actorUserId, reason: input.reason,
+        }));
+        for (let from = 0; from < input.quantity; from += LABEL_CHUNK) {
+            await this.labelCodes.issueMany(ctx, variantId, receipt.labelBatchId, from, Math.min(LABEL_CHUNK, input.quantity - from), true);
+        }
+        const query = this.connection.getRepository(ctx, WarehousePair);
+        await query.query(
+            `INSERT INTO warehouse_pair ("channelId", "productVariantId", "labelCodeId", "receiptId", "state", "stockLocationId")
+             SELECT $1, $2, id, $3, $4, $5 FROM label_code WHERE "batchId" = $6 AND "channelId" = $1 ORDER BY "pairIndex"`,
+            [channelId, variantId, receipt.id, input.state, Number(input.locationId), receipt.labelBatchId]);
+        await query.query(
+            `INSERT INTO warehouse_pair_event ("channelId", "labelCodeId", "pairId", "type", "toState", "stockLocationId", "actorUserId", "stockMovementId", "note")
+             SELECT $1, p."labelCodeId", p.id, $2, p.state, p."stockLocationId", $3, $4, $5 FROM warehouse_pair p WHERE p."receiptId" = $6 ORDER BY p.id`,
+            [channelId, input.kind === 'INGRESO' ? 'RECIBIDO' : 'SERIALIZADO', input.actorUserId, input.stockMovementId == null ? null : Number(input.stockMovementId), input.reason.slice(0, 500), receipt.id]);
+        return receipt;
+    }
+
+    /** Par de un QR, bloqueado hasta el fin de la transacción. `null` si el código aún no tiene par (stock anterior). */
+    lock(ctx: RequestContext, labelCodeId: ID) {
+        return this.connection.getRepository(ctx, WarehousePair).findOne({ where: { labelCodeId: Number(labelCodeId), channelId: Number(ctx.channelId) }, lock: { mode: 'pessimistic_write' } });
+    }
+
+    /** Lectura sin bloqueo para consultar el estado y la ubicación de un QR. */
+    find(ctx: RequestContext, labelCodeId: ID) {
+        return this.connection.getRepository(ctx, WarehousePair).findOne({ where: { labelCodeId: Number(labelCodeId), channelId: Number(ctx.channelId) } });
+    }
+
+    /** Cambia el estado o la ubicación del par y deja el evento. Rechaza las transiciones que la máquina de estados no permite. */
+    async transition(ctx: RequestContext, pair: WarehousePair, next: Next, event: EventInput) {
+        if (!canTransition(pair.state, next.state)) throw new UserInputError(`Un par ${PAIR_STATE_LABEL[pair.state]} no puede pasar a ${PAIR_STATE_LABEL[next.state]}.`);
+        const from = pair.state;
+        pair.state = next.state;
+        if (next.stockLocationId !== undefined) pair.stockLocationId = next.stockLocationId;
+        if (next.orderLineId !== undefined) pair.orderLineId = next.orderLineId;
+        await this.connection.getRepository(ctx, WarehousePair).save(pair);
+        await this.writeEvent(ctx, { labelCodeId: pair.labelCodeId, pairId: Number(pair.id), fromState: from, toState: next.state, stockLocationId: pair.stockLocationId, orderLineId: event.orderLineId !== undefined ? event.orderLineId : pair.orderLineId }, event);
+    }
+
+    /**
+     * ECOMM-202: el par pasa a usar un QR nuevo (el anterior estaba dañado). Las lecturas del QR anterior en un conteo
+     * abierto pasan al nuevo para que el conteo no lo dé por faltante. El evento queda con el QR nuevo.
+     */
+    async relabel(ctx: RequestContext, pair: WarehousePair, labelCodeId: number, event: EventInput) {
+        const previous = pair.labelCodeId;
+        await this.connection.getRepository(ctx, WarehousePair).query('UPDATE warehouse_pair SET "labelCodeId" = $1, "updatedAt" = now() WHERE id = $2', [labelCodeId, Number(pair.id)]);
+        pair.labelCodeId = labelCodeId;
+        await this.connection.getRepository(ctx, WarehousePair).query(
+            `UPDATE warehouse_count_scan s SET "labelCodeId" = $1 FROM warehouse_count c
+              WHERE c.id = s."countId" AND c.state = 'ABIERTO' AND s."labelCodeId" = $2`, [labelCodeId, previous]);
+        await this.writeEvent(ctx, { labelCodeId, pairId: Number(pair.id), fromState: pair.state, toState: pair.state, stockLocationId: pair.stockLocationId, orderLineId: pair.orderLineId }, event);
+    }
+
+    /** ECOMM-202: eventos ya escritos con esta clave de solicitud, para repetir un reemplazo sin hacerlo dos veces. */
+    eventsByRequest(ctx: RequestContext, prefix: string) {
+        return this.connection.getRepository(ctx, WarehousePairEvent).createQueryBuilder('event')
+            .where('event.channelId = :channelId AND event.requestKey LIKE :prefix', { channelId: Number(ctx.channelId), prefix: `${prefix}#%` })
+            .orderBy('event.id', 'ASC').getMany();
+    }
+
+    private writeEvent(ctx: RequestContext, data: Partial<WarehousePairEvent>, event: EventInput) {
+        return this.connection.getRepository(ctx, WarehousePairEvent).insert(new WarehousePairEvent({
+            channelId: Number(ctx.channelId), ...data, type: event.type, actorUserId: event.actorUserId, requestKey: event.requestKey ?? null,
+            stockMovementId: event.stockMovementId ?? null, note: (event.note ?? '').slice(0, 500),
+        }));
+    }
+
+    /** Pares que siguen en el almacén en una ubicación (en recepción, percha, alistados o aislados): respaldan su stock físico en Vendure. */
+    async activeCount(ctx: RequestContext, variantId: ID, locationId: ID) {
+        const [row] = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT count(*)::int AS count FROM warehouse_pair WHERE "productVariantId" = $1 AND "stockLocationId" = $2 AND state IN (${IN_STOCK_SQL})`, [Number(variantId), Number(locationId)]);
+        return Number(row?.count ?? 0);
+    }
+
+    /**
+     * Libera los pares de un pedido cancelado: borra sus escaneos de alistamiento para que el QR pueda validar otro pedido
+     * y devuelve cada par alistado a la percha. Las líneas con un despacho vigente no se tocan. Devuelve los escaneos liberados.
+     */
+    async releaseOrder(ctx: RequestContext, orderId: ID) {
+        const scans = await this.connection.getRepository(ctx, WarehousePickScan).find({ where: { orderId: Number(orderId) } });
+        if (!scans.length) return 0;
+        const lineIds = [...new Set(scans.map(scan => scan.orderLineId))];
+        const shipped: Array<{ lineId: number }> = await this.connection.getRepository(ctx, FulfillmentLine).createQueryBuilder('line')
+            .innerJoin('line.fulfillment', 'fulfillment', 'fulfillment.state <> :cancelled', { cancelled: 'Cancelled' })
+            .where('line.orderLineId IN (:...lineIds)', { lineIds }).select('DISTINCT line.orderLineId', 'lineId').getRawMany();
+        const keep = new Set(shipped.map(row => Number(row.lineId)));
+        const actorUserId = Number(ctx.activeUserId || 0);
+        let released = 0;
+        for (const scan of scans.filter(item => !keep.has(item.orderLineId))) {
+            const pair = scan.labelCodeId == null ? null : await this.lock(ctx, scan.labelCodeId);
+            await this.connection.getRepository(ctx, WarehousePickScan).delete({ id: scan.id });
+            released++;
+            if (pair?.state === 'ALISTADO') await this.transition(ctx, pair, { state: 'EN_PERCHA', orderLineId: null }, { type: 'LIBERADO', actorUserId, note: 'Pedido cancelado' });
+            else if (scan.labelCodeId != null) await this.writeEvent(ctx, { labelCodeId: scan.labelCodeId, pairId: pair ? Number(pair.id) : null, orderLineId: scan.orderLineId, stockLocationId: scan.stockLocationId }, { type: 'LIBERADO', actorUserId, note: 'Pedido cancelado' });
+        }
+        return released;
+    }
+
+    /** ECOMM-201: historial de un QR, del más reciente al más antiguo, con el pedido de cada línea y el nombre de la ubicación. */
+    async history(ctx: RequestContext, labelCodeId: ID, take = 30) {
+        const rows: Array<{ type: string; fromState: string | null; toState: string | null; location: string | null; note: string; orderCode: string | null; createdAt: Date }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT e.type, e."fromState", e."toState", COALESCE(s.code, a.kind, l.name) AS location, e.note, o.code AS "orderCode", e."createdAt"
+               FROM warehouse_pair_event e
+               LEFT JOIN warehouse_shelf s ON s."stockLocationId" = e."stockLocationId"
+               LEFT JOIN warehouse_reception_area a ON a."stockLocationId" = e."stockLocationId"
+               LEFT JOIN stock_location l ON l.id = e."stockLocationId"
+               LEFT JOIN order_line ol ON ol.id = e."orderLineId"
+               LEFT JOIN "order" o ON o.id = ol."orderId"
+              WHERE e."channelId" = $1
+                -- ECOMM-202: el historial es del par, así que incluye lo ocurrido con sus QR anteriores.
+                AND (e."labelCodeId" = $2 OR e."pairId" = (SELECT p.id FROM warehouse_pair p WHERE p."labelCodeId" = $2 AND p."channelId" = $1))
+              ORDER BY e.id DESC LIMIT $3`, [Number(ctx.channelId), Number(labelCodeId), take]);
+        return rows;
+    }
+
+    /** ECOMM-201: pares aislados (cuarentena, dañados o impares) con la nota de cuando se aislaron. */
+    async isolated(ctx: RequestContext) {
+        const rows: Array<{ code: string; sku: string; variantName: string; state: string; since: Date; note: string }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT c.code, v.sku,
+                    COALESCE((SELECT t.name FROM product_variant_translation t WHERE t."baseId" = v.id ORDER BY (t."languageCode" = $2) DESC LIMIT 1), v.sku) AS "variantName",
+                    p.state, p."updatedAt" AS since,
+                    COALESCE((SELECT e.note FROM warehouse_pair_event e WHERE e."pairId" = p.id ORDER BY e.id DESC LIMIT 1), '') AS note
+               FROM warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId" JOIN product_variant v ON v.id = p."productVariantId"
+              WHERE p."channelId" = $1 AND p.state IN ('CUARENTENA', 'DANADO', 'IMPAR') ORDER BY p."updatedAt" DESC LIMIT 500`, [Number(ctx.channelId), ctx.languageCode]);
+        return rows;
+    }
+
+    /** Un despacho enviado saca del almacén los pares alistados de sus líneas (tantos como la cantidad despachada). */
+    async dispatchLines(ctx: RequestContext, lines: Array<{ orderLineId: ID; quantity: number }>) {
+        const actorUserId = Number(ctx.activeUserId || 0);
+        for (const line of lines) {
+            const pairs = await this.connection.getRepository(ctx, WarehousePair).find({ where: { orderLineId: Number(line.orderLineId), state: 'ALISTADO' }, order: { id: 'ASC' }, take: line.quantity, lock: { mode: 'pessimistic_write' } });
+            for (const pair of pairs) await this.transition(ctx, pair, { state: 'DESPACHADO', stockLocationId: null }, { type: 'DESPACHADO', actorUserId, note: 'Despacho enviado' });
+        }
+    }
+
+    /**
+     * Existencias de perchas que todavía no tienen par: stock anterior a la serialización, o ajustes que no crearon pares.
+     * Un saldo negativo significa más pares que existencias: se corrige con un ajuste justificado.
+     */
+    async pendingSerialization(ctx: RequestContext) {
+        const rows: Array<{ shelfId: number; shelfCode: string; variantId: number; sku: string; variantName: string; onHand: number; serialized: number }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT s.id AS "shelfId", s.code AS "shelfCode", l."productVariantId" AS "variantId", v.sku,
+                    COALESCE((SELECT t.name FROM product_variant_translation t WHERE t."baseId" = v.id ORDER BY (t."languageCode" = $2) DESC LIMIT 1), v.sku) AS "variantName",
+                    l."stockOnHand" AS "onHand", COALESCE(p.count, 0)::int AS serialized
+               FROM warehouse_shelf s
+               JOIN stock_level l ON l."stockLocationId" = s."stockLocationId"
+               JOIN product_variant v ON v.id = l."productVariantId" AND v."deletedAt" IS NULL
+               LEFT JOIN (SELECT "stockLocationId", "productVariantId", count(*) AS count FROM warehouse_pair WHERE state IN (${IN_STOCK_SQL}) GROUP BY 1, 2) p
+                      ON p."stockLocationId" = s."stockLocationId" AND p."productVariantId" = l."productVariantId"
+              WHERE s."channelId" = $1 AND l."stockOnHand" <> COALESCE(p.count, 0)
+              ORDER BY s.code, v.sku`, [Number(ctx.channelId), ctx.languageCode]);
+        return rows.map(row => ({ ...row, shelfId: String(row.shelfId), variantId: String(row.variantId), onHand: Number(row.onHand), serialized: Number(row.serialized), pending: Number(row.onHand) - Number(row.serialized) }));
+    }
+
+    /** Ingresos recientes del almacén con su lote de etiquetas, para imprimir o reimprimir. */
+    async receipts(ctx: RequestContext, take = 30) {
+        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT r.id, r."createdAt", r.kind, r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason,
+                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state <> 'EN_RECEPCION') AS located
+               FROM warehouse_receipt r JOIN product_variant v ON v.id = r."productVariantId"
+              WHERE r."channelId" = $1 ORDER BY r.id DESC LIMIT $2`, [Number(ctx.channelId), take]);
+        return rows.map(row => ({ ...row, id: String(row.id), variantId: String(row.variantId), located: Number(row.located) }));
+    }
+
+    /** Pares del lote que siguen en recepción: lo que falta por ubicar. */
+    async inReception(ctx: RequestContext) {
+        const rows: Array<{ variantId: number; sku: string; count: number }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT p."productVariantId" AS "variantId", v.sku, count(*)::int AS count FROM warehouse_pair p JOIN product_variant v ON v.id = p."productVariantId"
+              WHERE p."channelId" = $1 AND p.state = 'EN_RECEPCION' GROUP BY 1, 2 ORDER BY v.sku`, [Number(ctx.channelId)]);
+        return rows.map(row => ({ ...row, variantId: String(row.variantId), count: Number(row.count) }));
+    }
+}

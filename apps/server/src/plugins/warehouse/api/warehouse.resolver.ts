@@ -126,7 +126,25 @@ export class WarehouseResolver {
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string }) { return this.warehouse.receive(ctx, input); }
+    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId?: string | null; quantity: number; reason?: string; requestKey?: string | null }) { return this.warehouse.receive(ctx, input); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Transaction()
+    @Mutation()
+    serializeWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; requestKey?: string | null }) { return this.warehouse.serialize(ctx, input); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Transaction()
+    @Mutation()
+    placeWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; shelf: string }) { return this.warehouse.placePair(ctx, input); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Query()
+    warehouseSerializationPending(@Ctx() ctx: RequestContext) { return this.warehouse.pendingSerialization(ctx); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Query()
+    warehouseReceipts(@Ctx() ctx: RequestContext) { return this.warehouse.receipts(ctx); }
 
     @Allow(ADMIN_ONLY)
     @Transaction()
@@ -141,10 +159,10 @@ export class WarehouseResolver {
     @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
-    adjustWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string }) { return this.warehouse.adjust(ctx, input); }
+    adjustWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string; reasonCode?: string }) { return this.warehouse.adjust(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    scanWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { orderLineId: string; shelfId: string; code: string }) { return this.warehouse.scan(ctx, input); }
+    scanWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { orderLineId: string; shelfId?: string | null; code: string }) { return this.warehouse.scan(ctx, input); }
 }

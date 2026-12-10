@@ -6,4 +6,4 @@
 
 ## Verificación
 - [x] 2.1 Pruebas de la tienda y del servidor, tipos, ESLint, build y `upgrade:validate`.
-- [ ] 2.2 Revisión en el navegador del checkout, del detalle del pedido y de Pagos y despacho.
+- No verificado: Revisión en el navegador del checkout, del detalle del pedido y de Pagos y despacho.

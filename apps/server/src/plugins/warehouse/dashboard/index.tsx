@@ -1,6 +1,7 @@
 import { defineDashboardExtension } from '@vendure/dashboard';
-import { Boxes, ClipboardCheck, History, MapPin } from 'lucide-react';
+import { Boxes, ClipboardCheck, History, MapPin, ScanSearch } from 'lucide-react';
 import { WarehousePage } from './warehouse-page';
+import { ControlPage } from './control-page';
 import { DispatchPage } from './dispatch-page';
 import { ReservationCountdown } from './reservation-countdown';
 import { pendingProofsAlert } from './pending-proofs-alert';
@@ -15,6 +16,8 @@ defineDashboardExtension({
     routes: [
         { path: '/warehouse/dispatch', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-dispatch', title: 'Pagos y despacho', icon: ClipboardCheck, requiresPermission: 'ManageWarehouseDispatch' }, loader: () => ({ breadcrumb: 'Pagos y despacho' }), component: DispatchPage },
         { path: '/warehouse/receipts', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-receipts', title: 'Recepción y perchas', icon: MapPin, requiresPermission: 'ReadProduct' }, loader: () => ({ breadcrumb: 'Recepción y perchas' }), component: () => <WarehousePage tab="receipts" /> },
+        // ECOMM-201: incidencias de un par, devoluciones y conteo cíclico.
+        { path: '/warehouse/control', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-control', title: 'Control de pares', icon: ScanSearch, requiresPermission: 'ReadProduct' }, loader: () => ({ breadcrumb: 'Control de pares' }), component: ControlPage },
         { path: '/warehouse/picking', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-picking', title: 'Alistamiento', icon: ClipboardCheck, requiresPermission: 'ReadOrder' }, loader: () => ({ breadcrumb: 'Alistamiento' }), component: () => <WarehousePage tab="picking" /> },
         { path: '/warehouse/kardex', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-kardex', title: 'Kardex', icon: History, requiresPermission: 'ReadOrder' }, loader: () => ({ breadcrumb: 'Kardex' }), component: () => <WarehousePage tab="kardex" /> },
     ],
