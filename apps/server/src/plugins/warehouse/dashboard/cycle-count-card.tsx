@@ -11,6 +11,7 @@ import { PAIR_QUERY_KEYS } from './pair-operations';
 import { fieldClass, messageOf, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
 import { positionInput, ShelfPositionFields } from './shelf-editor';
 import { isSimpleShelf, levelColumns } from '../shelf-layout';
+import { ShelfPicker } from './shelf-picker';
 
 type ScanLog = { line: CountLine; repeated: boolean };
 
@@ -136,11 +137,11 @@ export function CycleCountCard() {
             <CodeScanner manual={false} kinds={['qr']} label="Leer la percha con la cámara" onCode={value => { startFromLabel(value); return true; }} closeOnSuccess />
         </form>
         <div className="flex flex-wrap items-end gap-2">
-            <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="count-shelf">O elige la percha</label>
-                <select id="count-shelf" className={`${fieldClass} w-auto min-w-48`} value={shelfId} onChange={event => { setShelfId(event.target.value); setActiveId(''); setLog([]); setApplied(null); }}>
-                    <option value="">Elige una percha</option>
-                    {shelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}{counts.some(count => count.state === 'ABIERTO' && count.shelfId === shelf.id) ? ' · conteo abierto' : ''}</option>)}
-                </select></div>
+            {/* ECOMM-206: lista con buscador (código o descripción) en vez de una lista simple. */}
+            <div className="min-w-0 flex-1 basis-56 sm:max-w-sm"><label className="block text-sm font-medium" htmlFor="count-shelf">O búscala en la lista</label>
+                <ShelfPicker id="count-shelf" shelves={shelves} value={shelves.find(shelf => shelf.id === shelfId) ?? null}
+                    note={shelf => counts.some(count => count.state === 'ABIERTO' && count.shelfId === shelf.id) ? 'conteo abierto' : ''}
+                    onChoose={shelf => { setShelfId(shelf?.id ?? ''); setActiveId(''); setLog([]); setApplied(null); }} /></div>
             {!current && <Button type="button" disabled={!shelfId} aria-busy={busy === 'start'} onClick={() => void start()}>{busy === 'start' ? 'Abriendo…' : open ? 'Continuar el conteo' : 'Empezar conteo'}</Button>}
         </div>
 

@@ -17,7 +17,7 @@ export function StockCell({ split }: { split: StockSplit }) {
     return (
         <span className="inline-flex flex-col items-center leading-tight">
             <span>{split.sellable}</span>
-            {split.unlocated > 0 && <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400">+{split.unlocated} sin ubicar</span>}
+            {split.unlocated > 0 && <span className="whitespace-nowrap text-[10px] font-medium text-amber-700 dark:text-amber-400">+{split.unlocated} sin ubicar</span>}
         </span>
     );
 }

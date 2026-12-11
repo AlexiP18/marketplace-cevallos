@@ -42,6 +42,7 @@ test('ECOMM-168 y ECOMM-179: el editor va en un modal que abren «Nueva» y «Ed
     assert.match(page, /onSelect=\{selectTemplate\} onEdit=\{\(\) => setEditorOpen\(true\)\} onDelete=\{\(\) => setConfirmDeleteTemplate\(true\)\}/);
     assert.match(page, /\}, \[canvasElement\]\);/, 'el lienzo se mide al aparecer en el modal');
     assert.match(page, /if \(!hasPickingQr\) throw new Error\(PICKING_QR_REQUIRED_MESSAGE\);/, 'tampoco se generan etiquetas sin el QR');
-    assert.match(page, /data-picking-qr-missing/);
+    // ECOMM-206: el aviso es un mensaje flotante con «Ir a Códigos» (antes, un bloque sobre el lienzo).
+    assert.match(page, /toast\.error\([\s\S]*action: \{ label: 'Ir a Códigos', onClick: showPickingQrField \}/);
     assert.match(page, /const required = field\.key === PICKING_QR_FIELD;/);
 });

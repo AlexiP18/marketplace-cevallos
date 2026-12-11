@@ -1,4 +1,5 @@
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import type { RefObject } from 'react';
 import { isImageField, validLabelLink, type LabelField } from '../../shared/label-fields';
 import {
@@ -11,6 +12,7 @@ import {
     type GridArea,
     type Rotation,
 } from '../labeling-model';
+import { textSizeWithin } from '../area-layout';
 
 export function AreaInspector({
     areaPanel,
@@ -22,6 +24,7 @@ export function AreaInspector({
     onReplaceSelectedImage,
     onUpdateSelectedArea,
     onRemoveSelectedArea,
+    onMoveSelectedArea,
 }: {
     areaPanel: RefObject<HTMLDivElement | null>;
     selectedArea: GridArea;
@@ -32,7 +35,12 @@ export function AreaInspector({
     onReplaceSelectedImage: (file?: File) => void;
     onUpdateSelectedArea: (update: Partial<AreaStyle> & { text?: string; image?: string; field?: LabelField; link?: string }) => void;
     onRemoveSelectedArea: () => void;
+    /** ECOMM-206: mueve el área una celda; alternativa al arrastre con el mouse. */
+    onMoveSelectedArea: (columns: number, rows: number) => void;
 }) {
+    // ECOMM-206: el tamaño de texto no pasa del que entra en el área; un valor guardado mayor se avisa.
+    const maxTextMm = selectedTextSizing?.maxMm ?? 30;
+    const textTooBig = selectedArea.textSizeMm !== null && selectedArea.textSizeMm > maxTextMm;
     return (
         <div ref={areaPanel} className="scroll-mt-4 rounded-md border p-4 text-sm" data-area-panel>
             <div className="font-medium">{areaLabel(selectedArea)}</div>
@@ -51,6 +59,17 @@ export function AreaInspector({
                     {isTextArea(selectedArea) && <TabsTrigger value="texto">Texto</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="area" className="mt-3 space-y-3">
+                    <div data-area-move>
+                        <p className="text-xs">Posición</p>
+                        <p className="text-xs text-muted-foreground">Arrastra el área en el lienzo o muévela una celda con estos botones.</p>
+                        <div className="mt-1 grid grid-cols-4 gap-1">
+                            {([[-1, 0, 'Mover a la izquierda', ArrowLeft], [0, -1, 'Mover arriba', ArrowUp], [0, 1, 'Mover abajo', ArrowDown], [1, 0, 'Mover a la derecha', ArrowRight]] as const).map(([columns, rows, label, Icon]) => (
+                                <Button key={label} type="button" size="sm" variant="outline" aria-label={label} title={`${label} (Alt + flecha)`} onClick={() => onMoveSelectedArea(columns, rows)}>
+                                    <Icon className="size-4" aria-hidden="true" />
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
                     <label className="block text-xs">
                         Margen exterior (unidades)
                         <input
@@ -293,19 +312,28 @@ export function AreaInspector({
                                 <input
                                     type="number"
                                     min="0.5"
-                                    max="30"
+                                    max={maxTextMm}
                                     step="0.5"
                                     value={selectedArea.textSizeMm ?? selectedTextSizing?.automaticMm ?? 0.5}
                                     onChange={event =>
                                         onUpdateSelectedArea({
-                                            textSizeMm: event.target.value === '' ? null : Math.max(0.5, Math.min(30, Number(event.target.value) || 0.5)),
+                                            textSizeMm: event.target.value === '' ? null : textSizeWithin(Number(event.target.value) || 0.5, maxTextMm),
                                         })
                                     }
-                                    className="mt-1 h-9 w-full rounded-md border px-2"
+                                    aria-describedby="area-text-size-max"
+                                    aria-invalid={textTooBig || undefined}
+                                    className={`mt-1 h-9 w-full rounded-md border px-2 ${textTooBig ? 'border-destructive' : ''}`}
+                                    data-text-size
                                 />
                             </label>
+                            {textTooBig && (
+                                <div role="status" className="space-y-1 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs">
+                                    <p>Este tamaño no entra en el área: el texto se cortaría. El máximo es {maxTextMm} unidades.</p>
+                                    <Button type="button" size="sm" variant="outline" onClick={() => onUpdateSelectedArea({ textSizeMm: maxTextMm })}>Ajustar al máximo</Button>
+                                </div>
+                            )}
                             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span>Tamaño recomendado: {selectedTextSizing?.maxMm ?? 30} unidades</span>
+                                <span id="area-text-size-max">Máximo para esta área: {maxTextMm} unidades</span>
                                 <Button type="button" size="sm" variant={selectedArea.textSizeMm === null ? 'secondary' : 'outline'} onClick={() => onUpdateSelectedArea({ textSizeMm: null })}>
                                     Automático
                                 </Button>

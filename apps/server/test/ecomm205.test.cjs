@@ -102,8 +102,9 @@ test('ECOMM-205: toda plantilla lleva el QR de alistamiento y el código de barr
     assert.deepEqual(fields.REQUIRED_LABEL_FIELDS, ['qr', 'barcode']);
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
     assert.match(page, /if \(!hasBarcode\) throw new Error\(BARCODE_REQUIRED_MESSAGE\);/);
-    assert.match(page, /if \(!hasBarcode\) \{ setSaveAttempted\(true\); return; \}/);
-    assert.match(page, /data-barcode-missing/);
+    // ECOMM-206: el aviso pasó de un bloque sobre el lienzo a un mensaje flotante; guardar sigue bloqueado.
+    assert.match(page, /async function save\(\) \{\s+if \(warnMissingCodes\(\)\) return;/);
+    assert.match(page, /`No se guardó: falta el \$\{missing\[0\] === 'QR de alistamiento' \? 'QR de alistamiento' : 'código de barras'\}\.`/);
 });
 
 test('ECOMM-205: el PDF rechaza una plantilla sin código de barras', async () => {
