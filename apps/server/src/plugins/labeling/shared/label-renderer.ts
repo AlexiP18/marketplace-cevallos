@@ -1,5 +1,6 @@
 import { fabric } from 'fabric';
 import bwipjs from 'bwip-js';
+import { BOX_BARCODE_PREVIEW } from '../../shared/box-barcode';
 import { code128Options, QR_PREVIEW } from './label-symbols';
 import QRCode from 'qrcode';
 import { isImageField, LINK_QR_FIELDS, validLabelLink, type LabelBusiness } from './label-fields';
@@ -95,8 +96,8 @@ export function recommendedSheetGrid(draft: Pick<LabelTemplateDraft, 'widthMm' |
  * Código de barras como SVG. ECOMM-142: bwip-js no le pone ancho ni alto, y sin ellos el navegador lo carga sin tamaño y
  * no se ve en el lienzo; se toman del viewBox.
  */
-export function barcodeImage(value: string): string {
-    const svg = bwipjs.toSVG(code128Options(value)).replace(/^<svg viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/, '<svg width="$1" height="$2" viewBox="0 0 $1 $2"');
+export function barcodeImage(value: string, caption?: string): string {
+    const svg = bwipjs.toSVG(code128Options(value, caption)).replace(/^<svg viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/, '<svg width="$1" height="$2" viewBox="0 0 $1 $2"');
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
@@ -245,21 +246,33 @@ function colorContent(variant: LabelVariant, text: fabric.Textbox, data?: Object
 
 /** Lugar del QR de alistamiento en la etiqueta, en px del lienzo (4 px por unidad). */
 export type QrPlacement = { left: number; top: number; size: number };
+/**
+ * ECOMM-207: lugar del código de barras de la caja, en px del lienzo: centro, tamaño de la imagen sin girar y giro.
+ * Todos los códigos de caja miden lo mismo, así que el lugar calculado con el ejemplo sirve para cada par.
+ */
+export type BarcodePlacement = { centerX: number; centerY: number; width: number; height: number; angle: number };
+
+/** ECOMM-207: imagen de ejemplo del código de barras de la caja, con el SKU debajo (lienzo y vista previa). */
+export function boxBarcodePreview(sku: string) {
+    return barcodeImage(BOX_BARCODE_PREVIEW, sku);
+}
 
 export async function renderLabel(draft: LabelTemplateDraft, variant: LabelVariant, boxCode = QR_PREVIEW, encoded?: { barcode: string; qr: string }) {
     return (await renderLabelCanvas(draft, variant, boxCode, encoded, false)).image;
 }
 
 /**
- * ECOMM-142: la etiqueta de una variante sin el QR de alistamiento (lo único que cambia entre pares), y dónde va ese QR.
- * El Worker la dibuja una vez por variante y pone encima el QR de cada par.
+ * ECOMM-142: la etiqueta de una variante sin el QR de alistamiento, y dónde va ese QR. ECOMM-207: tampoco lleva el
+ * código de barras, que también es de cada caja; `encoded.barcode` es un ejemplo del mismo tamaño para calcular su lugar.
+ * El Worker la dibuja una vez por variante y pone encima el QR y el código de barras de cada par.
  */
 export async function renderLabelBase(draft: LabelTemplateDraft, variant: LabelVariant, encoded?: { barcode: string }) {
     return renderLabelCanvas(draft, variant, QR_PREVIEW, encoded ? { barcode: encoded.barcode, qr: '' } : undefined, true);
 }
 
-async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVariant, boxCode: string, encoded: { barcode: string; qr: string } | undefined, omitQr: boolean): Promise<{ image: string; qr: QrPlacement[] }> {
+async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVariant, boxCode: string, encoded: { barcode: string; qr: string } | undefined, omitQr: boolean): Promise<{ image: string; qr: QrPlacement[]; barcode: BarcodePlacement[] }> {
     const placements: QrPlacement[] = [];
+    const barcodePlacements: BarcodePlacement[] = [];
     const width = Math.round(draft.widthMm * 4);
     const height = Math.round(draft.heightMm * 4);
     const element = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -305,7 +318,7 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                 const qrLink = field && (LINK_QR_FIELDS as readonly string[]).includes(field) ? linkForQr(field, fields, data?.link) : '';
                 const source = data?.kind === 'image' ? data.image
                     : field === 'qr' ? encoded?.qr || await QRCode.toDataURL(boxCode, { margin: 4, errorCorrectionLevel: 'M' })
-                        : field === 'barcode' ? encoded?.barcode || barcodeImage(fields.codigoBarras)
+                        : field === 'barcode' ? encoded?.barcode || boxBarcodePreview(fields.sku)
                             : qrLink ? await QRCode.toDataURL(qrLink, { margin: 2, errorCorrectionLevel: 'M', width: 512 })
                                 : field === 'logoNegocio' ? fields.logoNegocio : field === 'foto' ? fields.foto : '';
                 if (!source) { canvas.remove(object); continue; }
@@ -320,6 +333,13 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                 const targetHeight = (image.height || 1) * scale;
                 const displayWidth = sideways ? targetHeight : targetWidth;
                 const displayHeight = sideways ? targetWidth : targetHeight;
+                if (field === 'barcode' && omitQr) {
+                    // ECOMM-207: el código de barras de cada caja se pone encima, como el QR.
+                    const center = alignedCenter(contentBox, displayWidth, displayHeight, data);
+                    barcodePlacements.push({ centerX: center.left, centerY: center.top, width: targetWidth, height: targetHeight, angle: rotation });
+                    canvas.remove(object);
+                    continue;
+                }
                 image.set({
                     ...alignedCenter(contentBox, displayWidth, displayHeight, data),
                     originX: 'center', originY: 'center', angle: rotation,
@@ -356,7 +376,7 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
             }
         }
         canvas.renderAll();
-        return { image: canvas.toDataURL({ format: 'png', multiplier: 3 }), qr: placements };
+        return { image: canvas.toDataURL({ format: 'png', multiplier: 3 }), qr: placements, barcode: barcodePlacements };
     } finally {
         canvas.dispose();
     }

@@ -1,4 +1,5 @@
 import { api, useChannel, useQuery } from '@vendure/dashboard';
+import { parseShortBarcode } from '../../shared/box-barcode';
 
 export type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number; /** ECOMM-200: contenido del QR de la percha. */ scanCode: string;
     /** ECOMM-205: niveles (el 1 es el de abajo) y columnas de cada nivel; vacío si ningún nivel tiene columnas. */ levels: number; columnsPerLevel: number[] };
@@ -59,7 +60,7 @@ export type KardexEntry = {
     onHandAfter: number;
     allocatedAfter: number;
 };
-export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE'; pairState?: string | null; pairShelfCode?: string | null };
+export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE'; pairState?: string | null; pairShelfCode?: string | null; /** ECOMM-207: QR de la caja leída, por su QR o su código de barras. */ pairCode?: string | null };
 
 export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs scanCode levels columnsPerLevel } }`;
 export const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
@@ -82,7 +83,7 @@ export const moveMutation = `mutation MoveWarehouseStock($input: WarehouseMoveIn
 export const adjustMutation = `mutation AdjustWarehouseStock($input: WarehouseStockInput!) { adjustWarehouseStock(input: $input) { variantId onHand } }`;
 export const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode repeated } }`;
 export const variantsQuery = `query WarehouseVariantSearch($search: String!) { productVariants(options: { take: 30, filter: { sku: { contains: $search } } }) { items { id sku name } } }`;
-export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source pairState pairShelfCode } }`;
+export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source pairState pairShelfCode pairCode } }`;
 
 export const fieldClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
 
@@ -111,6 +112,9 @@ export function reprintSearch(receipt: { labelBatchId: string; variantId: string
 export function shelfFromInput(shelves: Shelf[], value: string) {
     const text = value.trim();
     if (!text) return undefined;
+    // ECOMM-207: el código de barras de la etiqueta de la percha (`SBP`) lleva su id.
+    const short = parseShortBarcode(text);
+    if (short?.kind === 'shelf') return shelves.find(shelf => String(shelf.id) === String(short.id));
     return shelves.find(shelf => shelf.scanCode.toLowerCase() === text.toLowerCase() || shelf.code === text.toUpperCase());
 }
 

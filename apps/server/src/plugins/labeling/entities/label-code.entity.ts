@@ -6,9 +6,13 @@ import { Check, Column, Entity, Index, JoinColumn, ManyToOne, Unique } from 'typ
 @Unique('label_code_batch_pair_unique', ['batchId', 'pairIndex'])
 @Check('label_code_pairIndex_check', '"pairIndex" >= 0')
 @Check('label_code_format', "code ~ '^SBX1:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'")
+@Check('label_code_barcode_format', `"barcode" IS NULL OR "barcode" ~ '^SBC[0-9]{12}$'`)
+@Index('label_code_barcode_unique', ['barcode'], { unique: true, where: '"barcode" IS NOT NULL' })
 export class LabelCode extends VendureEntity {
     constructor(input?: DeepPartial<LabelCode>) { super(input); }
     @Column({ length: 42 }) code: string;
+    /** ECOMM-207: código de barras corto de la caja (`SBC`, al azar). Vacío en los códigos emitidos antes: se asigna al reimprimirlos. */
+    @Column({ type: 'varchar', length: 15, nullable: true }) barcode: string | null;
     @Column({ type: 'uuid' }) batchId: string;
     @Column() pairIndex: number;
     @Column({ default: false }) ready: boolean;

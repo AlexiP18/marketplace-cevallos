@@ -584,7 +584,7 @@ export function EditableFootwearVariantMatrix() {
             <Link to="/warehouse/receipts" className="text-sm underline">Gestionar stock por percha</Link>
         </div>
         {printable.length > 0 && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-receipt-labels>
-            <p className="min-w-0 flex-1 basis-64"><strong>{printable.reduce((sum, entry) => sum + entry.pairs, 0)} cajas con QR</strong> en {printable.length === 1 ? '1 variante' : `${printable.length} variantes`}. Imprime sus etiquetas (código de barras con el SKU y QR del par) y pégalas en las cajas{shelfId === RECEPTION ? '; después ubícalas escaneando la percha' : ''}.</p>
+            <p className="min-w-0 flex-1 basis-64"><strong>{printable.reduce((sum, entry) => sum + entry.pairs, 0)} cajas con QR</strong> en {printable.length === 1 ? '1 variante' : `${printable.length} variantes`}. Imprime sus etiquetas (QR y código de barras de cada caja, con el SKU debajo) y pégalas en las cajas{shelfId === RECEPTION ? '; después ubícalas escaneando la percha' : ''}.</p>
             <div className="flex flex-wrap items-center gap-2">
                 <Link to="/etiquetas" search={receiptReprintSearch(printable) as never} className="inline-flex min-h-9 items-center rounded-md bg-primary px-3 font-medium text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Imprimir etiquetas de las cajas</Link>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setPrintable([])}>Cerrar aviso</Button>

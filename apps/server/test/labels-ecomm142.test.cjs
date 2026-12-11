@@ -98,7 +98,8 @@ test('ECOMM-142: el PDF dibuja una vez cada variante, emite los códigos en lote
     const service = new LabelPdfService(
         { getRepository: () => ({ findOne: async () => ({ businessName: 'Wonderland', contactPhone: '099 123 4567', adminEmail: 'v@w.ec', slug: 'wonderland', socialLinks: {}, logo: null }) }) },
         { findOne: async (_ctx, id) => ({ ...variant, id, options: [{ name: '38', group: { code: 'calzado-talla' }, translations: [] }] }) },
-        { issueMany: async (_ctx, variantId, batch, from, count) => { issued.push([variantId, from, count]); return Array.from({ length: count }, (_, index) => `SBX1:${from + index}`); }, complete: async () => {} },
+        // ECOMM-207: el PDF pide también el código de barras de cada caja.
+        { issueLabels: async (_ctx, variantId, batch, from, count) => { issued.push([variantId, from, count]); return Array.from({ length: count }, (_, index) => ({ code: `SBX1:${from + index}`, barcode: `SBC${String(from + index).padStart(12, '0')}` })); }, complete: async () => {} },
         { assetOptions: { assetStorageStrategy: { readFileToBuffer: async () => { throw new Error('sin imágenes'); } } } },
         { privateFiles: os.tmpdir(), storefrontUrl: 'https://tienda.ec' },
     );

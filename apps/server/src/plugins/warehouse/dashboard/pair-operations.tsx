@@ -29,7 +29,7 @@ export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onCl
     const inReception = result.shelfCode === 'RECEPCION';
     return <div role="status" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
         <p><strong>{result.repeated ? 'Este ingreso ya estaba registrado; no se volvió a sumar.' : `${result.pairs} pares con QR registrados.`}</strong>{' '}
-            {inReception ? 'Están en recepción y todavía no se venden: imprime sus etiquetas y ubica cada par escaneando su QR y la percha.' : `Están en ${result.shelfCode}.`}</p>
+            {inReception ? 'Están en recepción y todavía no se venden: imprime sus etiquetas y ubica cada par escaneando la percha y la etiqueta de la caja.' : `Están en ${result.shelfCode}.`}</p>
         <div className="flex flex-wrap items-center gap-3"><ReprintLink receipt={{ labelBatchId: result.labelBatchId, variantId: result.variantId, pairs: result.pairs }}>Imprimir etiquetas de este ingreso</ReprintLink><Button type="button" size="sm" variant="ghost" onClick={onClose}>Cerrar aviso</Button></div>
     </div>;
 }
@@ -103,15 +103,15 @@ export function PairPlacementCard({ presetCode, onPresetUsed }: { presetCode?: s
     const where = shelf ? `${shelf.code}${level ? ` · ${positionText({ level: Number(level), column: column ? Number(column) : null })}` : ''}` : '';
 
     return <Card data-pair-placement><CardHeader><CardTitle>Ubicar cajas escaneando</CardTitle></CardHeader><CardContent className="space-y-3">
-        <p className="max-w-[65ch] text-sm text-muted-foreground">Escanea la etiqueta de la percha, elige el nivel y la columna donde dejas las cajas y escanea el QR de cada caja. Una caja en recepción empieza a venderse; una que estaba en otra percha o en otra posición se traslada. El total de existencias no cambia.</p>
+        <p className="max-w-[65ch] text-sm text-muted-foreground">Escanea la etiqueta de la percha, elige el nivel y la columna donde dejas las cajas y escanea la etiqueta de cada caja (su QR o su código de barras). Una caja en recepción empieza a venderse; una que estaba en otra percha o en otra posición se traslada. El total de existencias no cambia.</p>
         <form onSubmit={submit} className="space-y-3">
             {!shelf ? <fieldset className="space-y-2" data-shelf-step><legend className="text-sm font-medium">1. Percha</legend>
-                <p className="text-xs text-muted-foreground">Lee el QR de su etiqueta, escribe su código o búscala en la lista.</p>
+                <p className="text-xs text-muted-foreground">Lee su etiqueta (QR o código de barras), escribe su código o búscala en la lista.</p>
                 <div className="grid items-start gap-3 lg:grid-cols-2">
-                    <div className="min-w-0 space-y-1"><label className="block text-sm" htmlFor="pair-shelf">QR o código</label>
-                        <div className="flex flex-wrap items-start gap-2"><input id="pair-shelf" ref={shelfInput} className={`${fieldClass} min-w-0 flex-1 basis-40`} value={shelfText} onChange={event => setShelfText(event.target.value)} onKeyDown={onShelfKey} placeholder="SBS1:… o P-A01" autoComplete="off" />
+                    <div className="min-w-0 space-y-1"><label className="block text-sm" htmlFor="pair-shelf">QR, código de barras o código</label>
+                        <div className="flex flex-wrap items-start gap-2"><input id="pair-shelf" ref={shelfInput} className={`${fieldClass} min-w-0 flex-1 basis-40`} value={shelfText} onChange={event => setShelfText(event.target.value)} onKeyDown={onShelfKey} placeholder="QR, código de barras o P-A01" autoComplete="off" />
                             <Button type="button" variant="outline" onClick={() => chooseShelf()}>Usar esta percha</Button></div>
-                        <CodeScanner manual={false} kinds={['qr']} label="Leer la percha con la cámara" onCode={code => { setShelfText(code); chooseShelf(code); return true; }} closeOnSuccess /></div>
+                        <CodeScanner manual={false} label="Leer la percha con la cámara" onCode={code => { setShelfText(code); chooseShelf(code); return true; }} closeOnSuccess /></div>
                     <div className="min-w-0"><label className="block text-sm" htmlFor="pair-shelf-list">Lista de perchas</label>
                         <ShelfPicker id="pair-shelf-list" shelves={shelves} value={null} onChoose={found => { if (found) pickShelf(found); }} /></div>
                 </div></fieldset>
@@ -128,12 +128,12 @@ export function PairPlacementCard({ presetCode, onPresetUsed }: { presetCode?: s
                     {Array.from({ length: columns }, (_, index) => index + 1).map(value => <option key={value} value={value}>Columna {value}</option>)}
                 </select></label>}
             </fieldset>}
-            {shelf && <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="pair-code">{simple ? '2' : '3'}. QR de cada caja{positionReady ? ` · van a ${where}` : ''}</label>
-                <p className="text-xs text-muted-foreground" id="pair-code-hint">Cada caja se reconoce por su QR, que es único. Una pistola lectora que lea QR (2D) lo ingresa con Enter y la caja queda ubicada.</p>
-                <div className="flex flex-wrap items-start gap-2"><input id="pair-code" ref={pairInput} className={`${fieldClass} min-w-0 flex-1 basis-48`} value={pair} onChange={event => setPair(event.target.value)} placeholder="SBX1:…" autoComplete="off" disabled={!positionReady} aria-describedby="pair-code-hint" />
+            {shelf && <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="pair-code">{simple ? '2' : '3'}. Etiqueta de cada caja{positionReady ? ` · van a ${where}` : ''}</label>
+                <p className="text-xs text-muted-foreground" id="pair-code-hint">Lee el QR o el código de barras de la etiqueta de la caja: los dos identifican esa misma caja, así que sirve una pistola lectora 1D o 2D. Con Enter, la caja queda ubicada.</p>
+                <div className="flex flex-wrap items-start gap-2"><input id="pair-code" ref={pairInput} className={`${fieldClass} min-w-0 flex-1 basis-48`} value={pair} onChange={event => setPair(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" disabled={!positionReady} aria-describedby="pair-code-hint" />
                     <Button type="submit" aria-busy={busy} disabled={!positionReady}>{busy ? 'Ubicando…' : 'Ubicar caja'}</Button></div>
                 {!positionReady && <p className="text-xs text-muted-foreground">Elige primero el nivel{columns ? ' y la columna' : ''}.</p>}
-                {positionReady && <CodeScanner manual={false} kinds={['qr']} label="Leer cajas con la cámara" onCode={code => { void place(code); return true; }} />}</div>}
+                {positionReady && <CodeScanner manual={false} label="Leer cajas con la cámara" onCode={code => { void place(code); return true; }} />}</div>}
         </form>
         {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
         {!!log.length && <ul aria-live="polite" className="space-y-1 text-sm">{log.map((item, index) => <li key={`${item.code}-${index}`}><span className="font-medium [overflow-wrap:anywhere]">{item.sku}</span> · {item.alreadyThere ? 'ya estaba' : 'ubicada'} en {item.shelfCode}{item.position ? ` ${item.position}` : ''}</li>)}</ul>}

@@ -196,7 +196,7 @@ function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmi
             </div>
             <p className="text-xs text-muted-foreground">Cada QR se asigna solo a la percha pendiente de su variante. Para fijar otra percha, pulsa su botón de percha.</p>
             <form onSubmit={event => { event.preventDefault(); onSubmit(); }} className="flex gap-2">
-                <input className={fieldClass} value={code} onChange={event => onCode(event.target.value)} placeholder="QR individual de la caja (lector conectado)" aria-label="Código QR leído" />
+                <input className={fieldClass} value={code} onChange={event => onCode(event.target.value)} placeholder="QR o código de barras de la caja (lector conectado)" aria-label="Código de la caja leído" />
                 <Button type="submit" disabled={busy || !code.trim()}>Validar</Button>
             </form>
             {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200"><XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}</p>}
@@ -299,7 +299,7 @@ export function PickingView() {
                 {/* ECOMM-169: a la izquierda la cámara; a la derecha (debajo en el celular), los zapatos por escanear con su foto. */}
                 {scanning && <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
                     <div className="min-w-0 space-y-3">
-                        <CodeScanner kinds={['qr']} continuous autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} manual={false} label="Abrir la cámara" hint="Apunta a cada caja; la cámara sigue abierta hasta completar el pedido" />
+                        <CodeScanner continuous autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} manual={false} label="Abrir la cámara" hint="Apunta a cada caja; la cámara sigue abierta hasta completar el pedido" />
                         {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200" data-pick-rejected>
                             <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}
                         </p>}

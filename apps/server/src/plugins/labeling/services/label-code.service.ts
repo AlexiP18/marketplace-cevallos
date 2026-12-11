@@ -1,20 +1,41 @@
 import { Injectable } from '@nestjs/common';
 import { ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
+import { BOX_BARCODE_PREVIEW, boxBarcodeFrom, parseShortBarcode } from '../../shared/box-barcode';
 import { normalizeScannedCode } from '../../shared/scanned-code';
 import { LabelCode } from '../entities/label-code.entity';
 import { LabelPrint } from '../entities/label-print.entity';
 
 const REPLACED = 'Este QR fue reemplazado porque su etiqueta estaba dañada. Usa la etiqueta nueva del par.';
+const NOT_A_BOX = 'Ese código no identifica una caja. Lee la etiqueta QR emitida por el sistema o su código de barras. En las etiquetas anteriores, el código de barras lleva el SKU y solo dice la variante: lee el QR de esa etiqueta.';
+const DAMAGED = 'El código de barras no se leyó completo: vuelve a leerlo o lee el QR de la misma etiqueta.';
+const SHELF_NOT_BOX = 'Ese código de barras es de una percha, no de una caja. Lee la etiqueta de la caja.';
+
+/** ECOMM-207: código de barras al azar para una caja; nunca el del ejemplo del lienzo. */
+function newBarcode(): string {
+    const code = boxBarcodeFrom(String(randomInt(0, 100_000_000_000)).padStart(11, '0'));
+    return code === BOX_BARCODE_PREVIEW ? newBarcode() : code;
+}
+
+/**
+ * ECOMM-207: un código de barras al azar puede repetir uno existente (muy improbable). Las escrituras usan
+ * `ON CONFLICT DO NOTHING`, que no aborta la transacción, y se repiten con otro código hasta `BARCODE_ATTEMPTS` veces.
+ */
+const BARCODE_ATTEMPTS = 5;
+const BARCODE_FAILED = 'No se pudo emitir un código de barras único para la caja. Vuelve a intentarlo.';
 
 @Injectable()
 export class LabelCodeService {
     constructor(private connection: TransactionalConnection) {}
     async issue(ctx: RequestContext, variantId: ID, batchId: string, pairIndex: number) {
         const repo = this.connection.getRepository(ctx, LabelCode);
-        await repo.createQueryBuilder().insert().values({ code: `SBX1:${randomUUID()}`, batchId, pairIndex, productVariantId: Number(variantId), channelId: Number(ctx.channelId), ready: false })
-            .onConflict('("batchId", "pairIndex") DO NOTHING').execute();
-        const code = await repo.findOneByOrFail({ batchId, pairIndex });
+        let code: LabelCode | null = null;
+        for (let attempt = 0; !code && attempt < BARCODE_ATTEMPTS; attempt++) {
+            await repo.createQueryBuilder().insert().values({ code: `SBX1:${randomUUID()}`, barcode: newBarcode(), batchId, pairIndex, productVariantId: Number(variantId), channelId: Number(ctx.channelId), ready: false })
+                .onConflict('DO NOTHING').execute();
+            code = await repo.findOneBy({ batchId, pairIndex });
+        }
+        if (!code) throw new Error(BARCODE_FAILED);
         if (code.productVariantId !== Number(variantId) || code.channelId !== Number(ctx.channelId)) throw new Error('El lote no corresponde a esta variante o almacén.');
         return code.code;
     }
@@ -23,15 +44,44 @@ export class LabelCodeService {
      * puede repetir: si el trabajo se reintenta, devuelve los mismos códigos.
      */
     async issueMany(ctx: RequestContext, variantId: ID, batchId: string, fromIndex: number, count: number, ready = false) {
+        return (await this.issueCurrent(ctx, variantId, batchId, fromIndex, count, ready)).map(code => code.code);
+    }
+    /**
+     * ECOMM-207: como `issueMany`, pero con el código de barras corto de cada caja (`SBC`), el del código vigente: un QR
+     * reemplazado imprime también el código de barras del reemplazo.
+     */
+    async issueLabels(ctx: RequestContext, variantId: ID, batchId: string, fromIndex: number, count: number, ready = false): Promise<Array<{ code: string; barcode: string }>> {
+        const codes = await this.issueCurrent(ctx, variantId, batchId, fromIndex, count, ready);
+        return Promise.all(codes.map(async code => ({ code: code.code, barcode: code.barcode ?? await this.assignBarcode(ctx, code.id) })));
+    }
+    /** ECOMM-207: un código emitido antes de ECOMM-207 recibe su código de barras la primera vez que se reimprime. */
+    private async assignBarcode(ctx: RequestContext, id: ID) {
+        const repo = this.connection.getRepository(ctx, LabelCode);
+        for (let attempt = 0; attempt < BARCODE_ATTEMPTS; attempt++) {
+            await repo.query(`UPDATE label_code SET "barcode" = $1, "updatedAt" = now() WHERE id = $2 AND "barcode" IS NULL AND NOT EXISTS (SELECT 1 FROM label_code WHERE "barcode" = $1)`, [newBarcode(), Number(id)]);
+            const { barcode } = await repo.findOneByOrFail({ id });
+            if (barcode) return barcode;
+        }
+        throw new Error(BARCODE_FAILED);
+    }
+    private async issueCurrent(ctx: RequestContext, variantId: ID, batchId: string, fromIndex: number, count: number, ready: boolean): Promise<LabelCode[]> {
         if (count <= 0) return [];
         const repo = this.connection.getRepository(ctx, LabelCode);
-        const values = Array.from({ length: count }, (_, offset) => ({ code: `SBX1:${randomUUID()}`, batchId, pairIndex: fromIndex + offset, productVariantId: Number(variantId), channelId: Number(ctx.channelId), ready }));
-        await repo.createQueryBuilder().insert().values(values).onConflict('("batchId", "pairIndex") DO NOTHING').execute();
-        const codes = await repo.createQueryBuilder('code').where('code.batchId = :batchId AND code.pairIndex BETWEEN :from AND :to', { batchId, from: fromIndex, to: fromIndex + count - 1 }).orderBy('code.pairIndex', 'ASC').getMany();
+        // ECOMM-207: cada caja recibe también su código de barras; un reintento conserva el que ya tenía. Los pares que no
+        // se insertaron porque su código de barras se repitió se insertan de nuevo con otro.
+        const read = () => repo.createQueryBuilder('code').where('code.batchId = :batchId AND code.pairIndex BETWEEN :from AND :to', { batchId, from: fromIndex, to: fromIndex + count - 1 }).orderBy('code.pairIndex', 'ASC').getMany();
+        let missing = Array.from({ length: count }, (_, offset) => fromIndex + offset);
+        let codes: LabelCode[] = [];
+        for (let attempt = 0; missing.length && attempt < BARCODE_ATTEMPTS; attempt++) {
+            await repo.createQueryBuilder().insert()
+                .values(missing.map(pairIndex => ({ code: `SBX1:${randomUUID()}`, barcode: newBarcode(), batchId, pairIndex, productVariantId: Number(variantId), channelId: Number(ctx.channelId), ready })))
+                .onConflict('DO NOTHING').execute();
+            codes = await read();
+            missing = missing.filter(pairIndex => !codes.some(code => code.pairIndex === pairIndex));
+        }
         if (codes.length !== count || codes.some(code => code.productVariantId !== Number(variantId) || code.channelId !== Number(ctx.channelId))) throw new Error('El lote no corresponde a esta variante o almacén.');
         // ECOMM-202: al reimprimir un ingreso, un QR reemplazado sale con el código vigente de su par.
-        if (codes.some(code => code.voidedAt)) return Promise.all(codes.map(async code => code.voidedAt ? (await this.current(ctx, code)).code : code.code));
-        return codes.map(code => code.code);
+        return codes.some(code => code.voidedAt) ? Promise.all(codes.map(code => code.voidedAt ? this.current(ctx, code) : code)) : codes;
     }
     /**
      * ECOMM-200: códigos de un lote ya emitido, en orden de par. Sirve para dar a cada código su par y para imprimir de
@@ -62,9 +112,13 @@ export class LabelCodeService {
     async reissue(ctx: RequestContext, old: LabelCode, batchId: string, pairIndex: number) {
         if (old.voidedAt) throw new UserInputError(REPLACED);
         const repo = this.connection.getRepository(ctx, LabelCode);
-        const [row] = await repo.query(
-            `INSERT INTO label_code ("code", "batchId", "pairIndex", "productVariantId", "channelId", "ready") VALUES ($1, $2, $3, $4, $5, true) RETURNING id`,
-            [`SBX1:${randomUUID()}`, batchId, pairIndex, old.productVariantId, old.channelId]);
+        let row: { id: number } | undefined;
+        for (let attempt = 0; !row && attempt < BARCODE_ATTEMPTS; attempt++) {
+            [row] = await repo.query(
+                `INSERT INTO label_code ("code", "barcode", "batchId", "pairIndex", "productVariantId", "channelId", "ready") VALUES ($1, $2, $3, $4, $5, $6, true) ON CONFLICT DO NOTHING RETURNING id`,
+                [`SBX1:${randomUUID()}`, newBarcode(), batchId, pairIndex, old.productVariantId, old.channelId]);
+        }
+        if (!row) throw new Error(BARCODE_FAILED);
         await repo.query(`UPDATE label_code SET "voidedAt" = now(), "replacedById" = $1, "updatedAt" = now() WHERE id = $2 AND "voidedAt" IS NULL`, [row.id, old.id]);
         return repo.findOneByOrFail({ id: row.id });
     }
@@ -74,27 +128,32 @@ export class LabelCodeService {
     }
     /** Consulta de solo lectura (sin bloqueo): identifica la variante de una etiqueta emitida en el canal activo. */
     async find(ctx: RequestContext, value: string) {
-        const code = LabelCodeService.normalize(value);
-        const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { code, channelId: Number(ctx.channelId), ready: true } });
+        const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { ...LabelCodeService.lookup(value), channelId: Number(ctx.channelId), ready: true } });
         if (!label) throw new UserInputError('La etiqueta no está emitida o no pertenece a este almacén.');
         if (label.voidedAt) throw new UserInputError(REPLACED);
         return label;
     }
     /** ECOMM-202: como `resolve`, pero devuelve también un QR ya reemplazado (para repetir un reemplazo sin error). */
     async resolveAny(ctx: RequestContext, value: string) {
-        const code = LabelCodeService.normalize(value);
-        const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { code, channelId: Number(ctx.channelId), ready: true }, lock: { mode: 'pessimistic_write' } });
+        const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { ...LabelCodeService.lookup(value), channelId: Number(ctx.channelId), ready: true }, lock: { mode: 'pessimistic_write' } });
         if (!label) throw new UserInputError('La etiqueta no está emitida o no pertenece a este almacén.');
         return label;
     }
+    /** ECOMM-207: lo leído de la caja, su QR (`SBX1:`) o su código de barras corto (`SBC`). */
+    private static lookup(value: string): { code: string } | { barcode: string } {
+        const short = parseShortBarcode(normalizeScannedCode(value));
+        if (short?.kind === 'box') return { barcode: short.code };
+        if (short?.kind === 'damaged') throw new UserInputError(DAMAGED);
+        if (short?.kind === 'shelf') throw new UserInputError(SHELF_NOT_BOX);
+        return { code: LabelCodeService.normalize(value) };
+    }
     private static normalize(value: string) {
         const code = normalizeScannedCode(value).toLowerCase().replace(/^sbx1:/, 'SBX1:');
-        if (!/^SBX1:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(code)) throw new UserInputError('Usa una etiqueta QR emitida por el sistema. Las etiquetas anteriores deben regenerarse.');
+        if (!/^SBX1:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(code)) throw new UserInputError(NOT_A_BOX);
         return code;
     }
     async resolve(ctx: RequestContext, value: string) {
-        const code = LabelCodeService.normalize(value);
-        const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { code, channelId: Number(ctx.channelId), ready: true }, lock: { mode: 'pessimistic_write' } });
+        const label = await this.connection.getRepository(ctx, LabelCode).findOne({ where: { ...LabelCodeService.lookup(value), channelId: Number(ctx.channelId), ready: true }, lock: { mode: 'pessimistic_write' } });
         if (!label) throw new UserInputError('La etiqueta no está emitida o no pertenece a este almacén.');
         if (label.voidedAt) throw new UserInputError(REPLACED);
         return label;

@@ -20,6 +20,7 @@ import { PAIR_STATES, type PairState } from '../entities/warehouse-pair.entity';
 import { isIsolated, pairStateAdvice, parseShelfScan } from '../pair-states';
 import { comparePositions, normalizeShelfLayout, positionCode, positionFits, validatePosition, type ShelfLayout } from '../shelf-layout';
 import { normalizeScannedCode } from '../../shared/scanned-code';
+import { isBoxScan } from '../../shared/box-barcode';
 import { isAdjustmentReason, minimumAdjustmentNote, type KardexReason } from '../adjustment-reasons';
 import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
@@ -757,14 +758,16 @@ export class WarehouseService {
 
     /**
      * Traduce lo leído con la cámara o un lector a una variante del almacén activo: el QR individual `SBX1:`
-     * (solo lectura, no lo marca como usado) o el código de barras con el SKU. Sin escrituras.
+     * (solo lectura, no lo marca como usado), el código de barras de la caja (`SBC`, ECOMM-207) o el código de barras con el
+     * SKU. Sin escrituras.
      */
     async scanLookup(ctx: RequestContext, value: string) {
         const profile = await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO', 'DESPACHADOR']);
         // ECOMM-202: corrige la lectura de un lector USB con el teclado latinoamericano.
         const raw = normalizeScannedCode(value || '');
         if (!raw || raw.length > 200) throw new UserInputError('Lee un código QR o de barras válido.');
-        const isLabel = /^sbx1:/i.test(raw);
+        // ECOMM-207: la caja se identifica por su QR o por su código de barras corto.
+        const isLabel = isBoxScan(raw);
         const variantId = isLabel ? (await this.labelCodes.find(ctx, raw)).productVariantId : undefined;
         const variant = await this.connection.getRepository(ctx, ProductVariant).createQueryBuilder('variant')
             .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', { channelId: profile.channel.id })
@@ -779,7 +782,7 @@ export class WarehouseService {
         const pair = label ? await this.pairs.find(ctx, label.id) : null;
         const shelf = pair?.stockLocationId ? await this.connection.getRepository(ctx, WarehouseShelf).findOne({ where: { stockLocation: { id: pair.stockLocationId } } }) : null;
         return { variantId: variant.id, sku: variant.sku, variantName: name, source: isLabel ? 'LABEL_QR' : 'BARCODE',
-            pairState: pair?.state ?? null, pairShelfCode: pair ? (shelf?.code ?? (pair.state === 'EN_RECEPCION' ? 'RECEPCION' : isIsolated(pair.state) ? 'CUARENTENA' : null)) : null };
+            pairState: pair?.state ?? null, pairShelfCode: pair ? (shelf?.code ?? (pair.state === 'EN_RECEPCION' ? 'RECEPCION' : isIsolated(pair.state) ? 'CUARENTENA' : null)) : null, pairCode: label?.code ?? null };
     }
 
     async inventory(ctx: RequestContext, search = '') {
