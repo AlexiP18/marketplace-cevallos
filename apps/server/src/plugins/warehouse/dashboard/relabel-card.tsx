@@ -72,14 +72,15 @@ export function UnreadableLabelsCard() {
         setReadError('');
         try {
             const found = known ?? await lookupScan(trimmed);
-            if (found.source !== 'LABEL_QR') { setReadError('Lee el QR de la caja, no el código de barras.'); return false; }
-            if (found.variantId !== target.variantId) { setReadError(`Ese QR es de ${found.sku}, no de ${target.sku}.`); return false; }
+            if (found.source !== 'LABEL_QR') { setReadError('Ese código de barras lleva el SKU (etiqueta anterior) y no dice qué caja es. Lee el QR de esa etiqueta.'); return false; }
+            if (found.variantId !== target.variantId) { setReadError(`Esa caja es de ${found.sku}, no de ${target.sku}.`); return false; }
             const shelfCode = registered?.shelfCode;
             if (found.pairState !== 'EN_PERCHA' || (shelfCode && found.pairShelfCode !== shelfCode)) {
                 setReadError(`Ese par está registrado ${found.pairShelfCode ? `en ${found.pairShelfCode}` : 'fuera de percha'}. Ubícalo en esta percha con «Ubicar pares escaneando» antes de continuar.`);
                 return false;
             }
-            const code = trimmed;
+            // ECOMM-207: el QR y el código de barras de una misma caja cuentan como una sola lectura.
+            const code = found.pairCode ?? trimmed;
             setReads(current => current.some(read => read.code.toLowerCase() === code.toLowerCase()) ? current : [...current, { code, sku: found.sku }]);
             setReadInput('');
             requestKey.current = newRequestKey();
@@ -110,8 +111,8 @@ export function UnreadableLabelsCard() {
 
         <div className="grid items-start gap-4 md:grid-cols-2">
             <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="relabel-shelf">1. Percha (QR o código)</label>
-                <input id="relabel-shelf" className={fieldClass} value={shelfInput} onChange={event => setShelfInput(event.target.value)} onKeyDown={onEnter(() => chooseShelf(shelfInput))} onBlur={() => { if (shelfInput.trim() && shelfInput.trim() !== shelf) chooseShelf(shelfInput); }} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => chooseShelf(value)} closeOnSuccess />
+                <input id="relabel-shelf" className={fieldClass} value={shelfInput} onChange={event => setShelfInput(event.target.value)} onKeyDown={onEnter(() => chooseShelf(shelfInput))} onBlur={() => { if (shelfInput.trim() && shelfInput.trim() !== shelf) chooseShelf(shelfInput); }} placeholder="QR, código de barras o P-A01" autoComplete="off" />
+                <CodeScanner manual={false} label="Leer la percha" onCode={value => chooseShelf(value)} closeOnSuccess />
             </div>
             <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="relabel-variant">2. Variante (código de barras de la caja, un QR legible o el SKU)</label>
                 <input id="relabel-variant" className={fieldClass} value={variantInput} disabled={!shelf} onChange={event => { setVariantInput(event.target.value); setVariant(null); }} onKeyDown={onEnter(() => chooseVariant(variantInput))} placeholder={shelf ? 'Lee el código de barras o escribe el SKU' : 'Primero elige la percha'} autoComplete="off" />
@@ -128,10 +129,10 @@ export function UnreadableLabelsCard() {
             </dl>
             <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="relabel-read">3. Lee cada QR legible de {variant.sku} en esta percha</label>
                 <div className="flex flex-wrap items-center gap-2">
-                    <input id="relabel-read" className={`${fieldClass} min-w-0 flex-1 basis-60`} value={readInput} onChange={event => setReadInput(event.target.value)} onKeyDown={onEnter(() => addRead(readInput))} placeholder="SBX1:…" autoComplete="off" aria-invalid={!!readError || undefined} />
+                    <input id="relabel-read" className={`${fieldClass} min-w-0 flex-1 basis-60`} value={readInput} onChange={event => setReadInput(event.target.value)} onKeyDown={onEnter(() => addRead(readInput))} placeholder="QR o código de barras de la caja" autoComplete="off" aria-invalid={!!readError || undefined} />
                     <Button type="button" variant="outline" onClick={() => void addRead(readInput)}>Agregar</Button>
                 </div>
-                <CodeScanner manual={false} kinds={['qr']} continuous label="Leer los QR con la cámara" onCode={value => addRead(value)} />
+                <CodeScanner manual={false} continuous label="Leer los QR con la cámara" onCode={value => addRead(value)} />
                 {readError && <p role="alert" className="text-sm text-destructive">{readError}</p>}
                 {!!reads.length && <ul aria-live="polite" className="space-y-1 text-sm">{reads.map(read => <li key={read.code} className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs">…{read.code.slice(-8)}</span>

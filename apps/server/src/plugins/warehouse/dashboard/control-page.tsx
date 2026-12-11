@@ -79,13 +79,13 @@ function PairPanel({ opened }: { opened: { code: string; at: number } | null }) 
 
     return <Card><CardHeader><CardTitle>Consultar un par</CardTitle></CardHeader><CardContent className="space-y-4">
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-            <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0"><label className="block text-sm font-medium" htmlFor="control-pair">QR del par</label>
-                <input id="control-pair" ref={input} className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="SBX1:…" autoComplete="off" autoFocus /></div>
+            <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0"><label className="block text-sm font-medium" htmlFor="control-pair">QR o código de barras del par</label>
+                <input id="control-pair" ref={input} className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" autoFocus /></div>
             <Button type="submit" aria-busy={loading}>{loading ? 'Buscando…' : 'Consultar'}</Button>
-            <CodeScanner manual={false} kinds={['qr']} label="Leer con la cámara" onCode={value => { setRelabeled(null); setCode(value); void load(value); return true; }} closeOnSuccess />
+            <CodeScanner manual={false} label="Leer con la cámara" onCode={value => { setRelabeled(null); setCode(value); void load(value); return true; }} closeOnSuccess />
         </form>
         {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
-        {!info && !error && <p className="text-sm text-muted-foreground">Lee el QR de la caja con el lector o la cámara. Verás su estado, su ubicación y lo que se puede hacer con él.</p>}
+        {!info && !error && <p className="text-sm text-muted-foreground">Lee el QR o el código de barras de la caja con el lector o la cámara. Verás su estado, su ubicación y lo que se puede hacer con él.</p>}
         {relabeled && <RelabelNotice result={relabeled} />}
         {info && <PairDetail key={`${info.code}-${info.state}-${info.events.length}`} info={info} onDone={after} onRelabeled={onRelabeled} />}
     </CardContent></Card>;
@@ -186,8 +186,8 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
         {(isolated || info.state === 'PERDIDO') && <PermissionGuard requires="UpdateSeller"><form onSubmit={restore} className="space-y-2" aria-labelledby="control-restore">
             <h2 id="control-restore" className="text-sm font-semibold">{info.state === 'PERDIDO' ? 'El par apareció: guardarlo en una percha' : 'Volver a una percha'}</h2>
             <div className="flex flex-wrap items-center gap-2">
-                <input aria-label="Percha (QR o código)" className={`${fieldClass} max-w-xs`} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
+                <input aria-label="Percha (QR o código)" className={`${fieldClass} max-w-xs`} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="QR, código de barras o P-A01" autoComplete="off" />
+                <CodeScanner manual={false} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
                 <div className="w-full max-w-xs"><ShelfPicker id="restore-shelf-list" shelves={activeShelves} value={chosenShelf ?? null} onChoose={chooseFromList} label="Buscar la percha en la lista" /></div>
                 <Button type="submit" aria-busy={busy === 'restore'}>{busy === 'restore' ? 'Guardando…' : 'Guardar en la percha'}</Button>
             </div>
@@ -203,13 +203,13 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
             </fieldset>
             <div className="grid items-start gap-3 sm:grid-cols-2">
                 {returnTo === 'PERCHA'
-                    ? <div className="space-y-1"><label className="block text-sm" htmlFor="return-shelf">Percha (QR o código)</label><input id="return-shelf" className={fieldClass} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="SBS1:… o P-A01" autoComplete="off" />
-                        <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
+                    ? <div className="space-y-1"><label className="block text-sm" htmlFor="return-shelf">Percha (QR o código)</label><input id="return-shelf" className={fieldClass} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="QR, código de barras o P-A01" autoComplete="off" />
+                        <CodeScanner manual={false} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
                         <ShelfPicker id="return-shelf-list" shelves={activeShelves} value={chosenShelf ?? null} onChoose={chooseFromList} label="Buscar la percha en la lista" />
                         <ShelfPositionFields idPrefix="return" shelf={chosenShelf} level={level} column={column} onLevel={setLevel} onColumn={setColumn} /></div>
                     : <div className="space-y-1"><label className="block text-sm" htmlFor="return-isolate">Clasificación</label><select id="return-isolate" className={fieldClass} value={isolateAs} onChange={event => setIsolateAs(event.target.value)}>{ISOLATION_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>}
-                <div className="space-y-1"><label className="block text-sm" htmlFor="return-replacement">Par que sale por cambio (opcional)</label><input id="return-replacement" className={fieldClass} value={replacement} onChange={event => setReplacement(event.target.value)} placeholder="SBX1:…" autoComplete="off" />
-                    <CodeScanner manual={false} kinds={['qr']} label="Leer el par de cambio" onCode={value => { setReplacement(value); return true; }} closeOnSuccess /></div>
+                <div className="space-y-1"><label className="block text-sm" htmlFor="return-replacement">Par que sale por cambio (opcional)</label><input id="return-replacement" className={fieldClass} value={replacement} onChange={event => setReplacement(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" />
+                    <CodeScanner manual={false} label="Leer el par de cambio" onCode={value => { setReplacement(value); return true; }} closeOnSuccess /></div>
             </div>
             <Button type="submit" aria-busy={busy === 'return'}>{busy === 'return' ? 'Registrando…' : replacement.trim() ? 'Registrar devolución y cambio' : 'Registrar devolución'}</Button>
         </form>}

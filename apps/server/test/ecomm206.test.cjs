@@ -106,7 +106,8 @@ test('ECOMM-206: la percha se elige leyendo su QR, escribiendo su código o en u
     const placement = read('src/plugins/warehouse/dashboard/pair-operations.tsx');
     assert.match(placement, /<ShelfPicker id="pair-shelf-list" shelves=\{shelves\} value=\{null\} onChoose=\{found => \{ if \(found\) pickShelf\(found\); \}\} \/>/);
     assert.match(placement, /function chooseShelf\(value = shelfText\) \{[\s\S]*?pickShelf\(found\);\s+\}/, 'QR o código pasan por el mismo camino');
-    assert.match(placement, /Una pistola lectora que lea QR \(2D\) lo ingresa con Enter/);
+    // ECOMM-207: la caja se lee por su QR o por su código de barras.
+    assert.match(placement, /Lee el QR o el código de barras de la etiqueta de la caja: los dos identifican esa misma caja, así que sirve una pistola lectora 1D o 2D\./);
     const count = read('src/plugins/warehouse/dashboard/cycle-count-card.tsx');
     assert.match(count, /<ShelfPicker id="count-shelf" shelves=\{shelves\} value=\{shelves\.find\(shelf => shelf\.id === shelfId\) \?\? null\}/);
     assert.match(count, /'conteo abierto'/);

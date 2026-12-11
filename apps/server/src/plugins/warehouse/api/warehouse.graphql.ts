@@ -28,7 +28,7 @@ export const warehouseAdminApi = gql`
         orderLineId: ID locationCode: String! actorUserId: ID actorName: String operation: String reason: String reasonCode: String
         onHandAfter: Int! allocatedAfter: Int!
     }
-    type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! "ECOMM-200: estado y percha del par del QR; vacíos para un código de barras o un QR sin par." pairState: String pairShelfCode: String }
+    type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! "ECOMM-200: estado y percha del par del QR; vacíos para un código de barras con el SKU o un QR sin par." pairState: String pairShelfCode: String "ECOMM-207: QR de la caja leída (por su QR o su código de barras corto)." pairCode: String }
     type WarehouseKardex { totalItems: Int! items: [WarehouseKardexEntry!]! }
     type WarehouseKardexActor { id: ID! name: String! }
     type WarehouseDispatchDocument { id: ID! createdAt: DateTime! kind: String! fileName: String! mimeType: String! size: Int! }
@@ -112,7 +112,7 @@ export const warehouseAdminApi = gql`
         warehouseDispatchDocument(id: ID!): String!
         warehouseShelves: [WarehouseShelf!]!
         warehouseInventory(search: String): [WarehouseStock!]!
-        "Variante del almacén activo para un QR individual SBX1 o un código de barras con el SKU (solo lectura)."
+        "Variante del almacén activo para un QR individual SBX1, el código de barras de la caja (SBC) o un código de barras con el SKU (solo lectura)."
         warehouseScanLookup(code: String!): WarehouseScanLookup!
         warehouseUnlocatedStock: [WarehouseUnlocatedStock!]!
         warehousePickOrders: [WarehousePickOrder!]!

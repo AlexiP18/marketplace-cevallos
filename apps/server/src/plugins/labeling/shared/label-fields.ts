@@ -39,7 +39,7 @@ export const LABEL_FIELDS: Array<{ key: LabelField; label: string; description: 
     { key: 'foto', label: 'Foto del producto', description: 'Imagen asignada al producto', group: 'PRODUCT' },
     { key: 'qrLink', label: 'QR de un enlace', description: 'QR a cualquier enlace https que escribas', group: 'CODES' },
     { key: 'qrTaller', label: 'QR del taller', description: 'QR a la página del taller en la tienda', group: 'CODES' },
-    { key: 'barcode', label: 'Código de barras', description: 'Imagen del código de barras', group: 'CODES' },
+    { key: 'barcode', label: 'Código de barras', description: 'Código único de cada caja, con el SKU debajo; lo lee una pistola 1D', group: 'CODES' },
     { key: 'codigoBarras', label: 'Texto de barras', description: 'Número del código de barras, como texto', group: 'CODES', legacy: true },
     { key: 'qr', label: 'QR de alistamiento', description: 'El QR real se emite al generar el PDF; el del lienzo es solo un ejemplo', group: 'CODES' },
 ];

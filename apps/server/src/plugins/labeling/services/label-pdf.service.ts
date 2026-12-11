@@ -16,6 +16,7 @@ import { isLabelField, missingRequiredField, validLabelLink } from '../shared/la
 import { MAX_REPRINT_BATCHES } from '../shared/receipt-reprint';
 import { labelBusiness } from './label-business';
 import { code128Options, QR_OPTIONS } from '../shared/label-symbols';
+import { BOX_BARCODE_PREVIEW } from '../../shared/box-barcode';
 
 /**
  * `ProductVariantService.findOne` traduce la variante y su producto, pero no sus opciones: sin esto la talla,
@@ -129,7 +130,8 @@ export class LabelPdfService {
 
     /**
      * Genera el PDF de etiquetas. ECOMM-142: la etiqueta de cada variante se dibuja una sola vez; solo el QR de alistamiento
-     * cambia entre pares y se pone encima. Las imágenes repetidas se incrustan una vez en el PDF y `onProgress` informa el
+     * cambia entre pares y se pone encima. ECOMM-207: el código de barras también es de cada caja (`SBC`, con el SKU
+     * debajo) y se pone encima igual que el QR. Las imágenes repetidas se incrustan una vez en el PDF y `onProgress` informa el
      * avance (0–100) para la barra de la vista previa.
      */
     async build(ctx: RequestContext, input: any, onProgress?: (percent: number) => unknown) {
@@ -185,22 +187,39 @@ export class LabelPdfService {
                 const raw = await this.variants.findOne(ctx, item.variantId, ['product', 'product.featuredAsset', 'featuredAsset', 'options.group', 'options.translations']);
                 if (!raw) throw new Error('La variante ya no pertenece al almacén.');
                 const variant = { ...raw, options: translatedOptions(raw.options, ctx.languageCode), product: { ...raw.product, featuredAsset: await this.image(raw.product.featuredAsset, images, 'photo') }, featuredAsset: await this.image(raw.featuredAsset, images, 'photo'), businessLogo: { status: seller?.logo ? 'AVAILABLE' : 'MISSING', logo, candidates: [], business } } as unknown as LabelVariant;
-                const barcode = (await bwipjs.toBuffer(code128Options(labelFields(variant).codigoBarras || raw.sku))).toString('base64');
-                const base = await renderLabelBase(draft, variant, { barcode: `data:image/png;base64,${barcode}` });
+                const sku = labelFields(variant).sku;
+                // ECOMM-207: un ejemplo del mismo tamaño que el código de cada caja, para calcular dónde va.
+                const sampleBarcode = (await bwipjs.toBuffer(code128Options(BOX_BARCODE_PREVIEW, sku))).toString('base64');
+                const base = await renderLabelBase(draft, variant, { barcode: `data:image/png;base64,${sampleBarcode}` });
                 const baseImage = openImage(Buffer.from(base.image.split(',')[1], 'base64'));
                 const perPair = item.copiesPerPair === 2 ? 2 : 1;
                 const receiptBatch = ownBatch.get(String(item.variantId));
-                const codes = await this.labelCodes.issueMany(ctx, variant.id, receiptBatch ?? input.batchCode, receiptBatch ? 0 : pairIndex, Math.ceil(item.quantity / perPair));
-                if (!receiptBatch) pairIndex += codes.length;
+                const labels = await this.labelCodes.issueLabels(ctx, variant.id, receiptBatch ?? input.batchCode, receiptBatch ? 0 : pairIndex, Math.ceil(item.quantity / perPair));
+                if (!receiptBatch) pairIndex += labels.length;
                 let qrImage: Buffer | null = null;
+                let barcodeImage: Buffer | null = null;
                 for (let copy = 0; copy < item.quantity; copy++) {
-                    if (copy % perPair === 0 && base.qr.length) qrImage = openImage(await bwipjs.toBuffer({ ...QR_OPTIONS, text: codes[copy / perPair | 0] }));
+                    if (copy % perPair === 0) {
+                        const label = labels[copy / perPair | 0];
+                        if (base.qr.length) qrImage = openImage(await bwipjs.toBuffer({ ...QR_OPTIONS, text: label.code }));
+                        if (base.barcode.length) barcodeImage = openImage(await bwipjs.toBuffer(code128Options(label.barcode, sku)));
+                    }
                     if (index && index % capacity === 0) doc.addPage();
                     const position = index % capacity;
                     const x = input.layout.marginLeftMm + position % input.layout.columns * metrics.labelWidthMm;
                     const y = input.layout.marginTopMm + Math.floor(position / input.layout.columns) * metrics.labelHeightMm;
                     doc.image(baseImage, mm(x), mm(y), { width: mm(metrics.labelWidthMm), height: mm(metrics.labelHeightMm) });
                     if (qrImage) for (const place of base.qr) doc.image(qrImage, mm(x + place.left * toMmX), mm(y + place.top * toMmY), { width: mm(place.size * toMmX), height: mm(place.size * toMmY) });
+                    if (barcodeImage) for (const place of base.barcode) {
+                        // Se gira alrededor de su centro, igual que en el lienzo.
+                        const sideways = place.angle === 90 || place.angle === 270;
+                        const width = mm(place.width * (sideways ? toMmY : toMmX));
+                        const height = mm(place.height * (sideways ? toMmX : toMmY));
+                        doc.save().translate(mm(x + place.centerX * toMmX), mm(y + place.centerY * toMmY));
+                        if (place.angle) doc.rotate(place.angle);
+                        doc.image(barcodeImage, -width / 2, -height / 2, { width, height });
+                        doc.restore();
+                    }
                     if (cutMarks) for (const cx of [x, x + metrics.labelWidthMm]) for (const cy of [y, y + metrics.labelHeightMm]) { doc.lineWidth(0.4).moveTo(mm(cx - 1.5), mm(cy)).lineTo(mm(cx + 1.5), mm(cy)).stroke(); doc.moveTo(mm(cx), mm(cy - 1.5)).lineTo(mm(cx), mm(cy + 1.5)).stroke(); }
                     index++;
                     if (index % 25 === 0) await new Promise<void>(resolve => setImmediate(resolve));

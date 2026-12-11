@@ -1,5 +1,6 @@
 import type { PairState } from './entities/warehouse-pair.entity';
 import { normalizeScannedCode } from '../shared/scanned-code';
+import { parseShortBarcode } from '../shared/box-barcode';
 
 /**
  * ECOMM-200 y ECOMM-201: transiciones permitidas de un par. Cada cambio exige además un evento en el historial y, cuando
@@ -84,9 +85,12 @@ export function pairStateAdvice(state: PairState) {
 export const SHELF_CODE_PATTERN = /^SBS1:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 /** Lo leído en una percha: el QR `SBS1:` o, como alternativa tecleada, el código visible (`P-A01`). */
-export function parseShelfScan(value: string): { scanCode: string } | { code: string } {
+export function parseShelfScan(value: string): { scanCode: string } | { code: string } | { id: number } {
     // ECOMM-202: corrige la lectura de un lector USB con el teclado latinoamericano (`SBS1Ñ…`).
     const raw = normalizeScannedCode(value);
+    // ECOMM-207: el código de barras corto de la etiqueta de la percha (`SBP`).
+    const short = parseShortBarcode(raw);
+    if (short?.kind === 'shelf') return { id: short.id };
     if (/^sbs1:/i.test(raw)) {
         return { scanCode: `SBS1:${raw.slice(5).toLowerCase()}` };
     }

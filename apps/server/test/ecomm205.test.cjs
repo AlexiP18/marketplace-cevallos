@@ -133,7 +133,7 @@ test('ECOMM-205: un PDF imprime varios ingresos con sus propios QR y registra ca
     await assert.rejects(service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 1 }], reprintBatches: [{ variantId: '11', batch: 'x' }] }), /lotes de etiquetas no son válidos/);
     // Cada variante usa los QR de su propio lote, desde el primero.
     const source = read('src/plugins/labeling/services/label-pdf.service.ts');
-    assert.match(source, /issueMany\(ctx, variant\.id, receiptBatch \?\? input\.batchCode, receiptBatch \? 0 : pairIndex,/);
+    assert.match(source, /issueLabels\(ctx, variant\.id, receiptBatch \?\? input\.batchCode, receiptBatch \? 0 : pairIndex,/);
 });
 
 test('ECOMM-205: el enlace a Etiquetas lleva uno o varios ingresos y se lee sin aceptar datos incompletos', () => {
@@ -217,7 +217,8 @@ test('ECOMM-205: no se quita de una percha un nivel o una columna que tiene caja
 test('ECOMM-205: la migración va después de ECOMM-203 y agrega forma, posición, tarea e impresiones', () => {
     const dir = path.join(__dirname, '../src/migrations');
     const files = fs.readdirSync(dir).filter(name => name.endsWith('.ts')).sort();
-    assert.equal(files[files.length - 1], '1791780900000-warehouse-shelf-positions.ts');
+    // ECOMM-207 agrega una migración posterior: se comprueba el orden con la de ECOMM-203, no que sea la última.
+    assert.equal(files.indexOf('1791780900000-warehouse-shelf-positions.ts'), files.indexOf('1791780800000-shipping-carrier-contacts.ts') + 1);
     assert.ok(files.includes('1791780800000-shipping-carrier-contacts.ts'));
     const sql = read('src/migrations/1791780900000-warehouse-shelf-positions.ts');
     for (const piece of ['"levels" integer NOT NULL DEFAULT 1', '"columnsPerLevel" integer array', '"shelfLevel" integer', '"shelfColumn" integer', '"relocationPendingAt" TIMESTAMP',
@@ -233,7 +234,7 @@ test('ECOMM-205: API, rutas y pantallas de perchas con niveles, mapa, tareas, co
     assert.match(read('src/plugins/warehouse/dashboard/index.tsx'), /path: '\/warehouse\/map'[\s\S]{0,120}title: 'Mapa de perchas'/);
     const placement = read('src/plugins/warehouse/dashboard/pair-operations.tsx');
     // La percha se escanea primero; luego nivel y columna; luego cada caja.
-    assert.ok(placement.indexOf('1. Percha (QR o código)') < placement.indexOf('2. Posición en') && placement.indexOf('2. Posición en') < placement.indexOf('. QR de cada caja'));
+    assert.ok(placement.indexOf('1. Percha</legend>') > -1 && placement.indexOf('1. Percha</legend>') < placement.indexOf('2. Posición en') && placement.indexOf('2. Posición en') < placement.indexOf('. Etiqueta de cada caja'));
     assert.match(placement, /shelf: shelf\.scanCode, level: level \? Number\(level\) : null, column: column \? Number\(column\) : null/);
     const count = read('src/plugins/warehouse/dashboard/cycle-count-card.tsx');
     for (const piece of ['Faltantes (', 'Mal ubicados (', 'Sobrantes o inconsistentes (', 'Traer a ${current.shelfCode}', 'data-count-shelf-scan']) assert.ok(count.includes(piece), piece);

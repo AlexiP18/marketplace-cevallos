@@ -44,7 +44,7 @@ import {
     productsQuery,
     range,
     ROWS,
-    safeBarcode,
+    safeBoxBarcode,
     saveTemplateMutation,
     SCALE,
     templatesQuery,
@@ -425,7 +425,7 @@ export function LabelingPage() {
     }
 
     function areaPreview(area: GridArea) {
-        const imageSource = area.kind === 'image' ? area.image : area.kind === 'field' && area.field === 'foto' ? exampleFields?.foto : area.kind === 'field' && area.field === 'logoNegocio' ? exampleFields?.logoNegocio : area.kind === 'field' && area.field === 'barcode' && exampleFields?.codigoBarras ? safeBarcode(exampleFields.codigoBarras) : area.kind === 'field' && area.field === 'qr' ? qrPreview : '';
+        const imageSource = area.kind === 'image' ? area.image : area.kind === 'field' && area.field === 'foto' ? exampleFields?.foto : area.kind === 'field' && area.field === 'logoNegocio' ? exampleFields?.logoNegocio : area.kind === 'field' && area.field === 'barcode' && exampleFields ? safeBoxBarcode(exampleFields.sku) : area.kind === 'field' && area.field === 'qr' ? qrPreview : '';
         if (imageSource) return <img src={imageSource} alt="Vista previa del área" className="max-h-full max-w-full object-contain" style={{ transform: `scale(${Math.min(area.kind === 'field' && ['qr', 'barcode'].includes(area.field) ? 100 : 200, area.contentScale) / 100})` }} />;
         if (area.kind === 'field' && area.field === 'color') {
             return <span className="inline-flex max-h-full max-w-full flex-col justify-center">

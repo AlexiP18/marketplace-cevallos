@@ -35,7 +35,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FIELD_LABELS, isImageField, LABEL_FIELDS, type LabelField } from '../shared/label-fields';
 import { parseReprintList } from '../shared/receipt-reprint';
-import { areaContentBox, barcodeImage, labelColors, labelFields, type LabelSheetLayout, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
+import { areaContentBox, barcodeImage, boxBarcodePreview, labelColors, labelFields, type LabelSheetLayout, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
 
 export type SavedTemplate = LabelTemplateDraft & { id: string };
 export type ProductChoice = { id: string; name: string; customFields?: { codigo?: string | null } | null };
@@ -257,6 +257,11 @@ export function textSizing(
 
 export function safeBarcode(value: string) {
     try { return barcodeImage(value); } catch { return ''; }
+}
+
+/** ECOMM-207: ejemplo del código de barras de la caja, con el SKU de la variante debajo. */
+export function safeBoxBarcode(sku: string) {
+    try { return boxBarcodePreview(sku); } catch { return ''; }
 }
 
 export async function fetchVariants(productId: string, sellerProfileId: string, needsLogo: boolean): Promise<LabelVariant[]> {

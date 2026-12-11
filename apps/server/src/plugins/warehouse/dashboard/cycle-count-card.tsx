@@ -87,7 +87,7 @@ export function CycleCountCard() {
     /** ECOMM-205: el conteo empieza (o continúa) leyendo la etiqueta de la percha. */
     function startFromLabel(value = shelfScan) {
         const shelf = shelfFromInput(shelves, value);
-        if (!shelf) { setError('No hay una percha con ese código en este almacén. Lee el QR de su etiqueta.'); return; }
+        if (!shelf) { setError('No hay una percha con ese código en este almacén. Lee la etiqueta de la percha.'); return; }
         setShelfScan(''); setShelfId(shelf.id); setActiveId(''); setLog([]); setLevel(''); setColumn('');
         void start(shelf.id);
     }
@@ -132,9 +132,9 @@ export function CycleCountCard() {
         <p className="max-w-[65ch] text-sm text-muted-foreground">Elige una percha, escanea todos los pares que hay en ella y revisa las diferencias. Varias personas pueden escanear el mismo conteo. Las diferencias se aplican solo cuando el administrador lo confirma.</p>
         <form onSubmit={event => { event.preventDefault(); startFromLabel(); }} className="flex flex-wrap items-end gap-2" data-count-shelf-scan>
             <div className="min-w-0 flex-1 basis-48 space-y-1"><label className="block text-sm font-medium" htmlFor="count-shelf-label">Etiqueta de la percha</label>
-                <input id="count-shelf-label" className={fieldClass} value={shelfScan} onChange={event => setShelfScan(event.target.value)} placeholder="SBS1:… o P-A01" autoComplete="off" /></div>
+                <input id="count-shelf-label" className={fieldClass} value={shelfScan} onChange={event => setShelfScan(event.target.value)} placeholder="QR, código de barras o P-A01" autoComplete="off" /></div>
             <Button type="submit" variant="outline" aria-busy={busy === 'start'}>Contar esta percha</Button>
-            <CodeScanner manual={false} kinds={['qr']} label="Leer la percha con la cámara" onCode={value => { startFromLabel(value); return true; }} closeOnSuccess />
+            <CodeScanner manual={false} label="Leer la percha con la cámara" onCode={value => { startFromLabel(value); return true; }} closeOnSuccess />
         </form>
         <div className="flex flex-wrap items-end gap-2">
             {/* ECOMM-206: lista con buscador (código o descripción) en vez de una lista simple. */}
@@ -152,10 +152,10 @@ export function CycleCountCard() {
                 <div className="rounded-md border p-2"><dt className="text-xs text-muted-foreground">Lecturas</dt><dd className="text-2xl font-semibold">{current.scanned}</dd></div>
             </dl>
             <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-                <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0"><label className="block text-sm font-medium" htmlFor="count-code">QR del par</label>
-                    <input id="count-code" ref={input} className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="SBX1:…" autoComplete="off" /></div>
+                <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0"><label className="block text-sm font-medium" htmlFor="count-code">QR o código de barras del par</label>
+                    <input id="count-code" ref={input} className={fieldClass} value={code} onChange={event => setCode(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" /></div>
                 <Button type="submit" aria-busy={busy === 'scan'}>{busy === 'scan' ? 'Registrando…' : 'Registrar'}</Button>
-                <CodeScanner manual={false} kinds={['qr']} label="Leer con la cámara" onCode={value => { void scan(value); return true; }} />
+                <CodeScanner manual={false} label="Leer con la cámara" onCode={value => { void scan(value); return true; }} />
             </form>
             {!!log.length && <ul aria-live="polite" className="space-y-1 text-sm">{log.map((item, index) => <li key={`${item.line.code}-${index}`}>
                 <span className="font-medium [overflow-wrap:anywhere]">{item.line.sku}</span> <span className="font-mono text-xs">…{item.line.code.slice(-8)}</span> · {item.repeated ? 'ya estaba contado' : COUNT_ACTION_TEXT[item.line.action]}</li>)}</ul>}
