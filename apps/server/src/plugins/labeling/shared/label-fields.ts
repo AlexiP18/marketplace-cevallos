@@ -78,8 +78,25 @@ export const PICKING_QR_FIELD: LabelField = 'qr';
 export const PICKING_QR_REQUIRED_MESSAGE = 'Agrega la variable «QR de alistamiento» al lienzo: es obligatoria, porque es el QR que se escanea en Alistamiento.';
 /** ECOMM-168: si el diseño guardado (objetos del lienzo) incluye el QR de alistamiento. */
 export function designHasPickingQr(objects: unknown): boolean {
+    return designHasField(objects, PICKING_QR_FIELD);
+}
+
+/** ECOMM-205: el código de barras (Code128 del SKU) también es obligatorio en toda etiqueta de caja. */
+export const BARCODE_FIELD: LabelField = 'barcode';
+export const BARCODE_REQUIRED_MESSAGE = 'Agrega la variable «Código de barras» al lienzo: es obligatoria, porque lleva el SKU con el modelo, el color, la capellada, la suela y la talla.';
+/** Variables que toda plantilla debe llevar: el QR de alistamiento y el código de barras. */
+export const REQUIRED_LABEL_FIELDS: readonly LabelField[] = [PICKING_QR_FIELD, BARCODE_FIELD];
+
+export function designHasField(objects: unknown, field: LabelField): boolean {
     return Array.isArray(objects) && objects.some(object => {
         const data = (object as { data?: { field?: unknown } } | null)?.data;
-        return data?.field === PICKING_QR_FIELD;
+        return data?.field === field;
     });
+}
+
+/** ECOMM-205: mensaje de la primera variable obligatoria que falta, o `null` si el diseño las tiene todas. */
+export function missingRequiredField(objects: unknown): string | null {
+    if (!designHasPickingQr(objects)) return PICKING_QR_REQUIRED_MESSAGE;
+    if (!designHasField(objects, BARCODE_FIELD)) return BARCODE_REQUIRED_MESSAGE;
+    return null;
 }

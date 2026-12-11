@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
-import { FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, missingBusinessData, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
+import { BARCODE_FIELD, BARCODE_REQUIRED_MESSAGE, FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, missingBusinessData, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
 import { areaContentBox, labelColors, labelFields, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
 import { useActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
@@ -33,6 +33,13 @@ import {
     logoNotice,
     overlaps,
     productLabel,
+    readReceiptReprints,
+    reprintVariantQuery,
+    batchPrintsQuery,
+    previousPrintsText,
+    printRounds,
+    type BatchPrint,
+    type ReceiptReprint,
     productsQuery,
     range,
     ROWS,
@@ -120,7 +127,15 @@ export function LabelingPage() {
     const [zoom, setZoom] = useState(100);
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
-    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }> } | null>(null);
+    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }> } | null>(null);
+    // ECOMM-200: al llegar desde un ingreso de Recepción se imprimen los QR ya emitidos de sus pares, no códigos nuevos.
+    // ECOMM-205: uno o varios ingresos (la tabla de combinaciones envía todos los de un producto).
+    const [reprints, setReprints] = useState<ReceiptReprint[]>(() => readReceiptReprints(window.location.search));
+    const reprint = reprints[0] ?? null;
+    const reprintPairs = reprints.reduce((sum, entry) => sum + entry.pairs, 0);
+    const reprintKey = reprints.map(entry => entry.batch).join(',');
+    // ECOMM-205: impresiones anteriores del ingreso (quién y cuándo); cada vista previa queda registrada.
+    const [batchPrints, setBatchPrints] = useState<BatchPrint[]>([]);
     const [pdfPreview, setPdfPreview] = useState<{ url: string; result: LabelPdfSummary } | null>(null);
     const [pdfBusy, setPdfBusy] = useState(false);
     const [pdfError, setPdfError] = useState('');
@@ -249,9 +264,11 @@ export function LabelingPage() {
         setPdfPreview(null);
         setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout } }, () => !active, progress => { if (active) setPdfProgress(progress); })
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
                 .then(result => {
                     if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
+                    // ECOMM-205: la impresión quedó registrada; el aviso muestra la cuenta al día.
+                    if (previewRequest.reprintBatch || previewRequest.reprintBatches) void loadBatchPrints(reprints.map(entry => entry.batch)).then(setBatchPrints).catch(() => undefined);
                 })
                 .catch(error => { if (active) setPdfError(error instanceof Error ? error.message : 'No se pudo crear el PDF.'); })
                 .finally(() => { if (active) setPdfBusy(false); });
@@ -260,11 +277,38 @@ export function LabelingPage() {
     }, [previewRequest, sheetLayout]);
 
     useEffect(() => () => { if (pdfPreview?.url) URL.revokeObjectURL(pdfPreview.url); }, [pdfPreview?.url]);
+    useEffect(() => {
+        if (!reprint) return;
+        let active = true;
+        void loadBatchPrints(reprints.map(entry => entry.batch)).then(prints => { if (active) setBatchPrints(prints); }).catch(() => undefined);
+        api.query<{ productVariant: { id: string; product: ProductChoice } | null }>(reprintVariantQuery, { id: reprint.variantId })
+            .then(result => {
+                if (!active) return;
+                if (!result.productVariant) { setFailure('La variante de ese ingreso ya no está en este almacén.'); setReprints([]); return; }
+                selectProduct(result.productVariant.product);
+                setQuantities(Object.fromEntries(reprints.map(entry => [entry.variantId, entry.pairs])));
+            })
+            .catch(() => { if (active) setFailure('No se pudo cargar la variante del ingreso.'); });
+        return () => { active = false; };
+    }, [reprintKey]);
+
+    /** ECOMM-205: impresiones anteriores de los ingresos, de la más antigua a la más reciente; un PDF con varios ingresos cuenta una vez. */
+    async function loadBatchPrints(batches: string[]) {
+        const lists = await Promise.all(batches.map(batchId => api.query<{ labelBatchPrints: BatchPrint[] }>(batchPrintsQuery, { batchId }).then(result => result.labelBatchPrints)));
+        return printRounds(lists);
+    }
+
+    function stopReprint() {
+        setReprints([]);
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
 
     const selectedRange = selectionStart && selectionEnd ? range(selectionStart, selectionEnd) : null;
     const selectedArea = areas.find(area => area.id === selectedAreaId);
     const selectionConflict = Boolean(selectedRange && !selectedAreaId && areas.some(area => overlaps(area, selectedRange)));
     const hasPickingQr = areas.some(area => area.kind === 'field' && area.field === PICKING_QR_FIELD);
+    // ECOMM-205: el código de barras (Code128 del SKU descriptivo) también es obligatorio.
+    const hasBarcode = areas.some(area => area.kind === 'field' && area.field === BARCODE_FIELD);
     const canvasScale = labelCanvasWidth && widthMm > 0 ? labelCanvasWidth / (widthMm * SCALE) : 1;
     const visibleLabelMargin = [widthMm, heightMm, labelMargin].every(Number.isFinite) ? Math.max(0, Math.min(labelMargin, Math.min(widthMm, heightMm) / 2 - 0.5)) : 0;
     const labelsPerSheet = sheetEdit.columns * sheetEdit.rows;
@@ -550,6 +594,7 @@ export function LabelingPage() {
         if (!Number.isFinite(labelMargin) || labelMargin < 0 || labelMargin >= Math.min(widthMm, heightMm) / 2) throw new Error('El margen de la etiqueta debe dejar espacio para el contenido.');
         if (!areas.length) throw new Error('Asigna al menos una variable en la cuadrícula.');
         if (!hasPickingQr) throw new Error(PICKING_QR_REQUIRED_MESSAGE);
+        if (!hasBarcode) throw new Error(BARCODE_REQUIRED_MESSAGE);
         if (areas.some(area => area.kind === 'field' && area.field === 'qrLink' && !validLabelLink(area.link))) throw new Error('Escribe un enlace https para el QR de un enlace.');
         return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, widthMm, heightMm, gridDensity, labelMargin, cutMarks) };
     }
@@ -567,6 +612,8 @@ export function LabelingPage() {
     }
 
     async function save() {
+        // ECOMM-205: sin el código de barras tampoco se guarda; el aviso aparece sobre el lienzo.
+        if (!hasBarcode) { setSaveAttempted(true); return; }
         setBusy(true); setMessage(''); setFailure('');
         try {
             const result = await api.mutate(saveTemplateMutation, { input: { ...draft(), id: templateId || undefined } }) as { saveLabelTemplate: SavedTemplate };
@@ -597,7 +644,7 @@ export function LabelingPage() {
             if (!Number.isInteger(total) || total < 1 || total > 1000 || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 0)) {
                 throw new Error('Indica cantidades enteras para generar entre 1 y 1000 etiquetas.');
             }
-            const request = { draft: draft(), items };
+            const request = { draft: draft(), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined };
             const grid = recommendedSheetGrid(request.draft, sheetLayout);
             setAutomaticRows(true);
             setManualColumns(false);
@@ -643,7 +690,7 @@ export function LabelingPage() {
 
     // ECOMM-158: `min-w-0` y `contain` en «Generar etiquetas»: la tabla de cantidades ya no ensancha la página (y el lienzo) al elegir un producto.
     return <div className="min-w-0 max-w-full space-y-5 p-6">
-        <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Pulsa «Nueva» o una plantilla guardada para abrir el editor. Cada plantilla debe llevar el QR de alistamiento.</p></div><p role="note" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm md:hidden">En el celular puedes imprimir con tus plantillas guardadas. Para <strong>diseñar o editar</strong> una plantilla usa una computadora o tableta: las áreas se eligen arrastrando sobre la cuadrícula.</p>
+        <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Pulsa «Nueva» o una plantilla guardada para abrir el editor. Cada plantilla debe llevar el QR de alistamiento y el código de barras.</p></div><p role="note" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm md:hidden">En el celular puedes imprimir con tus plantillas guardadas. Para <strong>diseñar o editar</strong> una plantilla usa una computadora o tableta: las áreas se eligen arrastrando sobre la cuadrícula.</p>
         {/* Plantillas arriba, en una sola fila con desplazamiento horizontal (ECOMM-77). ECOMM-179: la tarjeta solo elige la
             plantilla; «Editar» y «Eliminar» van en el encabezado del bloque. */}
         <TemplateStrip templates={templates.data?.labelTemplates ?? []} selectedId={templateId} loading={templates.isLoading} failed={!!templates.error} busy={busy}
@@ -697,11 +744,14 @@ export function LabelingPage() {
                                     <ul className="flex flex-wrap gap-1" data-label-field-list>{FIELDS.filter(field => field.group === group.id && !field.legacy).map(field => {
                                         const Icon = field.icon;
                                         const required = field.key === PICKING_QR_FIELD;
+                                        // ECOMM-205: el código de barras también es obligatorio.
+                                        const mandatory = required || field.key === BARCODE_FIELD;
+                                        const pending = (required && !hasPickingQr) || (field.key === BARCODE_FIELD && !hasBarcode);
                                         // ECOMM-179: sin el dato en «Mi almacén», la variable se ve pero no se puede usar.
                                         const missing = missingBusinessData(field, business);
                                         // ECOMM-199: una al lado de otra según el ancho de su nombre.
-                                        return <li key={field.key} className="min-w-0 max-w-full grow" title={missing ?? (required ? `${field.description}. Obligatorio en toda plantilla.` : field.description)}><Button size="sm" variant={required && !hasPickingQr ? 'default' : 'secondary'} type="button" disabled={!selectedRange || Boolean(missing)} aria-describedby={missing ? `missing-${field.key}` : undefined} onClick={() => assign(field.key)} data-required-field={required ? 'true' : undefined} data-missing-business={missing ? 'true' : undefined}
-                                            className="h-auto min-h-8 w-full justify-start gap-1.5 whitespace-normal px-2 py-1.5 text-left"><Icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{field.label}</span>{required && <span className="shrink-0 rounded-full bg-background/80 px-1.5 text-[10px] font-semibold uppercase text-foreground">Obligatorio</span>}</Button>{missing && <span id={`missing-${field.key}`} className="sr-only">{missing}</span>}</li>;
+                                        return <li key={field.key} className="min-w-0 max-w-full grow" title={missing ?? (mandatory ? `${field.description}. Obligatorio en toda plantilla.` : field.description)}><Button size="sm" variant={pending ? 'default' : 'secondary'} type="button" disabled={!selectedRange || Boolean(missing)} aria-describedby={missing ? `missing-${field.key}` : undefined} onClick={() => assign(field.key)} data-required-field={mandatory ? 'true' : undefined} data-missing-business={missing ? 'true' : undefined}
+                                            className="h-auto min-h-8 w-full justify-start gap-1.5 whitespace-normal px-2 py-1.5 text-left"><Icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{field.label}</span>{mandatory && <span className="shrink-0 rounded-full bg-background/80 px-1.5 text-[10px] font-semibold uppercase text-foreground">Obligatorio</span>}</Button>{missing && <span id={`missing-${field.key}`} className="sr-only">{missing}</span>}</li>;
                                     })}</ul>
                                     {group.id === 'BUSINESS' && FIELDS.some(field => missingBusinessData(field, business)) && <p className="text-xs text-muted-foreground" data-missing-business-note>Las variables desactivadas necesitan su enlace en <Link className="underline" to="/my-warehouse">Mi almacén</Link>.</p>}
                                     </AccordionContent>
@@ -733,6 +783,11 @@ export function LabelingPage() {
                         {saveAttempted && !hasPickingQr && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-picking-qr-missing>
                             <AlertTriangle className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
                             <p className="min-w-0 flex-1">No se guardó: falta el <strong>QR de alistamiento</strong>. Selecciona un área del lienzo y pulsa «QR de alistamiento» en Variables › Códigos.</p>
+                            <Button type="button" size="sm" variant="outline" onClick={showPickingQrField}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
+                        </div>}
+                        {saveAttempted && hasPickingQr && !hasBarcode && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-barcode-missing>
+                            <AlertTriangle className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                            <p className="min-w-0 flex-1">No se guardó: falta el <strong>código de barras</strong>. Selecciona un área del lienzo y pulsa «Código de barras» en Variables › Códigos.</p>
                             <Button type="button" size="sm" variant="outline" onClick={showPickingQrField}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
                         </div>}
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-label-zoom>
@@ -816,7 +871,7 @@ export function LabelingPage() {
                     </aside>
                 </div>
                 <DialogFooter className="shrink-0 flex-wrap gap-2 border-t px-6 py-3 sm:justify-between">
-                    <p className="text-xs text-muted-foreground">{hasPickingQr ? 'Plantilla lista para guardar.' : 'No se puede guardar sin el QR de alistamiento.'}</p>
+                    <p className="text-xs text-muted-foreground">{!hasPickingQr ? 'No se puede guardar sin el QR de alistamiento.' : !hasBarcode ? 'No se puede guardar sin el código de barras.' : 'Plantilla lista para guardar.'}</p>
                     <div className="flex flex-wrap gap-2">
                         {templateId && <Button disabled={busy} variant="destructive" onClick={() => setConfirmDeleteTemplate(true)}>Eliminar plantilla</Button>}
                         <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>Cerrar</Button>
@@ -825,6 +880,10 @@ export function LabelingPage() {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        {reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+            <p><strong>{batchPrints.length ? 'Reimpresión de QR de bodega.' : 'Etiquetas del ingreso de bodega.'}</strong> Se imprimen los QR vigentes de {reprintPairs === 1 ? 'su par' : `sus ${reprintPairs} pares`}{reprints.length > 1 ? ` (${reprints.length} variantes)` : ''}: no se crean códigos nuevos ni se suma stock. {previousPrintsText(batchPrints)} Cada vista previa queda registrada con tu usuario. Elige la plantilla y pulsa «Vista previa».</p>
+            <Button type="button" size="sm" variant="outline" onClick={stopReprint}>Imprimir etiquetas nuevas</Button>
+        </div>}
         <LabelBatchGenerator
             productPicker={productPicker}
             productPickerOpen={productPickerOpen}

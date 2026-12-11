@@ -1,6 +1,19 @@
 import { api, useChannel, useQuery } from '@vendure/dashboard';
 
-export type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number };
+export type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number; /** ECOMM-200: contenido del QR de la percha. */ scanCode: string;
+    /** ECOMM-205: niveles (el 1 es el de abajo) y columnas de cada nivel; vacío si ningún nivel tiene columnas. */ levels: number; columnsPerLevel: number[] };
+/** ECOMM-200: resultado de un ingreso o una serialización. */
+export type ReceiptResult = { variantId: string; shelfCode: string; onHand: number; receiptId?: string | null; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null };
+export type PairPlacement = { code: string; variantId: string; sku: string; shelfCode: string; /** ECOMM-205: «N2-C3». */ position: string; state: string; alreadyThere: boolean };
+/** ECOMM-205: pares en percha de una variante en una posición, para el recorrido de alistamiento. */
+export type PickPosition = { shelfId: string; shelfCode: string; code: string; pairs: number; relocation: number };
+export type RelocationTask = { code: string; sku: string; variantName: string; shelfCode: string; position: string; since: string; orderCode: string };
+export type ShelfCell = { shelfId: string; level: number | null; column: number | null; pairs: number; picked: number; relocation: number };
+export type PairListItem = { code: string; sku: string; variantName: string; state: string; location: string | null; position: string; relocationPending: boolean; updatedAt: string };
+export type SerializationRow = { shelfId: string; shelfCode: string; variantId: string; sku: string; variantName: string; onHand: number; serialized: number; pending: number };
+export type ReceiptRecord = { id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number;
+    /** ECOMM-205: veces que se imprimieron sus etiquetas, y la última impresión. */ prints: number; lastPrintedAt?: string | null; lastPrintedBy?: string | null };
+export type ReceptionStock = { variantId: string; sku: string; count: number };
 export type Stock = { variantId: string; sku: string; variantName: string; shelfId: string; shelfCode: string; onHand: number; allocated: number; available: number };
 export type Unlocated = { variantId: string; sourceLocationId: string; sku: string; sourceName: string; onHand: number; allocated: number };
 export type PickOrder = {
@@ -20,6 +33,9 @@ export type PickOrder = {
         quantity: number;
         scanned: number;
         unlocated: number;
+        /** ECOMM-205: pares de la variante por reubicar y posiciones en sus perchas, en orden de recorrido. */
+        relocationPending?: number;
+        positions?: PickPosition[];
         shelves: Array<{ shelfId: string; code: string; quantity: number; scanned: number }>;
         /** ECOMM-169: foto del calzado. */
         featuredAsset?: { preview: string } | null;
@@ -39,31 +55,63 @@ export type KardexEntry = {
     actorName?: string;
     operation?: string;
     reason?: string;
+    reasonCode?: string | null;
     onHandAfter: number;
     allocatedAfter: number;
 };
-export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE' };
+export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE'; pairState?: string | null; pairShelfCode?: string | null };
 
-export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs } }`;
+export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code description active pairs scanCode levels columnsPerLevel } }`;
 export const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
 export const unlocatedQuery = `query WarehouseUnlocated { warehouseUnlocatedStock { variantId sourceLocationId sku sourceName onHand allocated } }`;
-export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state placedAt customer { name city phone } lines { id variantId sku productName productCode variantName quantity scanned unlocated shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
-export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason onHandAfter allocatedAfter } } }`;
+export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state placedAt customer { name city phone } lines { id variantId sku productName productCode variantName quantity scanned unlocated relocationPending positions { shelfId shelfCode code pairs relocation } shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
+export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason reasonCode onHandAfter allocatedAfter } } }`;
 export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors { id name } }`;
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
-export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseStockInput!) { receiveWarehouseStock(input: $input) { variantId onHand } }`;
+export const updateShelfMutation = `mutation UpdateWarehouseShelf($input: UpdateWarehouseShelfInput!) { updateWarehouseShelf(input: $input) { id levels columnsPerLevel description } }`;
+export const shelfMapQuery = `query WarehouseShelfMap { warehouseShelfMap { shelves { id code description active pairs scanCode levels columnsPerLevel } cells { shelfId level column pairs picked relocation } } }`;
+export const pairsQuery = `query WarehousePairs($filter: WarehousePairFilter) { warehousePairs(filter: $filter) { totalItems items { code sku variantName state location position relocationPending updatedAt } } }`;
+export const relocationTasksQuery = `query WarehouseRelocationTasks { warehouseRelocationTasks { code sku variantName shelfCode position since orderCode } }`;
+export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
+export const serializeMutation = `mutation SerializeWarehouseStock($input: WarehouseSerializeInput!) { serializeWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
+export const placePairMutation = `mutation PlaceWarehousePair($input: WarehousePlacePairInput!) { placeWarehousePair(input: $input) { code variantId sku shelfCode position state alreadyThere } }`;
+export const serializationQuery = `query WarehouseSerializationPending { warehouseSerializationPending { shelfId shelfCode variantId sku variantName onHand serialized pending } }`;
+export const receiptsQuery = `query WarehouseReceipts { warehouseReceipts { receipts { id createdAt kind variantId sku quantity labelBatchId reason located prints lastPrintedAt lastPrintedBy } inReception { variantId sku count } } }`;
 export const placeMutation = `mutation PlaceWarehouseStock($input: WarehousePlacementInput!) { placeWarehouseStock(input: $input) { variantId onHand } }`;
 export const moveMutation = `mutation MoveWarehouseStock($input: WarehouseMoveInput!) { moveWarehouseStock(input: $input) { variantId onHand } }`;
 export const adjustMutation = `mutation AdjustWarehouseStock($input: WarehouseStockInput!) { adjustWarehouseStock(input: $input) { variantId onHand } }`;
-export const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode } }`;
+export const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode repeated } }`;
 export const variantsQuery = `query WarehouseVariantSearch($search: String!) { productVariants(options: { take: 30, filter: { sku: { contains: $search } } }) { items { id sku name } } }`;
-export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source } }`;
+export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source pairState pairShelfCode } }`;
 
 export const fieldClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
 
 /** Variante del almacén para un QR individual o un código de barras leído con la cámara o un lector. */
 export async function lookupScan(code: string) {
     return (await api.query(scanLookupQuery, { code }) as { warehouseScanLookup: ScanLookup }).warehouseScanLookup;
+}
+
+/**
+ * ECOMM-200: clave de una solicitud que cambia stock. Se crea una por envío y se conserva si falla, para que el
+ * reintento no sume dos veces; tras un envío correcto se usa otra.
+ */
+export function newRequestKey() {
+    return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+/** Parámetros del enlace a Etiquetas para imprimir los QR de un ingreso (los mismos códigos, sin crear nuevos). */
+export function reprintSearch(receipt: { labelBatchId: string; variantId: string; pairs: number }) {
+    return { lote: receipt.labelBatchId, variante: receipt.variantId, pares: String(receipt.pairs) };
+}
+
+/**
+ * ECOMM-205: percha de lo leído o tecleado en el campo de percha: su QR (`SBS1:`) o su código visible. `undefined` si
+ * no está en la lista (el servidor dará el error).
+ */
+export function shelfFromInput(shelves: Shelf[], value: string) {
+    const text = value.trim();
+    if (!text) return undefined;
+    return shelves.find(shelf => shelf.scanCode.toLowerCase() === text.toLowerCase() || shelf.code === text.toUpperCase());
 }
 
 export function messageOf(error: unknown) {

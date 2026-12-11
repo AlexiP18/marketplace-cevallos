@@ -163,7 +163,8 @@ test('ECOMM-198: Variantes a ancho completo con ingreso a percha; Fotos en la co
     assert.match(index, /id: 'native-product-assets-hidden',\s*location: \{ pageId: 'product-detail', column: 'side', position: \{ blockId: 'assets', order: 'replace' \} \},\s*component: \(\) => null/);
     const matrix = read('footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
     assert.match(matrix, /receiveWarehouseStock\(input: \$input\)/);
-    assert.match(matrix, /await api\.mutate\(receiveMutation, \{ input: \{ variantId, shelfId, quantity: cell\.quantity, reason:/);
+    // ECOMM-205: «En recepción» envía el ingreso sin percha (los pares esperan con su QR); con una percha, la percha.
+    assert.match(matrix, /await api\.mutate\(receiveMutation, \{ input: \{ variantId, shelfId: shelfId === RECEPTION \? null : shelfId, quantity: cell\.quantity, reason:/);
     assert.match(matrix, /<option value=\{ONLY_CREATE\}>Solo crear variantes \(sin ingresar pares\)<\/option>/);
     // ECOMM-204: el rótulo del pie va en la primera columna fija para seguir a la vista al desplazar la tabla.
     assert.match(matrix, /<th scope="row" key=\{column\} style=\{pinStyle\(column\)\} className=\{`[^`]*`\}>Subtotal por talla<\/th>/);

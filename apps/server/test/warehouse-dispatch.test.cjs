@@ -60,6 +60,8 @@ test('el QR individual no permite validar dos veces la misma etiqueta', async ()
     const service = new WarehouseService(connection, {}, {}, {}, {}, {}, new LabelCodeService(connection));
     service.actor = async () => ({ channel: { id: 2 } });
     service.shelf = async () => ({ code: 'P-01', stockLocation: { id: 5 } });
+    // ECOMM-200: etiqueta sin par (stock anterior a la serialización): sigue la regla de la percha elegida.
+    service.pairs = { lock: async () => null };
     const input = { orderLineId: 3, shelfId: 5, code: issued.code };
     await assert.rejects(service.scan(ctx, { ...input, code: 'SBX1:71b25d6e-ef6c-4b0e-93a9-e73dfb7fa334' }), /no está emitida/);
     issued.ready = false;
@@ -73,6 +75,12 @@ test('el QR individual no permite validar dos veces la misma etiqueta', async ()
     issued.channelId = 2;
     assert.equal((await service.scan(ctx, input)).scanned, 1);
     assert.equal(saved.labelCodeId, issued.id);
+    // ECOMM-200: repetir el escaneo en la misma línea no registra otro par (idempotente ante un doble escaneo)...
+    const first = saved;
+    const repeated = await service.scan(ctx, input);
+    assert.deepEqual([repeated.repeated, repeated.scanned, saved], [true, 1, first]);
+    // ...y la misma etiqueta no valida un par de otra línea.
+    saved.orderLineId = 99;
     await assert.rejects(service.scan(ctx, input), /ya fue utilizada/);
     await assert.rejects(service.scan(ctx, { ...input, code: 'PV:9' }), /etiquetas anteriores/);
 });

@@ -34,6 +34,7 @@ import {
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FIELD_LABELS, isImageField, LABEL_FIELDS, type LabelField } from '../shared/label-fields';
+import { parseReprintList } from '../shared/receipt-reprint';
 import { areaContentBox, barcodeImage, labelColors, labelFields, type LabelSheetLayout, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
 
 export type SavedTemplate = LabelTemplateDraft & { id: string };
@@ -447,4 +448,57 @@ export function createDesign(areas: GridArea[], widthMm: number, heightMm: numbe
         return border ? [background, content, border] : [background, content];
     }).flat();
     return JSON.stringify({ version: fabric.version, gridDensity: density, labelMargin, cutMarks, objects, background: '#ffffff' });
+}
+
+/** ECOMM-200: reimpresión de un ingreso de bodega, desde el enlace «Imprimir etiquetas» de Recepción. */
+export type ReceiptReprint = { batch: string; variantId: string; pairs: number };
+
+/** Lee `?lote=&variante=&pares=`, con o sin comillas; devuelve `null` si falta algo o no es válido. Un PDF admite hasta 1000 etiquetas. */
+export function readReceiptReprint(search: string): ReceiptReprint | null {
+    const params = new URLSearchParams(search);
+    // El router de TanStack escribe entre comillas los valores que parecen números (`variante="387"`).
+    const read = (name: string) => (params.get(name) ?? '').replace(/^"(.*)"$/, '$1');
+    const batch = read('lote');
+    const variantId = read('variante');
+    const pairs = Number(read('pares'));
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(batch) || !/^\d+$/.test(variantId) || !Number.isInteger(pairs) || pairs < 1) return null;
+    return { batch, variantId, pairs: Math.min(pairs, 1000) };
+}
+
+/**
+ * ECOMM-205: uno o varios ingresos del enlace. `?lotes=` (varios, desde la tabla de combinaciones) o, si falta, el
+ * ingreso único de `?lote=&variante=&pares=`. Vacío si no es válido.
+ */
+export function readReceiptReprints(search: string): ReceiptReprint[] {
+    const list = new URLSearchParams(search).get('lotes');
+    if (list) return parseReprintList(list).map(entry => ({ ...entry, pairs: Math.min(entry.pairs, 1000) }));
+    const single = readReceiptReprint(search);
+    return single ? [single] : [];
+}
+
+export const reprintVariantQuery = `query ReceiptReprintVariant($id: ID!) { productVariant(id: $id) { id sku product { id name customFields { codigo } } } }`;
+
+/** ECOMM-205: impresiones anteriores del ingreso, para avisar antes de reimprimir. */
+export const batchPrintsQuery = `query LabelBatchPrints($batchId: String!) { labelBatchPrints(batchId: $batchId) { createdAt labels actorName } }`;
+export type BatchPrint = { createdAt: string; labels: number; actorName: string };
+
+/** «Ya se imprimió 2 veces; la última, 3 etiquetas el 10/12/26 15:20 por Ana.» o vacío si es la primera. */
+/**
+ * ECOMM-205: un PDF con varios ingresos deja una fila por ingreso. Se cuentan como una impresión las filas del mismo
+ * turno (la primera de cada ingreso, la segunda de cada ingreso…), con la suma de sus etiquetas y la fecha más reciente.
+ */
+export function printRounds(lists: BatchPrint[][]): BatchPrint[] {
+    const rounds = Math.max(0, ...lists.map(list => list.length));
+    return Array.from({ length: rounds }, (_, index) => {
+        const rows = lists.flatMap(list => list[index] ? [list[index]] : []);
+        const latest = rows.reduce((a, b) => new Date(b.createdAt).getTime() > new Date(a.createdAt).getTime() ? b : a);
+        return { createdAt: latest.createdAt, labels: rows.reduce((sum, row) => sum + row.labels, 0), actorName: latest.actorName };
+    });
+}
+
+export function previousPrintsText(prints: BatchPrint[]) {
+    const last = prints[prints.length - 1];
+    if (!last) return '';
+    const when = new Date(last.createdAt).toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' });
+    return `Ya se imprimió ${prints.length === 1 ? '1 vez' : `${prints.length} veces`}; la última, ${last.labels === 1 ? '1 etiqueta' : `${last.labels} etiquetas`} el ${when}${last.actorName ? ` por ${last.actorName}` : ''}.`;
 }

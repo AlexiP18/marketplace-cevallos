@@ -213,8 +213,13 @@ async function main() {
         const allocation = await connection.getRepository(sellerCtx, Allocation).findOneOrFail({ where: { orderLine: { id: paidLine.id } }, relations: ['stockLocation'] });
         const shelf = await connection.getRepository(sellerCtx, WarehouseShelf).findOneOrFail({ where: { stockLocation: { id: allocation.stockLocation.id } } });
         const scans = await Promise.allSettled([0, 1].map(() => connection.withTransaction(sellerCtx, tx => app.get(WarehouseService).scan(tx, { orderLineId: paidLine.id, shelfId: shelf.id, code: issued[0].code }))));
-        assert.equal(scans.filter(result => result.status === 'fulfilled').length, 1, 'Solo una lectura simultánea puede consumir la etiqueta');
-        assert.match((scans.find(result => result.status === 'rejected') as PromiseRejectedResult).reason.message, /ya fue utilizada/);
+        // ECOMM-200: la segunda lectura simultánea en la misma línea se reconoce como repetida: no falla ni consume la
+        // etiqueta otra vez. La misma etiqueta en otra línea sigue rechazándose («ya fue utilizada», warehouse-dispatch.test.cjs).
+        assert.deepEqual(scans.map(result => result.status), ['fulfilled', 'fulfilled'], 'Un doble escaneo simultáneo no falla');
+        const reads = scans.map(result => (result as PromiseFulfilledResult<{ repeated: boolean; scanned: number }>).value);
+        assert.equal(reads.filter(read => !read.repeated).length, 1, 'Solo una lectura simultánea puede consumir la etiqueta');
+        assert.deepEqual(reads.map(read => read.scanned), [1, 1]);
+        assert.equal(await connection.getRepository(sellerCtx, WarehousePickScan).count({ where: { scanCode: issued[0].code } }), 1);
         assert.equal((await connection.getRepository(sellerCtx, WarehousePickScan).findOneByOrFail({ scanCode: issued[0].code })).labelCodeId, issued[0].id);
         await assert.rejects(fileService.download(ctx, labelJob.id!), /Forbidden|prohib|permi/i);
         assert.equal((await readFile(path.join(files, label.name))).subarray(0, 4).toString(), '%PDF');

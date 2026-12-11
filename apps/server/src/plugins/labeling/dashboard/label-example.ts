@@ -8,10 +8,10 @@ import { LINK_QR_FIELDS, type LabelField } from '../shared/label-fields';
 export const SAMPLE_VARIANT: LabelVariant = {
     id: 'ejemplo',
     name: 'Modelo de ejemplo Negro 38',
-    sku: 'PV-EJEMPLO-0001',
+    sku: 'MOD-001-NEGRO-CUERO-CAUCHO-38',
     priceWithTax: 4500,
     currencyCode: 'USD',
-    customFields: { codigoBarras: 'PV-EJEMPLO-0001' },
+    customFields: { codigoBarras: 'MOD-001-NEGRO-CUERO-CAUCHO-38' },
     stockLevels: [],
     product: { name: 'Modelo de ejemplo', customFields: { codigo: 'MOD-001' } },
     options: [

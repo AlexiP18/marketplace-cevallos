@@ -23,7 +23,12 @@ export const labelingAdminApi = gql`
         design: String!
     }
 
+    "ECOMM-205: una impresión de las etiquetas de un ingreso de bodega: quién, cuándo y cuántas."
+    type LabelPrintRecord { createdAt: DateTime! labels: Int! actorName: String! }
+
     extend type Query {
+        "ECOMM-205: impresiones anteriores de un lote ya emitido (ingreso de bodega), de la más antigua a la más reciente."
+        labelBatchPrints(batchId: String!): [LabelPrintRecord!]!
         labelTemplates: [LabelTemplate!]!
         labelTemplate(id: ID!): LabelTemplate
         labelProductBusinessLogo(productId: ID!, sellerProfileId: ID): LabelBusinessLogo!
