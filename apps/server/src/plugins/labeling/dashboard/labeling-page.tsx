@@ -1,14 +1,15 @@
 import { generateWorkerFile, type WorkerFileProgress } from '../../shared/dashboard/file-jobs';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Switch, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQuery } from '@vendure/dashboard';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Switch, Tabs, TabsContent, TabsList, TabsTrigger, toast, useChannel, useQuery } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ImageIcon, Maximize, Minus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, QrCode, Redo2, Shapes, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
+import { Download, ImageIcon, Maximize, Minus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, Printer, Redo2, Shapes, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
 import { BARCODE_FIELD, BARCODE_REQUIRED_MESSAGE, FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, missingBusinessData, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
 import { areaContentBox, labelColors, labelFields, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
-import { useActionToast } from '../../shared/dashboard/action-toast';
+import { ACTION_TOAST_MS, useActionToast } from '../../shared/dashboard/action-toast';
+import { automaticRotation, boundsSize, moveArea, sameBounds, type AreaBounds } from './area-layout';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { AreaInspector } from './components/area-inspector';
 import { LabelBatchGenerator } from './components/label-batch-generator';
@@ -67,6 +68,8 @@ const WHEEL_ZOOM_STEP = 10;
 const WHEEL_THRESHOLD = 40;
 /** Cambios seguidos dentro de este tiempo se deshacen como uno solo. */
 const HISTORY_MERGE_MS = 500;
+/** ECOMM-206: celdas que avanza el área elegida con Alt + cada flecha. */
+const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 type Snapshot = { areas: GridArea[]; widthMm: number; heightMm: number; labelMargin: number; cutMarks: boolean; gridDensity: number };
 
 /** Revisión del 2026-12-04: oculta o muestra una columna lateral del editor (solo en pantallas anchas). */
@@ -94,7 +97,6 @@ export function LabelingPage() {
     const [variableGroups, setVariableGroups] = useState<string[]>(['PRODUCT']);
     const [leftCollapsed, setLeftCollapsed] = useState(false);
     const [rightCollapsed, setRightCollapsed] = useState(false);
-    const [saveAttempted, setSaveAttempted] = useState(false);
     const [iconColor, setIconColor] = useState('#111827');
     const [pdfProgress, setPdfProgress] = useState<WorkerFileProgress | null>(null);
     const [labelCanvasWidth, setLabelCanvasWidth] = useState(0);
@@ -111,6 +113,10 @@ export function LabelingPage() {
     const [selectionStart, setSelectionStart] = useState<GridPoint | null>(null);
     const [selectionEnd, setSelectionEnd] = useState<GridPoint | null>(null);
     const [dragging, setDragging] = useState(false);
+    // ECOMM-206: un área se arrastra a otro lugar del lienzo. `moving` guarda dónde estaba y la celda donde se presionó.
+    const moving = useRef<{ id: string; origin: GridPoint; start: AreaBounds } | null>(null);
+    const [movingId, setMovingId] = useState('');
+    const [moveNotice, setMoveNotice] = useState('');
     const [selectedAreaId, setSelectedAreaId] = useState('');
     const [productSearch, setProductSearch] = useState('');
     const [productPickerOpen, setProductPickerOpen] = useState(false);
@@ -149,8 +155,6 @@ export function LabelingPage() {
     const historySeen = useRef({ key: 0, time: 0, areas: 0 });
     // ECOMM-168: el editor de la plantilla va en un modal que abren «Nueva» y cada plantilla guardada.
     const [editorOpen, setEditorOpen] = useState(false);
-    // El aviso del QR es de cada intento de guardar: al abrir el editor (nueva o editar) empieza oculto.
-    useEffect(() => { if (editorOpen) setSaveAttempted(false); }, [editorOpen]);
     const [canvasElement, setCanvasElement] = useState<HTMLDivElement | null>(null);
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
@@ -214,7 +218,7 @@ export function LabelingPage() {
     }, [previewRequest, sheetEdit]);
 
     useEffect(() => {
-        const finishSelection = () => setDragging(false);
+        const finishSelection = () => { setDragging(false); moving.current = null; setMovingId(''); };
         window.addEventListener('pointerup', finishSelection);
         window.addEventListener('pointercancel', finishSelection);
         return () => {
@@ -391,6 +395,10 @@ export function LabelingPage() {
         } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedAreaId) {
             event.preventDefault();
             removeSelectedArea();
+        } else if (event.altKey && selectedAreaId && ARROW_STEPS[event.key]) {
+            // ECOMM-206: Alt + flechas mueve el área elegida una celda (alternativa al arrastre).
+            event.preventDefault();
+            moveSelectedArea(...ARROW_STEPS[event.key]);
         }
     }
 
@@ -468,12 +476,45 @@ export function LabelingPage() {
         setMessage(loadedAreas.length || !settings.objects?.length ? '' : 'Esta plantilla usaba el editor libre anterior. Asígnale nuevamente las áreas en la cuadrícula para actualizarla.');
     }
 
-    function startSelection(point: GridPoint) {
+    function startSelection(point: GridPoint, fromPointer = false) {
         const area = areas.find(value => contains(value, point));
         setSelectionStart(area ? { column: area.fromColumn, row: area.fromRow } : point);
         setSelectionEnd(area ? { column: area.toColumn, row: area.toRow } : point);
         setDragging(!area);
         setSelectedAreaId(area?.id || '');
+        setMoveNotice('');
+        // ECOMM-206: presionar un área con el mouse empieza a arrastrarla; con el teclado solo la elige.
+        moving.current = area && fromPointer ? { id: area.id, origin: point, start: { fromColumn: area.fromColumn, toColumn: area.toColumn, fromRow: area.fromRow, toRow: area.toRow } } : null;
+        setMovingId(area && fromPointer ? area.id : '');
+    }
+
+    /** ECOMM-206: deja el área en `bounds` y la selección sobre ella. */
+    function placeArea(id: string, bounds: AreaBounds) {
+        const current = areas.find(area => area.id === id);
+        if (!current || sameBounds(current, bounds)) return;
+        setAreas(list => list.map(area => area.id === id ? { ...area, ...bounds } : area));
+        setSelectionStart({ column: bounds.fromColumn, row: bounds.fromRow });
+        setSelectionEnd({ column: bounds.toColumn, row: bounds.toRow });
+    }
+
+    /** ECOMM-206: el área sigue al mouse por la cuadrícula; no sale del lienzo ni pisa otra área. */
+    function dragArea(point: GridPoint) {
+        const move = moving.current;
+        if (!move) return;
+        const result = moveArea(areas, move.id, move.start, point.column - move.origin.column, point.row - move.origin.row, COLUMNS * gridDensity, ROWS * gridDensity);
+        if (!result.bounds) { setMoveNotice(`No se puede mover ahí: ese espacio lo usa «${areaName(result.blockedBy)}».`); return; }
+        setMoveNotice('');
+        placeArea(move.id, result.bounds);
+    }
+
+    /** ECOMM-206: mueve el área elegida una celda con Alt + flechas o con los botones de «Posición». */
+    function moveSelectedArea(columns: number, rows: number) {
+        if (!selectedArea) return;
+        const result = moveArea(areas, selectedArea.id, selectedArea, columns, rows, COLUMNS * gridDensity, ROWS * gridDensity);
+        if (!result.bounds) { setMoveNotice(`No se puede mover ahí: ese espacio lo usa «${areaName(result.blockedBy)}».`); return; }
+        if (sameBounds(result.bounds, selectedArea)) { setMoveNotice('El área ya llegó al borde de la etiqueta.'); return; }
+        setMoveNotice('');
+        placeArea(selectedArea.id, result.bounds);
     }
 
     function extendSelection(point: GridPoint) {
@@ -481,6 +522,8 @@ export function LabelingPage() {
     }
 
     function handleCellKeyDown(event: KeyboardEvent<HTMLButtonElement>, point: GridPoint) {
+        // Alt + flechas mueve el área elegida: lo atiende el editor.
+        if (event.altKey && ARROW_STEPS[event.key]) return;
         const totalCols = COLUMNS * gridDensity;
         const totalRows = ROWS * gridDensity;
         let nextCol = point.column;
@@ -521,7 +564,9 @@ export function LabelingPage() {
             return false;
         }
         const id = `area-${Date.now()}`;
-        setAreas(current => [...current, { id, ...selectedRange, ...area } as GridArea]);
+        // ECOMM-206: el código de barras y el texto se giran solos en un área más alta que ancha.
+        const rotation = automaticRotation(area, boundsSize(selectedRange, widthMm, heightMm, COLUMNS * gridDensity, ROWS * gridDensity, visibleLabelMargin));
+        setAreas(current => [...current, { id, ...selectedRange, ...area, rotation } as GridArea]);
         setSelectedAreaId(id);
         setSelectionStart(null);
         setSelectionEnd(null);
@@ -605,15 +650,28 @@ export function LabelingPage() {
         setVariableGroups(groups => (groups.includes('CODES') ? groups : [...groups, 'CODES']));
     }
 
-    /** Sin el QR de alistamiento no se guarda: se muestra el aviso sobre el lienzo (el servidor también lo rechaza). */
+    /**
+     * ECOMM-206: sin el QR de alistamiento o sin el código de barras no se guarda, y lo dice un mensaje flotante en la
+     * esquina superior derecha con «Ir a Códigos» (antes, un bloque sobre el lienzo). El servidor también lo rechaza.
+     */
+    function warnMissingCodes() {
+        const missing = [!hasPickingQr && 'QR de alistamiento', !hasBarcode && 'Código de barras'].filter((value): value is string => Boolean(value));
+        if (!missing.length) return false;
+        toast.error(missing.length === 2 ? 'No se guardó: faltan el QR de alistamiento y el código de barras.' : `No se guardó: falta el ${missing[0] === 'QR de alistamiento' ? 'QR de alistamiento' : 'código de barras'}.`, {
+            description: `Selecciona un área del lienzo y pulsa ${missing.map(value => `«${value}»`).join(' y ')} en Variables › Códigos.`,
+            duration: ACTION_TOAST_MS.error,
+            action: { label: 'Ir a Códigos', onClick: showPickingQrField },
+        });
+        return true;
+    }
+
     function requestSave() {
-        if (!hasPickingQr) { setSaveAttempted(true); return; }
+        if (warnMissingCodes()) return;
         void save();
     }
 
     async function save() {
-        // ECOMM-205: sin el código de barras tampoco se guarda; el aviso aparece sobre el lienzo.
-        if (!hasBarcode) { setSaveAttempted(true); return; }
+        if (warnMissingCodes()) return;
         setBusy(true); setMessage(''); setFailure('');
         try {
             const result = await api.mutate(saveTemplateMutation, { input: { ...draft(), id: templateId || undefined } }) as { saveLabelTemplate: SavedTemplate };
@@ -678,6 +736,14 @@ export function LabelingPage() {
         setProductSearch(productLabel(product));
         setProductPickerOpen(false);
         setQuantities({});
+    }
+
+    function downloadPdf() {
+        if (!pdfPreview || !previewRequest) return;
+        const link = document.createElement('a');
+        link.href = pdfPreview.url;
+        link.download = `etiquetas-${previewRequest.draft.name.trim().replace(/[^a-z0-9]+/gi, '-') || 'calzado'}.pdf`;
+        link.click();
     }
 
     function printPdf() {
@@ -778,20 +844,8 @@ export function LabelingPage() {
                     </div>
 
                     <section aria-label="Lienzo de la etiqueta" className="flex min-w-0 flex-col gap-2 border-b p-4 lg:min-h-0 lg:border-b-0" data-label-canvas-column>
-                        {/* ECOMM-168: aviso si falta el QR de alistamiento, con acceso directo a «Códigos». Desde la revisión del
-                            2026-12-04 aparece solo después de pulsar «Guardar plantilla», y se va al agregar el QR. */}
-                        {saveAttempted && !hasPickingQr && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-picking-qr-missing>
-                            <AlertTriangle className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-                            <p className="min-w-0 flex-1">No se guardó: falta el <strong>QR de alistamiento</strong>. Selecciona un área del lienzo y pulsa «QR de alistamiento» en Variables › Códigos.</p>
-                            <Button type="button" size="sm" variant="outline" onClick={showPickingQrField}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
-                        </div>}
-                        {saveAttempted && hasPickingQr && !hasBarcode && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-barcode-missing>
-                            <AlertTriangle className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-                            <p className="min-w-0 flex-1">No se guardó: falta el <strong>código de barras</strong>. Selecciona un área del lienzo y pulsa «Código de barras» en Variables › Códigos.</p>
-                            <Button type="button" size="sm" variant="outline" onClick={showPickingQrField}><QrCode className="mr-1 size-4" aria-hidden="true" />Ir a Códigos</Button>
-                        </div>}
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-label-zoom>
-                            <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">Detén el mouse sobre un área para ver su nombre. La rueda del mouse acerca y aleja; Supr quita el área elegida.</p>
+                            <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">Arrastra un área para moverla (o Alt + flechas). La rueda del mouse acerca y aleja; Supr quita el área elegida.</p>
                             <div className="flex flex-wrap items-center gap-1">
                                 <Button type="button" size="icon" variant="outline" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!history.past.length} onClick={undo} data-label-undo><Undo2 className="h-4 w-4" aria-hidden="true" /></Button>
                                 <Button type="button" size="icon" variant="outline" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" disabled={!history.future.length} onClick={redo} data-label-redo><Redo2 className="h-4 w-4" aria-hidden="true" /></Button>
@@ -806,12 +860,18 @@ export function LabelingPage() {
                             </div>
                         </div>
                         <div ref={setViewportElement} className="min-h-[18rem] flex-1 overflow-auto rounded-md border bg-slate-100 p-4 lg:min-h-0" data-label-canvas-viewport>
-                            <div ref={element => { labelCanvas.current = element; setCanvasElement(element); }} className="relative mx-auto bg-white shadow" style={{ width: fitWidth ? `${Math.round(fitWidth * zoom / 100)}px` : '100%', aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>{renderedLabel && <img src={renderedLabel} alt="Vista previa de la etiqueta" className="pointer-events-none absolute inset-0 h-full w-full" />}<div ref={gridRef} role="grid" aria-label="Cuadrícula de áreas de la etiqueta" className="absolute grid select-none" style={{ touchAction: 'none', left: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, right: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, top: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, bottom: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, gridTemplateColumns: `repeat(${COLUMNS * gridDensity}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS * gridDensity}, minmax(0, 1fr))` }} onPointerMove={event => { if (!dragging) return; const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-grid-cell]'); if (target?.dataset.col && target.dataset.row) extendSelection({ column: Number(target.dataset.col), row: Number(target.dataset.row) }); }}>
+                            <div ref={element => { labelCanvas.current = element; setCanvasElement(element); }} className="relative mx-auto bg-white shadow" style={{ width: fitWidth ? `${Math.round(fitWidth * zoom / 100)}px` : '100%', aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>{renderedLabel && <img src={renderedLabel} alt="Vista previa de la etiqueta" className="pointer-events-none absolute inset-0 h-full w-full" />}<div ref={gridRef} role="grid" aria-label="Cuadrícula de áreas de la etiqueta" className="absolute grid select-none" data-moving={movingId || undefined} style={{ touchAction: 'none', cursor: movingId ? 'grabbing' : undefined, left: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, right: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, top: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, bottom: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, gridTemplateColumns: `repeat(${COLUMNS * gridDensity}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS * gridDensity}, minmax(0, 1fr))` }} onPointerMove={event => {
+                            if (!dragging && !moving.current) return;
+                            const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-grid-cell]');
+                            if (!target?.dataset.col || !target.dataset.row) return;
+                            const point = { column: Number(target.dataset.col), row: Number(target.dataset.row) };
+                            if (moving.current) dragArea(point); else extendSelection(point);
+                        }}>
                         {Array.from({ length: COLUMNS * ROWS * gridDensity * gridDensity }, (_, index) => {
                             const point = { column: index % (COLUMNS * gridDensity), row: Math.floor(index / (COLUMNS * gridDensity)) };
                             const area = areas.find(value => contains(value, point));
                             const isSelected = selectedRange && contains(selectedRange, point);
-                            return <button key={index} type="button" data-grid-cell data-col={point.column} data-row={point.row} tabIndex={activeCell.column === point.column && activeCell.row === point.row ? 0 : -1} aria-label={`Columna ${point.column + 1}, fila ${point.row + 1}${area ? ` · ${areaName(area)}` : ''}`} title={area ? areaName(area) : undefined} onPointerDown={event => { event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); setActiveCell(point); startSelection(point); }} onPointerEnter={() => extendSelection(point)} onKeyDown={event => handleCellKeyDown(event, point)} style={{ gridColumn: point.column + 1, gridRow: point.row + 1 }} className={`z-10 ${!area ? `border border-slate-200/70 ${point.column % gridDensity === 0 ? 'border-l-slate-400/70' : ''} ${point.row % gridDensity === 0 ? 'border-t-slate-400/70' : ''}` : ''} ${isSelected && !selectedArea ? (selectionConflict ? 'bg-destructive/25 ring-2 ring-inset ring-destructive' : 'bg-blue-200/30 ring-2 ring-inset ring-primary') : ''}`} />;
+                            return <button key={index} type="button" data-grid-cell data-col={point.column} data-row={point.row} tabIndex={activeCell.column === point.column && activeCell.row === point.row ? 0 : -1} aria-label={`Columna ${point.column + 1}, fila ${point.row + 1}${area ? ` · ${areaName(area)}` : ''}`} title={area ? areaName(area) : undefined} onPointerDown={event => { event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); setActiveCell(point); startSelection(point, true); }} onPointerEnter={() => extendSelection(point)} onKeyDown={event => handleCellKeyDown(event, point)} style={{ gridColumn: point.column + 1, gridRow: point.row + 1 }} className={`z-10 ${area && !movingId ? 'cursor-grab' : ''} ${!area ? `border border-slate-200/70 ${point.column % gridDensity === 0 ? 'border-l-slate-400/70' : ''} ${point.row % gridDensity === 0 ? 'border-t-slate-400/70' : ''}` : ''} ${isSelected && !selectedArea ? (selectionConflict ? 'bg-destructive/25 ring-2 ring-inset ring-destructive' : 'bg-blue-200/30 ring-2 ring-inset ring-primary') : ''}`} />;
                         })}
                         {!renderedLabel && areas.map(area => {
                             const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, area, area.marginMm, area.paddingMm, gridDensity, visibleLabelMargin);
@@ -840,7 +900,8 @@ export function LabelingPage() {
                         </div>
                         {/* ECOMM-199: alto fijo. Antes la leyenda aparecía al elegir un área, el lienzo perdía altura y la etiqueta se encogía. */}
                         <div className="shrink-0 space-y-1 lg:h-[3.75rem] lg:overflow-y-auto" data-label-canvas-notes>
-                            {selectionConflict && !selectedArea ? <p role="status" className="text-xs text-destructive">La selección pisa un área ocupada: ahí no se puede colocar otra variable.</p>
+                            {moveNotice ? <p role="status" className="text-xs text-destructive" data-move-notice>{moveNotice}</p>
+                                : selectionConflict && !selectedArea ? <p role="status" className="text-xs text-destructive">La selección pisa un área ocupada: ahí no se puede colocar otra variable.</p>
                                 : <p className={`text-xs text-muted-foreground ${selectedArea ? '' : 'invisible'}`}><span className="text-amber-600">■</span> Margen: espacio exterior al borde · <span className="text-sky-600">■</span> Padding: espacio entre el borde y el contenido</p>}
                             <p className="text-xs text-muted-foreground">Vista de ejemplo: {sampleQuery.isLoading ? 'cargando variante…' : sampleQuery.data ? `${sampleQuery.data.product.name} · ${sampleQuery.data.name}` : 'modelo de muestra con los datos de tu almacén (aún no tienes variantes).'}</p>
                             {needsBusinessLogo && example.businessLogo && example.businessLogo.status !== 'AVAILABLE' && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{logoNotice(example.businessLogo.status, example.businessLogo.candidates.length > 0)}</p>}
@@ -865,6 +926,7 @@ export function LabelingPage() {
                                 onReplaceSelectedImage={replaceSelectedImage}
                                 onUpdateSelectedArea={updateSelectedArea}
                                 onRemoveSelectedArea={removeSelectedArea}
+                                onMoveSelectedArea={moveSelectedArea}
                             />
                         )}
                         </div>
@@ -918,9 +980,17 @@ export function LabelingPage() {
         />
         <Dialog open={Boolean(previewRequest)} onOpenChange={open => { if (!open) setPreviewRequest(null); }}>
             <DialogContent className="flex h-[92vh] w-[96vw] flex-col sm:max-w-[1200px]">
-                <DialogHeader><DialogTitle>Vista previa de etiquetas</DialogTitle><DialogDescription>Configura la hoja y comprueba cómo quedarán las etiquetas antes de descargar o imprimir.</DialogDescription></DialogHeader>
+                {/* ECOMM-206: «Descargar PDF» e «Imprimir» van en el encabezado; el espacio a la derecha es para la X del modal. */}
+                <DialogHeader className="flex-row flex-wrap items-start justify-between gap-3 pr-10" data-preview-header>
+                    <div className="min-w-0 flex-1 basis-72 space-y-1.5"><DialogTitle>Vista previa de etiquetas</DialogTitle><DialogDescription>Configura la hoja y comprueba cómo quedarán las etiquetas antes de descargar o imprimir.</DialogDescription></div>
+                    <div className="flex flex-wrap gap-2" data-preview-actions>
+                        <Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de descargar' : undefined} onClick={downloadPdf}><Download className="size-4" aria-hidden="true" />Descargar PDF</Button>
+                        <Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de imprimir' : undefined} variant="outline" onClick={printPdf}><Printer className="size-4" aria-hidden="true" />Imprimir</Button>
+                    </div>
+                </DialogHeader>
                 <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 lg:grid-cols-[250px_minmax(0,1fr)] lg:grid-rows-1">
-                    <div className="max-h-48 space-y-3 overflow-y-auto pr-1 text-sm lg:max-h-none">
+                    <div className="flex max-h-72 min-h-0 flex-col text-sm lg:max-h-none" data-sheet-column>
+                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                         <label className="block">Tamaño de hoja<select value={sheetEdit.paper} onChange={event => updateSheetLayout({ paper: event.target.value as LabelSheetLayout['paper'] })} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Carta</option><option value="legal">Oficio / Legal</option></select></label>
                         <div className="grid grid-cols-2 gap-2">
                             <label>Columnas<input type="number" min="1" max="20" step="1" value={sheetEdit.columns} onChange={event => {
@@ -938,18 +1008,13 @@ export function LabelingPage() {
                         <p className="text-xs text-muted-foreground">Las etiquetas quedan contiguas. Si cambias filas o columnas, el diseño se adapta a la proporción de cada celda.</p>
                         {previewMetrics && <div className="rounded-md border bg-background p-2 text-xs"><p className="font-medium">Medida de cada etiqueta</p><p>{previewMetrics.labelWidthMm.toFixed(1)} × {previewMetrics.labelHeightMm.toFixed(1)} mm</p><p>{(previewMetrics.labelWidthMm / 10).toFixed(2)} × {(previewMetrics.labelHeightMm / 10).toFixed(2)} cm</p></div>}
                         <p className="text-xs">{labelsPerSheet} etiquetas por hoja · {totalLabels} en total{pdfPreview ? ` · ${pdfPreview.result.pages} páginas` : ''}{labelsPerSheet > 0 && totalLabels > labelsPerSheet && totalLabels % labelsPerSheet ? ` · última hoja: ${totalLabels % labelsPerSheet}` : ''}</p>
-                        {/* ECOMM-179: los cambios de la hoja se aplican con este botón; antes el PDF se regeneraba con cada edición. */}
-                        <div className="space-y-1 rounded-md border bg-background p-2" data-sheet-apply>
-                            <Button type="button" className="w-full" disabled={!sheetDirty || pdfBusy} onClick={() => setSheetLayout(sheetEdit)}>Aplicar cambios</Button>
-                            <p className="text-xs text-muted-foreground" aria-live="polite">{sheetDirty ? 'Hay cambios sin aplicar: la vista previa muestra la hoja anterior.' : 'La vista previa muestra esta hoja.'}</p>
-                        </div>
-                        <div className="flex flex-wrap gap-2"><Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de descargar' : undefined} onClick={() => {
-                            if (!pdfPreview || !previewRequest) return;
-                            const link = document.createElement('a');
-                            link.href = pdfPreview.url;
-                            link.download = `etiquetas-${previewRequest.draft.name.trim().replace(/[^a-z0-9]+/gi, '-') || 'calzado'}.pdf`;
-                            link.click();
-                        }}>Descargar PDF</Button><Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de imprimir' : undefined} variant="outline" onClick={printPdf}>Imprimir</Button></div>
+                    </div>
+                    {/* ECOMM-179: los cambios de la hoja se aplican con este botón; antes el PDF se regeneraba con cada edición.
+                        ECOMM-206: va en un pie fijo de la columna, siempre a la vista aunque la columna se desplace. */}
+                    <div className="shrink-0 space-y-1 border-t bg-background pt-3" data-sheet-apply>
+                        <Button type="button" className="w-full" disabled={!sheetDirty || pdfBusy} onClick={() => setSheetLayout(sheetEdit)}>Aplicar cambios</Button>
+                        <p className="text-xs text-muted-foreground" aria-live="polite">{sheetDirty ? 'Hay cambios sin aplicar: la vista previa muestra la hoja anterior.' : 'La vista previa muestra esta hoja.'}</p>
+                    </div>
                     </div>
                     <div className="flex min-h-0 flex-col overflow-hidden rounded-md border bg-muted/40">
                         {/* ECOMM-142: avance de la generación, que informa el Worker. */}

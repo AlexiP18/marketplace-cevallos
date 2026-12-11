@@ -12,6 +12,7 @@ import { PAIR_QUERY_KEYS } from './pair-operations';
 import { RelabelNotice, UnreadableLabelsCard } from './relabel-card';
 import { fieldClass, messageOf, newRequestKey, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
 import { positionInput, ShelfPositionFields } from './shelf-editor';
+import { ShelfPicker } from './shelf-picker';
 import { WRITE_OFF_REASONS, WRITE_OFF_REASON_LABEL, type WriteOffReason } from '../adjustment-reasons';
 
 const ISOLATED = ['CUARENTENA', 'DANADO', 'IMPAR'];
@@ -105,7 +106,10 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
     const [level, setLevel] = useState('');
     const [column, setColumn] = useState('');
     const { data: shelvesData } = useWarehouseQuery<{ warehouseShelves: Shelf[] }>('warehouse-shelves', shelvesQuery);
-    const chosenShelf = shelfFromInput((shelvesData?.warehouseShelves ?? []).filter(item => item.active), shelf);
+    const activeShelves = (shelvesData?.warehouseShelves ?? []).filter(item => item.active);
+    const chosenShelf = shelfFromInput(activeShelves, shelf);
+    // ECOMM-206: elegir la percha de la lista con buscador deja su código en el campo.
+    const chooseFromList = (found: Shelf | null) => { setShelf(found?.code ?? ''); setLevel(''); setColumn(''); };
     const isolated = ISOLATED.includes(info.state);
     const canIsolate = ['EN_PERCHA', 'EN_RECEPCION', 'ALISTADO', ...ISOLATED].includes(info.state);
 
@@ -184,6 +188,7 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
             <div className="flex flex-wrap items-center gap-2">
                 <input aria-label="Percha (QR o código)" className={`${fieldClass} max-w-xs`} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="SBS1:… o P-A01" autoComplete="off" />
                 <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
+                <div className="w-full max-w-xs"><ShelfPicker id="restore-shelf-list" shelves={activeShelves} value={chosenShelf ?? null} onChoose={chooseFromList} label="Buscar la percha en la lista" /></div>
                 <Button type="submit" aria-busy={busy === 'restore'}>{busy === 'restore' ? 'Guardando…' : 'Guardar en la percha'}</Button>
             </div>
             <ShelfPositionFields idPrefix="restore" shelf={chosenShelf} level={level} column={column} onLevel={setLevel} onColumn={setColumn} />
@@ -200,6 +205,7 @@ function PairDetail({ info, onDone, onRelabeled }: { info: PairInfo; onDone: (me
                 {returnTo === 'PERCHA'
                     ? <div className="space-y-1"><label className="block text-sm" htmlFor="return-shelf">Percha (QR o código)</label><input id="return-shelf" className={fieldClass} value={shelf} onChange={event => { setShelf(event.target.value); setLevel(''); setColumn(''); }} placeholder="SBS1:… o P-A01" autoComplete="off" />
                         <CodeScanner manual={false} kinds={['qr']} label="Leer la percha" onCode={value => { setShelf(value); setLevel(''); setColumn(''); return true; }} closeOnSuccess />
+                        <ShelfPicker id="return-shelf-list" shelves={activeShelves} value={chosenShelf ?? null} onChoose={chooseFromList} label="Buscar la percha en la lista" />
                         <ShelfPositionFields idPrefix="return" shelf={chosenShelf} level={level} column={column} onLevel={setLevel} onColumn={setColumn} /></div>
                     : <div className="space-y-1"><label className="block text-sm" htmlFor="return-isolate">Clasificación</label><select id="return-isolate" className={fieldClass} value={isolateAs} onChange={event => setIsolateAs(event.target.value)}>{ISOLATION_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>}
                 <div className="space-y-1"><label className="block text-sm" htmlFor="return-replacement">Par que sale por cambio (opcional)</label><input id="return-replacement" className={fieldClass} value={replacement} onChange={event => setReplacement(event.target.value)} placeholder="SBX1:…" autoComplete="off" />

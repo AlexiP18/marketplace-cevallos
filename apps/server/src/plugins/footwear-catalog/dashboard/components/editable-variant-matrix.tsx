@@ -109,13 +109,23 @@ function useColumnWidths() {
     return [widths, ref] as const;
 }
 
-/** Celda fija: fondo opaco para tapar lo que pasa por debajo y borde derecho que marca el corte. */
-const pinnedCell = (header: boolean) => `sticky left-0 z-10 border-r ${header ? 'bg-muted' : 'bg-background'}`;
+/**
+ * Celda fija: fondo opaco para tapar lo que pasa por debajo y borde derecho que marca el corte. ECOMM-206: en el
+ * encabezado y el pie (`edge`), que también quedan fijos al desplazar en vertical, va por encima de las demás.
+ */
+const pinnedCell = (edge: boolean) => `sticky left-0 border-r ${edge ? 'z-30 bg-muted' : 'z-10 bg-background'}`;
 /** ECOMM-204: «Subtotal» queda siempre fija a la derecha, con fondo opaco. */
-const subtotalCell = 'sticky right-0 z-10 border-l bg-muted';
+const subtotalCell = (edge = false) => `sticky right-0 border-l bg-muted ${edge ? 'z-30' : 'z-10'}`;
+/**
+ * ECOMM-206: el encabezado de tallas queda fijo arriba y «Subtotal por talla» abajo al desplazar la tabla en vertical.
+ * La línea va como sombra interior: con bordes colapsados, el borde de la fila no acompaña a la celda fija.
+ */
+const headCell = 'sticky top-0 bg-muted shadow-[inset_0_-1px_0_var(--border)]';
+const footCell = 'sticky bottom-0 bg-muted shadow-[inset_0_2px_0_var(--border)]';
 const triggerClass = 'mt-1 flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-background px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
-type SelectOption = { id: string; name: string; hint?: string };
+/** ECOMM-206: `colors` muestra la muestra del color junto a su nombre. */
+type SelectOption = { id: string; name: string; hint?: string; colors?: Color[] };
 
 /**
  * ECOMM-204: lista desplegable de opción múltiple para los filtros y las columnas fijas. Sin nada marcado muestra
@@ -141,7 +151,7 @@ function MultiSelect({ label, icon, options, value, onChange, emptyLabel, max, h
         <Popover>
             <PopoverTrigger render={<button type="button" aria-labelledby={`${id}-label ${id}-value`} aria-describedby={hint ? `${id}-hint` : undefined}
                 className={`${triggerClass} ${chosen.length ? 'border-primary bg-primary/5' : ''}`} />}>
-                <span id={`${id}-value`} className="truncate">{summary}</span>
+                <span id={`${id}-value`} className="flex min-w-0 items-center gap-2">{chosen.slice(0, 3).map(option => option.colors ? <ColorSwatches key={option.id} colors={option.colors} /> : null)}<span className="truncate">{summary}</span></span>
                 <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </PopoverTrigger>
             <PopoverContent align="start" className="w-64 p-2">
@@ -154,6 +164,7 @@ function MultiSelect({ label, icon, options, value, onChange, emptyLabel, max, h
                             return <li key={option.id}>
                                 <label className={`flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-muted'}`}>
                                     <input type="checkbox" className="size-4 shrink-0" checked={checked} disabled={disabled} onChange={event => toggle(option.id, event.target.checked)} />
+                                    {option.colors && <ColorSwatches colors={option.colors} />}
                                     <span className="min-w-0"><span className="block">{option.name}</span>{option.hint && <span className="block text-xs text-muted-foreground">{option.hint}</span>}</span>
                                 </label>
                             </li>;
@@ -465,7 +476,7 @@ export function EditableFootwearVariantMatrix() {
             <p className="flex items-center gap-2 text-sm font-medium sm:col-span-2 lg:col-span-6"><Filter className="size-4 text-muted-foreground" aria-hidden="true" />Filtrar la tabla</p>
             {setup.ranges.length > 1 && <MultiSelect label="Rango de talla" emptyLabel="Todos" value={filters.ranges} onChange={value => setFilter('ranges', value)} options={rangeOptions} />}
             <MultiSelect label="Color" emptyLabel="Todos" value={filters.colors} onChange={value => setFilter('colors', value)}
-                options={setup.colors.filter(color => rows.some(row => row.color.id === color.id))} />
+                options={setup.colors.filter(color => rows.some(row => row.color.id === color.id)).map(color => ({ id: color.id, name: color.name, colors: color.colors }))} />
             <MultiSelect label="Capellada" emptyLabel="Todas" value={filters.uppers} onChange={value => setFilter('uppers', value)}
                 options={setup.uppers.filter(upper => rows.some(row => row.upper.id === upper.id))} />
             <MultiSelect label="Suela" emptyLabel="Todas" value={filters.soles} onChange={value => setFilter('soles', value)}
@@ -495,18 +506,19 @@ export function EditableFootwearVariantMatrix() {
                 <Trash2 className="size-4" aria-hidden="true" />{deleting ? 'Eliminando…' : `Eliminar variantes de filas seleccionadas (${selectedWithVariants.length})`}
             </Button>
         </div>
-        {/* La tabla se desplaza a lo ancho dentro de su marco; la barra de desplazamiento queda visible. */}
-        <div role="region" aria-label="Combinaciones por talla" tabIndex={0} className="overflow-x-auto rounded-md border [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring">
+        {/* La tabla se desplaza a lo ancho y, desde ECOMM-206, también a lo alto dentro de su marco, con el encabezado y
+            el subtotal fijos; las barras de desplazamiento quedan visibles. */}
+        <div role="region" aria-label="Combinaciones por talla" tabIndex={0} className="max-h-[min(70vh,44rem)] overflow-auto rounded-md border [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring" data-grid-scroll>
             <table className="w-full min-w-[720px] border-collapse text-sm">
                 <caption className="sr-only">Pares a ingresar por combinación y talla, con subtotales por fila y por talla</caption>
-                <thead className="bg-muted/40">
-                    <tr className="border-b text-left">
-                        <th scope="col" className="w-12 px-2 py-2 text-center font-medium"><span className="sr-only">Seleccionar filas para quitar o eliminar</span><Trash2 className="mx-auto size-4 text-muted-foreground" aria-hidden="true" /></th>
-                        <th scope="col" ref={headerRef('color')} style={pinStyle('color')} className={`min-w-44 px-3 py-2 font-medium ${pinClass('color', true)}`}>Color</th>
-                        <th scope="col" ref={headerRef('upper')} style={pinStyle('upper')} className={`min-w-28 px-3 py-2 font-medium ${pinClass('upper', true)}`}>Capellada</th>
-                        <th scope="col" ref={headerRef('sole')} style={pinStyle('sole')} className={`min-w-24 px-3 py-2 font-medium ${pinClass('sole', true)}`}>Suela</th>
-                        {view.sizes.map(size => <th scope="col" key={size.id} className="min-w-16 px-1 py-2 text-center font-medium tabular-nums">{size.name}</th>)}
-                        <th scope="col" className={`min-w-20 px-3 py-2 text-right font-semibold ${subtotalCell}`}>Subtotal</th>
+                <thead>
+                    <tr className="text-left">
+                        <th scope="col" className={`z-20 w-12 px-2 py-2 text-center font-medium ${headCell}`}><span className="sr-only">Seleccionar filas para quitar o eliminar</span><Trash2 className="mx-auto size-4 text-muted-foreground" aria-hidden="true" /></th>
+                        <th scope="col" ref={headerRef('color')} style={pinStyle('color')} className={`min-w-44 px-3 py-2 font-medium ${headCell} ${pinned.includes('color') ? '' : 'z-20'} ${pinClass('color', true)}`}>Color</th>
+                        <th scope="col" ref={headerRef('upper')} style={pinStyle('upper')} className={`min-w-28 px-3 py-2 font-medium ${headCell} ${pinned.includes('upper') ? '' : 'z-20'} ${pinClass('upper', true)}`}>Capellada</th>
+                        <th scope="col" ref={headerRef('sole')} style={pinStyle('sole')} className={`min-w-24 px-3 py-2 font-medium ${headCell} ${pinned.includes('sole') ? '' : 'z-20'} ${pinClass('sole', true)}`}>Suela</th>
+                        {view.sizes.map(size => <th scope="col" key={size.id} className={`z-20 min-w-16 px-1 py-2 text-center font-medium tabular-nums ${headCell}`}>{size.name}</th>)}
+                        <th scope="col" className={`min-w-20 px-3 py-2 text-right font-semibold ${headCell} ${subtotalCell(true)}`}>Subtotal</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -541,23 +553,24 @@ export function EditableFootwearVariantMatrix() {
                                         onChange={event => setCell(key, event.target.value)} aria-invalid={invalid || undefined}
                                         aria-label={`Pares a ingresar: ${label(row)}, talla ${size.name}${variant ? `; hay ${variant.split.sellable} en percha` : '; variante nueva'}`}
                                         className={`h-8 w-14 rounded-md border bg-background px-1 text-center tabular-nums ${invalid ? 'border-destructive' : ''}`} />
-                                    <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground" aria-hidden="true" title={variant ? stockTitle(variant.sku, variant.split) : undefined}>
-                                        {variant ? <StockCell split={variant.split} /> : 'nueva'}
-                                    </span>
+                                    {/* ECOMM-206: una talla sin variante no lleva texto debajo, para que la fila sea más baja. */}
+                                    {variant && <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground" aria-hidden="true" title={stockTitle(variant.sku, variant.split)}>
+                                        <StockCell split={variant.split} />
+                                    </span>}
                                 </td>;
                             })}
-                            <td className={`px-3 py-2 text-right font-semibold tabular-nums ${subtotalCell}`}>{viewTotals.rows[row.key] || <span className="font-normal text-muted-foreground">0</span>}</td>
+                            <td className={`px-3 py-2 text-right font-semibold tabular-nums ${subtotalCell()}`}>{viewTotals.rows[row.key] || <span className="font-normal text-muted-foreground">0</span>}</td>
                         </tr>;
                     })}
                 </tbody>
-                <tfoot className="border-t-2 bg-muted/40">
-                    <tr>
-                        <td className="px-2 py-2" />
+                <tfoot>
+                    <tr data-grid-subtotals>
+                        <td className={`z-20 px-2 py-2 ${footCell}`} />
                         {PINNABLE_COLUMNS.map(column => column === footerLabelColumn
-                            ? <th scope="row" key={column} style={pinStyle(column)} className={`px-3 py-2 text-left font-semibold ${pinClass(column, true)}`}>Subtotal por talla</th>
-                            : <td key={column} style={pinStyle(column)} className={`px-3 py-2 ${pinClass(column, true)}`} />)}
-                        {view.sizes.map(size => <td key={size.id} className="px-1 py-2 text-center font-semibold tabular-nums">{viewTotals.columns[size.id] || <span className="font-normal text-muted-foreground">0</span>}</td>)}
-                        <td className={`px-3 py-2 text-right text-base font-bold tabular-nums ${subtotalCell}`} data-grid-total>{viewTotals.total}</td>
+                            ? <th scope="row" key={column} style={pinStyle(column)} className={`px-3 py-2 text-left font-semibold ${footCell} ${pinned.includes(column) ? '' : 'z-20'} ${pinClass(column, true)}`}>Subtotal por talla</th>
+                            : <td key={column} style={pinStyle(column)} className={`px-3 py-2 ${footCell} ${pinned.includes(column) ? '' : 'z-20'} ${pinClass(column, true)}`} />)}
+                        {view.sizes.map(size => <td key={size.id} className={`z-20 px-1 py-2 text-center font-semibold tabular-nums ${footCell}`}>{viewTotals.columns[size.id] || <span className="font-normal text-muted-foreground">0</span>}</td>)}
+                        <td className={`px-3 py-2 text-right text-base font-bold tabular-nums ${footCell} ${subtotalCell(true)}`} data-grid-total>{viewTotals.total}</td>
                     </tr>
                 </tfoot>
             </table>

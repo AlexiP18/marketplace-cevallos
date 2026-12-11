@@ -67,7 +67,8 @@ test('ECOMM-203: Gestionar variantes con rangos, filtros y columna fija; copiar 
     assert.match(matrix, /data-grid-filters/);
     assert.match(matrix, /Sin existencias/);
     assert.match(matrix, /Columna fija/);
-    assert.match(matrix, /sticky left-0 z-10 border-r/);
+    // ECOMM-206: la clase de la celda fija tiene dos variantes (cuerpo z-10; encabezado y pie fijos, z-30).
+    assert.match(matrix, /const pinnedCell = \(edge: boolean\) => `sticky left-0 border-r \$\{edge \? 'z-30 bg-muted' : 'z-10 bg-background'\}`;/);
     assert.match(matrix, /group\('ranges', 'Rangos de talla', ranges\)/);
     assert.match(matrix, /no se fabrica en esta talla/);
     const combinations = read('plugins/footwear-catalog/dashboard/components/product-color-combinations-input.tsx');

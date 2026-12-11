@@ -64,8 +64,9 @@ test('ECOMM-204: modal de combinaciones, filtros múltiples, columnas fijas y se
     assert.match(matrix, /label="Columna fija"[\s\S]{0,200}max=\{MAX_PINNED\}/);
     assert.match(matrix, /saved == null \? \['color'\]/, 'Color fija por defecto');
     // «Subtotal» fija a la derecha en cabecera, filas y pie.
-    assert.equal((matrix.match(/\$\{subtotalCell\}/g) ?? []).length, 3);
-    assert.match(matrix, /const subtotalCell = 'sticky right-0 z-10 border-l bg-muted';/);
+    // ECOMM-206: `subtotalCell` es una función: el encabezado y el pie, también fijos en vertical, van en z-30.
+    assert.equal((matrix.match(/\$\{subtotalCell\((true)?\)\}/g) ?? []).length, 3);
+    assert.match(matrix, /const subtotalCell = \(edge = false\) => `sticky right-0 border-l bg-muted \$\{edge \? 'z-30' : 'z-10'\}`;/);
     // Casilla en cada fila: sin variantes se quitan de la tabla; con variantes se eliminan con confirmación.
     assert.doesNotMatch(matrix, /existingInRow > 0 && <input/);
     assert.match(matrix, /onClick=\{hideSelected\}/);

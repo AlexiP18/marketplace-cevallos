@@ -135,12 +135,11 @@ test('ECOMM-142: el editor tiene Editar y Eliminar junto a Guardar plantilla, pe
     assert.match(page, /aria-label="Editar área"[^>]*onClick=\{\(\) => editSelectedArea\(\)\}[^>]*data-area-edit/);
     assert.match(page, /aria-label="Eliminar área"[^>]*onClick=\{removeSelectedArea\}[^>]*data-area-delete/);
     // ECOMM-168: «Guardar plantilla» pasó al pie del modal del editor.
-    // Revisión del 2026-12-04: «Guardar plantilla» sin el QR muestra el aviso sobre el lienzo y no guarda (el servidor
-    // también lo rechaza, ver labels-ecomm168); los grupos de variables van en acordeones.
+    // Revisión del 2026-12-04: «Guardar plantilla» sin el QR avisa y no guarda (el servidor también lo rechaza, ver
+    // labels-ecomm168); los grupos de variables van en acordeones. ECOMM-206: el aviso es un mensaje flotante.
     assert.match(page, /<DialogFooter[\s\S]*<Button disabled=\{busy\} onClick=\{requestSave\}>Guardar plantilla/);
-    assert.match(page, /function requestSave\(\) \{\s+if \(!hasPickingQr\) \{ setSaveAttempted\(true\); return; \}\s+void save\(\);/);
-    assert.match(page, /\{saveAttempted && !hasPickingQr && <div role="alert"[^>]*data-picking-qr-missing>/, 'el aviso solo tras pulsar Guardar');
-    assert.match(page, /useEffect\(\(\) => \{ if \(editorOpen\) setSaveAttempted\(false\); \}, \[editorOpen\]\);/);
+    assert.match(page, /function requestSave\(\) \{\s+if \(warnMissingCodes\(\)\) return;\s+void save\(\);/, 'el aviso solo tras pulsar Guardar');
+    assert.match(page, /const missing = \[!hasPickingQr && 'QR de alistamiento', !hasBarcode && 'Código de barras'\]/);
     assert.match(page, /LABEL_FIELD_GROUPS\.filter\(group => group\.id !== 'GENERAL'\)\.map\(group => <AccordionItem/);
     assert.match(page, /role="progressbar"/);
     assert.match(page, /progress => \{ if \(active\) setPdfProgress\(progress\); \}/);
