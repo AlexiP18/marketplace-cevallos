@@ -15,6 +15,8 @@ import { VariantMatrixTable } from './variant-matrix-table';
 export function useRefreshAfterProductSave(productId: string | undefined) {
     const client = useQueryClient();
     let entity: { id?: string | number; updatedAt?: string } | undefined;
+    // usePage se llama siempre; el `try` solo cubre las páginas sin ese contexto, donde lanza.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     try { entity = usePage().entity; } catch { entity = undefined; }
     const stamp = productId && entity && String(entity.id) === String(productId) ? String(entity.updatedAt ?? '') : '';
     const seen = useRef(stamp);
