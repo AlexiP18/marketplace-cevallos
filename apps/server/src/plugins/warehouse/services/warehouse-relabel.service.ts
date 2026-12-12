@@ -58,7 +58,7 @@ export class WarehouseRelabelService {
         if (previous) return previous;
         const label = await this.labelCodes.resolve(ctx, input.code);
         const pair = await this.pairs.lock(ctx, label.id);
-        if (!pair) throw new UserInputError('Este QR no tiene un par registrado: es una etiqueta de stock anterior. Serializa ese stock en «Recepción y perchas» y usa las etiquetas nuevas.');
+        if (!pair) throw new UserInputError('Esta etiqueta no tiene un par registrado en Bodega: se imprimió sin un ingreso o es de stock anterior. Serializa ese stock en «Recepción y perchas» y usa las etiquetas nuevas.');
         this.assertReplaceable(pair);
         return this.reissue(ctx, [{ label, pair }], reason, key);
     }

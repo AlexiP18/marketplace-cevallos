@@ -17,7 +17,9 @@ export const workshopVocabularyAdminSchema = gql`
     type WorkshopCatalogValue { id: ID! kind: WorkshopCatalogValueKind! value: String! label: String! sizeFrom: Int sizeTo: Int hidden: Boolean! removed: Boolean! "ECOMM-195: HEX de un color propio de la paleta." colorCode: String }
     "value solo se usa para ajustar el desde/hasta de un rango común (Pequeno_21_26, Mediano_27_36, Grande_37_45)."
     input SaveWorkshopCatalogValueInput { id: ID kind: WorkshopCatalogValueKind! value: String label: String! sizeFrom: Int sizeTo: Int "ECOMM-195: obligatorio para un color: HEX, rgb() o cmyk()." colorCode: String }
-    extend type Query { workshopCatalogValues: [WorkshopCatalogValue!]! }
+    "ECOMM-208: IVA del almacén. ratePercent es la tasa de la categoría por defecto en la zona de impuestos del canal; pricesIncludeTax dice si el precio de la variante se guarda con IVA."
+    type FootwearPriceTax { ratePercent: Float! pricesIncludeTax: Boolean! categoryName: String }
+    extend type Query { workshopCatalogValues: [WorkshopCatalogValue!]! footwearPriceTax: FootwearPriceTax! }
     extend type Mutation {
         saveWorkshopCatalogValue(input: SaveWorkshopCatalogValueInput!): WorkshopCatalogValue!
         "Quita un valor propio, o devuelve un valor común a su estado original (visible y con su desde/hasta). Un valor propio en uso en algún producto del taller o en sus variantes no se puede quitar."

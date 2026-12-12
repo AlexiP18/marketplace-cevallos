@@ -58,30 +58,42 @@ export function recommendSizeFromChart(chart: ReadonlyArray<WorkshopSize>, footM
 }
 
 /**
- * ECOMM-139: bloques de la tabla de tallas en el dashboard. Los números menores que 20 van con los pequeños y los
- * mayores que 45 con los grandes; los medios números quedan en el bloque de su número entero (26.5 es pequeño).
+ * ECOMM-208: bloques de la tabla de tallas en el dashboard. Salen de los rangos de talla del taller (los comunes que no
+ * eliminó ni ocultó, con el desde/hasta que les dio, y los propios), ordenados por su primer número. Un medio número va
+ * con su número entero (26.5 va con el 26). Los números que no caen en ningún rango van en «Otros números».
+ * Antes (ECOMM-139) eran tres bloques fijos: Pequeño (20–26), Mediano (27–36) y Grande (37–45).
  */
-export const SIZE_BLOCKS = [
-    { id: 'SMALL', label: 'Pequeño', range: '20–26', below: 27 },
-    { id: 'MEDIUM', label: 'Mediano', range: '27–36', below: 37 },
-    { id: 'LARGE', label: 'Grande', range: '37–45', below: Infinity },
-] as const;
-export type SizeBlockId = typeof SIZE_BLOCKS[number]['id'];
+export type SizeBlock = { id: string; label: string; from: number; to: number };
+export const OTHER_SIZE_BLOCK = 'OTHER';
 
-export function sizeBlockOf(size: string): SizeBlockId {
-    const value = Number(normalizeSize(size));
-    return (SIZE_BLOCKS.find(block => value < block.below) ?? SIZE_BLOCKS[SIZE_BLOCKS.length - 1]).id;
+export function sizeBlocksFrom(ranges: ReadonlyArray<{ value: string; label: string; from: number; to: number; hidden?: boolean }>): SizeBlock[] {
+    return ranges.filter(range => !range.hidden && Number.isInteger(range.from) && Number.isInteger(range.to))
+        .map(range => ({ id: range.value, label: range.label, from: range.from, to: range.to }))
+        .sort((a, b) => a.from - b.from || a.to - b.to);
 }
 
-/** Error si un número escrito en un bloque no le corresponde (por ejemplo, 30 en Pequeño). */
-export function checkSizeBlocks(entries: ReadonlyArray<{ size: string; block: SizeBlockId }>): string | null {
+export function sizeBlockTitle(block: Pick<SizeBlock, 'label' | 'from' | 'to'>) {
+    return `${block.label} (${block.from}–${block.to})`;
+}
+
+/** Bloque de un número: el rango que contiene su número entero, o «Otros números». */
+export function sizeBlockOf(size: string, blocks: readonly SizeBlock[]): string {
+    const value = Math.floor(Number(normalizeSize(size)));
+    if (!Number.isFinite(value)) return OTHER_SIZE_BLOCK;
+    return blocks.find(block => value >= block.from && value <= block.to)?.id ?? OTHER_SIZE_BLOCK;
+}
+
+/** Error si un número escrito en un bloque no le corresponde (por ejemplo, 30 en Pequeño, o 46 en «Otros números» cuando hay un rango 46–50). */
+export function checkSizeBlocks(entries: ReadonlyArray<{ size: string; block: string }>, blocks: readonly SizeBlock[]): string | null {
     for (const entry of entries) {
         const size = normalizeSize(entry.size);
         if (!SIZE_PATTERN.test(size)) continue;
-        if (sizeBlockOf(size) !== entry.block) {
-            const block = SIZE_BLOCKS.find(item => item.id === entry.block)!;
-            return `El número ${size} no corresponde al bloque ${block.label} (${block.range}). Agrégalo en su bloque.`;
-        }
+        const belongs = sizeBlockOf(size, blocks);
+        if (belongs === entry.block) continue;
+        const own = blocks.find(item => item.id === belongs);
+        if (own) return `El número ${size} corresponde al rango ${sizeBlockTitle(own)}. Agrégalo en su bloque.`;
+        const block = blocks.find(item => item.id === entry.block);
+        return `El número ${size} no está en el rango ${block ? sizeBlockTitle(block) : ''}. Agrégalo en «Otros números» o crea un rango que lo incluya.`;
     }
     return null;
 }

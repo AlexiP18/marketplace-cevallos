@@ -3,6 +3,7 @@ import { ID, RequestContext, TransactionalConnection, UserInputError } from '@ve
 import { randomInt, randomUUID } from 'node:crypto';
 import { BOX_BARCODE_PREVIEW, boxBarcodeFrom, parseShortBarcode } from '../../shared/box-barcode';
 import { normalizeScannedCode } from '../../shared/scanned-code';
+import { IN_STOCK_SQL } from '../../warehouse/pair-states';
 import { LabelCode } from '../entities/label-code.entity';
 import { LabelPrint } from '../entities/label-print.entity';
 
@@ -121,6 +122,61 @@ export class LabelCodeService {
         if (!row) throw new Error(BARCODE_FAILED);
         await repo.query(`UPDATE label_code SET "voidedAt" = now(), "replacedById" = $1, "updatedAt" = now() WHERE id = $2 AND "voidedAt" IS NULL`, [row.id, old.id]);
         return repo.findOneByOrFail({ id: row.id });
+    }
+
+    /**
+     * ECOMM-208: cajas de Bodega con etiqueta, por variante de un producto: las que están en el almacén (IN_STOCK_STATES)
+     * con su código vigente, y cuántas nunca se imprimieron. Consulta de lectura que une Etiquetas con los pares de Bodega
+     * (documentada en docs/architecture.md).
+     */
+    async pairStock(ctx: RequestContext, productId: ID): Promise<Array<{ variantId: string; boxes: number; unprinted: number }>> {
+        const rows: Array<{ variantId: number; boxes: number; unprinted: number }> = await this.connection.getRepository(ctx, LabelCode).query(
+            `SELECT p."productVariantId" AS "variantId", count(*)::int AS boxes, count(*) FILTER (WHERE c."printedAt" IS NULL)::int AS unprinted
+               FROM warehouse_pair p
+               JOIN label_code c ON c.id = p."labelCodeId" AND c."channelId" = p."channelId" AND c."voidedAt" IS NULL
+               JOIN product_variant v ON v.id = p."productVariantId" AND v."deletedAt" IS NULL
+              WHERE p."channelId" = $1 AND v."productId" = $2 AND p.state IN (${IN_STOCK_SQL})
+              GROUP BY 1`, [Number(ctx.channelId), Number(productId)]);
+        return rows.map(row => ({ variantId: String(row.variantId), boxes: Number(row.boxes), unprinted: Number(row.unprinted) }));
+    }
+
+    /**
+     * ECOMM-208: códigos de las cajas de Bodega de una variante para imprimirlos: primero las que nunca se imprimieron.
+     * Con `onlyUnprinted`, solo esas. Un código anterior a ECOMM-207 recibe aquí su código de barras.
+     */
+    async pairLabels(ctx: RequestContext, variantId: ID, onlyUnprinted: boolean, count: number): Promise<Array<{ id: number; code: string; barcode: string }>> {
+        const rows: Array<{ id: number; code: string; barcode: string | null }> = await this.connection.getRepository(ctx, LabelCode).query(
+            `SELECT c.id, c.code, c.barcode
+               FROM warehouse_pair p
+               JOIN label_code c ON c.id = p."labelCodeId" AND c."channelId" = p."channelId" AND c."voidedAt" IS NULL
+              WHERE p."channelId" = $1 AND p."productVariantId" = $2 AND p.state IN (${IN_STOCK_SQL})${onlyUnprinted ? ' AND c."printedAt" IS NULL' : ''}
+              ORDER BY c."printedAt" NULLS FIRST, p.id
+              LIMIT $3`, [Number(ctx.channelId), Number(variantId), count]);
+        return Promise.all(rows.map(async row => ({ id: Number(row.id), code: row.code, barcode: row.barcode ?? await this.assignBarcode(ctx, Number(row.id)) })));
+    }
+
+    /** ECOMM-208: cuántas cajas de Bodega de la variante se pueden imprimir (solo lectura, para validar el pedido). */
+    async pairCount(ctx: RequestContext, variantId: ID, onlyUnprinted: boolean): Promise<number> {
+        const [row] = await this.connection.getRepository(ctx, LabelCode).query(
+            `SELECT count(*)::int AS count
+               FROM warehouse_pair p
+               JOIN label_code c ON c.id = p."labelCodeId" AND c."channelId" = p."channelId" AND c."voidedAt" IS NULL
+              WHERE p."channelId" = $1 AND p."productVariantId" = $2 AND p.state IN (${IN_STOCK_SQL})${onlyUnprinted ? ' AND c."printedAt" IS NULL' : ''}`, [Number(ctx.channelId), Number(variantId)]);
+        return Number(row?.count ?? 0);
+    }
+
+    /** ECOMM-208: anota la primera impresión de esos códigos (una reimpresión no cambia la fecha). */
+    async markPrinted(ctx: RequestContext, codeIds: number[]) {
+        if (!codeIds.length) return;
+        await this.connection.getRepository(ctx, LabelCode).query(
+            `UPDATE label_code SET "printedAt" = now() WHERE id = ANY($1::int[]) AND "channelId" = $2 AND "printedAt" IS NULL`, [codeIds, Number(ctx.channelId)]);
+    }
+
+    /** ECOMM-208: como `markPrinted`, para los códigos de los ingresos que salieron en un PDF. */
+    async markBatchesPrinted(ctx: RequestContext, batchIds: string[]) {
+        if (!batchIds.length) return;
+        await this.connection.getRepository(ctx, LabelCode).query(
+            `UPDATE label_code SET "printedAt" = now() WHERE "batchId" = ANY($1::uuid[]) AND "channelId" = $2 AND "printedAt" IS NULL`, [batchIds, Number(ctx.channelId)]);
     }
 
     async complete(ctx: RequestContext, batchId: string) {

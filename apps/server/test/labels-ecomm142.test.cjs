@@ -99,7 +99,7 @@ test('ECOMM-142: el PDF dibuja una vez cada variante, emite los códigos en lote
         { getRepository: () => ({ findOne: async () => ({ businessName: 'Wonderland', contactPhone: '099 123 4567', adminEmail: 'v@w.ec', slug: 'wonderland', socialLinks: {}, logo: null }) }) },
         { findOne: async (_ctx, id) => ({ ...variant, id, options: [{ name: '38', group: { code: 'calzado-talla' }, translations: [] }] }) },
         // ECOMM-207: el PDF pide también el código de barras de cada caja.
-        { issueLabels: async (_ctx, variantId, batch, from, count) => { issued.push([variantId, from, count]); return Array.from({ length: count }, (_, index) => ({ code: `SBX1:${from + index}`, barcode: `SBC${String(from + index).padStart(12, '0')}` })); }, complete: async () => {} },
+        { issueLabels: async (_ctx, variantId, batch, from, count) => { issued.push([variantId, from, count]); return Array.from({ length: count }, (_, index) => ({ code: `SBX1:${from + index}`, barcode: `SBC${String(from + index).padStart(12, '0')}` })); }, complete: async () => {}, markPrinted: async () => {}, markBatchesPrinted: async () => {} },
         { assetOptions: { assetStorageStrategy: { readFileToBuffer: async () => { throw new Error('sin imágenes'); } } } },
         { privateFiles: os.tmpdir(), storefrontUrl: 'https://tienda.ec' },
     );
@@ -120,9 +120,10 @@ test('ECOMM-142: el PDF dibuja una vez cada variante, emite los códigos en lote
 });
 
 test('ECOMM-142: la plantilla rechaza un QR de enlace sin https y una variable desconocida', async () => {
-    const service = new LabelPdfService({}, { findOne: async () => ({}) }, {}, {}, { privateFiles: os.tmpdir() });
+    // ECOMM-208: Etiquetas imprime cajas de Bodega (`pairPrint`); la variante tiene una.
+    const service = new LabelPdfService({}, { findOne: async () => ({}) }, { pairCount: async () => 1 }, {}, { privateFiles: os.tmpdir() });
     const ctx = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
-    const base = { layout: { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 }, items: [{ variantId: '1', quantity: 1 }] };
+    const base = { layout: { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 }, items: [{ variantId: '1', quantity: 1 }], pairPrint: { onlyUnprinted: false } };
     // ECOMM-205: el diseño lleva también las variables obligatorias (QR de alistamiento y código de barras).
     const make = data => ({ ...base, draft: { name: 'x', widthMm: 60, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'group', data }, { type: 'group', data: { field: 'qr' } }, { type: 'group', data: { field: 'barcode' } }] }) } });
     await assert.rejects(service.validate(ctx, make({ field: 'qrLink', link: 'http://x.ec' })), /https/);

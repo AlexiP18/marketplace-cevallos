@@ -21,6 +21,8 @@ export class LabelCode extends VendureEntity {
     @Column() channelId: number;
     /** ECOMM-202: el QR se reemplazó (etiqueta dañada): deja de servir y `replacedById` apunta al nuevo. */
     @Column({ type: 'timestamp', nullable: true }) voidedAt: Date | null;
+    /** ECOMM-208: primera vez que la etiqueta de este código salió en un PDF; null si nunca se imprimió. */
+    @Column({ type: 'timestamp', nullable: true }) printedAt: Date | null;
     @Column({ type: 'int', nullable: true }) replacedById: number | null;
     @ManyToOne(() => ProductVariant, { nullable: false, onDelete: 'RESTRICT' })
     @JoinColumn({ name: 'productVariantId', foreignKeyConstraintName: 'label_code_variant_fkey' }) variant: ProductVariant;

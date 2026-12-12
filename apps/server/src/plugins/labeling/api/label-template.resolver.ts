@@ -9,6 +9,12 @@ export class LabelTemplateResolver {
 
     @Allow(Permission.ReadCatalog)
     @Query()
+    labelPairStock(@Ctx() ctx: RequestContext, @Args('productId') productId: ID) {
+        return this.labelCodes.pairStock(ctx, productId);
+    }
+
+    @Allow(Permission.ReadCatalog)
+    @Query()
     async labelBatchPrints(@Ctx() ctx: RequestContext, @Args('batchId') batchId: string) {
         if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(batchId)) return [];
         return this.labelCodes.prints(ctx, [batchId]);

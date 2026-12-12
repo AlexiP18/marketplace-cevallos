@@ -367,7 +367,7 @@ export class WarehouseControlService {
     private async lockPair(ctx: RequestContext, code: string) {
         const label = await this.labelCodes.resolve(ctx, code);
         const pair = await this.pairs.lock(ctx, label.id);
-        if (!pair) throw new UserInputError('Este QR no tiene un par registrado: es una etiqueta de stock anterior. Serializa ese stock en «Pares sin QR».');
+        if (!pair) throw new UserInputError('Esta etiqueta no tiene un par registrado en Bodega: se imprimió sin un ingreso o es de stock anterior. Serializa ese stock en «Pares sin QR».');
         return { label, pair };
     }
 

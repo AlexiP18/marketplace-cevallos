@@ -2,6 +2,7 @@ import {
     api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Popover, PopoverContent, PopoverTrigger, useQuery,
 } from '@vendure/dashboard';
 import { Link, useParams } from '@tanstack/react-router';
+import { usePriceTax } from './price-tax';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, EyeOff, Filter, Layers, ListChecks, Loader2, PackagePlus, Pin, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -271,7 +272,10 @@ export function EditableFootwearVariantMatrix() {
     // ECOMM-203: «Crear las que faltan» crea lo que muestra la tabla con sus filtros, y solo tallas que aplican.
     const missingCells = view.rows.flatMap(row => view.sizes.flatMap(size => !applies(row, size) || variantForCell(gridVariants, cellOptionIds(row, size)) ? [] : [{ row, size }]));
     type Cell = { row: GridRow; size: GridOption };
-    const priceOf = (cell: Cell) => variantPrice(product.customFields ?? {}, { range: setup.rangeOf(cell.size.name), upper: cell.row.upper.name, sole: cell.row.sole.name });
+    // ECOMM-208: el precio de la variante lleva el IVA del almacén cuando el canal guarda precios con IVA.
+    const { tax: priceTax } = usePriceTax();
+    const priceOf = (cell: Cell) => variantPrice(product.customFields ?? {}, { range: setup.rangeOf(cell.size.name), upper: cell.row.upper.name, sole: cell.row.sole.name }, priceTax);
+    const TAX_MISSING = 'Todavía no se cargó el IVA del almacén para calcular el PVP. Espera un momento y vuelve a intentarlo.';
 
     /** Crea las variantes de esas celdas, en tandas de 100, y devuelve su id por celda. */
     async function createVariants(cells: Cell[]) {
@@ -307,6 +311,7 @@ export function EditableFootwearVariantMatrix() {
         setConfirmCreateAll(false);
         setMessage('');
         setFailure('');
+        if (!priceTax) { setFailure(TAX_MISSING); return; }
         if (missingCells.some(cell => priceOf(cell) < 0)) { setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes en la ficha del producto.'); return; }
         setSaving(true);
         setProgress(`Creando ${missingCells.length === 1 ? '1 variante' : `${missingCells.length} variantes`}…`);
@@ -334,6 +339,7 @@ export function EditableFootwearVariantMatrix() {
         if (!cells.length) { setFailure('Escribe cuántos pares ingresan en al menos una celda.'); return; }
         if (!shelfId) { setFailure('Elige dónde ingresan los pares: en recepción, en una percha, o «Solo crear variantes».'); return; }
         const toCreate = cells.filter(cell => !cell.variant);
+        if (toCreate.length && !priceTax) { setFailure(TAX_MISSING); return; }
         if (toCreate.some(cell => priceOf(cell) < 0)) { setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes en la ficha del producto.'); return; }
         setSaving(true);
         setPrintable([]);

@@ -5,7 +5,7 @@ const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../tsconfig.json'), compiler: require.resolve('typescript', { paths: [path.join(__dirname, '..')] }), transpileOnly: true });
 const { DEFAULT_WORKSHOP_SCHEDULE, formatWorkshopSchedule, validateWorkshopSchedule, workshopScheduleLines } = require('../src/plugins/multivendor/workshop-schedule');
 const { DEFAULT_WORKSHOP_STOREFRONT, mergeWorkshopStorefront } = require('../src/plugins/multivendor/workshop-theme');
-const { checkSizeBlocks, sizeBlockOf, SIZE_BLOCKS } = require('../src/plugins/multivendor/size-chart');
+const { checkSizeBlocks, sizeBlockOf, sizeBlocksFrom } = require('../src/plugins/multivendor/size-chart');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
@@ -40,11 +40,14 @@ test('ECOMM-139: al guardar el horario por días, la tienda recibe sus líneas; 
     assert.match(editor, /\.\.\.\(scheduleRules \? \{ scheduleRules \} : \{ schedule \}\)/, 'sin reglas se conserva el texto anterior');
 });
 
+// ECOMM-208: los bloques ya no son fijos (Pequeño 20–26, Mediano 27–36, Grande 37–45): salen de los rangos de talla del
+// taller (Precios › «Ajuste por rango de talla»), y un número fuera de todos va en «Otros números» (OTHER).
 test('ECOMM-139: tabla de tallas en bloques Pequeño, Mediano y Grande', () => {
-    assert.deepEqual(SIZE_BLOCKS.map(block => `${block.label} (${block.range})`), ['Pequeño (20–26)', 'Mediano (27–36)', 'Grande (37–45)']);
-    assert.deepEqual(['18', '20', '26.5', '27', '36.5', '37', '45', '47'].map(sizeBlockOf), ['SMALL', 'SMALL', 'SMALL', 'MEDIUM', 'MEDIUM', 'LARGE', 'LARGE', 'LARGE']);
-    assert.match(checkSizeBlocks([{ size: '30', block: 'SMALL' }]), /30 no corresponde al bloque Pequeño \(20–26\)/);
-    assert.equal(checkSizeBlocks([{ size: '26,5', block: 'SMALL' }, { size: '', block: 'LARGE' }]), null);
+    const blocks = sizeBlocksFrom([{ value: 'GRANDE', label: 'Grande', from: 37, to: 45 }, { value: 'PEQUENO', label: 'Pequeño', from: 21, to: 26 }, { value: 'MEDIANO', label: 'Mediano', from: 27, to: 36 }]);
+    assert.deepEqual(blocks.map(block => `${block.label} (${block.from}–${block.to})`), ['Pequeño (21–26)', 'Mediano (27–36)', 'Grande (37–45)']);
+    assert.deepEqual(['18', '21', '26.5', '27', '36.5', '37', '45', '47'].map(size => sizeBlockOf(size, blocks)), ['OTHER', 'PEQUENO', 'PEQUENO', 'MEDIANO', 'MEDIANO', 'GRANDE', 'GRANDE', 'OTHER']);
+    assert.match(checkSizeBlocks([{ size: '30', block: 'PEQUENO' }], blocks), /30 corresponde al rango Mediano \(27–36\)/);
+    assert.equal(checkSizeBlocks([{ size: '26,5', block: 'PEQUENO' }, { size: '', block: 'GRANDE' }], blocks), null);
     const page = read('src/plugins/multivendor/dashboard/size-chart.tsx');
     assert.match(page, /<div className="grid gap-4 md:grid-cols-2" data-size-blocks>/, 'dos columnas');
     assert.match(page, /\{editing\s*\? <>\s*<td className="py-1\.5 pr-2"><input/, 'los campos solo aparecen al editar');

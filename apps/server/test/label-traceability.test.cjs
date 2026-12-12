@@ -58,11 +58,12 @@ test('la vista previa usa el mismo Code128 que el Worker y no imprime texto infe
 });
 
 test('las copias por par se validan como números antes de encolar el lote', async () => {
-    const labelPdf = new LabelPdfService({}, { findOne: async () => ({ id: 9 }) }, {}, {});
+    // ECOMM-208: Etiquetas imprime cajas de Bodega (`pairPrint`); la variante tiene una caja.
+    const labelPdf = new LabelPdfService({}, { findOne: async () => ({ id: 9 }) }, { pairCount: async () => 1 }, {});
     const files = new MarketplaceFileService({}, labelPdf, {}, {});
     files.add = async (_ctx, _kind, input) => input;
     const ctx = { userHasAllPermissions: permissions => !permissions.includes(Permission.SuperAdmin) };
-    const input = { draft: { widthMm: 70, heightMm: 40, design: '{"objects":[{"data":{"field":"qr"}},{"data":{"field":"barcode"}}]}' }, items: [{ variantId: 9, quantity: 2, copiesPerPair: 2 }], layout: { paper: 'a4', columns: 2, rows: 4, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0 } };
+    const input = { draft: { widthMm: 70, heightMm: 40, design: '{"objects":[{"data":{"field":"qr"}},{"data":{"field":"barcode"}}]}' }, items: [{ variantId: 9, quantity: 2, copiesPerPair: 2 }], layout: { paper: 'a4', columns: 2, rows: 4, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0 }, pairPrint: { onlyUnprinted: false } };
     for (const copiesPerPair of [0, '2', 3, -1]) await assert.rejects(files.labels(ctx, { ...input, items: [{ ...input.items[0], copiesPerPair }] }), /cantidades/);
     const queued = await files.labels(ctx, input);
     assert.equal(queued.items[0].copiesPerPair, 2);
