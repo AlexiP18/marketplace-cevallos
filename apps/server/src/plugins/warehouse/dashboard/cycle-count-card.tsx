@@ -9,7 +9,7 @@ import {
 } from './control-queries';
 import { PAIR_QUERY_KEYS } from './pair-operations';
 import { fieldClass, messageOf, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
-import { positionInput, ShelfPositionFields } from './shelf-editor';
+import { positionInput, ShelfPositionFields } from './shelf-position-fields';
 import { isSimpleShelf, levelColumns } from '../shelf-layout';
 import { ShelfPicker } from './shelf-picker';
 

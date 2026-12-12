@@ -5,8 +5,10 @@ import { routeParams } from '../../../shared/dashboard/routes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { EditableFootwearVariantMatrix } from './editable-variant-matrix';
-import { fetchVariants } from './variant-matrix-model';
+import { colorOptionsDocument, colorsFromCombination, fetchVariants } from './variant-matrix-model';
 import { VariantMatrixTable } from './variant-matrix-table';
+import { colorTones } from './variant-overview';
+import { VariantOverviewView } from './variant-overview-view';
 
 /**
  * ECOMM-185: al guardar el producto (nombre, colores, tallas, suelas…) la página recibe el producto actualizado; los
@@ -35,16 +37,22 @@ export function ProductVariantMatrix({ productId, showManageButton = true }: { p
         queryKey: ['footwear-variant-matrix', productId],
         queryFn: () => fetchVariants(productId),
     });
+    // ECOMM-209: los tonos están en las combinaciones de colores del producto; la opción de color puede tener solo el nombre.
+    const { data: colorData } = useQuery({
+        queryKey: ['footwear-color-options', productId],
+        queryFn: () => api.query(colorOptionsDocument, { id: productId }),
+    });
+    const tones = colorTones((colorData?.product?.customFields?.combinacionesColores ?? []).flatMap(item => item ? colorsFromCombination(item) : []));
 
     if (isLoading) return <p className="py-6 text-sm text-muted-foreground">Cargando variantes…</p>;
     if (error) return <p className="py-6 text-sm text-destructive">No se pudieron cargar las variantes: {error instanceof Error ? error.message : 'Error desconocido.'}</p>;
+    const manage = showManageButton && <Button render={<Link to="./variants" />} type="button"><Layers className="size-4" aria-hidden="true" />Gestionar variantes</Button>;
     return (
         <div className="space-y-4">
-            {!data?.length ? <p className="py-6 text-sm text-muted-foreground">Este producto aún no tiene variantes.</p> : <>
-                <p className="text-sm text-muted-foreground">Stock físico por color y talla. Selecciona una cantidad para editar la variante.</p>
-                <VariantMatrixTable variants={data} />
-            </>}
-            {showManageButton && <Button render={<Link to="./variants" />} variant="outline" type="button"><Layers className="size-4" aria-hidden="true" />Gestionar variantes</Button>}
+            {!data?.length ? <>
+                <p className="py-6 text-sm text-muted-foreground">Este producto aún no tiene variantes.</p>
+                {manage}
+            </> : <VariantOverviewView variants={data} tones={tones}>{manage}</VariantOverviewView>}
         </div>
     );
 }

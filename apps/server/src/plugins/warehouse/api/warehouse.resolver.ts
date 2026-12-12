@@ -134,6 +134,10 @@ export class WarehouseResolver {
 
     @Allow(ANY_STAFF)
     @Query()
+    warehouseShelfProducts(@Ctx() ctx: RequestContext, @Args('shelfId') shelfId: string) { return this.warehouse.shelfProducts(ctx, shelfId); }
+
+    @Allow(ANY_STAFF)
+    @Query()
     warehousePairs(@Ctx() ctx: RequestContext, @Args('filter') filter?: { shelfId?: string | null; level?: number | null; column?: number | null; state?: string | null; search?: string | null; skip?: number | null; take?: number | null }) { return this.warehouse.pairList(ctx, filter ?? {}); }
 
     @Allow(ANY_STAFF)

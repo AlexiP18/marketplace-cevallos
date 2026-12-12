@@ -10,6 +10,8 @@ export type PairPlacement = { code: string; variantId: string; sku: string; shel
 export type PickPosition = { shelfId: string; shelfCode: string; code: string; pairs: number; relocation: number };
 export type RelocationTask = { code: string; sku: string; variantName: string; shelfCode: string; position: string; since: string; orderCode: string };
 export type ShelfCell = { shelfId: string; level: number | null; column: number | null; pairs: number; picked: number; relocation: number };
+/** ECOMM-209: cajas con QR de una variante en una posición de la percha. */
+export type ShelfProduct = { variantId: string; sku: string; variantName: string; level: number | null; column: number | null; pairs: number; picked: number; relocation: number };
 export type PairListItem = { code: string; sku: string; variantName: string; state: string; location: string | null; position: string; relocationPending: boolean; updatedAt: string };
 export type SerializationRow = { shelfId: string; shelfCode: string; variantId: string; sku: string; variantName: string; onHand: number; serialized: number; pending: number };
 export type ReceiptRecord = { id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number;
@@ -71,6 +73,7 @@ export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors 
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
 export const updateShelfMutation = `mutation UpdateWarehouseShelf($input: UpdateWarehouseShelfInput!) { updateWarehouseShelf(input: $input) { id levels columnsPerLevel description } }`;
 export const shelfMapQuery = `query WarehouseShelfMap { warehouseShelfMap { shelves { id code description active pairs scanCode levels columnsPerLevel } cells { shelfId level column pairs picked relocation } } }`;
+export const shelfProductsQuery = `query WarehouseShelfProducts($shelfId: ID!) { warehouseShelfProducts(shelfId: $shelfId) { variantId sku variantName level column pairs picked relocation } }`;
 export const pairsQuery = `query WarehousePairs($filter: WarehousePairFilter) { warehousePairs(filter: $filter) { totalItems items { code sku variantName state location position relocationPending updatedAt } } }`;
 export const relocationTasksQuery = `query WarehouseRelocationTasks { warehouseRelocationTasks { code sku variantName shelfCode position since orderCode } }`;
 export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;

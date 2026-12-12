@@ -251,6 +251,10 @@ async function main(){
         assert.equal(moveType,'POSICION');
         const map=await warehouse.shelfMap(sellerCtx);
         assert.deepEqual(map.cells.filter((cell:any)=>cell.shelfId===String(shelfC.id)).map((cell:any)=>[cell.level,cell.column,cell.pairs]).sort(),[[1,3,1],[2,null,1]]);
+        // ECOMM-209: productos de la percha por variante y posición, con el nivel de arriba primero.
+        const products=await warehouse.shelfProducts(sellerCtx,shelfC.id);
+        assert.deepEqual(products.map((row:any)=>[row.variantId,row.level,row.column,row.pairs,row.picked]),[[String(variant.id),2,null,1,0],[String(variant.id),1,3,1,0]]);
+        assert.ok(products.every((row:any)=>row.sku&&row.variantName),'cada fila dice su SKU y su nombre');
         const listed=await warehouse.pairList(sellerCtx,{shelfId:shelfC.id,level:1,column:3});
         assert.deepEqual([listed.totalItems,listed.items[0]?.code,listed.items[0]?.position],[1,free[0].code,'N1-C3']);
         await assert.rejects(tx(c=>warehouse.updateShelf(c,{id:shelfC.id,levels:1,columnsPerLevel:[3]})),/Hay 1 par en N2, que ya no existiría/);

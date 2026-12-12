@@ -16,7 +16,9 @@ const expected = {
         // ECOMM-158: trabajo pendiente para el aviso de entrada; el servicio solo cuenta comprobantes a quien puede revisarlos.
         'warehousePendingWork',
         // ECOMM-205: mapa de perchas, tabla de cajas y cajas por reubicar (solo lectura, todo el personal del almacén).
-        'warehouseShelfMap', 'warehousePairs', 'warehouseRelocationTasks'],
+        'warehouseShelfMap', 'warehousePairs', 'warehouseRelocationTasks',
+        // ECOMM-209: productos de una percha, por variante y posición (solo lectura).
+        'warehouseShelfProducts'],
     ReadProduct: ['warehouseUnlocatedStock', 'receiveWarehouseStock', 'moveWarehouseStock', 'scanWarehousePair',
         // ECOMM-200: serialización, ubicación por escaneo e ingresos con su lote de etiquetas (administrador y bodeguero).
         'serializeWarehouseStock', 'placeWarehousePair', 'warehouseSerializationPending', 'warehouseReceipts'],

@@ -52,6 +52,8 @@ export const warehouseAdminApi = gql`
     input UpdateWarehouseShelfInput { id: ID! description: String levels: Int! columnsPerLevel: [Int!] }
     input WarehousePairFilter { shelfId: ID "0: sin posición" level: Int column: Int state: String search: String skip: Int take: Int }
     type WarehouseShelfCell { shelfId: ID! level: Int column: Int pairs: Int! picked: Int! relocation: Int! }
+    "ECOMM-209: cajas con QR de una variante en una posición de la percha."
+    type WarehouseShelfProduct { variantId: ID! sku: String! variantName: String! level: Int column: Int pairs: Int! picked: Int! relocation: Int! }
     type WarehouseShelfMap { shelves: [WarehouseShelf!]! cells: [WarehouseShelfCell!]! }
     type WarehousePairListItem { code: String! sku: String! variantName: String! state: String! location: String position: String! relocationPending: Boolean! updatedAt: DateTime! }
     type WarehousePairList { totalItems: Int! items: [WarehousePairListItem!]! }
@@ -131,6 +133,8 @@ export const warehouseAdminApi = gql`
         warehouseShelfPairs(shelf: String!, variantId: ID!): WarehouseShelfPairs!
         "ECOMM-205: perchas con su forma y pares por posición."
         warehouseShelfMap: WarehouseShelfMap!
+        "ECOMM-209: productos de una percha, por variante y posición."
+        warehouseShelfProducts(shelfId: ID!): [WarehouseShelfProduct!]!
         "ECOMM-205: pares con QR filtrados por percha, posición, estado y texto."
         warehousePairs(filter: WarehousePairFilter): WarehousePairList!
         "ECOMM-205: pares liberados de pedidos cancelados que esperan volver a su lugar."

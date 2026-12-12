@@ -10,7 +10,7 @@ import { isSimpleShelf, layoutSummary, levelColumns, positionText } from '../she
 import { ShelfPicker } from './shelf-picker';
 
 /** Consultas que cambian cuando un par cambia de ubicación o se crea un ingreso. */
-export const PAIR_QUERY_KEYS = ['warehouse-inventory', 'warehouse-shelves', 'warehouse-kardex', 'warehouse-receipts', 'warehouse-serialization', 'warehouse-picking', 'warehouse-relocation', 'warehouse-shelf-map', 'warehouse-pairs'];
+export const PAIR_QUERY_KEYS = ['warehouse-inventory', 'warehouse-shelves', 'warehouse-kardex', 'warehouse-receipts', 'warehouse-serialization', 'warehouse-picking', 'warehouse-relocation', 'warehouse-shelf-map', 'warehouse-shelf-products', 'warehouse-pairs'];
 
 export function useRefreshPairs() {
     const client = useQueryClient();
@@ -39,7 +39,7 @@ export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onCl
  * buscador), luego el nivel y la columna si la percha los tiene, y después el QR de cada caja: todas van a esa posición
  * hasta cambiarla. Funciona con la cámara, con un lector USB o Bluetooth (que teclea el código y Enter) o tecleando.
  */
-export function PairPlacementCard({ presetCode, onPresetUsed }: { presetCode?: string; onPresetUsed?: () => void }) {
+export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: { presetCode?: string; onPresetUsed?: () => void; /** ECOMM-209: con la pestaña oculta, la cámara se apaga. */ active?: boolean }) {
     const refresh = useRefreshPairs();
     const { data: shelvesData } = useWarehouseQuery<{ warehouseShelves: Shelf[] }>('warehouse-shelves', shelvesQuery);
     const shelves = (shelvesData?.warehouseShelves ?? []).filter(shelf => shelf.active);
@@ -111,7 +111,7 @@ export function PairPlacementCard({ presetCode, onPresetUsed }: { presetCode?: s
                     <div className="min-w-0 space-y-1"><label className="block text-sm" htmlFor="pair-shelf">QR, código de barras o código</label>
                         <div className="flex flex-wrap items-start gap-2"><input id="pair-shelf" ref={shelfInput} className={`${fieldClass} min-w-0 flex-1 basis-40`} value={shelfText} onChange={event => setShelfText(event.target.value)} onKeyDown={onShelfKey} placeholder="QR, código de barras o P-A01" autoComplete="off" />
                             <Button type="button" variant="outline" onClick={() => chooseShelf()}>Usar esta percha</Button></div>
-                        <CodeScanner manual={false} label="Leer la percha con la cámara" onCode={code => { setShelfText(code); chooseShelf(code); return true; }} closeOnSuccess /></div>
+                        {active && <CodeScanner manual={false} label="Leer la percha con la cámara" onCode={code => { setShelfText(code); chooseShelf(code); return true; }} closeOnSuccess />}</div>
                     <div className="min-w-0"><label className="block text-sm" htmlFor="pair-shelf-list">Lista de perchas</label>
                         <ShelfPicker id="pair-shelf-list" shelves={shelves} value={null} onChoose={found => { if (found) pickShelf(found); }} /></div>
                 </div></fieldset>
@@ -133,7 +133,7 @@ export function PairPlacementCard({ presetCode, onPresetUsed }: { presetCode?: s
                 <div className="flex flex-wrap items-start gap-2"><input id="pair-code" ref={pairInput} className={`${fieldClass} min-w-0 flex-1 basis-48`} value={pair} onChange={event => setPair(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" disabled={!positionReady} aria-describedby="pair-code-hint" />
                     <Button type="submit" aria-busy={busy} disabled={!positionReady}>{busy ? 'Ubicando…' : 'Ubicar caja'}</Button></div>
                 {!positionReady && <p className="text-xs text-muted-foreground">Elige primero el nivel{columns ? ' y la columna' : ''}.</p>}
-                {positionReady && <CodeScanner manual={false} label="Leer cajas con la cámara" onCode={code => { void place(code); return true; }} />}</div>}
+                {active && positionReady && <CodeScanner manual={false} label="Leer cajas con la cámara" onCode={code => { void place(code); return true; }} />}</div>}
         </form>
         {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
         {!!log.length && <ul aria-live="polite" className="space-y-1 text-sm">{log.map((item, index) => <li key={`${item.code}-${index}`}><span className="font-medium [overflow-wrap:anywhere]">{item.sku}</span> · {item.alreadyThere ? 'ya estaba' : 'ubicada'} en {item.shelfCode}{item.position ? ` ${item.position}` : ''}</li>)}</ul>}
@@ -161,12 +161,13 @@ export function RelocationTasksCard({ onPlace }: { onPlace: (code: string) => vo
 
 /** ECOMM-200: ingresos recientes con sus pares ubicados y el enlace para imprimir de nuevo sus etiquetas (mismos QR). */
 export function RecentReceiptsCard() {
-    const { data, error } = useWarehouseQuery<{ warehouseReceipts: { receipts: ReceiptRecord[]; inReception: ReceptionStock[] } }>('warehouse-receipts', receiptsQuery);
+    const { data, error, isLoading } = useWarehouseQuery<{ warehouseReceipts: { receipts: ReceiptRecord[]; inReception: ReceptionStock[] } }>('warehouse-receipts', receiptsQuery);
     const receipts = data?.warehouseReceipts.receipts ?? [];
     const waiting = data?.warehouseReceipts.inReception ?? [];
     const waitingPairs = waiting.reduce((sum, row) => sum + row.count, 0);
     if (error) return <p role="alert" className="text-sm text-destructive">No se pudieron cargar los ingresos.</p>;
-    if (!receipts.length && !waiting.length) return null;
+    if (isLoading) return <p className="text-sm text-muted-foreground" aria-busy="true">Cargando ingresos…</p>;
+    if (!receipts.length && !waiting.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Registrar movimiento físico» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
     return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent className="space-y-3">
         {waitingPairs > 0 && <p role="status" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm"><strong>{waitingPairs} pares esperan percha en recepción y no se venden.</strong> {waiting.map(row => `${row.sku}: ${row.count}`).join(' · ')}</p>}
         <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Fecha</th><th className="p-2">Variante</th><th className="p-2">Tipo</th><th className="p-2 text-right">Pares</th><th className="p-2 text-right">En percha</th><th className="p-2">Etiquetas</th></tr></thead>

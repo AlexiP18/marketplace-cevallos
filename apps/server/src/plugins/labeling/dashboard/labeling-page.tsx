@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
+import { templateVariables } from './template-variables';
 import { BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_WIDTH_MM, barcodeSizeError, barcodeSizes } from '../shared/barcode-size';
 import { BARCODE_FIELD, BARCODE_REQUIRED_MESSAGE, FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, missingBusinessData, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
 import { areaContentBox, labelColors, labelFields, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
@@ -202,7 +203,10 @@ export function LabelingPage() {
     const quantityMatrix = useMemo(() => {
         const sizes = new Set<string>();
         const rows = new Map<string, { color: string; upper: string; sole: string; bySize: Map<string, LabelVariant[]> }>();
-        for (const variant of variants.data || []) {
+        // ECOMM-209: solo las variantes con cajas: las del ingreso elegido o, sin ingreso, las que tienen cajas en Bodega.
+        const fromReceipts = new Set(reprints.map(entry => String(entry.variantId)));
+        const withBoxes = (variant: LabelVariant) => reprints.length ? fromReceipts.has(String(variant.id)) : Boolean(pairStock.data?.get(String(variant.id))?.boxes);
+        for (const variant of (variants.data || []).filter(withBoxes)) {
             const fields = labelFields(variant);
             const size = fields.talla || 'Única';
             const color = fields.color || '-';
@@ -220,7 +224,7 @@ export function LabelingPage() {
                 a[1].color.localeCompare(b[1].color, 'es') || a[1].upper.localeCompare(b[1].upper, 'es') || a[1].sole.localeCompare(b[1].sole, 'es'),
             ).map(([key, row]) => ({ key, ...row })),
         };
-    }, [variants.data]);
+    }, [variants.data, pairStock.data, reprintKey]);
     // ECOMM-208: al elegir un producto, «Solo las que nunca se imprimieron» si tiene alguna; si todas ya se imprimieron, «Todas».
     const modeChosenFor = useRef('');
     useEffect(() => {
@@ -354,6 +358,8 @@ export function LabelingPage() {
     const fitWidth = viewport.width > 0 && widthMm > 0 && heightMm > 0 ? Math.max(120, Math.min(viewport.width - 32, (viewport.height - 32) * widthMm / heightMm)) : 0;
     const totalLabels = previewRequest?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
     const exampleFields = useMemo(() => labelFields(example), [example]);
+    // ECOMM-209: variables de la plantilla elegida, para detallarlas junto a su vista.
+    const usedVariables = useMemo(() => templateVariables(areas, exampleFields), [areas, exampleFields]);
     const selectedTextSizing = useMemo(() => selectedArea && isTextArea(selectedArea)
         ? textSizing(selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields, labelColors(example))
         : null, [selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields, example]);
@@ -801,6 +807,13 @@ export function LabelingPage() {
                 <div className="min-w-0 flex-1 basis-56 space-y-1 text-sm">
                     <h2 id="chosen-template-title" className="text-base font-medium">Plantilla elegida: {name}</h2>
                     <p className="text-muted-foreground">{widthMm} × {heightMm} unidades. Vista con datos de ejemplo{exampleFields.producto ? `: ${exampleFields.producto}` : ''}; cada caja lleva su propio QR y su código de barras.</p>
+                    {usedVariables.length > 0 && <div className="pt-2" data-template-variables>
+                        <h3 className="font-medium">Variables que usa</h3>
+                        <dl className="mt-1 divide-y border-y">{usedVariables.map(group => <div key={group.id} className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                            <dt className="text-muted-foreground">{group.label}</dt>
+                            <dd><ul className="flex flex-wrap gap-x-4 gap-y-1">{group.items.map(item => <li key={item.key} className="min-w-0 [overflow-wrap:anywhere]"><span className="font-medium">{item.label}</span><span className="text-muted-foreground">: {item.example}</span></li>)}</ul></dd>
+                        </div>)}</dl>
+                    </div>}
                     {barcodeSize.error && <p role="alert" className="text-destructive">No se puede imprimir con esta plantilla: {barcodeSize.error} Pulsa «Editar» para corregirla.</p>}
                 </div>
             </div> : <>
@@ -1017,7 +1030,11 @@ export function LabelingPage() {
             productsLoading={products.isFetching}
             productsError={products.error}
             onRefetchProducts={() => void products.refetch()}
-            onSelectProduct={selectProduct}
+            onSelectProduct={product => {
+                // ECOMM-209: elegir otro producto deja el ingreso: sus cajas no son de ese producto.
+                if (reprints.length) stopReprint();
+                selectProduct(product);
+            }}
             labelsPerPair={labelsPerPair}
             setLabelsPerPair={setLabelsPerPair}
             variants={variants.data}

@@ -112,8 +112,8 @@ export function LabelBatchGenerator({
             <div>
                 <h2 className="font-medium">Generar etiquetas</h2>
                 <p className="text-sm text-muted-foreground">{reprinting
-                    ? 'Cajas del ingreso de Bodega elegido. Las cantidades salen de Bodega y no se editan.'
-                    : 'Imprime las etiquetas de las cajas registradas en Bodega. Las cantidades salen de Bodega y no se editan: para sumar cajas, registra su ingreso en Gestionar variantes o en Recepción y perchas.'}</p>
+                    ? 'Solo las variantes del ingreso de Bodega elegido. Las cantidades salen de Bodega y no se editan.'
+                    : 'Imprime las etiquetas de las cajas registradas en Bodega; la tabla muestra las variantes que tienen cajas. Las cantidades salen de Bodega y no se editan: para sumar cajas, registra su ingreso en Gestionar variantes o en Recepción y perchas.'}</p>
             </div>
             <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
                 <div ref={productPicker} className="relative min-w-0 text-sm">
@@ -235,7 +235,7 @@ export function LabelBatchGenerator({
                     No se pudieron cargar las variantes: {variantsError instanceof Error ? variantsError.message : String(variantsError)}
                 </p>
             )}
-            {!!variants?.length && (
+            {quantityMatrix.rows.length > 0 && (
                 <div className="max-h-[32rem] overflow-auto rounded-md border">
                     <table className="w-full min-w-[720px] border-collapse text-sm">
                         <caption className="sr-only">Cajas de Bodega por variante y talla</caption>
