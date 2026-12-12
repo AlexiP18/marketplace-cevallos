@@ -1,3 +1,4 @@
+import { BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_MODULE_MM, BARCODE_MIN_WIDTH_MM } from '../../shared/barcode-size';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import type { RefObject } from 'react';
@@ -25,6 +26,7 @@ export function AreaInspector({
     onUpdateSelectedArea,
     onRemoveSelectedArea,
     onMoveSelectedArea,
+    barcodeSize = null,
 }: {
     areaPanel: RefObject<HTMLDivElement | null>;
     selectedArea: GridArea;
@@ -37,7 +39,10 @@ export function AreaInspector({
     onRemoveSelectedArea: () => void;
     /** ECOMM-206: mueve el área una celda; alternativa al arrastre con el mouse. */
     onMoveSelectedArea: (columns: number, rows: number) => void;
+    /** ECOMM-208: medida del código de barras del área elegida y el aviso si no lo lee una pistola 1D. */
+    barcodeSize?: { width?: number; height?: number; moduleMm?: number; error: string | null } | null;
 }) {
+    const measure = (value: number | undefined, digits = 1) => value === undefined ? '—' : new Intl.NumberFormat('es-EC', { maximumFractionDigits: digits }).format(value);
     // ECOMM-206: el tamaño de texto no pasa del que entra en el área; un valor guardado mayor se avisa.
     const maxTextMm = selectedTextSizing?.maxMm ?? 30;
     const textTooBig = selectedArea.textSizeMm !== null && selectedArea.textSizeMm > maxTextMm;
@@ -47,6 +52,10 @@ export function AreaInspector({
             <p className="text-xs text-muted-foreground">
                 Columnas {selectedArea.fromColumn + 1} a {selectedArea.toColumn + 1} · filas {selectedArea.fromRow + 1} a {selectedArea.toRow + 1}
             </p>
+            {barcodeSize && <div role={barcodeSize.error ? 'alert' : 'status'} data-barcode-size className={`mt-2 rounded-md border px-3 py-2 text-xs ${barcodeSize.error ? 'border-destructive/50 bg-destructive/10 text-destructive' : 'border-border bg-muted/40 text-muted-foreground'}`}>
+                <p><strong className="font-medium">{barcodeSize.error ? 'Muy chico para una pistola 1D.' : 'Lo lee una pistola 1D.'}</strong> El código mide {measure(barcodeSize.width)} × {measure(barcodeSize.height)} mm y su barra más fina, {measure(barcodeSize.moduleMm, 2)} mm.</p>
+                <p className="mt-1">Mínimo: {BARCODE_MIN_WIDTH_MM} × {BARCODE_MIN_HEIGHT_MM} mm, con barras de {measure(BARCODE_MIN_MODULE_MM, 1)} mm. Agranda el área o reduce su padding.</p>
+            </div>}
             <Tabs
                 key={`${selectedArea.id}-${isTextArea(selectedArea)}`}
                 value={areaTab === 'texto' && !isTextArea(selectedArea) ? 'area' : areaTab}

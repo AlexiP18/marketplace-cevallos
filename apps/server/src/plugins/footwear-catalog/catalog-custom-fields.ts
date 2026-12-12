@@ -155,7 +155,7 @@ export const footwearCustomFields: CustomFields = {
             nullable: true,
             // ECOMM-185: lo pinta el bloque «Precios» de la ficha del producto.
             ui: { component: 'hidden-dashboard-field' },
-            label: [{ languageCode: LanguageCode.es, value: 'Precio base' }],
+            label: [{ languageCode: LanguageCode.es, value: 'Costo base por par' }],
         },
         {
             name: 'margenGanancia',

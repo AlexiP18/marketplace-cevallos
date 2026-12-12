@@ -48,7 +48,8 @@ test('ECOMM-207: código corto de caja y de percha, con dígito de control y sol
     const service = read('src/plugins/labeling/services/label-code.service.ts');
     assert.match(service, /const code = boxBarcodeFrom\(String\(randomInt\(0, 100_000_000_000\)\)\.padStart\(11, '0'\)\);\n    return code === BOX_BARCODE_PREVIEW \? newBarcode\(\) : code;/, 'al azar, como el QR (RNF-06): no sale de una clave interna');
     const files = fs.readdirSync(path.join(__dirname, '../src/migrations')).filter(name => name.endsWith('.ts')).sort();
-    assert.equal(files[files.length - 1], '1791781000000-label-code-barcode.ts', 'va después de la de ECOMM-205');
+    // ECOMM-208 agrega después la de `printedAt` (1791781100000).
+    assert.ok(files.indexOf('1791781000000-label-code-barcode.ts') === files.length - 2 && files.at(-1) === '1791781100000-label-code-printed-at.ts', 'va después de la de ECOMM-205');
     const migration = read('src/migrations/1791781000000-label-code-barcode.ts');
     assert.match(migration, /CHECK \("barcode" IS NULL OR "barcode" ~ '\^SBC\[0-9\]\{12\}\$'\)/);
     assert.match(migration, /CREATE UNIQUE INDEX "label_code_barcode_unique" ON "label_code" \("barcode"\) WHERE "barcode" IS NOT NULL/);
@@ -145,7 +146,7 @@ test('ECOMM-207: en el PDF, cada etiqueta lleva el código de barras de su caja 
     const service = new LabelPdfService(
         { getRepository: () => ({ findOne: async () => null }) },
         { findOne: async (_ctx, id) => ({ ...variant, id }) },
-        { issueLabels: async (_ctx, _variantId, _batch, from, count) => Array.from({ length: count }, (_, index) => ({ code: `SBX1:${from + index}`, barcode: box(500 + from + index) })), complete: async () => {} },
+        { issueLabels: async (_ctx, _variantId, _batch, from, count) => Array.from({ length: count }, (_, index) => ({ code: `SBX1:${from + index}`, barcode: box(500 + from + index) })), complete: async () => {}, markPrinted: async () => {}, markBatchesPrinted: async () => {} },
         { assetOptions: { assetStorageStrategy: { readFileToBuffer: async () => { throw new Error('sin imágenes'); } } } },
         { privateFiles: os.tmpdir(), storefrontUrl: 'https://tienda.ec' },
     );

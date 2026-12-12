@@ -13,6 +13,7 @@ import { LABELING_OPTIONS, LabelingOptions } from '../labeling.options';
 import { LabelCodeService } from './label-code.service';
 import { labelFields, labelSheetMetrics, renderLabelBase, LabelVariant } from '../shared/label-renderer';
 import { isLabelField, missingRequiredField, validLabelLink } from '../shared/label-fields';
+import { barcodeSizeError } from '../shared/barcode-size';
 import { MAX_REPRINT_BATCHES } from '../shared/receipt-reprint';
 import { labelBusiness } from './label-business';
 import { code128Options, QR_OPTIONS } from '../shared/label-symbols';
@@ -28,6 +29,9 @@ export function translatedOptions<T extends { name?: string; translations?: Arra
         name: option.translations?.find(translation => translation.languageCode === languageCode)?.name ?? option.name ?? option.translations?.[0]?.name ?? '',
     }));
 }
+
+/** ECOMM-208: Etiquetas solo imprime cajas registradas en Bodega. */
+export const NEW_CODES_DISABLED = 'Las etiquetas se imprimen para cajas registradas en Bodega. Registra el ingreso en Gestionar variantes o en Recepción y perchas, y luego imprime sus etiquetas.';
 
 @Injectable()
 export class LabelPdfService {
@@ -56,6 +60,9 @@ export class LabelPdfService {
         // ECOMM-205: una plantilla sin el QR de alistamiento o sin el código de barras no imprime hasta que se agreguen.
         const missing = missingRequiredField(design.objects);
         if (missing) throw new UserInputError(missing);
+        // ECOMM-208: un código de barras más chico de lo que lee una pistola 1D no se imprime.
+        const small = barcodeSizeError(design, Number(input.draft.widthMm), Number(input.draft.heightMm));
+        if (small) throw new UserInputError(small);
         labelSheetMetrics(input.draft, input.layout);
         if (!Array.isArray(input.items) || !input.items.length || input.items.length > 1000 || input.items.some((item: any) => !Number.isInteger(item.quantity) || item.quantity < 0 || ![1, 2].includes(item.copiesPerPair ?? 1))) throw new UserInputError('Las cantidades de etiquetas no son válidas.');
         const total = input.items.reduce((sum: number, item: any) => sum + item.quantity, 0);
@@ -70,8 +77,10 @@ export class LabelPdfService {
      * para que la impresión nunca cree códigos sin par.
      */
     private async batchFor(ctx: RequestContext, input: any) {
+        if (input.pairPrint != null) return this.pairPrint(ctx, input);
         if (input.reprintBatches != null) return this.receiptBatches(ctx, input);
-        if (input.reprintBatch == null) return randomUUID();
+        // ECOMM-208: Etiquetas ya no emite códigos nuevos: los códigos nacen al registrar un ingreso en Bodega.
+        if (input.reprintBatch == null) throw new UserInputError(NEW_CODES_DISABLED);
         if (typeof input.reprintBatch !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(input.reprintBatch)) throw new UserInputError('El lote de etiquetas no es válido.');
         const batch = await this.labelCodes.batchSummary(ctx, input.reprintBatch);
         if (!batch) throw new UserInputError('El lote de etiquetas no existe en este almacén.');
@@ -83,6 +92,25 @@ export class LabelPdfService {
         await this.labelCodes.recordPrint(ctx, input.reprintBatch, items.reduce((sum: number, item: any) => sum + item.quantity, 0));
         return input.reprintBatch as string;
     }
+    /**
+     * ECOMM-208: un PDF con los códigos de las cajas de Bodega de cada variante (las que están en el almacén). Cada
+     * variante no puede pedir más cajas de las que tiene; con `onlyUnprinted`, más de las que nunca se imprimieron.
+     * El lote del trabajo no emite códigos.
+     */
+    private async pairPrint(ctx: RequestContext, input: any) {
+        if (typeof input.pairPrint !== 'object' || typeof input.pairPrint.onlyUnprinted !== 'boolean') throw new UserInputError('La impresión de cajas de Bodega no es válida.');
+        const items = input.items.filter((item: any) => item.quantity > 0);
+        for (const item of items) {
+            const pairs = Math.ceil(item.quantity / (item.copiesPerPair === 2 ? 2 : 1));
+            if (!/^\d+$/.test(String(item.variantId))) throw new UserInputError('La variante no es válida.');
+            const available = await this.labelCodes.pairCount(ctx, item.variantId, input.pairPrint.onlyUnprinted);
+            if (pairs > available) throw new UserInputError(available
+                ? `Una variante tiene ${available} ${available === 1 ? 'caja' : 'cajas'}${input.pairPrint.onlyUnprinted ? ' sin imprimir' : ''} en Bodega: pide como máximo una etiqueta por caja (o dos si imprimes dos por caja).`
+                : `Una variante no tiene cajas${input.pairPrint.onlyUnprinted ? ' sin imprimir' : ''} en Bodega. Registra su ingreso antes de imprimir.`);
+        }
+        return randomUUID();
+    }
+
     /**
      * ECOMM-205: un PDF con los QR ya emitidos de varios ingresos (uno por variante, como los de la tabla de
      * combinaciones). Cada variante con etiquetas debe tener su ingreso y no puede pedir más pares de los que tiene.
@@ -182,6 +210,9 @@ export class LabelPdfService {
             const capacity = input.layout.columns * input.layout.rows;
             // ECOMM-205: con varios ingresos, cada variante imprime los QR de su propio lote desde el primero.
             const ownBatch = new Map<string, string>((input.reprintBatches ?? []).map((entry: any) => [String(entry.variantId), entry.batch]));
+            // ECOMM-208: códigos que salen en este PDF, para anotar su primera impresión al terminar.
+            const printedCodes: number[] = [];
+            const printedBatches = new Set<string>(input.reprintBatch ? [input.reprintBatch] : []);
             for (const item of input.items) {
                 if (!item.quantity) continue;
                 const raw = await this.variants.findOne(ctx, item.variantId, ['product', 'product.featuredAsset', 'featuredAsset', 'options.group', 'options.translations']);
@@ -194,8 +225,19 @@ export class LabelPdfService {
                 const baseImage = openImage(Buffer.from(base.image.split(',')[1], 'base64'));
                 const perPair = item.copiesPerPair === 2 ? 2 : 1;
                 const receiptBatch = ownBatch.get(String(item.variantId));
-                const labels = await this.labelCodes.issueLabels(ctx, variant.id, receiptBatch ?? input.batchCode, receiptBatch ? 0 : pairIndex, Math.ceil(item.quantity / perPair));
-                if (!receiptBatch) pairIndex += labels.length;
+                const pairs = Math.ceil(item.quantity / perPair);
+                let labels: Array<{ code: string; barcode: string }>;
+                if (input.pairPrint) {
+                    // ECOMM-208: las cajas de Bodega de la variante, primero las que nunca se imprimieron.
+                    const own = await this.labelCodes.pairLabels(ctx, variant.id, input.pairPrint.onlyUnprinted === true, pairs);
+                    if (own.length < pairs) throw new UserInputError('Cambiaron las cajas de Bodega mientras se generaba el PDF. Vuelve a pedir la vista previa.');
+                    printedCodes.push(...own.map(label => label.id));
+                    labels = own;
+                } else {
+                    labels = await this.labelCodes.issueLabels(ctx, variant.id, receiptBatch ?? input.batchCode, receiptBatch ? 0 : pairIndex, pairs);
+                    if (receiptBatch) printedBatches.add(receiptBatch);
+                    else pairIndex += labels.length;
+                }
                 let qrImage: Buffer | null = null;
                 let barcodeImage: Buffer | null = null;
                 for (let copy = 0; copy < item.quantity; copy++) {
@@ -230,6 +272,8 @@ export class LabelPdfService {
             assertWritable();
             doc.end(); await written;
             await this.labelCodes.complete(ctx, input.batchCode);
+            await this.labelCodes.markPrinted(ctx, printedCodes);
+            await this.labelCodes.markBatchesPrinted(ctx, [...printedBatches]);
             await onProgress?.(100);
             return { name, labels: index, pages: Math.ceil(index / capacity), labelWidthMm: metrics.labelWidthMm, labelHeightMm: metrics.labelHeightMm };
         } catch (error) { doc.destroy(); output.destroy(); await unlink(target).catch(() => {}); throw error; }

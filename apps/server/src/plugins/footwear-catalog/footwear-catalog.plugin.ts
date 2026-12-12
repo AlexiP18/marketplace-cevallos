@@ -4,6 +4,8 @@ import { MarketplaceHiddenProduct } from './entities/hidden-seller-product.entit
 import { WorkshopCatalogValue } from './entities/workshop-catalog-value.entity';
 import { WorkshopVocabularyService } from './services/workshop-vocabulary.service';
 import { WorkshopVocabularyResolver } from './api/workshop-vocabulary.resolver';
+import { PriceTaxResolver } from './api/price-tax.resolver';
+import { PriceTaxService } from './services/price-tax.service';
 import { CatalogPublicationService } from './services/catalog-publication.service';
 import { VariantSkuSubscriber } from './services/variant-sku.subscriber';
 import { CatalogAttribute } from './services/catalog-attribute';
@@ -18,10 +20,10 @@ import { ProductCompletenessSubscriber } from './services/product-completeness.s
 @VendurePlugin({
     imports: [PluginCommonModule],
     entities: [MarketplaceHiddenProduct, WorkshopCatalogValue],
-    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService, WorkshopVocabularyService, ProductCompletenessSubscriber],
+    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService, WorkshopVocabularyService, ProductCompletenessSubscriber, PriceTaxService],
     exports: [CatalogAttribute, WorkshopVocabularyService],
     shopApiExtensions: { schema: footwearShopApiSchema, resolvers: [FootwearFiltersResolver] },
-    adminApiExtensions: { schema: gql`${footwearFiltersSchema} ${workshopVocabularyAdminSchema}`, resolvers: [WorkshopVocabularyResolver] },
+    adminApiExtensions: { schema: gql`${footwearFiltersSchema} ${workshopVocabularyAdminSchema}`, resolvers: [WorkshopVocabularyResolver, PriceTaxResolver] },
     dashboard: './dashboard/index.tsx',
     configuration: config => {
         for (const entity of ['Product', 'ProductVariant', 'ProductOption'] as const) {

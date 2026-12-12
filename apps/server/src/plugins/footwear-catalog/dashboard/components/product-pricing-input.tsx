@@ -7,6 +7,9 @@ import { MissingHint, RequiredMark, useMissingProductData } from './product-requ
 import { sortPriceRows } from './price-sort';
 import { DecimalCentsInput, PriceAdjustedMultiInput, ProductBasePriceInput } from './price-adjusted-multi-input';
 import { useWorkshopVocabulary, WorkshopVocabularyManager } from './workshop-vocabulary';
+import { usePriceTax } from './price-tax';
+import { priceBreakdown } from './variant-grid';
+import { Link } from '@tanstack/react-router';
 
 type Extra = { nombre: string; ajuste: number };
 type Adjustment = { ajuste?: number; rangoTalla?: string; capellada?: string; suela?: string };
@@ -96,8 +99,14 @@ export function ProductPricingBlock() {
     const activeRange = rangePrices.find(option => option.value === selectedRange) ?? rangePrices[0];
     const activeUpper = upperPrices.find(option => option.value === selectedUpper) ?? upperPrices[0];
     const activeSole = solePrices.find(option => option.value === selectedSole) ?? solePrices[0];
-    const estimatedPrice = (range: { amount: number }, upper: { amount: number }, sole: { amount: number }) =>
-        Math.round(((typeof value === 'number' ? value : 0) + range.amount + upper.amount + sole.amount + extraTotal) * (1 + margin / 10000));
+    // ECOMM-208: costo + margen = precio sin IVA; + IVA del almacén = PVP. Las tablas muestran el PVP.
+    const { tax } = usePriceTax();
+    const ratePercent = tax?.ratePercent ?? 0;
+    const rateText = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(ratePercent);
+    const breakdownFor = (range: { amount: number }, upper: { amount: number }, sole: { amount: number }) =>
+        priceBreakdown((typeof value === 'number' ? value : 0) + range.amount + upper.amount + sole.amount + extraTotal, margin, ratePercent);
+    const estimatedPrice = (range: { amount: number }, upper: { amount: number }, sole: { amount: number }) => breakdownFor(range, upper, sole).pvp;
+    const active = breakdownFor(activeRange, activeUpper, activeSole);
     const columnsByHeader: Record<PriceHeader, PriceOption[]> = { rangoTallas: rangePrices, capellada: upperPrices, suela: solePrices };
     const matrixRows: Record<PriceHeader, Array<{ label: string; prices: number[] }>> = {
         rangoTallas: upperPrices.flatMap(upper => solePrices.map(sole => ({ label: `${upper.label} · ${sole.label}`, prices: rangePrices.map(range => estimatedPrice(range, upper, sole)) }))),
@@ -115,6 +124,9 @@ export function ProductPricingBlock() {
         </div>
         <PriceAdjustedMultiInput {...fieldProps(field)} />
         <MissingHint show={missing.has(field)}>{MISSING_TEXT[field]}</MissingHint>
+        {field === 'rangoTallas' && <p className="mt-2 text-xs text-muted-foreground" data-size-chart-hint>
+            Cada rango tiene su bloque en <Link to="/my-size-chart" className="font-medium text-foreground underline underline-offset-4">Tabla de tallas</Link>: si creas un rango nuevo, carga ahí cuánto mide cada número para que los compradores elijan bien.
+        </p>}
     </section>;
 
     return <Card className="product-pricing-block" data-product-pricing>
@@ -123,15 +135,15 @@ export function ProductPricingBlock() {
         </CardHeader>
         <CardContent>
             <div className="space-y-6">
-                <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Elige al menos un rango de talla, una capellada y una suela en sus pestañas. Si falta alguno, usa «Administrar».</p>
+                <p className="text-sm text-muted-foreground">El costo base y los ajustes son lo que te cuesta cada par. El margen se suma al costo y da el precio sin IVA; con el IVA del almacén ({tax ? `${rateText} %` : 'cargando'}) resulta el precio de venta al público (PVP), que es lo que paga el comprador. Elige al menos un rango de talla, una capellada y una suela en sus pestañas; si falta alguno, usa «Administrar».</p>
                 <div className="grid max-w-3xl gap-4 sm:grid-cols-2 sm:items-start" data-tour="pricing-header">
                     <div className="text-sm font-medium">
-                        <label htmlFor="product-base-price" className="mb-1 block">Precio base<RequiredMark /></label>
+                        <label htmlFor="product-base-price" className="mb-1 block">Costo base por par<RequiredMark /></label>
                         <ProductBasePriceInput id="product-base-price" value={value} onChange={onChange} disabled={disabled} invalid={missing.has('precioBase')} />
-                        <MissingHint show={missing.has('precioBase')}>Escribe un precio base mayor que cero.</MissingHint>
+                        <MissingHint show={missing.has('precioBase')}>Escribe un costo base mayor que cero.</MissingHint>
                     </div>
                     <div className="text-sm font-medium">
-                        <label htmlFor="product-margin" className="mb-1 block">Margen de ganancia</label>
+                        <label htmlFor="product-margin" className="mb-1 block">Margen de ganancia sobre el costo</label>
                         <DecimalCentsInput
                             id="product-margin"
                             value={margin}
@@ -183,6 +195,7 @@ export function ProductPricingBlock() {
                 </Tabs>
                 <section className="space-y-2">
                     <h3 className="text-sm font-medium">Precios estimados por configuración</h3>
+                    <p className="text-xs text-muted-foreground">PVP con IVA {tax ? `${rateText} %` : ''} incluido: lo que paga el comprador. El desglose de cada configuración está en «Vista específica».</p>
                     <Tabs defaultValue="general">
                         <TabsList>
                             <TabsTrigger value="general">Vista general</TabsTrigger>
@@ -237,10 +250,12 @@ export function ProductPricingBlock() {
                                     </Select>
                                 </div>
                             </div>
-                            <div className="rounded-md border bg-muted/30 px-4 py-3 text-sm">
-                                <div className="text-muted-foreground">Precio para esta configuración</div>
-                                <strong className="text-xl">{money(estimatedPrice(activeRange, activeUpper, activeSole))}</strong>
-                            </div>
+                            <dl className="grid gap-3 rounded-md border bg-muted/30 px-4 py-3 text-sm sm:grid-cols-4" data-price-breakdown>
+                                <div><dt className="text-muted-foreground">Costo</dt><dd className="font-medium tabular-nums">{money(active.cost)}</dd></div>
+                                <div><dt className="text-muted-foreground">Precio sin IVA <span className="text-xs">(costo + {new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(margin / 100)} %)</span></dt><dd className="font-medium tabular-nums">{money(active.net)}</dd></div>
+                                <div><dt className="text-muted-foreground">IVA {tax ? `${rateText} %` : ''}</dt><dd className="font-medium tabular-nums">{money(active.tax)}</dd></div>
+                                <div><dt className="font-medium">PVP</dt><dd><strong className="text-xl tabular-nums">{money(active.pvp)}</strong></dd></div>
+                            </dl>
                         </TabsContent>
                     </Tabs>
                 </section>

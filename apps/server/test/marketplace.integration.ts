@@ -185,7 +185,11 @@ async function main() {
             }
             return buffer;
         };
-        const labelJob = await fileService.labels(sellerCtx, { draft: { name: 'Prueba', widthMm: 70, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'textbox', text: '{{codigo}}', width: 200, fontSize: 20, left: 10, top: 10 }, { type: 'rect', width: 50, height: 50, data: { field: 'qr', grid: { fromColumn: 0, toColumn: 3, fromRow: 2, toRow: 5 } } }, { type: 'rect', width: 150, height: 40, data: { field: 'barcode', grid: { fromColumn: 0, toColumn: 11, fromRow: 6, toRow: 7 } } }] }) }, items: [{ variantId: variants[0].id, quantity: 24, copiesPerPair: 2 }], layout: { paper: 'a4', columns: 2, rows: 4, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0 } });
+        // ECOMM-208: Etiquetas ya no emite códigos nuevos; imprime los de un ingreso de Bodega. Aquí el ingreso de 12 pares
+        // se simula emitiendo su lote, como hace la recepción.
+        const receiptBatch = randomUUID();
+        await app.get(LabelCodeService).issueLabels(sellerCtx, variants[0].id, receiptBatch, 0, 12, true);
+        const labelJob = await fileService.labels(sellerCtx, { reprintBatch: receiptBatch, draft: { name: 'Prueba', widthMm: 70, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'textbox', text: '{{codigo}}', width: 200, fontSize: 20, left: 10, top: 10 }, { type: 'rect', width: 50, height: 50, data: { field: 'qr', grid: { fromColumn: 0, toColumn: 3, fromRow: 2, toRow: 5 } } }, { type: 'rect', width: 150, height: 40, data: { field: 'barcode', grid: { fromColumn: 0, toColumn: 11, fromRow: 6, toRow: 7 } } }] }) }, items: [{ variantId: variants[0].id, quantity: 24, copiesPerPair: 2 }], layout: { paper: 'a4', columns: 2, rows: 4, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0 } });
         const queuedLabels = (await fileQueue.getJob(labelJob.id!))!;
         let label: any;
         try { label = await queuedLabels.waitUntilFinished(fileEvent, 60000); }

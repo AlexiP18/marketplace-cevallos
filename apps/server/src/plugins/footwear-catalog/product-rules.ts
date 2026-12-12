@@ -115,7 +115,7 @@ export function missingProductData(product: ProductSnapshot): MissingProductData
     require(filled(product.estilo), 'estilo', 'estilo', 'clasificacion');
     require(product.assetCount > 0, 'fotos', 'al menos una foto', 'fotos');
     require((product.combinacionesColores ?? []).some(item => filled(item.primarioNombre) && filled(item.primarioCodigo)), 'colores', 'al menos una combinación de color', 'colores');
-    require(product.precioBase != null && product.precioBase > 0, 'precioBase', 'precio base', 'precios');
+    require(product.precioBase != null && product.precioBase > 0, 'precioBase', 'costo base', 'precios');
     require(some(product.rangoTallas), 'rangoTallas', 'al menos un rango de talla', 'precios');
     require(some(product.capellada), 'capellada', 'al menos una capellada', 'precios');
     require(some(product.suela), 'suela', 'al menos una suela', 'precios');

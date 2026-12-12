@@ -6,13 +6,14 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
+import { BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_WIDTH_MM, barcodeSizeError, barcodeSizes } from '../shared/barcode-size';
 import { BARCODE_FIELD, BARCODE_REQUIRED_MESSAGE, FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, missingBusinessData, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
 import { areaContentBox, labelColors, labelFields, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
 import { ACTION_TOAST_MS, useActionToast } from '../../shared/dashboard/action-toast';
 import { automaticRotation, boundsSize, moveArea, sameBounds, type AreaBounds } from './area-layout';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { AreaInspector } from './components/area-inspector';
-import { LabelBatchGenerator } from './components/label-batch-generator';
+import { LabelBatchGenerator, pairStockQuery, type PairStock, type PrintMode } from './components/label-batch-generator';
 import { SelectedSpacing } from './components/selected-spacing';
 import { exampleVariant as buildExample, missingExample } from './label-example';
 import { createHistory, recordHistory, redoHistory, undoHistory } from './label-history';
@@ -126,6 +127,9 @@ export function LabelingPage() {
     const [selectedProduct, setSelectedProduct] = useState<ProductChoice | null>(null);
     const [quantities, setQuantities] = useState<Record<string, number>>({});
     const [labelsPerPair, setLabelsPerPair] = useState(1);
+    // ECOMM-208: fuera de un ingreso, se imprimen las cajas de Bodega: solo las que nunca se imprimieron, o todas.
+    const [printMode, setPrintMode] = useState<PrintMode>('unprinted');
+    const [excludedRows, setExcludedRows] = useState<Set<string>>(() => new Set());
     const [sheetLayout, setSheetLayout] = useState<LabelSheetLayout>(INITIAL_SHEET_LAYOUT);
     // ECOMM-179: la hoja que se edita en la vista previa; el PDF se genera con `sheetLayout` al pulsar «Aplicar cambios».
     const [sheetEdit, setSheetEdit] = useState<LabelSheetLayout>(INITIAL_SHEET_LAYOUT);
@@ -133,7 +137,7 @@ export function LabelingPage() {
     const [zoom, setZoom] = useState(100);
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
-    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }> } | null>(null);
+    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }>; pairPrint?: { onlyUnprinted: boolean } } | null>(null);
     // ECOMM-200: al llegar desde un ingreso de Recepción se imprimen los QR ya emitidos de sus pares, no códigos nuevos.
     // ECOMM-205: uno o varios ingresos (la tabla de combinaciones envía todos los de un producto).
     const [reprints, setReprints] = useState<ReceiptReprint[]>(() => readReceiptReprints(window.location.search));
@@ -189,6 +193,12 @@ export function LabelingPage() {
         return () => { active = false; };
     }, []);
 
+    const pairStock = useQuery({
+        queryKey: ['label-pair-stock', activeChannel?.id, productId],
+        queryFn: () => api.query<{ labelPairStock: PairStock[] }>(pairStockQuery, { productId }).then(result => new Map(result.labelPairStock.map(entry => [entry.variantId, entry]))),
+        enabled: Boolean(productId) && !reprints.length,
+    });
+
     const quantityMatrix = useMemo(() => {
         const sizes = new Set<string>();
         const rows = new Map<string, { color: string; upper: string; sole: string; bySize: Map<string, LabelVariant[]> }>();
@@ -211,6 +221,22 @@ export function LabelingPage() {
             ).map(([key, row]) => ({ key, ...row })),
         };
     }, [variants.data]);
+    // ECOMM-208: al elegir un producto, «Solo las que nunca se imprimieron» si tiene alguna; si todas ya se imprimieron, «Todas».
+    const modeChosenFor = useRef('');
+    useEffect(() => {
+        if (!pairStock.data || modeChosenFor.current === productId) return;
+        modeChosenFor.current = productId;
+        setPrintMode([...pairStock.data.values()].some(entry => entry.unprinted > 0) ? 'unprinted' : 'all');
+    }, [pairStock.data, productId]);
+    // ECOMM-208: las cantidades salen de Bodega y no se editan: cajas por variante en las combinaciones marcadas.
+    useEffect(() => {
+        if (reprints.length || !pairStock.data) return;
+        const excluded = new Set(quantityMatrix.rows.filter(row => excludedRows.has(row.key)).flatMap(row => [...row.bySize.values()].flat().map(variant => variant.id)));
+        setQuantities(Object.fromEntries((variants.data || []).map(variant => {
+            const stock = pairStock.data.get(String(variant.id));
+            return [variant.id, excluded.has(variant.id) || !stock ? 0 : printMode === 'unprinted' ? stock.unprinted : stock.boxes];
+        })));
+    }, [pairStock.data, printMode, excludedRows, quantityMatrix, variants.data, reprints.length]);
 
     const previewMetrics = useMemo(() => {
         if (!previewRequest) return null;
@@ -268,7 +294,7 @@ export function LabelingPage() {
         setPdfPreview(null);
         setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.pairPrint ? { pairPrint: previewRequest.pairPrint } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
                 .then(result => {
                     if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
                     // ECOMM-205: la impresión quedó registrada; el aviso muestra la cuenta al día.
@@ -304,6 +330,7 @@ export function LabelingPage() {
 
     function stopReprint() {
         setReprints([]);
+        setQuantities({});
         window.history.replaceState(window.history.state, '', window.location.pathname);
     }
 
@@ -315,6 +342,12 @@ export function LabelingPage() {
     const hasBarcode = areas.some(area => area.kind === 'field' && area.field === BARCODE_FIELD);
     const canvasScale = labelCanvasWidth && widthMm > 0 ? labelCanvasWidth / (widthMm * SCALE) : 1;
     const visibleLabelMargin = [widthMm, heightMm, labelMargin].every(Number.isFinite) ? Math.max(0, Math.min(labelMargin, Math.min(widthMm, heightMm) / 2 - 0.5)) : 0;
+    // ECOMM-208: medida del código de barras en el lienzo; si queda más chico de lo que lee una pistola 1D, no se guarda.
+    const barcodeSize = useMemo(() => {
+        if (!hasBarcode || ![widthMm, heightMm].every(Number.isFinite)) return { error: null, sizes: [] as ReturnType<typeof barcodeSizes> };
+        const design = JSON.parse(createDesign(areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks));
+        return { error: barcodeSizeError(design, widthMm, heightMm), sizes: barcodeSizes(design, widthMm, heightMm) };
+    }, [areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks, hasBarcode]);
     const labelsPerSheet = sheetEdit.columns * sheetEdit.rows;
     const sheetDirty = JSON.stringify(sheetEdit) !== JSON.stringify(sheetLayout);
     // ECOMM-179: ancho de la etiqueta con zoom 100 %: entra entera en el área del lienzo (descontando su relleno).
@@ -640,6 +673,7 @@ export function LabelingPage() {
         if (!areas.length) throw new Error('Asigna al menos una variable en la cuadrícula.');
         if (!hasPickingQr) throw new Error(PICKING_QR_REQUIRED_MESSAGE);
         if (!hasBarcode) throw new Error(BARCODE_REQUIRED_MESSAGE);
+        if (barcodeSize.error) throw new Error(barcodeSize.error);
         if (areas.some(area => area.kind === 'field' && area.field === 'qrLink' && !validLabelLink(area.link))) throw new Error('Escribe un enlace https para el QR de un enlace.');
         return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, widthMm, heightMm, gridDensity, labelMargin, cutMarks) };
     }
@@ -700,9 +734,9 @@ export function LabelingPage() {
             const items = (variants.data || []).map(variant => ({ variant, quantity: (quantities[variant.id] || 0) * labelsPerPair, copiesPerPair: labelsPerPair }));
             const total = items.reduce((sum, item) => sum + item.quantity, 0);
             if (!Number.isInteger(total) || total < 1 || total > 1000 || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 0)) {
-                throw new Error('Indica cantidades enteras para generar entre 1 y 1000 etiquetas.');
+                throw new Error(total > 1000 ? 'Un PDF admite hasta 1000 etiquetas. Quita combinaciones de la tabla o imprime solo las cajas sin imprimir.' : 'No hay cajas para imprimir. Marca combinaciones con cajas en Bodega o elige «Todas las cajas en Bodega».');
             }
-            const request = { draft: draft(), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined };
+            const request = { draft: draft(), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, pairPrint: reprints.length ? undefined : { onlyUnprinted: printMode === 'unprinted' } };
             const grid = recommendedSheetGrid(request.draft, sheetLayout);
             setAutomaticRows(true);
             setManualColumns(false);
@@ -736,6 +770,7 @@ export function LabelingPage() {
         setProductSearch(productLabel(product));
         setProductPickerOpen(false);
         setQuantities({});
+        setExcludedRows(new Set());
     }
 
     function downloadPdf() {
@@ -757,6 +792,22 @@ export function LabelingPage() {
     // ECOMM-158: `min-w-0` y `contain` en «Generar etiquetas»: la tabla de cantidades ya no ensancha la página (y el lienzo) al elegir un producto.
     return <div className="min-w-0 max-w-full space-y-5 p-6">
         <div><h1 className="text-2xl font-semibold">Etiquetas de calzado</h1><p className="text-sm text-muted-foreground">Pulsa «Nueva» o una plantilla guardada para abrir el editor. Cada plantilla debe llevar el QR de alistamiento y el código de barras.</p></div><p role="note" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm md:hidden">En el celular puedes imprimir con tus plantillas guardadas. Para <strong>diseñar o editar</strong> una plantilla usa una computadora o tableta: las áreas se eligen arrastrando sobre la cuadrícula.</p>
+        {/* ECOMM-208: arriba de las plantillas, cómo queda la elegida, con datos de ejemplo. */}
+        <section aria-labelledby="chosen-template-title" className="rounded-md border p-4" data-chosen-template>
+            {templateId ? <div className="flex flex-wrap items-start gap-4">
+                <div className="w-full max-w-sm shrink-0 overflow-hidden rounded border bg-white" style={{ aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>
+                    {renderedLabel ? <img src={renderedLabel} alt={`Vista de ejemplo de la plantilla ${name}`} className="h-full w-full object-contain" /> : <p className="p-3 text-sm text-muted-foreground" aria-busy="true">Dibujando la plantilla…</p>}
+                </div>
+                <div className="min-w-0 flex-1 basis-56 space-y-1 text-sm">
+                    <h2 id="chosen-template-title" className="text-base font-medium">Plantilla elegida: {name}</h2>
+                    <p className="text-muted-foreground">{widthMm} × {heightMm} unidades. Vista con datos de ejemplo{exampleFields.producto ? `: ${exampleFields.producto}` : ''}; cada caja lleva su propio QR y su código de barras.</p>
+                    {barcodeSize.error && <p role="alert" className="text-destructive">No se puede imprimir con esta plantilla: {barcodeSize.error} Pulsa «Editar» para corregirla.</p>}
+                </div>
+            </div> : <>
+                <h2 id="chosen-template-title" className="text-base font-medium">Plantilla elegida</h2>
+                <p className="text-sm text-muted-foreground">Todavía no elegiste una. Pulsa una plantilla de la lista para ver aquí cómo quedará la etiqueta, o crea una con «Nueva».</p>
+            </>}
+        </section>
         {/* Plantillas arriba, en una sola fila con desplazamiento horizontal (ECOMM-77). ECOMM-179: la tarjeta solo elige la
             plantilla; «Editar» y «Eliminar» van en el encabezado del bloque. */}
         <TemplateStrip templates={templates.data?.labelTemplates ?? []} selectedId={templateId} loading={templates.isLoading} failed={!!templates.error} busy={busy}
@@ -927,13 +978,14 @@ export function LabelingPage() {
                                 onUpdateSelectedArea={updateSelectedArea}
                                 onRemoveSelectedArea={removeSelectedArea}
                                 onMoveSelectedArea={moveSelectedArea}
+                                barcodeSize={selectedArea.kind === 'field' && selectedArea.field === BARCODE_FIELD ? { ...barcodeSize.sizes[0], error: barcodeSize.error } : null}
                             />
                         )}
                         </div>
                     </aside>
                 </div>
                 <DialogFooter className="shrink-0 flex-wrap gap-2 border-t px-6 py-3 sm:justify-between">
-                    <p className="text-xs text-muted-foreground">{!hasPickingQr ? 'No se puede guardar sin el QR de alistamiento.' : !hasBarcode ? 'No se puede guardar sin el código de barras.' : 'Plantilla lista para guardar.'}</p>
+                    <p className={`min-w-0 flex-1 basis-64 text-xs ${hasPickingQr && hasBarcode && barcodeSize.error ? 'text-destructive' : 'text-muted-foreground'}`} data-editor-status>{!hasPickingQr ? 'No se puede guardar sin el QR de alistamiento.' : !hasBarcode ? 'No se puede guardar sin el código de barras.' : barcodeSize.error ? `No se puede guardar: el código de barras mide menos de ${BARCODE_MIN_WIDTH_MM} × ${BARCODE_MIN_HEIGHT_MM} mm. Agranda su área.` : 'Plantilla lista para guardar.'}</p>
                     <div className="flex flex-wrap gap-2">
                         {templateId && <Button disabled={busy} variant="destructive" onClick={() => setConfirmDeleteTemplate(true)}>Eliminar plantilla</Button>}
                         <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>Cerrar</Button>
@@ -944,7 +996,8 @@ export function LabelingPage() {
         </Dialog>
         {reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
             <p><strong>{batchPrints.length ? 'Reimpresión de QR de bodega.' : 'Etiquetas del ingreso de bodega.'}</strong> Se imprimen los QR vigentes de {reprintPairs === 1 ? 'su par' : `sus ${reprintPairs} pares`}{reprints.length > 1 ? ` (${reprints.length} variantes)` : ''}: no se crean códigos nuevos ni se suma stock. {previousPrintsText(batchPrints)} Cada vista previa queda registrada con tu usuario. Elige la plantilla y pulsa «Vista previa».</p>
-            <Button type="button" size="sm" variant="outline" onClick={stopReprint}>Imprimir etiquetas nuevas</Button>
+            {/* ECOMM-208: el botón anterior emitía códigos sin caja. Ahora vuelve a las cajas de Bodega del producto. */}
+            <Button type="button" size="sm" variant="outline" onClick={stopReprint}>Elegir otras cajas de Bodega</Button>
         </div>}
         <LabelBatchGenerator
             productPicker={productPicker}
@@ -977,6 +1030,14 @@ export function LabelingPage() {
             busy={busy}
             variantsFetching={variants.isFetching}
             onOpenPdfPreview={openPdfPreview}
+            reprinting={reprints.length > 0}
+            pairStock={pairStock.data}
+            pairStockLoading={pairStock.isLoading && Boolean(productId) && !reprints.length}
+            pairStockError={pairStock.error}
+            printMode={printMode}
+            setPrintMode={setPrintMode}
+            excludedRows={excludedRows}
+            toggleRow={key => setExcludedRows(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; })}
         />
         <Dialog open={Boolean(previewRequest)} onOpenChange={open => { if (!open) setPreviewRequest(null); }}>
             <DialogContent className="flex h-[92vh] w-[96vw] flex-col sm:max-w-[1200px]">

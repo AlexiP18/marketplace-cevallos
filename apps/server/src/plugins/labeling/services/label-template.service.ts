@@ -6,6 +6,7 @@ import { LabelTemplate } from '../entities/label-template.entity';
 import { LABELING_OPTIONS, type LabelingOptions } from '../labeling.options';
 import { labelBusiness } from './label-business';
 import { missingRequiredField } from '../shared/label-fields';
+import { barcodeSizeError } from '../shared/barcode-size';
 
 export interface SaveLabelTemplateInput {
     id?: ID;
@@ -88,6 +89,9 @@ export class LabelTemplateService {
         // ECOMM-205: el código de barras con el SKU también es obligatorio.
         const missing = missingRequiredField(design.objects);
         if (missing) throw new UserInputError(missing);
+        // ECOMM-208: el código de barras de la caja debe tener el tamaño que lee una pistola 1D.
+        const small = barcodeSizeError(design, Number(input.widthMm), Number(input.heightMm));
+        if (small) throw new UserInputError(small);
 
         const repository = this.connection.getRepository(ctx, LabelTemplate);
         const template = input.id ? await this.findOne(ctx, input.id) : new LabelTemplate({ channel: ctx.channel });

@@ -983,7 +983,7 @@ export class WarehouseService {
         const position = this.position(shelf, input.level, input.column);
         const label = await this.labelCodes.resolve(ctx, input.code);
         const pair = await this.pairs.lock(ctx, label.id);
-        if (!pair) throw new UserInputError('Este QR no tiene un par registrado: es una etiqueta de stock anterior. Serializa ese stock en «Pares sin QR» y usa las etiquetas nuevas.');
+        if (!pair) throw new UserInputError('Esta etiqueta no tiene un par registrado en Bodega: se imprimió sin un ingreso o es de stock anterior. Serializa ese stock en «Pares sin QR» y usa las etiquetas nuevas.');
         const variant = await this.variant(ctx, pair.productVariantId);
         const result = (alreadyThere: boolean) => ({ code: label.code, variantId: variant.id, sku: variant.sku, shelfCode: shelf.code, position: positionCode(position), state: pair.state, alreadyThere });
         if (pair.state === 'EN_PERCHA' && pair.stockLocationId === Number(shelf.stockLocation.id)) {
