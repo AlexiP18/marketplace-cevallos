@@ -227,6 +227,9 @@ export function EditableFootwearVariantMatrix() {
     const [widths, headerRef] = useColumnWidths();
     // ECOMM-204: filas sin variantes que el almacén quitó de la tabla; vuelven al elegir combinaciones otra vez.
     const [excluded, setExcluded] = useState<Set<string>>(new Set());
+    // ECOMM-208: el precio de la variante lleva el IVA del almacén cuando el canal guarda precios con IVA. Va antes de los
+    // `return` de carga: React exige llamar siempre los mismos hooks.
+    const { tax: priceTax } = usePriceTax();
     useActionToast(message, setMessage, 'success');
     useActionToast(failure, setFailure, 'error');
 
@@ -272,8 +275,6 @@ export function EditableFootwearVariantMatrix() {
     // ECOMM-203: «Crear las que faltan» crea lo que muestra la tabla con sus filtros, y solo tallas que aplican.
     const missingCells = view.rows.flatMap(row => view.sizes.flatMap(size => !applies(row, size) || variantForCell(gridVariants, cellOptionIds(row, size)) ? [] : [{ row, size }]));
     type Cell = { row: GridRow; size: GridOption };
-    // ECOMM-208: el precio de la variante lleva el IVA del almacén cuando el canal guarda precios con IVA.
-    const { tax: priceTax } = usePriceTax();
     const priceOf = (cell: Cell) => variantPrice(product.customFields ?? {}, { range: setup.rangeOf(cell.size.name), upper: cell.row.upper.name, sole: cell.row.sole.name }, priceTax);
     const TAX_MISSING = 'Todavía no se cargó el IVA del almacén para calcular el PVP. Espera un momento y vuelve a intentarlo.';
 
