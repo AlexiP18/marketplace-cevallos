@@ -213,3 +213,17 @@ export function gridSummary(rows: GridRow[], sizes: GridOption[], variants: Grid
     summary.byColor = [...colors.values()];
     return summary;
 }
+
+/** ECOMM-209: filas por página de la tabla de combinaciones; 0 son todas. */
+export const PAGE_SIZES = [10, 25, 50, 100, 0] as const;
+export const DEFAULT_PAGE_SIZE = 25;
+export const normalizePageSize = (value: unknown) => (PAGE_SIZES as readonly number[]).includes(Number(value)) && value !== null && value !== '' ? Number(value) : DEFAULT_PAGE_SIZE;
+
+/** Página de una lista. Una página que ya no existe (por un filtro o al quitar filas) pasa a ser la última. */
+export function pageOf<T>(items: readonly T[], page: number, size: number) {
+    const pages = size > 0 ? Math.max(1, Math.ceil(items.length / size)) : 1;
+    const current = Math.min(Math.max(0, page), pages - 1);
+    const start = size > 0 ? current * size : 0;
+    const visible = size > 0 ? items.slice(start, start + size) : [...items];
+    return { items: visible, page: current, pages, from: visible.length ? start + 1 : 0, to: start + visible.length };
+}

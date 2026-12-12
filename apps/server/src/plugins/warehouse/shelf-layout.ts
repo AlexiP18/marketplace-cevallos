@@ -92,3 +92,78 @@ export function parseColumnsText(value: string) {
     if (!text) return [];
     return text.split(/[\s,;]+/).filter(Boolean).map(part => /^\d+$/.test(part) ? Number(part) : Number.NaN);
 }
+
+/**
+ * ECOMM-209: convención del código de una percha nueva: «P-», la letra de la fila o el pasillo y un número de dos cifras
+ * («P-A01»). Las perchas que ya tienen otro código lo conservan.
+ */
+export const SHELF_ROWS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+export const MAX_SHELF_NUMBER = 99;
+
+export function shelfCode(row: string, number: number) {
+    return `P-${row}${String(number).padStart(2, '0')}`;
+}
+
+/** Fila y número de un código con la convención; `null` si usa otro formato. */
+export function parseShelfCode(code: string): { row: string; number: number } | null {
+    const match = /^P-([A-Z])(\d{2})$/.exec(code.trim().toUpperCase());
+    return match && Number(match[2]) > 0 ? { row: match[1], number: Number(match[2]) } : null;
+}
+
+/** Primer número libre de una fila; `null` si la fila está completa. */
+export function nextShelfNumber(codes: readonly string[], row: string) {
+    const used = new Set(codes.flatMap(code => { const parsed = parseShelfCode(code); return parsed?.row === row ? [parsed.number] : []; }));
+    for (let number = 1; number <= MAX_SHELF_NUMBER; number += 1) if (!used.has(number)) return number;
+    return null;
+}
+
+/** Sugerencia para la percha siguiente: la última fila en uso (A si no hay) y su primer número libre. */
+export function suggestShelfCode(codes: readonly string[]): { row: string; number: number } {
+    const rows = codes.flatMap(code => parseShelfCode(code)?.row ?? []).sort();
+    const start = Math.max(0, SHELF_ROWS.indexOf(rows[rows.length - 1] ?? 'A'));
+    for (const row of SHELF_ROWS.slice(start)) {
+        const number = nextShelfNumber(codes, row);
+        if (number) return { row, number };
+    }
+    return { row: 'A', number: 1 };
+}
+
+/**
+ * ECOMM-209: columnas por nivel mientras se diseña la percha. Cada nivel tiene al menos una columna: el nivel mismo.
+ * Cambiar el máximo iguala todos los niveles; cambiar los niveles conserva los que quedan.
+ */
+export function designColumns(layout: ShelfLayout) {
+    return Array.from({ length: layout.levels }, (_, index) => Math.max(1, levelColumns(layout, index + 1)));
+}
+export function resizeLevels(columns: readonly number[], levels: number, maximum: number) {
+    return Array.from({ length: levels }, (_, index) => Math.min(maximum, columns[index] ?? maximum));
+}
+
+/**
+ * Forma que se guarda. Un nivel de una sola columna se guarda sin columnas (0), para no pedir la columna al ubicar cajas;
+ * si la percha ya lo tenía guardado con 1, se respeta: sus cajas llevan «columna 1».
+ */
+export function layoutFromDesign(columns: readonly number[], original?: ShelfLayout): ShelfLayout {
+    return normalizeShelfLayout(columns.length, columns.map((value, index) => value === 1 && (!original || levelColumns(original, index + 1) !== 1) ? 0 : value));
+}
+
+export type ShelfCellCount = { level: number | null; column: number | null; pairs: number; relocation: number };
+export type DiagramCell = { level: number; column: number | null; pairs: number; relocation: number };
+
+/**
+ * ECOMM-209: casillas del diagrama de una percha, con el nivel de arriba primero. Un nivel sin columnas es una sola casilla.
+ * `loose` cuenta las cajas que están en la percha sin una casilla: sin nivel, o sin columna en un nivel que las tiene.
+ */
+export function shelfDiagram(layout: ShelfLayout, cells: readonly ShelfCellCount[]) {
+    const rows = Array.from({ length: layout.levels }, (_, index) => layout.levels - index).map(level => {
+        const columns = levelColumns(layout, level);
+        const inLevel = cells.filter(cell => cell.level === level);
+        const cell = (column: number | null, matching: readonly ShelfCellCount[]): DiagramCell => ({
+            level, column, pairs: matching.reduce((sum, item) => sum + item.pairs, 0), relocation: matching.reduce((sum, item) => sum + item.relocation, 0),
+        });
+        return { level, cells: columns ? Array.from({ length: columns }, (_, index) => cell(index + 1, inLevel.filter(item => item.column === index + 1))) : [cell(null, inLevel)] };
+    });
+    const total = cells.reduce((sum, cell) => sum + cell.pairs, 0);
+    const placed = rows.reduce((sum, row) => sum + row.cells.reduce((count, cell) => count + cell.pairs, 0), 0);
+    return { rows, total, loose: total - placed, relocation: cells.reduce((sum, cell) => sum + cell.relocation, 0) };
+}

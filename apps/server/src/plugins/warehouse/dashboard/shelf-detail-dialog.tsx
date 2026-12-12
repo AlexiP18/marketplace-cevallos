@@ -1,0 +1,71 @@
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard } from '@vendure/dashboard';
+import { Link } from '@tanstack/react-router';
+import { Pencil, Printer } from 'lucide-react';
+import { useState } from 'react';
+import { layoutSummary, positionCode, positionText, shelfDiagram, type ShelfPosition } from '../shelf-layout';
+import { ShelfDesigner } from './shelf-designer';
+import { ShelfDiagram } from './shelf-diagram';
+import { shelfProductsQuery, useWarehouseQuery, type Shelf, type ShelfCell, type ShelfProduct } from './warehouse-queries';
+
+/** ECOMM-209: detalle de una percha: sus características, su diagrama y los productos que tiene, con su posición. */
+export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: { shelf: Shelf; cells: ShelfCell[]; onClose: () => void; onSaved: (message: string) => void; onPrint: (shelf: Shelf) => void }) {
+    const [editing, setEditing] = useState(false);
+    const [picked, setPicked] = useState<ShelfPosition | null>(null);
+    const { data, error, isLoading } = useWarehouseQuery<{ warehouseShelfProducts: ShelfProduct[] }>('warehouse-shelf-products', shelfProductsQuery, { shelfId: shelf.id });
+    const products = data?.warehouseShelfProducts ?? [];
+    // Un nivel sin columnas es un solo cuadro: reúne todas las cajas del nivel.
+    const shown = picked ? products.filter(row => row.level === picked.level && (picked.column == null || row.column === picked.column)) : products;
+    const diagram = shelfDiagram(shelf, cells);
+    const variants = new Set(products.map(row => row.variantId)).size;
+    const withoutQr = shelf.pairs - diagram.total;
+    const pick = (position: ShelfPosition) => setPicked(current => current?.level === position.level && current.column === position.column ? null : position);
+    const facts: Array<[string, string]> = [
+        ['Forma', layoutSummary(shelf)],
+        ['Lugares', String(diagram.rows.reduce((sum, row) => sum + row.cells.length, 0))],
+        ['Variantes', String(variants)],
+        ['Estado', shelf.active ? 'Activa: sus cajas se venden' : 'Inactiva'],
+    ];
+
+    return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl" data-shelf-detail={shelf.code}>
+            <DialogHeader className="pr-10">
+                <DialogTitle className="text-2xl">{editing ? `Editar percha ${shelf.code}` : `Percha ${shelf.code}`}</DialogTitle>
+                <DialogDescription>{editing ? 'No se puede quitar un nivel o una columna que tiene cajas: muévelas antes.' : shelf.description || 'Sin descripción.'}</DialogDescription>
+            </DialogHeader>
+            {editing ? <ShelfDesigner shelf={shelf} cells={cells} onCancel={() => setEditing(false)} onSaved={code => { setEditing(false); onSaved(`Percha ${code} actualizada.`); }} /> : <div className="min-w-0 space-y-5">
+                <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+                    <div className="space-y-4">
+                        <p><strong className="block text-4xl font-semibold tabular-nums">{diagram.total}</strong><span className="text-sm text-muted-foreground">{diagram.total === 1 ? 'caja con QR' : 'cajas con QR'}</span></p>
+                        <dl className="space-y-1.5 text-sm">{facts.map(([term, value]) => <div key={term} className="flex justify-between gap-3 border-b pb-1.5"><dt className="text-muted-foreground">{term}</dt><dd className="text-right">{value}</dd></div>)}</dl>
+                        {diagram.relocation > 0 && <p className="text-sm">{diagram.relocation === 1 ? '1 caja está' : `${diagram.relocation} cajas están`} por reubicar.</p>}
+                        {withoutQr > 0 && <p className="text-sm text-muted-foreground">{withoutQr === 1 ? 'Además hay 1 par' : `Además hay ${withoutQr} pares`} sin QR. Dáselo en «Ingresos con QR».</p>}
+                        <div className="flex flex-wrap gap-2">
+                            <PermissionGuard requires="UpdateSeller"><Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="size-4" aria-hidden="true" />Editar percha</Button></PermissionGuard>
+                            <Button type="button" size="sm" variant="outline" onClick={() => onPrint(shelf)}><Printer className="size-4" aria-hidden="true" />Imprimir etiqueta</Button>
+                        </div>
+                    </div>
+                    <div className="min-w-0 space-y-2">
+                        <ShelfDiagram layout={shelf} cells={cells} onPick={pick} picked={picked} />
+                        <p className="text-xs text-muted-foreground">Pulsa un cuadro para ver solo sus productos.{diagram.loose > 0 ? ` ${diagram.loose === 1 ? '1 caja no tiene' : `${diagram.loose} cajas no tienen`} posición elegida.` : ''}</p>
+                    </div>
+                </div>
+                <section aria-labelledby="shelf-products-title" className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 id="shelf-products-title" className="text-base font-semibold">Productos{picked ? ` en ${positionText(picked)}` : ''}</h3>
+                        {picked && <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(null)}>Ver toda la percha</Button>}
+                    </div>
+                    {isLoading && <p className="text-sm text-muted-foreground" aria-busy="true">Cargando productos…</p>}
+                    {Boolean(error) && <p role="alert" className="text-sm text-destructive">No se pudieron cargar los productos de la percha.</p>}
+                    {!isLoading && !error && (shown.length ? <div className="max-h-80 overflow-auto rounded-md border"><table className="w-full min-w-[480px] text-sm">
+                        <thead className="sticky top-0 bg-muted text-left"><tr><th className="p-2">Producto</th><th className="p-2">Posición</th><th className="p-2 text-right">Cajas</th></tr></thead>
+                        <tbody>{shown.map(row => <tr key={`${row.variantId}-${row.level}-${row.column}`} className="border-t">
+                            <td className="p-2"><Link to="/product-variants/$id" params={{ id: row.variantId } as never} className="font-medium underline-offset-4 hover:underline">{row.variantName}</Link><span className="block font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.sku}</span></td>
+                            <td className="p-2 whitespace-nowrap">{positionCode(row) || 'Sin posición'}</td>
+                            <td className="p-2 text-right font-medium tabular-nums">{row.pairs}{row.picked > 0 && <span className="block text-xs font-normal text-muted-foreground">{row.picked} en alistamiento</span>}{row.relocation > 0 && <span className="block text-xs font-normal text-muted-foreground">{row.relocation} por reubicar</span>}</td>
+                        </tr>)}</tbody></table></div>
+                        : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{picked ? 'No hay cajas en este lugar.' : 'La percha está vacía. Ubica cajas en la pestaña «Ubicar cajas escaneando».'}</p>)}
+                </section>
+            </div>}
+        </DialogContent>
+    </Dialog>;
+}

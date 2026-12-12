@@ -4,7 +4,7 @@ import {
 import { Link, useParams } from '@tanstack/react-router';
 import { usePriceTax } from './price-tax';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, EyeOff, Filter, Layers, ListChecks, Loader2, PackagePlus, Pin, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, Filter, Layers, ListChecks, Loader2, PackagePlus, Pin, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
 import { MAX_REPRINT_BATCHES, receiptReprintSearch, type ReceiptReprintEntry } from '../../../labeling/shared/receipt-reprint';
@@ -33,7 +33,10 @@ import {
     MAX_CELL_QUANTITY,
     MAX_PINNED,
     NO_FILTERS,
+    normalizePageSize,
     normalizePinned,
+    PAGE_SIZES,
+    pageOf,
     parseQuantity,
     PINNABLE_COLUMNS,
     pinnedOffsets,
@@ -76,6 +79,13 @@ function usePinnedColumns() {
     });
     useEffect(() => { try { window.localStorage.setItem(PINNED_KEY, JSON.stringify(pinned)); } catch { /* sin almacenamiento: solo esta visita */ } }, [pinned]);
     return [pinned, (next: string[]) => setPinned(normalizePinned(next))] as const;
+}
+
+/** ECOMM-209: filas por página de la tabla; se recuerda en este navegador. */
+const PAGE_SIZE_KEY = 'footwear-variant-grid-page-size';
+function usePageSize() {
+    const [size, setSize] = useState(() => { try { return normalizePageSize(window.localStorage.getItem(PAGE_SIZE_KEY)); } catch { return normalizePageSize(null); } });
+    return [size, (next: number) => { setSize(next); try { window.localStorage.setItem(PAGE_SIZE_KEY, String(next)); } catch { /* sin almacenamiento: solo esta visita */ } }] as const;
 }
 
 /** ECOMM-204: ancho real de las cabeceras que pueden quedar fijas, para poner dos columnas fijas una junto a otra. */
@@ -225,6 +235,9 @@ export function EditableFootwearVariantMatrix() {
     const [filters, setFilters] = useState<GridFilters>(NO_FILTERS);
     const [pinned, setPinned] = usePinnedColumns();
     const [widths, headerRef] = useColumnWidths();
+    const [pageSize, setPageSize] = usePageSize();
+    const [page, setPage] = useState(0);
+    const tableRegion = useRef<HTMLDivElement>(null);
     // ECOMM-204: filas sin variantes que el almacén quitó de la tabla; vuelven al elegir combinaciones otra vez.
     const [excluded, setExcluded] = useState<Set<string>>(new Set());
     // ECOMM-208: el precio de la variante lleva el IVA del almacén cuando el canal guarda precios con IVA. Va antes de los
@@ -261,6 +274,8 @@ export function EditableFootwearVariantMatrix() {
     const chosenSizes = sizes.filter(size => rows.some(row => applies(row, size)));
     const view = filterGrid(rows, chosenSizes, gridVariants, filters, applies, (size, range) => setup.rangesOf(size.name).includes(range));
     const filterCount = activeFilters(filters);
+    // ECOMM-209: la tabla muestra una página de las filas filtradas; los subtotales, los filtros y el ingreso cuentan todas.
+    const paged = pageOf(view.rows, page, pageSize);
     // El ingreso y el resumen cuentan todas las filas elegidas; la tabla y su pie, solo lo que dejan ver los filtros.
     const totals = gridTotals(rows, chosenSizes, quantities, applies);
     const viewTotals = gridTotals(view.rows, view.sizes, quantities, applies);
@@ -331,7 +346,13 @@ export function EditableFootwearVariantMatrix() {
     async function save() {
         setMessage('');
         setFailure('');
-        if (totals.invalid.length) { setFailure(`Hay ${totals.invalid.length === 1 ? '1 celda' : `${totals.invalid.length} celdas`} con un valor no válido. Usa números enteros de 0 a ${MAX_CELL_QUANTITY}.`); return; }
+        if (totals.invalid.length) {
+            // ECOMM-209: lleva a la página de la primera celda con error, si los filtros la dejan ver.
+            const row = view.rows.findIndex(item => totals.invalid.some(key => key.startsWith(`${item.key}|`)));
+            if (row >= 0 && pageSize) setPage(Math.floor(row / pageSize));
+            setFailure(`Hay ${totals.invalid.length === 1 ? '1 celda' : `${totals.invalid.length} celdas`} con un valor no válido. Usa números enteros de 0 a ${MAX_CELL_QUANTITY}.`);
+            return;
+        }
         const cells = rows.flatMap(row => chosenSizes.flatMap(size => {
             if (!applies(row, size)) return [];
             const quantity = parseQuantity(quantities[cellKey(row, size)] ?? '') ?? 0;
@@ -395,7 +416,7 @@ export function EditableFootwearVariantMatrix() {
     const selectedEmpty = selected.filter(row => !rowVariants(row).length);
     const selectedWithVariants = selected.filter(row => rowVariants(row).length > 0);
     const ids = selectedWithVariants.flatMap(row => rowVariants(row).map(variant => variant.id));
-    const visibleSelected = view.rows.filter(row => selectedRows.has(row.key)).length;
+    const visibleSelected = paged.items.filter(row => selectedRows.has(row.key)).length;
     async function removeSelected() {
         if (!ids.length) return;
         setDeleting(true);
@@ -427,19 +448,20 @@ export function EditableFootwearVariantMatrix() {
         setMessage(`Quitaste ${keys.length === 1 ? '1 fila' : `${keys.length} filas`} de la tabla. Vuelven con «Elegir combinaciones».`);
     }
     const toggleRow = (key: string, checked: boolean) => setSelectedRows(current => { const next = new Set(current); if (checked) next.add(key); else next.delete(key); return next; });
-    const selectVisible = (checked: boolean) => setSelectedRows(current => { const next = new Set(current); view.rows.forEach(row => { if (checked) next.add(row.key); else next.delete(row.key); }); return next; });
+    const selectVisible = (checked: boolean) => setSelectedRows(current => { const next = new Set(current); paged.items.forEach(row => { if (checked) next.add(row.key); else next.delete(row.key); }); return next; });
+    const goToPage = (next: number) => { setPage(next); tableRegion.current?.scrollTo({ top: 0 }); };
     const setCell = (key: string, value: string) => setQuantities(current => ({ ...current, [key]: value }));
 
     // ECOMM-203: variantes posibles de una elección, contando solo las tallas de los rangos de cada combinación.
     const possibleCells = (next: CombinationChoice) => gridRows(setup.colors.filter(color => next.colors.includes(color.id)),
         setup.uppers.filter(upper => next.uppers.includes(upper.id)), setup.soles.filter(sole => next.soles.includes(sole.id)))
         .reduce((total, row) => total + sizes.filter(size => sizeApplies(size.name, rangesOfColor.get(row.color.id) ?? [], next.ranges, setup.rangesOf)).length, 0);
-    const confirmChoice = (next: CombinationChoice) => { setChoice(next); setChoosing(false); setSelectedRows(new Set()); setExcluded(new Set()); setFilters(NO_FILTERS); };
+    const confirmChoice = (next: CombinationChoice) => { setChoice(next); setChoosing(false); setSelectedRows(new Set()); setExcluded(new Set()); setFilters(NO_FILTERS); setPage(0); };
     const chooser = (dialog: boolean) => <CombinationChooser colors={setup.colors} uppers={setup.uppers} soles={setup.soles} ranges={setup.ranges} possibleCells={possibleCells} initial={choice}
         dialog={dialog} onCancel={dialog ? () => setChoosing(false) : undefined} onConfirm={confirmChoice} />;
     // Sin filas todavía, la elección ocupa la sección; después se abre en un modal sobre la tabla.
     if (!rows.length) return chooser(false);
-    const setFilter = <K extends keyof GridFilters>(key: K, value: GridFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
+    const setFilter = <K extends keyof GridFilters>(key: K, value: GridFilters[K]) => { setFilters(current => ({ ...current, [key]: value })); setPage(0); };
     const hiddenPairs = totals.total - viewTotals.total;
     const offsets = pinnedOffsets(pinned, widths);
     const pinClass = (column: PinnedColumn, header = false) => pinned.includes(column) ? pinnedCell(header) : '';
@@ -503,8 +525,8 @@ export function EditableFootwearVariantMatrix() {
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm" data-selection-bar>
             <p className="mr-auto text-muted-foreground" aria-live="polite">{selected.length ? `${selected.length === 1 ? '1 fila seleccionada' : `${selected.length} filas seleccionadas`}` : 'Marca filas en la primera columna para quitarlas de la tabla.'}</p>
-            {view.rows.length > 0 && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => selectVisible(visibleSelected < view.rows.length)}>
-                {visibleSelected < view.rows.length ? 'Seleccionar las filas visibles' : 'Quitar la selección'}
+            {view.rows.length > 0 && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => selectVisible(visibleSelected < paged.items.length)}>
+                {visibleSelected < paged.items.length ? (paged.pages > 1 ? 'Seleccionar las filas de esta página' : 'Seleccionar las filas visibles') : paged.pages > 1 ? 'Quitar la selección de esta página' : 'Quitar la selección'}
             </Button>}
             <Button type="button" variant="outline" size="sm" disabled={!selectedEmpty.length || busy} onClick={hideSelected}>
                 <EyeOff className="size-4" aria-hidden="true" />Quitar de la tabla ({selectedEmpty.length})
@@ -515,7 +537,7 @@ export function EditableFootwearVariantMatrix() {
         </div>
         {/* La tabla se desplaza a lo ancho y, desde ECOMM-206, también a lo alto dentro de su marco, con el encabezado y
             el subtotal fijos; las barras de desplazamiento quedan visibles. */}
-        <div role="region" aria-label="Combinaciones por talla" tabIndex={0} className="max-h-[min(70vh,44rem)] overflow-auto rounded-md border [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring" data-grid-scroll>
+        <div role="region" aria-label="Combinaciones por talla" tabIndex={0} className="max-h-[min(70vh,44rem)] overflow-auto rounded-md border [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring" data-grid-scroll ref={tableRegion}>
             <table className="w-full min-w-[720px] border-collapse text-sm">
                 <caption className="sr-only">Pares a ingresar por combinación y talla, con subtotales por fila y por talla</caption>
                 <thead>
@@ -532,7 +554,7 @@ export function EditableFootwearVariantMatrix() {
                     {!view.rows.length && <tr><td colSpan={5 + view.sizes.length} className="px-3 py-8 text-center text-sm text-muted-foreground">
                         Ninguna combinación coincide con los filtros. <Button type="button" variant="link" className="h-auto p-0" onClick={() => setFilters(NO_FILTERS)}>Quitar filtros</Button>
                     </td></tr>}
-                    {view.rows.map(row => {
+                    {paged.items.map(row => {
                         const existingInRow = rowVariants(row).length;
                         return <tr key={row.key} className="border-b last:border-b-0" data-grid-row={row.key}>
                             <td className="px-2 py-1 text-center">
@@ -582,6 +604,22 @@ export function EditableFootwearVariantMatrix() {
                 </tfoot>
             </table>
         </div>
+        <nav aria-label="Páginas de la tabla de combinaciones" className="flex flex-wrap items-center justify-between gap-3 text-sm" data-grid-pages>
+            <label className="flex items-center gap-2">Filas por página
+                <select className="h-9 rounded-md border bg-background px-2" value={pageSize} onChange={event => {
+                    // Se queda en la página que contiene la primera fila que se estaba viendo.
+                    const next = Number(event.target.value);
+                    setPage(next ? Math.floor(Math.max(0, paged.from - 1) / next) : 0);
+                    setPageSize(next);
+                }}>{PAGE_SIZES.map(size => <option key={size} value={size}>{size || 'Todas'}</option>)}</select>
+            </label>
+            <p className="text-muted-foreground tabular-nums" aria-live="polite">{view.rows.length ? `Filas ${paged.from} a ${paged.to} de ${view.rows.length}${paged.pages > 1 ? '. El subtotal suma todas las páginas.' : ''}` : 'Sin filas'}</p>
+            {paged.pages > 1 && <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={paged.page === 0} onClick={() => goToPage(paged.page - 1)}><ChevronLeft className="size-4" aria-hidden="true" />Anterior</Button>
+                <span className="tabular-nums">Página {paged.page + 1} de {paged.pages}</span>
+                <Button type="button" variant="outline" size="sm" disabled={paged.page >= paged.pages - 1} onClick={() => goToPage(paged.page + 1)}>Siguiente<ChevronRight className="size-4" aria-hidden="true" /></Button>
+            </div>}
+        </nav>
         <div className="flex flex-wrap items-center gap-3">
             <Button type="button" onClick={() => void save()} disabled={deleting} aria-busy={saving || undefined}>
                 {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <PackagePlus className="size-4" aria-hidden="true" />}
@@ -605,7 +643,7 @@ export function EditableFootwearVariantMatrix() {
             open={confirmCreateAll}
             onOpenChange={setConfirmCreateAll}
             title={missingCells.length === 1 ? 'Crear 1 variante' : `Crear ${missingCells.length} variantes`}
-            description={`Se crearán sin stock las tallas que faltan en las ${view.rows.length === 1 ? 'combinación' : `${view.rows.length} combinaciones`} que muestra la tabla${filterCount ? ' con los filtros actuales' : ''}, solo en los rangos de talla de cada una.`}
+            description={`Se crearán sin stock las tallas que faltan en las ${view.rows.length === 1 ? 'combinación' : `${view.rows.length} combinaciones`} que muestra la tabla${filterCount ? ' con los filtros actuales' : ''}${paged.pages > 1 ? ', en todas sus páginas' : ''}, solo en los rangos de talla de cada una.`}
             confirmLabel="Crear variantes"
             onConfirm={createAllMissing}
         />

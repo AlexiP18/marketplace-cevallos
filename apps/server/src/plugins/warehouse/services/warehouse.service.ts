@@ -686,6 +686,28 @@ export class WarehouseService {
         };
     }
 
+    /**
+     * ECOMM-209: productos de una percha: cajas con QR por variante y posición (en percha o alistadas), de arriba hacia
+     * abajo. Solo lectura, para el detalle de la percha.
+     */
+    async shelfProducts(ctx: RequestContext, shelfId: ID) {
+        const profile = await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO', 'DESPACHADOR']);
+        const shelf = await this.shelf(ctx, profile, shelfId, false);
+        const rows: Array<Record<string, unknown>> = await this.connection.getRepository(ctx, WarehouseShelf).query(
+            `SELECT v.id AS "variantId", v.sku, vn.value AS "variantName", p."shelfLevel" AS level, p."shelfColumn" AS "column",
+                    count(*)::int AS pairs, count(*) FILTER (WHERE p.state = 'ALISTADO')::int AS picked, count(p."relocationPendingAt")::int AS relocation
+               FROM warehouse_pair p JOIN product_variant v ON v.id = p."productVariantId"
+               CROSS JOIN LATERAL (SELECT COALESCE((SELECT t.name FROM product_variant_translation t WHERE t."baseId" = v.id ORDER BY (t."languageCode" = $3) DESC LIMIT 1), v.sku) AS value) vn
+              WHERE p."channelId" = $1 AND p."stockLocationId" = $2 AND p.state IN ('EN_PERCHA', 'ALISTADO')
+              GROUP BY 1, 2, 3, 4, 5
+              ORDER BY p."shelfLevel" DESC NULLS LAST, p."shelfColumn" NULLS LAST, v.sku`, [Number(profile.channel.id), Number(shelf.stockLocation.id), ctx.languageCode]);
+        return rows.map(row => ({
+            variantId: String(row.variantId), sku: String(row.sku), variantName: String(row.variantName),
+            level: row.level == null ? null : Number(row.level), column: row.column == null ? null : Number(row.column),
+            pairs: Number(row.pairs), picked: Number(row.picked), relocation: Number(row.relocation),
+        }));
+    }
+
     /** ECOMM-205: pares por reubicar (liberados de un pedido cancelado). */
     async relocationTasks(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO', 'DESPACHADOR']);

@@ -11,7 +11,7 @@ import {
 import { PAIR_QUERY_KEYS } from './pair-operations';
 import { RelabelNotice, UnreadableLabelsCard } from './relabel-card';
 import { fieldClass, messageOf, newRequestKey, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
-import { positionInput, ShelfPositionFields } from './shelf-editor';
+import { positionInput, ShelfPositionFields } from './shelf-position-fields';
 import { ShelfPicker } from './shelf-picker';
 import { WRITE_OFF_REASONS, WRITE_OFF_REASON_LABEL, type WriteOffReason } from '../adjustment-reasons';
 
