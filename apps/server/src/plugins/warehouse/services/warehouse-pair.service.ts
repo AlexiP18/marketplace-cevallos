@@ -239,18 +239,66 @@ export class WarehousePairService {
 
     /** Ingresos recientes del almacén con su lote de etiquetas, para imprimir o reimprimir. */
     async receipts(ctx: RequestContext, take = 30) {
-        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
-            `SELECT r.id, r."createdAt", r.kind, r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason,
-                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state <> 'EN_RECEPCION') AS located
+        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number; annulled: number; groupId: string | null; groupName: string | null }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT r.id, r."createdAt", r.kind, r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
+                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state NOT IN ('EN_RECEPCION', 'ANULADO')) AS located,
+                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state = 'ANULADO') AS annulled
                FROM warehouse_receipt r JOIN product_variant v ON v.id = r."productVariantId"
-              WHERE r."channelId" = $1 ORDER BY r.id DESC LIMIT $2`, [Number(ctx.channelId), take]);
+              WHERE r."channelId" = $1
+                -- ECOMM-212: un ingreso unido cuenta como uno y se muestra completo.
+                AND COALESCE(r."groupId"::text, r.id::text) IN (
+                    SELECT COALESCE(g."groupId"::text, g.id::text) FROM warehouse_receipt g WHERE g."channelId" = $1
+                     GROUP BY 1 ORDER BY max(g.id) DESC LIMIT $2)
+              ORDER BY r.id DESC`, [Number(ctx.channelId), take]);
         // ECOMM-205: cuántas veces se imprimieron sus etiquetas y la última impresión (Etiquetas lleva el registro).
         const prints = await this.labelCodes.prints(ctx, rows.map(row => String(row.labelBatchId)));
         return rows.map(row => {
             const own = prints.filter(print => print.batchId === String(row.labelBatchId));
             const last = own[own.length - 1];
-            return { ...row, id: String(row.id), variantId: String(row.variantId), located: Number(row.located), prints: own.length, lastPrintedAt: last?.createdAt ?? null, lastPrintedBy: last?.actorName ?? null };
+            return { ...row, id: String(row.id), variantId: String(row.variantId), located: Number(row.located), annulled: Number(row.annulled), prints: own.length, lastPrintedAt: last?.createdAt ?? null, lastPrintedBy: last?.actorName ?? null };
         });
+    }
+
+    /** ECOMM-212: ingresos con pares en recepción, del más reciente al más antiguo, y cuántas de esas cajas no tienen etiqueta impresa. */
+    async pendingReceipts(ctx: RequestContext) {
+        const rows: Array<{ id: number; createdAt: Date; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; pending: number; unprinted: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT r.id, r."createdAt", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
+                    count(*)::int AS pending, count(*) FILTER (WHERE c."printedAt" IS NULL)::int AS unprinted
+               FROM warehouse_pair p
+               JOIN warehouse_receipt r ON r.id = p."receiptId"
+               JOIN label_code c ON c.id = p."labelCodeId"
+               JOIN product_variant v ON v.id = r."productVariantId"
+              WHERE p."channelId" = $1 AND p.state = 'EN_RECEPCION'
+              GROUP BY r.id, v.sku ORDER BY r.id DESC`, [Number(ctx.channelId)]);
+        return rows.map(row => ({ ...row, id: String(row.id), variantId: String(row.variantId), pending: Number(row.pending), unprinted: Number(row.unprinted) }));
+    }
+
+    /** ECOMM-212: pares en recepción de esos ingresos, bloqueados hasta el fin de la transacción, por ingreso y ubicación. */
+    async lockReception(ctx: RequestContext, receiptIds: number[]) {
+        if (!receiptIds.length) return [];
+        const rows: Array<{ id: number; receiptId: number; variantId: number; stockLocationId: number }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT id, "receiptId", "productVariantId" AS "variantId", "stockLocationId" FROM warehouse_pair
+              WHERE "channelId" = $1 AND "receiptId" = ANY($2::int[]) AND state = 'EN_RECEPCION' AND "stockLocationId" IS NOT NULL ORDER BY id FOR UPDATE`, [Number(ctx.channelId), receiptIds]);
+        const groups = new Map<string, { receiptId: number; variantId: number; stockLocationId: number; pairIds: number[] }>();
+        for (const row of rows) {
+            const key = `${row.receiptId}:${row.stockLocationId}`;
+            const group = groups.get(key) ?? { receiptId: Number(row.receiptId), variantId: Number(row.variantId), stockLocationId: Number(row.stockLocationId), pairIds: [] };
+            group.pairIds.push(Number(row.id));
+            groups.set(key, group);
+        }
+        return [...groups.values()];
+    }
+
+    /** ECOMM-212: anula en bloque pares en recepción ya bloqueados, con un evento por par, como `transition` par por par. */
+    async annulReception(ctx: RequestContext, pairIds: number[], event: { actorUserId: number; note: string; stockMovementId: number | null }) {
+        if (!canTransition('EN_RECEPCION', 'ANULADO')) throw new Error('La máquina de estados no admite anular un par en recepción.');
+        const repo = this.connection.getRepository(ctx, WarehousePair);
+        await repo.query(`UPDATE warehouse_pair SET state = 'ANULADO', "stockLocationId" = NULL, "shelfLevel" = NULL, "shelfColumn" = NULL, "relocationPendingAt" = NULL, "updatedAt" = now()
+            WHERE id = ANY($1::int[]) AND "channelId" = $2 AND state = 'EN_RECEPCION'`, [pairIds, Number(ctx.channelId)]);
+        await repo.query(
+            `INSERT INTO warehouse_pair_event ("channelId", "labelCodeId", "pairId", "type", "fromState", "toState", "actorUserId", "stockMovementId", "note")
+             SELECT "channelId", "labelCodeId", id, 'BAJA', 'EN_RECEPCION', 'ANULADO', $2, $3, $4 FROM warehouse_pair WHERE id = ANY($1::int[]) ORDER BY id`,
+            [pairIds, event.actorUserId, event.stockMovementId, event.note.slice(0, 500)]);
     }
 
     /** Pares del lote que siguen en recepción: lo que falta por ubicar. */

@@ -83,7 +83,7 @@ export class LabelPdfService {
         // ECOMM-208: Etiquetas ya no emite códigos nuevos: los códigos nacen al registrar un ingreso en Bodega.
         if (input.reprintBatch == null) throw new UserInputError(NEW_CODES_DISABLED);
         if (typeof input.reprintBatch !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(input.reprintBatch)) throw new UserInputError('El lote de etiquetas no es válido.');
-        const batch = await this.labelCodes.batchSummary(ctx, input.reprintBatch);
+        const batch = await this.labelCodes.batchSummary(ctx, input.reprintBatch, input.onlyReception === true);
         if (!batch) throw new UserInputError('El lote de etiquetas no existe en este almacén.');
         // El dashboard envía todas las variantes del producto; solo cuentan las que llevan etiquetas.
         const items = input.items.filter((item: any) => item.quantity > 0);
@@ -113,24 +113,32 @@ export class LabelPdfService {
     }
 
     /**
-     * ECOMM-205: un PDF con los QR ya emitidos de varios ingresos (uno por variante, como los de la tabla de
-     * combinaciones). Cada variante con etiquetas debe tener su ingreso y no puede pedir más pares de los que tiene.
-     * Cada ingreso deja su registro de impresión. El lote del trabajo no emite códigos.
+     * ECOMM-205: un PDF con los QR ya emitidos de varios ingresos (como los de la tabla de combinaciones). Cada variante
+     * con etiquetas debe tener su ingreso y no puede pedir más pares de los que tiene. ECOMM-212: una variante puede tener
+     * varios ingresos; se llenan en orden. Con `onlyReception`, solo las cajas sin percha. Cada ingreso deja su registro de impresión. El lote del trabajo no emite códigos.
      */
     private async receiptBatches(ctx: RequestContext, input: any) {
         const entries = input.reprintBatches;
         if (!Array.isArray(entries) || !entries.length || entries.length > MAX_REPRINT_BATCHES
+            || new Set(entries.map((entry: any) => entry?.batch)).size !== entries.length
             || entries.some((entry: any) => typeof entry?.batch !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(entry.batch))) throw new UserInputError('Los lotes de etiquetas no son válidos.');
-        const byVariant = new Map<string, string>(entries.map((entry: any) => [String(entry.variantId), entry.batch]));
         const items = input.items.filter((item: any) => item.quantity > 0);
         const prints: Array<[string, number]> = [];
         for (const item of items) {
-            const batchId = byVariant.get(String(item.variantId));
-            const batch = batchId ? await this.labelCodes.batchSummary(ctx, batchId) : null;
-            if (!batch || batch.variantId !== String(item.variantId)) throw new UserInputError('Una de las variantes no tiene un ingreso con etiquetas en este almacén.');
-            const pairs = Math.ceil(item.quantity / (item.copiesPerPair === 2 ? 2 : 1));
-            if (pairs > batch.count) throw new UserInputError(`Un ingreso tiene ${batch.count} pares: pide como máximo una etiqueta por par (o dos si imprimes dos por par).`);
-            prints.push([batchId!, item.quantity]);
+            const own: string[] = entries.filter((entry: any) => String(entry.variantId) === String(item.variantId)).map((entry: any) => entry.batch);
+            const perPair = item.copiesPerPair === 2 ? 2 : 1;
+            const pairs = Math.ceil(item.quantity / perPair);
+            let available = 0;
+            for (const batchId of own) {
+                const batch = await this.labelCodes.batchSummary(ctx, batchId, input.onlyReception === true);
+                if (!batch || batch.variantId !== String(item.variantId)) throw new UserInputError('Una de las variantes no tiene un ingreso con etiquetas en este almacén.');
+                const used = Math.min(batch.count, pairs - available);
+                // La última etiqueta de un pedido impar de dos por par no se cuenta dos veces.
+                if (used > 0) prints.push([batchId, Math.min(used * perPair, item.quantity - available * perPair)]);
+                available += batch.count;
+            }
+            if (!own.length) throw new UserInputError('Una de las variantes no tiene un ingreso con etiquetas en este almacén.');
+            if (pairs > available) throw new UserInputError(`${own.length === 1 ? 'Un ingreso tiene' : 'Los ingresos de una variante tienen'} ${available} pares: pide como máximo una etiqueta por par (o dos si imprimes dos por par).`);
         }
         // Se registra solo cuando todos los ingresos pasaron la revisión.
         for (const [batchId, labels] of prints) await this.labelCodes.recordPrint(ctx, batchId, labels);
@@ -209,11 +217,11 @@ export class LabelPdfService {
             const toMmX = metrics.labelWidthMm / (input.draft.widthMm * 4);
             const toMmY = metrics.labelHeightMm / (input.draft.heightMm * 4);
             const capacity = input.layout.columns * input.layout.rows;
-            // ECOMM-205: con varios ingresos, cada variante imprime los QR de su propio lote desde el primero.
-            const ownBatch = new Map<string, string>((input.reprintBatches ?? []).map((entry: any) => [String(entry.variantId), entry.batch]));
+            // ECOMM-205: con ingresos, cada variante imprime los QR de los suyos desde el primero (ECOMM-212: de uno o varios).
+            const receipts: Array<{ variantId: string; batch: string }> = input.reprintBatches ?? (input.reprintBatch ? input.items.map((item: any) => ({ variantId: item.variantId, batch: input.reprintBatch })) : []);
             // ECOMM-208: códigos que salen en este PDF, para anotar su primera impresión al terminar.
             const printedCodes: number[] = [];
-            const printedBatches = new Set<string>(input.reprintBatch ? [input.reprintBatch] : []);
+            const printedBatches = new Set<string>();
             for (const item of input.items) {
                 if (!item.quantity) continue;
                 const raw = await this.variants.findOne(ctx, item.variantId, ['product', 'product.featuredAsset', 'featuredAsset', 'options.group', 'options.translations']);
@@ -225,7 +233,7 @@ export class LabelPdfService {
                 const base = await renderLabelBase(draft, variant, { barcode: `data:image/png;base64,${sampleBarcode}` });
                 const baseImage = openImage(Buffer.from(base.image.split(',')[1], 'base64'));
                 const perPair = item.copiesPerPair === 2 ? 2 : 1;
-                const receiptBatch = ownBatch.get(String(item.variantId));
+                const receiptBatches = receipts.filter(entry => String(entry.variantId) === String(item.variantId)).map(entry => entry.batch);
                 const pairs = Math.ceil(item.quantity / perPair);
                 let labels: Array<{ code: string; barcode: string }>;
                 if (input.pairPrint) {
@@ -234,10 +242,22 @@ export class LabelPdfService {
                     if (own.length < pairs) throw new UserInputError('Cambiaron las cajas de Bodega mientras se generaba el PDF. Vuelve a pedir la vista previa.');
                     printedCodes.push(...own.map(label => label.id));
                     labels = own;
+                } else if (receiptBatches.length) {
+                    labels = [];
+                    for (const batch of receiptBatches) {
+                        const missing = pairs - labels.length;
+                        if (missing <= 0) break;
+                        const own = await this.labelCodes.receiptLabels(ctx, batch, input.onlyReception === true, missing);
+                        if (own) { labels.push(...own); printedCodes.push(...own.map(label => label.id)); continue; }
+                        // Un lote que no es de un ingreso (el de un reemplazo de QR): sus códigos ya emitidos.
+                        const summary = await this.labelCodes.batchSummary(ctx, batch);
+                        labels.push(...await this.labelCodes.issueLabels(ctx, variant.id, batch, 0, Math.min(missing, summary?.count ?? 0)));
+                        printedBatches.add(batch);
+                    }
+                    if (labels.length < pairs) throw new UserInputError('Cambiaron las cajas del ingreso mientras se generaba el PDF. Vuelve a abrir las etiquetas desde Bodega.');
                 } else {
-                    labels = await this.labelCodes.issueLabels(ctx, variant.id, receiptBatch ?? input.batchCode, receiptBatch ? 0 : pairIndex, pairs);
-                    if (receiptBatch) printedBatches.add(receiptBatch);
-                    else pairIndex += labels.length;
+                    labels = await this.labelCodes.issueLabels(ctx, variant.id, input.batchCode, pairIndex, pairs);
+                    pairIndex += labels.length;
                 }
                 let qrImage: Buffer | null = null;
                 let barcodeImage: Buffer | null = null;

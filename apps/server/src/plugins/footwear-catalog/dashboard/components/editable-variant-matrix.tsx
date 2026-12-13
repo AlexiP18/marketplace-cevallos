@@ -5,7 +5,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { usePriceTax } from './price-tax';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, Filter, Layers, ListChecks, Loader2, PackagePlus, Pin, Trash2, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useActionToast } from '../../../shared/dashboard/action-toast';
 import { MAX_REPRINT_BATCHES, receiptReprintSearch, type ReceiptReprintEntry } from '../../../labeling/shared/receipt-reprint';
 import { ConfirmDialog } from '../../../shared/dashboard/confirm-dialog';
@@ -14,10 +14,10 @@ import { StockCell } from './variant-matrix-table';
 import {
     createFootwearVariantDocument,
     deleteFootwearVariantsDocument,
-    fetchVariants,
     stockSplit,
     stockTitle,
     useShelfLocations,
+    useVariantGrid,
     type Color,
 } from './variant-matrix-model';
 import {
@@ -211,10 +211,7 @@ export function EditableFootwearVariantMatrix() {
             try { return (await api.query(shelvesListQuery) as { warehouseShelves: Shelf[] }).warehouseShelves.filter(shelf => shelf.active); } catch { return null; }
         },
     });
-    const { data: variants, isLoading, error, refetch } = useQuery({
-        queryKey: ['footwear-variant-matrix', productId],
-        queryFn: () => fetchVariants(productId),
-    });
+    const { data: variants, isLoading, error, refetch } = useVariantGrid(productId);
     const [quantities, setQuantities] = useState<Record<string, string>>({});
     const [shelfId, setShelfId] = useState('');
     const [saving, setSaving] = useState(false);
@@ -245,6 +242,11 @@ export function EditableFootwearVariantMatrix() {
     const { tax: priceTax } = usePriceTax();
     useActionToast(message, setMessage, 'success');
     useActionToast(failure, setFailure, 'error');
+    // ECOMM-212: la lista conserva su identidad entre renders, así `variantForCell` reutiliza su índice al escribir.
+    const gridVariants = useMemo<Array<GridVariant & { sku: string; split: ReturnType<typeof stockSplit> }>>(() => (variants ?? []).map(variant => {
+        const split = stockSplit(variant.stockLevels, shelfLocations);
+        return { id: variant.id, sku: variant.sku, optionIds: variant.optionIds, stock: split.sellable, split };
+    }), [variants, shelfLocations]);
 
     if (setup.status === 'loading' || isLoading) return <p className="py-6 text-sm text-muted-foreground">Cargando variantes…</p>;
     if (setup.status === 'missing') return <p className="py-6 text-sm text-muted-foreground">Configura {setup.missing.join(', ')} en la ficha del producto para armar sus combinaciones.</p>;
@@ -259,10 +261,6 @@ export function EditableFootwearVariantMatrix() {
     const sizes = setup.sizes;
     const allRows = gridRows(setup.colors, setup.uppers, setup.soles);
     const colorsOfRow = new Map(setup.colors.map(color => [color.id, color.colors]));
-    const gridVariants: Array<GridVariant & { sku: string; split: ReturnType<typeof stockSplit> }> = (variants ?? []).map(variant => {
-        const split = stockSplit(variant.stockLevels, shelfLocations);
-        return { id: variant.id, sku: variant.sku, optionIds: variant.options.map(option => option.id), stock: split.sellable, split };
-    });
     const rowVariants = (row: GridRow) => sizes.flatMap(size => { const variant = variantForCell(gridVariants, cellOptionIds(row, size)); return variant ? [variant] : []; });
     // ECOMM-204: una fila quitada de la tabla vuelve a verse si tiene variantes (su stock no desaparece).
     const rows = chosenRows(allRows, choice, sizes, gridVariants).filter(row => !excluded.has(row.key) || rowVariants(row).length > 0);
@@ -278,6 +276,7 @@ export function EditableFootwearVariantMatrix() {
     const paged = pageOf(view.rows, page, pageSize);
     // El ingreso y el resumen cuentan todas las filas elegidas; la tabla y su pie, solo lo que dejan ver los filtros.
     const totals = gridTotals(rows, chosenSizes, quantities, applies);
+    const invalidCells = new Set(totals.invalid);
     const viewTotals = gridTotals(view.rows, view.sizes, quantities, applies);
     const summary = gridSummary(rows, chosenSizes, gridVariants, quantities, applies);
     const inGrid = new Set(allRows.flatMap(row => sizes.map(size => variantForCell(gridVariants, cellOptionIds(row, size))?.id)).filter(Boolean));
@@ -317,6 +316,7 @@ export function EditableFootwearVariantMatrix() {
 
     async function refreshAll() {
         await refetch();
+        await queryClient.invalidateQueries({ queryKey: ['footwear-variant-matrix', productId] });
         await queryClient.invalidateQueries({ queryKey: ['footwear-color-options', productId] });
         await queryClient.invalidateQueries({ queryKey: ['DetailPage', 'product', productId] });
         await queryClient.invalidateQueries({ queryKey: ['footwear-inventory-matrix'] });
@@ -431,6 +431,7 @@ export function EditableFootwearVariantMatrix() {
             setExcluded(current => new Set([...current, ...keys]));
             setSelectedRows(current => { const next = new Set(current); keys.forEach(key => next.delete(key)); return next; });
             await refetch();
+            await queryClient.invalidateQueries({ queryKey: ['footwear-variant-matrix', productId] });
             await queryClient.invalidateQueries({ queryKey: ['footwear-inventory-matrix'] });
             setMessage(`Eliminaste ${ids.length === 1 ? '1 variante' : `${ids.length} variantes`} y ${keys.length === 1 ? 'su fila salió' : 'sus filas salieron'} de la tabla.`);
         } catch (deleteError) {
@@ -571,12 +572,12 @@ export function EditableFootwearVariantMatrix() {
                                 if (!applies(row, size)) return <td key={size.id} className="px-1 py-1.5 text-center align-middle text-muted-foreground" title="Esta combinación no se fabrica en esta talla">
                                     <span aria-hidden="true">—</span><span className="sr-only">{label(row)}, talla {size.name}: no se fabrica en esta talla</span>
                                 </td>;
-                                const variant = gridVariants.find(item => item.id === variantForCell(gridVariants, cellOptionIds(row, size))?.id);
+                                const variant = variantForCell(gridVariants, cellOptionIds(row, size));
                                 // ECOMM-204: con «Sin existencias», la talla con pares en percha queda vacía en esta fila.
                                 if (view.withStock(row, size)) return <td key={size.id} className="px-1 py-1.5 text-center align-middle text-muted-foreground" title="Tiene pares en percha; quita «Sin existencias» para verla">
                                     <span aria-hidden="true">·</span><span className="sr-only">{label(row)}, talla {size.name}: tiene {variant?.split.sellable ?? 0} en percha</span>
                                 </td>;
-                                const invalid = totals.invalid.includes(key);
+                                const invalid = invalidCells.has(key);
                                 return <td key={size.id} className="px-1 py-1.5 text-center align-top">
                                     <input inputMode="numeric" pattern="[0-9]*" value={quantities[key] ?? ''} placeholder="0" disabled={busy}
                                         onChange={event => setCell(key, event.target.value)} aria-invalid={invalid || undefined}

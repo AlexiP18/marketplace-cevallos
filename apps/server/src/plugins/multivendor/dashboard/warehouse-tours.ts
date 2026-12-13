@@ -219,13 +219,13 @@ export const WAREHOUSE_TOURS: Tour[] = [
             {
                 targets: ['[data-tour="place-boxes"]'],
                 title: 'Ubicar las cajas',
-                text: 'Escanea la percha, elige el nivel y la columna, y escanea cada caja. Desde ahí se venden.',
+                text: 'Este botón abre el lector: escanea la percha, elige el nivel y la columna, y escanea cada caja. Los pares que esperan percha aparecen en la lista de abajo.',
                 side: 'bottom',
             },
             {
                 targets: ['[data-tour="located-stock"]'],
                 title: 'Existencias ubicadas',
-                text: 'Lo que hay en cada percha. Cada movimiento queda en el kardex.',
+                text: 'Abre la lista de lo que hay en cada percha y busca dónde está un par. Cada movimiento queda en el kardex.',
                 side: 'bottom',
             },
         ],

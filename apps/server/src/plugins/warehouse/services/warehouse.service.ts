@@ -16,6 +16,7 @@ import { WarehousePickScan } from '../entities/warehouse-pick-scan.entity';
 import { WarehouseOrderOperation } from '../entities/warehouse-order-operation.entity';
 import { WarehouseReceptionArea, type HoldingAreaKind } from '../entities/warehouse-reception-area.entity';
 import { WarehousePairService } from './warehouse-pair.service';
+import { WarehouseProductInfoService } from './warehouse-product-info.service';
 import { PAIR_STATES, type PairState } from '../entities/warehouse-pair.entity';
 import { isIsolated, pairStateAdvice, parseShelfScan } from '../pair-states';
 import { comparePositions, normalizeShelfLayout, positionCode, positionFits, validatePosition, type ShelfLayout } from '../shelf-layout';
@@ -67,6 +68,7 @@ export class WarehouseService {
         private shipping: MarketplaceShippingService,
         private community: CommunityShipmentService,
         private pairs: WarehousePairService,
+        private productInfo: WarehouseProductInfoService,
     ) {}
 
     private async operationalOrder(ctx: RequestContext, orderId: ID, lock = false) {
@@ -701,11 +703,11 @@ export class WarehouseService {
               WHERE p."channelId" = $1 AND p."stockLocationId" = $2 AND p.state IN ('EN_PERCHA', 'ALISTADO')
               GROUP BY 1, 2, 3, 4, 5
               ORDER BY p."shelfLevel" DESC NULLS LAST, p."shelfColumn" NULLS LAST, v.sku`, [Number(profile.channel.id), Number(shelf.stockLocation.id), ctx.languageCode]);
-        return rows.map(row => ({
+        return this.productInfo.attach(ctx, rows.map(row => ({
             variantId: String(row.variantId), sku: String(row.sku), variantName: String(row.variantName),
             level: row.level == null ? null : Number(row.level), column: row.column == null ? null : Number(row.column),
             pairs: Number(row.pairs), picked: Number(row.picked), relocation: Number(row.relocation),
-        }));
+        })));
     }
 
     /** ECOMM-205: pares por reubicar (liberados de un pedido cancelado). */
@@ -846,7 +848,7 @@ export class WarehouseService {
             JOIN "product_variant_channels_channel" vc ON vc."productVariantId" = variant."id" AND vc."channelId" = $1
             JOIN "stock_location" location ON location."id" = level."stockLocationId"
             LEFT JOIN "warehouse_shelf" shelf ON shelf."stockLocationId" = location."id"
-            WHERE shelf."id" IS NULL AND level."stockOnHand" > 0
+            WHERE shelf."id" IS NULL AND level."stockOnHand" > 0 AND variant."deletedAt" IS NULL
                 AND NOT EXISTS (SELECT 1 FROM "warehouse_reception_area" reception WHERE reception."stockLocationId" = location."id")
                 AND EXISTS (SELECT 1 FROM "stock_location_channels_channel" own WHERE own."stockLocationId" = location."id" AND own."channelId" IN ($1, $2))
                 AND NOT EXISTS (SELECT 1 FROM "stock_location_channels_channel" other WHERE other."stockLocationId" = location."id" AND other."channelId" NOT IN ($1, $2))
@@ -860,14 +862,20 @@ export class WarehouseService {
         const shelf = await this.shelf(ctx, profile, input.shelfId);
         const variant = await this.variant(ctx, input.variantId);
         if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 100000) throw new UserInputError('Indica una cantidad válida de pares.');
-        const source = await this.connection.getRepository(ctx, StockLocation).findOne({ where: { id: input.sourceLocationId }, relations: ['channels'] });
+        const source = await this.legacyLocation(ctx, input.sourceLocationId);
+        const { incomingMovementId: _movement, ...result } = await this.transfer(ctx, variant.id, source, shelf, input.quantity, `Ubicación de stock anterior desde ${source.name}`);
+        return result;
+    }
+
+    /** Ubicación anterior sin percha del canal activo (o del canal por defecto). Pública solo para el dominio de Bodega. */
+    async legacyLocation(ctx: RequestContext, locationId: ID) {
+        const source = await this.connection.getRepository(ctx, StockLocation).findOne({ where: { id: locationId }, relations: ['channels'] });
         const defaultChannel = await this.channels.getDefaultChannel(ctx);
         if (!source || !source.channels.length || source.channels.some(channel => ![String(ctx.channelId), String(defaultChannel.id)].includes(String(channel.id))) ||
             await this.connection.getRepository(ctx, WarehouseShelf).findOne({ where: { stockLocation: { id: source.id } } })) {
             throw new UserInputError('El origen debe ser una ubicación anterior sin percha.');
         }
-        const { incomingMovementId: _movement, ...result } = await this.transfer(ctx, variant.id, source, shelf, input.quantity, `Ubicación de stock anterior desde ${source.name}`);
-        return result;
+        return source;
     }
 
     async move(ctx: RequestContext, input: MoveInput) {
@@ -1007,7 +1015,9 @@ export class WarehouseService {
         const pair = await this.pairs.lock(ctx, label.id);
         if (!pair) throw new UserInputError('Esta etiqueta no tiene un par registrado en Bodega: se imprimió sin un ingreso o es de stock anterior. Serializa ese stock en «Pares sin QR» y usa las etiquetas nuevas.');
         const variant = await this.variant(ctx, pair.productVariantId);
-        const result = (alreadyThere: boolean) => ({ code: label.code, variantId: variant.id, sku: variant.sku, shelfCode: shelf.code, position: positionCode(position), state: pair.state, alreadyThere });
+        // ECOMM-212: la ficha del calzado acompaña cada lectura.
+        const product = (await this.productInfo.forVariants(ctx, [variant.id])).get(String(variant.id)) ?? null;
+        const result = (alreadyThere: boolean) => ({ code: label.code, variantId: variant.id, sku: variant.sku, shelfCode: shelf.code, position: positionCode(position), state: pair.state, alreadyThere, product });
         if (pair.state === 'EN_PERCHA' && pair.stockLocationId === Number(shelf.stockLocation.id)) {
             const samePosition = pair.shelfLevel === position.level && pair.shelfColumn === position.column;
             if (samePosition && !pair.relocationPendingAt) return result(true);
@@ -1051,7 +1061,7 @@ export class WarehouseService {
 
     async receipts(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
-        return { receipts: await this.pairs.receipts(ctx), inReception: await this.pairs.inReception(ctx) };
+        return { receipts: await this.productInfo.attach(ctx, await this.pairs.receipts(ctx)), inReception: await this.pairs.inReception(ctx) };
     }
 
     async adjust(ctx: RequestContext, input: StockInput) {

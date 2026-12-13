@@ -1,8 +1,9 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard, useChannel, useQueryClient } from '@vendure/dashboard';
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Footprints, MapPin, Phone, QrCode, Search, UserRound, XCircle } from 'lucide-react';
+import { CalendarDays, Check, MapPin, Phone, QrCode, Search, UserRound, XCircle } from 'lucide-react';
 import { matchesPickOrder, PICK_STATUS_LABELS, pickComplete, pickDate, pickSummary, pickTarget, sortPickOrders, type PickStatus } from './pick-orders';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
+import { ShoeThumb } from './product-info';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import {
     fieldClass,
@@ -24,14 +25,6 @@ const STATUS_STYLES: Record<PickStatus, string> = {
 
 type PickLine = PickOrder['lines'][number];
 const lineName = (line: PickLine) => `${line.productName || line.sku}${line.productCode ? ` (${line.productCode})` : ''}`;
-
-/** ECOMM-169: foto del calzado; sin foto (o si no carga), un icono del mismo tamaño. */
-function ShoeThumb({ src, alt, size = 'md' }: { src?: string | null; alt: string; size?: 'sm' | 'md' | 'lg' }) {
-    const [failed, setFailed] = useState(false);
-    const box = size === 'sm' ? 'size-8' : size === 'lg' ? 'size-16' : 'size-11';
-    if (!src || failed) return <span className={`grid ${box} shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground`} role="img" aria-label={`${alt} (sin foto)`}><Footprints className="size-4" aria-hidden="true" /></span>;
-    return <img src={`${src}${src.includes('?') ? '&' : '?'}preset=thumb`} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`${box} shrink-0 rounded-md border bg-white object-contain p-0.5`} data-shoe-photo />;
-}
 
 /** ECOMM-180: talla, color, capellada y suela del par, cada uno con su nombre, para identificarlo en la percha. */
 const ATTRIBUTE_LABELS = [['talla', 'Talla'], ['color', 'Color'], ['capellada', 'Capellada'], ['suela', 'Suela']] as const;

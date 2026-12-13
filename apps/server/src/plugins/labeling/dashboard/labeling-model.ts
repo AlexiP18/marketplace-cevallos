@@ -481,6 +481,9 @@ export function readReceiptReprints(search: string): ReceiptReprint[] {
     return single ? [single] : [];
 }
 
+/** ECOMM-212: `solo=recepcion` imprime nada más las cajas del ingreso que no tienen percha. */
+export const readOnlyReception = (search: string) => (new URLSearchParams(search).get('solo') ?? '').replace(/"/g, '') === 'recepcion';
+
 export const reprintVariantQuery = `query ReceiptReprintVariant($id: ID!) { productVariant(id: $id) { id sku product { id name customFields { codigo } } } }`;
 
 /** ECOMM-205: impresiones anteriores del ingreso, para avisar antes de reimprimir. */

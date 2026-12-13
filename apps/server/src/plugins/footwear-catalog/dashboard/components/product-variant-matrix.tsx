@@ -25,7 +25,7 @@ export function useRefreshAfterProductSave(productId: string | undefined) {
     useEffect(() => {
         if (!stamp || stamp === seen.current) return;
         seen.current = stamp;
-        for (const key of [['footwear-color-options', productId], ['footwear-variant-matrix', productId], ['productOptionGroups', productId], ['footwear-inventory-matrix']]) {
+        for (const key of [['footwear-color-options', productId], ['footwear-variant-matrix', productId], ['footwear-variant-grid', productId], ['productOptionGroups', productId], ['footwear-inventory-matrix']]) {
             void client.invalidateQueries({ queryKey: key });
         }
     }, [stamp, productId, client]);

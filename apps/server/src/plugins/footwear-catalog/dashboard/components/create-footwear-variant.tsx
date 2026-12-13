@@ -16,6 +16,7 @@ import {
     optionGroupMatches,
     rangeForSize,
     sizesFromRanges,
+    useVariantGrid,
     type VariantOptionKind,
 } from './variant-matrix-model';
 
@@ -31,6 +32,8 @@ export function useFootwearVariantOptions() {
         queryFn: () => api.query(colorOptionsDocument, { id: productId }),
     });
     const product = data?.product;
+    // ECOMM-212: las opciones en uso salen de la consulta ligera de variantes; sin ella no se retira ninguna opción.
+    const { data: variants, error: variantsError } = useVariantGrid(productId);
     const { vocabulary } = useWorkshopVocabulary();
     const ranges = vocabulary.ranges;
     const groupFor = (kind: VariantOptionKind) => product?.optionGroups.find(group => optionGroupMatches(group.code, kind));
@@ -71,7 +74,7 @@ export function useFootwearVariantOptions() {
     ] : [];
 
     const missingConfiguration = optionSetups.filter(setup => !setup.options.length);
-    const usedOptionIds = new Set(product?.variants.flatMap(variant => variant.options.map(option => option.id)) ?? []);
+    const usedOptionIds = new Set(variants?.flatMap(variant => variant.optionIds) ?? []);
     const needsSync = !missingConfiguration.length && optionSetups.some(setup => {
         const group = groupFor(setup.kind);
         if (!group) return true;
@@ -82,10 +85,10 @@ export function useFootwearVariantOptions() {
     const syncKey = JSON.stringify({ productId, setups: optionSetups, groups: product?.optionGroups, used: [...usedOptionIds] });
 
     useEffect(() => {
-        if (!product || !needsSync || lastSyncAttempt.current === syncKey) return;
+        if (!product || !variants || !needsSync || lastSyncAttempt.current === syncKey) return;
         lastSyncAttempt.current = syncKey;
         void prepareVariantOptions();
-    }, [syncKey, needsSync]);
+    }, [syncKey, needsSync, Boolean(variants)]);
 
     async function prepareVariantOptions() {
         if (!product) return;
@@ -150,7 +153,7 @@ export function useFootwearVariantOptions() {
     const soleGroup = groupFor('suela');
     const colors = (colorGroup?.options ?? []).filter(option => colorsByCode.has(option.code))
         .map(option => ({ id: option.id, name: option.name, colors: colorsByCode.get(option.code)!, ranges: rangesByCode.get(option.code) ?? [] }));
-    const status: 'loading' | 'missing' | 'syncing' | 'error' | 'ready' = !product ? 'loading'
+    const status: 'loading' | 'missing' | 'syncing' | 'error' | 'ready' = !product || (!variants && !variantsError) ? 'loading'
         : missingConfiguration.length ? 'missing'
         : syncError ? 'error'
         : needsSync || configuringOptions ? 'syncing'
