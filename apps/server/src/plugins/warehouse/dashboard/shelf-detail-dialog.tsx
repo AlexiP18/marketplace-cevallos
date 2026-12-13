@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { layoutSummary, positionCode, positionText, shelfDiagram, type ShelfPosition } from '../shelf-layout';
 import { ShelfDesigner } from './shelf-designer';
 import { ShelfDiagram } from './shelf-diagram';
+import { ShelfPositionPlacement } from './shelf-position-placement';
 import { shelfProductsQuery, useWarehouseQuery, type Shelf, type ShelfCell, type ShelfProduct } from './warehouse-queries';
 
 /** ECOMM-209: detalle de una percha: sus características, su diagrama y los productos que tiene, con su posición. */
@@ -46,7 +47,8 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
                     </div>
                     <div className="min-w-0 space-y-2">
                         <ShelfDiagram layout={shelf} cells={cells} onPick={pick} picked={picked} />
-                        <p className="text-xs text-muted-foreground">Pulsa un cuadro para ver solo sus productos.{diagram.loose > 0 ? ` ${diagram.loose === 1 ? '1 caja no tiene' : `${diagram.loose} cajas no tienen`} posición elegida.` : ''}</p>
+                        <p className="text-xs text-muted-foreground">{picked ? 'Pulsa otro cuadro para cambiar de lugar, o el mismo para soltarlo.' : 'Pulsa un cuadro para ubicar cajas en ese lugar y ver solo sus productos.'}{diagram.loose > 0 ? ` ${diagram.loose === 1 ? '1 caja no tiene' : `${diagram.loose} cajas no tienen`} posición elegida.` : ''}</p>
+                        {picked && <PermissionGuard requires="ReadProduct"><ShelfPositionPlacement shelf={shelf} position={picked} /></PermissionGuard>}
                     </div>
                 </div>
                 <section aria-labelledby="shelf-products-title" className="space-y-2">
@@ -63,7 +65,7 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
                             <td className="p-2 whitespace-nowrap">{positionCode(row) || 'Sin posición'}</td>
                             <td className="p-2 text-right font-medium tabular-nums">{row.pairs}{row.picked > 0 && <span className="block text-xs font-normal text-muted-foreground">{row.picked} en alistamiento</span>}{row.relocation > 0 && <span className="block text-xs font-normal text-muted-foreground">{row.relocation} por reubicar</span>}</td>
                         </tr>)}</tbody></table></div>
-                        : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{picked ? 'No hay cajas en este lugar.' : 'La percha está vacía. Ubica cajas en la pestaña «Ubicar cajas escaneando».'}</p>)}
+                        : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{picked ? 'No hay cajas en este lugar.' : 'La percha está vacía. Pulsa un cuadro del diagrama para ubicar cajas.'}</p>)}
                 </section>
             </div>}
         </DialogContent>

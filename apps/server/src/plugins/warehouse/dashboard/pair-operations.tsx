@@ -1,7 +1,8 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, useChannel, useQueryClient } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
+import { scanOk, scanRejected } from '../../shared/dashboard/scan-feedback';
 import {
     fieldClass, messageOf, newRequestKey, placePairMutation, receiptsQuery, relocationTasksQuery, reprintSearch, serializationQuery, serializeMutation, shelfFromInput, shelvesQuery, useWarehouseQuery,
     type PairPlacement, type ReceiptRecord, type ReceiptResult, type ReceptionStock, type RelocationTask, type SerializationRow, type Shelf,
@@ -40,7 +41,6 @@ export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onCl
  * hasta cambiarla. Funciona con la cámara, con un lector USB o Bluetooth (que teclea el código y Enter) o tecleando.
  */
 export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: { presetCode?: string; onPresetUsed?: () => void; /** ECOMM-209: con la pestaña oculta, la cámara se apaga. */ active?: boolean }) {
-    const refresh = useRefreshPairs();
     const { data: shelvesData } = useWarehouseQuery<{ warehouseShelves: Shelf[] }>('warehouse-shelves', shelvesQuery);
     const shelves = (shelvesData?.warehouseShelves ?? []).filter(shelf => shelf.active);
     const pairInput = useRef<HTMLInputElement>(null);
@@ -51,9 +51,7 @@ export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: {
     const [level, setLevel] = useState('');
     const [column, setColumn] = useState('');
     const [pair, setPair] = useState('');
-    const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const [log, setLog] = useState<PairPlacement[]>([]);
     const columns = shelf && level ? levelColumns(shelf, Number(level)) : 0;
     const simple = shelf ? isSimpleShelf(shelf) : false;
     const positionReady = Boolean(shelf) && (simple || shelf!.levels === 1 && !columns || (Boolean(level) && (!columns || Boolean(column))));
@@ -83,28 +81,13 @@ export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: {
         window.setTimeout(() => shelfInput.current?.focus(), 0);
     }
 
-    async function place(code = pair) {
-        if (busy) return;
-        if (!shelf) { shelfInput.current?.focus(); return; }
-        if (!positionReady) { levelInput.current?.focus(); return; }
-        if (!code.trim()) { pairInput.current?.focus(); return; }
-        setBusy(true); setError('');
-        try {
-            const result = (await api.mutate(placePairMutation, { input: { code: code.trim(), shelf: shelf.scanCode, level: level ? Number(level) : null, column: column ? Number(column) : null } }) as { placeWarehousePair: PairPlacement }).placeWarehousePair;
-            setLog(current => [result, ...current].slice(0, 8));
-            setPair('');
-            pairInput.current?.focus();
-            // Las tablas se recargan sin bloquear: con un lector USB la siguiente caja llega enseguida.
-            void refresh();
-        } catch (cause) { setError(messageOf(cause)); } finally { setBusy(false); }
-    }
     const onShelfKey = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') { event.preventDefault(); chooseShelf(); } };
-    const submit = (event: FormEvent) => { event.preventDefault(); void place(); };
+    const target = shelf && positionReady ? { shelf: shelf.scanCode, level: level ? Number(level) : null, column: column ? Number(column) : null } : null;
     const where = shelf ? `${shelf.code}${level ? ` · ${positionText({ level: Number(level), column: column ? Number(column) : null })}` : ''}` : '';
 
     return <Card data-pair-placement><CardHeader><CardTitle>Ubicar cajas escaneando</CardTitle></CardHeader><CardContent className="space-y-3">
         <p className="max-w-[65ch] text-sm text-muted-foreground">Escanea la etiqueta de la percha, elige el nivel y la columna donde dejas las cajas y escanea la etiqueta de cada caja (su QR o su código de barras). Una caja en recepción empieza a venderse; una que estaba en otra percha o en otra posición se traslada. El total de existencias no cambia.</p>
-        <form onSubmit={submit} className="space-y-3">
+        <div className="space-y-3">
             {!shelf ? <fieldset className="space-y-2" data-shelf-step><legend className="text-sm font-medium">1. Percha</legend>
                 <p className="text-xs text-muted-foreground">Lee su etiqueta (QR o código de barras), escribe su código o búscala en la lista.</p>
                 <div className="grid items-start gap-3 lg:grid-cols-2">
@@ -128,16 +111,97 @@ export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: {
                     {Array.from({ length: columns }, (_, index) => index + 1).map(value => <option key={value} value={value}>Columna {value}</option>)}
                 </select></label>}
             </fieldset>}
-            {shelf && <div className="space-y-1"><label className="block text-sm font-medium" htmlFor="pair-code">{simple ? '2' : '3'}. Etiqueta de cada caja{positionReady ? ` · van a ${where}` : ''}</label>
-                <p className="text-xs text-muted-foreground" id="pair-code-hint">Lee el QR o el código de barras de la etiqueta de la caja: los dos identifican esa misma caja, así que sirve una pistola lectora 1D o 2D. Con Enter, la caja queda ubicada.</p>
-                <div className="flex flex-wrap items-start gap-2"><input id="pair-code" ref={pairInput} className={`${fieldClass} min-w-0 flex-1 basis-48`} value={pair} onChange={event => setPair(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" disabled={!positionReady} aria-describedby="pair-code-hint" />
-                    <Button type="submit" aria-busy={busy} disabled={!positionReady}>{busy ? 'Ubicando…' : 'Ubicar caja'}</Button></div>
-                {!positionReady && <p className="text-xs text-muted-foreground">Elige primero el nivel{columns ? ' y la columna' : ''}.</p>}
-                {active && positionReady && <CodeScanner manual={false} label="Leer cajas con la cámara" onCode={code => { void place(code); return true; }} />}</div>}
-        </form>
-        {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
-        {!!log.length && <ul aria-live="polite" className="space-y-1 text-sm">{log.map((item, index) => <li key={`${item.code}-${index}`}><span className="font-medium [overflow-wrap:anywhere]">{item.sku}</span> · {item.alreadyThere ? 'ya estaba' : 'ubicada'} en {item.shelfCode}{item.position ? ` ${item.position}` : ''}</li>)}</ul>}
+            {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
+            {/* Sigue montado sin percha elegida para conservar las últimas lecturas al cambiar de percha. */}
+            <div hidden={!shelf}><PairScanner id="pair-code" label={`${simple ? '2' : '3'}. Etiqueta de cada caja${positionReady ? ` · van a ${where}` : ''}`} target={target} waiting={`Elige primero el nivel${columns ? ' y la columna' : ''}.`}
+                value={pair} onChange={setPair} inputRef={pairInput} active={active} /></div>
+        </div>
     </CardContent></Card>;
+}
+
+type PlacementTarget = { shelf: string; level: number | null; column: number | null };
+type PlacementLog = { id: number; code: string; placed?: PairPlacement; error?: string };
+const shortCode = (code: string) => code.length > 14 ? `…${code.slice(-12)}` : code;
+
+/**
+ * ECOMM-211: lectura de cajas para una posición ya elegida; la usan la pestaña «Ubicar cajas escaneando» y el detalle de
+ * la percha. El campo se vacía al leer y las lecturas se envían en orden, así una pistola rápida no pierde cajas. La
+ * cámara sigue abierta entre cajas y marca en rojo la que no se pudo ubicar. Al cambiar de destino se cierra: si siguiera
+ * apuntando a la última caja, la movería sola al lugar nuevo.
+ */
+export function PairScanner({ id, label, target, waiting, value, onChange, inputRef, active = true }: {
+    id: string; label: string;
+    /** Destino de las cajas; `null` mientras falta elegir la posición. */
+    target: PlacementTarget | null;
+    waiting?: string;
+    value: string; onChange: (value: string) => void;
+    inputRef: RefObject<HTMLInputElement | null>;
+    active?: boolean;
+}) {
+    const refresh = useRefreshPairs();
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
+    const reads = useRef(0);
+    const lastByCamera = useRef('');
+    const targetKey = target ? `${target.shelf}|${target.level}|${target.column}` : '';
+    const [pending, setPending] = useState(0);
+    const [error, setError] = useState('');
+    const [log, setLog] = useState<PlacementLog[]>([]);
+
+    async function send(code: string, input: PlacementTarget) {
+        const add = (entry: Omit<PlacementLog, 'id' | 'code'>) => {
+            const item = { id: ++reads.current, code, ...entry };
+            // La cámara puede leer varias veces seguidas un código que no corresponde: se anota una.
+            setLog(current => [item, ...(entry.error && current[0]?.error && current[0].code === code ? current.slice(1) : current)].slice(0, 8));
+        };
+        try {
+            const result = (await api.mutate(placePairMutation, { input: { code, ...input } }) as { placeWarehousePair: PairPlacement }).placeWarehousePair;
+            add({ placed: result }); setError('');
+            // Las tablas se recargan sin bloquear: con un lector USB la siguiente caja llega enseguida.
+            void refresh();
+            return true;
+        } catch (cause) {
+            const message = messageOf(cause);
+            add({ error: message }); setError(`Caja ${shortCode(code)}: ${message}`);
+            return false;
+        } finally { setPending(count => count - 1); }
+    }
+    function place(raw: string): Promise<boolean> {
+        const code = raw.trim();
+        if (!target || !code) { inputRef.current?.focus(); return Promise.resolve(false); }
+        setPending(count => count + 1);
+        const job = queue.current.then(() => send(code, target));
+        queue.current = job;
+        return job;
+    }
+    /** Mientras la caja recién ubicada sigue frente a la cámara, no se vuelve a enviar. */
+    async function placeByCamera(code: string) {
+        const read = `${targetKey}|${code}`;
+        if (lastByCamera.current === read) return undefined;
+        const placed = await place(code);
+        if (placed) lastByCamera.current = read;
+        return placed;
+    }
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        if (!target || !value.trim()) { inputRef.current?.focus(); return; }
+        void place(value).then(ok => ok ? scanOk() : scanRejected());
+        onChange('');
+        inputRef.current?.focus();
+    };
+
+    return <div className="space-y-3" data-pair-scanner>
+        <form onSubmit={submit} className="space-y-1"><label className="block text-sm font-medium" htmlFor={id}>{label}</label>
+            <p className="text-xs text-muted-foreground" id={`${id}-hint`}>Lee el QR o el código de barras de la etiqueta de la caja: los dos identifican esa misma caja, así que sirve una pistola lectora 1D o 2D. Con Enter, la caja queda ubicada.</p>
+            <div className="flex flex-wrap items-start gap-2"><input id={id} ref={inputRef} className={`${fieldClass} min-w-0 flex-1 basis-48`} value={value} onChange={event => onChange(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" disabled={!target} aria-describedby={`${id}-hint`} />
+                <Button type="submit" aria-busy={pending > 0 || undefined} disabled={!target}>{pending ? 'Ubicando…' : 'Ubicar caja'}</Button></div>
+            {!target && waiting && <p className="text-xs text-muted-foreground">{waiting}</p>}
+        </form>
+        {active && target && <CodeScanner key={targetKey} manual={false} continuous label="Leer cajas con la cámara" hint="Apunta a la etiqueta de cada caja, una tras otra" rejectedText={error || undefined} onCode={placeByCamera} />}
+        {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
+        {!!log.length && <ul aria-live="polite" aria-label="Últimas lecturas" className="space-y-1 text-sm">{log.map(item => item.placed
+            ? <li key={item.id}><span className="font-medium [overflow-wrap:anywhere]">{item.placed.sku}</span> · {item.placed.alreadyThere ? 'ya estaba' : 'ubicada'} en {item.placed.shelfCode}{item.placed.position ? ` ${item.placed.position}` : ''}</li>
+            : <li key={item.id} className="text-destructive"><span className="font-medium">No se ubicó</span> la caja {shortCode(item.code)}</li>)}</ul>}
+    </div>;
 }
 
 /**
