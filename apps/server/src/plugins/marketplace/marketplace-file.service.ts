@@ -63,8 +63,12 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
         return job;
     }
     async status(ctx: RequestContext, id: string) {
-        const job = await this.ownedJob(ctx, id);
-        return { id, state: await job.getState(), progress: typeof job.progress === 'number' ? job.progress : 0, message: job.failedReason || null, result: job.returnvalue, downloadUrl: `${this.options.apiOrigin}/admin-api/marketplace-files/${id}` };
+        const owned = await this.ownedJob(ctx, id);
+        const state = await owned.getState();
+        // ECOMM-210: si el trabajo terminó después de leerlo, `owned` aún no tiene el resultado ni el motivo del fallo:
+        // se respondía «completado» con `result: null`. Se vuelve a leer cuando ya se sabe que terminó.
+        const job = state === 'completed' || state === 'failed' ? await this.queue.getJob(id) ?? owned : owned;
+        return { id, state, progress: typeof job.progress === 'number' ? job.progress : 0, message: job.failedReason || null, result: job.returnvalue, downloadUrl: `${this.options.apiOrigin}/admin-api/marketplace-files/${id}` };
     }
     async download(ctx: RequestContext, id: string) {
         const job = await this.ownedJob(ctx, id);

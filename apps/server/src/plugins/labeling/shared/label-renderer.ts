@@ -176,7 +176,17 @@ export function linkForQr(field: string, fields: ReturnType<typeof labelFields>,
     return validLabelLink(value) ?? '';
 }
 
+/**
+ * ECOMM-210: en el Worker la imagen incrustada (`data:`) se abre desde sus bytes con node-canvas. Por la URL, jsdom
+ * recorría el texto completo letra por letra en cada variante: era la mayor parte del tiempo del PDF.
+ */
+async function loadEmbeddedImage(url: string, nodeCanvas: { loadImage(source: Buffer): Promise<HTMLImageElement> }) {
+    return new fabric.Image(await nodeCanvas.loadImage(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')));
+}
+
 function loadImage(url: string) {
+    const nodeCanvas = (fabric as unknown as { nodeCanvas?: { loadImage(source: Buffer): Promise<HTMLImageElement> } }).nodeCanvas;
+    if (nodeCanvas && typeof document === 'undefined' && /^data:image\/[a-z+]+;base64,/.test(url)) return loadEmbeddedImage(url, nodeCanvas);
     return new Promise<fabric.Image>((resolve, reject) => {
         fabric.Image.fromURL(url, image => image ? resolve(image) : reject(new Error('No se pudo cargar una imagen de la etiqueta.')), { crossOrigin: 'anonymous' });
     });
@@ -258,7 +268,7 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
     const width = Math.round(draft.widthMm * 4);
     const height = Math.round(draft.heightMm * 4);
     const element = typeof document === 'undefined' ? null : document.createElement('canvas');
-    const canvas = new fabric.StaticCanvas(element, { width, height, backgroundColor: '#fff' });
+    const canvas = new fabric.StaticCanvas(element, { width, height, backgroundColor: '#fff', renderOnAddRemove: false });
     try {
         const design = JSON.parse(draft.design) as { gridDensity?: number; labelMargin?: number };
         const density = [1, 2, 3, 4].includes(design.gridDensity ?? 1) ? design.gridDensity ?? 1 : 1;
@@ -357,7 +367,7 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                 }
             }
         }
-        canvas.renderAll();
+        // ECOMM-210: `toDataURL` ya dibuja el lienzo; dibujarlo antes, o con cada cambio, repetía el trabajo.
         return { image: canvas.toDataURL({ format: 'png', multiplier: 3 }), qr: placements, barcode: barcodePlacements };
     } finally {
         canvas.dispose();
