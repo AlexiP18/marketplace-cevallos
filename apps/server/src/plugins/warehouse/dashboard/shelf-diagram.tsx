@@ -43,7 +43,7 @@ export function ShelfDiagram({ layout, cells = [], compact = false, counts = tru
                         if (!onPick) return <span key={cell.column ?? 0} className={`${box} ${size} ${tone(cell.pairs)}`} data-shelf-cell={cell.pairs}>{content}</span>;
                         const active = picked?.level === cell.level && picked.column === cell.column;
                         return <button key={cell.column ?? 0} type="button" onClick={() => onPick({ level: cell.level, column: cell.column })} aria-pressed={active} data-shelf-cell={cell.pairs}
-                            aria-label={`${where}: ${boxes(cell.pairs)}${cell.relocation ? `, ${cell.relocation} por reubicar` : ''}. ${active ? 'Quitar el filtro' : 'Ver sus productos'}`}
+                            aria-label={`${where}: ${boxes(cell.pairs)}${cell.relocation ? `, ${cell.relocation} por reubicar` : ''}. ${active ? 'Soltar este lugar' : 'Elegir este lugar'}`}
                             className={`${box} ${size} ${tone(cell.pairs)} cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none aria-pressed:border-solid aria-pressed:border-primary aria-pressed:bg-primary/20`}>{content}</button>;
                     })}
                 {levelControl?.(row.level)}
