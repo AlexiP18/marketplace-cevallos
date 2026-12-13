@@ -107,9 +107,26 @@ export const cellKey = (row: Pick<GridRow, 'key'>, size: GridOption) => `${row.k
 /** Opciones de la variante de una celda, en el orden en que se crean: color, talla, capellada y suela. */
 export const cellOptionIds = (row: GridRow, size: GridOption) => [row.color.id, size.id, row.upper.id, row.sole.id];
 
+/**
+ * ECOMM-212: índice de cada lista de variantes por su conjunto de opciones. La tabla busca la variante de cada celda
+ * varias veces por render: recorrer la lista entera en cada búsqueda bloqueaba la página con cientos de variantes.
+ */
+const variantIndexes = new WeakMap<readonly GridVariant[], Map<string, GridVariant>>();
+const optionsKey = (optionIds: readonly string[]) => [...optionIds].sort().join('|');
+function indexOf<T extends GridVariant>(variants: readonly T[]): Map<string, T> {
+    let index = variantIndexes.get(variants) as Map<string, T> | undefined;
+    if (!index) {
+        index = new Map();
+        // Si dos variantes tienen las mismas opciones, gana la primera, como al recorrer la lista.
+        for (const variant of variants) { const key = optionsKey(variant.optionIds); if (!index.has(key)) index.set(key, variant); }
+        variantIndexes.set(variants, index);
+    }
+    return index;
+}
+
 /** Variante existente con exactamente esas cuatro opciones. */
-export function variantForCell(variants: GridVariant[], optionIds: string[]): GridVariant | undefined {
-    return variants.find(variant => variant.optionIds.length === optionIds.length && optionIds.every(id => variant.optionIds.includes(id)));
+export function variantForCell<T extends GridVariant>(variants: readonly T[], optionIds: string[]): T | undefined {
+    return indexOf(variants).get(optionsKey(optionIds));
 }
 
 /** Texto de una celda a cantidad: vacío es 0; un entero de 0 a 999; cualquier otra cosa es `null` (inválido). */

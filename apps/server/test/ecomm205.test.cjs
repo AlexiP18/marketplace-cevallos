@@ -133,7 +133,9 @@ test('ECOMM-205: un PDF imprime varios ingresos con sus propios QR y registra ca
     await assert.rejects(service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 1 }], reprintBatches: [{ variantId: '11', batch: 'x' }] }), /lotes de etiquetas no son válidos/);
     // Cada variante usa los QR de su propio lote, desde el primero.
     const source = read('src/plugins/labeling/services/label-pdf.service.ts');
-    assert.match(source, /issueLabels\(ctx, variant\.id, receiptBatch \?\? input\.batchCode, receiptBatch \? 0 : pairIndex,/);
+    // ECOMM-212: los de un ingreso salen de sus pares; un lote sin ingreso (reemplazo de QR) sigue usando sus códigos.
+    assert.match(source, /this\.labelCodes\.receiptLabels\(ctx, batch, input\.onlyReception === true, missing\)/);
+    assert.match(source, /issueLabels\(ctx, variant\.id, batch, 0,/);
 });
 
 test('ECOMM-205: el enlace a Etiquetas lleva uno o varios ingresos y se lee sin aceptar datos incompletos', () => {
@@ -141,7 +143,9 @@ test('ECOMM-205: el enlace a Etiquetas lleva uno o varios ingresos y se lee sin 
     const many = reprint.receiptReprintSearch([{ batch: BATCH_A, variantId: '11', pairs: 3 }, { batch: BATCH_B, variantId: '12', pairs: 2 }]);
     assert.deepEqual(many, { lotes: `${BATCH_A}:11:3,${BATCH_B}:12:2` });
     assert.deepEqual(reprint.parseReprintList(many.lotes), [{ batch: BATCH_A, variantId: '11', pairs: 3 }, { batch: BATCH_B, variantId: '12', pairs: 2 }]);
-    assert.deepEqual(reprint.parseReprintList(`${BATCH_A}:11:3,${BATCH_B}:11:2`), [], 'una variante no se repite');
+    // ECOMM-212: una variante puede venir en varios ingresos; lo que no se repite es el ingreso.
+    assert.equal(reprint.parseReprintList(`${BATCH_A}:11:3,${BATCH_B}:11:2`).length, 2);
+    assert.deepEqual(reprint.parseReprintList(`${BATCH_A}:11:3,${BATCH_A}:12:2`), [], 'un ingreso no se repite');
     assert.deepEqual(reprint.parseReprintList(`${BATCH_A}:11:0`), []);
     assert.deepEqual(reprint.parseReprintList('x:11:3'), []);
     const model = read('src/plugins/labeling/dashboard/labeling-model.ts');

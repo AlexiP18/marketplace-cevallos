@@ -36,6 +36,7 @@ import {
     logoNotice,
     overlaps,
     productLabel,
+    readOnlyReception,
     readReceiptReprints,
     reprintVariantQuery,
     batchPrintsQuery,
@@ -138,11 +139,12 @@ export function LabelingPage() {
     const [zoom, setZoom] = useState(100);
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
-    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }>; pairPrint?: { onlyUnprinted: boolean } } | null>(null);
+    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }>; onlyReception?: boolean; pairPrint?: { onlyUnprinted: boolean } } | null>(null);
     // ECOMM-200: al llegar desde un ingreso de Recepción se imprimen los QR ya emitidos de sus pares, no códigos nuevos.
     // ECOMM-205: uno o varios ingresos (la tabla de combinaciones envía todos los de un producto).
     const [reprints, setReprints] = useState<ReceiptReprint[]>(() => readReceiptReprints(window.location.search));
     const reprint = reprints[0] ?? null;
+    const [onlyReception, setOnlyReception] = useState(() => readOnlyReception(window.location.search));
     const reprintPairs = reprints.reduce((sum, entry) => sum + entry.pairs, 0);
     const reprintKey = reprints.map(entry => entry.batch).join(',');
     // ECOMM-205: impresiones anteriores del ingreso (quién y cuándo); cada vista previa queda registrada.
@@ -298,7 +300,7 @@ export function LabelingPage() {
         setPdfPreview(null);
         setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.filter(item => item.quantity > 0).map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.pairPrint ? { pairPrint: previewRequest.pairPrint } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.filter(item => item.quantity > 0).map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.onlyReception ? { onlyReception: true } : {}), ...(previewRequest.pairPrint ? { pairPrint: previewRequest.pairPrint } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
                 .then(result => {
                     if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
                     // ECOMM-205: la impresión quedó registrada; el aviso muestra la cuenta al día.
@@ -320,7 +322,8 @@ export function LabelingPage() {
                 if (!active) return;
                 if (!result.productVariant) { setFailure('La variante de ese ingreso ya no está en este almacén.'); setReprints([]); return; }
                 selectProduct(result.productVariant.product);
-                setQuantities(Object.fromEntries(reprints.map(entry => [entry.variantId, entry.pairs])));
+                // ECOMM-212: una variante puede venir de varios ingresos.
+                setQuantities(reprints.reduce<Record<string, number>>((all, entry) => ({ ...all, [entry.variantId]: (all[entry.variantId] ?? 0) + entry.pairs }), {}));
             })
             .catch(() => { if (active) setFailure('No se pudo cargar la variante del ingreso.'); });
         return () => { active = false; };
@@ -334,6 +337,7 @@ export function LabelingPage() {
 
     function stopReprint() {
         setReprints([]);
+        setOnlyReception(false);
         setQuantities({});
         window.history.replaceState(window.history.state, '', window.location.pathname);
     }
@@ -742,7 +746,7 @@ export function LabelingPage() {
             if (!Number.isInteger(total) || total < 1 || total > 1000 || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 0)) {
                 throw new Error(total > 1000 ? 'Un PDF admite hasta 1000 etiquetas. Quita combinaciones de la tabla o imprime solo las cajas sin imprimir.' : 'No hay cajas para imprimir. Marca combinaciones con cajas en Bodega o elige «Todas las cajas en Bodega».');
             }
-            const request = { draft: draft(), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, pairPrint: reprints.length ? undefined : { onlyUnprinted: printMode === 'unprinted' } };
+            const request = { draft: draft(), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, onlyReception: reprints.length > 0 && onlyReception, pairPrint: reprints.length ? undefined : { onlyUnprinted: printMode === 'unprinted' } };
             const grid = recommendedSheetGrid(request.draft, sheetLayout);
             setAutomaticRows(true);
             setManualColumns(false);
@@ -1008,7 +1012,7 @@ export function LabelingPage() {
             </DialogContent>
         </Dialog>
         {reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-            <p><strong>{batchPrints.length ? 'Reimpresión de QR de bodega.' : 'Etiquetas del ingreso de bodega.'}</strong> Se imprimen los QR vigentes de {reprintPairs === 1 ? 'su par' : `sus ${reprintPairs} pares`}{reprints.length > 1 ? ` (${reprints.length} variantes)` : ''}: no se crean códigos nuevos ni se suma stock. {previousPrintsText(batchPrints)} Cada vista previa queda registrada con tu usuario. Elige la plantilla y pulsa «Vista previa».</p>
+            <p><strong>{batchPrints.length ? 'Reimpresión de QR de bodega.' : 'Etiquetas del ingreso de bodega.'}</strong> Se imprimen los QR vigentes de {reprintPairs === 1 ? 'su par' : `sus ${reprintPairs} pares`}{onlyReception ? ' sin percha' : ''}{reprints.length > 1 ? ` (${new Set(reprints.map(entry => entry.variantId)).size === 1 ? '1 variante' : `${new Set(reprints.map(entry => entry.variantId)).size} variantes`})` : ''}: no se crean códigos nuevos ni se suma stock. {previousPrintsText(batchPrints)} Cada vista previa queda registrada con tu usuario. Elige la plantilla y pulsa «Vista previa».</p>
             {/* ECOMM-208: el botón anterior emitía códigos sin caja. Ahora vuelve a las cajas de Bodega del producto. */}
             <Button type="button" size="sm" variant="outline" onClick={stopReprint}>Elegir otras cajas de Bodega</Button>
         </div>}

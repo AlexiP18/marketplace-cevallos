@@ -1,5 +1,5 @@
 import { toast } from '@vendure/dashboard';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 /**
  * ECOMM-148: el resultado de una acción del dashboard (guardado, error, aprobado…) se muestra como mensaje flotante en la
@@ -13,7 +13,7 @@ export const isErrorText = (text: string) => ERROR_START.test(text.trim());
 
 export const ACTION_TOAST_MS = { success: 5000, error: 8000 } as const;
 
-export function showActionToast(text: string, kind: ToastKind = 'auto', description?: string) {
+export function showActionToast(text: string, kind: ToastKind = 'auto', description?: ReactNode) {
     const clean = text.trim().replace(/^[✓✗]\s*/, '');
     if (!clean) return;
     const error = kind === 'error' || (kind === 'auto' && isErrorText(text));

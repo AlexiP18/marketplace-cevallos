@@ -8,6 +8,8 @@
  * Tras cada paso, los saldos de stock_level cuadran con el kardex y los pares activos de cada percha no superan su stock.
  * ECOMM-205: tareas «por reubicar» al cancelar, aviso en el alistamiento, percha con niveles y columnas (posición, mapa,
  * tabla y cambio de forma protegido), plantilla con código de barras obligatorio y registro de reimpresiones.
+ * ECOMM-212: pares sin percha: lista con la ficha del producto, unión de ingresos con stock sin QR, etiquetas solo de lo
+ * que falta ubicar y rechazo con su asiento.
  */
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -16,7 +18,7 @@ import {once} from 'node:events';
 import {mkdtemp,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {bootstrap,runMigrations,ChannelService,CustomerService,NativeAuthenticationMethod,OrderService,ProductService,ProductVariantService,RequestContextService,StockLevelService,TransactionalConnection,User} from '@vendure/core';
+import {bootstrap,runMigrations,ChannelService,CustomerService,NativeAuthenticationMethod,OrderService,ProductService,ProductVariantService,RequestContextService,StockLocationService,StockLevelService,TransactionalConnection,User} from '@vendure/core';
 import {PasswordCipher} from '@vendure/core/dist/service/helpers/password-cipher/password-cipher';
 import {GlobalFlag} from '@vendure/common/lib/generated-types';
 import {config} from '../src/vendure-config';
@@ -24,6 +26,7 @@ import {MarketplacePlugin} from '../src/plugins/marketplace/marketplace.plugin';
 import {LabelingPlugin} from '../src/plugins/labeling/labeling.plugin';
 import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
+import {WarehouseReceptionService} from '../src/plugins/warehouse/services/warehouse-reception.service';
 import {LabelPdfService} from '../src/plugins/labeling/services/label-pdf.service';
 import {LabelCodeService} from '../src/plugins/labeling/services/label-code.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
@@ -290,6 +293,48 @@ async function main(){
         const prints=await app.get(LabelCodeService).prints(sellerCtx,[first.labelBatchId]);
         assert.deepEqual(prints.map((row:any)=>row.labels),[3,3],'las dos reimpresiones aceptadas del ingreso');
         assert.ok(prints.every((row:any)=>row.actorName));
+
+        // 10. ECOMM-212: pares sin percha. Dos ingresos de la misma variante y stock anterior sin QR se unen, se imprimen y se rechazan.
+        const reception=app.get(WarehouseReceptionService),codes=app.get(LabelCodeService);
+        const pendingOf=async()=>(await reception.pending(sellerCtx)).receipts.filter((row:any)=>String(row.variantId)===String(sibling.id));
+        const one=await tx(c=>warehouse.receive(c,{variantId:sibling.id,quantity:3,reason:'Remisión A',requestKey:`a-${stamp}`}));
+        const two=await tx(c=>warehouse.receive(c,{variantId:sibling.id,quantity:2,reason:'Remisión B',requestKey:`b-${stamp}`}));
+        let waiting=await pendingOf();
+        assert.deepEqual(waiting.map((row:any)=>[String(row.id),row.pending,row.unprinted]),[[String(two.receiptId),2,2],[String(one.receiptId),3,3]]);
+        assert.equal(waiting[0].product?.productName,'Prueba otra talla');
+        const onHand=async(locationId:any)=>Number((await connection.rawConnection.query('SELECT "stockOnHand" n FROM stock_level WHERE "productVariantId"=$1 AND "stockLocationId"=$2',[sibling.id,locationId]))[0]?.n??0);
+        const [{id:receptionId}]=await connection.rawConnection.query(`SELECT "stockLocationId" id FROM warehouse_reception_area WHERE "channelId"=$1 AND kind='RECEPCION'`,[seller.id]);
+        const legacyLocation=await tx(c=>app.get(StockLocationService).create(c,{name:`Anterior ${stamp}`}));
+        await tx(c=>warehouse.adjustStock(c,sibling.id,legacyLocation.id,4));
+        assert.deepEqual((await reception.pending(sellerCtx)).legacy.filter((row:any)=>String(row.variantId)===String(sibling.id)).map((row:any)=>row.onHand),[4]);
+        const mergeInput={receiptIds:[String(one.receiptId),String(two.receiptId)],legacy:[{variantId:sibling.id,sourceLocationId:legacyLocation.id}],name:'Remisión unida',requestKey:`union-${stamp}`};
+        const group=await tx(c=>reception.merge(c,mergeInput));
+        assert.equal(group.receipts,3);
+        assert.deepEqual([await onHand(legacyLocation.id),await onHand(receptionId)],[0,9],'el stock sin QR pasa a recepción sin cambiar el total');
+        await tx(c=>reception.merge(c,mergeInput));
+        waiting=await pendingOf();
+        assert.deepEqual([waiting.length,waiting.reduce((sum:number,row:any)=>sum+row.pending,0)],[3,9],'repetir la unión no emite otros QR');
+        assert.equal(new Set(waiting.map((row:any)=>row.groupId)).size,1);assert.equal(waiting[0].groupName,'Remisión unida');
+        await assert.rejects(tx(c=>reception.merge(c,{receiptIds:[String(first.receiptId),'999999999'],name:'Otra',requestKey:`otra-${stamp}`})),/no existe en este almacén/);
+        // La primera caja del primer ingreso ya tiene percha: con `onlyReception` no se vuelve a imprimir.
+        const [placedCode]=(await codes.receiptLabels(sellerCtx,one.labelBatchId!,false,1))!;
+        await tx(c=>warehouse.placePair(c,{code:placedCode.code,shelf:shelfB.code}));
+        assert.deepEqual([(await codes.batchSummary(sellerCtx,one.labelBatchId!))?.count,(await codes.batchSummary(sellerCtx,one.labelBatchId!,true))?.count],[3,2]);
+        assert.ok(!(await codes.receiptLabels(sellerCtx,one.labelBatchId!,true,10))!.some(label=>label.code===placedCode.code));
+        const sheet={draft,layout,reprintBatches:[{variantId:String(sibling.id),batch:one.labelBatchId},{variantId:String(sibling.id),batch:two.labelBatchId}],onlyReception:true};
+        assert.match(await pdf.validate(labelCtx,{...sheet,items:[{variantId:String(sibling.id),quantity:4}]}),/^[a-f0-9-]{36}$/);
+        await assert.rejects(pdf.validate(labelCtx,{...sheet,items:[{variantId:String(sibling.id),quantity:5}]}),/tienen 4 pares/);
+        // Rechazo: solo lo que sigue en recepción, con un asiento por ingreso y sin tocar la caja ubicada.
+        const rejectInput={receiptIds:[String(one.receiptId),String(two.receiptId)],reasonCode:'ERROR_REGISTRO',reason:'Remisión cargada dos veces'};
+        assert.equal((await tx(c=>reception.reject(c,rejectInput))).pairs,4);
+        assert.deepEqual([await onHand(receptionId),await onHand(locB)],[4,1]);
+        assert.deepEqual((await connection.rawConnection.query(`SELECT m.quantity,n."reasonCode" FROM warehouse_movement_note n JOIN stock_movement m ON m.id=n."stockMovementId" WHERE m."productVariantId"=$1 AND n.operation='PAR_ANULADO' ORDER BY m.id`,[sibling.id])).map((row:any)=>[Number(row.quantity),row.reasonCode]),[[-2,'ERROR_REGISTRO'],[-2,'ERROR_REGISTRO']]);
+        assert.equal(Number((await connection.rawConnection.query(`SELECT count(*) n FROM warehouse_pair_event e JOIN warehouse_pair p ON p.id=e."pairId" WHERE p."productVariantId"=$1 AND e.type='BAJA' AND e."toState"='ANULADO' AND e."stockMovementId" IS NOT NULL`,[sibling.id]))[0].n),4);
+        assert.equal((await codes.batchSummary(sellerCtx,one.labelBatchId!))?.count,1,'las cajas rechazadas no se reimprimen');
+        await assert.rejects(tx(c=>reception.reject(c,rejectInput)),/ya no tienen pares sin percha/);
+        const rejectedCode=(await connection.rawConnection.query(`SELECT c.code FROM warehouse_pair p JOIN label_code c ON c.id=p."labelCodeId" WHERE p."productVariantId"=$1 AND p.state='ANULADO' LIMIT 1`,[sibling.id]))[0].code;
+        await assert.rejects(tx(c=>warehouse.placePair(c,{code:rejectedCode,shelf:shelfB.code})),/No se puede ubicar este par/);
+        assert.equal((await warehouse.receipts(sellerCtx)).receipts.find((row:any)=>String(row.id)===String(one.receiptId))?.annulled,2);
 
         console.log(`PAIRS_RESULT ${JSON.stringify({database,variantId:String(variant.id),pairs:await pairs(),levels:await check('final')})}`);
         console.log('PASS ECOMM-200 y ECOMM-205: recepción idempotente, ubicación y traslado por escaneo, serialización, alistamiento por par, liberación al cancelar con tarea por reubicar, despacho, historial inmutable, posiciones por nivel y columna y registro de reimpresiones.');

@@ -75,9 +75,12 @@ test('la plantilla elegida detalla sus variables una sola vez, por grupo', () =>
     assert.deepEqual(templateVariables([], {}), []);
 });
 
-test('Recepción y perchas separa las seis tareas en pestañas y apaga la cámara de las ocultas', () => {
+// ECOMM-212: «Ubicar cajas escaneando» y «Existencias ubicadas» pasaron de pestaña a modal de «Perchas y ubicaciones».
+test('Recepción y perchas separa sus tareas en pestañas y modales, y apaga la cámara de las ocultas', () => {
     const view = read('warehouse/dashboard/receipts-view.tsx');
-    for (const label of ['Perchas y ubicaciones', 'Registrar movimiento físico', 'Ubicar cajas escaneando', 'Ingresos con QR', 'Trasladar entre perchas', 'Existencias ubicadas']) assert.match(view, new RegExp(`<TabsTrigger [^>]*>${label}`));
+    for (const label of ['Perchas y ubicaciones', 'Registrar movimiento físico', 'Ingresos con QR', 'Trasladar entre perchas']) assert.match(view, new RegExp(`<TabsTrigger [^>]*>${label}`));
+    assert.equal(view.match(/<TabsTrigger /g).length, 4);
+    for (const modal of ['ubicar', 'existencias']) assert.match(view, new RegExp(`\\{modal === '${modal}' && <`), 'un modal cerrado no existe, y su cámara tampoco');
     const scanners = view.match(/<CodeScanner/g).length;
     assert.equal(view.match(/\{tab === '[a-z]+' && <CodeScanner/g).length, scanners);
 });

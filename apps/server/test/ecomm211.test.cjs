@@ -6,13 +6,14 @@ const read = file => fs.readFileSync(path.join(__dirname, '../src/plugins/wareho
 
 test('ECOMM-211: el detalle de la percha ubica cajas en el nivel y la columna elegidos', () => {
     const dialog = read('shelf-detail-dialog.tsx');
-    assert.match(dialog, /\{picked && <PermissionGuard requires="ReadProduct"><ShelfPositionPlacement shelf=\{shelf\} position=\{picked\} \/><\/PermissionGuard>\}/);
+    // ECOMM-212: siempre visible; sin cuadro elegido dice qué hacer.
+    assert.match(dialog, /<PermissionGuard requires="ReadProduct"><ShelfPositionPlacement shelf=\{shelf\} position=\{picked\} \/><\/PermissionGuard>/);
     // Está junto al diagrama, antes de la lista de productos.
     assert.ok(dialog.indexOf('<ShelfDiagram') < dialog.indexOf('<ShelfPositionPlacement') && dialog.indexOf('<ShelfPositionPlacement') < dialog.indexOf('id="shelf-products-title"'));
     const placement = read('shelf-position-placement.tsx');
-    assert.match(placement, /Ubicar cajas escaneando en \{positionText\(position\)\}/);
-    assert.match(placement, /target=\{\{ shelf: shelf\.scanCode, level: position\.level, column: position\.column \}\}/);
-    assert.match(placement, /shelf\.active \?/, 'una percha inactiva no recibe cajas');
+    assert.match(placement, /Ubicar cajas escaneando\{position \? ` en \$\{positionText\(position\)\}` : ''\}/);
+    assert.match(placement, /target=\{position \? \{ shelf: shelf\.scanCode, level: position\.level, column: position\.column \} : null\}/);
+    assert.match(placement, /!shelf\.active \?/, 'una percha inactiva no recibe cajas');
     assert.match(placement, /matchMedia\('\(pointer: fine\)'\)/, 'en el celular no se abre el teclado solo');
 });
 

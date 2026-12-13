@@ -12,6 +12,9 @@ const NOT_A_BOX = 'Ese código no identifica una caja. Lee la etiqueta QR emitid
 const DAMAGED = 'El código de barras no se leyó completo: vuelve a leerlo o lee el QR de la misma etiqueta.';
 const SHELF_NOT_BOX = 'Ese código de barras es de una percha, no de una caja. Lee la etiqueta de la caja.';
 
+/** ECOMM-212: pares de un ingreso que llevan etiqueta: todos menos los anulados o solo los que esperan percha. */
+const receiptPairs = (onlyReception: boolean) => onlyReception ? `p.state = 'EN_RECEPCION'` : `p.state <> 'ANULADO'`;
+
 /** ECOMM-207: código de barras al azar para una caja; nunca el del ejemplo del lienzo. */
 function newBarcode(): string {
     const code = boxBarcodeFrom(String(randomInt(0, 100_000_000_000)).padStart(11, '0'));
@@ -91,11 +94,33 @@ export class LabelCodeService {
     listBatch(ctx: RequestContext, batchId: string) {
         return this.connection.getRepository(ctx, LabelCode).find({ where: { batchId, channelId: Number(ctx.channelId) }, order: { pairIndex: 'ASC' } });
     }
-    /** ECOMM-200: variante y cantidad de códigos de un lote del canal activo, o `null` si el lote no existe. */
-    async batchSummary(ctx: RequestContext, batchId: string) {
+    /**
+     * ECOMM-200: variante y cantidad de códigos de un lote del canal activo, o `null` si el lote no existe. ECOMM-212: si
+     * el lote es de un ingreso de Bodega, cuenta sus pares sin los anulados (con `onlyReception`, solo los que no tienen
+     * percha).
+     */
+    async batchSummary(ctx: RequestContext, batchId: string, onlyReception = false) {
+        const [receipt] = await this.connection.getRepository(ctx, LabelCode).query(
+            `SELECT r."productVariantId" AS "variantId", count(p.id)::int AS count
+               FROM warehouse_receipt r LEFT JOIN warehouse_pair p ON p."receiptId" = r.id AND ${receiptPairs(onlyReception)}
+              WHERE r."labelBatchId" = $1 AND r."channelId" = $2 GROUP BY 1`, [batchId, Number(ctx.channelId)]);
+        if (receipt) return { variantId: String(receipt.variantId), count: Number(receipt.count) };
         const [row] = await this.connection.getRepository(ctx, LabelCode).query(
             'SELECT "productVariantId" AS "variantId", count(*)::int AS count FROM label_code WHERE "batchId" = $1 AND "channelId" = $2 GROUP BY "productVariantId"', [batchId, Number(ctx.channelId)]);
         return row ? { variantId: String(row.variantId), count: Number(row.count) } : null;
+    }
+    /**
+     * ECOMM-212: códigos vigentes de los pares de un ingreso, en orden, sin los anulados (con `onlyReception`, solo los
+     * que no tienen percha). `null` si el lote no es de un ingreso (por ejemplo, el de un reemplazo de QR).
+     */
+    async receiptLabels(ctx: RequestContext, batchId: string, onlyReception: boolean, count: number): Promise<Array<{ id: number; code: string; barcode: string }> | null> {
+        const repo = this.connection.getRepository(ctx, LabelCode);
+        const [receipt] = await repo.query('SELECT id FROM warehouse_receipt WHERE "labelBatchId" = $1 AND "channelId" = $2', [batchId, Number(ctx.channelId)]);
+        if (!receipt) return null;
+        const rows: Array<{ id: number; code: string; barcode: string | null }> = await repo.query(
+            `SELECT c.id, c.code, c.barcode FROM warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId"
+              WHERE p."receiptId" = $1 AND ${receiptPairs(onlyReception)} ORDER BY p.id LIMIT $2`, [Number(receipt.id), count]);
+        return Promise.all(rows.map(async row => ({ id: Number(row.id), code: row.code, barcode: row.barcode ?? await this.assignBarcode(ctx, Number(row.id)) })));
     }
     /** ECOMM-202: el código vigente que reemplaza a uno anulado (sigue la cadena si se reemplazó más de una vez). */
     async current(ctx: RequestContext, label: LabelCode) {

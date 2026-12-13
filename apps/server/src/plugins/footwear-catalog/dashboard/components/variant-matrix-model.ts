@@ -39,7 +39,6 @@ export const colorOptionsDocument = graphql(`
                 extrasPrecio { nombre ajuste }
                 combinacionesColores { primarioNombre primarioCodigo secundarioNombre secundarioCodigo terciarioNombre terciarioCodigo nombre rangosTalla }
             }
-            variants { id sku options { id } }
             optionGroups {
                 id
                 code
@@ -165,6 +164,18 @@ export async function fetchVariants(productId?: string) {
         if (skip >= result.productVariants.totalItems || result.productVariants.items.length === 0) break;
     } while (true);
     return variants;
+}
+
+export type GridVariantData = { id: string; sku: string; optionIds: string[]; stockLevels: Array<{ stockLocationId: string; stockOnHand: number; stockAllocated: number }> };
+const variantGridQuery = `query FootwearVariantGrid($productId: ID!) { footwearVariantGrid(productId: $productId) { id sku optionIds stockLevels { stockLocationId stockOnHand stockAllocated } } }`;
+
+/** ECOMM-212: variantes de «Gestionar variantes» con lo que usa la tabla (opciones y stock), en una sola consulta. */
+export function useVariantGrid(productId?: string) {
+    return useQuery({
+        queryKey: ['footwear-variant-grid', productId],
+        queryFn: () => api.query<{ footwearVariantGrid: GridVariantData[] }>(variantGridQuery, { productId }).then(result => result.footwearVariantGrid),
+        enabled: Boolean(productId),
+    });
 }
 
 export function optionOf(variant: Variant, kind: VariantOptionKind) {
