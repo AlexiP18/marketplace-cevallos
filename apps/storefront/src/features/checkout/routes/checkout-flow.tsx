@@ -155,16 +155,17 @@ export default function CheckoutFlow() {
   };
 
   return (
-    <div className="grid lg:grid-cols-3 gap-8">
-      <div className="lg:col-span-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-3">
+      <div className="min-w-0 lg:col-span-2">
         {/* El contador flotante es global (ECOMM-123): sigue visible en toda la tienda. */}
         <ReservationCountdown orderCode={order.code} activeOrder />
         {/* Step Progress Indicator */}
         <nav className="mb-8 rounded-2xl border bg-card px-3 py-4 sm:px-5" aria-label={t('pageTitle')}>
-          <ol className="flex items-center justify-between gap-1">
+          {/* Por debajo de 360 px solo el paso actual lleva su nombre a la vista; los demás lo conservan para el lector de pantalla. */}
+          <ol className="flex items-center justify-between gap-1 max-[359px]:items-start max-[359px]:gap-0">
             {stepOrder.map((step, index) => (
-              <li key={step} className="flex items-center flex-1 last:flex-0">
-                <button type="button" className="flex min-h-11 min-w-11 flex-col items-center gap-2 rounded-md px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" disabled={!canAccessStep(step)} onClick={() => setCurrentStep(step)} aria-current={currentStep === step ? 'step' : undefined}>
+              <li key={step} className="relative flex items-center flex-1 last:flex-0 max-[359px]:flex-none">
+                <button type="button" className="flex min-h-11 min-w-11 flex-col items-center gap-2 rounded-md px-1 py-1 max-[359px]:px-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50" disabled={!canAccessStep(step)} onClick={() => setCurrentStep(step)} aria-current={currentStep === step ? 'step' : undefined}>
                   <div
                     className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-semibold transition-all duration-300 motion-reduce:transition-none ${
                       completedSteps.has(step)
@@ -195,12 +196,12 @@ export default function CheckoutFlow() {
                     completedSteps.has(step) || currentStep === step
                       ? 'text-primary'
                       : 'text-muted-foreground'
-                  }`}>
+                  } ${currentStep === step ? '' : 'max-[359px]:sr-only'}`}>
                     {stepLabels[step]}
                   </span>
                 </button>
                 {index < stepOrder.length - 1 && (
-                  <div className="flex-1 mx-1 mb-5 sm:mx-2" aria-hidden="true">
+                  <div className="flex-1 mx-1 mb-5 max-[359px]:hidden sm:mx-2" aria-hidden="true">
                     <div className={`h-0.5 w-full transition-colors duration-300 motion-reduce:transition-none ${
                       completedSteps.has(step) ? 'bg-primary' : 'bg-muted'
                     }`} />

@@ -42,6 +42,12 @@
     "errorTitleLong": "The title allows up to {max} characters.",
     "unexpectedError": "Your review could not be saved. Please try again.",
     "ratingLink": "{count, plural, one {# review} other {# reviews}}",
-    "edited": "edited"
+    "edited": "edited",
+    "ratingPick": "Pick 1 to 5 stars",
+    "word1": "Very bad",
+    "word2": "Bad",
+    "word3": "Okay",
+    "word4": "Good",
+    "word5": "Excellent"
   }
 }

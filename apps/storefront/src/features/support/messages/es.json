@@ -12,6 +12,18 @@
     "phone": "Teléfono",
     "whatsapp": "WhatsApp",
     "hours": "Horario de atención",
-    "empty": "Aún no hay preguntas publicadas."
+    "empty": "Aún no hay preguntas publicadas.",
+    "searchLabel": "Busca en las preguntas",
+    "searchPlaceholder": "Por ejemplo: envío, pago, talla",
+    "clearSearch": "Borrar la búsqueda",
+    "searchResults": "{count, plural, =0 {Ninguna pregunta coincide} one {# pregunta coincide} other {# preguntas coinciden}}",
+    "topics": "Temas",
+    "allTopics": "Todos los temas",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "Enlace copiado",
+    "linkFailed": "No se pudo copiar. El enlace está en la barra de direcciones.",
+    "nothingFound": "Sin resultados para «{query}»",
+    "nothingFoundHint": "Prueba con otra palabra o revisa todos los temas.",
+    "showAll": "Ver todas las preguntas"
   }
 }

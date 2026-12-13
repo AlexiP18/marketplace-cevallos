@@ -1,13 +1,13 @@
 import type {Metadata} from 'next';
 import {Clock, LifeBuoy, Mail, MessageCircle, Phone, type LucideIcon} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
-import {Accordion, AccordionContent, AccordionItem, AccordionTrigger} from '@/components/ui/accordion';
 import {SITE_NAME, buildCanonicalUrl} from '@/config/metadata';
 import {routing} from '@/platform/i18n/routing';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {getSupportCenter} from '../data';
-import {groupFaqs, supportContactLinks, type FaqItem, type SupportLinkKind} from '../contact-links';
+import {supportContactLinks, type SupportLinkKind} from '../contact-links';
+import {FaqBrowser} from '../components/faq-browser';
 
 const LINK_ICONS: Record<SupportLinkKind, LucideIcon> = {email: Mail, phone: Phone, whatsapp: MessageCircle};
 
@@ -26,22 +26,6 @@ export async function generateMetadata(): Promise<Metadata> {
     };
 }
 
-function FaqSection({id, title, faqs, empty}: {id: string; title: string; faqs: FaqItem[]; empty: string}) {
-    return <section aria-labelledby={id} className="space-y-6">
-        <h2 id={id} className="text-xl font-semibold">{title}</h2>
-        {!faqs.length && <p className="text-sm text-muted-foreground">{empty}</p>}
-        {groupFaqs(faqs).map(group => <div key={group.category} className="space-y-1">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{group.category}</h3>
-            <Accordion className="w-full">
-                {group.items.map(faq => <AccordionItem key={faq.id} value={faq.id}>
-                    <AccordionTrigger className="text-left">{faq.question}</AccordionTrigger>
-                    <AccordionContent><p className="whitespace-pre-line text-muted-foreground">{faq.answer}</p></AccordionContent>
-                </AccordionItem>)}
-            </Accordion>
-        </div>)}
-    </section>;
-}
-
 /**
  * Ayuda y soporte (ECOMM-85): preguntas frecuentes de compradores y talleres, que edita el superadministrador, y
  * contactos de soporte técnico. Sin contactos configurados no se muestra esa sección.
@@ -57,15 +41,16 @@ export default async function SupportPage() {
         <header className="mb-10 flex items-start gap-3">
             <LifeBuoy className="mt-1 size-7 shrink-0 text-primary" aria-hidden="true"/>
             <div>
-                <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
+                <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{t('title')}</h1>
                 <p className="mt-2 max-w-2xl text-muted-foreground">{t('subtitle')}</p>
             </div>
         </header>
-        <div className={`grid gap-10 ${links.length ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}`}>
-            {links.length > 0 && <aside className="lg:order-2" aria-labelledby="support-contact">
-                <div className="space-y-4 rounded-2xl border bg-card p-5 lg:sticky lg:top-40">
+        {/* ECOMM-213: temas y búsqueda; los contactos van junto a los temas en escritorio y al final en el celular. */}
+        <FaqBrowser faqs={[...buyer.map(faq => ({...faq, audience: 'buyer' as const})), ...seller.map(faq => ({...faq, audience: 'seller' as const}))]}>
+            {links.length > 0 && <aside aria-label={t('contactTitle')}>
+                <div className="space-y-4 rounded-2xl border bg-card p-5">
                     <div>
-                        <h2 id="support-contact" className="text-lg font-semibold">{t('contactTitle')}</h2>
+                        <p className="text-lg font-semibold">{t('contactTitle')}</p>
                         <p className="mt-1 text-sm text-muted-foreground">{t('contactBody')}</p>
                     </div>
                     <ul className="space-y-3 text-sm">
@@ -86,10 +71,6 @@ export default async function SupportPage() {
                     {hours && <p className="flex gap-2 text-sm text-muted-foreground"><Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true"/><span><span className="sr-only">{t('hours')}: </span>{hours}</span></p>}
                 </div>
             </aside>}
-            <div className="min-w-0 space-y-12 lg:order-1">
-                <FaqSection id="faq-buyers" title={t('buyers')} faqs={buyer} empty={t('empty')}/>
-                <FaqSection id="faq-sellers" title={t('sellers')} faqs={seller} empty={t('empty')}/>
-            </div>
-        </div>
+        </FaqBrowser>
     </div>;
 }

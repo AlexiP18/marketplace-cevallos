@@ -2,7 +2,7 @@
 
 import {type ReactNode, useEffect, useId, useState, useTransition} from 'react';
 import {useRouter} from 'next/navigation';
-import {EyeOff, LogIn, PenLine, ShoppingBag, Star, Trash2} from 'lucide-react';
+import {EyeOff, LogIn, PenLine, ShoppingBag, Trash2} from 'lucide-react';
 import {useTranslations} from 'next-intl';
 import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {deleteReviewAction, submitReviewAction} from './actions';
 import type {MyReview, ReviewEligibility} from './data';
 import {REVIEW_LIMITS, reviewFormError, type ReviewKind} from './rating';
 import {ReviewStars} from './review-stars';
+import {StarRating} from './star-rating';
 
 type Draft = {rating: number; title: string; body: string};
 
@@ -97,14 +98,12 @@ function ReviewForm({kind, initial, isUpdate, pending, onCancel, onSubmit}: {
     const t = useTranslations('Reviews');
     const id = useId();
     const [draft, setDraft] = useState(initial);
-    const [hover, setHover] = useState(0);
     const [showError, setShowError] = useState(false);
     const error = reviewFormError(draft.rating, draft.body, draft.title);
     const errorText = error === 'rating' ? t('errorRating')
         : error === 'bodyShort' ? t('errorBodyShort', {min: REVIEW_LIMITS.bodyMin})
             : error === 'bodyLong' ? t('errorBodyLong', {max: REVIEW_LIMITS.bodyMax})
                 : error === 'titleLong' ? t('errorTitleLong', {max: REVIEW_LIMITS.titleMax}) : '';
-    const shown = hover || draft.rating;
 
     return <form className="space-y-4 rounded-2xl border bg-card p-4" noValidate onSubmit={event => {
         event.preventDefault();
@@ -112,17 +111,8 @@ function ReviewForm({kind, initial, isUpdate, pending, onCancel, onSubmit}: {
         onSubmit({...draft, title: kind === 'PRODUCT' ? draft.title : ''});
     }}>
         <p className="text-sm font-semibold">{isUpdate ? t('yourReview') : t('writeTitle')}</p>
-        <fieldset>
-            <legend className="mb-1 text-sm font-medium">{t('ratingLegend')}</legend>
-            <div className="flex gap-1" onMouseLeave={() => setHover(0)}>
-                {[1, 2, 3, 4, 5].map(value => <label key={value} className="cursor-pointer rounded-md p-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring" onMouseEnter={() => setHover(value)}>
-                    <input type="radio" name={`${id}-rating`} value={value} checked={draft.rating === value} className="sr-only"
-                           onChange={() => setDraft(current => ({...current, rating: value}))}/>
-                    <Star aria-hidden="true" className={`size-8 transition-colors ${value <= shown ? 'fill-amber-400 text-amber-500' : 'text-muted-foreground/50'}`}/>
-                    <span className="sr-only">{t('ratingOption', {rating: value})}</span>
-                </label>)}
-            </div>
-        </fieldset>
+        <StarRating value={draft.rating} onChange={rating => setDraft(current => ({...current, rating}))}
+                    invalid={showError && error === 'rating'} describedBy={showError && error === 'rating' ? `${id}-error` : undefined}/>
         {kind === 'PRODUCT' && <div className="space-y-1">
             <label htmlFor={`${id}-title`} className="text-sm font-medium">{t('titleLabel')}</label>
             <Input id={`${id}-title`} value={draft.title} maxLength={REVIEW_LIMITS.titleMax}
@@ -138,7 +128,7 @@ function ReviewForm({kind, initial, isUpdate, pending, onCancel, onSubmit}: {
                       onChange={event => setDraft(current => ({...current, body: event.target.value}))}/>
             <p id={`${id}-hint`} className="text-xs text-muted-foreground">{kind === 'PRODUCT' ? t('bodyHintProduct') : t('bodyHintWorkshop')}</p>
         </div>
-        {showError && errorText && <p role="alert" className="text-sm text-destructive">{errorText}</p>}
+        {showError && errorText && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{errorText}</p>}
         <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={pending}>{pending ? t('submitting') : isUpdate ? t('update') : t('submit')}</Button>
             <Button type="button" variant="ghost" disabled={pending} onClick={onCancel}>{t('cancel')}</Button>

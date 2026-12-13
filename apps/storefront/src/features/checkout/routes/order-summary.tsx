@@ -3,18 +3,19 @@
 import { useState } from 'react';
 import {ProductImage} from '@/components/product-image';
 import { ChevronDown, ShoppingBag, Store, Users } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Separator } from '@/components/ui/separator';
+import { Receipt, ReceiptBarcode, ReceiptRow, ReceiptRule } from '@/components/ui/receipt';
+import { RollingNumber } from '@/components/ui/rolling-number';
 import { OrderLine } from './types';
 import { useCheckout } from './checkout-provider';
-import { Price } from '@/features/pricing/price';
+import { Price, usePriceText } from '@/features/pricing/price';
 import {useTranslations} from 'next-intl';
 import {useQuery} from '@tanstack/react-query';
 import {Link} from '@/platform/i18n/navigation';
 import {catalogCart} from '@/features/catalog/actions';
 import {linesByWorkshop} from '../payment-choice.mjs';
 import {getShippingQuote} from './shipping-actions';
+import {useHydrated} from '@/lib/use-hydrated';
 import {InfoHint} from '@/components/ui/info-hint';
 import {shippingBreakdown, shippingDiscount} from '../shipping-breakdown.mjs';
 import {cartLineAttributes} from '@/features/catalog/cart-line-model.mjs';
@@ -23,12 +24,16 @@ import {cartLineAttributes} from '@/features/catalog/cart-line-model.mjs';
 const ATTRIBUTE_LABELS = {color: 'summaryColor', talla: 'summarySize', capellada: 'summaryUpper', suela: 'summarySole'} as const;
 
 function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckout>['order']; t: ReturnType<typeof useTranslations<'Checkout'>> }) {
+  const priceText = usePriceText();
   // El taller de cada línea sale del carrito (la misma consulta que el encabezado y el paso de pago).
+  // El encabezado puede tenerla ya en caché: se usa tras hidratar, para que el primer dibujo coincida con el servidor.
+  const hydrated = useHydrated();
   const cart = useQuery({ queryKey: ['catalog-cart'], queryFn: catalogCart });
-  const workshopOf = new Map((cart.data?.lines ?? []).map(line => [line.id, line.marketplaceWorkshop]));
+  const workshopOf = new Map((hydrated ? cart.data?.lines ?? [] : []).map(line => [line.id, line.marketplaceWorkshop]));
   const groups = linesByWorkshop(order.lines as OrderLine[], line => workshopOf.get(line.id));
   // ECOMM-160: los talleres que van en el envío comunitario llevan su badge (la misma cotización que el paso 2).
-  const quote = useQuery({ queryKey: ['marketplace-shipping'], queryFn: getShippingQuote });
+  const quoteQuery = useQuery({ queryKey: ['marketplace-shipping'], queryFn: getShippingQuote });
+  const quote = { data: hydrated ? quoteQuery.data : undefined };
   const community = new Set(quote.data?.community ? quote.data.groups.filter(group => group.inCommunity).map(group => group.channelId) : []);
   // ECOMM-177: el envío se desglosa en comunitario y aparte, y la promoción de envío gratis dice cuánto cubre.
   const shippingTotal = (order.shippingLines ?? []).reduce((sum, line) => sum + line.priceWithTax, 0);
@@ -61,11 +66,11 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
               </div>
             )}
             {/* ECOMM-191: cada par con sus características por etiqueta (como el carrito lateral), no el nombre largo de la variante. */}
-            <ul className="divide-y rounded-xl border" data-summary-lines>
+            <ul className="divide-y divide-dashed divide-foreground/20" data-summary-lines>
             {group.lines.map((line: OrderLine) => {
               const attributes = cartLineAttributes(line.productVariant.options);
               return (
-                <li key={line.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 p-3" data-summary-line>
+                <li key={line.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 py-3" data-summary-line>
                   {line.productVariant.product.featuredAsset ? (
                     <div className="row-span-2 size-14 overflow-hidden rounded-lg border bg-white">
                       <ProductImage
@@ -85,7 +90,7 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
                     <p className="min-w-0 break-words text-sm font-semibold leading-snug line-clamp-2">
                       {line.productVariant.product.name}
                     </p>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">
                       <Price value={line.linePriceWithTax} currencyCode={order.currencyCode} />
                     </span>
                   </div>
@@ -114,26 +119,19 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
         ))}
       </div>
 
-      <Separator />
+      <ReceiptRule />
 
       <div className="space-y-2">
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">{t('subtotal')}</span>
-          <span>
-            <Price value={order.subTotalWithTax} currencyCode={order.currencyCode} />
-          </span>
-        </div>
+        <ReceiptRow label={t('subtotal')} value={<Price value={order.subTotalWithTax} currencyCode={order.currencyCode} />} />
 
         {order.discounts && order.discounts.length > 0 && (
           <>
             {order.discounts.map((discount, index: number) => (
-              <div key={index} className="text-sm text-green-700 dark:text-green-400" data-summary-discount>
-                <div className="flex justify-between gap-3">
-                  <span>{discount.description}</span>
-                  <span className="shrink-0">
-                    <Price value={discount.amountWithTax} currencyCode={order.currencyCode} />
-                  </span>
-                </div>
+              <div key={index} className="text-sm" data-summary-discount>
+                <ReceiptRow
+                  label={<span className="text-success">{discount.description}</span>}
+                  value={<span className="text-success"><Price value={discount.amountWithTax} currencyCode={order.currencyCode} /></span>}
+                />
                 {index === freeShippingIndex && (
                   <p className="text-xs text-muted-foreground" data-free-shipping-covers>
                     {t(shippingParts?.some(part => part.kind === 'community') && shippingParts.some(part => part.kind === 'separate')
@@ -146,15 +144,10 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
           </>
         )}
 
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">{t('shipping')}</span>
-          <span>
-            {/* ECOMM-166: con el envío elegido, su costo; una promoción de envío gratis va abajo, con los descuentos. */}
-            {order.shippingLines?.length
-              ? <Price value={shippingTotal} currencyCode={order.currencyCode} />
-              : t('toBeCalculated')}
-          </span>
-        </div>
+        {/* ECOMM-166: con el envío elegido, su costo; una promoción de envío gratis va abajo, con los descuentos. */}
+        <ReceiptRow label={t('shipping')} value={order.shippingLines?.length
+          ? <Price value={shippingTotal} currencyCode={order.currencyCode} />
+          : <span className="font-sans">{t('toBeCalculated')}</span>} />
         {shippingParts && (
           <ul className="space-y-1 border-l-2 pl-3 text-xs text-muted-foreground" aria-label={t('shippingBreakdown')} data-shipping-breakdown>
             {shippingParts.map(part => (
@@ -167,14 +160,12 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
         )}
       </div>
 
-      <Separator />
+      <ReceiptRule double />
 
-      <div className="flex justify-between font-bold text-lg">
-        <span>{t('total')}</span>
-        <span>
-          <Price value={order.totalWithTax} currencyCode={order.currencyCode} />
-        </span>
-      </div>
+      {/* ECOMM-213: el total rueda al elegir el envío o cambiar un par. */}
+      <ReceiptRow strong className="text-lg" label={t('total')} value={<RollingNumber text={priceText(order.totalWithTax, order.currencyCode)} />} />
+      <ReceiptRule />
+      <ReceiptBarcode code={order.code} className="pt-1" />
     </div>
   );
 }
@@ -186,45 +177,41 @@ export default function OrderSummary() {
 
   return (
     <>
-      {/* Mobile: Collapsible summary */}
+      {/* En el celular, el recibo se despliega; el total se ve siempre. */}
       <div className="lg:hidden">
-        <Card className="rounded-2xl shadow-sm">
+        <Receipt>
           <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-            <CollapsibleTrigger className="w-full">
-              <CardHeader className="cursor-pointer">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
-                    <ShoppingBag className="h-5 w-5" />
-                    {t('orderSummary')} ({order.lines.length} {order.lines.length === 1 ? t('item') : t('items')})
-                  </CardTitle>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-lg">
-                      <Price value={order.totalWithTax} currencyCode={order.currencyCode} />
-                    </span>
-                    <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
-                  </div>
-                </div>
-              </CardHeader>
+            <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
+              <span className="flex min-w-0 items-center gap-2 font-semibold">
+                <ShoppingBag className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>{t('orderSummary')} ({order.lines.length} {order.lines.length === 1 ? t('item') : t('items')})</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="font-mono text-lg font-semibold tabular-nums">
+                  <Price value={order.totalWithTax} currencyCode={order.currencyCode} />
+                </span>
+                <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </span>
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <CardContent>
+              <div className="space-y-4 pt-4">
+                <ReceiptRule double />
                 <OrderSummaryContent order={order} t={t} />
-              </CardContent>
+              </div>
             </CollapsibleContent>
           </Collapsible>
-        </Card>
+        </Receipt>
       </div>
 
-      {/* Desktop: Always visible sticky summary */}
+      {/* En escritorio, el recibo queda fijo junto a los pasos. */}
       <div className="hidden lg:block">
-        <Card className="sticky top-48 rounded-2xl shadow-sm">
-          <CardHeader>
-            <CardTitle>{t('orderSummary')}</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <div className="sticky top-48">
+          <Receipt className="space-y-4">
+            <h2 className="text-center font-display text-lg font-bold">{t('orderSummary')}</h2>
+            <ReceiptRule double />
             <OrderSummaryContent order={order} t={t} />
-          </CardContent>
-        </Card>
+          </Receipt>
+        </div>
       </div>
     </>
   );

@@ -22,7 +22,8 @@
     "total": "Total",
     "shippingAddress": "Shipping Address",
     "continueShopping": "Continue Shopping",
-    "viewOrders": "View Orders"
+    "viewOrders": "View Orders",
+    "stamp": "Confirmed"
   },
   "OrderReservation": {
     "pending": "Time to confirm payment: {clock}",

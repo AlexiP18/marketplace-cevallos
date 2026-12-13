@@ -5,6 +5,7 @@ import { updatePasswordAction } from './actions';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { NewPasswordInput } from '@/features/authentication/password-strength';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {useTranslations} from 'next-intl';
 
@@ -41,7 +42,7 @@ export function ChangePasswordForm() {
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="newPassword">{t('newPassword')}</Label>
-                        <PasswordInput
+                        <NewPasswordInput
                             id="newPassword"
                             name="newPassword"
                             placeholder="••••••••"

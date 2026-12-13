@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useHydrated } from '@/lib/use-hydrated';
 import { catalogCart } from "@/features/catalog/actions";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -20,7 +21,9 @@ export const PAYMENT_ICONS: Record<WorkshopPaymentKind, typeof Landmark> = { tra
 /** Carrito con los talleres y sus medios de pago, compartido por «Medio de pago», la revisión y el paso «Pago». */
 export function useCartWorkshops() {
   const cart = useQuery({ queryKey: ["catalog-cart"], queryFn: catalogCart });
-  return { workshops: cartWorkshops(cart.data?.lines ?? []), loading: cart.isLoading };
+  // ECOMM-213: el encabezado puede tenerla en caché antes de hidratar; el primer dibujo repite el del servidor (cargando).
+  const hydrated = useHydrated();
+  return { workshops: cartWorkshops(hydrated ? cart.data?.lines ?? [] : []), loading: !hydrated || cart.isLoading };
 }
 
 /**

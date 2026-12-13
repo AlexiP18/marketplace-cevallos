@@ -12,6 +12,18 @@
     "phone": "Phone",
     "whatsapp": "WhatsApp",
     "hours": "Opening hours",
-    "empty": "No questions published yet."
+    "empty": "No questions published yet.",
+    "searchLabel": "Search the questions",
+    "searchPlaceholder": "For example: shipping, payment, size",
+    "clearSearch": "Clear the search",
+    "searchResults": "{count, plural, =0 {No questions match} one {# question matches} other {# questions match}}",
+    "topics": "Topics",
+    "allTopics": "All topics",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "linkFailed": "Could not copy. The link is in the address bar.",
+    "nothingFound": "Nothing found for “{query}”",
+    "nothingFoundHint": "Try another word or browse all topics.",
+    "showAll": "Show all questions"
   }
 }

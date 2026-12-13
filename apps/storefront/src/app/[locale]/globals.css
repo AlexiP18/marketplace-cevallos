@@ -27,6 +27,9 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -57,6 +60,7 @@
   --secondary: #EFECE6; --secondary-foreground: #0F172A;
   --muted: #EFECE6; --muted-foreground: #475569;
   --accent: #F3E4D8; --accent-foreground: #843210;
+  --success: #166534; --warning: #92400E; --info: #1D4ED8;
   --destructive: #b42331; --border: #E2DDD5; --input: #C3BAB0; --ring: #A04018;
 }
 .dark {
@@ -67,6 +71,7 @@
   --secondary: #2E3440; --secondary-foreground: #F4EFE7;
   --muted: #2E3440; --muted-foreground: #C5C0B9;
   --accent: #48362D; --accent-foreground: #F3C6A8;
+  --success: #86EFAC; --warning: #FDE68A; --info: #93C5FD;
   --destructive: #ff9ba4; --border: #48505D; --input: #646C78; --ring: #E49A70;
 }
 
@@ -143,6 +148,8 @@
 .shopping-count { position: absolute; top: 0; right: 0; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 .2rem; background: #f2c46d; color: #142b39; font-size: .6rem; font-weight: 700; border-radius: 1rem; }
 .category-choice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: .75rem; transition: border-color .18s, background .18s; }
 .category-choice:hover { border-color: var(--primary); background: var(--accent); }
+/* ECOMM-213: el pie es azul noche en los dos temas; el aro de foco usa el blanco cálido del pie. */
+.storefront-footer { --primary: #E49A70; --ring: #E49A70; background: #0F172A; color: #f8fafc; }
 .maker-invitation { background: #173c50; color: #fff; }
 .skip-link { position: fixed; top: .5rem; left: .5rem; transform: translateY(-150%); z-index: 100; padding: .75rem 1rem; border-radius: .5rem; background: #fff; color: #142b39; }
 .skip-link:focus { transform: translateY(0); }

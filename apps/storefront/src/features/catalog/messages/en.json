@@ -173,6 +173,9 @@
     "proofCompressError": "The image could not be compressed. Try a screenshot or a PDF up to 512 KB.",
     "proofCompressing": "Compressing image…",
     "proofFileHint": "One file only. Photos and screenshots are compressed automatically; a PDF, up to 512 KB.",
-    "proofCompressed": "Image compressed: {from} KB → {to} KB"
+    "proofCompressed": "Image compressed: {from} KB → {to} KB",
+    "cartShippingLater": "Shipping is calculated once you complete your details.",
+    "cartShippingIncluded": "Includes {price} shipping.",
+    "quantityOf": "Quantity of {name}"
   }
 }

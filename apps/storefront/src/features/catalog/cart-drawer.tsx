@@ -2,7 +2,8 @@
 import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingBag, Clock3, Minus, Plus, Trash2, Loader2 } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import { ShoppingBag, Clock3, Minus, Plus, Trash2, Loader2, Store, Truck } from "lucide-react";
 import {
   Sheet,
   SheetTrigger,
@@ -12,6 +13,8 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { RollingNumber } from "@/components/ui/rolling-number";
+import { useCalmMotion } from "@/lib/use-calm-motion";
 import { Link } from "@/platform/i18n/navigation";
 import { catalogCart, changeCatalogCartLine, type CartOrder } from "./actions";
 import { useCatalogPreview } from "./purchase";
@@ -84,7 +87,7 @@ function LineQuantity({ line, onChanged }: { line: CartLine; onChanged: () => Pr
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2" aria-busy={busy !== null}>
-        <div className="inline-flex items-center rounded-full border">
+        <div className="inline-flex items-center rounded-full border bg-background shadow-xs" role="group" aria-label={t("quantityOf", { name })}>
           <Button
             type="button"
             variant="ghost"
@@ -98,7 +101,7 @@ function LineQuantity({ line, onChanged }: { line: CartLine; onChanged: () => Pr
           </Button>
           <span className="min-w-8 text-center font-mono font-semibold tabular-nums" aria-live="polite">
             <span className="sr-only">{t("lineQuantity", { count: line.quantity })}</span>
-            <span aria-hidden="true">{line.quantity}</span>
+            <span aria-hidden="true"><RollingNumber text={String(line.quantity)} /></span>
           </span>
           <Button
             type="button"
@@ -141,6 +144,7 @@ export function CartDrawer({
   compact?: boolean;
 }) {
   const t = useTranslations("Catalog");
+  const calm = useCalmMotion();
   const { demo: catalogDemo } = useCatalogPreview();
   const demo = previewDemo || catalogDemo;
   const [open, setOpen] = useState(false);
@@ -207,7 +211,10 @@ export function CartDrawer({
       {/* ECOMM-189: cabecera y pie fijos; solo los pares se desplazan entre ellos. El botón de cerrar es el del Sheet. */}
       <SheetContent className="flex flex-col gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         <SheetHeader className="shrink-0 border-b pe-14">
-          <SheetTitle>{t("cartTitle")}</SheetTitle>
+          <SheetTitle className="text-lg font-semibold">
+            {t("cartTitle")}{" "}
+            {Boolean(order?.totalQuantity) && <span className="font-normal text-muted-foreground tabular-nums">({order?.totalQuantity})</span>}
+          </SheetTitle>
           <SheetDescription>{t("cartHelp")}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
@@ -227,9 +234,9 @@ export function CartDrawer({
               <span className="sr-only">{t("loading")}</span>
             </div>
           ) : !order?.lines.length ? (
-            <div className="py-8 text-center">
-              <ShoppingBag className="mx-auto mb-3 size-10 text-muted-foreground" aria-hidden="true" />
-              <p className="text-sm text-muted-foreground">{t("cartEmpty")}</p>
+            <div className="flex h-full flex-col items-center justify-center py-8 text-center">
+              <span className="mb-3 grid size-16 place-items-center rounded-2xl bg-muted text-muted-foreground" aria-hidden="true"><ShoppingBag className="size-7" /></span>
+              <p className="max-w-64 text-sm text-muted-foreground">{t("cartEmpty")}</p>
               <Link
                 href="/search"
                 className="catalog-cta mt-4 inline-flex items-center justify-center"
@@ -241,16 +248,26 @@ export function CartDrawer({
           ) : (
             <>
               {[...groups].map(([id, lines]) => (
-                <section key={id} className="border">
-                  <h3 className="border-b bg-muted p-3 font-display font-bold">
+                <section key={id}>
+                  <h3 className="flex items-center gap-2 border-b pb-2 text-sm font-semibold">
+                    <Store className="size-4 shrink-0 text-primary" aria-hidden="true" />
                     {lines[0].marketplaceWorkshop?.name ||
                       t("workshop", { id })}
                   </h3>
                   <ul>
+                    <AnimatePresence initial={false}>
                     {lines.map((line) => {
                       const attributes = cartLineAttributes(line.productVariant.options);
                       return (
-                        <li key={line.id} className="flex gap-3 border-b p-3 text-sm last:border-b-0">
+                        <m.li
+                          key={line.id}
+                          className="overflow-hidden text-sm"
+                          initial={calm ? false : { opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={calm ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                          transition={{ duration: calm ? 0 : 0.22, ease: [0.23, 1, 0.32, 1] }}
+                        >
+                        <div className="flex gap-3 border-b px-1 py-4">
                           <ProductThumbnail
                             src={line.productVariant.featuredAsset?.preview ?? line.productVariant.product.featuredAsset?.preview}
                             name={line.productVariant.name}
@@ -261,7 +278,7 @@ export function CartDrawer({
                                 {line.productVariant.product.name || line.productVariant.name}
                               </p>
                               <span className="shrink-0 font-mono font-semibold">
-                                {money(line.linePriceWithTax, order.currencyCode)}
+                                <RollingNumber text={money(line.linePriceWithTax, order.currencyCode)} />
                               </span>
                             </div>
                             {/* ECOMM-140: características del par, como en el alistamiento de bodega. */}
@@ -278,9 +295,11 @@ export function CartDrawer({
                             <p className="font-mono text-xs text-muted-foreground">{line.productVariant.sku}</p>
                             <LineQuantity line={line} onChanged={() => q.refetch()} />
                           </div>
-                        </li>
+                        </div>
+                        </m.li>
                       );
                     })}
+                    </AnimatePresence>
                   </ul>
                 </section>
               ))}
@@ -289,7 +308,7 @@ export function CartDrawer({
                 .map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between border border-primary p-3"
+                    className="flex items-center justify-between rounded-xl border border-primary p-3"
                   >
                     <span className="flex items-center gap-2 text-sm">
                       <Clock3 className="size-4" />
@@ -300,10 +319,10 @@ export function CartDrawer({
                 ))}
               {!order.marketplaceReservations.some(
                 (r) => r.status === "PENDING",
-              ) && <p className="border p-3 text-sm">{t("cartReserveHelp")}</p>}
+              ) && <p className="rounded-xl bg-muted/70 p-3 text-sm">{t("cartReserveHelp")}</p>}
               <Link
                 href="/cart"
-                className="block min-h-11 text-center underline"
+                className="flex min-h-11 items-center justify-center text-sm underline underline-offset-4"
                 onClick={() => setOpen(false)}
               >
                 {t("editCart")}
@@ -317,8 +336,14 @@ export function CartDrawer({
               <span className="text-sm text-muted-foreground">
                 {t("total")} · {t("lineQuantity", { count: order.totalQuantity })}
               </span>
-              <strong className="font-mono text-2xl tabular-nums">{money(order.totalWithTax, order.currencyCode)}</strong>
+              <strong className="font-mono text-2xl tabular-nums"><RollingNumber text={money(order.totalWithTax, order.currencyCode)} /></strong>
             </div>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-cart-shipping>
+              <Truck className="size-3.5 shrink-0" aria-hidden="true" />
+              {order.shippingLines.length
+                ? t("cartShippingIncluded", { price: money(order.shippingWithTax, order.currencyCode) })
+                : t("cartShippingLater")}
+            </p>
             <Link
               href="/checkout"
               className="catalog-cta flex min-h-11 items-center justify-center"

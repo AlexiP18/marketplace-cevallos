@@ -7,7 +7,37 @@
     "browseProducts": "Produkte durchsuchen",
     "exploreWorkshops": "Werkstätten ansehen",
     "quickLinksLabel": "Schnellzugriffe",
-    "popularCollections": "Beliebte Kategorien"
+    "popularCollections": "Beliebte Kategorien",
+    "pathLabel": "Adresse:",
+    "didYouMean": "Meintest du…?",
+    "searchLabel": "Suche eine Seite oder ein Produkt",
+    "searchPlaceholder": "Zum Beispiel: Stiefel",
+    "searchCatalog": "„{query}“ im Katalog suchen",
+    "sectionStore": "Shop",
+    "sectionAccount": "Dein Konto",
+    "sectionCategory": "Kategorie",
+    "sectionWorkshop": "Werkstatt",
+    "pageProfile": "Mein Profil",
+    "pageCart": "Warenkorb",
+    "pageSell": "Werkstatt anmelden",
+    "quick": {
+      "search": {
+        "title": "Schuhe entdecken",
+        "description": "Modelle, Größen und Farben aller Werkstätten."
+      },
+      "workshops": {
+        "title": "Werkstätten ansehen",
+        "description": "Die Hersteller aus Cevallos und ihre Kataloge."
+      },
+      "orders": {
+        "title": "Meine Bestellungen",
+        "description": "Der Stand deiner Einkäufe."
+      },
+      "help": {
+        "title": "Hilfe und Support",
+        "description": "Häufige Fragen und Kontakte."
+      }
+    }
   },
   "Footer": {
     "description": "Schuhe aus den Werkstätten von Cevallos, Ecuador. Entdecke lokale Hersteller und finde dein nächstes Paar.",
@@ -27,6 +57,18 @@
     "makersDescription": "Biete deine Schuhe auf dem Marktplatz an und verwalte deinen eigenen Shop.",
     "joinMarketplace": "Werkstatt registrieren",
     "help": "Hilfe und Support",
-    "dataPolicy": "Datenverarbeitung"
+    "dataPolicy": "Datenverarbeitung",
+    "headlineFirst": "Aus der Werkstatt",
+    "headlineSecond": "zu deinem nächsten Schritt.",
+    "noteFirst": "Fragen zur Größe oder Bestellung?",
+    "noteSecond": "Heb den Zettel an:",
+    "noteThird": "Hilfe liegt darunter.",
+    "sketch": "Skizze eines Schuhs mit Größe, Sohle und Obermaterial",
+    "sketchSize": "Größe",
+    "sketchSole": "Sohle",
+    "sketchUpper": "Schaft",
+    "taglineFirst": "Wähle dein Paar.",
+    "taglineSecond": "Lerne kennen, wer es macht.",
+    "taglineThird": "Verfolge es bis zur Tür."
   }
 }
