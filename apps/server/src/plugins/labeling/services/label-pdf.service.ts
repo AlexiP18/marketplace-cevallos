@@ -67,7 +67,8 @@ export class LabelPdfService {
         if (!Array.isArray(input.items) || !input.items.length || input.items.length > 1000 || input.items.some((item: any) => !Number.isInteger(item.quantity) || item.quantity < 0 || ![1, 2].includes(item.copiesPerPair ?? 1))) throw new UserInputError('Las cantidades de etiquetas no son válidas.');
         const total = input.items.reduce((sum: number, item: any) => sum + item.quantity, 0);
         if (!total || total > 1000) throw new UserInputError('Selecciona de 1 a 1000 etiquetas.');
-        for (const item of input.items) if (!await this.variants.findOne(ctx, item.variantId)) throw new ForbiddenError();
+        // ECOMM-210: solo las variantes con etiquetas; el resto no entra al PDF y consultarlas todas demoraba el inicio.
+        for (const item of input.items) if (item.quantity > 0 && !await this.variants.findOne(ctx, item.variantId)) throw new ForbiddenError();
         return this.batchFor(ctx, input);
     }
 

@@ -298,7 +298,7 @@ export function LabelingPage() {
         setPdfPreview(null);
         setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.pairPrint ? { pairPrint: previewRequest.pairPrint } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.filter(item => item.quantity > 0).map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.pairPrint ? { pairPrint: previewRequest.pairPrint } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
                 .then(result => {
                     if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
                     // ECOMM-205: la impresión quedó registrada; el aviso muestra la cuenta al día.
