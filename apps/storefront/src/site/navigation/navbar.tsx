@@ -18,6 +18,7 @@ import {getRouteLocale} from '@/platform/i18n/server';
 import {HeaderNav, SignedInOnly} from '@/site/navigation/navbar/header-nav-links';
 import {SessionSync} from '@/features/authentication/session-sync';
 import {StrikeNotice} from '@/features/account/strike-notice';
+import {BuyerNoticesBell} from '@/features/account/buyer-notices-bell';
 import {MenuBar} from '@/site/navigation/navbar/menu-bar';
 
 export async function Navbar() {
@@ -44,6 +45,8 @@ export async function Navbar() {
             <div className="header-search col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:row-start-auto"><Suspense fallback={<SearchInputSkeleton/>}><SearchInput className="w-full"/></Suspense></div>
             <div className="header-actions col-start-2 row-start-1 flex items-center gap-1 lg:col-start-3">
                 <SavedProducts/>
+                {/* ECOMM-213: avisos de los pedidos y de la cuenta, en pila. */}
+                <BuyerNoticesBell/>
                 <Suspense><NavbarCart/></Suspense>
                 <Suspense fallback={<NavbarUserSkeleton/>}><NavbarUser/></Suspense>
                 <Suspense><SessionSync/></Suspense>

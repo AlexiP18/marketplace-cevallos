@@ -8,7 +8,7 @@ import { registerAction } from './actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { NewPasswordInput } from '@/features/authentication/password-strength';
 import {
     Form,
     FormControl,
@@ -34,7 +34,7 @@ function createRegistrationSchema(t: ReturnType<typeof useTranslations<'Auth'>>,
             const code = ecuadorIdErrorCode(value);
             if (code) issue.addIssue({code: 'custom', message: errors(`ecuadorId.${code}`)});
         }),
-        password: z.string().min(8, t('passwordMinLength')),
+        password: z.string().min(8, t('passwordMinLength')).max(72, t('passwordMaxLength')),
         confirmPassword: z.string(),
     }).refine((data) => data.password === data.confirmPassword, {
         message: t('passwordsMismatch'),
@@ -96,10 +96,9 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
         : '/sign-in';
 
     return (
-        <Card>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)}>
-                    <CardContent className="space-y-4">
+                <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+                    <div className="space-y-5">
                         <FormField
                             control={form.control}
                             name="emailAddress"
@@ -119,7 +118,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                             )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 items-start gap-4 min-[380px]:grid-cols-2">
                             <FormField
                                 control={form.control}
                                 name="firstName"
@@ -211,7 +210,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                 <FormItem>
                                     <FormLabel>{t('passwordLabel')}</FormLabel>
                                     <FormControl>
-                                        <PasswordInput
+                                        <NewPasswordInput
                                             placeholder="••••••••"
                                             disabled={isPending}
                                             {...field}
@@ -241,26 +240,24 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                         />
 
                         {serverError && (
-                            <div className="text-sm text-destructive">
+                            <div role="alert" className="text-sm text-destructive">
                                 {serverError}
                             </div>
                         )}
 
-                        <Button type="submit" className="w-full" disabled={isPending}>
+                        <Button type="submit" size="lg" className="min-h-11 w-full" disabled={isPending} aria-busy={isPending}>
                             {isPending ? t('creatingAccount') : t('createAccount')}
                         </Button>
-                    </CardContent>
-                    <CardFooter className="flex flex-col space-y-4 mt-4">
-
+                    </div>
+                    <div className="mt-5">
                         <div className="text-sm text-center text-muted-foreground">
                             {t('alreadyHaveAccount')}{' '}
                             <Link href={signInHref} className="hover:text-primary underline">
                                 {t('signInLink')}
                             </Link>
                         </div>
-                    </CardFooter>
+                    </div>
                 </form>
             </Form>
-        </Card>
     );
 }

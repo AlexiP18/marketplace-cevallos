@@ -4,6 +4,7 @@ import {useId, useState, useTransition, type FormEvent} from 'react';
 import {useTranslations} from 'next-intl';
 import {Loader2, MailCheck} from 'lucide-react';
 import {Button} from '@/components/ui/button';
+import {Envelope} from '@/components/ui/envelope';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {resendVerificationAction} from './resend-actions';
@@ -25,9 +26,12 @@ export function ResendVerification() {
             else setSent(true);
         });
     };
-    if (sent) return <p role="status" className="flex items-start gap-2 rounded-md border border-emerald-600/40 bg-emerald-50 p-3 text-sm dark:bg-emerald-950/30" data-verification-resent>
+    if (sent) return <div className="space-y-3">
+        <Envelope title={t('letter.verifyTitle')} message={t('letter.verifyBody')} from={t('letter.from')} openLabel={t('letter.open')} closeLabel={t('letter.close')}/>
+        <p role="status" className="flex items-start gap-2 rounded-md border border-emerald-600/40 bg-emerald-50 p-3 text-sm dark:bg-emerald-950/30" data-verification-resent>
         <MailCheck className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true"/>{t('resend.sent')}
-    </p>;
+        </p>
+    </div>;
     return <form onSubmit={submit} className="space-y-3 rounded-md border p-4" data-verification-resend noValidate>
         <div className="space-y-1">
             <p className="font-semibold">{t('resend.title')}</p>

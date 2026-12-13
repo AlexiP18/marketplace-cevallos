@@ -56,7 +56,36 @@
     "resetPassword": "Reset password",
     "resettingPassword": "Resetting password...",
     "identificationLabel": "ID or RUC (optional)",
-    "identificationHint": "Optional for retail purchases; required for wholesale quotes (B2B). Ecuadorian ID with 10 digits or RUC with 13."
+    "identificationHint": "Optional for retail purchases; required for wholesale quotes (B2B). Ecuadorian ID with 10 digits or RUC with 13.",
+    "passwordMaxLength": "The password can have up to 72 characters",
+    "exampleTitle": "Order tracking",
+    "exampleBadge": "Example",
+    "exampleSteps": {
+      "approved": "Payment approved",
+      "picking": "Being prepared",
+      "shipped": "Shipped",
+      "delivered": "Delivered"
+    },
+    "exampleWorkshops": "{count, plural, one {# workshop sells} other {# workshops sell}} on CalzArte, including {names}.",
+    "showBenefit": "Show: {title}",
+    "benefits": {
+      "orders": {
+        "title": "Follow every order, workshop by workshop",
+        "description": "See when each workshop approves your payment, prepares your pairs and ships them."
+      },
+      "addresses": {
+        "title": "Save your addresses",
+        "description": "Type them once and pick them on your next purchase."
+      },
+      "favorites": {
+        "title": "Keep your favorites together",
+        "description": "Save the styles you like and compare them later."
+      },
+      "reviews": {
+        "title": "Review what you bought",
+        "description": "Rate the product and the workshop once your order arrives."
+      }
+    }
   },
   "Verify": {
     "invalidLink": "Invalid Verification Link",
@@ -85,6 +114,15 @@
       "invalidEmail": "Enter a valid email, for example name@mail.com.",
       "limited": "You already requested several links. Wait an hour and try again.",
       "failed": "The link could not be sent. Check your connection and try again."
+    },
+    "letter": {
+      "verifyTitle": "Verify your email",
+      "verifyBody": "Open the link to activate your account. It expires in 15 minutes.",
+      "resetTitle": "Reset your password",
+      "resetBody": "Open the link in the email and type your new password.",
+      "from": "CalzArte",
+      "open": "Open the envelope",
+      "close": "Put the letter back"
     }
   },
   "LoginRequired": {
@@ -98,5 +136,44 @@
     "favoritesDescription": "Favorites are available to customers with an account. Sign in or create one; you will come back to this page.",
     "cartTitle": "Sign in to see your cart",
     "cartDescription": "The cart is available to customers with an account. Sign in or create one; you will come back to this page to continue."
+  },
+  "PasswordStrength": {
+    "level0": "Very weak",
+    "level1": "Weak",
+    "level2": "Fair",
+    "level3": "Good",
+    "level4": "Strong",
+    "levelAnnounce": "Password strength: {level}",
+    "empty": "Use at least {min} characters. A long phrase is safer than one word with symbols.",
+    "tooShort": "It has {count} of the {min} required characters.",
+    "tooLong": "It is over the {max}-character limit. Shorten it.",
+    "common": "It is one of the most used passwords. Choose another.",
+    "patterns": "It contains {findings}, which is quick to guess. Add something less predictable.",
+    "case": "Mix upper and lower case to strengthen it.",
+    "mix": "Add a number or a symbol to strengthen it.",
+    "longer": "Make it longer: another word helps more than another symbol.",
+    "strong": "Do not reuse it on other sites.",
+    "and": " and ",
+    "findingWord": "the word “{value}”",
+    "findingYear": "the year {value}",
+    "findingRun": "the sequence “{value}”",
+    "findingRepeat": "a repeated “{value}”",
+    "crack": {
+      "instant": "Estimate: it would be cracked instantly.",
+      "second": "Estimate: cracked in {count, plural, one {# second} other {# seconds}}.",
+      "minute": "Estimate: cracked in {count, plural, one {# minute} other {# minutes}}.",
+      "hour": "Estimate: cracked in {count, plural, one {# hour} other {# hours}}.",
+      "day": "Estimate: cracked in {count, plural, one {# day} other {# days}}.",
+      "month": "Estimate: cracked in {count, plural, one {# month} other {# months}}.",
+      "year": "Estimate: cracked in {count, plural, one {# year} other {# years}}.",
+      "century": "Estimate: cracked in {count, plural, one {# century} other {# centuries}}.",
+      "ages": "Estimate: it would take over a thousand centuries to crack."
+    },
+    "checkLength": "{min} characters or more (required)",
+    "checkCase": "Upper and lower case",
+    "checkMix": "A number or a symbol",
+    "checkPattern": "No common words",
+    "done": "done",
+    "missing": "missing"
   }
 }

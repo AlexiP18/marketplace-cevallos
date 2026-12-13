@@ -1,0 +1,54 @@
+/* Pila del pie (ECOMM-213). Paleta propia del papel y la tiza: no cambia con el tema, como los logos sobre placa blanca. */
+.root {
+  --ink: #f2f1ee; --paper: #ffffff; --board: #1e293b; --chalk: #e9e7df; --chalk-accent: #E49A70; --hole: #0F172A;
+  container-type: inline-size; position: relative; overflow: hidden;
+}
+.inner { position: relative; }
+.copy { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 38%); gap: 2rem; padding-top: 3rem; }
+.stage { --cw: clamp(118px, 17.9cqw, 220px); position: relative; min-height: calc(var(--cw) * 1.62); clip-path: inset(-100vh -100vw 0 -100vw); }
+.card {
+  --x: var(--wcx); --r: var(--wrest); --l: var(--wlift);
+  position: absolute; left: calc(var(--x) * 100% - var(--cw) / 2); bottom: calc((var(--r) - 1.6) * var(--cw));
+  width: var(--cw); height: calc(var(--cw) * 1.6); cursor: pointer; z-index: var(--z); outline: none;
+  transform: rotate(calc(var(--rr) * 1deg)); transition: transform .62s cubic-bezier(.22, .8, .24, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.root:not([data-in]) .card { transform: translateY(calc((var(--r) + .12) * var(--cw))) rotate(calc(var(--rr) * 1deg)); }
+.root[data-arriving] .card { transition-duration: .78s; transition-delay: calc(var(--i) * 95ms + 120ms); }
+.card[data-settling] { z-index: 20; }
+.card[data-up] {
+  z-index: 30;
+  transform: translate(calc(var(--dx) * var(--cw) + var(--shift, 0px)), calc((var(--r) - var(--l)) * var(--cw))) rotate(calc(var(--lr) * 1deg + var(--tilt, 0deg)));
+}
+.face { position: absolute; inset: 0; display: block; border-radius: 2px; background: var(--paper); box-shadow: 0 10px 26px -8px rgb(0 0 0 / .65); transition: box-shadow .6s ease; }
+.card[data-up] .face { box-shadow: 0 26px 48px -12px rgb(0 0 0 / .8); }
+.card:focus-visible .face { outline: 2px solid var(--ink); outline-offset: 4px; }
+.photo { position: absolute; inset: calc(var(--cw) * .05) calc(var(--cw) * .05) auto; aspect-ratio: 1; overflow: hidden; background: #f1f5f9; }
+.photo img { display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; mix-blend-mode: multiply; user-select: none; }
+.caption { position: absolute; inset: calc(var(--cw) * 1.02) calc(var(--cw) * .08) auto; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-family: var(--font-hand), cursive; font-size: max(12px, calc(var(--cw) * .085)); line-height: 1.3; color: #1e293b; text-align: center; overflow-wrap: anywhere; }
+.note .face, .sketch .face { background: var(--board); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08), 0 10px 26px -8px rgb(0 0 0 / .7); overflow: hidden; }
+.holes { position: absolute; inset: calc(var(--cw) * .05) 8% auto; display: flex; justify-content: space-between; }
+.holes i { display: block; width: calc(var(--cw) * .032); height: calc(var(--cw) * .032); border-radius: 50%; background: var(--hole); }
+.hand { position: absolute; inset: calc(var(--cw) * .17) 7% auto 9%; transform: rotate(2deg); transform-origin: 0 0; font-family: var(--font-hand), cursive; font-size: max(12px, calc(var(--cw) * .085)); line-height: 1.45; color: var(--ink); text-align: left; }
+.hand span { display: block; }
+.sketch svg { display: block; width: 100%; height: 100%; max-width: none; }
+.sticker {
+  --x: var(--wcx);
+  position: absolute; z-index: 31; left: calc(var(--x) * 100% - var(--cw) * .31); bottom: calc(var(--cw) * -.72);
+  width: calc(var(--cw) * .62); height: calc(var(--cw) * .62); outline: none; transform: rotate(-14deg); transition: transform .55s cubic-bezier(.3, 1.35, .5, 1);
+}
+.sticker[data-up] { transform: translateY(calc(var(--cw) * -.84)) rotate(-6deg); transition-delay: .12s; }
+.sticker[data-up]:hover { transform: translateY(calc(var(--cw) * -.9)) rotate(4deg); transition-delay: 0s; }
+.sticker svg { display: block; width: 100%; height: 100%; max-width: none; overflow: visible; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .55)); }
+.sticker:focus-visible svg { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 8px; }
+@container (max-width: 759px) {
+  .copy { grid-template-columns: minmax(0, 1fr); gap: .875rem; padding-top: 2.5rem; }
+  .stage { --cw: clamp(96px, 29cqw, 180px); }
+  .card { --x: var(--ncx); --r: var(--nrest); --l: var(--nlift); }
+  .sticker { --x: var(--ncx); }
+  /* En angosto la letra ya está en su mínimo de 12 px: la nota se ensancha para que quepan sus cuatro líneas. */
+  .note { --nw: calc(var(--cw) * 1.5); left: calc(var(--x) * 100% - var(--nw) / 2); width: var(--nw); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .sticker, .face { transition: none !important; }
+}

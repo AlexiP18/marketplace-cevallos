@@ -94,7 +94,7 @@ export async function changeCatalogCartLine(
 }
 export async function catalogCart() {
   const doc = parse(
-    "query CatalogCart{activeOrder{id code state totalQuantity totalWithTax currencyCode marketplaceReservations{id expiresAt serverTime status} lines{id quantity linePriceWithTax marketplaceWorkshop productVariant{id name sku featuredAsset{preview} options{name group{code}} product{name featuredAsset{preview}}}}}}",
+    "query CatalogCart{activeOrder{id code state totalQuantity totalWithTax shippingWithTax shippingLines{id} currencyCode marketplaceReservations{id expiresAt serverTime status} lines{id quantity linePriceWithTax marketplaceWorkshop productVariant{id name sku featuredAsset{preview} options{name group{code}} product{name featuredAsset{preview}}}}}}",
   ) as unknown as TadaDocumentNode<
     { activeOrder: CartOrder | null },
     Record<string, never>
@@ -109,6 +109,9 @@ export interface CartOrder {
   state: string;
   totalQuantity: number;
   totalWithTax: number;
+  /** ECOMM-213: sin un envío elegido, `shippingLines` está vacío y el carrito lo dice. */
+  shippingWithTax: number;
+  shippingLines: { id: string }[];
   currencyCode: string;
   marketplaceReservations: {
     id: string;

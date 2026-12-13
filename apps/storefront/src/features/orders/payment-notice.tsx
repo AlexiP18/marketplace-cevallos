@@ -3,8 +3,9 @@
 import {useEffect, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {toast} from 'sonner';
-import {BadgeCheck, CheckCircle2, Store} from 'lucide-react';
+import {CheckCircle2, Store} from 'lucide-react';
 import {Button} from '@/components/ui/button';
+import {InkStamp, StampSurface} from '@/components/ui/ink-stamp';
 import {buttonVariants} from '@/components/ui/button-variants';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {Link} from '@/platform/i18n/navigation';
@@ -44,13 +45,13 @@ export function PaymentApprovedDialog({approved, onClose, showOrderLink = false}
     const single = approved.length === 1 ? approved[0] : null;
     return <Dialog open={approved.length > 0} onOpenChange={open => { if (!open) onClose(); }}>
         <DialogContent className="sm:max-w-md" data-payment-approved-notice>
-            <div className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-200"><BadgeCheck className="size-5" aria-hidden="true"/></span>
+            <StampSurface className="space-y-3">
+                {approved[0] && <div className="flex justify-center pt-4 pb-3"><InkStamp label={t('PAYMENT_APPROVED')} tone="success" stampKey={`approved-${approved[0].orderCode}`} slamOnMount/></div>}
                 <div className="min-w-0 space-y-1">
                     <DialogTitle>{single ? t('approvedTitle') : t('approvedTitleMany', {count: approved.length})}</DialogTitle>
                     <DialogDescription>{single ? t('approvedBody', {workshop: single.workshop, orderCode: single.orderCode}) : t('approvedBodyMany')}</DialogDescription>
                 </div>
-            </div>
+            </StampSurface>
             {!single && <ul className="space-y-2" aria-label={t('byWorkshop')}>
                 {approved.map(entry => <li key={entry.orderCode} className="flex items-center gap-2 rounded-md border p-2 text-sm">
                     <Store className="size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>

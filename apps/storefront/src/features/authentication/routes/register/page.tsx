@@ -3,9 +3,11 @@ import {Suspense} from 'react';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
 import { RegistrationForm } from "./registration-form";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import Image from "next/image";
+import { RegisterShowcase } from "./register-showcase";
+import { getWorkshops } from "@/features/seller/workshops/data";
+import { SITE_NAME } from "@/config/metadata";
 import { Skeleton } from "@/components/ui/skeleton";
-import {SITE_NAME} from "@/config/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getRouteLocale();
@@ -15,42 +17,18 @@ export async function generateMetadata(): Promise<Metadata> {
     };
 }
 
+/** Reserva el alto del formulario mientras carga: correo, nombres, celular, identificación y las dos contraseñas. */
 function RegistrationFormSkeleton() {
     return (
-        <Card>
-            <CardContent className="space-y-4 pt-6">
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-24" />
+        <div className="space-y-5">
+            {Array.from({length: 6}, (_, row) => (
+                <div key={row} className="space-y-2">
+                    <Skeleton className="h-4 w-28" />
                     <Skeleton className="h-10 w-full" />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <Skeleton className="h-4 w-20" />
-                        <Skeleton className="h-10 w-full" />
-                    </div>
-                    <div className="space-y-2">
-                        <Skeleton className="h-4 w-20" />
-                        <Skeleton className="h-10 w-full" />
-                    </div>
-                </div>
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-36" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-16" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
-            </CardContent>
-            <CardFooter className="flex flex-col space-y-4 mt-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-4 w-44 mx-auto" />
-            </CardFooter>
-        </Card>
+            ))}
+            <Skeleton className="h-11 w-full" />
+        </div>
     );
 }
 
@@ -65,47 +43,23 @@ export default async function RegisterPage({searchParams}: PageProps<'/[locale]/
     const locale = await getRouteLocale();
     const t = await getTranslations({locale, namespace: 'Auth'});
 
-    return (
-        <div className="flex min-h-[calc(100vh-4rem)]">
-            {/* Branded panel - desktop only */}
-            <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary to-primary/70 items-center justify-center p-12 rounded-br-3xl">
-                <div className="max-w-md text-primary-foreground space-y-6">
-                    <h2 className="text-4xl font-bold tracking-tight">{SITE_NAME}</h2>
-                    <p className="text-xl text-primary-foreground/80 leading-relaxed">
-                        {t('joinUs')}
-                    </p>
-                    <div className="flex gap-8 pt-4">
-                        <div>
-                            <p className="text-3xl font-bold">{t('featureFast')}</p>
-                            <p className="text-sm text-primary-foreground/70">{t('featureCheckout')}</p>
-                        </div>
-                        <div>
-                            <p className="text-3xl font-bold">{t('featureSecure')}</p>
-                            <p className="text-sm text-primary-foreground/70">{t('featurePayments')}</p>
-                        </div>
-                        <div>
-                            <p className="text-3xl font-bold">{t('featureEasy')}</p>
-                            <p className="text-sm text-primary-foreground/70">{t('featureReturns')}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    // Talleres reales y activos; si no cargan, el panel se muestra sin ellos.
+    const workshops = await getWorkshops(locale).then(list => list.map(workshop => workshop.businessName), () => []);
 
-            {/* Form panel */}
-            <div className="flex w-full lg:w-1/2 items-center justify-center px-4 py-12">
-                <div className="w-full max-w-md space-y-6">
-                    <div className="space-y-2 text-center">
-                        <p className="text-sm font-medium text-primary tracking-wider uppercase lg:hidden">{SITE_NAME}</p>
-                        <h1 className="text-3xl font-bold">{t('createAccount')}</h1>
-                        <p className="text-muted-foreground">
-                            {t('signUpMessage')}
-                        </p>
-                    </div>
+    return (
+        <div className="container mx-auto px-4 py-8 lg:py-12">
+            {/* ECOMM-213: formulario a la izquierda y lo que ofrece la cuenta a la derecha; en el celular, debajo. */}
+            <section className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-xs lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+                <div className="min-w-0 px-5 py-8 sm:px-10 lg:py-12">
+                    <span className="inline-block rounded-md bg-white px-2 py-1"><Image src="/brand/calzarte-horizontal.svg" alt={SITE_NAME} width={1318} height={471} className="h-auto w-28" unoptimized /></span>
+                    <h1 className="mt-6 text-balance font-display text-3xl font-bold tracking-tight sm:text-4xl">{t('createAccount')}</h1>
+                    <p className="mt-2 mb-7 text-pretty text-muted-foreground">{t('joinUs')}</p>
                     <Suspense fallback={<RegistrationFormSkeleton />}>
                         <RegisterContent searchParams={searchParams} />
                     </Suspense>
                 </div>
-            </div>
+                <RegisterShowcase workshops={workshops} />
+            </section>
         </div>
     );
 }

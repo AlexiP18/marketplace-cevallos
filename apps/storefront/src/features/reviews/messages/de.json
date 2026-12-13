@@ -42,6 +42,12 @@
     "errorTitleLong": "Der Titel erlaubt höchstens {max} Zeichen.",
     "unexpectedError": "Deine Bewertung konnte nicht gespeichert werden. Versuch es erneut.",
     "ratingLink": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
-    "edited": "bearbeitet"
+    "edited": "bearbeitet",
+    "ratingPick": "Wähle 1 bis 5 Sterne",
+    "word1": "Sehr schlecht",
+    "word2": "Schlecht",
+    "word3": "Mittelmäßig",
+    "word4": "Gut",
+    "word5": "Ausgezeichnet"
   }
 }

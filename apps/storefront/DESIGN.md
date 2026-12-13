@@ -13,6 +13,9 @@ colors:
   accent: '#F3E4D8'
   accent-foreground: '#843210'
   destructive: '#b42331'
+  success: '#166534'
+  warning: '#92400E'
+  info: '#1D4ED8'
   whatsapp: '#0E6F3A'
   whatsapp-hover: '#0A562C'
   border: '#E2DDD5'
@@ -33,6 +36,9 @@ colors:
   dark-accent: '#48362D'
   dark-accent-foreground: '#F3C6A8'
   dark-destructive: '#ff9ba4'
+  dark-success: '#86EFAC'
+  dark-warning: '#FDE68A'
+  dark-info: '#93C5FD'
   dark-border: '#48505D'
   dark-input: '#646C78'
   dark-hero: '#1c2836'
@@ -175,7 +181,8 @@ CalzArte conecta directamente a talleres de calzado locales de Cevallos (Tungura
 * **Hero de portada**: lino calido (`#f7e8c8`) en modo claro y pizarra oscura (`#1c2836` con texto `#f2f5f7`) en modo oscuro, preservando contraste WCAG AA.
 * **Canal directo WhatsApp**: verde de alto contraste (`#0E6F3A`, hover `#0A562C`, contraste medido `6.26:1` con texto blanco) para consultas de producto, cotizaciones B2B y coordinacion de pagos.
 * **Superficies y bordes**: papel alabastro (`#FAF8F5`) y tarjetas blancas (`#ffffff`) delimitadas por bordes finos (`#E2DDD5`) en claro; pizarra profunda (`#181C23` / `#222833`) con bordes `#48505D` en oscuro.
-* **Estados semanticos**: rojo destructivo (`#b42331` en claro, `#ff9ba4` en oscuro) reservado a errores y confirmaciones destructivas; nunca usar bordes de color en un solo lado ni comunicar estado unicamente con color.
+* **Estados semanticos**: rojo destructivo (`#b42331` en claro, `#ff9ba4` en oscuro) reservado a errores y confirmaciones destructivas; nunca usar bordes de color en un solo lado ni comunicar estado unicamente con color. Exito (`#166534` / `#86EFAC`), advertencia (`#92400E` / `#FDE68A`) e informacion (`#1D4ED8` / `#93C5FD`) tienen token propio (`--success`, `--warning`, `--info`) para texto e iconos, siempre junto a una palabra.
+* **Pie**: azul noche (`#0F172A`) en ambos temas, con acento cobre (`#E49A70`). La pila de fotos usa papel blanco y pizarra (`#1e293b`), que no cambian con el tema.
 
 ## Tipografia 100% autoalojada
 
@@ -184,6 +191,7 @@ Ninguna tipografia depende de descargas remotas en tiempo de compilacion (`next/
 * **Display (`--font-jakarta`)**: **Plus Jakarta Sans** (pesos `700` y `800`) cargada mediante `next/font/local` desde `src/site/fonts/plus-jakarta-sans-{700,800}-latin.woff2`.
 * **Cuerpo (`--font-inter`)**: **Inter Variable** cargada con `@fontsource-variable/inter` desde `src/site/locale-layout.tsx`.
 * **Monoespaciada (`--font-jetbrains-mono`)**: **JetBrains Mono Variable** cargada con `@fontsource-variable/jetbrains-mono` para precios tabulares (`tabular-nums`), SKUs, contadores de reserva y etiquetas tecnicas.
+* **Manuscrita (`--font-hand`)**: **Gochi Hand** (SIL OFL 1.1) desde `src/site/fonts/gochi-hand-400-latin.woff2`, solo en la nota y los pies de foto de la pila del pie.
 
 ## Primitivos UI, composicion y movimiento
 

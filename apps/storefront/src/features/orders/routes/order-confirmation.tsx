@@ -1,9 +1,11 @@
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
-import {Check, ShoppingBag, ClipboardList} from 'lucide-react';
+import {ShoppingBag, ClipboardList} from 'lucide-react';
 import { Link } from '@/platform/i18n/navigation';
 import {ProductImage} from '@/components/product-image';
-import {Separator} from '@/components/ui/separator';
+import {InkStamp} from '@/components/ui/ink-stamp';
+import {Receipt, ReceiptBarcode, ReceiptRow, ReceiptRule} from '@/components/ui/receipt';
+import {formatDate} from '@/platform/i18n/format';
 import {Price} from '@/features/pricing/price';
 import {notFound} from 'next/navigation';
 import {getRouteLocale} from '@/platform/i18n/server';
@@ -18,6 +20,8 @@ const GetOrderByCodeQuery = graphql(`
             id
             code
             state
+            createdAt
+            orderPlacedAt
             totalWithTax
             currencyCode
             lines {
@@ -74,9 +78,7 @@ export async function OrderConfirmation({paramsPromise}: OrderConfirmationProps)
                 <ReservationFloatingTimer orderCode={order.code} />
                 <div className="text-center mb-10">
                     <div className="flex justify-center mb-6">
-                        <div className="rounded-full bg-primary p-5 shadow-lg shadow-primary/25">
-                            <Check className="h-10 w-10 text-primary-foreground" strokeWidth={3} />
-                        </div>
+                        <InkStamp label={t('stamp')} caption={formatDate(order.orderPlacedAt ?? order.createdAt, 'short', locale)} tone="success" stampKey={`confirmed-${order.code}`} slamOnMount/>
                     </div>
                     <h1 className="text-3xl font-bold mb-2">{t('orderConfirmed')}</h1>
                     <p className="text-muted-foreground">
@@ -88,11 +90,10 @@ export async function OrderConfirmation({paramsPromise}: OrderConfirmationProps)
                     </p>
                 </div>
 
-                <Card className="mb-6">
-                    <CardHeader>
-                        <CardTitle>{t('orderSummary')}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
+                <section className="mb-8" aria-labelledby="confirmation-receipt">
+                    <Receipt className="space-y-4">
+                        <h2 id="confirmation-receipt" className="text-center font-display text-lg font-bold">{t('orderSummary')}</h2>
+                        <ReceiptRule double/>
                         {order.lines.map((line) => (
                             <div key={line.id} className="flex gap-4 items-center">
                                 {line.productVariant.product.featuredAsset && (
@@ -116,23 +117,18 @@ export async function OrderConfirmation({paramsPromise}: OrderConfirmationProps)
                                     <p className="text-xs text-muted-foreground mt-0.5">{t('qty', {quantity: line.quantity})}</p>
                                 </div>
                                 <div className="text-right">
-                                    <p className="font-semibold">
+                                    <p className="font-mono font-semibold tabular-nums">
                                         <Price value={line.linePriceWithTax} currencyCode={order.currencyCode}/>
                                     </p>
                                 </div>
                             </div>
                         ))}
-
-                        <Separator/>
-
-                        <div className="flex justify-between items-baseline font-bold text-lg">
-                            <span>{t('total')}</span>
-                            <span className="text-xl">
-                                <Price value={order.totalWithTax} currencyCode={order.currencyCode}/>
-                            </span>
-                        </div>
-                    </CardContent>
-                </Card>
+                        <ReceiptRule double/>
+                        <ReceiptRow strong className="text-lg" label={t('total')} value={<Price value={order.totalWithTax} currencyCode={order.currencyCode}/>}/>
+                        <ReceiptRule/>
+                        <ReceiptBarcode code={order.code} className="pt-1"/>
+                    </Receipt>
+                </section>
 
                 {order.shippingAddress && (
                     <Card className="mb-8">

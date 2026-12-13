@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { requestPasswordResetAction } from './actions';
 import { Button } from '@/components/ui/button';
+import { Envelope } from '@/components/ui/envelope';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -29,6 +30,7 @@ type ForgotPasswordFormData = z.infer<ReturnType<typeof createForgotPasswordSche
 
 export function ForgotPasswordForm() {
     const t = useTranslations('Auth');
+    const verify = useTranslations('Verify');
     const [isPending, startTransition] = useTransition();
     const [serverError, setServerError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
@@ -59,8 +61,9 @@ export function ForgotPasswordForm() {
 
     if (success) {
         return (
-            <Card>
-                <CardHeader>
+            <Card data-reset-sent>
+                <CardHeader role="status">
+                    <Envelope className="mb-2" title={verify('letter.resetTitle')} message={verify('letter.resetBody')} from={verify('letter.from')} openLabel={verify('letter.open')} closeLabel={verify('letter.close')}/>
                     <CardTitle>{t('checkYourEmail')}</CardTitle>
                     <CardDescription>
                         {t('checkYourEmailDescription')}

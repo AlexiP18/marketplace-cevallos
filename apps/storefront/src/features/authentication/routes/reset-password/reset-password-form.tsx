@@ -5,6 +5,7 @@ import { resetPasswordAction } from './actions';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { NewPasswordInput } from '@/features/authentication/password-strength';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
@@ -53,7 +54,7 @@ export function ResetPasswordForm({ searchParams }: ResetPasswordFormProps) {
                 <CardContent className="space-y-4">
                     <div className="space-y-2">
                         <Label htmlFor="password">{t('newPassword')}</Label>
-                        <PasswordInput
+                        <NewPasswordInput
                             id="password"
                             name="password"
                             placeholder="••••••••"
