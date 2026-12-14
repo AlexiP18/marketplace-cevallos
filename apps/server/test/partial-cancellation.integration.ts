@@ -24,6 +24,7 @@ import {LabelingPlugin} from '../src/plugins/labeling/labeling.plugin';
 import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 type Level={location:number;onHand:number;allocated:number;kardexOnHand:number;kardexAllocated:number};
 
@@ -60,7 +61,7 @@ async function main(){
         // Dos perchas con 2 pares cada una: un pedido de 3 queda repartido entre las dos (2 + 1).
         for(let index=0;index<2;index++){
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`CXL-${stamp}-${index}`}));
-            await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:2,reason:'Fixture de cancelación parcial'}));
+            await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variant.id,shelf,quantity:2,reason:'Fixture de cancelación parcial'});
         }
         assert.ok(await marketplaceShippingMethod(connection,ctx));
         const port=(app.getHttpServer().address() as any).port;

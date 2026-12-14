@@ -1,42 +1,48 @@
-import { api, Button, Card, CardContent, CardHeader, CardTitle, useChannel, useQueryClient } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, CardHeader, CardTitle } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { scanOk, scanRejected } from '../../shared/dashboard/scan-feedback';
-import { showActionToast } from '../../shared/dashboard/action-toast';
 import { LabelSheetsDialog } from './label-sheets-dialog';
 import { labelSheets } from './pending-reception';
-import { ProductFeatures, ProductSummary, productTitle } from './product-info';
+import { targetKey, type PlacementTarget } from './placement-queue';
+import type { PlacementQueue } from './placement-save';
+import { ProductSummary } from './product-info';
+import { useRefreshPairs } from './use-refresh-pairs';
 import {
-    fieldClass, messageOf, newRequestKey, placePairMutation, receiptsQuery, relocationTasksQuery, reprintSearch, serializationQuery, serializeMutation, shelfFromInput, shelvesQuery, useWarehouseQuery,
-    type PairPlacement, type ReceiptRecord, type ReceiptResult, type ReceptionStock, type RelocationTask, type SerializationRow, type Shelf,
+    fieldClass, messageOf, newRequestKey, receiptsQuery, relocationTasksQuery, reprintSearch, serializationQuery, serializeMutation, shelfFromInput, shelvesQuery, useWarehouseQuery,
+    type ReceiptRecord, type ReceiptResult, type ReceptionStock, type RelocationTask, type SerializationRow, type Shelf,
 } from './warehouse-queries';
 import { isSimpleShelf, layoutSummary, levelColumns, positionText } from '../shelf-layout';
 import { ShelfPicker } from './shelf-picker';
-
-/** Consultas que cambian cuando un par cambia de ubicación o se crea un ingreso. */
-export const PAIR_QUERY_KEYS = ['warehouse-inventory', 'warehouse-shelves', 'warehouse-kardex', 'warehouse-receipts', 'warehouse-serialization', 'warehouse-picking', 'warehouse-relocation', 'warehouse-shelf-map', 'warehouse-shelf-products', 'warehouse-pairs', 'warehouse-pending', 'warehouse-unlocated'];
-
-export function useRefreshPairs() {
-    const client = useQueryClient();
-    const { activeChannel } = useChannel();
-    return () => Promise.all(PAIR_QUERY_KEYS.map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
-}
 
 /** Enlace a Etiquetas que imprime los QR ya emitidos de un ingreso. */
 export function ReprintLink({ receipt, children }: { receipt: { labelBatchId: string; variantId: string; pairs: number }; children: string }) {
     return <Link to="/etiquetas" search={reprintSearch(receipt) as never} className="inline-flex min-h-6 items-center text-sm font-medium text-primary underline underline-offset-2">{children}</Link>;
 }
 
-/** Aviso tras un ingreso o una serialización, con el enlace para imprimir sus etiquetas. */
-export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onClose: () => void }) {
+/**
+ * Aviso tras un ingreso o una serialización, con el enlace para imprimir sus etiquetas. ECOMM-214: un ingreso muestra los
+ * pasos que faltan para vender sus pares; `onPlace` abre el lector con la percha de destino puesta.
+ */
+export function ReceiptNotice({ result, onClose, onPlace }: { result: ReceiptResult; onClose: () => void; onPlace?: (shelfCode: string) => void }) {
     if (!result.labelBatchId || !result.pairs) return null;
-    const inReception = result.shelfCode === 'RECEPCION';
-    return <div role="status" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-        <p><strong>{result.repeated ? 'Este ingreso ya estaba registrado; no se volvió a sumar.' : `${result.pairs} pares con QR registrados.`}</strong>{' '}
-            {inReception ? 'Están en recepción y todavía no se venden: imprime sus etiquetas y ubica cada par escaneando la percha y la etiqueta de la caja.' : `Están en ${result.shelfCode}.`}</p>
-        <div className="flex flex-wrap items-center gap-3"><ReprintLink receipt={{ labelBatchId: result.labelBatchId, variantId: result.variantId, pairs: result.pairs }}>Imprimir etiquetas de este ingreso</ReprintLink><Button type="button" size="sm" variant="ghost" onClick={onClose}>Cerrar aviso</Button></div>
+    const receipt = { labelBatchId: result.labelBatchId, variantId: result.variantId, pairs: result.pairs };
+    const count = result.pairs === 1 ? '1 par con QR registrado' : `${result.pairs} pares con QR registrados`;
+    const title = result.repeated ? 'Este ingreso ya estaba registrado; no se volvió a sumar.' : `${count}.`;
+    if (result.shelfCode !== 'RECEPCION') return <div role="status" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+        <p><strong>{title}</strong> Están en {result.shelfCode}.</p>
+        <div className="flex flex-wrap items-center gap-3"><ReprintLink receipt={receipt}>Imprimir etiquetas de este ingreso</ReprintLink><Button type="button" size="sm" variant="ghost" onClick={onClose}>Cerrar aviso</Button></div>
+    </div>;
+    const steps = [
+        { title: 'Imprime las etiquetas y pégalas en las cajas.', action: <ReprintLink receipt={receipt}>Imprimir etiquetas</ReprintLink> },
+        { title: `Escanea cada caja al dejarla en ${result.destinationShelfCode ? `la percha ${result.destinationShelfCode}` : 'su percha'}.`, action: onPlace && <Button type="button" size="sm" variant="outline" onClick={() => onPlace(result.destinationShelfCode ?? '')}>Ubicar cajas escaneando</Button> },
+    ];
+    return <div role="status" className="space-y-3 rounded-md border border-primary/40 bg-primary/5 p-4 text-sm" data-receipt-steps>
+        <p><strong>{title}</strong> {result.pairs === 1 ? 'Está en recepción y no se vende' : 'Están en recepción y no se venden'} hasta completar estos pasos:</p>
+        <ol className="space-y-2">{steps.map((step, index) => <li key={step.title} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-2"><span className="min-w-0 flex-1 basis-56"><span className="font-semibold tabular-nums">{index + 1}.</span> {step.title}</span>{step.action}</li>)}</ol>
+        <Button type="button" size="sm" variant="ghost" onClick={onClose}>Cerrar aviso</Button>
     </div>;
 }
 
@@ -44,8 +50,9 @@ export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onCl
  * ECOMM-200 y ECOMM-205: ubicar cajas escaneando. Primero la percha (su QR, su código o, desde ECOMM-206, la lista con
  * buscador), luego el nivel y la columna si la percha los tiene, y después el QR de cada caja: todas van a esa posición
  * hasta cambiarla. Funciona con la cámara, con un lector USB o Bluetooth (que teclea el código y Enter) o tecleando.
+ * ECOMM-214: las cajas leídas esperan en `queue` hasta guardar; `presetShelf` trae puesta la percha de destino.
  */
-export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: { presetCode?: string; onPresetUsed?: () => void; active?: boolean }) {
+export function PairPlacementCard({ queue, presetShelf, presetCode, onPresetUsed, active = true }: { queue: PlacementQueue; presetShelf?: string; presetCode?: string; onPresetUsed?: () => void; active?: boolean }) {
     const { data: shelvesData } = useWarehouseQuery<{ warehouseShelves: Shelf[] }>('warehouse-shelves', shelvesQuery);
     const shelves = (shelvesData?.warehouseShelves ?? []).filter(shelf => shelf.active);
     const pairInput = useRef<HTMLInputElement>(null);
@@ -67,6 +74,14 @@ export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: {
         onPresetUsed?.();
         (shelf ? pairInput : shelfInput).current?.focus();
     }, [presetCode]);
+    // Solo la primera vez que cargan las perchas: después manda lo que elija el almacenista.
+    const presetDone = useRef(false);
+    useEffect(() => {
+        if (presetDone.current || !presetShelf || !shelves.length) return;
+        presetDone.current = true;
+        const found = shelves.find(item => item.code === presetShelf);
+        if (found) pickShelf(found);
+    }, [presetShelf, shelves.length]);
 
     function chooseShelf(value = shelfText) {
         const found = shelfFromInput(shelves, value);
@@ -87,7 +102,7 @@ export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: {
     }
 
     const onShelfKey = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') { event.preventDefault(); chooseShelf(); } };
-    const target = shelf && positionReady ? { shelf: shelf.scanCode, level: level ? Number(level) : null, column: column ? Number(column) : null } : null;
+    const target = shelf && positionReady ? { shelf: shelf.scanCode, shelfCode: shelf.code, level: level ? Number(level) : null, column: column ? Number(column) : null } : null;
     const where = shelf ? `${shelf.code}${level ? ` · ${positionText({ level: Number(level), column: column ? Number(column) : null })}` : ''}` : '';
 
     return <div data-pair-placement className="space-y-3">
@@ -115,25 +130,20 @@ export function PairPlacementCard({ presetCode, onPresetUsed, active = true }: {
                 </select></label>}
             </fieldset>}
             {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
-            {/* Sigue montado sin percha elegida para conservar las últimas lecturas al cambiar de percha. */}
-            <div hidden={!shelf}><PairScanner id="pair-code" label={`${simple ? '2' : '3'}. Etiqueta de cada caja${positionReady ? ` · van a ${where}` : ''}`} target={target} waiting={`Elige primero el nivel${columns ? ' y la columna' : ''}.`}
+            <div hidden={!shelf}><PairScanner id="pair-code" queue={queue} label={`${simple ? '2' : '3'}. Etiqueta de cada caja${positionReady ? ` · van a ${where}` : ''}`} target={target} waiting={`Elige primero el nivel${columns ? ' y la columna' : ''}.`}
                 value={pair} onChange={setPair} inputRef={pairInput} active={active} /></div>
     </div>;
 }
 
-type PlacementTarget = { shelf: string; level: number | null; column: number | null };
-type PlacementLog = { id: number; code: string; placed?: PairPlacement; error?: string };
-const placeText = (placed: PairPlacement) => `${placed.shelfCode}${placed.position ? ` ${placed.position}` : ''}`;
-const shortCode = (code: string) => code.length > 14 ? `…${code.slice(-12)}` : code;
-
 /**
  * ECOMM-211: lectura de cajas para una posición ya elegida; la usan el modal «Ubicar cajas escaneando» y el detalle de
- * la percha. El campo se vacía al leer y las lecturas se envían en orden, así una pistola rápida no pierde cajas. La
- * cámara sigue abierta entre cajas y marca en rojo la que no se pudo ubicar. Al cambiar de destino se cierra: si siguiera
- * apuntando a la última caja, la movería sola al lugar nuevo.
+ * la percha. El campo se vacía al leer. La cámara sigue abierta entre cajas y marca en rojo la que no corresponde. Al
+ * cambiar de destino se cierra: si siguiera apuntando a la última caja, la pasaría sola al lugar nuevo.
+ * ECOMM-214: leer agrega la caja a `queue`; debajo queda solo la última lectura, que se quita sola.
  */
-export function PairScanner({ id, label, target, waiting, value, onChange, inputRef, active = true }: {
+export function PairScanner({ id, label, queue, target, waiting, value, onChange, inputRef, active = true }: {
     id: string; label: string;
+    queue: PlacementQueue;
     /** Destino de las cajas; `null` mientras falta elegir la posición. */
     target: PlacementTarget | null;
     waiting?: string;
@@ -141,47 +151,16 @@ export function PairScanner({ id, label, target, waiting, value, onChange, input
     inputRef: RefObject<HTMLInputElement | null>;
     active?: boolean;
 }) {
-    const refresh = useRefreshPairs();
-    const queue = useRef<Promise<unknown>>(Promise.resolve());
-    const reads = useRef(0);
     const lastByCamera = useRef('');
-    const targetKey = target ? `${target.shelf}|${target.level}|${target.column}` : '';
-    const [pending, setPending] = useState(0);
-    const [error, setError] = useState('');
-    const [log, setLog] = useState<PlacementLog[]>([]);
-
-    async function send(code: string, input: PlacementTarget) {
-        const add = (entry: Omit<PlacementLog, 'id' | 'code'>) => {
-            const item = { id: ++reads.current, code, ...entry };
-            // La cámara puede leer varias veces seguidas un código que no corresponde: se anota una.
-            setLog(current => [item, ...(entry.error && current[0]?.error && current[0].code === code ? current.slice(1) : current)].slice(0, 8));
-        };
-        try {
-            const result = (await api.mutate(placePairMutation, { input: { code, ...input } }) as { placeWarehousePair: PairPlacement }).placeWarehousePair;
-            add({ placed: result }); setError('');
-            // ECOMM-212: aviso arriba a la derecha con el calzado de la caja y dónde quedó.
-            showActionToast(`${result.alreadyThere ? 'Ya estaba' : 'Ubicada'} en ${placeText(result)}`, 'success', <ProductSummary product={result.product} sku={result.sku} />);
-            // Las tablas se recargan sin bloquear: con un lector USB la siguiente caja llega enseguida.
-            void refresh();
-            return true;
-        } catch (cause) {
-            const message = messageOf(cause);
-            add({ error: message }); setError(`Caja ${shortCode(code)}: ${message}`);
-            showActionToast(`No se ubicó la caja ${shortCode(code)}`, 'error', message);
-            return false;
-        } finally { setPending(count => count - 1); }
-    }
+    const { last } = queue;
     function place(raw: string): Promise<boolean> {
         const code = raw.trim();
         if (!target || !code) { inputRef.current?.focus(); return Promise.resolve(false); }
-        setPending(count => count + 1);
-        const job = queue.current.then(() => send(code, target));
-        queue.current = job;
-        return job;
+        return queue.stage(code, target);
     }
-    /** Mientras la caja recién ubicada sigue frente a la cámara, no se vuelve a enviar. */
+    /** Mientras la caja recién leída sigue frente a la cámara, no se vuelve a leer. */
     async function placeByCamera(code: string) {
-        const read = `${targetKey}|${code}`;
+        const read = `${target ? targetKey(target) : ''}|${code}`;
         if (lastByCamera.current === read) return undefined;
         const placed = await place(code);
         if (placed) lastByCamera.current = read;
@@ -197,16 +176,15 @@ export function PairScanner({ id, label, target, waiting, value, onChange, input
 
     return <div className="space-y-3" data-pair-scanner>
         <form onSubmit={submit} className="space-y-1"><label className="block text-sm font-medium" htmlFor={id}>{label}</label>
-            <p className="text-xs text-muted-foreground" id={`${id}-hint`}>Lee el QR o el código de barras de la etiqueta de la caja: los dos identifican esa misma caja, así que sirve una pistola lectora 1D o 2D. Con Enter, la caja queda ubicada.</p>
+            <p className="text-xs text-muted-foreground" id={`${id}-hint`}>Lee el QR o el código de barras de la etiqueta de la caja, con cámara, pistola o teclado. Las cajas leídas esperan en la lista hasta que pulses «Guardar».</p>
             <div className="flex flex-wrap items-start gap-2"><input id={id} ref={inputRef} className={`${fieldClass} min-w-0 flex-1 basis-48`} value={value} onChange={event => onChange(event.target.value)} placeholder="QR o código de barras de la caja" autoComplete="off" disabled={!target} aria-describedby={`${id}-hint`} />
-                <Button type="submit" aria-busy={pending > 0 || undefined} disabled={!target}>{pending ? 'Ubicando…' : 'Ubicar caja'}</Button></div>
+                <Button type="submit" variant="outline" aria-busy={queue.reading || undefined} disabled={!target}>{queue.reading ? 'Leyendo…' : 'Agregar caja'}</Button></div>
             {!target && waiting && <p className="text-xs text-muted-foreground">{waiting}</p>}
         </form>
-        {active && target && <CodeScanner key={targetKey} manual={false} continuous label="Leer cajas con la cámara" hint="Apunta a la etiqueta de cada caja, una tras otra" rejectedText={error || undefined} onCode={placeByCamera} />}
-        {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
-        {!!log.length && <ul aria-live="polite" aria-label="Últimas lecturas" className="space-y-1 text-sm">{log.map(item => item.placed
-            ? <li key={item.id} className="rounded-md border bg-background px-2 py-1.5"><span className="font-medium">{productTitle(item.placed.product, item.placed.sku)}</span> · {item.placed.alreadyThere ? 'ya estaba' : 'ubicada'} en {placeText(item.placed)}{item.placed.product && <ProductFeatures product={item.placed.product} />}</li>
-            : <li key={item.id} className="text-destructive"><span className="font-medium">No se ubicó</span> la caja {shortCode(item.code)}</li>)}</ul>}
+        {active && target && <CodeScanner key={targetKey(target)} manual={false} continuous label="Leer cajas con la cámara" hint="Apunta a la etiqueta de cada caja, una tras otra" rejectedText={last?.error} onCode={placeByCamera} />}
+        <div aria-live="polite">{last && (last.error
+            ? <p key={last.id} className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm" data-last-reading="error"><span className="font-medium">{last.text}:</span> {last.error}</p>
+            : <div key={last.id} className="space-y-2 rounded-md border bg-background p-2 text-sm" data-last-reading="ok"><p className="font-medium">{last.text}</p>{last.box && <ProductSummary product={last.box.product} sku={last.box.sku} />}</div>)}</div>
     </div>;
 }
 
@@ -237,7 +215,7 @@ export function RecentReceiptsCard() {
     const entries = [...receipts.reduce((map, receipt) => { const key = receipt.groupId ?? receipt.id; return map.set(key, [...(map.get(key) ?? []), receipt]); }, new Map<string, ReceiptRecord[]>())];
     if (error) return <p role="alert" className="text-sm text-destructive">No se pudieron cargar los ingresos.</p>;
     if (isLoading) return <p className="text-sm text-muted-foreground" aria-busy="true">Cargando ingresos…</p>;
-    if (!receipts.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Registrar movimiento físico» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
+    if (!receipts.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Reponer o ajustar stock» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
     return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent className="space-y-3">
         <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Fecha</th><th className="p-2">Producto</th><th className="p-2">Tipo</th><th className="p-2 text-right">Pares</th><th className="p-2 text-right">En percha</th><th className="p-2">Etiquetas</th></tr></thead>
             {entries.map(([key, rows]) => rows[0].groupId ? <ReceiptGroupRows key={key} rows={rows} /> : <tbody key={key}><ReceiptRow receipt={rows[0]} /></tbody>)}</table></div>

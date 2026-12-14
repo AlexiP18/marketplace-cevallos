@@ -5,7 +5,7 @@ import type { ProductInfo } from './product-info';
 export type Shelf = { id: string; code: string; description: string; active: boolean; pairs: number; /** ECOMM-200: contenido del QR de la percha. */ scanCode: string;
     /** ECOMM-205: niveles (el 1 es el de abajo) y columnas de cada nivel; vacío si ningún nivel tiene columnas. */ levels: number; columnsPerLevel: number[] };
 /** ECOMM-200: resultado de un ingreso o una serialización. */
-export type ReceiptResult = { variantId: string; shelfCode: string; onHand: number; receiptId?: string | null; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null };
+export type ReceiptResult = { variantId: string; shelfCode: string; onHand: number; receiptId?: string | null; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null; /** ECOMM-214: percha prevista. */ destinationShelfCode?: string | null };
 export type PairPlacement = { code: string; variantId: string; sku: string; shelfCode: string; /** ECOMM-205: «N2-C3». */ position: string; state: string; alreadyThere: boolean; /** ECOMM-212 */ product: ProductInfo | null };
 /** ECOMM-205: pares en percha de una variante en una posición, para el recorrido de alistamiento. */
 export type PickPosition = { shelfId: string; shelfCode: string; code: string; pairs: number; relocation: number };
@@ -64,7 +64,8 @@ export type KardexEntry = {
     onHandAfter: number;
     allocatedAfter: number;
 };
-export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE'; pairState?: string | null; pairShelfCode?: string | null; /** ECOMM-207: QR de la caja leída, por su QR o su código de barras. */ pairCode?: string | null };
+export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE'; pairState?: string | null; pairShelfCode?: string | null; /** ECOMM-207: QR de la caja leída, por su QR o su código de barras. */ pairCode?: string | null;
+    /** ECOMM-214: posición y ficha de la caja, y por qué no se puede llevar a una percha (vacío si se puede). */ pairPosition?: string | null; relocationPending?: boolean; product?: ProductInfo | null; placementError?: string | null };
 
 /** ECOMM-212: campos de la ficha del calzado. */
 const productFields = `product { variantId sku productId productName productCode variantName attributes { talla color capellada suela } colorCodes featuredAsset { preview } }`;
@@ -81,20 +82,22 @@ export const shelfMapQuery = `query WarehouseShelfMap { warehouseShelfMap { shel
 export const shelfProductsQuery = `query WarehouseShelfProducts($shelfId: ID!) { warehouseShelfProducts(shelfId: $shelfId) { variantId sku variantName level column pairs picked relocation ${productFields} } }`;
 export const pairsQuery = `query WarehousePairs($filter: WarehousePairFilter) { warehousePairs(filter: $filter) { totalItems items { code sku variantName state location position relocationPending updatedAt } } }`;
 export const relocationTasksQuery = `query WarehouseRelocationTasks { warehouseRelocationTasks { code sku variantName shelfCode position since orderCode } }`;
-export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
+export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated destinationShelfCode } }`;
 export const serializeMutation = `mutation SerializeWarehouseStock($input: WarehouseSerializeInput!) { serializeWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
 export const placePairMutation = `mutation PlaceWarehousePair($input: WarehousePlacePairInput!) { placeWarehousePair(input: $input) { code variantId sku shelfCode position state alreadyThere ${productFields} } }`;
 export const serializationQuery = `query WarehouseSerializationPending { warehouseSerializationPending { shelfId shelfCode variantId sku variantName onHand serialized pending } }`;
 export const receiptsQuery = `query WarehouseReceipts { warehouseReceipts { receipts { id createdAt kind variantId sku quantity labelBatchId reason located annulled groupId groupName prints lastPrintedAt lastPrintedBy ${productFields} } inReception { variantId sku count } } }`;
-export const pendingReceptionQuery = `query WarehousePendingReception { warehousePendingReception { receipts { id createdAt variantId sku quantity pending unprinted labelBatchId reason groupId groupName ${productFields} } legacy { variantId sourceLocationId sku sourceName onHand allocated ${productFields} } } }`;
+export const pendingReceptionQuery = `query WarehousePendingReception { warehousePendingReception { receipts { id createdAt variantId sku quantity pending unprinted labelBatchId reason groupId groupName destinationShelfCode ${productFields} } legacy { variantId sourceLocationId sku sourceName onHand allocated ${productFields} } } }`;
 export const rejectPendingMutation = `mutation RejectWarehousePending($input: RejectWarehousePendingInput!) { rejectWarehousePending(input: $input) { pairs } }`;
 export const mergeReceiptsMutation = `mutation MergeWarehouseReceipts($input: MergeWarehouseReceiptsInput!) { mergeWarehouseReceipts(input: $input) { groupId groupName receipts } }`;
 export const placeMutation = `mutation PlaceWarehouseStock($input: WarehousePlacementInput!) { placeWarehouseStock(input: $input) { variantId onHand } }`;
 export const moveMutation = `mutation MoveWarehouseStock($input: WarehouseMoveInput!) { moveWarehouseStock(input: $input) { variantId onHand } }`;
 export const adjustMutation = `mutation AdjustWarehouseStock($input: WarehouseStockInput!) { adjustWarehouseStock(input: $input) { variantId onHand } }`;
 export const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode repeated } }`;
-export const variantsQuery = `query WarehouseVariantSearch($search: String!) { productVariants(options: { take: 30, filter: { sku: { contains: $search } } }) { items { id sku name } } }`;
-export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source pairState pairShelfCode pairCode } }`;
+/** ECOMM-214: productos del almacén por nombre, código o SKU, y las opciones y variantes del elegido (contrato de Catálogo). */
+export const choiceProductsQuery = `query WarehouseChoiceProducts($search: String!) { products(options: { take: 30, sort: { updatedAt: DESC }, filter: { _or: [{ name: { contains: $search } }, { codigo: { contains: $search } }, { sku: { contains: $search } }] } }) { items { id name customFields { codigo } featuredAsset { preview } } } }`;
+export const choiceVariantsQuery = `query WarehouseChoiceVariants($productId: ID!) { product(id: $productId) { id optionGroups { id code options { id name customFields { colores { codigo } } } } } footwearVariantGrid(productId: $productId) { id sku optionIds } }`;
+export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source pairState pairShelfCode pairCode pairPosition relocationPending placementError ${productFields} } }`;
 
 export const fieldClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
 

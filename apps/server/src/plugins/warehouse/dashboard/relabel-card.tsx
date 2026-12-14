@@ -3,7 +3,8 @@ import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { replaceUnreadableMutation, shelfPairsQuery, type RelabelResult, type ShelfPairs } from './control-queries';
-import { PAIR_QUERY_KEYS, ReprintLink } from './pair-operations';
+import { ReprintLink } from './pair-operations';
+import { PAIR_QUERY_KEYS } from './use-refresh-pairs';
 import { fieldClass, lookupScan, messageOf, newRequestKey, type ScanLookup } from './warehouse-queries';
 
 type Read = { code: string; sku: string };

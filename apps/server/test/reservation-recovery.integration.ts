@@ -16,6 +16,7 @@ import { MarketplaceReservation } from '../src/plugins/marketplace/marketplace-r
 import { MarketplaceCheckoutHold } from '../src/plugins/marketplace/marketplace-checkout-hold.entity';
 import { WarehouseService } from '../src/plugins/warehouse/services/warehouse.service';
 import { LabelCodeService } from '../src/plugins/labeling/services/label-code.service';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 // Runs against a disposable database, Redis volume and actual Vendure Worker container.
 loadEnv({ quiet: true });
@@ -84,7 +85,7 @@ async function main() {
         const product = await app.get(ProductService).create(sellerCtx, { translations: [{ languageCode: ctx.languageCode, name: 'Prueba de recuperación', slug: `recovery-${stamp}`, description: '' }] });
         const [variant] = await app.get(ProductVariantService).create(sellerCtx, [{ productId: product.id, price: 1000, sku: '', trackInventory: GlobalFlag.TRUE, useGlobalOutOfStockThreshold: false, outOfStockThreshold: 0, translations: [{ languageCode: ctx.languageCode, name: 'Par de prueba' }] }]);
         const shelf = await connection.withTransaction(sellerCtx, tx => warehouse.createShelf(tx, { code: `REC-${stamp}` }));
-        await connection.withTransaction(sellerCtx, tx => warehouse.receive(tx, { variantId: variant.id, shelfId: shelf.id, quantity: 2, reason: 'Recepción de prueba de resiliencia' }));
+        await receiveOnShelf(connection, warehouse, sellerCtx, { variantId: variant.id, shelf, quantity: 2, reason: 'Recepción de prueba de resiliencia' });
         const level = () => connection.getRepository(sellerCtx, StockLevel).findOneByOrFail({ productVariantId: variant.id, stockLocationId: shelf.stockLocationId });
         assert.equal((await level()).stockOnHand, 2);
         const receipt = (await warehouse.kardex(sellerCtx, { sku: variant.sku })).items.find((row: any) => row.operation === 'RECEPCION');

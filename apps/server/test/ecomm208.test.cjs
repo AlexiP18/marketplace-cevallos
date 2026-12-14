@@ -83,7 +83,9 @@ test('ECOMM-208: el bloque Generar etiquetas muestra las cajas de Bodega sin cam
     for (const file of ['warehouse.service.ts', 'warehouse-control.service.ts', 'warehouse-relabel.service.ts']) {
         const source = read(`src/plugins/warehouse/services/${file}`);
         assert.ok(!source.includes('Este QR no tiene un par registrado'), file);
-        assert.match(source, /Esta etiqueta no tiene un par registrado en Bodega/, file);
+        // ECOMM-214: el texto de warehouse.service.ts vive en pair-states.ts, compartido por la lectura y el guardado.
+        assert.match(file === 'warehouse.service.ts' ? read('src/plugins/warehouse/pair-states.ts') : source, /Esta etiqueta no tiene un par registrado en Bodega/, file);
+        if (file === 'warehouse.service.ts') assert.match(source, /throw new UserInputError\(LABEL_WITHOUT_PAIR\)/);
     }
 });
 

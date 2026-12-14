@@ -239,7 +239,7 @@ test('ECOMM-205: API, rutas y pantallas de perchas con niveles, mapa, tareas, co
     const placement = read('src/plugins/warehouse/dashboard/pair-operations.tsx');
     // La percha se escanea primero; luego nivel y columna; luego cada caja.
     assert.ok(placement.indexOf('1. Percha</legend>') > -1 && placement.indexOf('1. Percha</legend>') < placement.indexOf('2. Posición en') && placement.indexOf('2. Posición en') < placement.indexOf('. Etiqueta de cada caja'));
-    assert.match(placement, /shelf: shelf\.scanCode, level: level \? Number\(level\) : null, column: column \? Number\(column\) : null/);
+    assert.match(placement, /shelf: shelf\.scanCode, shelfCode: shelf\.code, level: level \? Number\(level\) : null, column: column \? Number\(column\) : null/);
     const count = read('src/plugins/warehouse/dashboard/cycle-count-card.tsx');
     for (const piece of ['Faltantes (', 'Mal ubicados (', 'Sobrantes o inconsistentes (', 'Traer a ${current.shelfCode}', 'data-count-shelf-scan']) assert.ok(count.includes(piece), piece);
     const picking = read('src/plugins/warehouse/dashboard/picking-view.tsx');

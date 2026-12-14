@@ -8,7 +8,7 @@ import { LabelCode } from '../entities/label-code.entity';
 import { LabelPrint } from '../entities/label-print.entity';
 
 const REPLACED = 'Este QR fue reemplazado porque su etiqueta estaba dañada. Usa la etiqueta nueva del par.';
-const NOT_A_BOX = 'Ese código no identifica una caja. Lee la etiqueta QR emitida por el sistema o su código de barras. En las etiquetas anteriores, el código de barras lleva el SKU y solo dice la variante: lee el QR de esa etiqueta.';
+export const NOT_A_BOX = 'Ese código no identifica una caja. Lee la etiqueta QR emitida por el sistema o su código de barras. En las etiquetas anteriores, el código de barras lleva el SKU y solo dice la variante: lee el QR de esa etiqueta.';
 const DAMAGED = 'El código de barras no se leyó completo: vuelve a leerlo o lee el QR de la misma etiqueta.';
 const SHELF_NOT_BOX = 'Ese código de barras es de una percha, no de una caja. Lee la etiqueta de la caja.';
 

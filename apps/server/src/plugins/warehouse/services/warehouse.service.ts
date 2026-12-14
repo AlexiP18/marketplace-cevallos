@@ -18,12 +18,12 @@ import { WarehouseReceptionArea, type HoldingAreaKind } from '../entities/wareho
 import { WarehousePairService } from './warehouse-pair.service';
 import { WarehouseProductInfoService } from './warehouse-product-info.service';
 import { PAIR_STATES, type PairState } from '../entities/warehouse-pair.entity';
-import { isIsolated, pairStateAdvice, parseShelfScan } from '../pair-states';
+import { LABEL_WITHOUT_PAIR, isIsolated, pairStateAdvice, parseShelfScan, placementBlock } from '../pair-states';
 import { comparePositions, normalizeShelfLayout, positionCode, positionFits, validatePosition, type ShelfLayout } from '../shelf-layout';
 import { normalizeScannedCode } from '../../shared/scanned-code';
 import { isBoxScan } from '../../shared/box-barcode';
 import { isAdjustmentReason, minimumAdjustmentNote, type KardexReason } from '../adjustment-reasons';
-import { LabelCodeService } from '../../labeling/services/label-code.service';
+import { LabelCodeService, NOT_A_BOX } from '../../labeling/services/label-code.service';
 import { WarehouseReservation } from './warehouse-reservation';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
 import { PaymentProofSubmittedEvent } from '../events/payment-proof-submitted.event';
@@ -40,7 +40,7 @@ type ShelfUpdateInput = { id: ID; description?: string | null; levels: number; c
 type PairFilter = { shelfId?: ID | null; level?: number | null; column?: number | null; state?: string | null; search?: string | null; skip?: number | null; take?: number | null };
 type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string; reasonCode?: string };
 /** ECOMM-200: sin `shelfId` el ingreso queda en recepción y se ubica después escaneando cada par. `requestKey` evita sumar dos veces un reintento. */
-type ReceiveInput = { variantId: ID; shelfId?: ID | null; quantity: number; reason?: string; requestKey?: string | null };
+type ReceiveInput = { variantId: ID; destinationShelfId?: ID | null; quantity: number; reason?: string; requestKey?: string | null };
 type SerializeInput = { variantId: ID; shelfId: ID; quantity: number; requestKey?: string | null };
 type PlacePairInput = { code: string; shelf: string; level?: number | null; column?: number | null };
 type PlacementInput = { variantId: ID; sourceLocationId: ID; shelfId: ID; quantity: number };
@@ -805,7 +805,12 @@ export class WarehouseService {
         const label = isLabel ? await this.labelCodes.find(ctx, raw) : null;
         const pair = label ? await this.pairs.find(ctx, label.id) : null;
         const shelf = pair?.stockLocationId ? await this.connection.getRepository(ctx, WarehouseShelf).findOne({ where: { stockLocation: { id: pair.stockLocationId } } }) : null;
-        return { variantId: variant.id, sku: variant.sku, variantName: name, source: isLabel ? 'LABEL_QR' : 'BARCODE',
+        // ECOMM-214: la ficha, la posición y si la caja se puede llevar a una percha, para mostrarla antes de guardar.
+        const product = (await this.productInfo.forVariants(ctx, [variant.id])).get(String(variant.id)) ?? null;
+        const admin = pair ? await this.actor(ctx, ['ADMINISTRADOR']).then(() => true, () => false) : false;
+        const placementError = !label ? NOT_A_BOX : !pair ? LABEL_WITHOUT_PAIR : placementBlock(pair.state, admin) || null;
+        return { variantId: variant.id, sku: variant.sku, variantName: name, source: isLabel ? 'LABEL_QR' : 'BARCODE', product, placementError,
+            pairPosition: pair ? positionCode({ level: pair.shelfLevel, column: pair.shelfColumn }) : null, relocationPending: Boolean(pair?.relocationPendingAt),
             pairState: pair?.state ?? null, pairShelfCode: pair ? (shelf?.code ?? (pair.state === 'EN_RECEPCION' ? 'RECEPCION' : isIsolated(pair.state) ? 'CUARENTENA' : null)) : null, pairCode: label?.code ?? null };
     }
 
@@ -933,13 +938,15 @@ export class WarehouseService {
     }
 
     /**
-     * Ingreso de pares del taller (ECOMM-200). Suma el stock en la percha elegida o, sin percha, en la ubicación de
-     * recepción (no vendible), y crea un par con su QR por cada unidad. Con la misma `requestKey` devuelve el ingreso ya
-     * registrado sin volver a sumar: un doble clic o un reintento tras un corte no duplica stock.
+     * Ingreso de pares del taller (ECOMM-200). Suma el stock en la ubicación de recepción (no vendible) y crea un par con
+     * su QR por cada unidad. Con la misma `requestKey` devuelve el ingreso ya registrado sin volver a sumar: un doble clic
+     * o un reintento tras un corte no duplica stock.
+     * ECOMM-214: un ingreso nunca entra directo a una percha: saldría a la venta sin etiqueta y sin posición. La percha
+     * elegida queda como destino, y los pares llegan a ella con `placePair`, caja por caja.
      */
     async receive(ctx: RequestContext, input: ReceiveInput) {
         const profile = await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
-        const shelf = input.shelfId ? await this.shelf(ctx, profile, input.shelfId) : null;
+        const destination = input.destinationShelfId ? await this.shelf(ctx, profile, input.destinationShelfId) : null;
         const variant = await this.variant(ctx, input.variantId);
         if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 100000) throw new UserInputError('La cantidad debe ser un número entero entre 1 y 100000.');
         const reason = (input.reason || 'Recepción física del taller').trim();
@@ -947,18 +954,18 @@ export class WarehouseService {
         const key = await this.lockRequest(ctx, input.requestKey);
         const previous = await this.pairs.findReceipt(ctx, key);
         if (previous) return this.repeatedReceipt(ctx, previous, variant.id, input.quantity, 'INGRESO');
-        const location = shelf ? shelf.stockLocation : await this.holdingLocation(ctx, profile);
+        const location = await this.holdingLocation(ctx, profile);
         await this.connection.getRepository(ctx, StockLevel).query('SELECT pg_advisory_xact_lock($1, $2)', [Number(variant.id), 0]);
         await this.connection.getRepository(ctx, StockLevel).query('SELECT pg_advisory_xact_lock($1, $2)', [Number(variant.id), Number(location.id)]);
         const level = await this.connection.getRepository(ctx, StockLevel).findOne({ where: { productVariantId: variant.id, stockLocationId: location.id } });
         const after = (level?.stockOnHand || 0) + input.quantity;
         const movements = await this.adjustStock(ctx, variant.id, location.id, after);
-        for (const movement of movements) await this.record(ctx, movement.id, 'RECEPCION', shelf ? reason : `${reason} (en recepción)`);
+        for (const movement of movements) await this.record(ctx, movement.id, 'RECEPCION', `${reason} (en recepción)`);
         const receipt = await this.pairs.createReceipt(ctx, {
-            variantId: variant.id, quantity: input.quantity, key, kind: 'INGRESO', locationId: location.id, state: shelf ? 'EN_PERCHA' : 'EN_RECEPCION',
-            actorUserId: Number(ctx.activeUserId), reason, stockMovementId: movements[0]?.id ?? null,
+            variantId: variant.id, quantity: input.quantity, key, kind: 'INGRESO', locationId: location.id, state: 'EN_RECEPCION',
+            actorUserId: Number(ctx.activeUserId), reason, stockMovementId: movements[0]?.id ?? null, destinationShelfId: destination?.id ?? null,
         });
-        return { variantId: variant.id, shelfCode: shelf?.code ?? 'RECEPCION', onHand: after, receiptId: receipt.id, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: false };
+        return { variantId: variant.id, shelfCode: 'RECEPCION', destinationShelfCode: destination?.code ?? null, onHand: after, receiptId: receipt.id, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: false };
     }
 
     /** Clave de una solicitud que cambia stock, bloqueada hasta el fin de la transacción: dos envíos iguales se atienden uno tras otro. */
@@ -969,11 +976,12 @@ export class WarehouseService {
         return key;
     }
 
-    private async repeatedReceipt(ctx: RequestContext, receipt: { id: ID; kind: string; productVariantId: number; quantity: number; stockLocationId: number; labelBatchId: string }, variantId: ID, quantity: number, kind: string) {
+    private async repeatedReceipt(ctx: RequestContext, receipt: { id: ID; kind: string; productVariantId: number; quantity: number; stockLocationId: number; labelBatchId: string; destinationShelfId?: number | null }, variantId: ID, quantity: number, kind: string) {
         if (receipt.kind !== kind || String(receipt.productVariantId) !== String(variantId) || receipt.quantity !== quantity) throw new UserInputError('Esta solicitud ya se registró con otros datos. Recarga la página y vuelve a intentarlo.');
         const level = await this.connection.getRepository(ctx, StockLevel).findOne({ where: { productVariantId: variantId, stockLocationId: receipt.stockLocationId } });
         const shelf = await this.connection.getRepository(ctx, WarehouseShelf).findOne({ where: { stockLocation: { id: receipt.stockLocationId } } });
-        return { variantId, shelfCode: shelf?.code ?? 'RECEPCION', onHand: level?.stockOnHand ?? 0, receiptId: receipt.id, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: true };
+        const destination = receipt.destinationShelfId ? await this.connection.getRepository(ctx, WarehouseShelf).findOne({ where: { id: receipt.destinationShelfId } }) : null;
+        return { variantId, shelfCode: shelf?.code ?? 'RECEPCION', destinationShelfCode: destination?.code ?? null, onHand: level?.stockOnHand ?? 0, receiptId: receipt.id, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: true };
     }
 
     /**
@@ -1013,7 +1021,7 @@ export class WarehouseService {
         const position = this.position(shelf, input.level, input.column);
         const label = await this.labelCodes.resolve(ctx, input.code);
         const pair = await this.pairs.lock(ctx, label.id);
-        if (!pair) throw new UserInputError('Esta etiqueta no tiene un par registrado en Bodega: se imprimió sin un ingreso o es de stock anterior. Serializa ese stock en «Pares sin QR» y usa las etiquetas nuevas.');
+        if (!pair) throw new UserInputError(LABEL_WITHOUT_PAIR);
         const variant = await this.variant(ctx, pair.productVariantId);
         // ECOMM-212: la ficha del calzado acompaña cada lectura.
         const product = (await this.productInfo.forVariants(ctx, [variant.id])).get(String(variant.id)) ?? null;
@@ -1030,8 +1038,9 @@ export class WarehouseService {
         }
         const from = pair.state;
         const restoring = isIsolated(from) || from === 'PERDIDO';
-        if (restoring) await this.actor(ctx, ['ADMINISTRADOR']).catch(() => { throw new UserInputError(`Este par está ${from === 'PERDIDO' ? 'registrado como perdido' : 'aislado'}: solo un administrador puede devolverlo a una percha.`); });
-        else if (from !== 'EN_RECEPCION' && from !== 'EN_PERCHA') throw new UserInputError(`No se puede ubicar este par. ${pairStateAdvice(from)}`);
+        const admin = restoring && await this.actor(ctx, ['ADMINISTRADOR']).then(() => true, () => false);
+        const blocked = placementBlock(from, admin);
+        if (blocked) throw new UserInputError(blocked);
         const actorUserId = Number(ctx.activeUserId);
         if (from === 'PERDIDO') {
             // El par apareció: vuelve a sumar en la percha donde se encontró.

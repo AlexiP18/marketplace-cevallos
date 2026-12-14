@@ -28,6 +28,7 @@ import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.serv
 import {CommunityDispatchService} from '../src/plugins/warehouse/services/community-dispatch.service';
 import {CommunityShipmentService} from '../src/plugins/shipping/services/community-shipment.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 async function until(check:()=>Promise<boolean>,message:string){
     const end=Date.now()+60000;
@@ -66,7 +67,7 @@ async function main(){
             const product=await app.get(ProductService).create(sellerCtx,{translations:[{languageCode:ctx.languageCode,name:`Prueba envío comunitario ${index}`,slug:`comunitario-${stamp}-${index}`,description:''}]});
             const [variant]=await app.get(ProductVariantService).create(sellerCtx,[{productId:product.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:`Par comunitario ${index}`}]}]);
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`COM-${stamp}-${index}`}));
-            await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:2,reason:'Fixture de envío comunitario'}));
+            await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variant.id,shelf,quantity:2,reason:'Fixture de envío comunitario'});
             const batch=randomUUID();
             const codes=await connection.withTransaction(sellerCtx,async tx=>{const issued=await labels.issueMany(tx,variant.id,batch,0,2);await labels.complete(tx,batch);return issued;});
             workshops.push({ctx:sellerCtx,channelId:String(seller.id),variantId:String(variant.id),shelfId:String(shelf.id),codes});

@@ -22,6 +22,7 @@ import { LabelingPlugin } from '../src/plugins/labeling/labeling.plugin';
 import { StatisticsPlugin } from '../src/plugins/statistics/statistics.plugin';
 import { ReservationService } from '../src/plugins/marketplace/reservation.service';
 import { WarehouseService } from '../src/plugins/warehouse/services/warehouse.service';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 const K6_IMAGE = process.env.K6_IMAGE || 'grafana/k6:1.4.0';
 const PASSWORD = 'Prueba-2026', PORT = Number(process.env.K6_API_PORT || 3999);
@@ -80,7 +81,7 @@ async function main() {
             const product = await app.get(ProductService).create(sellerCtx, { translations: [{ languageCode: ctx.languageCode, name: `Prueba k6 ${tag}`, slug: `k6-${stamp}`, description: '' }] });
             const [variant] = await app.get(ProductVariantService).create(sellerCtx, [{ productId: product.id, sku: '', price: 1000, trackInventory: GlobalFlag.TRUE, useGlobalOutOfStockThreshold: false, outOfStockThreshold: 0, translations: [{ languageCode: ctx.languageCode, name: 'Par k6' }] }]);
             const shelf = await connection.withTransaction(sellerCtx, tx => app.get(WarehouseService).createShelf(tx, { code: `K6-${stamp}` }));
-            await connection.withTransaction(sellerCtx, tx => app.get(WarehouseService).receive(tx, { variantId: variant.id, shelfId: shelf.id, quantity: scenario.stock, reason: `Fixture k6 ${tag}` }));
+            await receiveOnShelf(connection, app.get(WarehouseService), sellerCtx, { variantId: variant.id, shelf, quantity: scenario.stock, reason: `Fixture k6 ${tag}` });
             const emails = Array.from({ length: VUS }, (_, index) => `k6-${stamp}-${index}@example.invalid`);
             // De a 4 (el hash de la contraseña usa el pool de hilos de libuv): con 1000 VUs la preparación tarda menos.
             for (let index = 0; index < VUS; index += 4) {

@@ -147,7 +147,7 @@ export class WarehouseResolver {
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId?: string | null; quantity: number; reason?: string; requestKey?: string | null }) { return this.warehouse.receive(ctx, input); }
+    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; destinationShelfId?: string | null; quantity: number; reason?: string; requestKey?: string | null }) { return this.warehouse.receive(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()

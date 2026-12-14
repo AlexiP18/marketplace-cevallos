@@ -24,6 +24,7 @@ import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {WarehouseControlService} from '../src/plugins/warehouse/services/warehouse-control.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 async function until(check:()=>Promise<boolean>,message:string){
     const end=Date.now()+60000;
@@ -84,8 +85,8 @@ async function main(){
         const quarantineLoc=async()=>Number((await connection.rawConnection.query(`SELECT "stockLocationId" AS id FROM warehouse_reception_area WHERE "channelId"=$1 AND kind='CUARENTENA'`,[seller.id]))[0]?.id);
 
         // 1. Ingresos con percha: 4 pares de la talla 40 en A y 2 de la talla 41 en B.
-        await tx(c=>warehouse.receive(c,{variantId:variant.id,shelfId:shelfA.id,quantity:4,reason:'Remisión control',requestKey:`ctl-a-${stamp}`}));
-        await tx(c=>warehouse.receive(c,{variantId:other.id,shelfId:shelfB.id,quantity:2,reason:'Remisión control',requestKey:`ctl-b-${stamp}`}));
+        await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:variant.id,shelf:shelfA,quantity:4,reason:'Remisión control',requestKey:`ctl-a-${stamp}`});
+        await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:other.id,shelf:shelfB,quantity:2,reason:'Remisión control',requestKey:`ctl-b-${stamp}`});
         let rows=await pairs();
         const [a0,a1]=rows;
         assert.equal(await sellable(),4);assert.equal(await sellable(other.id),2);
@@ -102,7 +103,7 @@ async function main(){
         await assert.rejects(tx(c=>control.isolate(c,{code:a0.code,state:'ROTO',reason:'Motivo'})),/cuarentena, dañado o impar/);
         const info=await control.pairInfo(sellerCtx,a0.code);
         assert.equal(info.state,'IMPAR');assert.equal(info.location,'CUARENTENA');
-        assert.deepEqual(info.events.slice(0,3).map((event:any)=>event.type),['RECLASIFICADO','AISLADO','RECIBIDO']);
+        assert.deepEqual(info.events.slice(0,4).map((event:any)=>event.type),['RECLASIFICADO','AISLADO','UBICADO','RECIBIDO'],'el par entró a recepción y se ubicó antes de aislarlo');
         assert.equal((await warehouse.scanLookup(sellerCtx,a0.code)).pairShelfCode,'CUARENTENA');
         const isolatedList=(await control.isolatedPairs(sellerCtx)).map((row:any)=>row.code);
         assert.ok(isolatedList.includes(a0.code));
@@ -225,8 +226,8 @@ async function main(){
         await check('devolución y cambio');
 
         // 7. Conteo cíclico de A: falta un par, aparece uno de B, uno perdido y uno despachado; un par sin QR se informa aparte.
-        await tx(c=>warehouse.receive(c,{variantId:variant.id,shelfId:shelfA.id,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-c-${stamp}`}));
-        await tx(c=>warehouse.receive(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-d-${stamp}`}));
+        await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:variant.id,shelf:shelfA,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-c-${stamp}`});
+        await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:variant.id,shelf:shelfB,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-d-${stamp}`});
         await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfA.id,quantity:1,reason:'Par sin etiqueta encontrado ECOMM-201',reasonCode:'DIFERENCIA_CONTEO'}));
         rows=await pairs();
         const atA=rows.filter((row:any)=>row.state==='EN_PERCHA'&&row.loc===locA);

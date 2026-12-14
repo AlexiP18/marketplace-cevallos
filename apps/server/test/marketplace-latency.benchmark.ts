@@ -16,6 +16,7 @@ import { LabelingPlugin } from '../src/plugins/labeling/labeling.plugin';
 import { StatisticsPlugin } from '../src/plugins/statistics/statistics.plugin';
 import { WarehouseService } from '../src/plugins/warehouse/services/warehouse.service';
 import { ReservationService,checkoutStockDecision } from '../src/plugins/marketplace/reservation.service';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 type Sample = { outcome: 'confirmed' | 'insufficient'; enqueueMs: number; totalMs: number; queueWaitMs: number; processingMs: number };
 function distribution(values: number[]) {
@@ -77,7 +78,7 @@ async function main() {
         const [variant] = await app.get(ProductVariantService).create(sellerCtx, [{ productId: product.id, sku: '', price: 1000, trackInventory: GlobalFlag.TRUE, useGlobalOutOfStockThreshold: false, outOfStockThreshold: 0, translations: [{ languageCode: ctx.languageCode, name: 'Variante de carga' }] }]);
         const warehouse = app.get(WarehouseService);
         const shelf = await connection.withTransaction(sellerCtx, tx => warehouse.createShelf(tx, { code: `BENCH-${stamp}` }));
-        await connection.withTransaction(sellerCtx, tx => warehouse.receive(tx, { variantId: variant.id, shelfId: shelf.id, quantity: 28, reason: 'Fixture de rendimiento: 5 calentamiento, 20 normales y 3 de ráfaga' }));
+        await receiveOnShelf(connection, warehouse, sellerCtx, { variantId: variant.id, shelf, quantity: 28, reason: 'Fixture de rendimiento: 5 calentamiento, 20 normales y 3 de ráfaga' });
         const customer = await app.get(CustomerService).create(ctx, { firstName: 'Prueba', lastName: 'Rendimiento', emailAddress: `latency-${stamp}@example.invalid` });
         assert.ok(!isGraphQlErrorResult(customer));
         const shipping = await marketplaceShippingMethod(connection, ctx);
@@ -141,7 +142,7 @@ async function main() {
         assert.ok(burst.slice(3).every(sample=>sample.outcome==='insufficient'));
         const afterScarce=await connection.getRepository(sellerCtx,StockLevel).findOneByOrFail({productVariantId:variant.id,stockLocationId:shelf.stockLocationId});
         assert.equal(afterScarce.stockAllocated,28); assert.equal(afterScarce.stockOnHand,28);
-        await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:100,reason:'Fixture para una ráfaga de cien confirmaciones exitosas'}));
+        await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variant.id,shelf,quantity:100,reason:'Fixture para una ráfaga de cien confirmaciones exitosas'});
         const abundantCarts:ID[]=[];
         for(let index=0;index<20;index++) abundantCarts.push(...await Promise.all(Array.from({length:5},()=>cart())));
         const abundant=await Promise.all(abundantCarts.map(orderId=>measure(orderId)));

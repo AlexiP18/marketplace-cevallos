@@ -20,8 +20,10 @@ export class WarehouseReceipt extends VendureEntity {
     @Column({ type: 'int' }) quantity: number;
     /** Lote de `label_code` con los QR de este ingreso: imprimir de nuevo usa el mismo lote y los mismos códigos. */
     @Column({ type: 'uuid' }) labelBatchId: string;
-    /** Ubicación donde quedaron los pares al registrarse: la de recepción o la percha elegida. */
+    /** Ubicación de los pares al registrarse: la de recepción en un ingreso, la percha en una serialización. */
     @Column({ type: 'int' }) stockLocationId: number;
+    /** ECOMM-214: percha a la que se piensan llevar los pares. No los ubica: solo prepara el lector. */
+    @Column({ type: 'int', nullable: true }) destinationShelfId: number | null;
     @Column({ type: 'int' }) actorUserId: number;
     @Column({ type: 'varchar', length: 500 }) reason: string;
     /** ECOMM-212: ingresos unidos en uno solo: comparten identificador y nombre. */

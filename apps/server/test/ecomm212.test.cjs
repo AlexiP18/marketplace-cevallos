@@ -20,7 +20,8 @@ const receipt = (id, talla, extra = {}) => ({ id, createdAt: '2026-12-13T10:00:0
 test('ECOMM-212: rechazar es solo del administrador; ver y unir, también del bodeguero', () => {
     const { PERMISSIONS_METADATA_KEY } = require('@vendure/core');
     const granted = name => Reflect.getMetadata(PERMISSIONS_METADATA_KEY, WarehouseReceptionResolver.prototype[name]);
-    assert.deepEqual(Object.getOwnPropertyNames(WarehouseReceptionResolver.prototype).filter(name => name !== 'constructor').sort(), ['mergeWarehouseReceipts', 'rejectWarehousePending', 'warehousePendingReception']);
+    assert.deepEqual(Object.getOwnPropertyNames(WarehouseReceptionResolver.prototype).filter(name => name !== 'constructor').sort(), ['mergeWarehouseReceipts', 'rejectWarehousePending', 'warehousePendingReception', 'warehouseSimilarReceipts']);
+    assert.deepEqual(granted('warehouseSimilarReceipts'), ['ReadProduct']);
     assert.deepEqual(granted('rejectWarehousePending'), ['UpdateSeller']);
     assert.deepEqual(granted('mergeWarehouseReceipts'), ['ReadProduct']);
     assert.deepEqual(granted('warehousePendingReception'), ['ReadProduct']);
@@ -101,11 +102,12 @@ test('ECOMM-212: buscar la variante de cada celda no recorre la lista entera', (
 
 test('ECOMM-212: el modal de la percha, los avisos y los modales de Perchas y ubicaciones', () => {
     const dialog = read('src/plugins/warehouse/dashboard/shelf-detail-dialog.tsx');
-    assert.match(dialog, /lg:col-start-1 lg:row-span-2 lg:row-start-1">\s+<PermissionGuard requires="ReadProduct"><ShelfPositionPlacement/, 'el escaneo va a la izquierda');
+    const left = dialog.slice(dialog.indexOf('lg:col-start-1 lg:row-span-2'), dialog.indexOf('id="shelf-products-title"'));
+    assert.ok(left.indexOf('facts.map') > 0 && left.indexOf('facts.map') < left.indexOf('<ShelfPositionPlacement'), 'el escaneo va a la izquierda, debajo de los datos de la percha (ECOMM-214)');
     assert.match(dialog, /shelf-products-title" className="min-w-0 space-y-2 lg:col-start-2/, 'los productos van a la derecha');
     assert.match(dialog, /\{!picked && <th className="p-2">Posición<\/th>\}/, 'la posición solo en la tabla de toda la percha');
-    const pairs = read('src/plugins/warehouse/dashboard/pair-operations.tsx');
-    assert.match(pairs, /showActionToast\(`\$\{result\.alreadyThere \? 'Ya estaba' : 'Ubicada'\} en \$\{placeText\(result\)\}`, 'success', <ProductSummary/);
+    const save = read('src/plugins/warehouse/dashboard/placement-save.tsx');
+    assert.match(save, /showActionToast\(text, 'success', <ProductSummary product=\{box\.product\}/, 'cada lectura avisa con el calzado de la caja');
     const view = read('src/plugins/warehouse/dashboard/receipts-view.tsx');
     assert.match(view, /const MODALS = \['ubicar', 'existencias'\] as const;/, 'los enlaces anteriores abren los modales');
     assert.match(view, /data-tour="place-boxes"/);

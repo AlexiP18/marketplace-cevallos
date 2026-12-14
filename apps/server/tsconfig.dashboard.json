@@ -42,6 +42,7 @@
     "src/plugins/shared/ecuador-mobile.ts",
     "src/plugins/shared/google-maps.ts",
     "src/plugins/shared/scanned-code.ts",
+    "src/plugins/shared/similar-receipts.ts",
     "src/plugins/shared/box-barcode.ts",
     "src/plugins/warehouse/adjustment-reasons.ts",
     "src/plugins/warehouse/shelf-layout.ts",

@@ -38,12 +38,13 @@ export class WarehousePairService {
      * después y se puede imprimir de nuevo con los mismos códigos. Los eventos RECIBIDO o SERIALIZADO enlazan el asiento
      * del kardex del ingreso, si lo hubo.
      */
-    async createReceipt(ctx: RequestContext, input: { variantId: ID; quantity: number; key: string; kind: WarehouseReceipt['kind']; locationId: ID; state: PairState; actorUserId: number; reason: string; stockMovementId?: ID | null }) {
+    async createReceipt(ctx: RequestContext, input: { variantId: ID; quantity: number; key: string; kind: WarehouseReceipt['kind']; locationId: ID; state: PairState; actorUserId: number; reason: string; stockMovementId?: ID | null; destinationShelfId?: ID | null }) {
         const channelId = Number(ctx.channelId);
         const variantId = Number(input.variantId);
         const receipt = await this.connection.getRepository(ctx, WarehouseReceipt).save(new WarehouseReceipt({
             channelId, idempotencyKey: input.key, kind: input.kind, productVariantId: variantId, quantity: input.quantity, labelBatchId: randomUUID(),
             stockLocationId: Number(input.locationId), actorUserId: input.actorUserId, reason: input.reason,
+            destinationShelfId: input.destinationShelfId == null ? null : Number(input.destinationShelfId),
         }));
         for (let from = 0; from < input.quantity; from += LABEL_CHUNK) {
             await this.labelCodes.issueMany(ctx, variantId, receipt.labelBatchId, from, Math.min(LABEL_CHUNK, input.quantity - from), true);
@@ -261,16 +262,37 @@ export class WarehousePairService {
 
     /** ECOMM-212: ingresos con pares en recepción, del más reciente al más antiguo, y cuántas de esas cajas no tienen etiqueta impresa. */
     async pendingReceipts(ctx: RequestContext) {
-        const rows: Array<{ id: number; createdAt: Date; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; pending: number; unprinted: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
-            `SELECT r.id, r."createdAt", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
+        const rows: Array<{ id: number; createdAt: Date; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; pending: number; unprinted: number; destinationShelfCode: string | null }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT r.id, r."createdAt", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName", s.code AS "destinationShelfCode",
                     count(*)::int AS pending, count(*) FILTER (WHERE c."printedAt" IS NULL)::int AS unprinted
                FROM warehouse_pair p
                JOIN warehouse_receipt r ON r.id = p."receiptId"
                JOIN label_code c ON c.id = p."labelCodeId"
                JOIN product_variant v ON v.id = r."productVariantId"
+               -- ECOMM-214: un destino inactivo ya no recibe cajas.
+               LEFT JOIN warehouse_shelf s ON s.id = r."destinationShelfId" AND s.active
               WHERE p."channelId" = $1 AND p.state = 'EN_RECEPCION'
-              GROUP BY r.id, v.sku ORDER BY r.id DESC`, [Number(ctx.channelId)]);
+              GROUP BY r.id, v.sku, s.code ORDER BY r.id DESC`, [Number(ctx.channelId)]);
         return rows.map(row => ({ ...row, id: String(row.id), variantId: String(row.variantId), pending: Number(row.pending), unprinted: Number(row.unprinted) }));
+    }
+
+    /**
+     * ECOMM-214: de los ingresos que se van a registrar, los que repiten variante y cantidad de otro de las últimas 24
+     * horas. `requestKey` deja fuera el propio ingreso cuando se reintenta. No bloquea nada: la pantalla pregunta.
+     */
+    async similarReceipts(ctx: RequestContext, items: Array<{ variantId: number; quantity: number; requestKey: string | null }>) {
+        if (!items.length) return [];
+        const rows: Array<{ variantId: number; sku: string; quantity: number; minutesAgo: number; reason: string }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT DISTINCT ON (i."variantId", i.quantity) r."productVariantId" AS "variantId", v.sku, r.quantity, r.reason,
+                    GREATEST(0, floor(extract(epoch FROM now()::timestamp - r."createdAt") / 60))::int AS "minutesAgo"
+               FROM json_to_recordset($2::json) AS i("variantId" int, quantity int, "requestKey" text)
+               JOIN warehouse_receipt r ON r."productVariantId" = i."variantId" AND r.quantity = i.quantity AND r."idempotencyKey" IS DISTINCT FROM i."requestKey"
+               JOIN product_variant v ON v.id = r."productVariantId"
+              WHERE r."channelId" = $1 AND r.kind = 'INGRESO' AND r."createdAt" > now()::timestamp - interval '24 hours'
+                -- Un ingreso rechazado entero ya no cuenta: volver a registrarlo es lo correcto.
+                AND EXISTS (SELECT 1 FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state <> 'ANULADO')
+              ORDER BY i."variantId", i.quantity, r.id DESC`, [Number(ctx.channelId), JSON.stringify(items)]);
+        return rows.map(row => ({ ...row, variantId: String(row.variantId), quantity: Number(row.quantity), minutesAgo: Number(row.minutesAgo) }));
     }
 
     /** ECOMM-212: pares en recepción de esos ingresos, bloqueados hasta el fin de la transacción, por ingreso y ubicación. */
