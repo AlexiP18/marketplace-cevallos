@@ -8,6 +8,7 @@ import {CatalogAttribute, normalizedFootwearFilters} from '../src/plugins/footwe
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {PublicCatalogService} from '../src/plugins/footwear-catalog/services/public-catalog.service';
 import {ModuleRef} from '@nestjs/core';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 async function main() {
     assert.match(process.env.MARKETPLACE_TEST_DB || '', /^vendure_mq_test_\d+$/);
@@ -141,7 +142,7 @@ async function main() {
         const warehouse = app.get(WarehouseService);
         const shelf = await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`CATALOG-${stamp}`}));
         await sql('UPDATE product_variant SET "trackInventory"=\'TRUE\',"useGlobalOutOfStockThreshold"=false,"outOfStockThreshold"=0 WHERE id=ANY($1::int[])',[variants.map(v=>Number(v.id))]);
-        await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variants[0].id,shelfId:shelf.id,quantity:2}));
+        await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variants[0].id,shelf,quantity:2});
         await waitForSearchIndex();
         await sql('UPDATE search_index_item SET "inStock"=true WHERE "productId"=$1',[product.id]);
         const liveFilter = {workshop:workshop.code,term:'Calzado índice',inStock:true};

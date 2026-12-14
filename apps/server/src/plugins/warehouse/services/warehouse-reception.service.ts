@@ -14,6 +14,8 @@ type SelectionInput = { receiptIds?: ID[] | null; legacy?: LegacyInput[] | null 
 export type RejectInput = SelectionInput & { reasonCode: string; reason: string };
 export type MergeInput = SelectionInput & { name: string; requestKey: string };
 
+export type SimilarReceiptInput = { variantId: ID; quantity: number; requestKey?: string | null };
+
 const MAX_SELECTION = 1000;
 
 /**
@@ -34,6 +36,15 @@ export class WarehouseReceptionService {
         await this.warehouse.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
         const [receipts, legacy] = [await this.pairs.pendingReceipts(ctx), await this.warehouse.unlocated(ctx)];
         return { receipts: await this.info.attach(ctx, receipts), legacy: await this.info.attach(ctx, legacy) };
+    }
+
+    /** ECOMM-214: aviso de posible ingreso repetido, antes de registrarlo. */
+    async similar(ctx: RequestContext, items: SimilarReceiptInput[]) {
+        await this.warehouse.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
+        if (items.length > MAX_SELECTION) throw new UserInputError(`Revisa hasta ${MAX_SELECTION} variantes por vez.`);
+        const rows = items.map(item => ({ variantId: Number(item.variantId), quantity: item.quantity, requestKey: item.requestKey ?? null }));
+        if (rows.some(row => !Number.isInteger(row.variantId) || row.variantId < 1)) throw new UserInputError('Una de las variantes no es válida.');
+        return this.pairs.similarReceipts(ctx, rows);
     }
 
     /**

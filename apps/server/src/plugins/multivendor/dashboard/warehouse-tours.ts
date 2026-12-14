@@ -212,14 +212,14 @@ export const WAREHOUSE_TOURS: Tour[] = [
             },
             {
                 targets: ['[data-tour="stock-movement"]'],
-                title: 'Registrar el ingreso',
-                text: 'En esta pestaña eliges la variante, la percha y la cantidad. Con la cámara del celular o un lector, la etiqueta elige la variante por ti.',
+                title: 'Reponer o ajustar stock',
+                text: 'Elige el producto, su color, sus materiales y su número, y cuántos pares llegaron. Entran a recepción: imprime sus etiquetas y pégalas antes de ubicarlos.',
                 side: 'bottom',
             },
             {
                 targets: ['[data-tour="place-boxes"]'],
                 title: 'Ubicar las cajas',
-                text: 'Este botón abre el lector: escanea la percha, elige el nivel y la columna, y escanea cada caja. Los pares que esperan percha aparecen en la lista de abajo.',
+                text: 'Este botón abre el lector: escanea la percha, elige el nivel y la columna, escanea cada caja y guarda. Los pares que esperan percha aparecen en la lista de abajo.',
                 side: 'bottom',
             },
             {

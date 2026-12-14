@@ -5,7 +5,7 @@ export const warehouseAdminApi = gql`
     type WarehouseStock { variantId: ID! sku: String! variantName: String! shelfId: ID! shelfCode: String! onHand: Int! allocated: Int! available: Int! }
     type WarehouseUnlocatedStock { variantId: ID! sourceLocationId: ID! sku: String! sourceName: String! onHand: Int! allocated: Int! }
     "ECOMM-200: receiptId, labelBatchId y pairs solo en ingresos y serializaciones; repeated indica que la clave ya se había registrado y no se sumó stock."
-    type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! receiptId: ID labelBatchId: String pairs: Int repeated: Boolean }
+    type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! receiptId: ID labelBatchId: String pairs: Int repeated: Boolean "ECOMM-214: percha a la que se piensan llevar los pares del ingreso." destinationShelfCode: String }
     "ECOMM-200: par ubicado o trasladado por escaneo. alreadyThere: ya estaba en esa percha y no se registró nada."
     type WarehousePairPlacement { code: String! variantId: ID! sku: String! shelfCode: String! "ECOMM-205: nivel y columna, como N2-C3." position: String! state: String! alreadyThere: Boolean! "ECOMM-212" product: WarehouseProductInfo }
     "ECOMM-200: existencias de una percha sin par serializado. pending negativo: hay más pares con QR que existencias."
@@ -14,7 +14,9 @@ export const warehouseAdminApi = gql`
     "ECOMM-212: ficha del calzado de una caja. colorCodes: tonos HEX de su color; la foto es la de la variante o la del producto."
     type WarehouseProductInfo { variantId: ID! sku: String! productId: ID! productName: String! productCode: String! variantName: String! attributes: WarehousePickAttributes! colorCodes: [String!]! featuredAsset: Asset }
     "ECOMM-212: ingreso con pares en recepción. pending: cuántos esperan percha; unprinted: cuántos de ellos no tienen su etiqueta impresa."
-    type WarehousePendingReceipt { id: ID! createdAt: DateTime! variantId: ID! sku: String! quantity: Int! pending: Int! unprinted: Int! labelBatchId: String! reason: String! groupId: ID groupName: String product: WarehouseProductInfo }
+    type WarehousePendingReceipt { id: ID! createdAt: DateTime! variantId: ID! sku: String! quantity: Int! pending: Int! unprinted: Int! labelBatchId: String! reason: String! groupId: ID groupName: String product: WarehouseProductInfo "ECOMM-214" destinationShelfCode: String }
+    "ECOMM-214: ingreso de las últimas 24 horas con la misma variante y cantidad."
+    type WarehouseSimilarReceipt { variantId: ID! sku: String! quantity: Int! minutesAgo: Int! reason: String! }
     "ECOMM-212: stock anterior sin percha ni QR."
     type WarehousePendingLegacy { variantId: ID! sourceLocationId: ID! sku: String! sourceName: String! onHand: Int! allocated: Int! product: WarehouseProductInfo }
     type WarehousePendingReception { receipts: [WarehousePendingReceipt!]! legacy: [WarehousePendingLegacy!]! }
@@ -40,7 +42,7 @@ export const warehouseAdminApi = gql`
         orderLineId: ID locationCode: String! actorUserId: ID actorName: String operation: String reason: String reasonCode: String
         onHandAfter: Int! allocatedAfter: Int!
     }
-    type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! "ECOMM-200: estado y percha del par del QR; vacíos para un código de barras con el SKU o un QR sin par." pairState: String pairShelfCode: String "ECOMM-207: QR de la caja leída (por su QR o su código de barras corto)." pairCode: String }
+    type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! "ECOMM-200: estado y percha del par del QR; vacíos para un código de barras con el SKU o un QR sin par." pairState: String pairShelfCode: String "ECOMM-207: QR de la caja leída (por su QR o su código de barras corto)." pairCode: String "ECOMM-214: posición en la percha, ficha del calzado y motivo por el que no se puede llevar a una percha (vacío si se puede)." pairPosition: String relocationPending: Boolean! product: WarehouseProductInfo placementError: String }
     type WarehouseKardex { totalItems: Int! items: [WarehouseKardexEntry!]! }
     type WarehouseKardexActor { id: ID! name: String! }
     type WarehouseDispatchDocument { id: ID! createdAt: DateTime! kind: String! fileName: String! mimeType: String! size: Int! }
@@ -72,8 +74,9 @@ export const warehouseAdminApi = gql`
     type WarehouseRelocationTask { code: String! sku: String! variantName: String! shelfCode: String! position: String! since: DateTime! orderCode: String! }
     "ECOMM-202: reasonCode es obligatorio en un ajuste: DIFERENCIA_CONTEO, DETERIORO, ERROR_REGISTRO, MUESTRA u OTRO."
     input WarehouseStockInput { variantId: ID! shelfId: ID! quantity: Int! reason: String reasonCode: String }
-    "ECOMM-200: sin shelfId el ingreso queda en recepción. requestKey (8 a 100 caracteres) hace que un reintento no sume dos veces."
-    input WarehouseReceiveInput { variantId: ID! shelfId: ID quantity: Int! reason: String requestKey: String }
+    "ECOMM-214: el ingreso siempre entra a recepción; destinationShelfId solo anota la percha prevista. ECOMM-200: requestKey (8 a 100 caracteres) hace que un reintento no sume dos veces."
+    input WarehouseReceiveInput { variantId: ID! destinationShelfId: ID quantity: Int! reason: String requestKey: String }
+    input WarehouseSimilarReceiptInput { variantId: ID! quantity: Int! requestKey: String }
     input WarehouseSerializeInput { variantId: ID! shelfId: ID! quantity: Int! requestKey: String }
     "ECOMM-200: code es el QR del par; shelf, el QR de la percha (SBS1:) o su código visible."
     input WarehousePlacePairInput { code: String! shelf: String! "ECOMM-205: nivel y columna elegidos en pantalla." level: Int column: Int }
@@ -153,6 +156,8 @@ export const warehouseAdminApi = gql`
         warehouseRelocationTasks: [WarehouseRelocationTask!]!
         "ECOMM-212: pares que entraron al almacén y no tienen percha."
         warehousePendingReception: WarehousePendingReception!
+        "ECOMM-214: ingresos de las últimas 24 horas que repiten variante y cantidad, para avisar antes de registrar."
+        warehouseSimilarReceipts(items: [WarehouseSimilarReceiptInput!]!): [WarehouseSimilarReceipt!]!
     }
     extend type Mutation {
         saveWarehousePaymentProof(orderId: ID!, reference: String!, institution: String!, amount: Int!, file: String!): Boolean!

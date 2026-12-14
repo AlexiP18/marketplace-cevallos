@@ -3,9 +3,9 @@ import { Link } from '@tanstack/react-router';
 import { Printer } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ADJUSTMENT_REASONS, ADJUSTMENT_REASON_LABEL, minimumAdjustmentNote, type AdjustmentReason } from '../adjustment-reasons';
-import { useRefreshPairs } from './pair-operations';
+import { useRefreshPairs } from './use-refresh-pairs';
 import { LabelSheetsDialog } from './label-sheets-dialog';
-import { labelSheets, matchesPending, pendingGroups, type PendingReception, type PendingRow } from './pending-reception';
+import { commonDestination, labelSheets, matchesPending, pendingGroups, type PendingReception, type PendingRow } from './pending-reception';
 import { ProductSummary } from './product-info';
 import { fieldClass, mergeReceiptsMutation, messageOf, newRequestKey, rejectPendingMutation } from './warehouse-queries';
 
@@ -28,7 +28,7 @@ function GroupCheckbox({ rows, selected, onToggle, label }: { rows: PendingRow[]
  * sin percha o stock anterior sin QR) y no se venden porque no tienen percha. Se eligen para imprimir sus etiquetas,
  * ubicarlos, unirlos en un solo ingreso o rechazarlos.
  */
-export function PendingReceptionPanel({ data, onPlace, onMessage, onFailure }: { data: PendingReception; onPlace: () => void; onMessage: (text: string) => void; onFailure: (text: string) => void }) {
+export function PendingReceptionPanel({ data, onPlace, onMessage, onFailure }: { data: PendingReception; onPlace: (shelfCode: string) => void; onMessage: (text: string) => void; onFailure: (text: string) => void }) {
     const refresh = useRefreshPairs();
     const { hasPermissions } = usePermissions();
     const admin = hasPermissions(['UpdateSeller']);
@@ -88,7 +88,7 @@ export function PendingReceptionPanel({ data, onPlace, onMessage, onFailure }: {
                             <ProductSummary product={row.product} sku={row.sku} />
                             <span className="shrink-0 sm:text-right"><strong className="tabular-nums">{pairs(row.pairs)}</strong>
                                 <span className="block text-xs text-muted-foreground">{row.receipt
-                                    ? `${row.receipt.unprinted ? `${row.receipt.unprinted === row.pairs ? 'Sin etiquetas impresas' : `${row.receipt.unprinted} sin etiqueta impresa`}` : 'Etiquetas impresas'} · ${day(row.receipt.createdAt)}`
+                                    ? `${row.receipt.unprinted ? `${row.receipt.unprinted === row.pairs ? 'Sin etiquetas impresas' : `${row.receipt.unprinted} sin etiqueta impresa`}` : 'Etiquetas impresas'} · ${day(row.receipt.createdAt)}${row.receipt.destinationShelfCode ? ` · Destino ${row.receipt.destinationShelfCode}` : ''}`
                                     : `Sin QR · ${row.legacy!.sourceName}`}</span></span>
                         </span>
                     </label>
@@ -101,7 +101,7 @@ export function PendingReceptionPanel({ data, onPlace, onMessage, onFailure }: {
                 {sheets.length === 1
                     ? <Button render={<Link to="/etiquetas" search={sheets[0].search as never} />}><Printer className="size-4" aria-hidden="true" />Generar etiquetas</Button>
                     : <Button type="button" disabled={!sheets.length} onClick={() => setDialog('labels')}><Printer className="size-4" aria-hidden="true" />Generar etiquetas</Button>}
-                <Button type="button" variant="outline" onClick={onPlace}>Ubicar en perchas</Button>
+                <Button type="button" variant="outline" onClick={() => onPlace(commonDestination(chosen.length ? chosen : rows))}>Ubicar en perchas</Button>
                 <Button type="button" variant="outline" disabled={!canMerge} onClick={() => setDialog('merge')}>Unir en un solo ingreso</Button>
                 {admin && <Button type="button" variant="destructive" className="sm:ml-auto" disabled={!chosen.length} onClick={() => setDialog('reject')}>Rechazar</Button>}
             </div>

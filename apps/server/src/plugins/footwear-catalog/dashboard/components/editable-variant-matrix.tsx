@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { useActionToast } from '../../../shared/dashboard/action-toast';
 import { MAX_REPRINT_BATCHES, receiptReprintSearch, type ReceiptReprintEntry } from '../../../labeling/shared/receipt-reprint';
 import { ConfirmDialog } from '../../../shared/dashboard/confirm-dialog';
+import { similarReceiptsQuery, similarReceiptsText, type SimilarReceipt } from '../../../shared/similar-receipts';
 import { useFootwearVariantOptions } from './create-footwear-variant';
 import { StockCell } from './variant-matrix-table';
 import {
@@ -213,7 +214,9 @@ export function EditableFootwearVariantMatrix() {
     });
     const { data: variants, isLoading, error, refetch } = useVariantGrid(productId);
     const [quantities, setQuantities] = useState<Record<string, string>>({});
+    /** `ONLY_CREATE`, `RECEPTION` o la percha de destino: los pares entran siempre a recepción (ECOMM-214). */
     const [shelfId, setShelfId] = useState('');
+    const [similar, setSimilar] = useState<SimilarReceipt[] | null>(null);
     const [saving, setSaving] = useState(false);
     const [progress, setProgress] = useState('');
     const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
@@ -343,7 +346,8 @@ export function EditableFootwearVariantMatrix() {
         }
     }
 
-    async function save() {
+    async function save(confirmed = false) {
+        setSimilar(null);
         setMessage('');
         setFailure('');
         if (totals.invalid.length) {
@@ -359,11 +363,23 @@ export function EditableFootwearVariantMatrix() {
             return quantity > 0 ? [{ row, size, quantity, variant: variantForCell(gridVariants, cellOptionIds(row, size)) }] : [];
         }));
         if (!cells.length) { setFailure('Escribe cuántos pares ingresan en al menos una celda.'); return; }
-        if (!shelfId) { setFailure('Elige dónde ingresan los pares: en recepción, en una percha, o «Solo crear variantes».'); return; }
+        if (!shelfId) { setFailure('Elige si los pares entran a recepción o si solo creas las variantes.'); return; }
         const toCreate = cells.filter(cell => !cell.variant);
         if (toCreate.length && !priceTax) { setFailure(TAX_MISSING); return; }
         if (toCreate.some(cell => priceOf(cell) < 0)) { setFailure('Las reglas de precio generan un valor negativo. Corrige los ajustes en la ficha del producto.'); return; }
         setSaving(true);
+        if (!onlyCreate && !confirmed) {
+            // ECOMM-214: la misma entrega registrada aquí y en Bodega contaría dos veces.
+            try {
+                const items = cells.flatMap(cell => cell.variant ? [{ variantId: cell.variant.id, quantity: cell.quantity, requestKey: requestKeys.current.get(cellKey(cell.row, cell.size)) ?? null }] : []);
+                const found = items.length ? (await api.query(similarReceiptsQuery, { items }) as { warehouseSimilarReceipts: SimilarReceipt[] }).warehouseSimilarReceipts : [];
+                if (found.length) { setSimilar(found); setSaving(false); return; }
+            } catch (cause) {
+                setFailure(`No se registró el ingreso: ${cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : 'Error desconocido.'}`);
+                setSaving(false);
+                return;
+            }
+        }
         setPrintable([]);
         const receipts: ReceiptReprintEntry[] = [];
         let created = 0;
@@ -385,7 +401,7 @@ export function EditableFootwearVariantMatrix() {
                     setProgress(`Ingresando ${received + 1} de ${cells.length}…`);
                     // Una clave por celda: si el envío falla y se reintenta, el servidor no suma dos veces.
                     if (!requestKeys.current.has(key)) requestKeys.current.set(key, newRequestKey());
-                    const result = (await api.mutate(receiveMutation, { input: { variantId, shelfId: shelfId === RECEPTION ? null : shelfId, quantity: cell.quantity, reason: `Ingreso desde Variantes de ${product.name}`.slice(0, 500), requestKey: requestKeys.current.get(key) } }) as { receiveWarehouseStock: ReceiveResult }).receiveWarehouseStock;
+                    const result = (await api.mutate(receiveMutation, { input: { variantId, destinationShelfId: shelfId === RECEPTION ? null : shelfId, quantity: cell.quantity, reason: `Ingreso desde Variantes de ${product.name}`.slice(0, 500), requestKey: requestKeys.current.get(key) } }) as { receiveWarehouseStock: ReceiveResult }).receiveWarehouseStock;
                     requestKeys.current.delete(key);
                     if (result.labelBatchId && result.pairs) receipts.push({ batch: result.labelBatchId, variantId: String(variantId), pairs: result.pairs });
                     received += 1;
@@ -395,7 +411,7 @@ export function EditableFootwearVariantMatrix() {
             } else {
                 setQuantities({});
             }
-            const parts = [created ? `creaste ${created === 1 ? '1 variante' : `${created} variantes`}` : '', pairs ? `ingresaste ${pairs === 1 ? '1 par' : `${pairs} pares`} ${shelfId === RECEPTION ? 'en recepción' : `en ${shelf?.code ?? 'la percha'}`}` : ''].filter(Boolean);
+            const parts = [created ? `creaste ${created === 1 ? '1 variante' : `${created} variantes`}` : '', pairs ? `ingresaste ${pairs === 1 ? '1 par' : `${pairs} pares`} en recepción${shelf ? `, con destino a ${shelf.code}` : ''}` : ''].filter(Boolean);
             setMessage(parts.length ? `Listo: ${parts.join(' y ')}.` : 'Sin cambios.');
         } catch (cause) {
             const detail = cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : 'Error desconocido.';
@@ -475,21 +491,20 @@ export function EditableFootwearVariantMatrix() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-end">
             <div className="space-y-1">
                 <h3 className="text-base font-semibold">Combinaciones y stock</h3>
-                <p className="max-w-prose text-sm text-muted-foreground">Cada fila es una combinación de color, capellada y suela de la ficha; cada columna, una talla. Escribe cuántos pares ingresan: al guardar se crean las variantes que faltan y los pares entran a la percha elegida. Debajo de cada celda está el stock actual en percha.</p>
+                <p className="max-w-prose text-sm text-muted-foreground">Cada fila es una combinación de color, capellada y suela de la ficha; cada columna, una talla. Escribe cuántos pares ingresan: al guardar se crean las variantes que faltan y los pares entran a recepción con su QR. Debajo de cada celda está el stock actual en percha.</p>
             </div>
-            <label className="block text-sm font-medium">Percha de ingreso
+            <label className="block text-sm font-medium">Ingreso de los pares
                 <select value={shelfId} onChange={event => setShelfId(event.target.value)} disabled={busy} className="mt-1 h-9 w-full rounded-md border bg-background px-3" data-receipt-shelf>
-                    <option value="">Elegir dónde ingresan…</option>
-                    {shelves !== null && <option value={RECEPTION}>En recepción: imprimir etiquetas y ubicar escaneando</option>}
-                    {(shelves ?? []).map(item => <option key={item.id} value={item.id}>{item.code}{item.description ? ` · ${item.description}` : ''}</option>)}
+                    <option value="">Elegir…</option>
+                    {shelves !== null && <option value={RECEPTION}>A recepción</option>}
+                    {(shelves ?? []).map(item => <option key={item.id} value={item.id}>A recepción, con destino a {item.code}{item.description ? ` · ${item.description}` : ''}</option>)}
                     <option value={ONLY_CREATE}>Solo crear variantes (sin ingresar pares)</option>
                 </select>
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">
                     {shelves === null ? 'Tu rol no consulta perchas: solo puedes crear variantes.'
                         : shelves && !shelves.length ? <>Aún no tienes perchas. <Link to="/warehouse/receipts" className="underline">Crea una en Recepción y perchas</Link>.</>
                         : onlyCreate ? 'Cada celda con un número crea su variante sin stock.'
-                        : shelfId === RECEPTION ? 'Cada par recibe su QR y espera en recepción (no se vende) hasta ubicarlo escaneando la percha, el nivel y la columna.'
-                        : 'Cada ingreso queda en el kardex como recepción. Cada par recibe su QR.'}
+                        : 'Cada par recibe su QR y espera en recepción, sin venderse, hasta que lo escaneas en su percha, nivel y columna.'}
                 </span>
             </label>
         </div>
@@ -630,7 +645,7 @@ export function EditableFootwearVariantMatrix() {
             <Link to="/warehouse/receipts" className="text-sm underline">Gestionar stock por percha</Link>
         </div>
         {printable.length > 0 && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-receipt-labels>
-            <p className="min-w-0 flex-1 basis-64"><strong>{printable.reduce((sum, entry) => sum + entry.pairs, 0)} cajas con QR</strong> en {printable.length === 1 ? '1 variante' : `${printable.length} variantes`}. Imprime sus etiquetas (QR y código de barras de cada caja, con el SKU debajo) y pégalas en las cajas{shelfId === RECEPTION ? '; después ubícalas escaneando la percha' : ''}.</p>
+            <p className="min-w-0 flex-1 basis-64"><strong>{printable.reduce((sum, entry) => sum + entry.pairs, 0)} cajas con QR</strong> en {printable.length === 1 ? '1 variante' : `${printable.length} variantes`}. Imprime sus etiquetas (QR y código de barras de cada caja, con el SKU debajo) y pégalas en las cajas; después <Link to="/warehouse/receipts" search={{ pestana: 'ubicar' } as never} className="underline underline-offset-4">ubícalas escaneando</Link>.</p>
             <div className="flex flex-wrap items-center gap-2">
                 <Link to="/etiquetas" search={receiptReprintSearch(printable) as never} className="inline-flex min-h-9 items-center rounded-md bg-primary px-3 font-medium text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Imprimir etiquetas de las cajas</Link>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setPrintable([])}>Cerrar aviso</Button>
@@ -647,6 +662,15 @@ export function EditableFootwearVariantMatrix() {
             description={`Se crearán sin stock las tallas que faltan en las ${view.rows.length === 1 ? 'combinación' : `${view.rows.length} combinaciones`} que muestra la tabla${filterCount ? ' con los filtros actuales' : ''}${paged.pages > 1 ? ', en todas sus páginas' : ''}, solo en los rangos de talla de cada una.`}
             confirmLabel="Crear variantes"
             onConfirm={createAllMissing}
+        />
+        <ConfirmDialog
+            open={Boolean(similar)}
+            onOpenChange={open => { if (!open) setSimilar(null); }}
+            title="¿Es un ingreso repetido?"
+            description={similar ? similarReceiptsText(similar) : ''}
+            cancelLabel="No registrar"
+            confirmLabel="Registrar de todos modos"
+            onConfirm={() => save(true)}
         />
         <ConfirmDialog
             open={confirmDelete}

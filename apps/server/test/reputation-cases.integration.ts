@@ -14,6 +14,7 @@ import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {ReputationCaseService} from '../src/plugins/reputation/services/reputation-case.service';
 import {ReputationService} from '../src/plugins/reputation/services/reputation.service';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 /**
  * ECOMM-170 a 175 de punta a punta: compra en proceso que bloquea el perfil, rechazo con liberación de la reserva,
@@ -50,7 +51,7 @@ async function main(){
             const product=await app.get(ProductService).create(sellerCtx,{translations:[{languageCode:ctx.languageCode,name,slug:`reputacion-${name.toLowerCase().replace(/\s+/g,'-')}-${stamp}`,description:''}]});
             const [variant]=await app.get(ProductVariantService).create(sellerCtx,[{productId:product.id,sku:'',price,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name}]}]);
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`REP-${stamp}-${product.id}`}));
-            await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:5,reason:'Fixture de reputación'}));
+            await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variant.id,shelf,quantity:5,reason:'Fixture de reputación'});
             return {product,variant};
         };
         const shoe=await variantOf('Bota reputacion',3000);

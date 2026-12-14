@@ -1,6 +1,6 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, Permission, RequestContext, Transaction } from '@vendure/core';
-import { WarehouseReceptionService, type MergeInput, type RejectInput } from '../services/warehouse-reception.service';
+import { WarehouseReceptionService, type MergeInput, type RejectInput, type SimilarReceiptInput } from '../services/warehouse-reception.service';
 
 // Misma defensa en profundidad que WarehouseResolver: WarehouseService.actor() sigue siendo la autoridad (rol y canal).
 const ADMIN_OR_STOCK = Permission.ReadProduct; // ADMINISTRADOR, BODEGUERO
@@ -14,6 +14,10 @@ export class WarehouseReceptionResolver {
     @Allow(ADMIN_OR_STOCK)
     @Query()
     warehousePendingReception(@Ctx() ctx: RequestContext) { return this.reception.pending(ctx); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Query()
+    warehouseSimilarReceipts(@Ctx() ctx: RequestContext, @Args('items') items: SimilarReceiptInput[]) { return this.reception.similar(ctx, items); }
 
     @Allow(ADMIN_ONLY)
     @Transaction()

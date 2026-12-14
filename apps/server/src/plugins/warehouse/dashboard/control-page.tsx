@@ -8,7 +8,7 @@ import {
     EVENT_TEXT, ISOLATION_OPTIONS, RELABEL_STATES, STATE_TEXT, isolatedPairsQuery, isolateMutation, pairInfoQuery, replaceLabelMutation, returnMutation, stateTone, writeOffMutation,
     type IsolatedPair, type PairChange, type PairInfo, type RelabelResult,
 } from './control-queries';
-import { PAIR_QUERY_KEYS } from './pair-operations';
+import { PAIR_QUERY_KEYS } from './use-refresh-pairs';
 import { RelabelNotice, UnreadableLabelsCard } from './relabel-card';
 import { fieldClass, messageOf, newRequestKey, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
 import { positionInput, ShelfPositionFields } from './shelf-position-fields';

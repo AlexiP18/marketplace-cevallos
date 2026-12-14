@@ -156,15 +156,15 @@ test('ECOMM-198: tabla de combinaciones con subtotales, precio y resumen', () =>
     assert.equal(price, 3125, '(2000 + 100 + 300 + 0 + 100) × 1,25');
 });
 
-test('ECOMM-198: Variantes a ancho completo con ingreso a percha; Fotos en la columna principal', () => {
+test('ECOMM-198: Variantes a ancho completo con ingreso de pares; Fotos en la columna principal', () => {
     const index = read('footwear-catalog/dashboard/index.tsx');
     assert.match(index, /id: 'editable-footwear-variant-matrix',[\s\S]{0,200}column: 'full',/);
     assert.match(index, /id: 'product-color-combinations',[\s\S]*id: 'product-footwear-assets',\s*title: 'Fotos',\s*location: \{ pageId: 'product-detail', column: 'main', position: \{ blockId: 'main-form', order: 'after' \} \}/);
     assert.match(index, /id: 'native-product-assets-hidden',\s*location: \{ pageId: 'product-detail', column: 'side', position: \{ blockId: 'assets', order: 'replace' \} \},\s*component: \(\) => null/);
     const matrix = read('footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
     assert.match(matrix, /receiveWarehouseStock\(input: \$input\)/);
-    // ECOMM-205: «En recepción» envía el ingreso sin percha (los pares esperan con su QR); con una percha, la percha.
-    assert.match(matrix, /await api\.mutate\(receiveMutation, \{ input: \{ variantId, shelfId: shelfId === RECEPTION \? null : shelfId, quantity: cell\.quantity, reason:/);
+    // ECOMM-214: los pares entran siempre a recepción; la percha elegida es solo su destino.
+    assert.match(matrix, /await api\.mutate\(receiveMutation, \{ input: \{ variantId, destinationShelfId: shelfId === RECEPTION \? null : shelfId, quantity: cell\.quantity, reason:/);
     assert.match(matrix, /<option value=\{ONLY_CREATE\}>Solo crear variantes \(sin ingresar pares\)<\/option>/);
     // ECOMM-204: el rótulo del pie va en la primera columna fija para seguir a la vista al desplazar la tabla.
     assert.match(matrix, /<th scope="row" key=\{column\} style=\{pinStyle\(column\)\} className=\{`[^`]*`\}>Subtotal por talla<\/th>/);

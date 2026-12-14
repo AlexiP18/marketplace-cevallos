@@ -1,4 +1,5 @@
 import { defineDashboardExtension } from '@vendure/dashboard';
+import { Link } from '@tanstack/react-router';
 import { Boxes, ClipboardCheck, History, LayoutGrid, MapPin, ScanSearch } from 'lucide-react';
 import { WarehousePage } from './warehouse-page';
 import { ControlPage } from './control-page';
@@ -12,7 +13,11 @@ defineDashboardExtension({
     alerts: [pendingProofsAlert],
     // ECOMM-141: aviso al iniciar sesión cuando hay pagos por revisar.
     customProviders: [{ id: 'warehouse-pending-review-notice', location: 'layout', component: PendingReviewNotice }],
-    pageBlocks: [{ id: 'warehouse-order-reservation-clock', title: 'Reserva de existencias', location: { pageId: 'order-detail', column: 'side', position: { blockId: 'state', order: 'after' } }, component: ({ context }) => <ReservationCountdown orderId={String(context.entity.id)} /> }],
+    pageBlocks: [{
+        // ECOMM-214: el servidor rechaza el stock escrito en la ficha de la variante; se registra en Bodega, con su kardex.
+        id: 'warehouse-variant-stock-link', title: 'Stock', location: { pageId: 'product-variant-detail', column: 'main', position: { blockId: 'stock', order: 'replace' } },
+        component: () => <p className="max-w-[65ch] text-sm text-muted-foreground">El stock de esta variante se registra en Bodega, para que cada par tenga su QR y su percha. <Link to="/warehouse/receipts" search={{ pestana: 'movimiento' } as never} className="font-medium text-foreground underline underline-offset-4">Reponer o ajustar stock</Link></p>,
+    }, { id: 'warehouse-order-reservation-clock', title: 'Reserva de existencias', location: { pageId: 'order-detail', column: 'side', position: { blockId: 'state', order: 'after' } }, component: ({ context }) => <ReservationCountdown orderId={String(context.entity.id)} /> }],
     navSections: [{ id: 'warehouse', title: 'Bodega', icon: Boxes, order: 56 }],
     routes: [
         { path: '/warehouse/dispatch', navMenuItem: { sectionId: 'warehouse', id: 'warehouse-dispatch', title: 'Pagos y despacho', icon: ClipboardCheck, requiresPermission: 'ManageWarehouseDispatch' }, loader: () => ({ breadcrumb: 'Pagos y despacho' }), component: DispatchPage },

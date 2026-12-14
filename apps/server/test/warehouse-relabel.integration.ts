@@ -26,6 +26,7 @@ import {WarehouseControlService} from '../src/plugins/warehouse/services/warehou
 import {WarehouseRelabelService} from '../src/plugins/warehouse/services/warehouse-relabel.service';
 import {LabelCodeService} from '../src/plugins/labeling/services/label-code.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 async function until(check:()=>Promise<boolean>,message:string){
     const end=Date.now()+60000;
@@ -91,8 +92,8 @@ async function main(){
         const movements=async()=>Number((await connection.rawConnection.query(`SELECT count(*)::int AS n FROM stock_movement WHERE "productVariantId" = ANY($1::int[])`,[[Number(variant.id),Number(other.id)]]))[0].n);
 
         // 1. Ingresos: 4 pares de la talla 40 en A y 1 de la talla 41 en B; uno de A se aísla como dañado.
-        const receipt=await tx(c=>warehouse.receive(c,{variantId:variant.id,shelfId:shelfA.id,quantity:4,reason:'Remisión reemplazo',requestKey:`qrr-a-${stamp}`}));
-        await tx(c=>warehouse.receive(c,{variantId:other.id,shelfId:shelfB.id,quantity:1,reason:'Remisión reemplazo',requestKey:`qrr-b-${stamp}`}));
+        const receipt=await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:variant.id,shelf:shelfA,quantity:4,reason:'Remisión reemplazo',requestKey:`qrr-a-${stamp}`});
+        await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:other.id,shelf:shelfB,quantity:1,reason:'Remisión reemplazo',requestKey:`qrr-b-${stamp}`});
         const [a0,a1,a2,a3]=await pairs();const [b0]=await pairs(other.id);
         await tx(c=>control.isolate(c,{code:a3.code,state:'DANADO',reason:'Caja aplastada'}));
         const [{labelBatchId:receiptBatch}]=await connection.rawConnection.query(`SELECT "labelBatchId" FROM warehouse_receipt WHERE "idempotencyKey"=$1`,[`qrr-a-${stamp}`]);
@@ -111,7 +112,7 @@ async function main(){
         const again=await tx(c=>relabel.replace(c,{code:a0.code,reason:'Etiqueta rasgada',requestKey:key('uno')}));
         assert.deepEqual([again.repeated,again.codes,again.batchId],[true,[a0new],replaced.batchId],'la misma clave devuelve el mismo resultado');
         const info=await tx(c=>control.pairInfo(c,a0new));
-        assert.deepEqual(info.events.map((event:any)=>event.type),['QR_REEMPLAZADO','RECIBIDO'],'el historial incluye lo ocurrido con el QR anterior');
+        assert.deepEqual(info.events.map((event:any)=>event.type),['QR_REEMPLAZADO','UBICADO','RECIBIDO'],'el historial incluye lo ocurrido con el QR anterior');
         assert.match(info.events[0].note,new RegExp(a0.code.slice(-8)));
         const [old]=await connection.rawConnection.query(`SELECT "voidedAt","replacedById" FROM label_code WHERE code=$1`,[a0.code]);
         assert.ok(old.voidedAt);assert.equal(Number(old.replacedById),Number((await connection.rawConnection.query(`SELECT id FROM label_code WHERE code=$1`,[a0new]))[0].id));

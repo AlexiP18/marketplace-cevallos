@@ -81,6 +81,19 @@ export function pairStateAdvice(state: PairState) {
     }
 }
 
+/** Una etiqueta impresa sin ingreso, o de stock anterior, no tiene un par que ubicar. */
+export const LABEL_WITHOUT_PAIR = 'Esta etiqueta no tiene un par registrado en Bodega: se imprimió sin un ingreso o es de stock anterior. Serializa ese stock en «Pares sin QR» y usa las etiquetas nuevas.';
+
+/**
+ * ECOMM-214: por qué un par no se puede llevar a una percha; vacío si se puede. Lo usan la ubicación y la lectura previa,
+ * así la pantalla rechaza la caja al leerla y no al guardar.
+ */
+export function placementBlock(state: PairState, admin: boolean) {
+    if (state === 'EN_RECEPCION' || state === 'EN_PERCHA') return '';
+    if (isIsolated(state) || state === 'PERDIDO') return admin ? '' : `Este par está ${state === 'PERDIDO' ? 'registrado como perdido' : 'aislado'}: solo un administrador puede devolverlo a una percha.`;
+    return `No se puede ubicar este par. ${pairStateAdvice(state)}`;
+}
+
 /** Código escaneable de una percha: `SBS1:` más un UUID v4. */
 export const SHELF_CODE_PATTERN = /^SBS1:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 

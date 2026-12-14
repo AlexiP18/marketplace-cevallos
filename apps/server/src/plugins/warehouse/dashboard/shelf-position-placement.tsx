@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { positionText, type ShelfPosition } from '../shelf-layout';
 import { PairScanner } from './pair-operations';
+import type { PlacementQueue } from './placement-save';
 import { receiptsQuery, useWarehouseQuery, type ReceptionStock, type Shelf } from './warehouse-queries';
 
 /**
  * ECOMM-211: «Ubicar cajas escaneando» dentro del detalle de la percha, para el nivel y la columna elegidos en el
  * diagrama. Al elegir otro cuadro, las siguientes cajas van a ese lugar y las lecturas anteriores quedan a la vista.
- * ECOMM-212: va en la columna izquierda, siempre visible: sin cuadro elegido dice qué hacer.
+ * ECOMM-212: va en la columna izquierda, siempre visible: sin cuadro elegido dice qué hacer. ECOMM-214: debajo de los
+ * datos de la percha; las cajas leídas esperan en la barra de guardar del modal.
  */
-export function ShelfPositionPlacement({ shelf, position }: { shelf: Shelf; position: ShelfPosition | null }) {
+export function ShelfPositionPlacement({ shelf, position, queue }: { shelf: Shelf; position: ShelfPosition | null; queue: PlacementQueue }) {
     const section = useRef<HTMLElement>(null);
     const input = useRef<HTMLInputElement>(null);
     const [code, setCode] = useState('');
@@ -28,8 +30,7 @@ export function ShelfPositionPlacement({ shelf, position }: { shelf: Shelf; posi
         </div>
         {!shelf.active ? <p className="text-sm">Esta percha está inactiva y no recibe cajas.</p> : <>
             {!position && <p className="text-sm">Pulsa un cuadro del diagrama para elegir dónde van las cajas.</p>}
-            {/* Sigue montado al soltar el cuadro para conservar las últimas lecturas. */}
-            <div hidden={!position}><PairScanner id="shelf-placement-code" label="Etiqueta de cada caja" target={position ? { shelf: shelf.scanCode, level: position.level, column: position.column } : null} value={code} onChange={setCode} inputRef={input} /></div>
+            <div hidden={!position}><PairScanner id="shelf-placement-code" queue={queue} label="Etiqueta de cada caja" target={position ? { shelf: shelf.scanCode, shelfCode: shelf.code, level: position.level, column: position.column } : null} value={code} onChange={setCode} inputRef={input} /></div>
         </>}
     </section>;
 }

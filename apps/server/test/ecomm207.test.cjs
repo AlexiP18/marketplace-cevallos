@@ -48,8 +48,8 @@ test('ECOMM-207: código corto de caja y de percha, con dígito de control y sol
     const service = read('src/plugins/labeling/services/label-code.service.ts');
     assert.match(service, /const code = boxBarcodeFrom\(String\(randomInt\(0, 100_000_000_000\)\)\.padStart\(11, '0'\)\);\n    return code === BOX_BARCODE_PREVIEW \? newBarcode\(\) : code;/, 'al azar, como el QR (RNF-06): no sale de una clave interna');
     const files = fs.readdirSync(path.join(__dirname, '../src/migrations')).filter(name => name.endsWith('.ts')).sort();
-    // Después van la de `printedAt` (ECOMM-208) y la de ingresos unidos (ECOMM-212).
-    assert.deepEqual(files.slice(-3), ['1791781000000-label-code-barcode.ts', '1791781100000-label-code-printed-at.ts', '1791781200000-warehouse-receipt-group.ts'], 'va después de la de ECOMM-205');
+    // Después van la de `printedAt` (ECOMM-208) y la de ingresos unidos (ECOMM-212) y la de la percha de destino (ECOMM-214).
+    assert.deepEqual(files.slice(-4), ['1791781000000-label-code-barcode.ts', '1791781100000-label-code-printed-at.ts', '1791781200000-warehouse-receipt-group.ts', '1791781300000-warehouse-receipt-destination.ts'], 'va después de la de ECOMM-205');
     const migration = read('src/migrations/1791781000000-label-code-barcode.ts');
     assert.match(migration, /CHECK \("barcode" IS NULL OR "barcode" ~ '\^SBC\[0-9\]\{12\}\$'\)/);
     assert.match(migration, /CREATE UNIQUE INDEX "label_code_barcode_unique" ON "label_code" \("barcode"\) WHERE "barcode" IS NOT NULL/);
@@ -174,7 +174,7 @@ test('ECOMM-207: en el PDF, cada etiqueta lleva el código de barras de su caja 
 
 test('ECOMM-207: Bodega acepta el código de barras donde se lee una caja o una percha', () => {
     const placement = read('src/plugins/warehouse/dashboard/pair-operations.tsx');
-    assert.match(placement, /Lee el QR o el código de barras de la etiqueta de la caja: los dos identifican esa misma caja/);
+    assert.match(placement, /Lee el QR o el código de barras de la etiqueta de la caja, con cámara, pistola o teclado\./);
     assert.doesNotMatch(placement, /kinds=\{\['qr'\]\}/, 'la cámara lee también códigos de barras');
     for (const file of ['pair-operations', 'cycle-count-card', 'control-page', 'relabel-card', 'picking-view']) {
         const source = read(`src/plugins/warehouse/dashboard/${file}.tsx`);

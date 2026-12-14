@@ -7,7 +7,7 @@ import {
     COUNT_ACTION_TEXT, STATE_TEXT, applyCountMutation, cancelCountMutation, countQuery, countsQuery, scanCountMutation, startCountMutation,
     type CountLine, type CountResult, type WarehouseCount,
 } from './control-queries';
-import { PAIR_QUERY_KEYS } from './pair-operations';
+import { PAIR_QUERY_KEYS } from './use-refresh-pairs';
 import { fieldClass, messageOf, placePairMutation, shelfFromInput, shelvesQuery, useWarehouseQuery, type Shelf } from './warehouse-queries';
 import { positionInput, ShelfPositionFields } from './shelf-position-fields';
 import { isSimpleShelf, levelColumns } from '../shelf-layout';

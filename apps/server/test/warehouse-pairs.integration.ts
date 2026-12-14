@@ -336,6 +336,32 @@ async function main(){
         await assert.rejects(tx(c=>warehouse.placePair(c,{code:rejectedCode,shelf:shelfB.code})),/No se puede ubicar este par/);
         assert.equal((await warehouse.receipts(sellerCtx)).receipts.find((row:any)=>String(row.id)===String(one.receiptId))?.annulled,2);
 
+        // 11. ECOMM-214: la percha elegida al ingresar es un destino; los pares no se venden hasta ubicarlos. Aviso de ingreso repetido.
+        const sellableOf=async()=>(await app.get(StockLevelService).getAvailableStock(sellerCtx,sibling.id)).stockOnHand;
+        const before=[await sellableOf(),await onHand(locB)];
+        const aimedInput={variantId:sibling.id,destinationShelfId:shelfB.id,quantity:5,reason:'Remisión C',requestKey:`destino-${stamp}`};
+        const similarOf=(quantity:number,requestKey?:string)=>reception.similar(sellerCtx,[{variantId:sibling.id,quantity,requestKey}]);
+        assert.equal((await similarOf(5)).length,0);
+        const aimed=await tx(c=>warehouse.receive(c,aimedInput));
+        assert.deepEqual([aimed.shelfCode,aimed.destinationShelfCode],['RECEPCION',shelfB.code]);
+        assert.deepEqual([await sellableOf(),await onHand(locB)],before,'un ingreso con destino no vende ni suma en la percha');
+        assert.equal((await tx(c=>warehouse.receive(c,aimedInput))).destinationShelfCode,shelfB.code,'el reintento conserva el destino');
+        assert.equal((await pendingOf()).find((row:any)=>String(row.id)===String(aimed.receiptId))?.destinationShelfCode,shelfB.code);
+        await assert.rejects(tx(c=>warehouse.receive(c,{...aimedInput,destinationShelfId:'999999999',requestKey:`ajena-${stamp}`})),/percha/i);
+        const [similar]=await similarOf(5);
+        assert.deepEqual([similar.variantId,similar.quantity,similar.reason,similar.minutesAgo],[String(sibling.id),5,'Remisión C',0]);
+        assert.equal((await similarOf(5,`destino-${stamp}`)).length,0,'un reintento del mismo ingreso no avisa');
+        assert.equal((await similarOf(6)).length,0);
+        assert.equal((await similarOf(2)).length,0,'un ingreso rechazado entero no cuenta');
+        const [aimedCode]=(await codes.receiptLabels(sellerCtx,aimed.labelBatchId!,false,1))!;
+        const read=await warehouse.scanLookup(sellerCtx,aimedCode.code);
+        assert.deepEqual([read.pairState,read.placementError,read.pairPosition,read.product?.productName],['EN_RECEPCION',null,'','Prueba otra talla']);
+        assert.equal((await onHand(locB)),before[1],'leer una caja no la ubica');
+        assert.match((await warehouse.scanLookup(sellerCtx,rejectedCode)).placementError??'',/No se puede ubicar este par/);
+        assert.match((await warehouse.scanLookup(sellerCtx,sibling.sku)).placementError??'',/no identifica una caja/);
+        await tx(c=>warehouse.placePair(c,{code:aimedCode.code,shelf:shelfB.code}));
+        assert.deepEqual([await sellableOf(),await onHand(locB)],[before[0]+1,before[1]+1]);
+
         console.log(`PAIRS_RESULT ${JSON.stringify({database,variantId:String(variant.id),pairs:await pairs(),levels:await check('final')})}`);
         console.log('PASS ECOMM-200 y ECOMM-205: recepción idempotente, ubicación y traslado por escaneo, serialización, alistamiento por par, liberación al cancelar con tarea por reubicar, despacho, historial inmutable, posiciones por nivel y columna y registro de reimpresiones.');
     }catch(error){
