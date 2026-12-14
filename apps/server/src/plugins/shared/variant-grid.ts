@@ -5,7 +5,11 @@
  */
 export type GridOption = { id: string; name: string };
 export type GridRow = { key: string; color: GridOption; upper: GridOption; sole: GridOption };
-export type GridVariant = { id: string; optionIds: string[]; stock: number };
+export type GridVariant = {
+    id: string; optionIds: string[]; stock: number;
+    /** ECOMM-220: pares ingresados que faltan ubicar en una percha. */ incoming?: number;
+    /** ECOMM-220: tiene pares en el almacén o reservados; no se puede quitar. */ held?: boolean;
+};
 
 /** Máximo de pares por celda en un ingreso (el servidor acepta hasta 100000 por recepción). */
 export const MAX_CELL_QUANTITY = 999;
@@ -20,6 +24,42 @@ export type CombinationChoice = { colors: string[]; uppers: string[]; soles: str
 
 export const allCombinations = (colors: GridOption[], uppers: GridOption[], soles: GridOption[], ranges: readonly string[] = []): CombinationChoice =>
     ({ colors: colors.map(item => item.id), uppers: uppers.map(item => item.id), soles: soles.map(item => item.id), ranges: [...ranges] });
+
+/**
+ * ECOMM-220: elección guardada. Una lista `null` son todas las opciones de la ficha, también las que se agreguen después;
+ * así, quien maneja todo no tiene que volver a elegir al sumar un color.
+ */
+export type SavedChoice = { colors: string[] | null; uppers: string[] | null; soles: string[] | null; ranges: string[] | null; excluded: string[] };
+const CHOICE_KEYS = ['colors', 'uppers', 'soles', 'ranges'] as const;
+
+export function savedFromChoice(choice: CombinationChoice, all: CombinationChoice, excluded: Iterable<string>): SavedChoice {
+    // Una elección sin rangos son todos los rangos (ECOMM-203).
+    const axis = (key: typeof CHOICE_KEYS[number]) => key === 'ranges' && !choice.ranges.length || all[key].every(id => choice[key].includes(id)) ? null : all[key].filter(id => choice[key].includes(id));
+    return { colors: axis('colors'), uppers: axis('uppers'), soles: axis('soles'), ranges: axis('ranges'), excluded: [...excluded].sort() };
+}
+
+/** La elección guardada, sin las opciones que ya no están en la ficha. `null` si de alguna lista no quedó ninguna. */
+export function choiceFromSaved(saved: SavedChoice, all: CombinationChoice): CombinationChoice | null {
+    const axis = (key: typeof CHOICE_KEYS[number]) => saved[key] ? all[key].filter(id => saved[key]!.includes(id)) : all[key];
+    const choice = { colors: axis('colors'), uppers: axis('uppers'), soles: axis('soles'), ranges: axis('ranges') };
+    return choice.colors.length && choice.uppers.length && choice.soles.length ? choice : null;
+}
+
+export const sameSavedChoice = (a: SavedChoice | null, b: SavedChoice) => a !== null && JSON.stringify([...CHOICE_KEYS.map(key => a[key]), [...a.excluded].sort()]) === JSON.stringify([...CHOICE_KEYS.map(key => b[key]), b.excluded]);
+
+/**
+ * ECOMM-220: opciones que no se pueden desmarcar porque alguna de sus variantes tiene pares. `rangesOf` da los rangos que
+ * contienen una talla.
+ */
+export function heldOptions(rows: readonly GridRow[], sizes: readonly GridOption[], variants: readonly GridVariant[], rangesOf: (size: string) => string[]) {
+    const held = { colors: new Set<string>(), uppers: new Set<string>(), soles: new Set<string>(), ranges: new Set<string>() };
+    for (const row of rows) for (const size of sizes) {
+        if (!variantForCell(variants, cellOptionIds(row, size))?.held) continue;
+        held.colors.add(row.color.id); held.uppers.add(row.upper.id); held.soles.add(row.sole.id);
+        rangesOf(size.name).forEach(range => held.ranges.add(range));
+    }
+    return held;
+}
 
 /** ECOMM-203: ¿una celda (fila y talla) se puede crear? La define quien arma la tabla: rangos de la combinación y elegidos. */
 export type CellApplies = (row: GridRow, size: GridOption) => boolean;
@@ -163,16 +203,17 @@ export type GridSummary = {
     existing: number;
     toCreate: number;
     pairsInStock: number;
+    /** ECOMM-220: pares ingresados que faltan ubicar en una percha. */ pairsIncoming: number;
     pairsToReceive: number;
-    byColor: Array<{ color: string; existing: number; possible: number; pairsInStock: number; pairsToReceive: number }>;
+    byColor: Array<{ color: string; existing: number; possible: number; pairsInStock: number; pairsIncoming: number; pairsToReceive: number }>;
 };
 
 /** Resumen bajo la tabla: combinaciones posibles, variantes creadas, las que se crearán al guardar y pares por color. */
 export function gridSummary(rows: GridRow[], sizes: GridOption[], variants: GridVariant[], quantities: Record<string, string>, applies: CellApplies = always): GridSummary {
-    const summary: GridSummary = { combinations: 0, existing: 0, toCreate: 0, pairsInStock: 0, pairsToReceive: 0, byColor: [] };
+    const summary: GridSummary = { combinations: 0, existing: 0, toCreate: 0, pairsInStock: 0, pairsIncoming: 0, pairsToReceive: 0, byColor: [] };
     const colors = new Map<string, GridSummary['byColor'][number]>();
     for (const row of rows) {
-        const color = colors.get(row.color.id) ?? { color: row.color.name, existing: 0, possible: 0, pairsInStock: 0, pairsToReceive: 0 };
+        const color = colors.get(row.color.id) ?? { color: row.color.name, existing: 0, possible: 0, pairsInStock: 0, pairsIncoming: 0, pairsToReceive: 0 };
         colors.set(row.color.id, color);
         for (const size of sizes) {
             if (!applies(row, size)) continue;
@@ -180,7 +221,11 @@ export function gridSummary(rows: GridRow[], sizes: GridOption[], variants: Grid
             const quantity = parseQuantity(quantities[cellKey(row, size)] ?? '') ?? 0;
             summary.combinations += 1;
             color.possible += 1;
-            if (variant) { summary.existing += 1; color.existing += 1; summary.pairsInStock += variant.stock; color.pairsInStock += variant.stock; }
+            if (variant) {
+                summary.existing += 1; color.existing += 1;
+                summary.pairsInStock += variant.stock; color.pairsInStock += variant.stock;
+                summary.pairsIncoming += variant.incoming ?? 0; color.pairsIncoming += variant.incoming ?? 0;
+            }
             else if (quantity > 0) summary.toCreate += 1;
             summary.pairsToReceive += quantity;
             color.pairsToReceive += quantity;

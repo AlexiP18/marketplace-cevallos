@@ -90,15 +90,15 @@ export class WarehouseReceptionService {
     }
 
     /**
-     * Une los ingresos elegidos en uno solo con nombre. Los ingresos, sus pares y sus QR son los mismos; uno que ya
-     * estaba unido trae a los demás de su grupo. El stock anterior sin QR pasa a recepción y recibe un QR por par (solo
+     * Unifica las órdenes de los ingresos elegidos en una sola con nombre. Los ingresos, sus pares y sus QR son los
+     * mismos; un ingreso trae a los demás de su orden. El stock anterior sin QR pasa a recepción y recibe un QR por par (solo
      * el Administrador). Con la misma `requestKey` no vuelve a emitir códigos.
      */
     async merge(ctx: RequestContext, input: MergeInput) {
         const selection = this.selection(input);
         const scope = await this.warehouse.actor(ctx, selection.legacy.length ? ['ADMINISTRADOR'] : ['ADMINISTRADOR', 'BODEGUERO']);
         const groupName = (input.name || '').trim();
-        if (!groupName || groupName.length > 120) throw new UserInputError('Escribe un nombre para el ingreso (hasta 120 caracteres).');
+        if (!groupName || groupName.length > 120) throw new UserInputError('Escribe un nombre para la orden (hasta 120 caracteres).');
         if (!/^[A-Za-z0-9_-]{8,60}$/.test(input.requestKey ?? '')) throw new UserInputError('La clave de la solicitud no es válida. Vuelve a intentarlo.');
         const key = await this.warehouse.lockRequest(ctx, input.requestKey);
         const repo = this.connection.getRepository(ctx, WarehouseReceipt);
@@ -127,7 +127,12 @@ export class WarehouseReceptionService {
             });
             ids.add(Number(receipt.id));
         }
-        if (ids.size < 2 && !sources.length) throw new UserInputError('Elige al menos dos ingresos para unirlos.');
+        // ECOMM-221: se unifican órdenes enteras. Repetir la solicitud encuentra una sola, ya con ese nombre.
+        const orders = new Set(chosen.map(receipt => receipt.groupId ?? `r:${receipt.id}`));
+        if (orders.size < 2 && !sources.length) {
+            if (chosen[0].groupId && chosen[0].groupName === groupName) return { groupId: chosen[0].groupId, groupName, receipts: ids.size };
+            throw new UserInputError('Elige al menos dos órdenes de ingreso para unificarlas.');
+        }
         const groupId = randomUUID();
         await repo.update({ channelId, id: In([...ids]) }, { groupId, groupName });
         return { groupId, groupName, receipts: ids.size };

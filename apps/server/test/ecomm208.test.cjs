@@ -75,13 +75,12 @@ test('ECOMM-208: el bloque Generar etiquetas muestra las cajas de Bodega sin cam
     const block = read('src/plugins/labeling/dashboard/components/label-batch-generator.tsx');
     assert.ok(!block.includes('type="number"'), 'sin campos de cantidad');
     assert.ok(!block.includes('Usar stock físico'));
-    assert.match(block, /data-print-mode/);
-    assert.match(block, /Solo las que nunca se imprimieron/);
-    assert.match(block, /Todas las cajas en Bodega/);
-    assert.match(block, /data-no-boxes/);
+    // ECOMM-221: aquí ya no se elige producto ni cajas; sin cajas elegidas en Bodega, dice dónde elegirlas.
+    assert.ok(!/data-print-mode|label-product-search|type="checkbox"/.test(block));
+    assert.match(block, /data-label-batch-empty/);
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
     assert.ok(!page.includes('Imprimir etiquetas nuevas'), 'el botón creaba códigos sin caja');
-    assert.match(page, /pairPrint: reprints\.length \? undefined : \{ onlyUnprinted: printMode === 'unprinted' \}/);
+    assert.ok(!page.includes('pairPrint'), 'solo se imprimen cajas que llegan de Bodega (ECOMM-221)');
     // La plantilla elegida se ve arriba de «Plantillas».
     assert.ok(page.indexOf('data-chosen-template') > 0 && page.indexOf('data-chosen-template') < page.indexOf('<TemplateStrip'));
     for (const file of ['warehouse.service.ts', 'warehouse-control.service.ts', 'warehouse-relabel.service.ts']) {

@@ -1,5 +1,5 @@
 import { generateWorkerFile, type WorkerFileProgress } from '../../shared/dashboard/file-jobs';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Switch, Tabs, TabsContent, TabsList, TabsTrigger, toast, useChannel, useQuery } from '@vendure/dashboard';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Switch, Tabs, TabsContent, TabsList, TabsTrigger, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { Download, ImageIcon, Maximize, Minus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, Printer, Redo2, Shapes, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
@@ -15,7 +15,7 @@ import { ACTION_TOAST_MS, useActionToast } from '../../shared/dashboard/action-t
 import { automaticRotation, boundsSize, moveArea, readableBarcodeBounds, sameBounds, type AreaBounds } from './area-layout';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { AreaInspector } from './components/area-inspector';
-import { LabelBatchGenerator, pairStockQuery, type PairStock, type PrintMode } from './components/label-batch-generator';
+import { LabelBatchGenerator } from './components/label-batch-generator';
 import { SelectedSpacing } from './components/selected-spacing';
 import { exampleVariant as buildExample, missingExample } from './label-example';
 import { createHistory, recordHistory, redoHistory, undoHistory } from './label-history';
@@ -36,8 +36,8 @@ import {
     LABEL_ICONS,
     logoNotice,
     overlaps,
-    productLabel,
     readOnlyReception,
+    readReceiptOrder,
     readReceiptReprints,
     reprintVariantQuery,
     batchPrintsQuery,
@@ -89,7 +89,6 @@ export function LabelingPage() {
     const { activeChannel } = useChannel();
     const imageInput = useRef<HTMLInputElement>(null);
     const replaceImageInput = useRef<HTMLInputElement>(null);
-    const productPicker = useRef<HTMLDivElement>(null);
     const labelCanvas = useRef<HTMLDivElement>(null);
     const gridRef = useRef<HTMLDivElement>(null);
     const areaPanel = useRef<HTMLDivElement>(null);
@@ -122,17 +121,12 @@ export function LabelingPage() {
     const [movingId, setMovingId] = useState('');
     const [moveNotice, setMoveNotice] = useState('');
     const [selectedAreaId, setSelectedAreaId] = useState('');
-    const [productSearch, setProductSearch] = useState('');
-    const [productPickerOpen, setProductPickerOpen] = useState(false);
-    const [activeProductIndex, setActiveProductIndex] = useState(0);
+    const client = useQueryClient();
     const [productId, setProductId] = useState('');
     const [logoSellerId, setLogoSellerId] = useState('');
     const [selectedProduct, setSelectedProduct] = useState<ProductChoice | null>(null);
     const [quantities, setQuantities] = useState<Record<string, number>>({});
     const [labelsPerPair, setLabelsPerPair] = useState(1);
-    // ECOMM-208: fuera de un ingreso, se imprimen las cajas de Bodega: solo las que nunca se imprimieron, o todas.
-    const [printMode, setPrintMode] = useState<PrintMode>('unprinted');
-    const [excludedRows, setExcludedRows] = useState<Set<string>>(() => new Set());
     const [sheetLayout, setSheetLayout] = useState<LabelSheetLayout>(INITIAL_SHEET_LAYOUT);
     // ECOMM-179: la hoja que se edita en la vista previa; el PDF se genera con `sheetLayout` al pulsar «Aplicar cambios».
     const [sheetEdit, setSheetEdit] = useState<LabelSheetLayout>(INITIAL_SHEET_LAYOUT);
@@ -140,12 +134,14 @@ export function LabelingPage() {
     const [zoom, setZoom] = useState(100);
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
-    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }>; onlyReception?: boolean; pairPrint?: { onlyUnprinted: boolean } } | null>(null);
+    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }>; onlyReception?: boolean } | null>(null);
     // ECOMM-200: al llegar desde un ingreso de Recepción se imprimen los QR ya emitidos de sus pares, no códigos nuevos.
     // ECOMM-205: uno o varios ingresos (la tabla de combinaciones envía todos los de un producto).
     const [reprints, setReprints] = useState<ReceiptReprint[]>(() => readReceiptReprints(window.location.search));
     const reprint = reprints[0] ?? null;
-    const [onlyReception, setOnlyReception] = useState(() => readOnlyReception(window.location.search));
+    const [onlyReception] = useState(() => readOnlyReception(window.location.search));
+    // ECOMM-221: la orden de ingreso de la que vienen las cajas, para volver a ella.
+    const [orderId] = useState(() => readReceiptOrder(window.location.search));
     const reprintPairs = reprints.reduce((sum, entry) => sum + entry.pairs, 0);
     const reprintKey = reprints.map(entry => entry.batch).join(',');
     // ECOMM-205: impresiones anteriores del ingreso (quién y cuándo); cada vista previa queda registrada.
@@ -174,9 +170,8 @@ export function LabelingPage() {
     useEffect(() => { setLogoSellerId(''); }, [activeChannel?.id]);
 
     const templates = useQuery({ queryKey: ['footwear-label-templates'], queryFn: () => api.query<{ labelTemplates: SavedTemplate[] }>(templatesQuery) });
-    const searchTerm = selectedProduct && productSearch === productLabel(selectedProduct) ? '' : productSearch.trim();
-    const products = useQuery({ queryKey: ['footwear-label-products', activeChannel?.id, searchTerm], queryFn: () => api.query<{ products: { items: ProductChoice[] } }>(productsQuery, { search: searchTerm }), placeholderData: undefined, refetchOnMount: 'always' });
-    const productChoices = products.isFetching ? [] : products.data?.products.items || [];
+    // El primer producto del almacén presta la variante de ejemplo del editor cuando no llegan cajas de Bodega.
+    const products = useQuery({ queryKey: ['footwear-label-products', activeChannel?.id], queryFn: () => api.query<{ products: { items: ProductChoice[] } }>(productsQuery, { search: '' }), refetchOnMount: 'always' });
     // ECOMM-142: cualquier variable de «Mi negocio» necesita los datos del negocio (antes, solo el logo).
     const needsBusinessLogo = areas.some(area => area.kind === 'field' && LABEL_FIELDS.some(field => field.key === area.field && field.group === 'BUSINESS'));
     const variants = useQuery({ queryKey: ['footwear-label-variants', activeChannel?.id, productId, logoSellerId, needsBusinessLogo], queryFn: () => fetchVariants(productId, logoSellerId, needsBusinessLogo), enabled: Boolean(productId), placeholderData: previous => previous });
@@ -199,19 +194,12 @@ export function LabelingPage() {
         return () => { active = false; };
     }, []);
 
-    const pairStock = useQuery({
-        queryKey: ['label-pair-stock', activeChannel?.id, productId],
-        queryFn: () => api.query<{ labelPairStock: PairStock[] }>(pairStockQuery, { productId }).then(result => new Map(result.labelPairStock.map(entry => [entry.variantId, entry]))),
-        enabled: Boolean(productId) && !reprints.length,
-    });
-
     const quantityMatrix = useMemo(() => {
         const sizes = new Set<string>();
         const rows = new Map<string, { color: string; upper: string; sole: string; bySize: Map<string, LabelVariant[]> }>();
-        // ECOMM-209: solo las variantes con cajas: las del ingreso elegido o, sin ingreso, las que tienen cajas en Bodega.
+        // ECOMM-209: solo las variantes de las cajas que llegaron de Bodega.
         const fromReceipts = new Set(reprints.map(entry => String(entry.variantId)));
-        const withBoxes = (variant: LabelVariant) => reprints.length ? fromReceipts.has(String(variant.id)) : Boolean(pairStock.data?.get(String(variant.id))?.boxes);
-        for (const variant of (variants.data || []).filter(withBoxes)) {
+        for (const variant of (variants.data || []).filter(item => fromReceipts.has(String(item.id)))) {
             const fields = labelFields(variant);
             const size = fields.talla || 'Única';
             const color = fields.color || '-';
@@ -229,24 +217,7 @@ export function LabelingPage() {
                 a[1].color.localeCompare(b[1].color, 'es') || a[1].upper.localeCompare(b[1].upper, 'es') || a[1].sole.localeCompare(b[1].sole, 'es'),
             ).map(([key, row]) => ({ key, ...row })),
         };
-    }, [variants.data, pairStock.data, reprintKey]);
-    // ECOMM-208: al elegir un producto, «Solo las que nunca se imprimieron» si tiene alguna; si todas ya se imprimieron, «Todas».
-    const modeChosenFor = useRef('');
-    useEffect(() => {
-        if (!pairStock.data || modeChosenFor.current === productId) return;
-        modeChosenFor.current = productId;
-        setPrintMode([...pairStock.data.values()].some(entry => entry.unprinted > 0) ? 'unprinted' : 'all');
-    }, [pairStock.data, productId]);
-    // ECOMM-208: las cantidades salen de Bodega y no se editan: cajas por variante en las combinaciones marcadas.
-    useEffect(() => {
-        if (reprints.length || !pairStock.data) return;
-        const excluded = new Set(quantityMatrix.rows.filter(row => excludedRows.has(row.key)).flatMap(row => [...row.bySize.values()].flat().map(variant => variant.id)));
-        setQuantities(Object.fromEntries((variants.data || []).map(variant => {
-            const stock = pairStock.data.get(String(variant.id));
-            return [variant.id, excluded.has(variant.id) || !stock ? 0 : printMode === 'unprinted' ? stock.unprinted : stock.boxes];
-        })));
-    }, [pairStock.data, printMode, excludedRows, quantityMatrix, variants.data, reprints.length]);
-
+    }, [variants.data, reprintKey]);
     // ECOMM-217: el código de barras en la hoja que se edita: cuánto mide, y hasta cuántas columnas y filas sigue legible.
     const previewDesign = useMemo(() => previewRequest ? JSON.parse(previewRequest.draft.design) as Record<string, unknown> : null, [previewRequest]);
     const previewMetrics = useMemo(() => {
@@ -296,14 +267,6 @@ export function LabelingPage() {
     }, [viewportElement]);
 
     useEffect(() => {
-        const closePicker = (event: PointerEvent) => {
-            if (!productPicker.current?.contains(event.target as Node)) setProductPickerOpen(false);
-        };
-        document.addEventListener('pointerdown', closePicker);
-        return () => document.removeEventListener('pointerdown', closePicker);
-    }, []);
-
-    useEffect(() => {
         if (!previewRequest) { setPdfPreview(null); return; }
         let active = true;
         setPdfBusy(true);
@@ -311,10 +274,12 @@ export function LabelingPage() {
         setPdfPreview(null);
         setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.filter(item => item.quantity > 0).map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.onlyReception ? { onlyReception: true } : {}), ...(previewRequest.pairPrint ? { pairPrint: previewRequest.pairPrint } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.filter(item => item.quantity > 0).map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.onlyReception ? { onlyReception: true } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
                 .then(result => {
                     if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
                     // ECOMM-205: la impresión quedó registrada; el aviso muestra la cuenta al día.
+                    // ECOMM-221: sus órdenes pasan a «Etiquetado» en Recepción y perchas.
+                    for (const key of ['warehouse-pending', 'warehouse-receipts']) void client.invalidateQueries({ queryKey: [key] });
                     if (previewRequest.reprintBatch || previewRequest.reprintBatches) void loadBatchPrints(reprints.map(entry => entry.batch)).then(setBatchPrints).catch(() => undefined);
                 })
                 .catch(error => { if (active) setPdfError(error instanceof Error ? error.message : 'No se pudo crear el PDF.'); })
@@ -344,13 +309,6 @@ export function LabelingPage() {
     async function loadBatchPrints(batches: string[]) {
         const lists = await Promise.all(batches.map(batchId => api.query<{ labelBatchPrints: BatchPrint[] }>(batchPrintsQuery, { batchId }).then(result => result.labelBatchPrints)));
         return printRounds(lists);
-    }
-
-    function stopReprint() {
-        setReprints([]);
-        setOnlyReception(false);
-        setQuantities({});
-        window.history.replaceState(window.history.state, '', window.location.pathname);
     }
 
     const selectedRange = selectionStart && selectionEnd ? range(selectionStart, selectionEnd) : null;
@@ -775,9 +733,9 @@ export function LabelingPage() {
             const items = (variants.data || []).map(variant => ({ variant, quantity: (quantities[variant.id] || 0) * labelsPerPair, copiesPerPair: labelsPerPair }));
             const total = items.reduce((sum, item) => sum + item.quantity, 0);
             if (!Number.isInteger(total) || total < 1 || total > 1000 || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 0)) {
-                throw new Error(total > 1000 ? 'Un PDF admite hasta 1000 etiquetas. Quita combinaciones de la tabla o imprime solo las cajas sin imprimir.' : 'No hay cajas para imprimir. Marca combinaciones con cajas en Bodega o elige «Todas las cajas en Bodega».');
+                throw new Error(total > 1000 ? 'Un PDF admite hasta 1000 etiquetas. Elige menos cajas en Recepción y perchas.' : 'No hay cajas para imprimir. Elige una orden de ingreso en Recepción y perchas.');
             }
-            const request = { draft: draft(true), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, onlyReception: reprints.length > 0 && onlyReception, pairPrint: reprints.length ? undefined : { onlyUnprinted: printMode === 'unprinted' } };
+            const request = { draft: draft(true), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, onlyReception };
             const design = JSON.parse(request.draft.design);
             // La distribución inicial es la sugerida para la proporción del lienzo, con el código de barras legible.
             const initial = { ...sheetLayout, ...recommendedSheetGrid(request.draft, sheetLayout, barcodeSheetLimits(minimumLabelSize(design, request.draft), sheetLayout)) };
@@ -807,10 +765,7 @@ export function LabelingPage() {
         setLogoSellerId('');
         setProductId(product.id);
         setSelectedProduct(product);
-        setProductSearch(productLabel(product));
-        setProductPickerOpen(false);
         setQuantities({});
-        setExcludedRows(new Set());
     }
 
     function downloadPdf() {
@@ -1044,32 +999,12 @@ export function LabelingPage() {
         </Dialog>
         {reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
             <p><strong>{batchPrints.length ? 'Reimpresión de QR de bodega.' : 'Etiquetas del ingreso de bodega.'}</strong> Se imprimen los QR vigentes de {reprintPairs === 1 ? 'su par' : `sus ${reprintPairs} pares`}{onlyReception ? ' sin percha' : ''}{reprints.length > 1 ? ` (${new Set(reprints.map(entry => entry.variantId)).size === 1 ? '1 variante' : `${new Set(reprints.map(entry => entry.variantId)).size} variantes`})` : ''}: no se crean códigos nuevos ni se suma stock. {previousPrintsText(batchPrints)} Cada vista previa queda registrada con tu usuario. Elige la plantilla y pulsa «Vista previa».</p>
-            {/* ECOMM-208: el botón anterior emitía códigos sin caja. Ahora vuelve a las cajas de Bodega del producto. */}
-            <Button type="button" size="sm" variant="outline" onClick={stopReprint}>Elegir otras cajas de Bodega</Button>
+            {/* ECOMM-221: las cajas se eligen en Bodega; desde aquí se vuelve a su orden, ya etiquetada, para ubicarla. */}
+            <Button size="sm" variant="outline" render={<Link to="/warehouse/receipts" search={(orderId ? { orden: orderId } : { pestana: 'ingresos' }) as never} />}>{orderId ? 'Volver a la orden' : 'Volver a los ingresos'}</Button>
         </div>}
         <LabelBatchGenerator
-            productPicker={productPicker}
-            productPickerOpen={productPickerOpen}
-            setProductPickerOpen={setProductPickerOpen}
-            productChoices={productChoices}
-            activeProductIndex={activeProductIndex}
-            setActiveProductIndex={setActiveProductIndex}
-            productSearch={productSearch}
-            setProductSearch={setProductSearch}
-            selectedProduct={selectedProduct}
-            setSelectedProduct={setSelectedProduct}
-            productId={productId}
-            setProductId={setProductId}
-            setLogoSellerId={setLogoSellerId}
-            setQuantities={setQuantities}
-            productsLoading={products.isFetching}
-            productsError={products.error}
-            onRefetchProducts={() => void products.refetch()}
-            onSelectProduct={product => {
-                // ECOMM-209: elegir otro producto deja el ingreso: sus cajas no son de ese producto.
-                if (reprints.length) stopReprint();
-                selectProduct(product);
-            }}
+            fromWarehouse={reprints.length > 0}
+            product={selectedProduct}
             labelsPerPair={labelsPerPair}
             setLabelsPerPair={setLabelsPerPair}
             variants={variants.data}
@@ -1077,19 +1012,12 @@ export function LabelingPage() {
             variantsError={variants.error}
             needsBusinessLogo={needsBusinessLogo}
             logoSellerId={logoSellerId}
+            setLogoSellerId={setLogoSellerId}
             quantities={quantities}
             quantityMatrix={quantityMatrix}
             busy={busy}
             variantsFetching={variants.isFetching}
             onOpenPdfPreview={openPdfPreview}
-            reprinting={reprints.length > 0}
-            pairStock={pairStock.data}
-            pairStockLoading={pairStock.isLoading && Boolean(productId) && !reprints.length}
-            pairStockError={pairStock.error}
-            printMode={printMode}
-            setPrintMode={setPrintMode}
-            excludedRows={excludedRows}
-            toggleRow={key => setExcludedRows(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; })}
         />
         <Dialog open={Boolean(previewRequest)} onOpenChange={open => { if (!open) setPreviewRequest(null); }}>
             <DialogContent className="flex h-[92vh] w-[96vw] flex-col sm:max-w-[1200px]">

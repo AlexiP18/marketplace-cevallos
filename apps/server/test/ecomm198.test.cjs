@@ -149,7 +149,7 @@ test('ECOMM-198: tabla de combinaciones con subtotales, precio y resumen', () =>
     assert.equal(grid.variantForCell(variants, ['c1', 't38', 'u1', 's1']).id, 'v1', 'el orden de las opciones no importa');
     assert.equal(grid.variantForCell(variants, ['c1', 't39', 'u1', 's1']), undefined);
     const summary = grid.gridSummary(rows, sizes, variants, quantities);
-    assert.deepEqual({ ...summary, byColor: undefined }, { combinations: 8, existing: 1, toCreate: 2, pairsInStock: 4, pairsToReceive: 10, byColor: undefined });
+    assert.deepEqual({ ...summary, byColor: undefined }, { combinations: 8, existing: 1, toCreate: 2, pairsInStock: 4, pairsIncoming: 0, pairsToReceive: 10, byColor: undefined });
     assert.deepEqual(summary.byColor.map(item => [item.color, item.existing, item.possible, item.pairsToReceive]), [['Negro', 1, 4, 5], ['Café', 0, 4, 5]]);
     const price = grid.variantPrice({ precioBase: 2000, margenGanancia: 2500, ajustesRangoTalla: [{ rangoTalla: '35-40', ajuste: 100 }], ajustesCapellada: [{ capellada: 'Cuero', ajuste: 300 }],
         ajustesSuela: [{ suela: 'Caucho', ajuste: 0 }], extrasPrecio: [{ ajuste: 100 }] }, { range: '35-40', upper: 'Cuero', sole: 'Caucho' });

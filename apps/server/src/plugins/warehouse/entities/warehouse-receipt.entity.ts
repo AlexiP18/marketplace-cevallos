@@ -24,7 +24,10 @@ export class WarehouseReceipt extends VendureEntity {
     @Column({ type: 'int' }) stockLocationId: number;
     @Column({ type: 'int' }) actorUserId: number;
     @Column({ type: 'varchar', length: 500 }) reason: string;
-    /** ECOMM-212: ingresos unidos en uno solo: comparten identificador y nombre. */
+    /**
+     * ECOMM-221: orden de ingreso. Los ingresos de un mismo guardado comparten `groupId`; `groupName` solo lo tienen las
+     * órdenes unificadas a mano (ECOMM-212). Todo ingreso nuevo lleva su orden.
+     */
     @Index('warehouse_receipt_group_idx', { where: '"groupId" IS NOT NULL' })
     @Column({ type: 'uuid', nullable: true }) groupId: string | null;
     @Column({ type: 'varchar', length: 120, nullable: true }) groupName: string | null;

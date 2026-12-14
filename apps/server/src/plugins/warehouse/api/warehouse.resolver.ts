@@ -147,7 +147,7 @@ export class WarehouseResolver {
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; quantity: number; reason?: string; requestKey?: string | null }) { return this.warehouse.receive(ctx, input); }
+    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; quantity: number; reason?: string; requestKey?: string | null; orderKey?: string | null }) { return this.warehouse.receive(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
@@ -165,7 +165,7 @@ export class WarehouseResolver {
 
     @Allow(ADMIN_OR_STOCK)
     @Query()
-    warehouseReceipts(@Ctx() ctx: RequestContext) { return this.warehouse.receipts(ctx); }
+    warehouseReceipts(@Ctx() ctx: RequestContext, @Args('take') take?: number | null) { return this.warehouse.receipts(ctx, take ?? undefined); }
 
     @Allow(ADMIN_ONLY)
     @Transaction()

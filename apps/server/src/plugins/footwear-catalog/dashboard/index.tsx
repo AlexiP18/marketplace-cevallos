@@ -8,10 +8,13 @@ import { VariantBarcode } from './components/variant-barcode';
 import { HiddenDashboardField } from './components/price-adjusted-multi-input';
 import { ProductCodeInput } from './components/product-code-input';
 import { ProductPricingBlock } from './components/product-pricing-input';
+import { priceTaxRoute } from './price-tax-page';
+import '../../shared/dashboard/image-size-field';
 import '../../shared/dashboard/dialog-frame.css';
 import './catalog-fields.css';
 
 defineDashboardExtension({
+    routes: [priceTaxRoute],
     pageBlocks: [
         // ECOMM-187: aviso de datos obligatorios, arriba de la ficha. Detiene el guardado si falta algo; sin aviso, su
         // tarjeta vacía no se muestra (catalog-fields.css).

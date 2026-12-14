@@ -188,10 +188,6 @@ export function logoNotice(status: NonNullable<LabelVariant['businessLogo']>['st
     return '';
 }
 
-export function productLabel(product: ProductChoice) {
-    return `${product.name}${product.customFields?.codigo ? ` (${product.customFields.codigo})` : ''}`;
-}
-
 export function areaLabel(area: GridArea) {
     if (area.kind === 'field') return FIELD_LABELS[area.field];
     return area.kind === 'text' ? 'Texto fijo' : 'Imagen fija';
@@ -472,6 +468,9 @@ export function readReceiptReprints(search: string): ReceiptReprint[] {
     const single = readReceiptReprint(search);
     return single ? [single] : [];
 }
+
+/** ECOMM-221: `orden=` es la orden de ingreso de la que vienen las cajas; vacío si falta. */
+export const readReceiptOrder = (search: string) => new URLSearchParams(search).get('orden')?.match(/^"?([a-f0-9-]{36})"?$/)?.[1] ?? '';
 
 /** ECOMM-212: `solo=recepcion` imprime nada más las cajas del ingreso que no tienen percha. */
 export const readOnlyReception = (search: string) => (new URLSearchParams(search).get('solo') ?? '').replace(/"/g, '') === 'recepcion';

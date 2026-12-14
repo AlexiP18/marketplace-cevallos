@@ -135,7 +135,7 @@ export function ProductPricingBlock() {
         </CardHeader>
         <CardContent>
             <div className="space-y-6">
-                <p className="text-sm text-muted-foreground">El costo base y los ajustes son lo que te cuesta cada par. El margen se suma al costo y da el precio sin IVA; con el IVA del almacén ({tax ? `${rateText} %` : 'cargando'}) resulta el precio de venta al público (PVP), que es lo que paga el comprador. Elige al menos un rango de talla, una capellada y una suela en sus pestañas; si falta alguno, usa «Administrar».</p>
+                <p className="text-sm text-muted-foreground">El costo base y los ajustes son lo que te cuesta cada par. El margen se suma al costo y da el precio sin IVA; con el <Link to="/iva" className="font-medium text-foreground underline underline-offset-4">IVA</Link> ({tax ? `${rateText} %` : 'cargando'}) resulta el precio de venta al público (PVP), que es lo que paga el comprador. Elige al menos un rango de talla, una capellada y una suela en sus pestañas; si falta alguno, usa «Administrar».</p>
                 <div className="grid max-w-3xl gap-4 sm:grid-cols-2 sm:items-start" data-tour="pricing-header">
                     <div className="text-sm font-medium">
                         <label htmlFor="product-base-price" className="mb-1 block">Costo base por par<RequiredMark /></label>

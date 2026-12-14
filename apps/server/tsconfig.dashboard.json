@@ -54,6 +54,8 @@
     "src/plugins/coupons/coupon-rules.ts",
     "src/plugins/footwear-catalog/catalog-vocabulary.ts",
     "src/plugins/footwear-catalog/product-rules.ts",
+    "src/plugins/footwear-catalog/product-code.ts",
+    "src/plugins/footwear-catalog/price-tax.ts",
     "src/gql/**/*.ts",
     "vite.*.*ts"
   ]

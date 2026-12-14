@@ -13,6 +13,9 @@ import { positionCode, type ShelfPosition } from '../shelf-layout';
 /** Cuántos códigos se emiten por consulta: una fila usa 6 parámetros y PostgreSQL admite 65535 por sentencia. */
 const LABEL_CHUNK = 2000;
 
+/** ECOMM-221: número de la orden de ingreso: el de su primer ingreso. No cambia al ubicar o rechazar una parte. */
+const ORDER_NUMBER_SQL = `COALESCE((SELECT min(o.id) FROM warehouse_receipt o WHERE o."channelId" = r."channelId" AND o."groupId" = r."groupId"), r.id)`;
+
 /**
  * `position`: nivel y columna dentro de la percha (ECOMM-205); si no se indica y el par cambia de ubicación, queda sin
  * posición. `relocationPending`: marca o quita la tarea «por reubicar»; si no se indica, se quita al cambiar de
@@ -39,12 +42,12 @@ export class WarehousePairService {
      * después y se puede imprimir de nuevo con los mismos códigos. Los eventos RECIBIDO o SERIALIZADO enlazan el asiento
      * del kardex del ingreso, si lo hubo.
      */
-    async createReceipt(ctx: RequestContext, input: { variantId: ID; quantity: number; key: string; kind: WarehouseReceipt['kind']; locationId: ID; state: PairState; actorUserId: number; reason: string; stockMovementId?: ID | null }) {
+    async createReceipt(ctx: RequestContext, input: { variantId: ID; quantity: number; key: string; kind: WarehouseReceipt['kind']; locationId: ID; state: PairState; actorUserId: number; reason: string; stockMovementId?: ID | null; /** ECOMM-221: orden de ingreso; sin ella, el ingreso es su propia orden. */ orderId?: string }) {
         const channelId = Number(ctx.channelId);
         const variantId = Number(input.variantId);
         const receipt = await this.connection.getRepository(ctx, WarehouseReceipt).save(new WarehouseReceipt({
             channelId, idempotencyKey: input.key, kind: input.kind, productVariantId: variantId, quantity: input.quantity, labelBatchId: randomUUID(),
-            stockLocationId: Number(input.locationId), actorUserId: input.actorUserId, reason: input.reason,
+            stockLocationId: Number(input.locationId), actorUserId: input.actorUserId, reason: input.reason, groupId: input.orderId ?? randomUUID(),
         }));
         for (let from = 0; from < input.quantity; from += LABEL_CHUNK) {
             await this.labelCodes.issueMany(ctx, variantId, receipt.labelBatchId, from, Math.min(LABEL_CHUNK, input.quantity - from), true);
@@ -247,8 +250,8 @@ export class WarehousePairService {
 
     /** Ingresos recientes del almacén con su lote de etiquetas, para imprimir o reimprimir. */
     async receipts(ctx: RequestContext, take = 30) {
-        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number; annulled: number; groupId: string | null; groupName: string | null }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
-            `SELECT r.id, r."createdAt", r.kind, r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
+        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number; annulled: number; groupId: string | null; groupName: string | null; orderNumber: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT r.id, r."createdAt", r.kind, ${ORDER_NUMBER_SQL} AS "orderNumber", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
                     (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state NOT IN ('EN_RECEPCION', 'ANULADO')) AS located,
                     (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state = 'ANULADO') AS annulled
                FROM warehouse_receipt r JOIN product_variant v ON v.id = r."productVariantId"
@@ -269,8 +272,8 @@ export class WarehousePairService {
 
     /** ECOMM-212: ingresos con pares en recepción, del más reciente al más antiguo, y cuántas de esas cajas no tienen etiqueta impresa. */
     async pendingReceipts(ctx: RequestContext) {
-        const rows: Array<{ id: number; createdAt: Date; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; pending: number; unprinted: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
-            `SELECT r.id, r."createdAt", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
+        const rows: Array<{ id: number; createdAt: Date; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; orderNumber: number; pending: number; unprinted: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT r.id, r."createdAt", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName", ${ORDER_NUMBER_SQL} AS "orderNumber",
                     count(*)::int AS pending, count(*) FILTER (WHERE c."printedAt" IS NULL)::int AS unprinted
                FROM warehouse_pair p
                JOIN warehouse_receipt r ON r.id = p."receiptId"

@@ -22,8 +22,29 @@ export const workshopVocabularyAdminSchema = gql`
     type FootwearVariantGridStock { stockLocationId: ID! stockOnHand: Int! stockAllocated: Int! }
     "ECOMM-212: variante de la tabla de combinaciones: sus opciones, sus tonos HEX y su stock por ubicación del canal."
     type FootwearVariantGridItem { id: ID! sku: String! optionIds: [ID!]! colorCodes: [String!]! stockLevels: [FootwearVariantGridStock!]! }
-    extend type Query { workshopCatalogValues: [WorkshopCatalogValue!]! footwearPriceTax: FootwearPriceTax! footwearVariantGrid(productId: ID!): [FootwearVariantGridItem!]! }
+    "ECOMM-219: almacenes y variantes que usan la tasa del IVA."
+    type FootwearPriceTaxUsage { warehouses: Int! variants: Int! }
+    "recalculatePrices: mantiene el precio sin IVA de cada variante y pasa su PVP a la tasa nueva. Con false, el PVP no cambia."
+    input UpdateFootwearPriceTaxInput { ratePercent: Float! recalculatePrices: Boolean! }
+    type FootwearProductCodeConflict { id: ID! name: String! }
+    "ECOMM-220: combinaciones elegidas para un producto. Una lista nula son todas las opciones de la ficha, también las que se agreguen después; excluded son filas color|capellada|suela que se quitaron de la tabla."
+    type FootwearCombinationChoice { colors: [ID!] uppers: [ID!] soles: [ID!] ranges: [String!] excluded: [String!]! }
+    input SaveFootwearCombinationChoiceInput { productId: ID! colors: [ID!] uppers: [ID!] soles: [ID!] ranges: [String!] excluded: [String!]! }
+    extend type Query {
+        "Nula si el almacén todavía no elige."
+        footwearCombinationChoice(productId: ID!): FootwearCombinationChoice
+        workshopCatalogValues: [WorkshopCatalogValue!]!
+        footwearPriceTax: FootwearPriceTax!
+        footwearPriceTaxUsage: FootwearPriceTaxUsage!
+        footwearVariantGrid(productId: ID!): [FootwearVariantGridItem!]!
+        "ECOMM-219: producto del almacén que ya usa ese código, sin distinguir mayúsculas ni espacios de más."
+        footwearProductCodeConflict(code: String!, productId: ID): FootwearProductCodeConflict
+    }
     extend type Mutation {
+        "ECOMM-220: guarda la elección; no crea ni elimina variantes."
+        saveFootwearCombinationChoice(input: SaveFootwearCombinationChoiceInput!): FootwearCombinationChoice!
+        "ECOMM-219: cambia el IVA de todos los almacenes."
+        updateFootwearPriceTax(input: UpdateFootwearPriceTaxInput!): FootwearPriceTax!
         saveWorkshopCatalogValue(input: SaveWorkshopCatalogValueInput!): WorkshopCatalogValue!
         "Quita un valor propio, o devuelve un valor común a su estado original (visible y con su desde/hasta). Un valor propio en uso en algún producto del taller o en sus variantes no se puede quitar."
         deleteWorkshopCatalogValue(id: ID!): Boolean!

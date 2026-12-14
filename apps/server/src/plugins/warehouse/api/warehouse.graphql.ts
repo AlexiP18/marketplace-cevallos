@@ -5,16 +5,16 @@ export const warehouseAdminApi = gql`
     type WarehouseStock { variantId: ID! sku: String! variantName: String! shelfId: ID! shelfCode: String! onHand: Int! allocated: Int! available: Int! }
     type WarehouseUnlocatedStock { variantId: ID! sourceLocationId: ID! sku: String! sourceName: String! onHand: Int! allocated: Int! }
     "ECOMM-200: receiptId, labelBatchId y pairs solo en ingresos y serializaciones; repeated indica que la clave ya se había registrado y no se sumó stock."
-    type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! receiptId: ID labelBatchId: String pairs: Int repeated: Boolean }
+    type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! receiptId: ID labelBatchId: String pairs: Int repeated: Boolean "ECOMM-221: orden de ingreso a la que pertenece." orderId: ID }
     "ECOMM-200: par ubicado o trasladado por escaneo. alreadyThere: ya estaba en esa percha y no se registró nada."
     type WarehousePairPlacement { code: String! variantId: ID! sku: String! shelfCode: String! "ECOMM-205: nivel y columna, como N2-C3." position: String! state: String! alreadyThere: Boolean! "ECOMM-212" product: WarehouseProductInfo }
     "ECOMM-200: existencias de una percha sin par serializado. pending negativo: hay más pares con QR que existencias."
     type WarehouseSerializationRow { shelfId: ID! shelfCode: String! variantId: ID! sku: String! variantName: String! onHand: Int! serialized: Int! pending: Int! }
-    type WarehouseReceiptRecord { "ECOMM-212: pares anulados del ingreso y, si se unió con otros, su grupo." annulled: Int! groupId: ID groupName: String product: WarehouseProductInfo id: ID! createdAt: DateTime! kind: String! variantId: ID! sku: String! quantity: Int! labelBatchId: String! reason: String! located: Int! "ECOMM-205: impresiones de sus etiquetas y la última." prints: Int! lastPrintedAt: DateTime lastPrintedBy: String }
+    type WarehouseReceiptRecord { "ECOMM-212: pares anulados del ingreso y, si se unió con otros, su grupo." annulled: Int! groupId: ID groupName: String "ECOMM-221: número de la orden de ingreso." orderNumber: Int! product: WarehouseProductInfo id: ID! createdAt: DateTime! kind: String! variantId: ID! sku: String! quantity: Int! labelBatchId: String! reason: String! located: Int! "ECOMM-205: impresiones de sus etiquetas y la última." prints: Int! lastPrintedAt: DateTime lastPrintedBy: String }
     "ECOMM-212: ficha del calzado de una caja. colorCodes: tonos HEX de su color; la foto es la de la variante o la del producto."
     type WarehouseProductInfo { variantId: ID! sku: String! productId: ID! productName: String! productCode: String! variantName: String! attributes: WarehousePickAttributes! colorCodes: [String!]! featuredAsset: Asset }
     "ECOMM-212: ingreso con pares en recepción. pending: cuántos esperan percha; unprinted: cuántos de ellos no tienen su etiqueta impresa."
-    type WarehousePendingReceipt { id: ID! createdAt: DateTime! variantId: ID! sku: String! quantity: Int! pending: Int! unprinted: Int! labelBatchId: String! reason: String! groupId: ID groupName: String product: WarehouseProductInfo }
+    type WarehousePendingReceipt { id: ID! createdAt: DateTime! variantId: ID! sku: String! quantity: Int! pending: Int! unprinted: Int! labelBatchId: String! reason: String! "ECOMM-221: orden de ingreso; groupName solo si se unificó a mano." groupId: ID groupName: String orderNumber: Int! product: WarehouseProductInfo }
     "ECOMM-214: ingreso de las últimas 24 horas con la misma variante y cantidad."
     type WarehouseSimilarReceipt { variantId: ID! sku: String! quantity: Int! minutesAgo: Int! reason: String! }
     "ECOMM-212: stock anterior sin percha ni QR."
@@ -75,7 +75,7 @@ export const warehouseAdminApi = gql`
     "ECOMM-202: reasonCode es obligatorio en un ajuste: DIFERENCIA_CONTEO, DETERIORO, ERROR_REGISTRO, MUESTRA u OTRO."
     input WarehouseStockInput { variantId: ID! shelfId: ID! quantity: Int! reason: String reasonCode: String }
     "ECOMM-214: el ingreso siempre entra a recepción; la percha se elige al ubicar cada caja. ECOMM-200: requestKey (8 a 100 caracteres) hace que un reintento no sume dos veces."
-    input WarehouseReceiveInput { variantId: ID! quantity: Int! reason: String requestKey: String }
+    input WarehouseReceiveInput { variantId: ID! quantity: Int! reason: String requestKey: String "ECOMM-221: la misma clave (8 a 60 caracteres) en todas las variantes de un guardado las reúne en una orden de ingreso." orderKey: String }
     input WarehouseSimilarReceiptInput { variantId: ID! quantity: Int! requestKey: String }
     input WarehouseSerializeInput { variantId: ID! shelfId: ID! quantity: Int! requestKey: String }
     "ECOMM-200: code es el QR del par; shelf, el QR de la percha (SBS1:) o su código visible."
@@ -145,7 +145,7 @@ export const warehouseAdminApi = gql`
         "ECOMM-200: existencias de perchas que aún no tienen QR por par."
         warehouseSerializationPending: [WarehouseSerializationRow!]!
         "ECOMM-200: ingresos recientes con su lote de etiquetas y pares que esperan percha."
-        warehouseReceipts: WarehouseReceipts!
+        warehouseReceipts("ECOMM-221: cuántas órdenes traer (30 si falta)." take: Int): WarehouseReceipts!
         "ECOMM-201: estado, ubicación e historial de un QR."
         warehousePair(code: String!): WarehousePairInfo!
         warehouseIsolatedPairs: [WarehouseIsolatedPair!]!
@@ -188,7 +188,7 @@ export const warehouseAdminApi = gql`
         receiveWarehouseStock(input: WarehouseReceiveInput!): WarehouseReceipt!
         "ECOMM-212: los pares sin percha elegidos dejan de contar como stock. Solo el Administrador."
         rejectWarehousePending(input: RejectWarehousePendingInput!): WarehouseRejectResult!
-        "ECOMM-212: une ingresos con pares sin percha en uno solo; el stock anterior sin QR recibe uno por par."
+        "ECOMM-212 y ECOMM-221: unifica órdenes de ingreso con pares sin percha en una sola; el stock anterior sin QR recibe uno por par."
         mergeWarehouseReceipts(input: MergeWarehouseReceiptsInput!): WarehouseReceiptGroup!
         "ECOMM-200: da un QR a pares que ya estaban en una percha, sin mover stock."
         serializeWarehouseStock(input: WarehouseSerializeInput!): WarehouseReceipt!

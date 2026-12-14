@@ -5,7 +5,7 @@ import type { ProductInfo } from './product-info';
 export type Shelf = { id: string; code: string; description: string; active: boolean; /** Ubicación de stock de la percha. */ stockLocationId?: string; pairs: number; /** ECOMM-200: contenido del QR de la percha. */ scanCode: string;
     /** ECOMM-205: niveles (el 1 es el de abajo) y columnas de cada nivel; vacío si ningún nivel tiene columnas. */ levels: number; columnsPerLevel: number[] };
 /** ECOMM-200: resultado de un ingreso o una serialización. */
-export type ReceiptResult = { variantId: string; shelfCode: string; onHand: number; receiptId?: string | null; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null };
+export type ReceiptResult = { variantId: string; shelfCode: string; onHand: number; receiptId?: string | null; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null; /** ECOMM-221: su orden de ingreso. */ orderId?: string | null };
 export type PairPlacement = { code: string; variantId: string; sku: string; shelfCode: string; /** ECOMM-205: «N2-C3». */ position: string; state: string; alreadyThere: boolean; /** ECOMM-212 */ product: ProductInfo | null };
 /** ECOMM-205: pares en percha de una variante en una posición, para el recorrido de alistamiento. */
 export type PickPosition = { shelfId: string; shelfCode: string; code: string; pairs: number; relocation: number };
@@ -17,7 +17,7 @@ export type PairListItem = { code: string; sku: string; variantName: string; sta
 export type SerializationRow = { shelfId: string; shelfCode: string; variantId: string; sku: string; variantName: string; onHand: number; serialized: number; pending: number };
 export type ReceiptRecord = { id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number;
     /** ECOMM-205: veces que se imprimieron sus etiquetas, y la última impresión. */ prints: number; lastPrintedAt?: string | null; lastPrintedBy?: string | null;
-    /** ECOMM-212: pares rechazados o anulados, y el ingreso unido del que forma parte. */ annulled: number; groupId: string | null; groupName: string | null; product: ProductInfo | null };
+    /** ECOMM-212: pares rechazados o anulados, y el ingreso unido del que forma parte. */ annulled: number; groupId: string | null; groupName: string | null; /** ECOMM-221 */ orderNumber: number; product: ProductInfo | null };
 export type ReceptionStock = { variantId: string; sku: string; count: number };
 export type Stock = { variantId: string; sku: string; variantName: string; shelfId: string; shelfCode: string; onHand: number; allocated: number; available: number };
 export type Unlocated = { variantId: string; sourceLocationId: string; sku: string; sourceName: string; onHand: number; allocated: number };
@@ -82,12 +82,12 @@ export const shelfMapQuery = `query WarehouseShelfMap { warehouseShelfMap { shel
 export const shelfProductsQuery = `query WarehouseShelfProducts($shelfId: ID!) { warehouseShelfProducts(shelfId: $shelfId) { variantId sku variantName level column pairs picked relocation ${productFields} } }`;
 export const pairsQuery = `query WarehousePairs($filter: WarehousePairFilter) { warehousePairs(filter: $filter) { totalItems items { code sku variantName state location position relocationPending updatedAt } } }`;
 export const relocationTasksQuery = `query WarehouseRelocationTasks { warehouseRelocationTasks { code sku variantName shelfCode position since orderCode } }`;
-export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
+export const receiveMutation = `mutation ReceiveWarehouseStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated orderId } }`;
 export const serializeMutation = `mutation SerializeWarehouseStock($input: WarehouseSerializeInput!) { serializeWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
 export const placePairMutation = `mutation PlaceWarehousePair($input: WarehousePlacePairInput!) { placeWarehousePair(input: $input) { code variantId sku shelfCode position state alreadyThere ${productFields} } }`;
 export const serializationQuery = `query WarehouseSerializationPending { warehouseSerializationPending { shelfId shelfCode variantId sku variantName onHand serialized pending } }`;
-export const receiptsQuery = `query WarehouseReceipts { warehouseReceipts { receipts { id createdAt kind variantId sku quantity labelBatchId reason located annulled groupId groupName prints lastPrintedAt lastPrintedBy ${productFields} } inReception { variantId sku count } } }`;
-export const pendingReceptionQuery = `query WarehousePendingReception { warehousePendingReception { receipts { id createdAt variantId sku quantity pending unprinted labelBatchId reason groupId groupName ${productFields} } legacy { variantId sourceLocationId sku sourceName onHand allocated ${productFields} } } }`;
+export const receiptsQuery = `query WarehouseReceipts($take: Int) { warehouseReceipts(take: $take) { receipts { id createdAt kind variantId sku quantity labelBatchId reason located annulled groupId groupName orderNumber prints lastPrintedAt lastPrintedBy ${productFields} } inReception { variantId sku count } } }`;
+export const pendingReceptionQuery = `query WarehousePendingReception { warehousePendingReception { receipts { id createdAt variantId sku quantity pending unprinted labelBatchId reason groupId groupName orderNumber ${productFields} } legacy { variantId sourceLocationId sku sourceName onHand allocated ${productFields} } } }`;
 export const rejectPendingMutation = `mutation RejectWarehousePending($input: RejectWarehousePendingInput!) { rejectWarehousePending(input: $input) { pairs } }`;
 export const mergeReceiptsMutation = `mutation MergeWarehouseReceipts($input: MergeWarehouseReceiptsInput!) { mergeWarehouseReceipts(input: $input) { groupId groupName receipts } }`;
 export const placeMutation = `mutation PlaceWarehouseStock($input: WarehousePlacementInput!) { placeWarehouseStock(input: $input) { variantId onHand } }`;
