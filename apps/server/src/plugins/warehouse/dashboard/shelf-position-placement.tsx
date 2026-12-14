@@ -18,10 +18,12 @@ export function ShelfPositionPlacement({ shelf, position, queue }: { shelf: Shel
     const waiting = data?.warehouseReceipts.inReception.reduce((sum, row) => sum + row.count, 0);
     useEffect(() => {
         if (!position) return;
-        section.current?.scrollIntoView({ block: 'nearest' });
+        // ECOMM-217: en pantallas anchas el lector está al lado del diagrama; desplazar escondería los productos del lugar.
+        if (!window.matchMedia('(min-width: 64rem)').matches) section.current?.scrollIntoView({ block: 'nearest' });
         // Con pistola o teclado, el campo queda listo. En el celular no: se abriría el teclado sobre el diagrama.
         if (window.matchMedia('(pointer: fine)').matches) input.current?.focus({ preventScroll: true });
-    }, [position?.level, position?.column]);
+        // Cada pulsación trae una posición nueva: al pulsar el mismo cuadro, la pistola vuelve a su campo.
+    }, [position]);
 
     return <section ref={section} aria-labelledby="shelf-placement-title" className={`space-y-3 rounded-md border p-4 ${position ? 'border-primary/50 bg-primary/5' : 'border-dashed'}`} data-shelf-placement>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

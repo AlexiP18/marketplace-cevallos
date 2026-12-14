@@ -123,7 +123,7 @@ test('ECOMM-214: los dos modales de ubicación guardan con botón y preguntan al
     for (const file of ['shelf-detail-dialog.tsx', 'stock-dialogs.tsx']) {
         const source = read(`warehouse/dashboard/${file}`);
         assert.match(source, /if \(!open\) guard\.requestClose\(\)/, file);
-        assert.match(source, /<PlacementSaveBar queue=\{queue\} \/>/, file);
+        assert.match(source, /<PlacementSaveBar queue=\{queue\}( onClose=\{guard\.requestClose\})? \/>/, file);
         assert.match(source, /\{guard\.dialog\}/, file);
     }
     const save = read('warehouse/dashboard/placement-save.tsx');

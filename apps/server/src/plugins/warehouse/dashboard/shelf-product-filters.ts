@@ -17,7 +17,7 @@ export function shelfFilterOptions(rows: readonly ShelfProduct[]) {
     };
 }
 
-export function filterShelfProducts(rows: readonly ShelfProduct[], filters: ShelfProductFilters) {
+export function filterShelfProducts<T extends ShelfProduct>(rows: readonly T[], filters: ShelfProductFilters) {
     const words = normalize(filters.search).split(/\s+/).filter(Boolean);
     return rows.filter(row => {
         const product = row.product;

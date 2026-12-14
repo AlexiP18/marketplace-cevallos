@@ -1,5 +1,6 @@
 import { parsePositionCode, positionCode, type ShelfCellCount, type ShelfPendingCount } from '../shelf-layout';
 import type { ProductInfo } from './product-info';
+import type { ShelfProduct } from './warehouse-queries';
 
 /** ECOMM-214: cajas leídas que esperan «Guardar». Puro: la pantalla y las pruebas usan las mismas reglas. */
 export type PlacementTarget = { /** QR de la percha. */ shelf: string; shelfCode: string; level: number | null; column: number | null };
@@ -45,6 +46,52 @@ export function pendingAt(queue: readonly QueuedBox[], shelfCode: string): Shelf
         if (from?.shelfCode === shelfCode) add(from.position, 'leaving');
     }
     return [...places.values()];
+}
+
+/** Un producto en un lugar de la percha. */
+export const productKey = (row: { sku: string; level: number | null; column: number | null }) => `${row.sku}|${positionCode(row)}`;
+/** ECOMM-217: cajas leídas de un producto para un lugar: cuántas vienen de otro, cuántas ya estaban ahí y cuántas fallaron al guardar. */
+export type PendingProduct = ShelfProduct & { moved: number; confirming: number; failed: number };
+const staysPut = ({ from, target }: QueuedBox) => from?.shelfCode === target.shelfCode && from.position === positionCode(target);
+
+/** ECOMM-217: las cajas leídas para una percha, por producto y lugar, con la última lectura primero. */
+export function pendingProducts(queue: readonly QueuedBox[], shelfCode: string): PendingProduct[] {
+    const rows = new Map<string, PendingProduct>();
+    for (const box of queue) {
+        if (box.target.shelfCode !== shelfCode) continue;
+        const { level, column } = box.target;
+        const key = productKey({ sku: box.sku, level, column });
+        const row = rows.get(key) ?? { variantId: box.product?.variantId ?? '', sku: box.sku, variantName: box.product?.variantName ?? '', level, column, pairs: 0, picked: 0, relocation: 0, product: box.product, moved: 0, confirming: 0, failed: 0 };
+        row.pairs += 1;
+        if (staysPut(box)) row.confirming += 1; else if (box.from) row.moved += 1;
+        if (box.error) row.failed += 1;
+        rows.set(key, row);
+    }
+    return [...rows.values()];
+}
+
+/** ECOMM-217: cajas guardadas de una percha que salen de su lugar al guardar, por `productKey`. */
+export function leavingProducts(queue: readonly QueuedBox[], shelfCode: string) {
+    const counts = new Map<string, number>();
+    for (const box of queue) {
+        if (box.from?.shelfCode !== shelfCode || staysPut(box)) continue;
+        const key = `${box.sku}|${box.from.position}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+}
+
+/** ECOMM-217: los productos de una percha con una caja ya guardada, para que no desaparezca hasta que el servidor responda. */
+export function withSavedProduct(rows: readonly ShelfProduct[], shelfCode: string, box: QueuedBox): ShelfProduct[] {
+    const { from, target } = box;
+    const left = from?.shelfCode === shelfCode
+        ? rows.map(row => productKey(row) === `${box.sku}|${from.position}` ? { ...row, pairs: row.pairs - 1 } : row).filter(row => row.pairs > 0)
+        : [...rows];
+    if (target.shelfCode !== shelfCode) return left;
+    const { level, column } = target;
+    const key = productKey({ sku: box.sku, level, column });
+    if (left.some(row => productKey(row) === key)) return left.map(row => productKey(row) === key ? { ...row, pairs: row.pairs + 1 } : row);
+    return [...left, { variantId: box.product?.variantId ?? '', sku: box.sku, variantName: box.product?.variantName ?? '', level, column, pairs: 1, picked: 0, relocation: 0, product: box.product }];
 }
 
 type MapCell = ShelfCellCount & { shelfId: string; picked: number };

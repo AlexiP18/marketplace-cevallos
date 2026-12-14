@@ -1,4 +1,6 @@
+import { BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_WIDTH_MM } from '../shared/barcode-size';
 import { isImageField, type LabelField } from '../shared/label-fields';
+import { suggestedLabelSize, type LabelSize } from '../shared/sheet-layout';
 
 /**
  * ECOMM-206: geometría de las áreas del lienzo sin dependencias del navegador: mover un área por la cuadrícula sin salir
@@ -61,4 +63,27 @@ export function automaticRotation(content: AreaKind, size: { width: number; heig
 export function textSizeWithin(value: number, maxMm: number) {
     const max = Math.max(0.5, maxMm);
     return Math.max(0.5, Math.min(max, Number.isFinite(value) ? value : 0.5));
+}
+
+/**
+ * ECOMM-217: celdas que necesita un código de barras para que lo lea una pistola 1D en la hoja sugerida. Parte de las
+ * elegidas y crece lo justo, sin salir de la cuadrícula ni pisar otra área. `null` si no hay espacio libre para crecer.
+ */
+export function readableBarcodeBounds(area: AreaBounds & { rotation: AreaRotation; marginMm: number; paddingMm: number }, others: readonly AreaBounds[], label: LabelSize, totalColumns: number, totalRows: number, labelMargin: number): AreaBounds | null {
+    const printed = suggestedLabelSize(label);
+    const sideways = area.rotation === 90 || area.rotation === 270;
+    const [width, height] = sideways ? [BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_WIDTH_MM] : [BARCODE_MIN_WIDTH_MM, BARCODE_MIN_HEIGHT_MM];
+    const inset = (area.marginMm + area.paddingMm) * 2;
+    const cells = (size: number, printedSize: number, labelSize: number, total: number) => Math.ceil((size / printedSize * labelSize + inset) / ((labelSize - labelMargin * 2) / total) - 1e-6);
+    const columns = Math.max(area.toColumn - area.fromColumn + 1, cells(width, printed.widthMm, label.widthMm, totalColumns));
+    const rows = Math.max(area.toRow - area.fromRow + 1, cells(height, printed.heightMm, label.heightMm, totalRows));
+    let best: { bounds: AreaBounds; shift: number } | null = null;
+    for (let fromColumn = Math.max(0, area.toColumn - columns + 1); fromColumn <= Math.min(area.fromColumn, totalColumns - columns); fromColumn++) {
+        for (let fromRow = Math.max(0, area.toRow - rows + 1); fromRow <= Math.min(area.fromRow, totalRows - rows); fromRow++) {
+            const bounds = { fromColumn, toColumn: fromColumn + columns - 1, fromRow, toRow: fromRow + rows - 1 };
+            const shift = area.fromColumn - fromColumn + area.fromRow - fromRow;
+            if ((!best || shift < best.shift) && !others.some(other => boundsOverlap(other, bounds))) best = { bounds, shift };
+        }
+    }
+    return best?.bounds ?? null;
 }

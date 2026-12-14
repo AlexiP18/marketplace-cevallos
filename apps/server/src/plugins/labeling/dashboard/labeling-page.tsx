@@ -7,11 +7,12 @@ import QRCode from 'qrcode';
 import { QR_PREVIEW } from '../shared/label-symbols';
 import { TemplateStrip } from './template-strip';
 import { templateVariables } from './template-variables';
-import { BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_WIDTH_MM, barcodeSizeError, barcodeSizes } from '../shared/barcode-size';
+import { barcodeAreas, barcodeInLabel, barcodeSheetError, barcodeSheetLimits, barcodeShares, barcodeSizeError, fitSheet, labelSizeText, minimumLabelSize, sizeText } from '../shared/barcode-size';
+import { recommendedSheetGrid, suggestedLabelSize } from '../shared/sheet-layout';
 import { BARCODE_FIELD, BARCODE_REQUIRED_MESSAGE, FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, missingBusinessData, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
-import { areaContentBox, labelColors, labelFields, labelSheetMetrics, recommendedSheetGrid, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
+import { areaContentBox, labelColors, labelFields, labelSheetMetrics, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
 import { ACTION_TOAST_MS, useActionToast } from '../../shared/dashboard/action-toast';
-import { automaticRotation, boundsSize, moveArea, sameBounds, type AreaBounds } from './area-layout';
+import { automaticRotation, boundsSize, moveArea, readableBarcodeBounds, sameBounds, type AreaBounds } from './area-layout';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { AreaInspector } from './components/area-inspector';
 import { LabelBatchGenerator, pairStockQuery, type PairStock, type PrintMode } from './components/label-batch-generator';
@@ -154,6 +155,8 @@ export function LabelingPage() {
     const [pdfError, setPdfError] = useState('');
     const [automaticRows, setAutomaticRows] = useState(true);
     const [manualColumns, setManualColumns] = useState(false);
+    // ECOMM-217: qué se bajó al tope que deja legible el código de barras.
+    const [sheetNotice, setSheetNotice] = useState('');
     const [busy, setBusy] = useState(false);
     const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false);
     // ECOMM-199: deshacer y rehacer. `historyKey` cambia al abrir otra plantilla: ahí el historial empieza de nuevo.
@@ -244,10 +247,18 @@ export function LabelingPage() {
         })));
     }, [pairStock.data, printMode, excludedRows, quantityMatrix, variants.data, reprints.length]);
 
+    // ECOMM-217: el código de barras en la hoja que se edita: cuánto mide, y hasta cuántas columnas y filas sigue legible.
+    const previewDesign = useMemo(() => previewRequest ? JSON.parse(previewRequest.draft.design) as Record<string, unknown> : null, [previewRequest]);
     const previewMetrics = useMemo(() => {
-        if (!previewRequest) return null;
-        try { return labelSheetMetrics(previewRequest.draft, sheetEdit); } catch { return null; }
-    }, [previewRequest, sheetEdit]);
+        if (!previewRequest || !previewDesign) return null;
+        const minimum = minimumLabelSize(previewDesign, previewRequest.draft);
+        try {
+            const limits = barcodeSheetLimits(minimum, sheetEdit);
+            const metrics = labelSheetMetrics(previewRequest.draft, sheetEdit);
+            const printed = { widthMm: metrics.labelWidthMm, heightMm: metrics.labelHeightMm };
+            return { ...metrics, limits, minimum, error: barcodeSheetError(previewDesign, previewRequest.draft, sheetEdit), barcodes: barcodeAreas(previewDesign, previewRequest.draft).map(area => barcodeInLabel(area, printed)) };
+        } catch { return null; }
+    }, [previewRequest, previewDesign, sheetEdit]);
 
     useEffect(() => {
         const finishSelection = () => { setDragging(false); moving.current = null; setMovingId(''); };
@@ -350,12 +361,15 @@ export function LabelingPage() {
     const hasBarcode = areas.some(area => area.kind === 'field' && area.field === BARCODE_FIELD);
     const canvasScale = labelCanvasWidth && widthMm > 0 ? labelCanvasWidth / (widthMm * SCALE) : 1;
     const visibleLabelMargin = [widthMm, heightMm, labelMargin].every(Number.isFinite) ? Math.max(0, Math.min(labelMargin, Math.min(widthMm, heightMm) / 2 - 0.5)) : 0;
-    // ECOMM-208: medida del código de barras en el lienzo; si queda más chico de lo que lee una pistola 1D, no se guarda.
+    // ECOMM-208: un código de barras más chico de lo que lee una pistola 1D no se guarda. ECOMM-217: se compara con la etiqueta
+    // y no en milímetros, porque las medidas de la plantilla son relativas.
     const barcodeSize = useMemo(() => {
-        if (!hasBarcode || ![widthMm, heightMm].every(Number.isFinite)) return { error: null, sizes: [] as ReturnType<typeof barcodeSizes> };
-        const design = JSON.parse(createDesign(areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks));
-        return { error: barcodeSizeError(design, widthMm, heightMm), sizes: barcodeSizes(design, widthMm, heightMm) };
-    }, [areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks, hasBarcode]);
+        const label = { widthMm, heightMm };
+        if (!hasBarcode || !(widthMm > 0) || !(heightMm > 0)) return { error: null, selected: null };
+        const measure = (list: GridArea[]) => JSON.parse(createDesign(list, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks));
+        const own = selectedArea?.kind === 'field' && selectedArea.field === BARCODE_FIELD ? barcodeAreas(measure([selectedArea]), label)[0] : undefined;
+        return { error: barcodeSizeError(measure(areas), label), selected: own ? { size: barcodeInLabel(own, suggestedLabelSize(label)), share: barcodeShares(own, label) } : null };
+    }, [areas, selectedArea, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks, hasBarcode]);
     const labelsPerSheet = sheetEdit.columns * sheetEdit.rows;
     const sheetDirty = JSON.stringify(sheetEdit) !== JSON.stringify(sheetLayout);
     // ECOMM-179: ancho de la etiqueta con zoom 100 %: entra entera en el área del lienzo (descontando su relleno).
@@ -609,11 +623,27 @@ export function LabelingPage() {
         const id = `area-${Date.now()}`;
         // ECOMM-206: el código de barras y el texto se giran solos en un área más alta que ancha.
         const rotation = automaticRotation(area, boundsSize(selectedRange, widthMm, heightMm, COLUMNS * gridDensity, ROWS * gridDensity, visibleLabelMargin));
-        setAreas(current => [...current, { id, ...selectedRange, ...area, rotation } as GridArea]);
+        const placed = { id, ...selectedRange, ...area, rotation } as GridArea;
+        // ECOMM-217: un área chica para el código de barras crece hasta el mínimo legible, si tiene espacio libre.
+        const bounds = area.kind === 'field' && area.field === BARCODE_FIELD ? readableBounds(placed) : null;
+        setAreas(current => [...current, { ...placed, ...bounds }]);
+        if (bounds && !sameBounds(bounds, selectedRange)) setMessage('El área creció hasta el mínimo que lee una pistola 1D.');
         setSelectedAreaId(id);
         setSelectionStart(null);
         setSelectionEnd(null);
         return true;
+    }
+
+    /** ECOMM-217: celdas del área del código de barras con el mínimo legible; `null` si no hay espacio libre. */
+    function readableBounds(area: GridArea) {
+        return readableBarcodeBounds(area, areas.filter(other => other.id !== area.id), { widthMm, heightMm }, COLUMNS * gridDensity, ROWS * gridDensity, visibleLabelMargin);
+    }
+
+    function growSelectedBarcode() {
+        if (!selectedArea) return;
+        const bounds = readableBounds(selectedArea);
+        if (bounds) { setMoveNotice(''); placeArea(selectedArea.id, bounds); }
+        else setFailure('No hay espacio libre para agrandar el código de barras. Mueve o quita el área de al lado, o gira el código en «Variable».');
     }
 
     function assign(field: LabelField) {
@@ -676,14 +706,15 @@ export function LabelingPage() {
         setSelectedAreaId(''); setSelectionStart(null); setSelectionEnd(null);
     }
 
-    function draft(): LabelTemplateDraft {
+    /** `printing`: al imprimir, la hoja decide cuánto mide el código; el mínimo de la plantilla solo se exige al guardar. */
+    function draft(printing = false): LabelTemplateDraft {
         if (!name.trim()) throw new Error('Indica un nombre para la plantilla.');
         if (![widthMm, heightMm].every(Number.isFinite) || widthMm < 20 || heightMm < 15 || widthMm > 200 || heightMm > 287) throw new Error('La etiqueta debe tener entre 20 × 15 y 200 × 287 unidades.');
         if (!Number.isFinite(labelMargin) || labelMargin < 0 || labelMargin >= Math.min(widthMm, heightMm) / 2) throw new Error('El margen de la etiqueta debe dejar espacio para el contenido.');
         if (!areas.length) throw new Error('Asigna al menos una variable en la cuadrícula.');
         if (!hasPickingQr) throw new Error(PICKING_QR_REQUIRED_MESSAGE);
         if (!hasBarcode) throw new Error(BARCODE_REQUIRED_MESSAGE);
-        if (barcodeSize.error) throw new Error(barcodeSize.error);
+        if (!printing && barcodeSize.error) throw new Error(barcodeSize.error);
         if (areas.some(area => area.kind === 'field' && area.field === 'qrLink' && !validLabelLink(area.link))) throw new Error('Escribe un enlace https para el QR de un enlace.');
         return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, widthMm, heightMm, gridDensity, labelMargin, cutMarks) };
     }
@@ -746,31 +777,30 @@ export function LabelingPage() {
             if (!Number.isInteger(total) || total < 1 || total > 1000 || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 0)) {
                 throw new Error(total > 1000 ? 'Un PDF admite hasta 1000 etiquetas. Quita combinaciones de la tabla o imprime solo las cajas sin imprimir.' : 'No hay cajas para imprimir. Marca combinaciones con cajas en Bodega o elige «Todas las cajas en Bodega».');
             }
-            const request = { draft: draft(), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, onlyReception: reprints.length > 0 && onlyReception, pairPrint: reprints.length ? undefined : { onlyUnprinted: printMode === 'unprinted' } };
-            const grid = recommendedSheetGrid(request.draft, sheetLayout);
+            const request = { draft: draft(true), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, onlyReception: reprints.length > 0 && onlyReception, pairPrint: reprints.length ? undefined : { onlyUnprinted: printMode === 'unprinted' } };
+            const design = JSON.parse(request.draft.design);
+            // La distribución inicial es la sugerida para la proporción del lienzo, con el código de barras legible.
+            const initial = { ...sheetLayout, ...recommendedSheetGrid(request.draft, sheetLayout, barcodeSheetLimits(minimumLabelSize(design, request.draft), sheetLayout)) };
+            const small = barcodeSheetError(design, request.draft, initial);
+            if (small) throw new Error(small);
             setAutomaticRows(true);
             setManualColumns(false);
-            setSheetLayout({ ...sheetLayout, ...grid });
-            setSheetEdit({ ...sheetLayout, ...grid });
+            setSheetNotice('');
+            setSheetLayout(initial);
+            setSheetEdit(initial);
             setPreviewRequest(request);
         } catch (error) { setFailure(error instanceof Error ? error.message : 'No se pudo abrir la vista previa.'); }
     }
 
-    function updateSheetLayout(update: Partial<LabelSheetLayout>) {
+    /** Cambia la hoja en edición: recalcula lo automático y no deja pasar de las columnas y filas que leen bien el código. */
+    function updateSheetLayout(update: Partial<LabelSheetLayout>, automatic = { columns: !manualColumns, rows: automaticRows }) {
         const next = { ...sheetEdit, ...update };
-        if (previewRequest) {
-            try {
-                if (!manualColumns) next.columns = recommendedSheetGrid(previewRequest.draft, next).columns;
-                if (automaticRows) next.rows = labelSheetMetrics(previewRequest.draft, next).automaticRows;
-            } catch { /* Keep the typed value so validation can explain the problem. */ }
-        }
-        setSheetEdit(next);
-    }
-
-    function restoreAutomaticRows() {
-        if (!previewRequest) return;
-        setAutomaticRows(true);
-        setSheetEdit(current => ({ ...current, rows: labelSheetMetrics(previewRequest.draft, current).automaticRows }));
+        setManualColumns(!automatic.columns);
+        setAutomaticRows(automatic.rows);
+        if (!previewRequest || !previewDesign) { setSheetEdit(next); return; }
+        const fitted = fitSheet(previewRequest.draft, minimumLabelSize(previewDesign, previewRequest.draft), next, automatic);
+        setSheetEdit(fitted.layout);
+        setSheetNotice(fitted.notice);
     }
 
     function selectProduct(product: ProductChoice) {
@@ -818,7 +848,7 @@ export function LabelingPage() {
                             <dd><ul className="flex flex-wrap gap-x-4 gap-y-1">{group.items.map(item => <li key={item.key} className="min-w-0 [overflow-wrap:anywhere]"><span className="font-medium">{item.label}</span><span className="text-muted-foreground">: {item.example}</span></li>)}</ul></dd>
                         </div>)}</dl>
                     </div>}
-                    {barcodeSize.error && <p role="alert" className="text-destructive">No se puede imprimir con esta plantilla: {barcodeSize.error} Pulsa «Editar» para corregirla.</p>}
+                    {barcodeSize.error && <p role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2" data-small-barcode>El código de barras de esta plantilla es chico: entran menos etiquetas por hoja para que una pistola 1D lo lea. Para aprovechar la hoja, pulsa «Editar» y agranda su área.</p>}
                 </div>
             </div> : <>
                 <h2 id="chosen-template-title" className="text-base font-medium">Plantilla elegida</h2>
@@ -995,14 +1025,15 @@ export function LabelingPage() {
                                 onUpdateSelectedArea={updateSelectedArea}
                                 onRemoveSelectedArea={removeSelectedArea}
                                 onMoveSelectedArea={moveSelectedArea}
-                                barcodeSize={selectedArea.kind === 'field' && selectedArea.field === BARCODE_FIELD ? { ...barcodeSize.sizes[0], error: barcodeSize.error } : null}
+                                barcodeSize={barcodeSize.selected}
+                                onGrowBarcode={growSelectedBarcode}
                             />
                         )}
                         </div>
                     </aside>
                 </div>
                 <DialogFooter className="shrink-0 flex-wrap gap-2 border-t px-6 py-3 sm:justify-between">
-                    <p className={`min-w-0 flex-1 basis-64 text-xs ${hasPickingQr && hasBarcode && barcodeSize.error ? 'text-destructive' : 'text-muted-foreground'}`} data-editor-status>{!hasPickingQr ? 'No se puede guardar sin el QR de alistamiento.' : !hasBarcode ? 'No se puede guardar sin el código de barras.' : barcodeSize.error ? `No se puede guardar: el código de barras mide menos de ${BARCODE_MIN_WIDTH_MM} × ${BARCODE_MIN_HEIGHT_MM} mm. Agranda su área.` : 'Plantilla lista para guardar.'}</p>
+                    <p className={`min-w-0 flex-1 basis-64 text-xs ${hasPickingQr && hasBarcode && barcodeSize.error ? 'text-destructive' : 'text-muted-foreground'}`} data-editor-status>{!hasPickingQr ? 'No se puede guardar sin el QR de alistamiento.' : !hasBarcode ? 'No se puede guardar sin el código de barras.' : barcodeSize.error ? 'No se puede guardar: el código de barras es muy chico para una pistola 1D. Elige su área y pulsa «Agrandar al mínimo».' : 'Plantilla lista para guardar.'}</p>
                     <div className="flex flex-wrap gap-2">
                         {templateId && <Button disabled={busy} variant="destructive" onClick={() => setConfirmDeleteTemplate(true)}>Eliminar plantilla</Button>}
                         <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>Cerrar</Button>
@@ -1075,17 +1106,19 @@ export function LabelingPage() {
                     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                         <label className="block">Tamaño de hoja<select value={sheetEdit.paper} onChange={event => updateSheetLayout({ paper: event.target.value as LabelSheetLayout['paper'] })} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Carta</option><option value="legal">Oficio / Legal</option></select></label>
                         <div className="grid grid-cols-2 gap-2">
-                            <label>Columnas<input type="number" min="1" max="20" step="1" value={sheetEdit.columns} onChange={event => {
-                                const next = { ...sheetEdit, columns: Number(event.target.value) };
-                                setManualColumns(true);
-                                if (automaticRows && previewRequest) {
-                                    try { next.rows = labelSheetMetrics(previewRequest.draft, next).automaticRows; } catch { /* The PDF shows the validation error. */ }
-                                }
-                                setSheetEdit(next);
-                            }} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
-                            <label>Filas<input type="number" min="1" max="20" step="1" value={sheetEdit.rows} onChange={event => { setAutomaticRows(false); setSheetEdit(current => ({ ...current, rows: Number(event.target.value) })); }} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                            <label>Columnas<input type="number" min="1" max={Math.max(1, previewMetrics?.limits.maxColumns ?? 20)} step="1" value={sheetEdit.columns} onChange={event => updateSheetLayout({ columns: Number(event.target.value) }, { columns: false, rows: automaticRows })} aria-describedby="sheet-barcode-limit" className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
+                            <label>Filas<input type="number" min="1" max={Math.max(1, previewMetrics?.limits.maxRows ?? 20)} step="1" value={sheetEdit.rows} onChange={event => updateSheetLayout({ rows: Number(event.target.value) }, { columns: !manualColumns, rows: false })} aria-describedby="sheet-barcode-limit" className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
                         </div>
-                        <div className="rounded-md border bg-muted/40 p-2 text-xs"><div className="flex items-center justify-between gap-2"><span>{automaticRows ? `Filas automáticas: ${sheetEdit.rows}` : 'Filas establecidas manualmente'}</span><Button type="button" size="sm" variant="outline" disabled={automaticRows} onClick={restoreAutomaticRows}>Automáticas</Button></div><p className="mt-1 text-muted-foreground">La distribución inicial aproxima la proporción del lienzo y ocupa toda el área disponible de la hoja.</p></div>
+                        <div className="rounded-md border bg-muted/40 p-2 text-xs"><div className="flex items-center justify-between gap-2"><span>{automaticRows ? `Filas automáticas: ${sheetEdit.rows}` : 'Filas establecidas manualmente'}</span><Button type="button" size="sm" variant="outline" disabled={automaticRows} onClick={() => updateSheetLayout({}, { columns: !manualColumns, rows: true })}>Automáticas</Button></div><p className="mt-1 text-muted-foreground">La distribución inicial aproxima la proporción del lienzo y ocupa toda el área disponible de la hoja.</p></div>
+                        {/* ECOMM-217: tope de la hoja para que el código de barras siga legible. */}
+                        {previewMetrics && previewMetrics.barcodes.length > 0 && <div id="sheet-barcode-limit" className={`rounded-md border p-2 text-xs ${previewMetrics.error ? 'border-destructive/50 bg-destructive/10 text-destructive' : 'bg-background'}`} data-sheet-barcode>
+                            <p className="font-medium">Código de barras</p>
+                            {previewMetrics.error ? <p role="alert">{previewMetrics.error}</p> : <>
+                                <p>Mide {previewMetrics.barcodes.map(sizeText).join(' y ')}. Lo lee una pistola 1D.</p>
+                                <p className="mt-1 text-muted-foreground">Esta hoja admite hasta {previewMetrics.limits.maxColumns} {previewMetrics.limits.maxColumns === 1 ? 'columna' : 'columnas'} y {previewMetrics.limits.maxRows} {previewMetrics.limits.maxRows === 1 ? 'fila' : 'filas'}: cada etiqueta mide al menos {labelSizeText(previewMetrics.minimum)}.</p>
+                            </>}
+                        </div>}
+                        <p role="status" className={sheetNotice ? 'rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs' : 'sr-only'} data-sheet-notice>{sheetNotice}</p>
                         <div><p className="font-medium">Márgenes de hoja (mm)</p><div className="mt-1 grid grid-cols-2 gap-2">{([['marginTopMm', 'Superior'], ['marginRightMm', 'Derecho'], ['marginBottomMm', 'Inferior'], ['marginLeftMm', 'Izquierdo']] as const).map(([key, label]) => <label key={key}>{label}<input type="number" min="0" max="100" step="1" value={sheetEdit[key]} onChange={event => updateSheetLayout({ [key]: Number(event.target.value) })} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>)}</div></div>
                         <p className="text-xs text-muted-foreground">Las etiquetas quedan contiguas. Si cambias filas o columnas, el diseño se adapta a la proporción de cada celda.</p>
                         {previewMetrics && <div className="rounded-md border bg-background p-2 text-xs"><p className="font-medium">Medida de cada etiqueta</p><p>{previewMetrics.labelWidthMm.toFixed(1)} × {previewMetrics.labelHeightMm.toFixed(1)} mm</p><p>{(previewMetrics.labelWidthMm / 10).toFixed(2)} × {(previewMetrics.labelHeightMm / 10).toFixed(2)} cm</p></div>}
@@ -1094,7 +1127,7 @@ export function LabelingPage() {
                     {/* ECOMM-179: los cambios de la hoja se aplican con este botón; antes el PDF se regeneraba con cada edición.
                         ECOMM-206: va en un pie fijo de la columna, siempre a la vista aunque la columna se desplace. */}
                     <div className="shrink-0 space-y-1 border-t bg-background pt-3" data-sheet-apply>
-                        <Button type="button" className="w-full" disabled={!sheetDirty || pdfBusy} onClick={() => setSheetLayout(sheetEdit)}>Aplicar cambios</Button>
+                        <Button type="button" className="w-full" disabled={!sheetDirty || pdfBusy || Boolean(previewMetrics?.error)} onClick={() => { setSheetNotice(''); setSheetLayout(sheetEdit); }}>Aplicar cambios</Button>
                         <p className="text-xs text-muted-foreground" aria-live="polite">{sheetDirty ? 'Hay cambios sin aplicar: la vista previa muestra la hoja anterior.' : 'La vista previa muestra esta hoja.'}</p>
                     </div>
                     </div>

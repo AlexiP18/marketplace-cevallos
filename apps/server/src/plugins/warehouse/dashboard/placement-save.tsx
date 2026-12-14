@@ -3,10 +3,10 @@ import { useBlocker } from '@tanstack/react-router';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { showActionToast } from '../../shared/dashboard/action-toast';
-import { boxesText, boxOrigin, queueSummary, stageBox, targetText, withSavedBox, type PlacementTarget, type QueuedBox, type StageOutcome } from './placement-queue';
+import { boxesText, boxOrigin, queueSummary, stageBox, targetText, withSavedBox, withSavedProduct, type PlacementTarget, type QueuedBox, type StageOutcome } from './placement-queue';
 import { ProductSummary } from './product-info';
 import { useRefreshPairs } from './use-refresh-pairs';
-import { lookupScan, messageOf, placePairMutation, type Shelf, type ShelfCell } from './warehouse-queries';
+import { lookupScan, messageOf, placePairMutation, type Shelf, type ShelfCell, type ShelfProduct } from './warehouse-queries';
 
 /** Última lectura, para la tarjeta bajo el lector. */
 export type LastReading = { id: number; code: string; text: string; box?: QueuedBox; error?: string };
@@ -82,6 +82,12 @@ export function usePlacementQueue() {
                 await api.mutate(placePairMutation, { input: { code: box.code, shelf, level, column } });
                 saved.push(box);
                 client.setQueriesData<{ warehouseShelfMap: { shelves: Shelf[]; cells: ShelfCell[] } }>({ queryKey: ['warehouse-shelf-map', activeChannel?.id] }, data => data && { ...data, warehouseShelfMap: withSavedBox(data.warehouseShelfMap, box) });
+                // ECOMM-217: también en la tabla de productos de las perchas abiertas.
+                const shelves = client.getQueriesData<{ warehouseShelfMap: { shelves: Shelf[] } }>({ queryKey: ['warehouse-shelf-map', activeChannel?.id] }).flatMap(([, data]) => data?.warehouseShelfMap.shelves ?? []);
+                for (const [key, data] of client.getQueriesData<{ warehouseShelfProducts: ShelfProduct[] }>({ queryKey: ['warehouse-shelf-products', activeChannel?.id] })) {
+                    const code = shelves.find(item => item.id === (key[2] as { shelfId?: string } | undefined)?.shelfId)?.code;
+                    if (data && code) client.setQueryData(key, { ...data, warehouseShelfProducts: withSavedProduct(data.warehouseShelfProducts, code, box) });
+                }
                 update(current.current.filter(item => item !== box));
             } catch (cause) { update(current.current.map(item => item === box ? { ...box, error: messageOf(cause) } : item)); }
         }
@@ -100,24 +106,29 @@ export function usePlacementQueue() {
 }
 export type PlacementQueue = ReturnType<typeof usePlacementQueue>;
 
-/** Barra fija al pie del modal: cuántas cajas faltan por guardar, la lista si se pide y el botón de guardar. */
-export function PlacementSaveBar({ queue }: { queue: PlacementQueue }) {
+/**
+ * Barra fija al pie del modal: cuántas cajas faltan por guardar, la lista si se pide y el botón de guardar. ECOMM-217: con
+ * `onClose` es el pie del modal, siempre a la vista, y lleva «Cerrar»; sin él aparece solo con cajas por guardar.
+ */
+export function PlacementSaveBar({ queue, onClose }: { queue: PlacementQueue; onClose?: () => void }) {
     const [open, setOpen] = useState(false);
     const { boxes, saving } = queue;
     const failed = boxes.filter(box => box.error).length;
     useEffect(() => { if (failed) setOpen(true); }, [failed]);
-    if (!boxes.length) return null;
-    return <section aria-label="Cajas por guardar" className="sticky -bottom-6 z-20 -mx-6 -mb-6 space-y-3 rounded-b-xl border-t bg-background px-6 py-4 shadow-[0_-4px_12px_-8px_rgb(0_0_0/0.4)]" data-placement-save>
-        {open && <ul id="placement-queue-list" className="max-h-52 divide-y overflow-y-auto rounded-md border [scrollbar-width:thin]" aria-label="Cajas leídas" tabIndex={0}>{boxes.map(box => <li key={box.code} className="flex items-start justify-between gap-3 p-2">
+    if (!boxes.length && !onClose) return null;
+    const place = onClose ? 'shrink-0 px-4 sm:px-6' : 'sticky -bottom-6 -mx-6 -mb-6 px-6 shadow-[0_-4px_12px_-8px_rgb(0_0_0/0.4)]';
+    return <section aria-label="Cajas por guardar" className={`z-20 space-y-3 rounded-b-xl border-t bg-background py-4 ${place}`} data-placement-save>
+        {open && boxes.length > 0 && <ul id="placement-queue-list" className="max-h-52 divide-y overflow-y-auto rounded-md border [scrollbar-width:thin]" aria-label="Cajas leídas" tabIndex={0}>{boxes.map(box => <li key={box.code} className="flex items-start justify-between gap-3 p-2">
             <span className="min-w-0"><ProductSummary product={box.product} sku={box.sku} size="sm" />{box.error && <span className="mt-1 block text-sm text-destructive">No se guardó: {box.error}</span>}</span>
             <span className="flex shrink-0 items-center gap-2 text-sm"><span className="whitespace-nowrap">{targetText(box.target)}</span>
                 <Button type="button" size="icon" variant="ghost" disabled={saving} aria-label={`Quitar de la lista la caja ${shortCode(box.code)}`} onClick={() => queue.remove(box.code)}><Trash2 className="size-4" aria-hidden="true" /></Button></span>
         </li>)}</ul>}
         <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 basis-48 text-sm" aria-live="polite"><strong>{boxesText(boxes.length)} por guardar</strong> en {queueSummary(boxes)}</p>
+            <p className="min-w-0 flex-1 basis-48 text-sm" aria-live="polite">{boxes.length ? <><strong>{boxesText(boxes.length)} por guardar</strong> en {queueSummary(boxes)}</> : <span className="text-muted-foreground">No hay cajas por guardar.</span>}</p>
             <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" aria-expanded={open} aria-controls={open ? 'placement-queue-list' : undefined} onClick={() => setOpen(value => !value)}>{open ? 'Ocultar cajas' : 'Ver cajas'}<ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></Button>
-                <Button type="button" aria-busy={saving || undefined} onClick={() => void queue.save()}>{saving ? 'Guardando…' : `Guardar ${boxesText(boxes.length)}`}</Button>
+                {onClose && <Button type="button" variant="outline" onClick={onClose}>Cerrar</Button>}
+                {boxes.length > 0 && <><Button type="button" variant="ghost" aria-expanded={open} aria-controls={open ? 'placement-queue-list' : undefined} onClick={() => setOpen(value => !value)}>{open ? 'Ocultar cajas' : 'Ver cajas'}<ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></Button>
+                <Button type="button" aria-busy={saving || undefined} onClick={() => void queue.save()}>{saving ? 'Guardando…' : `Guardar ${boxesText(boxes.length)}`}</Button></>}
             </div>
         </div>
     </section>;

@@ -90,7 +90,7 @@ export class LabelTemplateService {
         const missing = missingRequiredField(design.objects);
         if (missing) throw new UserInputError(missing);
         // ECOMM-208: el código de barras de la caja debe tener el tamaño que lee una pistola 1D.
-        const small = barcodeSizeError(design, Number(input.widthMm), Number(input.heightMm));
+        const small = barcodeSizeError(design, { widthMm: Number(input.widthMm), heightMm: Number(input.heightMm) });
         if (small) throw new UserInputError(small);
 
         const repository = this.connection.getRepository(ctx, LabelTemplate);

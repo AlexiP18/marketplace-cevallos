@@ -55,7 +55,7 @@ test('la imagen incrustada de la plantilla se dibuja en la etiqueta del Worker',
     const red = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#ff0000' } }).png().toBuffer();
     const design = JSON.stringify({ objects: [{ type: 'group', left: 0, top: 0, width: 80, height: 80, objects: [], data: { kind: 'image', image: `data:image/png;base64,${red.toString('base64')}` } }] });
     const variant = { id: '1', name: 'x', sku: 'X-1', priceWithTax: 100, currencyCode: 'USD', stockLevels: [], options: [], product: { name: 'x' } };
-    const label = await renderLabelBase({ name: 'x', widthMm: 20, heightMm: 20, design }, variant, { barcode: '' });
+    const label = await renderLabelBase({ name: 'x', widthMm: 20, heightMm: 20, design }, variant);
     const { data: pixels, info } = await sharp(Buffer.from(label.image.split(',')[1], 'base64')).raw().toBuffer({ resolveWithObject: true });
     const center = (Math.floor(info.height / 2) * info.width + Math.floor(info.width / 2)) * info.channels;
     assert.deepEqual([...pixels.subarray(center, center + 3)], [255, 0, 0]);

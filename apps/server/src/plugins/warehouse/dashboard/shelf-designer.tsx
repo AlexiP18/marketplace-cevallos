@@ -16,7 +16,7 @@ const whole = (text: string, min: number, max: number) => /^\d+$/.test(text.trim
  * máximo de columnas por nivel); a la derecha, el diagrama que cambia con ellos, donde cada nivel puede tener menos columnas.
  * Con `shelf` edita una percha: el código no cambia. Las reglas las valida también el servidor.
  */
-export function ShelfDesigner({ shelf, cells = [], codes = [], sources = [], initialColumns = [1, 1, 1], onSaved, onCancel }: {
+export function ShelfDesigner({ shelf, cells = [], codes = [], sources = [], initialColumns = [1, 1, 1], pinned = false, onSaved, onCancel }: {
     shelf?: Shelf;
     /** Cajas de la percha en edición, para ver qué posiciones no se pueden quitar. */
     cells?: readonly ShelfCellCount[];
@@ -26,6 +26,8 @@ export function ShelfDesigner({ shelf, cells = [], codes = [], sources = [], ini
     sources?: ReadonlyArray<{ id: string; name: string }>;
     /** Columnas por nivel con las que empieza una percha nueva: las de la última guardada. */
     initialColumns?: number[];
+    /** ECOMM-217: dentro de un modal de alto fijo, los botones van en su pie y solo se desplaza el contenido. */
+    pinned?: boolean;
     onSaved: (code: string, linked: boolean, columns: number[]) => void;
     onCancel?: () => void;
 }) {
@@ -74,7 +76,8 @@ export function ShelfDesigner({ shelf, cells = [], codes = [], sources = [], ini
         } catch (cause) { setError(messageOf(cause)); } finally { setBusy(false); }
     }
 
-    return <form onSubmit={event => void save(event)} className="min-w-0 space-y-4" data-shelf-designer={shelf ? 'edit' : 'new'}>
+    return <form onSubmit={event => void save(event)} className={pinned ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'min-w-0 space-y-4'} data-shelf-designer={shelf ? 'edit' : 'new'}>
+        <div className={pinned ? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6' : 'space-y-4'}>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
             <div className="space-y-4">
                 {shelf ? <p className="text-sm">Código<strong className="block text-2xl font-semibold">{shelf.code}</strong><span className="text-xs text-muted-foreground">El código y el QR de la percha no cambian.</span></p>
@@ -106,7 +109,8 @@ export function ShelfDesigner({ shelf, cells = [], codes = [], sources = [], ini
             </div>
         </div>
         {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
+        </div>
+        <div className={`flex flex-wrap justify-end gap-2 ${pinned ? 'shrink-0 border-t px-4 py-4 sm:px-6' : ''}`}>
             {onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>}
             <Button type="submit" disabled={!ready} aria-busy={busy || undefined}>{busy ? 'Guardando…' : 'Guardar percha'}</Button>
         </div>

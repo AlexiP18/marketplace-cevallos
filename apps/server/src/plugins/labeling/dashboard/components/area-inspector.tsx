@@ -1,4 +1,4 @@
-import { BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_MODULE_MM, BARCODE_MIN_WIDTH_MM } from '../../shared/barcode-size';
+import type { barcodeFit, barcodeShares } from '../../shared/barcode-size';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import type { RefObject } from 'react';
@@ -27,6 +27,7 @@ export function AreaInspector({
     onRemoveSelectedArea,
     onMoveSelectedArea,
     barcodeSize = null,
+    onGrowBarcode,
 }: {
     areaPanel: RefObject<HTMLDivElement | null>;
     selectedArea: GridArea;
@@ -39,10 +40,12 @@ export function AreaInspector({
     onRemoveSelectedArea: () => void;
     /** ECOMM-206: mueve el área una celda; alternativa al arrastre con el mouse. */
     onMoveSelectedArea: (columns: number, rows: number) => void;
-    /** ECOMM-208: medida del código de barras del área elegida y el aviso si no lo lee una pistola 1D. */
-    barcodeSize?: { width?: number; height?: number; moduleMm?: number; error: string | null } | null;
+    /** ECOMM-208 y ECOMM-217: el código de barras del área elegida en la hoja sugerida, y qué parte de la etiqueta ocupa. */
+    barcodeSize?: { size: ReturnType<typeof barcodeFit>; share: ReturnType<typeof barcodeShares> } | null;
+    /** ECOMM-217: agranda el área hasta el mínimo legible. */
+    onGrowBarcode?: () => void;
 }) {
-    const measure = (value: number | undefined, digits = 1) => value === undefined ? '—' : new Intl.NumberFormat('es-EC', { maximumFractionDigits: digits }).format(value);
+    const measure = (value: number) => new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 }).format(value);
     // ECOMM-206: el tamaño de texto no pasa del que entra en el área; un valor guardado mayor se avisa.
     const maxTextMm = selectedTextSizing?.maxMm ?? 30;
     const textTooBig = selectedArea.textSizeMm !== null && selectedArea.textSizeMm > maxTextMm;
@@ -52,9 +55,11 @@ export function AreaInspector({
             <p className="text-xs text-muted-foreground">
                 Columnas {selectedArea.fromColumn + 1} a {selectedArea.toColumn + 1} · filas {selectedArea.fromRow + 1} a {selectedArea.toRow + 1}
             </p>
-            {barcodeSize && <div role={barcodeSize.error ? 'alert' : 'status'} data-barcode-size className={`mt-2 rounded-md border px-3 py-2 text-xs ${barcodeSize.error ? 'border-destructive/50 bg-destructive/10 text-destructive' : 'border-border bg-muted/40 text-muted-foreground'}`}>
-                <p><strong className="font-medium">{barcodeSize.error ? 'Muy chico para una pistola 1D.' : 'Lo lee una pistola 1D.'}</strong> El código mide {measure(barcodeSize.width)} × {measure(barcodeSize.height)} mm y su barra más fina, {measure(barcodeSize.moduleMm, 2)} mm.</p>
-                <p className="mt-1">Mínimo: {BARCODE_MIN_WIDTH_MM} × {BARCODE_MIN_HEIGHT_MM} mm, con barras de {measure(BARCODE_MIN_MODULE_MM, 1)} mm. Agranda el área o reduce su padding.</p>
+            {barcodeSize && <div role={barcodeSize.size.readable ? 'status' : 'alert'} data-barcode-size className={`mt-2 space-y-1 rounded-md border px-3 py-2 text-xs ${barcodeSize.size.readable ? 'border-border bg-muted/40 text-muted-foreground' : 'border-destructive/50 bg-destructive/10 text-destructive'}`}>
+                <p><strong className="font-medium">{barcodeSize.size.readable ? 'Lo lee una pistola 1D.' : 'Muy chico para una pistola 1D.'}</strong> Ocupa el {barcodeSize.share.width} % del ancho y el {barcodeSize.share.height} % del alto de la etiqueta; el mínimo es {barcodeSize.share.minWidth} % y {barcodeSize.share.minHeight} %.</p>
+                {barcodeSize.size.readable
+                    ? <p>En una hoja A4 de {barcodeSize.share.columns} × {barcodeSize.share.rows} mide {measure(barcodeSize.size.width)} × {measure(barcodeSize.size.height)} mm. Al imprimir cambia con la hoja, sin bajar del mínimo legible.</p>
+                    : onGrowBarcode && <Button type="button" size="sm" variant="outline" className="text-foreground" onClick={onGrowBarcode}>Agrandar al mínimo</Button>}
             </div>}
             <Tabs
                 key={`${selectedArea.id}-${isTextArea(selectedArea)}`}
@@ -286,6 +291,7 @@ export function AreaInspector({
                                 }
                                 className="mt-1 h-9 w-full rounded-md border px-2"
                             />
+                            {barcodeSize?.size.readable && <span className="mt-1 block text-muted-foreground">{barcodeSize.size.minScale < 100 ? `Por debajo de ${barcodeSize.size.minScale} % no se achica más: es el mínimo legible.` : 'Está en el mínimo legible: no se achica más.'}</span>}
                         </label>
                     )}
                 </TabsContent>

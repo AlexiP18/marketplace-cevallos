@@ -105,7 +105,9 @@ test('ECOMM-212: el modal de la percha, los avisos y los modales de Perchas y ub
     const left = dialog.slice(dialog.indexOf('lg:col-start-1 lg:row-span-2'), dialog.indexOf('id="shelf-products-title"'));
     assert.ok(left.indexOf('facts.map') > 0 && left.indexOf('facts.map') < left.indexOf('<ShelfPositionPlacement'), 'el escaneo va a la izquierda, debajo de los datos de la percha (ECOMM-214)');
     assert.match(dialog, /shelf-products-title" className="min-w-0 space-y-2 lg:col-start-2/, 'los productos van a la derecha');
-    assert.match(dialog, /\{!picked && <th className="p-2">Posición<\/th>\}/, 'la posición solo en la tabla de toda la percha');
+    // ECOMM-217: la tabla vive en su propio archivo.
+    assert.match(dialog, /<ShelfProductTable [^>]*showPosition=\{!picked\}/, 'la posición solo en la tabla de toda la percha');
+    assert.match(read('src/plugins/warehouse/dashboard/shelf-product-table.tsx'), /\{showPosition && <th scope="col" className="p-2">Posición<\/th>\}/);
     const save = read('src/plugins/warehouse/dashboard/placement-save.tsx');
     assert.match(save, /showActionToast\(text, 'success', <ProductSummary product=\{box\.product\}/, 'cada lectura avisa con el calzado de la caja');
     const view = read('src/plugins/warehouse/dashboard/receipts-view.tsx');

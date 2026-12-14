@@ -121,15 +121,15 @@ test('ECOMM-207: la percha se busca también por su código de barras', () => {
 });
 
 test('ECOMM-207: la etiqueta base deja fuera el código de barras y dice dónde va, también girado', async () => {
-    const sample = `data:image/png;base64,${(await bwipjs.toBuffer(code128Options(BOX_BARCODE_PREVIEW, variant.sku))).toString('base64')}`;
-    const wide = await renderLabelBase({ name: 'x', widthMm: 60, heightMm: 40, design: design([area('barcode', { fromColumn: 0, toColumn: 11, fromRow: 5, toRow: 7 })]) }, variant, { barcode: sample });
+    const wide = await renderLabelBase({ name: 'x', widthMm: 60, heightMm: 40, design: design([area('barcode', { fromColumn: 0, toColumn: 11, fromRow: 5, toRow: 7 })]) }, variant);
     assert.equal(wide.barcode.length, 1);
     const [place] = wide.barcode;
     assert.equal(place.angle, 0);
     assert.ok(place.width <= 240 + 0.01 && place.height <= 3 * 160 / 8 + 0.01, JSON.stringify(place));
-    const [sampleWidth, sampleHeight] = pngSize(Buffer.from(sample.split(',')[1], 'base64'));
-    assert.ok(Math.abs(place.width / place.height - sampleWidth / sampleHeight) < 0.05, 'conserva la proporción del código');
-    const tall = await renderLabelBase({ name: 'x', widthMm: 60, heightMm: 40, design: design([area('barcode', { fromColumn: 0, toColumn: 1, fromRow: 0, toRow: 7 }, { rotation: 90 })]) }, variant, { barcode: sample });
+    // ECOMM-217: la proporción se conserva en los milímetros impresos, no en las unidades de la plantilla.
+    const [sampleWidth, sampleHeight] = pngSize(await bwipjs.toBuffer(code128Options(BOX_BARCODE_PREVIEW, 'X', place.aspect)));
+    assert.ok(Math.abs(place.widthMm / place.heightMm - sampleWidth / sampleHeight) < 0.05, 'conserva la proporción del código');
+    const tall = await renderLabelBase({ name: 'x', widthMm: 60, heightMm: 40, design: design([area('barcode', { fromColumn: 0, toColumn: 1, fromRow: 0, toRow: 7 }, { rotation: 90 })]) }, variant);
     assert.equal(tall.barcode[0].angle, 90);
     assert.ok(tall.barcode[0].height <= 2 * 240 / 12 + 0.01, 'girado, su alto cabe en el ancho del área');
 });

@@ -12,7 +12,7 @@ const pendingText = ({ adding, leaving }: DiagramCell) => `${adding ? `, ${addin
  * con las cajas que tiene; un nivel sin columnas es un solo cuadro. Con `onPick`, los cuadros son botones que filtran los
  * productos. ECOMM-216: `pending` suma las cajas leídas sin guardar y las marca («+2», «−1»). `compact` es la versión del carrusel y `levelControl` agrega controles a la derecha de cada nivel (el diseñador).
  */
-export function ShelfDiagram({ layout, cells = [], pending = [], compact = false, counts = true, onPick, picked, levelControl }: {
+export function ShelfDiagram({ layout, cells = [], pending = [], compact = false, counts = true, onPick, picked, releasable = true, levelControl }: {
     layout: ShelfLayout;
     cells?: readonly ShelfCellCount[];
     pending?: readonly ShelfPendingCount[];
@@ -21,6 +21,8 @@ export function ShelfDiagram({ layout, cells = [], pending = [], compact = false
     counts?: boolean;
     onPick?: (position: ShelfPosition) => void;
     picked?: ShelfPosition | null;
+    /** Si pulsar otra vez el lugar elegido lo suelta; solo cambia cómo se anuncia. */
+    releasable?: boolean;
     levelControl?: (level: number) => ReactNode;
 }) {
     const { rows } = shelfDiagram(layout, cells, pending);
@@ -47,7 +49,7 @@ export function ShelfDiagram({ layout, cells = [], pending = [], compact = false
                         if (!onPick) return <span key={cell.column ?? 0} className={`${box} ${size} ${tone(cell.pairs)}`} data-shelf-cell={cell.pairs}>{content}</span>;
                         const active = picked?.level === cell.level && picked.column === cell.column;
                         return <button key={cell.column ?? 0} type="button" onClick={() => onPick({ level: cell.level, column: cell.column })} aria-pressed={active} data-shelf-cell={cell.pairs}
-                            aria-label={`${where}: ${boxes(cell.pairs)}${pendingText(cell)}${cell.relocation ? `, ${cell.relocation} por reubicar` : ''}. ${active ? 'Soltar este lugar' : 'Elegir este lugar'}`}
+                            aria-label={`${where}: ${boxes(cell.pairs)}${pendingText(cell)}${cell.relocation ? `, ${cell.relocation} por reubicar` : ''}. ${!active ? 'Elegir este lugar' : releasable ? 'Soltar este lugar' : 'Lugar elegido'}`}
                             className={`${box} ${size} ${tone(cell.pairs)} cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none aria-pressed:border-solid aria-pressed:border-primary aria-pressed:bg-primary/20`}>{content}</button>;
                     })}
                 {levelControl?.(row.level)}
