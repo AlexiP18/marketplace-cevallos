@@ -58,17 +58,13 @@ const shelvesListQuery = `query FootwearReceiptShelves { warehouseShelves { id }
 // ECOMM-205: desde las fases de Bodega (ECOMM-200) el ingreso usa WarehouseReceiveInput y devuelve el lote de etiquetas.
 const receiveMutation = `mutation ReceiveFootwearStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId onHand labelBatchId pairs repeated } }`;
 type ReceiveResult = { variantId: string; onHand: number; labelBatchId?: string | null; pairs?: number | null; repeated?: boolean | null };
-/** Crea las variantes sin ingresar pares. */
-const ONLY_CREATE = 'only-create';
-/** ECOMM-205: los pares quedan en recepción con su QR; se imprimen las etiquetas y se ubican escaneando percha y posición. */
-const RECEPTION = 'reception';
 /** Clave de un ingreso para que un reintento no sume dos veces (Bodega la guarda con el ingreso). */
 const newRequestKey = () => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 /**
  * ECOMM-198: gestor de variantes del producto como tabla de combinaciones. Filas: color × capellada × suela; columnas:
  * tallas de la ficha. En cada celda se escribe cuántos pares ingresan; al guardar se crean las variantes que faltan y
- * cada cantidad entra a recepción con su asiento en el kardex de Bodega. ECOMM-216: sin percha de destino.
+ * cada cantidad entra a recepción con su asiento en el kardex de Bodega. ECOMM-216: sin percha de destino. ECOMM-218: sin elegir destino.
  */
 export function EditableFootwearVariantMatrix() {
     const { id: productId } = useParams({ strict: false });
@@ -83,7 +79,6 @@ export function EditableFootwearVariantMatrix() {
     });
     const { data: variants, isLoading, error, refetch } = useVariantGrid(productId);
     const [quantities, setQuantities] = useState<Record<string, string>>({});
-    const [entry, setEntry] = useState(RECEPTION);
     const [similar, setSimilar] = useState<SimilarReceipt[] | null>(null);
     const [saving, setSaving] = useState(false);
     const [progress, setProgress] = useState('');
@@ -152,7 +147,8 @@ export function EditableFootwearVariantMatrix() {
     const inGrid = new Set(allRows.flatMap(row => sizes.map(size => variantForCell(gridVariants, cellOptionIds(row, size))?.id)).filter(Boolean));
     const outside = gridVariants.filter(variant => !inGrid.has(variant.id)).length;
     const shelves = shelvesQuery.data;
-    const onlyCreate = entry === ONLY_CREATE || shelves === null;
+    // Un rol sin acceso a Bodega solo puede crear variantes.
+    const onlyCreate = shelves === null;
     const busy = saving || deleting;
     const label = (row: GridRow) => `${row.color.name}, ${row.upper.name}, ${row.sole.name}`;
     // ECOMM-203: «Crear las que faltan» crea lo que muestra la tabla con sus filtros, y solo tallas que aplican.
@@ -277,7 +273,7 @@ export function EditableFootwearVariantMatrix() {
                 setQuantities({});
             }
             const parts = [created ? `creaste ${created === 1 ? '1 variante' : `${created} variantes`}` : '', pairs ? `ingresaste ${pairs === 1 ? '1 par' : `${pairs} pares`} en recepción` : ''].filter(Boolean);
-            setMessage(parts.length ? `Listo: ${parts.join(' y ')}.` : 'Sin cambios.');
+            setMessage(parts.length ? `Listo: ${parts.join(' e ')}.` : 'Sin cambios.');
         } catch (cause) {
             const detail = cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : 'Error desconocido.';
             const done = [created ? `${created === 1 ? 'se creó 1 variante' : `se crearon ${created} variantes`}` : '', received ? `${received === 1 ? 'entró 1 celda' : `entraron ${received} celdas`}` : ''].filter(Boolean).join(' y ');
@@ -348,23 +344,16 @@ export function EditableFootwearVariantMatrix() {
     const rangeOptions = setup.ranges.filter(range => !choice?.ranges.length || choice.ranges.includes(range.id)).map(range => ({ id: range.id, name: range.name, hint: range.sizes }));
 
     return <section className="space-y-5" data-variant-stock-grid>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-end">
-            <div className="space-y-1">
-                <h3 className="text-base font-semibold">Combinaciones y stock</h3>
-                <p className="max-w-prose text-sm text-muted-foreground">Cada fila es una combinación de color, capellada y suela de la ficha; cada columna, una talla. Escribe cuántos pares ingresan: al guardar se crean las variantes que faltan y los pares entran a recepción con su QR. Debajo de cada celda está el stock actual en percha.</p>
-            </div>
-            <label className="block text-sm font-medium">Ingreso de los pares
-                <select value={onlyCreate ? ONLY_CREATE : entry} onChange={event => setEntry(event.target.value)} disabled={busy} className="mt-1 h-9 w-full rounded-md border bg-background px-3" data-receipt-entry>
-                    {shelves !== null && <option value={RECEPTION}>A recepción</option>}
-                    <option value={ONLY_CREATE}>Solo crear variantes (sin ingresar pares)</option>
-                </select>
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                    {shelves === null ? 'Tu rol no consulta perchas: solo puedes crear variantes.'
-                        : shelves && !shelves.length ? <>Aún no tienes perchas. <Link to="/warehouse/receipts" className="underline">Crea una en Recepción y perchas</Link>.</>
-                        : onlyCreate ? 'Cada celda con un número crea su variante sin stock.'
-                        : 'Cada par recibe su QR y espera en recepción, sin venderse, hasta que lo escaneas en su percha, nivel y columna.'}
-                </span>
-            </label>
+        <div className="space-y-1">
+            <h3 className="text-base font-semibold">Combinaciones y stock</h3>
+            <p className="max-w-prose text-sm text-muted-foreground">Cada fila es una combinación de color, capellada y suela de la ficha; cada columna, una talla. Debajo de cada celda está el stock actual en percha.</p>
+            {/* ECOMM-218: sin elegir destino. Los pares entran siempre a recepción; sin stock, con «Crear las que faltan». */}
+            <p className="max-w-prose text-sm text-muted-foreground" data-receipt-note>
+                {onlyCreate ? 'Tu rol no ingresa pares a Bodega: cada celda con un número crea su variante sin stock.' : <>
+                    Escribe cuántos pares ingresan: al guardar se crean las variantes que faltan y los pares entran a recepción con su QR. Se venden cuando los ubicas en su percha.
+                    {shelves && !shelves.length && <> Aún no tienes perchas. <Link to="/warehouse/receipts" className="underline">Crea una en Recepción y perchas</Link>.</>}
+                </>}
+            </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm" data-combination-bar>
             <p>Mostrando <strong>{view.rows.length}</strong> de {allRows.length} combinaciones de color, capellada y suela{filterCount ? ` (${filterCount === 1 ? '1 filtro' : `${filterCount} filtros`})` : ''}.</p>
