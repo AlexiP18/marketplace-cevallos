@@ -5,16 +5,17 @@ import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef, 
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { scanOk, scanRejected } from '../../shared/dashboard/scan-feedback';
 import { LabelSheetsDialog } from './label-sheets-dialog';
-import { labelSheets } from './pending-reception';
-import { targetKey, type PlacementTarget } from './placement-queue';
+import { labelSheets, type LabelSheet } from './pending-reception';
+import { pendingAt, targetKey, type PlacementTarget } from './placement-queue';
 import type { PlacementQueue } from './placement-save';
 import { ProductSummary } from './product-info';
 import { useRefreshPairs } from './use-refresh-pairs';
 import {
-    fieldClass, messageOf, newRequestKey, receiptsQuery, relocationTasksQuery, reprintSearch, serializationQuery, serializeMutation, shelfFromInput, shelvesQuery, useWarehouseQuery,
-    type ReceiptRecord, type ReceiptResult, type ReceptionStock, type RelocationTask, type SerializationRow, type Shelf,
+    fieldClass, messageOf, newRequestKey, receiptsQuery, relocationTasksQuery, reprintSearch, serializationQuery, serializeMutation, shelfFromInput, shelfMapQuery, shelvesQuery, useWarehouseQuery,
+    type ReceiptRecord, type ReceiptResult, type ReceptionStock, type RelocationTask, type SerializationRow, type Shelf, type ShelfCell,
 } from './warehouse-queries';
-import { isSimpleShelf, layoutSummary, levelColumns, positionText } from '../shelf-layout';
+import { isSimpleShelf, layoutSummary, levelColumns, positionText, type ShelfPosition } from '../shelf-layout';
+import { ShelfDiagram } from './shelf-diagram';
 import { ShelfPicker } from './shelf-picker';
 
 /** Enlace a Etiquetas que imprime los QR ya emitidos de un ingreso. */
@@ -22,27 +23,35 @@ export function ReprintLink({ receipt, children }: { receipt: { labelBatchId: st
     return <Link to="/etiquetas" search={reprintSearch(receipt) as never} className="inline-flex min-h-6 items-center text-sm font-medium text-primary underline underline-offset-2">{children}</Link>;
 }
 
-/**
- * Aviso tras un ingreso o una serialización, con el enlace para imprimir sus etiquetas. ECOMM-214: un ingreso muestra los
- * pasos que faltan para vender sus pares; `onPlace` abre el lector con la percha de destino puesta.
- */
-export function ReceiptNotice({ result, onClose, onPlace }: { result: ReceiptResult; onClose: () => void; onPlace?: (shelfCode: string) => void }) {
+/** Aviso tras una serialización, con el enlace para imprimir sus etiquetas. */
+export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onClose: () => void }) {
     if (!result.labelBatchId || !result.pairs) return null;
     const receipt = { labelBatchId: result.labelBatchId, variantId: result.variantId, pairs: result.pairs };
     const count = result.pairs === 1 ? '1 par con QR registrado' : `${result.pairs} pares con QR registrados`;
-    const title = result.repeated ? 'Este ingreso ya estaba registrado; no se volvió a sumar.' : `${count}.`;
-    if (result.shelfCode !== 'RECEPCION') return <div role="status" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-        <p><strong>{title}</strong> Están en {result.shelfCode}.</p>
+    return <div role="status" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+        <p><strong>{result.repeated ? 'Este ingreso ya estaba registrado; no se volvió a sumar.' : `${count}.`}</strong> Están en {result.shelfCode}.</p>
         <div className="flex flex-wrap items-center gap-3"><ReprintLink receipt={receipt}>Imprimir etiquetas de este ingreso</ReprintLink><Button type="button" size="sm" variant="ghost" onClick={onClose}>Cerrar aviso</Button></div>
     </div>;
+}
+
+/**
+ * ECOMM-214: pasos que faltan para vender los pares de un ingreso. ECOMM-216: un ingreso puede traer varias variantes;
+ * `sheets` son sus hojas de etiquetas y `onPlace` abre el lector.
+ */
+export function ReceiptSteps({ pairs, sheets, onClose, onPlace }: { pairs: number; sheets: LabelSheet[]; onClose: () => void; onPlace: () => void }) {
+    const [choosing, setChoosing] = useState(false);
+    const one = pairs === 1;
     const steps = [
-        { title: 'Imprime las etiquetas y pégalas en las cajas.', action: <ReprintLink receipt={receipt}>Imprimir etiquetas</ReprintLink> },
-        { title: `Escanea cada caja al dejarla en ${result.destinationShelfCode ? `la percha ${result.destinationShelfCode}` : 'su percha'}.`, action: onPlace && <Button type="button" size="sm" variant="outline" onClick={() => onPlace(result.destinationShelfCode ?? '')}>Ubicar cajas escaneando</Button> },
+        { title: 'Imprime las etiquetas y pégalas en las cajas.', action: sheets.length === 1
+            ? <Button size="sm" render={<Link to="/etiquetas" search={sheets[0].search as never} />}>Imprimir etiquetas</Button>
+            : <Button type="button" size="sm" onClick={() => setChoosing(true)}>Imprimir etiquetas</Button> },
+        { title: 'Escanea cada caja al dejarla en su percha.', action: <Button type="button" size="sm" variant="outline" onClick={onPlace}>Ubicar cajas escaneando</Button> },
     ];
     return <div role="status" className="space-y-3 rounded-md border border-primary/40 bg-primary/5 p-4 text-sm" data-receipt-steps>
-        <p><strong>{title}</strong> {result.pairs === 1 ? 'Está en recepción y no se vende' : 'Están en recepción y no se venden'} hasta completar estos pasos:</p>
+        <p><strong>{one ? '1 par con QR registrado.' : `${pairs} pares con QR registrados.`}</strong> {one ? 'Está en recepción y no se vende' : 'Están en recepción y no se venden'} hasta completar estos pasos:</p>
         <ol className="space-y-2">{steps.map((step, index) => <li key={step.title} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-2"><span className="min-w-0 flex-1 basis-56"><span className="font-semibold tabular-nums">{index + 1}.</span> {step.title}</span>{step.action}</li>)}</ol>
         <Button type="button" size="sm" variant="ghost" onClick={onClose}>Cerrar aviso</Button>
+        {choosing && <LabelSheetsDialog sheets={sheets} onClose={() => setChoosing(false)} />}
     </div>;
 }
 
@@ -50,14 +59,16 @@ export function ReceiptNotice({ result, onClose, onPlace }: { result: ReceiptRes
  * ECOMM-200 y ECOMM-205: ubicar cajas escaneando. Primero la percha (su QR, su código o, desde ECOMM-206, la lista con
  * buscador), luego el nivel y la columna si la percha los tiene, y después el QR de cada caja: todas van a esa posición
  * hasta cambiarla. Funciona con la cámara, con un lector USB o Bluetooth (que teclea el código y Enter) o tecleando.
- * ECOMM-214: las cajas leídas esperan en `queue` hasta guardar; `presetShelf` trae puesta la percha de destino.
+ * ECOMM-214: las cajas leídas esperan en `queue` hasta guardar. ECOMM-216: el nivel y la columna se eligen en el dibujo de
+ * la percha, que suma cada caja al leerla.
  */
-export function PairPlacementCard({ queue, presetShelf, presetCode, onPresetUsed, active = true }: { queue: PlacementQueue; presetShelf?: string; presetCode?: string; onPresetUsed?: () => void; active?: boolean }) {
+export function PairPlacementCard({ queue, presetCode, onPresetUsed, active = true }: { queue: PlacementQueue; presetCode?: string; onPresetUsed?: () => void; active?: boolean }) {
     const { data: shelvesData } = useWarehouseQuery<{ warehouseShelves: Shelf[] }>('warehouse-shelves', shelvesQuery);
     const shelves = (shelvesData?.warehouseShelves ?? []).filter(shelf => shelf.active);
+    const { data: mapData } = useWarehouseQuery<{ warehouseShelfMap: { shelves: Shelf[]; cells: ShelfCell[] } }>('warehouse-shelf-map', shelfMapQuery);
     const pairInput = useRef<HTMLInputElement>(null);
     const shelfInput = useRef<HTMLInputElement>(null);
-    const levelInput = useRef<HTMLSelectElement>(null);
+    const positionStep = useRef<HTMLFieldSetElement>(null);
     const [shelfText, setShelfText] = useState('');
     const [shelf, setShelf] = useState<Shelf | null>(null);
     const [level, setLevel] = useState('');
@@ -74,14 +85,6 @@ export function PairPlacementCard({ queue, presetShelf, presetCode, onPresetUsed
         onPresetUsed?.();
         (shelf ? pairInput : shelfInput).current?.focus();
     }, [presetCode]);
-    // Solo la primera vez que cargan las perchas: después manda lo que elija el almacenista.
-    const presetDone = useRef(false);
-    useEffect(() => {
-        if (presetDone.current || !presetShelf || !shelves.length) return;
-        presetDone.current = true;
-        const found = shelves.find(item => item.code === presetShelf);
-        if (found) pickShelf(found);
-    }, [presetShelf, shelves.length]);
 
     function chooseShelf(value = shelfText) {
         const found = shelfFromInput(shelves, value);
@@ -93,8 +96,13 @@ export function PairPlacementCard({ queue, presetShelf, presetCode, onPresetUsed
         setError('');
         setShelf(found); setShelfText(found.code); setColumn('');
         setLevel(found.levels === 1 ? '1' : '');
-        // Con niveles, se elige la posición; si no, se pasa directo a las cajas.
-        window.setTimeout(() => (found.levels > 1 || levelColumns(found, 1) ? levelInput : pairInput).current?.focus(), 0);
+        // Con niveles, se elige la posición en el dibujo; si no, se pasa directo a las cajas. El foco va al grupo y no a un
+        // cuadro: el Enter con que termina una pistola elegiría ese lugar.
+        window.setTimeout(() => (found.levels > 1 || levelColumns(found, 1) ? positionStep : pairInput).current?.focus(), 50);
+    }
+    function pickPosition(position: ShelfPosition) {
+        setLevel(String(position.level ?? '')); setColumn(position.column ? String(position.column) : '');
+        window.setTimeout(() => pairInput.current?.focus({ preventScroll: true }), 0);
     }
     function changeShelf() {
         setShelf(null); setShelfText(''); setLevel(''); setColumn(''); setError('');
@@ -103,7 +111,9 @@ export function PairPlacementCard({ queue, presetShelf, presetCode, onPresetUsed
 
     const onShelfKey = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') { event.preventDefault(); chooseShelf(); } };
     const target = shelf && positionReady ? { shelf: shelf.scanCode, shelfCode: shelf.code, level: level ? Number(level) : null, column: column ? Number(column) : null } : null;
-    const where = shelf ? `${shelf.code}${level ? ` · ${positionText({ level: Number(level), column: column ? Number(column) : null })}` : ''}` : '';
+    const cells = (mapData?.warehouseShelfMap.cells ?? []).filter(cell => cell.shelfId === shelf?.id);
+    const pending = shelf ? pendingAt(queue.boxes, shelf.code) : [];
+    const where = shelf && positionReady ? `${shelf.code}${level ? ` · ${positionText({ level: Number(level), column: column ? Number(column) : null })}` : ''}` : '';
 
     return <div data-pair-placement className="space-y-3">
             {!shelf ? <fieldset className="space-y-2" data-shelf-step><legend className="text-sm font-medium">1. Percha</legend>
@@ -119,20 +129,37 @@ export function PairPlacementCard({ queue, presetShelf, presetCode, onPresetUsed
             : <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2 text-sm" data-chosen-shelf>
                 <span>Percha <strong>{shelf.code}</strong>{shelf.description ? ` · ${shelf.description}` : ''} · {layoutSummary(shelf)}</span>
                 <Button type="button" size="sm" variant="ghost" onClick={changeShelf}>Cambiar de percha</Button></div>}
-            {shelf && !simple && <fieldset className="grid gap-3 sm:grid-cols-2" data-shelf-position><legend className="mb-1 text-sm font-medium">2. Posición en {shelf.code}</legend>
-                <label className="text-sm">Nivel<select ref={levelInput} className={fieldClass} value={level} onChange={event => { setLevel(event.target.value); setColumn(''); }} required>
-                    <option value="">Elige el nivel</option>
-                    {Array.from({ length: shelf.levels }, (_, index) => shelf.levels - index).map(value => <option key={value} value={value}>Nivel {value}{value === 1 ? ' (abajo)' : value === shelf.levels ? ' (arriba)' : ''}{levelColumns(shelf, value) ? ` · ${levelColumns(shelf, value)} columnas` : ''}</option>)}
-                </select></label>
-                {columns > 0 && <label className="text-sm">Columna<select className={fieldClass} value={column} onChange={event => { setColumn(event.target.value); window.setTimeout(() => pairInput.current?.focus(), 0); }} required>
-                    <option value="">Elige la columna</option>
-                    {Array.from({ length: columns }, (_, index) => index + 1).map(value => <option key={value} value={value}>Columna {value}</option>)}
-                </select></label>}
+            {shelf && !simple && <fieldset ref={positionStep} tabIndex={-1} className="min-w-0 space-y-2 outline-none" data-shelf-position><legend className="mb-1 text-sm font-medium">2. Posición en {shelf.code}</legend>
+                <p className="text-xs text-muted-foreground">{where ? 'Pulsa otro cuadro para cambiar de lugar. Cada caja que lees se suma en su cuadro.' : 'Pulsa el cuadro del nivel y la columna donde dejas las cajas. El nivel 1 es el de abajo.'}</p>
+                <ShelfDiagram layout={shelf} cells={cells} pending={pending} onPick={pickPosition} picked={positionReady ? { level: Number(level), column: column ? Number(column) : null } : null} />
             </fieldset>}
+            {shelf && simple && <ShelfDiagram layout={shelf} cells={cells} pending={pending} />}
             {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
-            <div hidden={!shelf}><PairScanner id="pair-code" queue={queue} label={`${simple ? '2' : '3'}. Etiqueta de cada caja${positionReady ? ` · van a ${where}` : ''}`} target={target} waiting={`Elige primero el nivel${columns ? ' y la columna' : ''}.`}
+            <div hidden={!shelf}><PairScanner id="pair-code" queue={queue} label={`${simple ? '2' : '3'}. Etiqueta de cada caja${positionReady ? ` · van a ${where}` : ''}`} target={target} waiting="Elige primero el lugar en el dibujo de la percha."
                 value={pair} onChange={setPair} inputRef={pairInput} active={active} /></div>
     </div>;
+}
+
+const TYPING = 'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"]';
+/**
+ * ECOMM-216: una pistola teclea el código donde esté el foco. Si no está en un campo (tras pulsar un cuadro o «Guardar»),
+ * la primera tecla lo lleva al campo de lectura y el código entra completo. No toca los atajos ni lo que se escribe en
+ * otro campo o en otro diálogo.
+ */
+function useScannerKeys(inputRef: RefObject<HTMLInputElement | null>, enabled: boolean) {
+    useEffect(() => {
+        if (!enabled) return;
+        const onKey = (event: globalThis.KeyboardEvent) => {
+            const input = inputRef.current;
+            if (!input || input.disabled || event.defaultPrevented || event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.altKey || event.metaKey) return;
+            const from = event.target;
+            if (!(from instanceof HTMLElement) || from.closest(TYPING)) return;
+            if (from !== document.body && !input.closest('[role="dialog"]')?.contains(from)) return;
+            input.focus({ preventScroll: true });
+        };
+        document.addEventListener('keydown', onKey, true);
+        return () => document.removeEventListener('keydown', onKey, true);
+    }, [enabled, inputRef]);
 }
 
 /**
@@ -153,6 +180,7 @@ export function PairScanner({ id, label, queue, target, waiting, value, onChange
 }) {
     const lastByCamera = useRef('');
     const { last } = queue;
+    useScannerKeys(inputRef, active && Boolean(target));
     function place(raw: string): Promise<boolean> {
         const code = raw.trim();
         if (!target || !code) { inputRef.current?.focus(); return Promise.resolve(false); }

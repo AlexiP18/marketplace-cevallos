@@ -81,6 +81,13 @@ test('Recepción y perchas separa sus tareas en pestañas y modales, y apaga la 
     for (const label of ['Perchas y ubicaciones', 'Reponer o ajustar stock', 'Ingresos con QR', 'Trasladar entre perchas']) assert.match(view, new RegExp(`<TabsTrigger [^>]*>${label}`));
     assert.equal(view.match(/<TabsTrigger /g).length, 4);
     for (const modal of ['ubicar', 'existencias']) assert.match(view, new RegExp(`\\{modal === '${modal}' && <`), 'un modal cerrado no existe, y su cámara tampoco');
-    const scanners = view.match(/<CodeScanner/g).length;
-    assert.equal(view.match(/\{tab === '[a-z]+' && <CodeScanner/g).length, scanners);
+    // ECOMM-216: los lectores están en los componentes de cada pestaña, que reciben si es la visible.
+    assert.doesNotMatch(view, /<CodeScanner/);
+    assert.match(view, /<StockMovementForm [^>]*active=\{tab === 'movimiento'\}/);
+    assert.match(view, /<MoveBoxes active=\{tab === 'trasladar'\}/);
+    for (const file of ['stock-movement-form.tsx', 'workshop-receipt.tsx', 'move-boxes.tsx']) {
+        const source = read(`warehouse/dashboard/${file}`);
+        const scanners = source.match(/<CodeScanner/g).length;
+        assert.equal(source.match(/\{active && <CodeScanner/g).length, scanners, file);
+    }
 });

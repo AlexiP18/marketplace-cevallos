@@ -5,7 +5,7 @@ export const warehouseAdminApi = gql`
     type WarehouseStock { variantId: ID! sku: String! variantName: String! shelfId: ID! shelfCode: String! onHand: Int! allocated: Int! available: Int! }
     type WarehouseUnlocatedStock { variantId: ID! sourceLocationId: ID! sku: String! sourceName: String! onHand: Int! allocated: Int! }
     "ECOMM-200: receiptId, labelBatchId y pairs solo en ingresos y serializaciones; repeated indica que la clave ya se había registrado y no se sumó stock."
-    type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! receiptId: ID labelBatchId: String pairs: Int repeated: Boolean "ECOMM-214: percha a la que se piensan llevar los pares del ingreso." destinationShelfCode: String }
+    type WarehouseReceipt { variantId: ID! shelfCode: String! onHand: Int! receiptId: ID labelBatchId: String pairs: Int repeated: Boolean }
     "ECOMM-200: par ubicado o trasladado por escaneo. alreadyThere: ya estaba en esa percha y no se registró nada."
     type WarehousePairPlacement { code: String! variantId: ID! sku: String! shelfCode: String! "ECOMM-205: nivel y columna, como N2-C3." position: String! state: String! alreadyThere: Boolean! "ECOMM-212" product: WarehouseProductInfo }
     "ECOMM-200: existencias de una percha sin par serializado. pending negativo: hay más pares con QR que existencias."
@@ -14,7 +14,7 @@ export const warehouseAdminApi = gql`
     "ECOMM-212: ficha del calzado de una caja. colorCodes: tonos HEX de su color; la foto es la de la variante o la del producto."
     type WarehouseProductInfo { variantId: ID! sku: String! productId: ID! productName: String! productCode: String! variantName: String! attributes: WarehousePickAttributes! colorCodes: [String!]! featuredAsset: Asset }
     "ECOMM-212: ingreso con pares en recepción. pending: cuántos esperan percha; unprinted: cuántos de ellos no tienen su etiqueta impresa."
-    type WarehousePendingReceipt { id: ID! createdAt: DateTime! variantId: ID! sku: String! quantity: Int! pending: Int! unprinted: Int! labelBatchId: String! reason: String! groupId: ID groupName: String product: WarehouseProductInfo "ECOMM-214" destinationShelfCode: String }
+    type WarehousePendingReceipt { id: ID! createdAt: DateTime! variantId: ID! sku: String! quantity: Int! pending: Int! unprinted: Int! labelBatchId: String! reason: String! groupId: ID groupName: String product: WarehouseProductInfo }
     "ECOMM-214: ingreso de las últimas 24 horas con la misma variante y cantidad."
     type WarehouseSimilarReceipt { variantId: ID! sku: String! quantity: Int! minutesAgo: Int! reason: String! }
     "ECOMM-212: stock anterior sin percha ni QR."
@@ -74,13 +74,18 @@ export const warehouseAdminApi = gql`
     type WarehouseRelocationTask { code: String! sku: String! variantName: String! shelfCode: String! position: String! since: DateTime! orderCode: String! }
     "ECOMM-202: reasonCode es obligatorio en un ajuste: DIFERENCIA_CONTEO, DETERIORO, ERROR_REGISTRO, MUESTRA u OTRO."
     input WarehouseStockInput { variantId: ID! shelfId: ID! quantity: Int! reason: String reasonCode: String }
-    "ECOMM-214: el ingreso siempre entra a recepción; destinationShelfId solo anota la percha prevista. ECOMM-200: requestKey (8 a 100 caracteres) hace que un reintento no sume dos veces."
-    input WarehouseReceiveInput { variantId: ID! destinationShelfId: ID quantity: Int! reason: String requestKey: String }
+    "ECOMM-214: el ingreso siempre entra a recepción; la percha se elige al ubicar cada caja. ECOMM-200: requestKey (8 a 100 caracteres) hace que un reintento no sume dos veces."
+    input WarehouseReceiveInput { variantId: ID! quantity: Int! reason: String requestKey: String }
     input WarehouseSimilarReceiptInput { variantId: ID! quantity: Int! requestKey: String }
     input WarehouseSerializeInput { variantId: ID! shelfId: ID! quantity: Int! requestKey: String }
     "ECOMM-200: code es el QR del par; shelf, el QR de la percha (SBS1:) o su código visible."
     input WarehousePlacePairInput { code: String! shelf: String! "ECOMM-205: nivel y columna elegidos en pantalla." level: Int column: Int }
     input WarehousePlacementInput { variantId: ID! sourceLocationId: ID! shelfId: ID! quantity: Int! }
+    "ECOMM-216: cajas con QR de una variante en una posición de la percha que se pueden trasladar. free: pares sin reserva en la percha, el tope para llevarlos a otra."
+    type WarehouseMovableStock { variantId: ID! sku: String! level: Int column: Int codes: [String!]! free: Int! product: WarehouseProductInfo }
+    type WarehouseMoveResult { boxes: Int! shelfCode: String! position: String! }
+    "ECOMM-216: traslada esas cajas a una posición. reasonCode: REORGANIZACION, FALTA_ESPACIO, MAL_UBICADO, CERCA_DESPACHO, PERCHA_FUERA_DE_USO u OTRO (con otherReason)."
+    input WarehouseMoveBoxesInput { fromShelfId: ID! toShelfId: ID! level: Int column: Int codes: [String!]! reasonCode: String! otherReason: String }
     input WarehouseMoveInput { variantId: ID! fromShelfId: ID! toShelfId: ID! quantity: Int! reason: String! }
     "ECOMM-200: shelfId solo hace falta para un QR sin par; con par se usa la percha donde está registrado."
     input WarehouseScanInput { orderLineId: ID! shelfId: ID code: String! }
@@ -128,6 +133,8 @@ export const warehouseAdminApi = gql`
         "Archivo de un documento del despacho, como data URL."
         warehouseDispatchDocument(id: ID!): String!
         warehouseShelves: [WarehouseShelf!]!
+        "ECOMM-216"
+        warehouseMovableStock(shelfId: ID!): [WarehouseMovableStock!]!
         warehouseInventory(search: String): [WarehouseStock!]!
         "Variante del almacén activo para un QR individual SBX1, el código de barras de la caja (SBC) o un código de barras con el SKU (solo lectura)."
         warehouseScanLookup(code: String!): WarehouseScanLookup!
@@ -189,6 +196,8 @@ export const warehouseAdminApi = gql`
         placeWarehousePair(input: WarehousePlacePairInput!): WarehousePairPlacement!
         placeWarehouseStock(input: WarehousePlacementInput!): WarehouseReceipt!
         moveWarehouseStock(input: WarehouseMoveInput!): WarehouseReceipt!
+        "ECOMM-216"
+        moveWarehouseBoxes(input: WarehouseMoveBoxesInput!): WarehouseMoveResult!
         adjustWarehouseStock(input: WarehouseStockInput!): WarehouseReceipt!
         scanWarehousePair(input: WarehouseScanInput!): WarehouseScanResult!
         "ECOMM-201: aísla un par en cuarentena (no se vende)."

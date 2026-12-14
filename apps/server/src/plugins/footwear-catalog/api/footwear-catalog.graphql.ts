@@ -20,8 +20,8 @@ export const workshopVocabularyAdminSchema = gql`
     "ECOMM-208: IVA del almacén. ratePercent es la tasa de la categoría por defecto en la zona de impuestos del canal; pricesIncludeTax dice si el precio de la variante se guarda con IVA."
     type FootwearPriceTax { ratePercent: Float! pricesIncludeTax: Boolean! categoryName: String }
     type FootwearVariantGridStock { stockLocationId: ID! stockOnHand: Int! stockAllocated: Int! }
-    "ECOMM-212: variante de la tabla de combinaciones: sus opciones y su stock por ubicación del canal."
-    type FootwearVariantGridItem { id: ID! sku: String! optionIds: [ID!]! stockLevels: [FootwearVariantGridStock!]! }
+    "ECOMM-212: variante de la tabla de combinaciones: sus opciones, sus tonos HEX y su stock por ubicación del canal."
+    type FootwearVariantGridItem { id: ID! sku: String! optionIds: [ID!]! colorCodes: [String!]! stockLevels: [FootwearVariantGridStock!]! }
     extend type Query { workshopCatalogValues: [WorkshopCatalogValue!]! footwearPriceTax: FootwearPriceTax! footwearVariantGrid(productId: ID!): [FootwearVariantGridItem!]! }
     extend type Mutation {
         saveWorkshopCatalogValue(input: SaveWorkshopCatalogValueInput!): WorkshopCatalogValue!

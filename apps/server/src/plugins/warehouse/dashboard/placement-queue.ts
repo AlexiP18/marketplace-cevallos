@@ -1,9 +1,9 @@
-import { positionCode } from '../shelf-layout';
+import { parsePositionCode, positionCode, type ShelfCellCount, type ShelfPendingCount } from '../shelf-layout';
 import type { ProductInfo } from './product-info';
 
 /** ECOMM-214: cajas leídas que esperan «Guardar». Puro: la pantalla y las pruebas usan las mismas reglas. */
 export type PlacementTarget = { /** QR de la percha. */ shelf: string; shelfCode: string; level: number | null; column: number | null };
-export type QueuedBox = { code: string; sku: string; product: ProductInfo | null; target: PlacementTarget; /** Por qué no se pudo guardar. */ error?: string };
+export type QueuedBox = { code: string; sku: string; product: ProductInfo | null; target: PlacementTarget; /** ECOMM-216: lugar del que sale, si ya estaba en una percha. */ from?: { shelfCode: string; position: string } | null; /** Por qué no se pudo guardar. */ error?: string };
 /** Dónde está hoy la caja leída. */
 export type BoxPlace = { state: string | null; shelfCode: string | null; position: string | null; relocationPending: boolean };
 export type StageOutcome = 'added' | 'moved' | 'repeated' | 'already-there';
@@ -22,6 +22,51 @@ export function stageBox(queue: readonly QueuedBox[], box: QueuedBox, place: Box
     const previous = queue.find(item => item.code === box.code);
     if (previous && targetKey(previous.target) === targetKey(box.target)) return { queue: queue.map(item => item === previous ? box : item), outcome: 'repeated' };
     return { queue: [box, ...rest], outcome: previous ? 'moved' : 'added' };
+}
+
+/** ECOMM-216: percha y posición de las que sale una caja leída; `null` si no estaba en ninguna. */
+export const boxOrigin = (place: BoxPlace) => place.state === 'EN_PERCHA' && place.shelfCode ? { shelfCode: place.shelfCode, position: place.position ?? '' } : null;
+
+/**
+ * ECOMM-216: lo que cambia en cada lugar de una percha cuando se guarden las cajas leídas: las que entran y las que salen.
+ * Una caja que vuelve a su mismo lugar (por reubicar) no cambia la cuenta.
+ */
+export function pendingAt(queue: readonly QueuedBox[], shelfCode: string): ShelfPendingCount[] {
+    const places = new Map<string, ShelfPendingCount>();
+    const add = (position: string, key: 'adding' | 'leaving') => {
+        const entry = places.get(position) ?? { ...parsePositionCode(position), adding: 0, leaving: 0 };
+        entry[key] += 1;
+        places.set(position, entry);
+    };
+    for (const { from, target } of queue) {
+        const position = positionCode(target);
+        if (from && from.shelfCode === target.shelfCode && from.position === position) continue;
+        if (target.shelfCode === shelfCode) add(position, 'adding');
+        if (from?.shelfCode === shelfCode) add(from.position, 'leaving');
+    }
+    return [...places.values()];
+}
+
+type MapCell = ShelfCellCount & { shelfId: string; picked: number };
+type MapData = { shelves: Array<{ id: string; code: string; pairs: number }>; cells: MapCell[] };
+/**
+ * ECOMM-216: el mapa de perchas con una caja ya guardada. Se aplica al guardar cada una, para que los cuadros no bajen y
+ * vuelvan a subir mientras termina el resto; al final la pantalla vuelve a pedir el mapa al servidor.
+ */
+export function withSavedBox<T extends MapData>(map: T, box: QueuedBox): T {
+    const idOf = (code: string) => map.shelves.find(shelf => shelf.code === code)?.id;
+    const change = (cells: MapCell[], shelfCode: string, position: string, by: 1 | -1) => {
+        const shelfId = idOf(shelfCode);
+        if (!shelfId) return cells;
+        const { level, column } = parsePositionCode(position);
+        const at = cells.findIndex(cell => cell.shelfId === shelfId && cell.level === level && cell.column === column);
+        if (at < 0) return by > 0 ? [...cells, { shelfId, level, column, pairs: 1, picked: 0, relocation: 0 }] : cells;
+        return cells.map((cell, index) => index === at ? { ...cell, pairs: Math.max(0, cell.pairs + by) } : cell);
+    };
+    const { from, target } = box;
+    const cells = change(from ? change(map.cells, from.shelfCode, from.position, -1) : map.cells, target.shelfCode, positionCode(target), 1);
+    const shelves = map.shelves.map(shelf => ({ ...shelf, pairs: shelf.pairs + (shelf.code === target.shelfCode ? 1 : 0) - (shelf.code === from?.shelfCode ? 1 : 0) }));
+    return { ...map, shelves, cells };
 }
 
 /** «P-A01 N2-C1 (3) y P-A01 N1 (1)», en el orden en que se leyeron. */

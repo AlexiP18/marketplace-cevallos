@@ -7,7 +7,6 @@ const read = file => fs.readFileSync(path.join(__dirname, '../src/plugins', file
 const queue = require('../src/plugins/warehouse/dashboard/placement-queue');
 const filters = require('../src/plugins/warehouse/dashboard/shelf-product-filters');
 const choice = require('../src/plugins/warehouse/dashboard/variant-choice');
-const pending = require('../src/plugins/warehouse/dashboard/pending-reception');
 const { placementBlock } = require('../src/plugins/warehouse/pair-states');
 const { similarReceiptsText } = require('../src/plugins/shared/similar-receipts');
 const { WarehouseReceptionService } = require('../src/plugins/warehouse/services/warehouse-reception.service');
@@ -97,14 +96,6 @@ test('ECOMM-214: una etiqueta leída completa los pasos, y un producto sin suela
     assert.deepEqual(choice.choiceSteps([], [variant('6')], {}).matches.map(item => item.id), ['6'], 'un producto de una sola variante no pide nada');
 });
 
-test('ECOMM-214: el destino de los pares elegidos se usa solo si es el mismo para todos', () => {
-    const row = code => ({ key: code, sku: 'S', product: null, pairs: 1, receipt: { destinationShelfCode: code } });
-    assert.equal(pending.commonDestination([row('P-A01'), row('P-A01')]), 'P-A01');
-    assert.equal(pending.commonDestination([row('P-A01'), row('P-A02')]), '');
-    assert.equal(pending.commonDestination([row('P-A01'), { key: 'l', sku: 'S', product: null, pairs: 1 }]), '');
-    assert.equal(pending.commonDestination([]), '');
-});
-
 test('ECOMM-214: el aviso de ingreso repetido dice qué, cuánto y hace cuánto', async () => {
     const row = (sku, quantity, minutesAgo) => ({ variantId: '1', sku, quantity, minutesAgo, reason: 'Remisión 8' });
     assert.match(similarReceiptsText([row('A', 1, 0)]), /^Ya se registró 1 par de A hace un momento \(«Remisión 8»\)\. /);
@@ -119,10 +110,11 @@ test('ECOMM-214: el aviso de ingreso repetido dice qué, cuánto y hace cuánto'
 
 test('ECOMM-214: ninguna pantalla ni el API ingresan pares directo a una percha', () => {
     const api = read('warehouse/api/warehouse.graphql.ts');
-    assert.match(api, /input WarehouseReceiveInput \{ variantId: ID! destinationShelfId: ID quantity/);
+    assert.match(api, /input WarehouseReceiveInput \{ variantId: ID! quantity/);
     assert.match(read('warehouse/services/warehouse.service.ts'), /locationId: location\.id, state: 'EN_RECEPCION',/);
     const form = read('warehouse/dashboard/stock-movement-form.tsx');
-    assert.match(form, /destinationShelfId: shelf\?\.id \?\? null/);
+    // ECOMM-216: el ingreso tampoco anota una percha de destino.
+    for (const file of ['warehouse/api/warehouse.graphql.ts', 'warehouse/services/warehouse.service.ts', 'warehouse/dashboard/workshop-receipt.tsx', 'footwear-catalog/dashboard/components/editable-variant-matrix.tsx']) assert.doesNotMatch(read(file), /destinationShelf/, file);
     assert.match(form, /Elige la percha que quieres ajustar/, 'el ajuste sí lleva percha');
     assert.match(read('warehouse/dashboard/index.tsx'), /blockId: 'stock', order: 'replace'/);
 });

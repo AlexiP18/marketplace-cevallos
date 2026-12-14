@@ -1,7 +1,7 @@
 import { MAX_REPRINT_BATCHES, receiptReprintSearch } from '../../labeling/shared/receipt-reprint';
 import type { ProductInfo } from './product-info';
 
-export type PendingReceipt = { id: string; createdAt: string; variantId: string; sku: string; quantity: number; pending: number; unprinted: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; /** ECOMM-214: percha prevista al registrar el ingreso. */ destinationShelfCode?: string | null; product: ProductInfo | null };
+export type PendingReceipt = { id: string; createdAt: string; variantId: string; sku: string; quantity: number; pending: number; unprinted: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; product: ProductInfo | null };
 export type PendingLegacy = { variantId: string; sourceLocationId: string; sku: string; sourceName: string; onHand: number; allocated: number; product: ProductInfo | null };
 export type PendingReception = { receipts: PendingReceipt[]; legacy: PendingLegacy[] };
 
@@ -26,16 +26,10 @@ export function pendingGroups({ receipts, legacy }: PendingReception): PendingGr
     return [...groups.values(), single].filter(group => group.rows.length).map(group => ({ ...group, rows: group.rows.sort(order) }));
 }
 
-/** ECOMM-214: percha de destino común de las filas; vacío si no tienen o si van a perchas distintas. */
-export function commonDestination(rows: PendingRow[]) {
-    const codes = new Set(rows.map(row => row.receipt?.destinationShelfCode ?? ''));
-    return codes.size === 1 ? [...codes][0] : '';
-}
-
 export const matchesPending = (row: PendingRow, search: string) => {
     const words = search.trim().toLocaleLowerCase('es').split(/\s+/).filter(Boolean);
     const { product } = row;
-    const text = [row.sku, product?.productName, product?.productCode, product?.variantName, ...Object.entries(product?.attributes ?? {}).flat(), row.receipt?.groupName, row.receipt?.reason, row.receipt?.destinationShelfCode].join(' ').toLocaleLowerCase('es');
+    const text = [row.sku, product?.productName, product?.productCode, product?.variantName, ...Object.entries(product?.attributes ?? {}).flat(), row.receipt?.groupName, row.receipt?.reason].join(' ').toLocaleLowerCase('es');
     return words.every(word => text.includes(word));
 };
 
@@ -47,7 +41,7 @@ export type LabelSheet = { key: string; title: string; pairs: number; search: Re
  * Enlaces a Etiquetas de las cajas sin percha elegidas. Etiquetas trabaja con un producto por hoja, así que hay uno por
  * producto, en partes si pasa de lo que admite un PDF. El stock sin QR no entra: primero necesita su ingreso.
  */
-export function labelSheets(rows: Array<{ labelBatchId: string; variantId: string; pairs: number; product: ProductInfo | null; sku: string }>, onlyReception = true): LabelSheet[] {
+export function labelSheets(rows: Array<{ labelBatchId: string; variantId: string; pairs: number; product: Pick<ProductInfo, 'productId' | 'productName'> | null; sku: string }>, onlyReception = true): LabelSheet[] {
     const products = new Map<string, { title: string; parts: Array<Array<{ batch: string; variantId: string; pairs: number }>> }>();
     for (const row of rows) {
         if (row.pairs < 1) continue;

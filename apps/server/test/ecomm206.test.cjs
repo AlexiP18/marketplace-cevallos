@@ -117,7 +117,8 @@ test('ECOMM-206: la percha se elige leyendo su QR, escribiendo su código o en u
 });
 
 test('ECOMM-206: la tabla de variantes fija el encabezado y el subtotal, muestra el color en el filtro y no escribe «nueva»', () => {
-    const matrix = read('src/plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
+    // ECOMM-216: la tabla y los filtros están en el componente que comparte con «Ingreso del taller».
+    const matrix = read('src/plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx') + read('src/plugins/shared/dashboard/variant-grid-table.tsx');
     assert.match(matrix, /className="max-h-\[min\(70vh,44rem\)\] overflow-auto rounded-md border/, 'la tabla se desplaza a lo alto dentro de su marco');
     assert.match(matrix, /const headCell = 'sticky top-0 bg-muted/);
     assert.match(matrix, /const footCell = 'sticky bottom-0 bg-muted/);
@@ -130,5 +131,5 @@ test('ECOMM-206: la tabla de variantes fija el encabezado y el subtotal, muestra
     assert.match(matrix, /\.map\(color => \(\{ id: color\.id, name: color\.name, colors: color\.colors \}\)\)/);
     assert.match(matrix, /\{option\.colors && <ColorSwatches colors=\{option\.colors\} \/>\}/);
     // «+N sin ubicar» no se parte en dos líneas (la fila quedaba de 85 px con tres líneas por celda).
-    assert.match(read('src/plugins/footwear-catalog/dashboard/components/variant-matrix-table.tsx'), /<span className="whitespace-nowrap text-\[10px\] font-medium text-amber-700 dark:text-amber-400">\+\{split\.unlocated\} sin ubicar<\/span>/);
+    assert.match(read('src/plugins/shared/dashboard/variant-grid-table.tsx'), /<span className="whitespace-nowrap text-\[10px\] font-medium text-amber-700 dark:text-amber-400">\+\{split\.unlocated\} sin ubicar<\/span>/);
 });

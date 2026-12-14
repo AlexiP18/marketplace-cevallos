@@ -10,6 +10,7 @@
  * tabla y cambio de forma protegido), plantilla con código de barras obligatorio y registro de reimpresiones.
  * ECOMM-212: pares sin percha: lista con la ficha del producto, unión de ingresos con stock sin QR, etiquetas solo de lo
  * que falta ubicar y rechazo con su asiento.
+ * ECOMM-216: ingreso sin percha de destino y traslado de varias cajas entre posiciones y perchas, entero o nada.
  */
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -26,6 +27,7 @@ import {MarketplacePlugin} from '../src/plugins/marketplace/marketplace.plugin';
 import {LabelingPlugin} from '../src/plugins/labeling/labeling.plugin';
 import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
+import {WarehouseMoveService} from '../src/plugins/warehouse/services/warehouse-move.service';
 import {WarehouseReceptionService} from '../src/plugins/warehouse/services/warehouse-reception.service';
 import {LabelPdfService} from '../src/plugins/labeling/services/label-pdf.service';
 import {LabelCodeService} from '../src/plugins/labeling/services/label-code.service';
@@ -336,18 +338,16 @@ async function main(){
         await assert.rejects(tx(c=>warehouse.placePair(c,{code:rejectedCode,shelf:shelfB.code})),/No se puede ubicar este par/);
         assert.equal((await warehouse.receipts(sellerCtx)).receipts.find((row:any)=>String(row.id)===String(one.receiptId))?.annulled,2);
 
-        // 11. ECOMM-214: la percha elegida al ingresar es un destino; los pares no se venden hasta ubicarlos. Aviso de ingreso repetido.
+        // 11. ECOMM-214: los pares de un ingreso no se venden hasta ubicarlos (ECOMM-216: sin percha de destino). Aviso de ingreso repetido.
         const sellableOf=async()=>(await app.get(StockLevelService).getAvailableStock(sellerCtx,sibling.id)).stockOnHand;
         const before=[await sellableOf(),await onHand(locB)];
-        const aimedInput={variantId:sibling.id,destinationShelfId:shelfB.id,quantity:5,reason:'Remisión C',requestKey:`destino-${stamp}`};
+        const aimedInput={variantId:sibling.id,quantity:5,reason:'Remisión C',requestKey:`destino-${stamp}`};
         const similarOf=(quantity:number,requestKey?:string)=>reception.similar(sellerCtx,[{variantId:sibling.id,quantity,requestKey}]);
         assert.equal((await similarOf(5)).length,0);
         const aimed=await tx(c=>warehouse.receive(c,aimedInput));
-        assert.deepEqual([aimed.shelfCode,aimed.destinationShelfCode],['RECEPCION',shelfB.code]);
-        assert.deepEqual([await sellableOf(),await onHand(locB)],before,'un ingreso con destino no vende ni suma en la percha');
-        assert.equal((await tx(c=>warehouse.receive(c,aimedInput))).destinationShelfCode,shelfB.code,'el reintento conserva el destino');
-        assert.equal((await pendingOf()).find((row:any)=>String(row.id)===String(aimed.receiptId))?.destinationShelfCode,shelfB.code);
-        await assert.rejects(tx(c=>warehouse.receive(c,{...aimedInput,destinationShelfId:'999999999',requestKey:`ajena-${stamp}`})),/percha/i);
+        assert.equal(aimed.shelfCode,'RECEPCION');
+        assert.deepEqual([await sellableOf(),await onHand(locB)],before,'un ingreso no vende ni suma en una percha');
+        assert.equal((await tx(c=>warehouse.receive(c,aimedInput))).repeated,true);
         const [similar]=await similarOf(5);
         assert.deepEqual([similar.variantId,similar.quantity,similar.reason,similar.minutesAgo],[String(sibling.id),5,'Remisión C',0]);
         assert.equal((await similarOf(5,`destino-${stamp}`)).length,0,'un reintento del mismo ingreso no avisa');
@@ -361,6 +361,37 @@ async function main(){
         assert.match((await warehouse.scanLookup(sellerCtx,sibling.sku)).placementError??'',/no identifica una caja/);
         await tx(c=>warehouse.placePair(c,{code:aimedCode.code,shelf:shelfB.code}));
         assert.deepEqual([await sellableOf(),await onHand(locB)],[before[0]+1,before[1]+1]);
+
+        // 12. ECOMM-216: traslado de varias cajas con QR. En la misma percha cambia la posición; a otra, también el stock.
+        const moves=app.get(WarehouseMoveService);
+        const shelfD=await tx(c=>warehouse.createShelf(c,{code:`PAR-${stamp}-D`,levels:2,columnsPerLevel:[2,0]}));
+        const locD=Number(shelfD.stockLocationId);
+        const boxes=(await codes.receiptLabels(sellerCtx,aimed.labelBatchId!,false,5))!.map((row:any)=>row.code as string);
+        for(const code of boxes.slice(1,4))await tx(c=>warehouse.placePair(c,{code,shelf:shelfD.code,level:1,column:1}));
+        const movable=async(id:any)=>(await moves.movable(sellerCtx,id)).filter(row=>row.sku===sibling.sku).map(row=>[row.level,row.column,row.codes,row.free]);
+        assert.deepEqual(await movable(shelfD.id),[[1,1,boxes.slice(1,4),3]]);
+        const placeOf=async(code:string)=>(await connection.rawConnection.query(`SELECT p.state,p."stockLocationId" loc,p."shelfLevel" level,p."shelfColumn" "column" FROM warehouse_pair p JOIN label_code c ON c.id=p."labelCodeId" WHERE c.code=$1`,[code]))[0];
+        const moveInput={fromShelfId:shelfD.id,toShelfId:shelfD.id,level:2,codes:[boxes[1]],reasonCode:'REORGANIZACION'};
+        const movementsOf=async()=>Number((await connection.rawConnection.query('SELECT count(*) n FROM stock_movement WHERE "productVariantId"=$1',[sibling.id]))[0].n);
+        const movementsBefore=await movementsOf();
+        assert.deepEqual(await tx(c=>moves.move(c,moveInput)),{boxes:1,shelfCode:shelfD.code,position:'N2'});
+        assert.deepEqual(await placeOf(boxes[1]),{state:'EN_PERCHA',loc:locD,level:2,column:null});
+        assert.equal(await movementsOf(),movementsBefore,'cambiar de lugar en la misma percha no mueve stock');
+        await assert.rejects(tx(c=>moves.move(c,moveInput)),/lugar de destino diferente/);
+        const totalBefore=await sellableOf(),shelfBBefore=await onHand(locB);
+        // Una caja que no está en el origen detiene el traslado completo.
+        await assert.rejects(tx(c=>moves.move(c,{...moveInput,toShelfId:shelfB.id,level:null,codes:[boxes[1],boxes[2],boxes[4]]})),/1 caja ya no está en/);
+        assert.deepEqual([(await placeOf(boxes[1])).loc,(await placeOf(boxes[2])).loc,await onHand(locB)],[locD,locD,shelfBBefore]);
+        assert.equal((await tx(c=>moves.move(c,{...moveInput,toShelfId:shelfB.id,level:null,codes:[boxes[1],boxes[2]],reasonCode:'OTRO',otherReason:'Pintan la percha'}))).boxes,2);
+        assert.deepEqual([await onHand(locD),await onHand(locB),await sellableOf()],[1,shelfBBefore+2,totalBefore],'trasladar no cambia el total');
+        assert.deepEqual((await connection.rawConnection.query(`SELECT m.quantity,n.operation,n.reason FROM warehouse_movement_note n JOIN stock_movement m ON m.id=n."stockMovementId" WHERE m."productVariantId"=$1 ORDER BY m.id DESC LIMIT 2`,[sibling.id])).map((row:any)=>[Number(row.quantity),row.operation,row.reason.startsWith('Pintan la percha')]),[[2,'TRASLADO_ENTRADA',true],[-2,'TRASLADO_SALIDA',true]]);
+        assert.equal((await connection.rawConnection.query(`SELECT e.type,e.note FROM warehouse_pair_event e JOIN label_code c ON c.id=e."labelCodeId" WHERE c.code=$1 ORDER BY e.id DESC LIMIT 1`,[boxes[1]]))[0].note,`${shelfD.code} N2 → ${shelfB.code} N1. Pintan la percha`);
+        // Los pares reservados no salen de la percha: el tope que muestra la pantalla es el que aplica el servidor.
+        await connection.rawConnection.query('UPDATE stock_level SET "stockAllocated"="stockOnHand" WHERE "productVariantId"=$1 AND "stockLocationId"=$2',[sibling.id,locD]);
+        assert.deepEqual(await movable(shelfD.id),[[1,1,[boxes[3]],0]]);
+        await assert.rejects(tx(c=>moves.move(c,{...moveInput,toShelfId:shelfB.id,level:null,codes:[boxes[3]]})),/pares libres/);
+        await connection.rawConnection.query('UPDATE stock_level SET "stockAllocated"=0 WHERE "productVariantId"=$1 AND "stockLocationId"=$2',[sibling.id,locD]);
+        for(const wrong of [{codes:[]},{reasonCode:'PORQUE_SI'},{reasonCode:'OTRO',otherReason:' x '},{level:1},{level:9}])await assert.rejects(tx(c=>moves.move(c,{...moveInput,codes:[boxes[3]],...wrong})));
 
         console.log(`PAIRS_RESULT ${JSON.stringify({database,variantId:String(variant.id),pairs:await pairs(),levels:await check('final')})}`);
         console.log('PASS ECOMM-200 y ECOMM-205: recepción idempotente, ubicación y traslado por escaneo, serialización, alistamiento por par, liberación al cancelar con tarea por reubicar, despacho, historial inmutable, posiciones por nivel y columna y registro de reimpresiones.');
