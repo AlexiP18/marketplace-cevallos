@@ -1,5 +1,6 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { EventBus, Product, ProductAsset, ProductEvent, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
+import { ProductCodeService } from './product-code.service';
 import { MAX_PRODUCT_ASSETS, missingProductData, missingProductMessage, tooManyAssetsMessage, type ProductSnapshot } from '../product-rules';
 
 type ProductInput = { customFields?: unknown; translations?: unknown; assetIds?: unknown } | undefined;
@@ -14,7 +15,7 @@ type ProductInput = { customFields?: unknown; translations?: unknown; assetIds?:
  */
 @Injectable()
 export class ProductCompletenessSubscriber implements OnApplicationBootstrap {
-    constructor(private events: EventBus, private connection: TransactionalConnection) {}
+    constructor(private events: EventBus, private connection: TransactionalConnection, private codes: ProductCodeService) {}
 
     onApplicationBootstrap() {
         this.events.registerBlockingEventHandler({
@@ -35,6 +36,8 @@ export class ProductCompletenessSubscriber implements OnApplicationBootstrap {
                 if (!product) return;
                 const missing = missingProductData(productSnapshot(product, assets));
                 if (missing.length) throw new UserInputError(missingProductMessage(missing));
+                // ECOMM-219: al crear o guardar la ficha, el código no puede ser el de otro producto del almacén.
+                await this.codes.assertUnique(event.ctx, product);
             },
         });
     }

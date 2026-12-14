@@ -55,6 +55,19 @@ export const DASHBOARD_BUNDLE_PATCHES: Patch[] = [
         replace: 'jsxs(DialogContent, { className: "sm:max-w-[525px] dialog-fixed-frame", "data-rich-text-image-dialog": "",',
     },
     {
+        // ECOMM-219: los dos campos sueltos de ancho y alto pasan a ser ImageSizeField (image-size-field.tsx).
+        id: 'rich-text-image-size',
+        find: /jsxs\("div", \{ className: "grid grid-cols-2 gap-4", children: \[(?:(?!className: "grid grid-cols-2)[\s\S])*?id: "image-width"[\s\S]*?id: "image-height"[^}]*\}\)\s*\] \}\)\s*\] \}\)/,
+        replace: 'jsx(globalThis.cevallosImageSize ?? "div", { src, width: String(width), height: String(height), onSize: (nextWidth, nextHeight) => { setWidth(nextWidth); setHeight(nextHeight); } })',
+    },
+    {
+        // ECOMM-219: con ancho y alto, la imagen toma esa forma y recorta lo que sobra en lugar de deformarse. La tienda
+        // aplica lo mismo en safe-html.ts.
+        id: 'rich-text-image-shape',
+        find: /(tag: this\.options\.allowBase64 \? "img\[src\]"[\s\S]{0,160}?renderHTML\(\{ HTMLAttributes \}\) \{\s*return \["img", mergeAttributes\(this\.options\.HTMLAttributes, HTMLAttributes)\)/,
+        replace: '$1, Number(HTMLAttributes.width) > 0 && Number(HTMLAttributes.height) > 0 ? { style: `aspect-ratio: ${Number(HTMLAttributes.width)} / ${Number(HTMLAttributes.height)}; object-fit: cover` } : {})',
+    },
+    {
         id: 'default-language',
         find: /const defaultSettings = \{\s*displayLanguage: "en",\s*displayLocale: void 0,\s*contentLanguage: "en",/,
         replace: 'const defaultSettings = {\n  displayLanguage: "es",\n  displayLocale: "EC",\n  contentLanguage: "es",',
