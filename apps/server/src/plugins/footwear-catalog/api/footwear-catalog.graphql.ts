@@ -27,7 +27,12 @@ export const workshopVocabularyAdminSchema = gql`
     "recalculatePrices: mantiene el precio sin IVA de cada variante y pasa su PVP a la tasa nueva. Con false, el PVP no cambia."
     input UpdateFootwearPriceTaxInput { ratePercent: Float! recalculatePrices: Boolean! }
     type FootwearProductCodeConflict { id: ID! name: String! }
+    "ECOMM-220: combinaciones elegidas para un producto. Una lista nula son todas las opciones de la ficha, también las que se agreguen después; excluded son filas color|capellada|suela que se quitaron de la tabla."
+    type FootwearCombinationChoice { colors: [ID!] uppers: [ID!] soles: [ID!] ranges: [String!] excluded: [String!]! }
+    input SaveFootwearCombinationChoiceInput { productId: ID! colors: [ID!] uppers: [ID!] soles: [ID!] ranges: [String!] excluded: [String!]! }
     extend type Query {
+        "Nula si el almacén todavía no elige."
+        footwearCombinationChoice(productId: ID!): FootwearCombinationChoice
         workshopCatalogValues: [WorkshopCatalogValue!]!
         footwearPriceTax: FootwearPriceTax!
         footwearPriceTaxUsage: FootwearPriceTaxUsage!
@@ -36,6 +41,8 @@ export const workshopVocabularyAdminSchema = gql`
         footwearProductCodeConflict(code: String!, productId: ID): FootwearProductCodeConflict
     }
     extend type Mutation {
+        "ECOMM-220: guarda la elección; no crea ni elimina variantes."
+        saveFootwearCombinationChoice(input: SaveFootwearCombinationChoiceInput!): FootwearCombinationChoice!
         "ECOMM-219: cambia el IVA de todos los almacenes."
         updateFootwearPriceTax(input: UpdateFootwearPriceTaxInput!): FootwearPriceTax!
         saveWorkshopCatalogValue(input: SaveWorkshopCatalogValueInput!): WorkshopCatalogValue!

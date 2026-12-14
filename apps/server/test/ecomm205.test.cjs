@@ -248,7 +248,9 @@ test('ECOMM-205: API, rutas y pantallas de perchas con niveles, mapa, tareas, co
     // Regresión de la fusión con ECOMM-200: la tabla de combinaciones usa el tipo de entrada actual del ingreso.
     const matrix = read('src/plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
     assert.match(matrix, /mutation ReceiveFootwearStock\(\$input: WarehouseReceiveInput!\)/);
-    assert.match(matrix, /<Link to="\/etiquetas" search=\{receiptReprintSearch\(printable\) as never\}/);
+    // ECOMM-220: las etiquetas de lo ingresado se imprimen desde Bodega.
+    assert.match(matrix, /<Link to="\/warehouse\/receipts"[^>]*>(?:<MapPin[^>]*>)?Ir a Recepción y perchas<\/Link>/);
+    assert.doesNotMatch(matrix, /to="\/etiquetas"/);
     assert.doesNotMatch(matrix, /from '\.\.\/\.\.\/\.\.\/warehouse\//, 'Catálogo no importa código de Bodega');
     const control = read('src/plugins/warehouse/dashboard/control-page.tsx');
     assert.match(control, /reasonCode: writeOffReason/);

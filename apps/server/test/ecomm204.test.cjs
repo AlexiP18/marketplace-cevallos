@@ -70,7 +70,7 @@ test('ECOMM-204: modal de combinaciones, filtros múltiples, columnas fijas y se
     assert.match(matrix, /const subtotalCell = \(edge = false\) => `sticky right-0 border-l bg-muted \$\{edge \? 'z-30' : 'z-10'\}`;/);
     // Casilla en cada fila: sin variantes se quitan de la tabla; con variantes se eliminan con confirmación.
     assert.doesNotMatch(matrix, /existingInRow > 0 && <input/);
-    assert.match(matrix, /onClick=\{hideSelected\}/);
+    assert.match(matrix, /onClick=\{\(\) => void hideSelected\(\)\}/);
     assert.match(matrix, /chosenRows\(allRows, choice, sizes, gridVariants\)\.filter\(row => !excluded\.has\(row\.key\) \|\| rowVariants\(row\)\.length > 0\)/);
     assert.match(matrix, /className="inline-flex size-6 cursor-pointer/, 'objetivo de 24 px');
 });

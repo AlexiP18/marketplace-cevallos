@@ -1,5 +1,5 @@
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@vendure/dashboard';
-import { ChevronDown, ChevronLeft, ChevronRight, Filter, Pin, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Filter, Footprints, Layers, LockKeyhole, PackageX, Palette, Pin, Ruler, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
     activeFilters, cellKey, cellOptionIds, MAX_PINNED, NO_FILTERS, normalizePageSize, normalizePinned, PAGE_SIZES, PINNABLE_COLUMNS, pinnedOffsets, stockTitle, variantForCell,
@@ -157,6 +157,9 @@ export function ColorSwatches({ colors }: { colors: GridColor[] }) {
     </span>;
 }
 
+/** ECOMM-220: cada filtro lleva el icono de su característica, los mismos de la ficha en la tienda. */
+const filterIcon = 'size-3.5 shrink-0 text-muted-foreground';
+
 /** Filtros de la tabla y columnas fijas. `hiddenPairs`: pares escritos en celdas que los filtros ocultan. */
 export function VariantGridFilterBar({ ranges, colors, uppers, soles, filters, onFilters, pinned, onPinned, hiddenPairs }: {
     ranges: SelectOption[];
@@ -173,19 +176,20 @@ export function VariantGridFilterBar({ ranges, colors, uppers, soles, filters, o
     const setFilter = <K extends keyof GridFilters>(key: K, value: GridFilters[K]) => onFilters({ ...filters, [key]: value });
     return <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto_minmax(0,12rem)] lg:items-end" data-grid-filters>
             <p className="flex items-center gap-2 text-sm font-medium sm:col-span-2 lg:col-span-6"><Filter className="size-4 text-muted-foreground" aria-hidden="true" />Filtrar la tabla</p>
-            {ranges.length > 1 && <MultiSelect label="Rango de talla" emptyLabel="Todos" value={filters.ranges} onChange={value => setFilter('ranges', value)} options={ranges} />}
-            <MultiSelect label="Color" emptyLabel="Todos" value={filters.colors} onChange={value => setFilter('colors', value)}
+            {ranges.length > 1 && <MultiSelect label="Rango de talla" icon={<Ruler className={filterIcon} aria-hidden="true" />} emptyLabel="Todos" value={filters.ranges} onChange={value => setFilter('ranges', value)} options={ranges} />}
+            <MultiSelect label="Color" icon={<Palette className={filterIcon} aria-hidden="true" />} emptyLabel="Todos" value={filters.colors} onChange={value => setFilter('colors', value)}
                 options={colors.map(color => ({ id: color.id, name: color.name, colors: color.colors }))} />
-            <MultiSelect label="Capellada" emptyLabel="Todas" value={filters.uppers} onChange={value => setFilter('uppers', value)}
+            <MultiSelect label="Capellada" icon={<Layers className={filterIcon} aria-hidden="true" />} emptyLabel="Todas" value={filters.uppers} onChange={value => setFilter('uppers', value)}
                 options={uppers} />
-            <MultiSelect label="Suela" emptyLabel="Todas" value={filters.soles} onChange={value => setFilter('soles', value)}
+            <MultiSelect label="Suela" icon={<Footprints className={filterIcon} aria-hidden="true" />} emptyLabel="Todas" value={filters.soles} onChange={value => setFilter('soles', value)}
                 options={soles} />
             <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5" title="Muestra solo las tallas con 0 pares en percha">
                 <input type="checkbox" className="size-4" checked={filters.withoutStock} onChange={event => setFilter('withoutStock', event.target.checked)} aria-describedby="without-stock-hint" />
+                <PackageX className={filterIcon} aria-hidden="true" />
                 Sin existencias
                 <span id="without-stock-hint" className="sr-only">Deja las filas y las tallas con 0 pares en percha.</span>
             </label>
-            <MultiSelect label="Columna fija" icon={<Pin className="size-3.5 text-muted-foreground" aria-hidden="true" />} emptyLabel="Ninguna" max={MAX_PINNED}
+            <MultiSelect label="Columna fija" icon={<Pin className={filterIcon} aria-hidden="true" />} emptyLabel="Ninguna" max={MAX_PINNED}
                 value={pinned} onChange={onPinned} options={PINNABLE_COLUMNS.map(column => ({ id: column, name: PINNED_LABELS[column] }))}
                 hint={`Hasta ${MAX_PINNED} columnas quedan visibles al desplazar la tabla a lo ancho. «Subtotal» siempre queda fija.`} />
             {filterCount > 0 && <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-6">
@@ -214,7 +218,8 @@ export function VariantGridTable({ view, rows, variants, quantities, onQuantity,
     onClearFilters: () => void;
     regionRef?: Ref<HTMLDivElement>;
     /** Casillas para quitar filas o eliminar sus variantes; sin ellas, la tabla solo recibe cantidades. */
-    selection?: { selected: ReadonlySet<string>; onToggle: (key: string, checked: boolean) => void; describe: (row: GridRow) => string };
+    selection?: { selected: ReadonlySet<string>; onToggle: (key: string, checked: boolean) => void; describe: (row: GridRow) => string;
+        /** ECOMM-220: por qué una fila no se puede quitar; su casilla pasa a ser un candado. */ locked?: (row: GridRow) => string | undefined };
 }) {
     const [widths, headerRef] = useColumnWidths();
     const offsets = pinnedOffsets(pinned, widths);
@@ -245,10 +250,12 @@ export function VariantGridTable({ view, rows, variants, quantities, onQuantity,
                     </td></tr>}
                     {rows.map(row => <tr key={row.key} className="border-b last:border-b-0" data-grid-row={row.key}>
                             {selection && <td className="px-2 py-1 text-center">
-                                <label className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-muted">
+                                {selection.locked?.(row) ? <span className="inline-flex size-6 items-center justify-center text-muted-foreground" title={selection.locked(row)} data-row-locked>
+                                    <LockKeyhole className="size-4" aria-hidden="true" /><span className="sr-only">{label(row)}: {selection.locked(row)}</span>
+                                </span> : <label className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-muted">
                                     <input type="checkbox" className="size-4" checked={selection.selected.has(row.key)} onChange={event => selection.onToggle(row.key, event.target.checked)} disabled={busy}
                                         aria-label={`Seleccionar ${label(row)}: ${selection.describe(row)}`} />
-                                </label>
+                                </label>}
                             </td>}
                             <th scope="row" style={pinStyle('color')} className={`px-3 py-2 text-left font-normal ${pinClass('color')}`}><span className="flex items-center gap-2"><ColorSwatches colors={colorsOf(row)} />{row.color.name}</span></th>
                             <td style={pinStyle('upper')} className={`px-3 py-2 ${pinClass('upper')}`}>{row.upper.name}</td>

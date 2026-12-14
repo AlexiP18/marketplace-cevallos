@@ -1,6 +1,7 @@
 import { api, useQuery } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import type { ResultOf } from 'gql.tada';
+import type { SavedChoice } from '../../../shared/variant-grid';
 
 export const variantMatrixDocument = graphql(`
     query FootwearVariantMatrix($productId: ID, $options: ProductVariantListOptions) {
@@ -155,6 +156,20 @@ export function useVariantGrid(productId?: string) {
     return useQuery({
         queryKey: ['footwear-variant-grid', productId],
         queryFn: () => api.query<{ footwearVariantGrid: GridVariantData[] }>(variantGridQuery, { productId }).then(result => result.footwearVariantGrid),
+        enabled: Boolean(productId),
+    });
+}
+
+const choiceFields = 'colors uppers soles ranges excluded';
+const combinationChoiceQuery = `query FootwearCombinationChoice($productId: ID!) { footwearCombinationChoice(productId: $productId) { ${choiceFields} } }`;
+export const saveCombinationChoiceMutation = `mutation SaveFootwearCombinationChoice($input: SaveFootwearCombinationChoiceInput!) { saveFootwearCombinationChoice(input: $input) { ${choiceFields} } }`;
+export const combinationChoiceKey = (productId?: string) => ['footwear-combination-choice', productId];
+
+/** ECOMM-220: combinaciones que el almacén guardó para el producto; `null` si todavía no elige. */
+export function useCombinationChoice(productId?: string) {
+    return useQuery({
+        queryKey: combinationChoiceKey(productId),
+        queryFn: () => api.query<{ footwearCombinationChoice: SavedChoice | null }>(combinationChoiceQuery, { productId }).then(result => result.footwearCombinationChoice),
         enabled: Boolean(productId),
     });
 }
