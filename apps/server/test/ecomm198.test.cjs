@@ -166,7 +166,11 @@ test('ECOMM-198: Variantes a ancho completo con ingreso de pares; Fotos en la co
     assert.match(matrix, /receiveWarehouseStock\(input: \$input\)/);
     // ECOMM-216: los pares entran a recepción, sin percha de destino.
     assert.match(matrix, /await api\.mutate\(receiveMutation, \{ input: \{ variantId, quantity: cell\.quantity, reason:/);
-    assert.match(matrix, /<option value=\{ONLY_CREATE\}>Solo crear variantes \(sin ingresar pares\)<\/option>/);
+    // ECOMM-218: sin elegir destino; solo un rol sin Bodega crea variantes desde las celdas, y cualquiera con «Crear las que faltan».
+    assert.doesNotMatch(matrix, /Ingreso de los pares|ONLY_CREATE|data-receipt-entry/);
+    assert.match(matrix, /const onlyCreate = shelves === null;/);
+    assert.match(matrix, /Crear las \$\{missingCells\.length\} variantes que faltan/);
+    assert.match(matrix, /los pares entran a recepción con su QR/);
     // ECOMM-204: el rótulo del pie va en la primera columna fija para seguir a la vista al desplazar la tabla.
     assert.match(matrix, /<th scope="row" key=\{column\} style=\{pinStyle\(column\)\} className=\{`[^`]*`\}>Subtotal por talla<\/th>/);
     assert.match(matrix, />Subtotal<\/th>/);
