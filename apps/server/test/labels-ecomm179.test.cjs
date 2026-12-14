@@ -20,7 +20,8 @@ test('ECOMM-179: pulsar una plantilla solo la elige; «Editar» y «Eliminar» v
 test('ECOMM-179: generar sin plantilla pide elegir una', () => {
     assert.match(page, /export const NO_TEMPLATE_MESSAGE = 'Elige una plantilla en «Plantillas» para generar las etiquetas, o crea una con «Nueva»\.';/);
     const preview = page.slice(page.indexOf('function openPdfPreview()'), page.indexOf('function updateSheetLayout('));
-    assert.ok(preview.indexOf('throw new Error(NO_TEMPLATE_MESSAGE)') < preview.indexOf('draft()'), 'antes del mensaje de la cuadrícula');
+    assert.ok(preview.includes('draft(true)'), 'arma la plantilla para imprimir (ECOMM-217)');
+    assert.ok(preview.indexOf('throw new Error(NO_TEMPLATE_MESSAGE)') < preview.indexOf('draft(true)'), 'antes del mensaje de la cuadrícula');
 });
 
 test('ECOMM-179: el lienzo conserva la vista dibujada y la variante de ejemplo mientras se actualiza', () => {
@@ -62,7 +63,7 @@ test('ECOMM-179: variables de «Mi negocio» sin dato desactivadas y sin «Texto
 test('ECOMM-179: la hoja de la vista previa se aplica con «Aplicar cambios»', () => {
     const dialog = page.slice(page.indexOf('<Dialog open={Boolean(previewRequest)}'), page.indexOf('<ConfirmDialog'));
     assert.doesNotMatch(dialog, /sheetLayout/, 'los campos editan la hoja en edición');
-    assert.match(dialog, /onClick=\{\(\) => setSheetLayout\(sheetEdit\)\}>Aplicar cambios<\/Button>/);
+    assert.match(dialog, /onClick=\{\(\) => \{ setSheetNotice\(''\); setSheetLayout\(sheetEdit\); \}\}>Aplicar cambios<\/Button>/);
     assert.match(dialog, /disabled=\{!pdfPreview \|\| pdfBusy \|\| sheetDirty\}/);
     // El PDF se genera solo con la hoja aplicada.
     assert.match(page, /\}, 500\);\s+return \(\) => \{ active = false; window\.clearTimeout\(timer\); \};\s+\}, \[previewRequest, sheetLayout\]\);/);

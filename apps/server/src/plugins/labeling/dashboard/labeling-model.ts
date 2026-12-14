@@ -35,7 +35,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FIELD_LABELS, isImageField, LABEL_FIELDS, type LabelField } from '../shared/label-fields';
 import { parseReprintList } from '../shared/receipt-reprint';
-import { areaContentBox, barcodeImage, boxBarcodePreview, labelColors, labelFields, type LabelSheetLayout, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
+import { areaContentBox, barcodeImage, boxBarcodePreview, labelColors, labelFields, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
 
 export type SavedTemplate = LabelTemplateDraft & { id: string };
 export type ProductChoice = { id: string; name: string; customFields?: { codigo?: string | null } | null };
@@ -163,15 +163,7 @@ export const DEFAULT_AREA_STYLE: AreaStyle = {
     textSizeMm: null,
 };
 
-export const INITIAL_SHEET_LAYOUT: LabelSheetLayout = {
-    paper: 'a4',
-    columns: 2,
-    rows: 5,
-    marginTopMm: 0,
-    marginRightMm: 0,
-    marginBottomMm: 0,
-    marginLeftMm: 0,
-};
+export { INITIAL_SHEET_LAYOUT } from '../shared/sheet-layout';
 
 /** Dibuja un ícono de lucide en PNG de 256 px (el Worker solo acepta imágenes PNG, JPEG o WebP). */
 export async function iconImage(icon: LucideIcon, color: string) {

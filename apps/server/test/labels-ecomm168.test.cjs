@@ -9,7 +9,8 @@ const { BARCODE_REQUIRED_MESSAGE, designHasPickingQr, PICKING_QR_REQUIRED_MESSAG
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const area = field => ({ type: 'group', data: { field, grid: { fromColumn: 0, toColumn: 3, fromRow: 0, toRow: 3 } } });
-// ECOMM-208: el código de barras necesita al menos 33 × 8 mm para una pistola 1D; en 4 × 4 celdas de 70 × 40 mm no cabe.
+// ECOMM-217: el mínimo se mide en la etiqueta impresa (105 × 59,4 mm para 70 × 40): 3 de 12 columnas dan 26 mm y faltan 33.
+const smallBarcode = { type: 'group', data: { field: 'barcode', grid: { fromColumn: 0, toColumn: 2, fromRow: 4, toRow: 5 } } };
 const wideBarcode = { type: 'group', data: { field: 'barcode', grid: { fromColumn: 0, toColumn: 11, fromRow: 4, toRow: 7 } } };
 
 test('ECOMM-168: el diseño debe incluir el QR de alistamiento', () => {
@@ -30,7 +31,7 @@ test('ECOMM-168: el servidor no guarda una plantilla sin el QR de alistamiento',
     // ECOMM-205: con el QR pero sin el código de barras tampoco se guarda.
     await assert.rejects(service.save(ctx, input([area('talla'), area('qr')])), error => error.message === BARCODE_REQUIRED_MESSAGE);
     assert.equal(saved.length, 0);
-    await assert.rejects(service.save(ctx, input([area('talla'), area('qr'), area('barcode')])), /muy chico para una pistola 1D/);
+    await assert.rejects(service.save(ctx, input([area('talla'), area('qr'), smallBarcode])), /muy chico para una pistola 1D/);
     assert.equal(saved.length, 0);
     await service.save(ctx, input([area('talla'), area('qr'), wideBarcode]));
     assert.equal(saved.length, 1);

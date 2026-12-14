@@ -14,28 +14,32 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const barcode = (grid, extra = {}) => ({ type: 'group', data: { field: 'barcode', grid, paddingMm: 0, marginMm: 0, contentScale: 100, ...extra } });
 const design = objects => ({ objects });
 
-test('ECOMM-208: el código de barras de la caja necesita 33 × 8 mm y barras de 0,2 mm para una pistola 1D', () => {
-    assert.deepEqual([BARCODE_MIN_WIDTH_MM, BARCODE_MIN_HEIGHT_MM], [33, 8], '165 módulos de 0,2 mm; la imagen mide 495 × 120');
-    // Toda la etiqueta de 70 × 40 mm a lo ancho y media de alto: el ancho manda (70 mm, barras de 0,42 mm).
-    const wide = barcodeSizes(design([barcode({ fromColumn: 0, toColumn: 11, fromRow: 4, toRow: 7 })]), 70, 40);
+// ECOMM-217: el mínimo se mide en la etiqueta impresa (las unidades de la plantilla son relativas) y el alto baja de 8 a 6,5 mm.
+test('ECOMM-208: el código de barras de la caja necesita 33 × 6,5 mm y barras de 0,2 mm para una pistola 1D', () => {
+    assert.deepEqual([BARCODE_MIN_WIDTH_MM, BARCODE_MIN_HEIGHT_MM], [33, 6.5], '165 módulos de 0,2 mm; barras de 5 mm y el SKU debajo');
+    const label = { widthMm: 70, heightMm: 40 };
+    const wide = barcodeSizes(design([barcode({ fromColumn: 0, toColumn: 11, fromRow: 4, toRow: 7 })]), label, label);
     assert.equal(wide.length, 1);
     assert.ok(wide[0].moduleMm > 0.4 && !wide[0].sideways);
-    assert.equal(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 11, fromRow: 4, toRow: 7 })]), 70, 40), null);
-    // 4 × 4 celdas: 23,3 mm de ancho, barras de 0,14 mm.
-    assert.match(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 3, fromRow: 0, toRow: 3 })]), 70, 40), /mide 23,3 × 5,7 mm y su barra más fina, 0,14 mm/);
+    assert.equal(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 11, fromRow: 4, toRow: 7 })]), label), null);
+    // Impresa a 70 × 40 mm, 4 × 4 celdas dan 23,3 mm: barras de 0,14 mm.
+    const [narrow] = barcodeSizes(design([barcode({ fromColumn: 0, toColumn: 3, fromRow: 0, toRow: 3 })]), label, label);
+    assert.ok(!narrow.readable && Math.abs(narrow.width - 23.33) < 0.01 && Math.abs(narrow.moduleMm - 0.1414) < 0.001, JSON.stringify(narrow));
+    assert.match(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 2, fromRow: 0, toRow: 3 })]), label), /muy chico para una pistola 1D: su área ocupa el 25 % del ancho y el 50 % del alto.*al menos el 32 % del ancho y el 11 % del alto/);
     // Girado 90°, la medida a lo largo de las barras es el alto del área.
-    const tall = barcodeSizes(design([barcode({ fromColumn: 4, toColumn: 7, fromRow: 0, toRow: 7 }, { rotation: 90 })]), 60, 100);
+    const tall = barcodeSizes(design([barcode({ fromColumn: 4, toColumn: 7, fromRow: 0, toRow: 7 }, { rotation: 90 })]), { widthMm: 60, heightMm: 100 });
     assert.ok(tall[0].sideways && tall[0].along >= 33, JSON.stringify(tall[0]));
-    assert.equal(barcodeSizeError(design([barcode({ fromColumn: 4, toColumn: 7, fromRow: 0, toRow: 7 }, { rotation: 90 })]), 60, 100), null);
-    // El tamaño del contenido al 50 % deja chica un área que al 100 % alcanza; el padding también se descuenta.
-    assert.match(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 6, fromRow: 4, toRow: 7 }, { contentScale: 50 })]), 70, 40), /muy chico/);
-    assert.match(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 6, fromRow: 4, toRow: 7 }, { paddingMm: 4 })]), 70, 40), /muy chico/);
-    assert.equal(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 6, fromRow: 4, toRow: 7 })]), 70, 40), null, '7 celdas de 5,8 mm: 40,8 mm');
+    assert.equal(barcodeSizeError(design([barcode({ fromColumn: 4, toColumn: 7, fromRow: 0, toRow: 7 }, { rotation: 90 })]), { widthMm: 60, heightMm: 100 }), null);
+    // El padding se descuenta. La escala del contenido ya no deja ilegible un área que alcanza: se detiene en el mínimo.
+    assert.match(barcodeSizeError(design([barcode({ fromColumn: 0, toColumn: 4, fromRow: 4, toRow: 7 }, { paddingMm: 4 })]), label), /muy chico/);
+    const [halved] = barcodeSizes(design([barcode({ fromColumn: 0, toColumn: 6, fromRow: 4, toRow: 7 }, { contentScale: 50 })]), label, label);
+    assert.equal(halved.width, 33);
+    assert.ok(halved.readable);
     // El servidor lo revisa al guardar la plantilla y al generar el PDF; el editor no deja guardar.
-    assert.match(read('src/plugins/labeling/services/label-template.service.ts'), /barcodeSizeError\(design, Number\(input\.widthMm\), Number\(input\.heightMm\)\)/);
-    assert.match(read('src/plugins/labeling/services/label-pdf.service.ts'), /barcodeSizeError\(/);
+    assert.match(read('src/plugins/labeling/services/label-template.service.ts'), /barcodeSizeError\(design, \{ widthMm: Number\(input\.widthMm\), heightMm: Number\(input\.heightMm\) \}\)/);
+    assert.match(read('src/plugins/labeling/services/label-pdf.service.ts'), /barcodeSheetError\(design, input\.draft, input\.layout\)/);
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
-    assert.match(page, /if \(barcodeSize\.error\) throw new Error\(barcodeSize\.error\)/);
+    assert.match(page, /if \(!printing && barcodeSize\.error\) throw new Error\(barcodeSize\.error\)/);
     assert.match(read('src/plugins/labeling/dashboard/components/area-inspector.tsx'), /data-barcode-size/);
 });
 
