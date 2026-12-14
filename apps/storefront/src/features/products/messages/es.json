@@ -69,6 +69,14 @@
     "unavailableCombination": "Esta combinación no está disponible. Prueba otra talla o color.",
     "previousProducts": "Productos anteriores",
     "nextProducts": "Más productos",
+    "stack": {
+      "choose": "Elegir un producto",
+      "show": "Mostrar {name}",
+      "previous": "Producto anterior",
+      "next": "Producto siguiente",
+      "hint": "Arrastra la foto o usa las flechas.",
+      "position": "Producto {current} de {total}: {name}"
+    },
     "pagination": "Paginación",
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",

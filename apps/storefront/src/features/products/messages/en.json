@@ -72,6 +72,14 @@
     "unavailableCombination": "This combination is unavailable. Try another size or color.",
     "previousProducts": "Previous products",
     "nextProducts": "More products",
+    "stack": {
+      "choose": "Choose a product",
+      "show": "Show {name}",
+      "previous": "Previous product",
+      "next": "Next product",
+      "hint": "Drag the photo or use the arrows.",
+      "position": "Product {current} of {total}: {name}"
+    },
     "sizeGuideReminder": "Before choosing your size, measure your foot with “Measure my foot”. Each workshop uses its own last, so the same size can measure differently between workshops.",
     "measureFoot": "Measure my foot",
     "sizeChartMissing": "This workshop has not published its size chart yet: ask for the measurements before buying.",

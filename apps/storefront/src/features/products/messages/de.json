@@ -72,6 +72,14 @@
     "unavailableCombination": "Diese Kombination ist nicht verfügbar. Wähle eine andere Größe oder Farbe.",
     "previousProducts": "Vorherige Produkte",
     "nextProducts": "Weitere Produkte",
+    "stack": {
+      "choose": "Produkt auswählen",
+      "show": "{name} anzeigen",
+      "previous": "Vorheriges Produkt",
+      "next": "Nächstes Produkt",
+      "hint": "Foto ziehen oder Pfeile benutzen.",
+      "position": "Produkt {current} von {total}: {name}"
+    },
     "sizeGuideReminder": "Miss vor der Wahl deiner Größe deinen Fuß mit „Fuß messen“. Jede Werkstatt nutzt ihren eigenen Leisten: Dieselbe Größe kann je nach Werkstatt unterschiedlich ausfallen.",
     "measureFoot": "Fuß messen",
     "sizeChartMissing": "Diese Werkstatt hat noch keine Größentabelle veröffentlicht: Frag vor dem Kauf nach den Maßen.",

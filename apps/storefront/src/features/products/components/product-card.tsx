@@ -1,7 +1,6 @@
 import Image from 'next/image';
 import {FragmentOf, readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
-import {Price} from '@/features/pricing/price';
 import {Suspense} from "react";
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
@@ -10,6 +9,7 @@ import {ProductWhatsappButton} from '@/features/seller/workshops/product-whatsap
 import type {ProductWhatsappContact} from '@/features/seller/workshops/contact';
 import type {ProductCardWorkshop} from '@/features/seller/workshops/data';
 import {Store} from 'lucide-react';
+import {ProductCardPrice} from './product-card-price';
 
 interface ProductCardProps {
     product: FragmentOf<typeof ProductCardFragment>;
@@ -59,18 +59,7 @@ export function ProductCard({product: productProp, preload, horizontal = false, 
                 </h3>
                 <Suspense fallback={<div className="h-8 w-36 rounded bg-muted"></div>}>
                     <p className="text-xl font-semibold tracking-tight tabular-nums">
-                        {product.priceWithTax.__typename === 'PriceRange' ? (
-                            product.priceWithTax.min !== product.priceWithTax.max ? (
-                                <>
-                                    <span className="text-xs font-normal text-muted-foreground mr-1">{t('from')}</span>
-                                    <Price value={product.priceWithTax.min} currencyCode={product.currencyCode}/>
-                                </>
-                            ) : (
-                                <Price value={product.priceWithTax.min} currencyCode={product.currencyCode}/>
-                            )
-                        ) : product.priceWithTax.__typename === 'SinglePrice' ? (
-                            <Price value={product.priceWithTax.value} currencyCode={product.currencyCode}/>
-                        ) : null}
+                        <ProductCardPrice product={product}/>
                     </p>
                 </Suspense>
                 <p className="text-xs text-muted-foreground">{t('viewDetails')}</p>
