@@ -1,12 +1,17 @@
 ## MODIFIED Requirements
 
 ### Requirement: Eliminación de filas seleccionadas
-La gestión de variantes SHALL dejar seleccionar una o varias filas y confirmar la eliminación de todas las variantes comprendidas en ellas. Una variante con pares en el almacén o reservados por un pedido MUST NOT eliminarse por separado: su fila SHALL mostrar un candado con el motivo y el servidor SHALL rechazarla en cualquier pantalla. Eliminar el producto entero SHALL seguir permitido.
+La gestión de variantes SHALL mostrar una casilla en cada fila sin pares. Las filas seleccionadas sin variantes SHALL quitarse de la tabla sin confirmación y SHALL volver al elegir combinaciones otra vez. Las filas seleccionadas con variantes SHALL eliminar todas sus variantes después de una confirmación y SHALL salir de la tabla. Una variante con pares en el almacén o reservados por un pedido MUST NOT eliminarse por separado: su fila SHALL mostrar un candado con el motivo y el servidor SHALL rechazarla en cualquier pantalla. Eliminar el producto entero SHALL seguir permitido.
 
 #### Scenario: Eliminación confirmada
 - **GIVEN** una fila con variantes de varias tallas seleccionada
-- **WHEN** el administrador confirma «Eliminar seleccionadas»
-- **THEN** se eliminan las variantes de esa fila y se actualiza la matriz
+- **WHEN** el administrador confirma «Eliminar variantes de filas seleccionadas»
+- **THEN** se eliminan las variantes de esa fila, la fila sale de la tabla y se actualiza la matriz
+
+#### Scenario: Fila sin variantes
+- **GIVEN** una fila sin variantes seleccionada
+- **WHEN** el administrador pulsa «Quitar de la tabla»
+- **THEN** la fila deja de verse, sus cantidades escritas se descartan y no se elimina nada en el catálogo
 
 #### Scenario: Fila con pares
 - **GIVEN** una fila con una variante que tiene 1 par en recepción
