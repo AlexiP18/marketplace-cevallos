@@ -1,20 +1,18 @@
-import { api, Button, Card, CardContent, CardHeader, CardTitle, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQueryClient } from '@vendure/dashboard';
+import { Button, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQueryClient } from '@vendure/dashboard';
 import { Boxes, ScanLine } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
+import { MoveBoxes } from './move-boxes';
 import { RecentReceiptsCard, SerializationCard } from './pair-operations';
 import { pendingGroups, type PendingReception } from './pending-reception';
 import { PendingReceptionPanel } from './pending-reception-panel';
 import { ShelvesPanel } from './shelves-panel';
 import { StockMovementForm } from './stock-movement-form';
 import { LocatedStockDialog, PlacementDialog } from './stock-dialogs';
-import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { useActionToast } from '../../shared/dashboard/action-toast';
 import {
-    fieldClass,
     inventoryQuery,
     lookupScan,
     messageOf,
-    moveMutation,
     pendingReceptionQuery,
     relocationTasksQuery,
     shelvesQuery,
@@ -48,14 +46,10 @@ export function ReceiptsView() {
     const { data: relocationData } = useWarehouseQuery<{ warehouseRelocationTasks: RelocationTask[] }>('warehouse-relocation', relocationTasksQuery);
     const [tab, setTab] = useState<TabId>(() => tabFrom(window.location.search));
     const [modal, setModal] = useState<ModalId | null>(() => modalFrom(window.location.search));
-    /** ECOMM-214: percha de destino con la que se abre «Ubicar cajas escaneando». */
-    const [placeIn, setPlaceIn] = useState('');
     const [message, setMessage] = useState('');
     const [failure, setFailure] = useState('');
     useActionToast(message, setMessage, 'success');
     useActionToast(failure, setFailure, 'error');
-    const [busy, setBusy] = useState(false);
-    const [moveSource, setMoveSource] = useState('');
     const unlocatedRows = unlocatedData?.warehouseUnlocatedStock ?? [];
     const pending = pendingData?.warehousePendingReception;
     const pendingPairs = pending ? pendingGroups(pending).flatMap(group => group.rows).reduce((sum, row) => sum + row.pairs, 0) : 0;
@@ -71,38 +65,16 @@ export function ReceiptsView() {
             else setMessage(result.text);
         } catch (error) { setFailure(messageOf(error)); }
     }
-    const scanForMove = (code: string) => void scanInto(code, found => {
-        const rows = (stockData?.warehouseInventory ?? []).filter(item => item.variantId === found.variantId && item.available > 0);
-        if (!rows.length) return { text: `${found.sku} no tiene pares libres en perchas.`, error: true };
-        setMoveSource(`${rows[0].variantId}:${rows[0].shelfId}`);
-        return rows.length > 1 ? `${found.sku} está en ${rows.map(row => row.shelfCode).join(', ')}; se eligió ${rows[0].shelfCode}, cámbialo si hace falta.` : `Origen seleccionado: ${found.sku} en ${rows[0].shelfCode}.`;
-    });
     function openTab(next: TabId) {
         setTab(next);
         window.history.replaceState(window.history.state, '', `${window.location.pathname}${next === 'perchas' ? '' : `?pestana=${next}`}`);
     }
-    function openModal(next: ModalId | null, shelfCode = '') {
-        setPlaceIn(shelfCode);
+    function openModal(next: ModalId | null) {
         setModal(next);
         window.history.replaceState(window.history.state, '', `${window.location.pathname}${next ? `?pestana=${next}` : ''}`);
     }
-    /** Consultas que cambian con un ingreso, un ajuste o un traslado, incluidos los diagramas de las perchas. */
-    const refreshStock = () => Promise.all(['warehouse-inventory', 'warehouse-unlocated', 'warehouse-pending', 'warehouse-shelves', 'warehouse-shelf-map', 'warehouse-shelf-products', 'warehouse-kardex', 'warehouse-receipts', 'warehouse-serialization'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
-
-    async function moveStock(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const data = new FormData(form);
-        const source = stockData?.warehouseInventory.find(row => `${row.variantId}:${row.shelfId}` === data.get('source'));
-        if (!source) return;
-        setBusy(true); setMessage(''); setFailure('');
-        try {
-            await api.mutate(moveMutation, { input: { variantId: source.variantId, fromShelfId: source.shelfId, toShelfId: String(data.get('toShelfId')), quantity: Number(data.get('quantity')), reason: String(data.get('reason') || '') } });
-            form.reset(); setMoveSource('');
-            await refreshStock();
-            setMessage('Pares trasladados entre perchas sin cambiar el total.');
-        } catch (error) { setFailure(messageOf(error)); } finally { setBusy(false); }
-    }
+    /** Consultas que cambian con un ingreso, un ajuste o un traslado, incluidos los diagramas de las perchas y las tablas de ingreso y traslado. */
+    const refreshStock = () => Promise.all(['warehouse-inventory', 'warehouse-unlocated', 'warehouse-pending', 'warehouse-shelves', 'warehouse-shelf-map', 'warehouse-shelf-products', 'warehouse-movable', 'warehouse-receipt-grid', 'warehouse-kardex', 'warehouse-receipts', 'warehouse-serialization'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
 
     const linkButton = 'inline-flex min-h-6 items-center font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
     const relocations = relocationData?.warehouseRelocationTasks.length ?? 0;
@@ -130,18 +102,18 @@ export function ReceiptsView() {
                     <Button type="button" variant="outline" aria-haspopup="dialog" data-tour="located-stock" onClick={() => openModal('existencias')}><Boxes className="size-4" aria-hidden="true" />Existencias ubicadas</Button>
                 </div>
                 <PermissionGuard requires="ReadProduct">{Boolean(pendingError) && <p role="alert" className="text-sm text-destructive">No se pudieron cargar los pares sin percha. Recarga la página para intentarlo de nuevo.</p>}</PermissionGuard>
-                {pending && <PendingReceptionPanel data={pending} onPlace={shelfCode => openModal('ubicar', shelfCode)} onMessage={setMessage} onFailure={setFailure} />}
+                {pending && <PendingReceptionPanel data={pending} onPlace={() => openModal('ubicar')} onMessage={setMessage} onFailure={setFailure} />}
                 <ShelvesPanel unlocated={unlocatedRows} onMessage={setMessage} onFailure={setFailure} />
             </TabsContent>
-            <TabsContent value="movimiento" keepMounted><div className="max-w-3xl">
-                <StockMovementForm shelves={shelvesData?.warehouseShelves ?? []} active={tab === 'movimiento'} scanInto={scanInto} refresh={refreshStock} onPlace={shelfCode => openModal('ubicar', shelfCode)} onMessage={setMessage} onFailure={setFailure} />
-            </div></TabsContent>
+            <TabsContent value="movimiento" keepMounted>
+                <StockMovementForm shelves={shelvesData?.warehouseShelves ?? []} active={tab === 'movimiento'} scanInto={scanInto} refresh={refreshStock} onPlace={() => openModal('ubicar')} onMessage={setMessage} onFailure={setFailure} />
+            </TabsContent>
             <TabsContent value="ingresos" keepMounted className="space-y-5"><RecentReceiptsCard /><SerializationCard /></TabsContent>
             <TabsContent value="trasladar" keepMounted>
-                {stockData?.warehouseInventory.length ? <Card><CardHeader><CardTitle>Trasladar entre perchas</CardTitle></CardHeader><CardContent><form onSubmit={event => void moveStock(event)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><div className="sm:col-span-2 lg:col-span-5">{tab === 'trasladar' && <CodeScanner onCode={scanForMove} label="Escanear etiqueta para trasladar" />}</div><label className="text-sm">Variante y origen<select name="source" className={fieldClass} required value={moveSource} onChange={event => setMoveSource(event.target.value)}><option value="">Selecciona stock libre</option>{stockData.warehouseInventory.filter(row => row.available > 0).map(row => <option key={`${row.variantId}:${row.shelfId}`} value={`${row.variantId}:${row.shelfId}`}>{row.sku} · {row.shelfCode} · {row.available} libres</option>)}</select></label><label className="text-sm">Destino<select name="toShelfId" className={fieldClass} required><option value="">Selecciona percha</option>{shelvesData?.warehouseShelves.filter(shelf => shelf.active).map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code}</option>)}</select></label><label className="text-sm">Pares<input name="quantity" type="number" min="1" step="1" className={fieldClass} required /></label><label className="text-sm">Motivo<input name="reason" className={fieldClass} required minLength={4} maxLength={400} placeholder="Reorganización de bodega" /></label><Button type="submit" className="self-end" disabled={busy}>Trasladar</Button></form></CardContent></Card> : <Card><CardHeader><CardTitle>Trasladar entre perchas</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">No hay pares en perchas para trasladar. Ubica cajas en una percha primero.</p></CardContent></Card>}
+                <PermissionGuard requires="ReadProduct"><MoveBoxes active={tab === 'trasladar'} onMessage={setMessage} onFailure={setFailure} /></PermissionGuard>
             </TabsContent>
         </Tabs>
-        {modal === 'ubicar' && <PlacementDialog presetShelf={placeIn} shelves={shelvesData?.warehouseShelves ?? []} unlocated={unlocatedRows} scanInto={scanInto} onClose={() => openModal(null)} onMessage={setMessage} onFailure={setFailure} />}
+        {modal === 'ubicar' && <PlacementDialog shelves={shelvesData?.warehouseShelves ?? []} unlocated={unlocatedRows} scanInto={scanInto} onClose={() => openModal(null)} onMessage={setMessage} onFailure={setFailure} />}
         {modal === 'existencias' && <LocatedStockDialog stock={stockData?.warehouseInventory ?? []} loading={stockLoading} scanInto={scanInto} onClose={() => openModal(null)} />}
     </div>;
 }

@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { routeParams } from '../../../shared/dashboard/routes';
+import { StockCell } from '../../../shared/dashboard/variant-grid-table';
 import {
     colorCodeLabel,
     colorLabel,
@@ -9,18 +10,8 @@ import {
     stockTitle,
     useShelfLocations,
     variantRowKey,
-    type StockSplit,
     type Variant,
 } from './variant-matrix-model';
-
-export function StockCell({ split }: { split: StockSplit }) {
-    return (
-        <span className="inline-flex flex-col items-center leading-tight">
-            <span>{split.sellable}</span>
-            {split.unlocated > 0 && <span className="whitespace-nowrap text-[10px] font-medium text-amber-700 dark:text-amber-400">+{split.unlocated} sin ubicar</span>}
-        </span>
-    );
-}
 
 export function VariantMatrixTable({ variants, showProduct = false }: { variants: Variant[]; showProduct?: boolean }) {
     const shelves = useShelfLocations();

@@ -90,7 +90,7 @@ export const deleteFootwearVariantsDocument = graphql(`
 
 export type Variant = ResultOf<typeof variantMatrixDocument>['productVariants']['items'][number];
 export type VariantOptionKind = 'color' | 'size' | 'capellada' | 'suela';
-export type StockSplit = { sellable: number; unlocated: number; total: number };
+export { stockSplit, stockTitle, type StockSplit } from '../../../shared/variant-grid';
 export type Color = { nombre: string; codigo: string };
 export type PendingVariant = {
     id: string;
@@ -125,25 +125,6 @@ export function useShelfLocations() {
         },
     });
     return data ?? null;
-}
-
-/** Pares libres en percha (se venden) frente a pares fuera de percha (no se venden). */
-export function stockSplit(levels: Array<{ stockOnHand: number; stockAllocated: number; stockLocationId: string }>, shelves: Set<string> | null): StockSplit {
-    const total = levels.reduce((sum, level) => sum + level.stockOnHand, 0);
-    if (!shelves) return { sellable: total, unlocated: 0, total };
-    let sellable = 0;
-    let unlocated = 0;
-    for (const level of levels) {
-        if (shelves.has(String(level.stockLocationId))) sellable += Math.max(0, level.stockOnHand - level.stockAllocated);
-        else unlocated += level.stockOnHand;
-    }
-    return { sellable, unlocated, total };
-}
-
-export function stockTitle(sku: string, split: StockSplit) {
-    return split.unlocated > 0
-        ? `${sku}: ${split.sellable} pares en percha se venden; ${split.unlocated} sin ubicar no se venden hasta ubicarlos en Bodega → Recepción y perchas.`
-        : `${sku}: ${split.sellable} pares en percha`;
 }
 
 export function optionGroupMatches(code: string, kind: VariantOptionKind) {

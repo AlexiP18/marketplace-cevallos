@@ -7,6 +7,7 @@ import { ShelfDesigner } from './shelf-designer';
 import { ShelfDiagram } from './shelf-diagram';
 import { ShelfPositionPlacement } from './shelf-position-placement';
 import { PlacementSaveBar, useLeaveGuard, usePlacementQueue } from './placement-save';
+import { pendingAt } from './placement-queue';
 import { ProductSummary } from './product-info';
 import { filterShelfProducts, NO_SHELF_FILTERS, activeShelfFilters } from './shelf-product-filters';
 import { ShelfProductFilterBar } from './shelf-product-filter-bar';
@@ -31,6 +32,9 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
     const shown = filterShelfProducts(inPlace, applied);
     const pairsOf = (rows: ShelfProduct[]) => rows.reduce((sum, row) => sum + row.pairs, 0);
     const diagram = shelfDiagram(shelf, cells);
+    // ECOMM-216: el dibujo cuenta también las cajas leídas que esperan «Guardar».
+    const pending = pendingAt(queue.boxes, shelf.code);
+    const adding = pending.reduce((sum, item) => sum + item.adding, 0);
     const variants = new Set(products.map(row => row.variantId)).size;
     const withoutQr = shelf.pairs - diagram.total;
     const pick = (position: ShelfPosition) => setPicked(current => current?.level === position.level && current.column === position.column ? null : position);
@@ -52,12 +56,12 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
                     productos. En el celular, una sola columna: el diagrama, los datos, el escaneo y los productos. */}
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
                     <div className="min-w-0 space-y-2 lg:col-start-2 lg:row-start-1">
-                        <ShelfDiagram layout={shelf} cells={cells} onPick={pick} picked={picked} />
-                        <p className="text-xs text-muted-foreground">{picked ? 'Pulsa otro cuadro para cambiar de lugar, o el mismo para soltarlo.' : 'Pulsa un cuadro para ubicar cajas en ese lugar y ver solo sus productos.'}{diagram.loose > 0 ? ` ${diagram.loose === 1 ? '1 caja no tiene' : `${diagram.loose} cajas no tienen`} posición elegida.` : ''}</p>
+                        <ShelfDiagram layout={shelf} cells={cells} pending={pending} onPick={pick} picked={picked} />
+                        <p className="text-xs text-muted-foreground">{picked ? 'Pulsa otro cuadro para cambiar de lugar, o el mismo para soltarlo.' : 'Pulsa un cuadro para ubicar cajas en ese lugar y ver solo sus productos.'}{diagram.loose > 0 ? ` ${diagram.loose === 1 ? '1 caja no tiene' : `${diagram.loose} cajas no tienen`} posición elegida.` : ''}{pending.length > 0 ? ' Los números con + y − cuentan cajas leídas que faltan por guardar.' : ''}</p>
                     </div>
                     <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                         <div className="space-y-4">
-                            <p><strong className="block text-4xl font-semibold tabular-nums">{diagram.total}</strong><span className="text-sm text-muted-foreground">{diagram.total === 1 ? 'caja con QR' : 'cajas con QR'}</span></p>
+                            <p><strong className="block text-4xl font-semibold tabular-nums">{diagram.total}</strong><span className="text-sm text-muted-foreground">{diagram.total === 1 ? 'caja con QR' : 'cajas con QR'}</span>{adding > 0 && <span className="block text-sm font-medium">{adding === 1 ? '1 leída, falta guardarla' : `${adding} leídas, falta guardarlas`}</span>}</p>
                             <dl className="space-y-1.5 text-sm">{facts.map(([term, value]) => <div key={term} className="flex justify-between gap-3 border-b pb-1.5"><dt className="text-muted-foreground">{term}</dt><dd className="text-right">{value}</dd></div>)}</dl>
                             {diagram.relocation > 0 && <p className="text-sm">{diagram.relocation === 1 ? '1 caja está' : `${diagram.relocation} cajas están`} por reubicar.</p>}
                             {withoutQr > 0 && <p className="text-sm text-muted-foreground">{withoutQr === 1 ? 'Además hay 1 par' : `Además hay ${withoutQr} pares`} sin QR. Dáselo en «Ingresos con QR».</p>}

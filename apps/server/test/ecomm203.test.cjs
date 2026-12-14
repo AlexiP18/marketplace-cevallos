@@ -63,14 +63,15 @@ test('ECOMM-203: tallas que aplican a cada combinación, filtros y totales de la
 });
 
 test('ECOMM-203: Gestionar variantes con rangos, filtros y columna fija; copiar tono y rangos por combinación', () => {
-    const matrix = read('plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
+    // ECOMM-216: la tabla y los filtros están en el componente que comparte con «Ingreso del taller».
+    const matrix = read('plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx') + read('plugins/shared/dashboard/variant-grid-table.tsx');
     assert.match(matrix, /data-grid-filters/);
     assert.match(matrix, /Sin existencias/);
     assert.match(matrix, /Columna fija/);
     // ECOMM-206: la clase de la celda fija tiene dos variantes (cuerpo z-10; encabezado y pie fijos, z-30).
     assert.match(matrix, /const pinnedCell = \(edge: boolean\) => `sticky left-0 border-r \$\{edge \? 'z-30 bg-muted' : 'z-10 bg-background'\}`;/);
     assert.match(matrix, /group\('ranges', 'Rangos de talla', ranges\)/);
-    assert.match(matrix, /no se fabrica en esta talla/);
+    assert.match(matrix, /No se fabrica en esta talla/);
     const combinations = read('plugins/footwear-catalog/dashboard/components/product-color-combinations-input.tsx');
     assert.match(combinations, /navigator\.clipboard\.writeText\(tone\)/);
     assert.match(combinations, /<CombinationRanges /);

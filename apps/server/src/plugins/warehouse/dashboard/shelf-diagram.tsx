@@ -1,19 +1,21 @@
 import { RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { positionText, shelfDiagram, type ShelfCellCount, type ShelfLayout, type ShelfPosition } from '../shelf-layout';
+import { positionText, shelfDiagram, type DiagramCell, type ShelfCellCount, type ShelfLayout, type ShelfPendingCount, type ShelfPosition } from '../shelf-layout';
 
 /** Con más columnas que estas, la tarjeta del carrusel resume el nivel en un solo cuadro. */
 const COMPACT_COLUMNS = 6;
 const boxes = (count: number) => count === 1 ? '1 caja' : `${count} cajas`;
+const pendingText = ({ adding, leaving }: DiagramCell) => `${adding ? `, ${adding} por guardar` : ''}${leaving ? `, ${leaving === 1 ? '1 sale' : `${leaving} salen`} al guardar` : ''}`;
 
 /**
  * ECOMM-209: dibujo de una percha vista de frente, con el nivel 1 abajo. Cada columna lleva un cuadro de borde entrecortado
  * con las cajas que tiene; un nivel sin columnas es un solo cuadro. Con `onPick`, los cuadros son botones que filtran los
- * productos. `compact` es la versión del carrusel y `levelControl` agrega controles a la derecha de cada nivel (el diseñador).
+ * productos. ECOMM-216: `pending` suma las cajas leídas sin guardar y las marca («+2», «−1»). `compact` es la versión del carrusel y `levelControl` agrega controles a la derecha de cada nivel (el diseñador).
  */
-export function ShelfDiagram({ layout, cells = [], compact = false, counts = true, onPick, picked, levelControl }: {
+export function ShelfDiagram({ layout, cells = [], pending = [], compact = false, counts = true, onPick, picked, levelControl }: {
     layout: ShelfLayout;
     cells?: readonly ShelfCellCount[];
+    pending?: readonly ShelfPendingCount[];
     compact?: boolean;
     /** Sin cantidades en el diseñador de una percha nueva: todavía no tiene cajas. */
     counts?: boolean;
@@ -21,7 +23,7 @@ export function ShelfDiagram({ layout, cells = [], compact = false, counts = tru
     picked?: ShelfPosition | null;
     levelControl?: (level: number) => ReactNode;
 }) {
-    const { rows } = shelfDiagram(layout, cells);
+    const { rows } = shelfDiagram(layout, cells, pending);
     // Solo `span`: en el carrusel el dibujo va dentro de un botón.
     const box = 'flex min-w-0 flex-1 flex-col items-center justify-center rounded border-2 border-dashed leading-none tabular-nums';
     const tone = (pairs: number) => pairs ? 'border-primary/70 bg-primary/10 font-semibold text-foreground' : 'border-muted-foreground/50 text-muted-foreground';
@@ -37,13 +39,15 @@ export function ShelfDiagram({ layout, cells = [], compact = false, counts = tru
                         const content = <>
                             {!compact && <span className="text-[10px] font-normal text-muted-foreground">{cell.column == null ? 'Nivel' : `C${cell.column}`}</span>}
                             {counts && <span className={compact ? 'text-xs' : 'text-sm'}>{cell.pairs}</span>}
+                            {cell.adding > 0 && <span className="rounded-sm bg-primary px-1 py-0.5 text-[10px] font-semibold text-primary-foreground" data-cell-adding={cell.adding}>+{cell.adding}</span>}
+                            {cell.leaving > 0 && <span className="rounded-sm border border-foreground/60 px-1 text-[10px] font-semibold" data-cell-leaving={cell.leaving}>−{cell.leaving}</span>}
                             {counts && cell.relocation > 0 && !compact && <RotateCcw className="size-3 text-amber-700 dark:text-amber-400" aria-hidden="true" />}
                         </>;
                         const size = compact ? 'h-7' : 'min-h-11 min-w-11 gap-1 px-1 py-1';
                         if (!onPick) return <span key={cell.column ?? 0} className={`${box} ${size} ${tone(cell.pairs)}`} data-shelf-cell={cell.pairs}>{content}</span>;
                         const active = picked?.level === cell.level && picked.column === cell.column;
                         return <button key={cell.column ?? 0} type="button" onClick={() => onPick({ level: cell.level, column: cell.column })} aria-pressed={active} data-shelf-cell={cell.pairs}
-                            aria-label={`${where}: ${boxes(cell.pairs)}${cell.relocation ? `, ${cell.relocation} por reubicar` : ''}. ${active ? 'Soltar este lugar' : 'Elegir este lugar'}`}
+                            aria-label={`${where}: ${boxes(cell.pairs)}${pendingText(cell)}${cell.relocation ? `, ${cell.relocation} por reubicar` : ''}. ${active ? 'Soltar este lugar' : 'Elegir este lugar'}`}
                             className={`${box} ${size} ${tone(cell.pairs)} cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none aria-pressed:border-solid aria-pressed:border-primary aria-pressed:bg-primary/20`}>{content}</button>;
                     })}
                 {levelControl?.(row.level)}

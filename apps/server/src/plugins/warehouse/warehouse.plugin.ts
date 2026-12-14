@@ -28,15 +28,17 @@ import { WarehouseRelabelService } from './services/warehouse-relabel.service';
 import { WarehouseProductInfoService } from './services/warehouse-product-info.service';
 import { WarehouseReceptionService } from './services/warehouse-reception.service';
 import { WarehouseReceptionResolver } from './api/warehouse-reception.resolver';
+import { WarehouseMoveService } from './services/warehouse-move.service';
+import { WarehouseMoveResolver } from './api/warehouse-move.resolver';
 import { WarehouseControlResolver } from './api/warehouse-control.resolver';
 import { warehouseOrderProcess } from './warehouse-order-process';
 
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
     entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument, WarehousePair, WarehousePairEvent, WarehouseReceipt, WarehouseReceptionArea, WarehouseCount, WarehouseCountScan],
-    providers: [WarehouseService, WarehousePairService, WarehouseControlService, WarehouseRelabelService, WarehouseProductInfoService, WarehouseReceptionService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
+    providers: [WarehouseService, WarehousePairService, WarehouseControlService, WarehouseRelabelService, WarehouseProductInfoService, WarehouseReceptionService, WarehouseMoveService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],
-    adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver, WarehouseControlResolver, WarehouseReceptionResolver] },
+    adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver, WarehouseControlResolver, WarehouseReceptionResolver, WarehouseMoveResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
     configuration: config => {

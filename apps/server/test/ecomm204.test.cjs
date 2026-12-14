@@ -50,7 +50,8 @@ test('ECOMM-204: hasta dos columnas fijas, en el orden de la tabla', () => {
 });
 
 test('ECOMM-204: modal de combinaciones, filtros múltiples, columnas fijas y selección por fila', () => {
-    const matrix = read('plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
+    // ECOMM-216: la tabla y los filtros están en el componente que comparte con «Ingreso del taller».
+    const matrix = read('plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx') + read('plugins/shared/dashboard/variant-grid-table.tsx');
     // Modal y cuatro columnas iguales con sus opciones en lista.
     assert.match(matrix, /<DialogTitle>\{title\}<\/DialogTitle>/);
     assert.match(matrix, /grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4/);

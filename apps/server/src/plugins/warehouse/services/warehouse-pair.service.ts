@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { FulfillmentLine, ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import { randomUUID } from 'node:crypto';
+import { In } from 'typeorm';
 import { LabelCodeService } from '../../labeling/services/label-code.service';
 import { WarehousePair, type PairState } from '../entities/warehouse-pair.entity';
 import { WarehousePairEvent } from '../entities/warehouse-pair-event.entity';
@@ -38,13 +39,12 @@ export class WarehousePairService {
      * después y se puede imprimir de nuevo con los mismos códigos. Los eventos RECIBIDO o SERIALIZADO enlazan el asiento
      * del kardex del ingreso, si lo hubo.
      */
-    async createReceipt(ctx: RequestContext, input: { variantId: ID; quantity: number; key: string; kind: WarehouseReceipt['kind']; locationId: ID; state: PairState; actorUserId: number; reason: string; stockMovementId?: ID | null; destinationShelfId?: ID | null }) {
+    async createReceipt(ctx: RequestContext, input: { variantId: ID; quantity: number; key: string; kind: WarehouseReceipt['kind']; locationId: ID; state: PairState; actorUserId: number; reason: string; stockMovementId?: ID | null }) {
         const channelId = Number(ctx.channelId);
         const variantId = Number(input.variantId);
         const receipt = await this.connection.getRepository(ctx, WarehouseReceipt).save(new WarehouseReceipt({
             channelId, idempotencyKey: input.key, kind: input.kind, productVariantId: variantId, quantity: input.quantity, labelBatchId: randomUUID(),
             stockLocationId: Number(input.locationId), actorUserId: input.actorUserId, reason: input.reason,
-            destinationShelfId: input.destinationShelfId == null ? null : Number(input.destinationShelfId),
         }));
         for (let from = 0; from < input.quantity; from += LABEL_CHUNK) {
             await this.labelCodes.issueMany(ctx, variantId, receipt.labelBatchId, from, Math.min(LABEL_CHUNK, input.quantity - from), true);
@@ -64,6 +64,13 @@ export class WarehousePairService {
     /** Par de un QR, bloqueado hasta el fin de la transacción. `null` si el código aún no tiene par (stock anterior). */
     lock(ctx: RequestContext, labelCodeId: ID) {
         return this.connection.getRepository(ctx, WarehousePair).findOne({ where: { labelCodeId: Number(labelCodeId), channelId: Number(ctx.channelId) }, lock: { mode: 'pessimistic_write' } });
+    }
+
+    /** ECOMM-216: pares de esos QR, bloqueados por id hasta el fin de la transacción. Los que no existen en el canal no vienen. */
+    async lockByCodes(ctx: RequestContext, codes: string[]) {
+        const rows: Array<{ id: number }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT p.id FROM warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId" WHERE p."channelId" = $1 AND c.code = ANY($2::text[]) ORDER BY p.id FOR UPDATE OF p`, [Number(ctx.channelId), codes]);
+        return rows.length ? this.connection.getRepository(ctx, WarehousePair).find({ where: { id: In(rows.map(row => row.id)) }, order: { id: 'ASC' } }) : [];
     }
 
     /** Lectura sin bloqueo para consultar el estado y la ubicación de un QR. */
@@ -262,17 +269,15 @@ export class WarehousePairService {
 
     /** ECOMM-212: ingresos con pares en recepción, del más reciente al más antiguo, y cuántas de esas cajas no tienen etiqueta impresa. */
     async pendingReceipts(ctx: RequestContext) {
-        const rows: Array<{ id: number; createdAt: Date; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; pending: number; unprinted: number; destinationShelfCode: string | null }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
-            `SELECT r.id, r."createdAt", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName", s.code AS "destinationShelfCode",
+        const rows: Array<{ id: number; createdAt: Date; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; groupId: string | null; groupName: string | null; pending: number; unprinted: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+            `SELECT r.id, r."createdAt", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
                     count(*)::int AS pending, count(*) FILTER (WHERE c."printedAt" IS NULL)::int AS unprinted
                FROM warehouse_pair p
                JOIN warehouse_receipt r ON r.id = p."receiptId"
                JOIN label_code c ON c.id = p."labelCodeId"
                JOIN product_variant v ON v.id = r."productVariantId"
-               -- ECOMM-214: un destino inactivo ya no recibe cajas.
-               LEFT JOIN warehouse_shelf s ON s.id = r."destinationShelfId" AND s.active
               WHERE p."channelId" = $1 AND p.state = 'EN_RECEPCION'
-              GROUP BY r.id, v.sku, s.code ORDER BY r.id DESC`, [Number(ctx.channelId)]);
+              GROUP BY r.id, v.sku ORDER BY r.id DESC`, [Number(ctx.channelId)]);
         return rows.map(row => ({ ...row, id: String(row.id), variantId: String(row.variantId), pending: Number(row.pending), unprinted: Number(row.unprinted) }));
     }
 

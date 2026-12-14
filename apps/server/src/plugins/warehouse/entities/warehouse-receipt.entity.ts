@@ -22,8 +22,6 @@ export class WarehouseReceipt extends VendureEntity {
     @Column({ type: 'uuid' }) labelBatchId: string;
     /** Ubicación de los pares al registrarse: la de recepción en un ingreso, la percha en una serialización. */
     @Column({ type: 'int' }) stockLocationId: number;
-    /** ECOMM-214: percha a la que se piensan llevar los pares. No los ubica: solo prepara el lector. */
-    @Column({ type: 'int', nullable: true }) destinationShelfId: number | null;
     @Column({ type: 'int' }) actorUserId: number;
     @Column({ type: 'varchar', length: 500 }) reason: string;
     /** ECOMM-212: ingresos unidos en uno solo: comparten identificador y nombre. */

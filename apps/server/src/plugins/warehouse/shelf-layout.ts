@@ -68,6 +68,12 @@ export function positionCode(position: ShelfPosition) {
     return position.column == null ? `N${position.level}` : `N${position.level}-C${position.column}`;
 }
 
+/** Posición de una etiqueta corta; sin nivel ni columna si está vacía. */
+export function parsePositionCode(code: string): ShelfPosition {
+    const match = /^N(\d+)(?:-C(\d+))?$/.exec(code);
+    return { level: match ? Number(match[1]) : null, column: match?.[2] ? Number(match[2]) : null };
+}
+
 /** Etiqueta larga («nivel 2, columna 3»); vacía sin posición. */
 export function positionText(position: ShelfPosition) {
     if (position.level == null) return '';
@@ -148,22 +154,29 @@ export function layoutFromDesign(columns: readonly number[], original?: ShelfLay
 }
 
 export type ShelfCellCount = { level: number | null; column: number | null; pairs: number; relocation: number };
-export type DiagramCell = { level: number; column: number | null; pairs: number; relocation: number };
+/** ECOMM-216: cajas que entran y salen de un lugar, sin guardar todavía. */
+export type ShelfPendingCount = ShelfPosition & { adding: number; leaving: number };
+/** `pairs` ya cuenta lo que entra y lo que sale. */
+export type DiagramCell = { level: number; column: number | null; pairs: number; relocation: number; adding: number; leaving: number };
 
 /**
  * ECOMM-209: casillas del diagrama de una percha, con el nivel de arriba primero. Un nivel sin columnas es una sola casilla.
+ * ECOMM-216: `pending` son cambios sin guardar; cada casilla los suma y los conserva aparte.
  * `loose` cuenta las cajas que están en la percha sin una casilla: sin nivel, o sin columna en un nivel que las tiene.
  */
-export function shelfDiagram(layout: ShelfLayout, cells: readonly ShelfCellCount[]) {
+export function shelfDiagram(layout: ShelfLayout, cells: readonly ShelfCellCount[], pending: readonly ShelfPendingCount[] = []) {
     const rows = Array.from({ length: layout.levels }, (_, index) => layout.levels - index).map(level => {
         const columns = levelColumns(layout, level);
         const inLevel = cells.filter(cell => cell.level === level);
-        const cell = (column: number | null, matching: readonly ShelfCellCount[]): DiagramCell => ({
-            level, column, pairs: matching.reduce((sum, item) => sum + item.pairs, 0), relocation: matching.reduce((sum, item) => sum + item.relocation, 0),
-        });
+        const cell = (column: number | null, matching: readonly ShelfCellCount[]): DiagramCell => {
+            const changes = pending.filter(item => item.level === level && (column == null || item.column === column));
+            const adding = changes.reduce((sum, item) => sum + item.adding, 0);
+            const leaving = changes.reduce((sum, item) => sum + item.leaving, 0);
+            return { level, column, pairs: matching.reduce((sum, item) => sum + item.pairs, 0) + adding - leaving, relocation: matching.reduce((sum, item) => sum + item.relocation, 0), adding, leaving };
+        };
         return { level, cells: columns ? Array.from({ length: columns }, (_, index) => cell(index + 1, inLevel.filter(item => item.column === index + 1))) : [cell(null, inLevel)] };
     });
-    const total = cells.reduce((sum, cell) => sum + cell.pairs, 0);
+    const total = cells.reduce((sum, cell) => sum + cell.pairs, 0) + pending.reduce((sum, item) => sum + item.adding - item.leaving, 0);
     const placed = rows.reduce((sum, row) => sum + row.cells.reduce((count, cell) => count + cell.pairs, 0), 0);
     return { rows, total, loose: total - placed, relocation: cells.reduce((sum, cell) => sum + cell.relocation, 0) };
 }

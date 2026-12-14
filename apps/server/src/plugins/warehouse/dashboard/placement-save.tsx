@@ -1,16 +1,18 @@
-import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@vendure/dashboard';
+import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useChannel, useQueryClient } from '@vendure/dashboard';
 import { useBlocker } from '@tanstack/react-router';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { showActionToast } from '../../shared/dashboard/action-toast';
-import { boxesText, queueSummary, stageBox, targetText, type PlacementTarget, type QueuedBox, type StageOutcome } from './placement-queue';
+import { boxesText, boxOrigin, queueSummary, stageBox, targetText, withSavedBox, type PlacementTarget, type QueuedBox, type StageOutcome } from './placement-queue';
 import { ProductSummary } from './product-info';
 import { useRefreshPairs } from './use-refresh-pairs';
-import { lookupScan, messageOf, placePairMutation } from './warehouse-queries';
+import { lookupScan, messageOf, placePairMutation, type Shelf, type ShelfCell } from './warehouse-queries';
 
 /** Última lectura, para la tarjeta bajo el lector. */
 export type LastReading = { id: number; code: string; text: string; box?: QueuedBox; error?: string };
 const LAST_READING_MS = 8000;
+/** Un solo aviso de lectura a la vez: apilados tapaban los cuadros de la percha. */
+const READING_TOAST = 'lectura-de-caja';
 export const shortCode = (code: string) => code.length > 14 ? `…${code.slice(-12)}` : code;
 const OUTCOME_TEXT: Record<StageOutcome, string> = { added: 'Lista para guardar en', moved: 'Cambió de lugar: irá a', repeated: 'Ya estaba en la lista para', 'already-there': 'Ya está guardada en' };
 
@@ -21,6 +23,8 @@ const OUTCOME_TEXT: Record<StageOutcome, string> = { added: 'Lista para guardar 
  */
 export function usePlacementQueue() {
     const refresh = useRefreshPairs();
+    const client = useQueryClient();
+    const { activeChannel } = useChannel();
     const order = useRef<Promise<unknown>>(Promise.resolve());
     const current = useRef<QueuedBox[]>([]);
     const readings = useRef(0);
@@ -42,18 +46,19 @@ export function usePlacementQueue() {
         try {
             const found = await lookupScan(raw);
             if (found.placementError || !found.pairCode) throw new Error(found.placementError || 'Ese código no identifica una caja.');
-            const box: QueuedBox = { code: found.pairCode, sku: found.sku, product: found.product ?? null, target };
-            const { queue, outcome } = stageBox(current.current, box, { state: found.pairState ?? null, shelfCode: found.pairShelfCode ?? null, position: found.pairPosition ?? null, relocationPending: Boolean(found.relocationPending) });
+            const place = { state: found.pairState ?? null, shelfCode: found.pairShelfCode ?? null, position: found.pairPosition ?? null, relocationPending: Boolean(found.relocationPending) };
+            const box: QueuedBox = { code: found.pairCode, sku: found.sku, product: found.product ?? null, target, from: boxOrigin(place) };
+            const { queue, outcome } = stageBox(current.current, box, place);
             update(queue);
             const text = `${OUTCOME_TEXT[outcome]} ${targetText(target)}`;
             setLast({ id, code: box.code, text, box });
             // ECOMM-212: aviso arriba a la derecha con el calzado de la caja.
-            showActionToast(text, 'success', <ProductSummary product={box.product} sku={box.sku} />);
+            showActionToast(text, 'success', <ProductSummary product={box.product} sku={box.sku} />, READING_TOAST);
             return true;
         } catch (cause) {
             const error = messageOf(cause);
             setLast({ id, code: raw, text: `Caja ${shortCode(raw)}`, error });
-            showActionToast(`No se leyó la caja ${shortCode(raw)}`, 'error', error);
+            showActionToast(`No se leyó la caja ${shortCode(raw)}`, 'error', error, READING_TOAST);
             return false;
         } finally { setReading(count => count - 1); }
     }
@@ -76,6 +81,7 @@ export function usePlacementQueue() {
             try {
                 await api.mutate(placePairMutation, { input: { code: box.code, shelf, level, column } });
                 saved.push(box);
+                client.setQueriesData<{ warehouseShelfMap: { shelves: Shelf[]; cells: ShelfCell[] } }>({ queryKey: ['warehouse-shelf-map', activeChannel?.id] }, data => data && { ...data, warehouseShelfMap: withSavedBox(data.warehouseShelfMap, box) });
                 update(current.current.filter(item => item !== box));
             } catch (cause) { update(current.current.map(item => item === box ? { ...box, error: messageOf(cause) } : item)); }
         }

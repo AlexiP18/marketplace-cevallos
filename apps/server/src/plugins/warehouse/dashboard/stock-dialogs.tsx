@@ -11,9 +11,9 @@ type ScanInto = (code: string, apply: (found: ScanLookup) => string | { text: st
 
 /**
  * ECOMM-212: «Ubicar cajas escaneando» en un modal: lectura de cajas, cajas por reubicar y stock anterior por cantidad.
- * ECOMM-214: se abre con la percha de destino del ingreso, si tiene, y nada cambia hasta guardar.
+ * ECOMM-214: nada cambia hasta guardar.
  */
-export function PlacementDialog({ presetShelf, shelves, unlocated, scanInto, onClose, onMessage, onFailure }: { presetShelf?: string; shelves: Shelf[]; unlocated: Unlocated[]; scanInto: ScanInto; onClose: () => void; onMessage: (text: string) => void; onFailure: (text: string) => void }) {
+export function PlacementDialog({ shelves, unlocated, scanInto, onClose, onMessage, onFailure }: { shelves: Shelf[]; unlocated: Unlocated[]; scanInto: ScanInto; onClose: () => void; onMessage: (text: string) => void; onFailure: (text: string) => void }) {
     const refresh = useRefreshPairs();
     const queue = usePlacementQueue();
     const guard = useLeaveGuard(queue, onClose);
@@ -43,9 +43,9 @@ export function PlacementDialog({ presetShelf, shelves, unlocated, scanInto, onC
         } catch (error) { onFailure(messageOf(error)); } finally { setBusy(false); }
     }
     return <Dialog open onOpenChange={open => { if (!open) guard.requestClose(); }}><DialogContent ref={content} className="max-h-[90vh] scroll-pb-24 overflow-y-auto sm:max-w-4xl" data-placement-dialog>
-        <DialogHeader className="pr-10"><DialogTitle className="text-2xl">Ubicar cajas escaneando</DialogTitle><DialogDescription className="max-w-[65ch]">Escanea la percha, elige el nivel y la columna, y escanea cada caja. Al guardar, una caja en recepción empieza a venderse y una que estaba en otro lugar se traslada. El total de existencias no cambia.</DialogDescription></DialogHeader>
+        <DialogHeader className="pr-10"><DialogTitle className="text-2xl">Ubicar cajas escaneando</DialogTitle><DialogDescription className="max-w-[65ch]">Escanea la percha, pulsa en el dibujo el lugar donde van y escanea cada caja: el cuadro cuenta las que lees. Al guardar, una caja en recepción empieza a venderse y una que estaba en otro lugar se traslada. El total de existencias no cambia.</DialogDescription></DialogHeader>
         <div className="min-w-0 space-y-6">
-            <PairPlacementCard queue={queue} presetShelf={presetShelf} presetCode={presetCode} onPresetUsed={() => setPresetCode('')} />
+            <PairPlacementCard queue={queue} presetCode={presetCode} onPresetUsed={() => setPresetCode('')} />
             <RelocationTasksCard onPlace={code => { setPresetCode(code); content.current?.scrollTo({ top: 0 }); }} />
             <PermissionGuard requires="UpdateSeller">{rows.length > 0 && <section aria-labelledby="legacy-stock-title" className="space-y-3 border-t pt-5">
                 <h3 id="legacy-stock-title" className="text-base font-semibold">Stock anterior sin percha</h3>
