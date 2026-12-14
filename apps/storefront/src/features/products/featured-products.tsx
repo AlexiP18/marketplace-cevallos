@@ -1,4 +1,5 @@
 import {ProductCarousel} from "@/features/products/components/product-carousel";
+import {ProductStack} from '@/features/products/components/product-stack';
 import {getRouteLocale} from "@/platform/i18n/server";
 import {cacheLife, cacheTag} from "next/cache";
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
@@ -79,26 +80,24 @@ export async function FeaturedProducts() {
         preconnect(assetOrigin);
     }
 
+    const productIds = products.map(item => readFragment(ProductCardFragment, item).productId);
+    const [whatsapp, workshops] = await Promise.all([getProductWhatsappContacts(productIds), getProductWorkshops(productIds)]);
+    const viewAll = <Link
+        href="/search"
+        className="group inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-4 transition-colors"
+    >
+        {t('viewAllProducts')}
+        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true"/>
+    </Link>;
+
+    // ECOMM-215: con uno o dos productos no hay pila que formar; se ven lado a lado, como antes.
+    if (products.length > 2) return <ProductStack title={t('featuredProducts')} products={products} whatsapp={whatsapp} workshops={workshops}>
+        <div className="mt-4">{viewAll}</div>
+    </ProductStack>;
     return (
         <div>
-            <ProductCarousel
-                title={t('featuredProducts')}
-                products={products}
-                preloadFirstProduct
-                whatsapp={await getProductWhatsappContacts(products.map(item => readFragment(ProductCardFragment, item).productId))}
-                workshops={await getProductWorkshops(products.map(item => readFragment(ProductCardFragment, item).productId))}
-            />
-            <div className="container mx-auto px-4 -mt-6 mb-8">
-                <div className="flex justify-center">
-                    <Link
-                        href="/search"
-                        className="group inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-4 transition-colors"
-                    >
-                        {t('viewAllProducts')}
-                        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                </div>
-            </div>
+            <ProductCarousel title={t('featuredProducts')} products={products} preloadFirstProduct whatsapp={whatsapp} workshops={workshops}/>
+            <div className="container mx-auto -mt-6 mb-8 flex justify-center px-4">{viewAll}</div>
         </div>
     )
 }
