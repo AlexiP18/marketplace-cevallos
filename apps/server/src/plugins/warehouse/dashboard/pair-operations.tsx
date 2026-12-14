@@ -5,7 +5,7 @@ import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef, 
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
 import { scanOk, scanRejected } from '../../shared/dashboard/scan-feedback';
 import { LabelSheetsDialog } from './label-sheets-dialog';
-import { labelSheets, type LabelSheet } from './pending-reception';
+import { labelSheets, orderKeyOf, orderName, type LabelSheet } from './pending-reception';
 import { pendingAt, targetKey, type PlacementTarget } from './placement-queue';
 import type { PlacementQueue } from './placement-save';
 import { ProductSummary } from './product-info';
@@ -36,16 +36,16 @@ export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onCl
 
 /**
  * ECOMM-214: pasos que faltan para vender los pares de un ingreso. ECOMM-216: un ingreso puede traer varias variantes;
- * `sheets` son sus hojas de etiquetas y `onPlace` abre el lector.
+ * `sheets` son sus hojas de etiquetas. ECOMM-221: ubicar se hace desde su orden, cuando ya tiene etiquetas.
  */
-export function ReceiptSteps({ pairs, sheets, onClose, onPlace }: { pairs: number; sheets: LabelSheet[]; onClose: () => void; onPlace: () => void }) {
+export function ReceiptSteps({ pairs, sheets, onClose, onOpenOrder }: { pairs: number; sheets: LabelSheet[]; onClose: () => void; onOpenOrder: () => void }) {
     const [choosing, setChoosing] = useState(false);
     const one = pairs === 1;
     const steps = [
-        { title: 'Imprime las etiquetas y pégalas en las cajas.', action: sheets.length === 1
-            ? <Button size="sm" render={<Link to="/etiquetas" search={sheets[0].search as never} />}>Imprimir etiquetas</Button>
-            : <Button type="button" size="sm" onClick={() => setChoosing(true)}>Imprimir etiquetas</Button> },
-        { title: 'Escanea cada caja al dejarla en su percha.', action: <Button type="button" size="sm" variant="outline" onClick={onPlace}>Ubicar cajas escaneando</Button> },
+        { title: 'Genera las etiquetas y pégalas en las cajas.', action: sheets.length === 1
+            ? <Button size="sm" render={<Link to="/etiquetas" search={sheets[0].search as never} />}>Generar etiquetas</Button>
+            : <Button type="button" size="sm" onClick={() => setChoosing(true)}>Generar etiquetas</Button> },
+        { title: 'Ubica las cajas desde su orden de ingreso.', action: <Button type="button" size="sm" variant="outline" onClick={onOpenOrder}>Ver la orden</Button> },
     ];
     return <div role="status" className="space-y-3 rounded-md border border-primary/40 bg-primary/5 p-4 text-sm" data-receipt-steps>
         <p><strong>{one ? '1 par con QR registrado.' : `${pairs} pares con QR registrados.`}</strong> {one ? 'Está en recepción y no se vende' : 'Están en recepción y no se venden'} hasta completar estos pasos:</p>
@@ -235,18 +235,26 @@ export function RelocationTasksCard({ onPlace }: { onPlace: (code: string) => vo
     </CardContent></Card>;
 }
 
+const RECEIPTS_PAGE = 30;
 /** ECOMM-200: ingresos recientes con sus pares ubicados y el enlace para imprimir de nuevo sus etiquetas (mismos QR). */
 export function RecentReceiptsCard() {
-    const { data, error, isLoading } = useWarehouseQuery<{ warehouseReceipts: { receipts: ReceiptRecord[]; inReception: ReceptionStock[] } }>('warehouse-receipts', receiptsQuery);
+    // ECOMM-221: las etiquetas se reimprimen desde aquí, así que se puede llegar hasta la primera orden.
+    const [take, setTake] = useState(RECEIPTS_PAGE);
+    const { data: current, error, isLoading } = useWarehouseQuery<{ warehouseReceipts: { receipts: ReceiptRecord[]; inReception: ReceptionStock[] } }>('warehouse-receipts', receiptsQuery, { take });
+    // Al pedir más, las que ya se ven no desaparecen mientras llegan las otras.
+    const shown = useRef(current);
+    if (current) shown.current = current;
+    const data = current ?? shown.current;
     const receipts = data?.warehouseReceipts.receipts ?? [];
-    // ECOMM-212: un ingreso unido es una sola fila que se despliega; los demás van de a uno.
-    const entries = [...receipts.reduce((map, receipt) => { const key = receipt.groupId ?? receipt.id; return map.set(key, [...(map.get(key) ?? []), receipt]); }, new Map<string, ReceiptRecord[]>())];
+    // Cada orden es una sola fila; con varias variantes, se despliega.
+    const entries = [...receipts.reduce((map, receipt) => { const key = orderKeyOf(receipt); return map.set(key, [...(map.get(key) ?? []), receipt]); }, new Map<string, ReceiptRecord[]>())];
     if (error) return <p role="alert" className="text-sm text-destructive">No se pudieron cargar los ingresos.</p>;
-    if (isLoading) return <p className="text-sm text-muted-foreground" aria-busy="true">Cargando ingresos…</p>;
+    if (isLoading && !data) return <p className="text-sm text-muted-foreground" aria-busy="true">Cargando ingresos…</p>;
     if (!receipts.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Reponer o ajustar stock» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
     return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent className="space-y-3">
-        <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Fecha</th><th className="p-2">Producto</th><th className="p-2">Tipo</th><th className="p-2 text-right">Pares</th><th className="p-2 text-right">En percha</th><th className="p-2">Etiquetas</th></tr></thead>
-            {entries.map(([key, rows]) => rows[0].groupId ? <ReceiptGroupRows key={key} rows={rows} /> : <tbody key={key}><ReceiptRow receipt={rows[0]} /></tbody>)}</table></div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Orden</th><th className="p-2">Producto</th><th className="p-2">Tipo</th><th className="p-2 text-right">Pares</th><th className="p-2 text-right">En percha</th><th className="p-2">Etiquetas</th></tr></thead>
+            {entries.map(([key, rows]) => rows.length > 1 || rows[0].groupName ? <ReceiptGroupRows key={key} rows={rows} /> : <tbody key={key}><ReceiptRow receipt={rows[0]} /></tbody>)}</table></div>
+        {entries.length >= take && <Button type="button" variant="outline" size="sm" aria-busy={isLoading || undefined} onClick={() => { if (!isLoading) setTake(value => Math.min(1000, value + RECEIPTS_PAGE)); }}>{isLoading ? 'Cargando…' : 'Mostrar órdenes anteriores'}</Button>}
     </CardContent></Card>;
 }
 
@@ -263,23 +271,24 @@ function ReceiptPairs({ rows }: { rows: ReceiptRecord[] }) {
 
 function ReceiptRow({ receipt, nested = false }: { receipt: ReceiptRecord; nested?: boolean }) {
     const live = livePairs(receipt);
-    return <tr className="border-t"><td className={`p-2 align-top ${nested ? 'pl-8' : ''}`}>{dateTime(receipt.createdAt)}</td><td className="p-2"><ProductSummary product={receipt.product} sku={receipt.sku} /></td><td className="p-2 align-top">{receipt.kind === 'INGRESO' ? 'Ingreso' : 'Serialización'}</td><ReceiptPairs rows={[receipt]} />
+    return <tr className="border-t"><td className={`p-2 align-top ${nested ? 'pl-8' : ''}`}>{!nested && <span className="block font-medium whitespace-nowrap">{orderName(receipt)}</span>}<span className={nested ? undefined : 'text-xs text-muted-foreground'}>{dateTime(receipt.createdAt)}</span></td><td className="p-2"><ProductSummary product={receipt.product} sku={receipt.sku} /></td><td className="p-2 align-top">{receipt.kind === 'INGRESO' ? 'Ingreso' : 'Serialización'}</td><ReceiptPairs rows={[receipt]} />
         <td className="p-2 align-top">{live > 0 ? <ReprintLink receipt={{ labelBatchId: receipt.labelBatchId, variantId: receipt.variantId, pairs: live }}>{receipt.prints ? 'Reimprimir' : 'Imprimir'}</ReprintLink> : <span className="text-muted-foreground">Rechazado</span>}
             {/* ECOMM-205: cada impresión queda registrada con quién y cuándo. */}
             {receipt.prints > 0 && <span className="block text-xs text-muted-foreground">{receipt.prints === 1 ? 'Impresa 1 vez' : `Impresa ${receipt.prints} veces`}{receipt.lastPrintedAt ? `; última ${dateTime(receipt.lastPrintedAt)}${receipt.lastPrintedBy ? ` por ${receipt.lastPrintedBy}` : ''}` : ''}</span>}</td></tr>;
 }
 
-/** ECOMM-212: ingreso unido: su nombre, sus totales y un enlace de etiquetas para todas sus variantes; se despliega para verlas. */
+/** ECOMM-212 y ECOMM-221: orden con varias variantes: sus totales y un enlace de etiquetas para todas; se despliega para verlas. */
 function ReceiptGroupRows({ rows }: { rows: ReceiptRecord[] }) {
     const [open, setOpen] = useState(false);
     const [choosing, setChoosing] = useState(false);
     const sheets = labelSheets(rows.map(row => ({ labelBatchId: row.labelBatchId, variantId: row.variantId, pairs: livePairs(row), product: row.product, sku: row.sku })), false);
+    const products = [...new Map(rows.map(row => [row.product?.productId ?? row.sku, row.product?.productName || row.sku])).values()];
     const text = rows.some(row => row.prints > 0) ? 'Reimprimir todo' : 'Imprimir todo';
     const linkClass = 'inline-flex min-h-6 items-center text-sm font-medium text-primary underline underline-offset-2';
     return <tbody data-receipt-group={rows[0].groupId}>
-        <tr className="border-t bg-muted/30"><td className="p-2 align-top">{dateTime(rows[0].createdAt)}</td>
-            <td className="p-2 align-top"><button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="inline-flex min-h-6 items-center gap-1.5 text-left font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><ChevronRight className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true" />{rows[0].groupName}</button><span className="block pl-5.5 text-xs text-muted-foreground">{rows.length === 1 ? '1 ingreso' : `${rows.length} ingresos`}</span></td>
-            <td className="p-2 align-top">Unido</td><ReceiptPairs rows={rows} />
+        <tr className="border-t bg-muted/30"><td className="p-2 align-top"><span className="block font-medium [overflow-wrap:anywhere]">{orderName(rows[0])}</span><span className="text-xs text-muted-foreground">{dateTime(rows[0].createdAt)}</span></td>
+            <td className="p-2 align-top"><button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="inline-flex min-h-6 items-center gap-1.5 text-left font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><ChevronRight className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true" />{products.slice(0, 2).join(' y ')}{products.length > 2 ? ` y ${products.length - 2} más` : ''}</button><span className="block pl-5.5 text-xs text-muted-foreground">{rows.length === 1 ? '1 variante' : `${rows.length} variantes`}</span></td>
+            <td className="p-2 align-top">{rows[0].groupName ? 'Unificada' : rows[0].kind === 'INGRESO' ? 'Ingreso' : 'Serialización'}</td><ReceiptPairs rows={rows} />
             <td className="p-2 align-top">{sheets.length === 1 ? <Link to="/etiquetas" search={sheets[0].search as never} className={linkClass}>{text}</Link> : sheets.length ? <button type="button" className={linkClass} onClick={() => setChoosing(true)}>{text}</button> : <span className="text-muted-foreground">Rechazado</span>}{choosing && <LabelSheetsDialog sheets={sheets} onClose={() => setChoosing(false)} />}</td></tr>
         {open && rows.map(row => <ReceiptRow key={row.id} receipt={row} nested />)}
     </tbody>;

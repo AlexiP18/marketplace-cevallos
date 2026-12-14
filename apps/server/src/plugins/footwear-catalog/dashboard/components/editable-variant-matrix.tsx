@@ -55,7 +55,7 @@ import {
 // Solo para saber si el rol puede ingresar pares: la percha se elige al ubicar cada caja (ECOMM-216).
 const shelvesListQuery = `query FootwearReceiptShelves { warehouseShelves { id } }`;
 // ECOMM-205: desde las fases de Bodega (ECOMM-200) el ingreso usa WarehouseReceiveInput y devuelve el lote de etiquetas.
-const receiveMutation = `mutation ReceiveFootwearStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId } }`;
+const receiveMutation = `mutation ReceiveFootwearStock($input: WarehouseReceiveInput!) { receiveWarehouseStock(input: $input) { variantId orderId } }`;
 /** Clave de un ingreso para que un reintento no sume dos veces (Bodega la guarda con el ingreso). */
 const newRequestKey = () => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
@@ -85,8 +85,10 @@ export function EditableFootwearVariantMatrix() {
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [message, setMessage] = useState('');
     // ECOMM-220: lo que entró a recepción en el último guardado; sus etiquetas se imprimen en «Recepción y perchas».
-    const [received, setReceived] = useState<{ pairs: number; variants: number } | null>(null);
+    const [received, setReceived] = useState<{ pairs: number; variants: number; orderId: string } | null>(null);
     const requestKeys = useRef(new Map<string, string>());
+    // ECOMM-221: cada guardado es una orden de ingreso; si se corta, lo que falta sigue en la misma.
+    const orderKey = useRef('');
     const [failure, setFailure] = useState('');
     // ECOMM-199: antes de la tabla se elige qué combinaciones manejar. ECOMM-220: la elección se guarda con el producto.
     const savedChoice = useCombinationChoice(productId);
@@ -268,6 +270,7 @@ export function EditableFootwearVariantMatrix() {
         let created = 0;
         let entered = 0;
         let pairs = 0;
+        let orderId = '';
         try {
             const variantIds = new Map(cells.flatMap(cell => cell.variant ? [[cellKey(cell.row, cell.size), cell.variant.id] as const] : []));
             if (toCreate.length) {
@@ -277,6 +280,7 @@ export function EditableFootwearVariantMatrix() {
                 created = ids.size;
             }
             if (!onlyCreate) {
+                orderKey.current ||= newRequestKey();
                 for (const cell of cells) {
                     const key = cellKey(cell.row, cell.size);
                     const variantId = variantIds.get(key);
@@ -284,12 +288,14 @@ export function EditableFootwearVariantMatrix() {
                     setProgress(`Ingresando ${entered + 1} de ${cells.length}…`);
                     // Una clave por celda: si el envío falla y se reintenta, el servidor no suma dos veces.
                     if (!requestKeys.current.has(key)) requestKeys.current.set(key, newRequestKey());
-                    await api.mutate(receiveMutation, { input: { variantId, quantity: cell.quantity, reason: `Ingreso desde Variantes de ${product.name}`.slice(0, 500), requestKey: requestKeys.current.get(key) } });
+                    const result = await api.mutate(receiveMutation, { input: { variantId, quantity: cell.quantity, reason: `Ingreso desde Variantes de ${product.name}`.slice(0, 500), requestKey: requestKeys.current.get(key), orderKey: orderKey.current } }) as { receiveWarehouseStock: { orderId: string | null } };
+                    orderId = result.receiveWarehouseStock.orderId ?? orderId;
                     requestKeys.current.delete(key);
                     entered += 1;
                     pairs += cell.quantity;
                     setQuantities(current => { const next = { ...current }; delete next[key]; return next; });
                 }
+                orderKey.current = '';
             } else {
                 setQuantities({});
             }
@@ -301,7 +307,7 @@ export function EditableFootwearVariantMatrix() {
             setFailure(`No se completó el ingreso${done ? ` (${done}; esas celdas ya no aparecen con cantidad)` : ''}: ${detail}`);
         } finally {
             // Lo que sí entró se puede etiquetar aunque el guardado se haya cortado.
-            if (pairs) setReceived({ pairs, variants: entered });
+            if (pairs) setReceived({ pairs, variants: entered, orderId });
             setSaving(false);
             setProgress('');
             await refreshAll();
@@ -420,9 +426,9 @@ export function EditableFootwearVariantMatrix() {
             <Link to="/warehouse/receipts" className="text-sm underline">Gestionar stock por percha</Link>
         </div>
         {received && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" data-receipt-next>
-            <p className="min-w-0 flex-1 basis-64"><strong>{received.pairs === 1 ? '1 par entró' : `${received.pairs} pares entraron`} a recepción</strong>, en {received.variants === 1 ? '1 variante' : `${received.variants} variantes`}. Sigue en «Recepción y perchas»: ahí imprimes las etiquetas de sus cajas y las ubicas.</p>
+            <p className="min-w-0 flex-1 basis-64"><strong>{received.pairs === 1 ? '1 par entró' : `${received.pairs} pares entraron`} a recepción</strong>, en {received.variants === 1 ? '1 variante' : `${received.variants} variantes`}. Quedaron como una orden de ingreso en «Recepción y perchas»: ahí generas sus etiquetas y ubicas las cajas.</p>
             <div className="flex flex-wrap items-center gap-2">
-                <Link to="/warehouse/receipts" className="inline-flex min-h-9 items-center gap-2 rounded-md bg-primary px-3 font-medium text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><MapPin className="size-4" aria-hidden="true" />Ir a Recepción y perchas</Link>
+                <Link to="/warehouse/receipts" search={(received.orderId ? { orden: received.orderId } : {}) as never} className="inline-flex min-h-9 items-center gap-2 rounded-md bg-primary px-3 font-medium text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><MapPin className="size-4" aria-hidden="true" />Ir a Recepción y perchas</Link>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setReceived(null)}>Cerrar aviso</Button>
             </div>
         </div>}

@@ -7,7 +7,7 @@ import {
     StockMovementService, TransactionalConnection, UserInputError, OrderService, FulfillmentService, isGraphQlErrorResult,
 } from '@vendure/core';
 import { IsNull, In } from 'typeorm';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { SellerProfile } from '../../multivendor/entities/seller-profile.entity';
 import { WarehouseUser } from '../../multivendor/entities/warehouse-user.entity';
 import { WarehouseShelf } from '../entities/warehouse-shelf.entity';
@@ -40,7 +40,13 @@ type ShelfUpdateInput = { id: ID; description?: string | null; levels: number; c
 type PairFilter = { shelfId?: ID | null; level?: number | null; column?: number | null; state?: string | null; search?: string | null; skip?: number | null; take?: number | null };
 type StockInput = { variantId: ID; shelfId: ID; quantity: number; reason?: string; reasonCode?: string };
 /** ECOMM-200: sin `shelfId` el ingreso queda en recepción y se ubica después escaneando cada par. `requestKey` evita sumar dos veces un reintento. */
-type ReceiveInput = { variantId: ID; quantity: number; reason?: string; requestKey?: string | null };
+type ReceiveInput = { variantId: ID; quantity: number; reason?: string; requestKey?: string | null; orderKey?: string | null };
+/** ECOMM-221: la clave de un guardado, convertida en el identificador de su orden dentro del almacén. */
+export function receiptOrderId(channelId: ID, orderKey: string) {
+    if (!/^[A-Za-z0-9_-]{8,60}$/.test(orderKey)) throw new UserInputError('La clave de la orden no es válida. Vuelve a intentarlo.');
+    const hex = createHash('sha256').update(`${channelId}:${orderKey}`).digest('hex');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 type SerializeInput = { variantId: ID; shelfId: ID; quantity: number; requestKey?: string | null };
 type PlacePairInput = { code: string; shelf: string; level?: number | null; column?: number | null };
 type PlacementInput = { variantId: ID; sourceLocationId: ID; shelfId: ID; quantity: number };
@@ -950,6 +956,7 @@ export class WarehouseService {
         if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 100000) throw new UserInputError('La cantidad debe ser un número entero entre 1 y 100000.');
         const reason = (input.reason || 'Recepción física del taller').trim();
         if (!reason || reason.length > 500) throw new UserInputError('Indica una referencia de recepción válida.');
+        const orderId = input.orderKey == null ? undefined : receiptOrderId(ctx.channelId, input.orderKey);
         const key = await this.lockRequest(ctx, input.requestKey);
         const previous = await this.pairs.findReceipt(ctx, key);
         if (previous) return this.repeatedReceipt(ctx, previous, variant.id, input.quantity, 'INGRESO');
@@ -962,9 +969,9 @@ export class WarehouseService {
         for (const movement of movements) await this.record(ctx, movement.id, 'RECEPCION', `${reason} (en recepción)`);
         const receipt = await this.pairs.createReceipt(ctx, {
             variantId: variant.id, quantity: input.quantity, key, kind: 'INGRESO', locationId: location.id, state: 'EN_RECEPCION',
-            actorUserId: Number(ctx.activeUserId), reason, stockMovementId: movements[0]?.id ?? null,
+            actorUserId: Number(ctx.activeUserId), reason, stockMovementId: movements[0]?.id ?? null, orderId,
         });
-        return { variantId: variant.id, shelfCode: 'RECEPCION', onHand: after, receiptId: receipt.id, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: false };
+        return { variantId: variant.id, shelfCode: 'RECEPCION', onHand: after, receiptId: receipt.id, orderId: receipt.groupId, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: false };
     }
 
     /** Clave de una solicitud que cambia stock, bloqueada hasta el fin de la transacción: dos envíos iguales se atienden uno tras otro. */
@@ -975,11 +982,11 @@ export class WarehouseService {
         return key;
     }
 
-    private async repeatedReceipt(ctx: RequestContext, receipt: { id: ID; kind: string; productVariantId: number; quantity: number; stockLocationId: number; labelBatchId: string }, variantId: ID, quantity: number, kind: string) {
+    private async repeatedReceipt(ctx: RequestContext, receipt: { id: ID; kind: string; productVariantId: number; quantity: number; stockLocationId: number; labelBatchId: string; groupId: string | null }, variantId: ID, quantity: number, kind: string) {
         if (receipt.kind !== kind || String(receipt.productVariantId) !== String(variantId) || receipt.quantity !== quantity) throw new UserInputError('Esta solicitud ya se registró con otros datos. Recarga la página y vuelve a intentarlo.');
         const level = await this.connection.getRepository(ctx, StockLevel).findOne({ where: { productVariantId: variantId, stockLocationId: receipt.stockLocationId } });
         const shelf = await this.connection.getRepository(ctx, WarehouseShelf).findOne({ where: { stockLocation: { id: receipt.stockLocationId } } });
-        return { variantId, shelfCode: shelf?.code ?? 'RECEPCION', onHand: level?.stockOnHand ?? 0, receiptId: receipt.id, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: true };
+        return { variantId, shelfCode: shelf?.code ?? 'RECEPCION', onHand: level?.stockOnHand ?? 0, receiptId: receipt.id, orderId: receipt.groupId, labelBatchId: receipt.labelBatchId, pairs: receipt.quantity, repeated: true };
     }
 
     /**
@@ -1066,9 +1073,11 @@ export class WarehouseService {
         return this.pairs.pendingSerialization(ctx);
     }
 
-    async receipts(ctx: RequestContext) {
+    /** ECOMM-221: `take` órdenes de ingreso, de la más reciente a la más antigua. */
+    async receipts(ctx: RequestContext, take = 30) {
         await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
-        return { receipts: await this.productInfo.attach(ctx, await this.pairs.receipts(ctx)), inReception: await this.pairs.inReception(ctx) };
+        if (!Number.isInteger(take) || take < 1 || take > 1000) throw new UserInputError('Pide entre 1 y 1000 órdenes de ingreso.');
+        return { receipts: await this.productInfo.attach(ctx, await this.pairs.receipts(ctx, take)), inReception: await this.pairs.inReception(ctx) };
     }
 
     async adjust(ctx: RequestContext, input: StockInput) {

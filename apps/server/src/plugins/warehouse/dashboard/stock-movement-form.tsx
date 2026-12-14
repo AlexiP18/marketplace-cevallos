@@ -14,13 +14,14 @@ type ScanInto = (code: string, apply: (found: ScanLookup) => string | { text: st
  * producto (ECOMM-216); un ajuste corrige el conteo de una variante en una percha concreta. Las variantes nuevas se crean
  * en «Gestionar variantes».
  */
-export function StockMovementForm({ shelves, active, scanInto, refresh, onPlace, onMessage, onFailure }: {
+export function StockMovementForm({ shelves, active, scanInto, refresh, onOpenOrder, onMessage, onFailure }: {
     shelves: Shelf[];
     /** La cámara solo existe en la pestaña visible. */
     active: boolean;
     scanInto: ScanInto;
     refresh: () => Promise<unknown>;
-    onPlace: () => void;
+    /** ECOMM-221: abre la orden recién registrada en «Perchas y ubicaciones». */
+    onOpenOrder: (orderId: string) => void;
     onMessage: (text: string) => void;
     onFailure: (text: string) => void;
 }) {
@@ -38,7 +39,7 @@ export function StockMovementForm({ shelves, active, scanInto, refresh, onPlace,
                 : 'Corrige el conteo de una percha cuando hay más o menos pares de los registrados.'}</p>
         </div>
         {/* Los dos siguen montados para no perder lo escrito al cambiar. */}
-        <div hidden={!receiving}><WorkshopReceipt {...common} active={active && receiving} onPlace={onPlace} /></div>
+        <div hidden={!receiving}><WorkshopReceipt {...common} active={active && receiving} onOpenOrder={onOpenOrder} /></div>
         <div hidden={receiving} className="max-w-3xl"><AdjustmentForm {...common} active={active && !receiving} /></div>
     </CardContent></Card>;
 }

@@ -81,14 +81,14 @@ export const WELCOME_STEPS: WelcomeStep[] = [
         key: 'product',
         title: 'Publica tu primer producto',
         text: 'Un producto necesita nombre, código, fotos, clasificación, al menos una combinación de color y sus precios. Al guardarlo, crea sus variantes por color y talla.',
-        tasks: ['Completa la ficha y guárdala.', 'En «Gestionar variantes», escribe los pares de cada combinación y talla, y elige la percha: las variantes se crean al guardar.'],
+        tasks: ['Completa la ficha y guárdala.', 'En «Gestionar variantes», escribe los pares de cada combinación y talla: las variantes se crean al guardar.'],
         links: [{ to: '/products/new', label: 'Crear un producto' }],
     },
     {
         key: 'stock',
         title: 'Recibe e identifica tus pares',
-        text: 'Registra los pares que ingresan a bodega y ubícalos en perchas; después imprime sus etiquetas.',
-        tasks: ['Registra la primera recepción.', 'Diseña e imprime las etiquetas con código QR.'],
+        text: 'Cada ingreso es una orden en Recepción y perchas: genera sus etiquetas, pégalas en las cajas y ubícalas.',
+        tasks: ['Diseña la plantilla de tus etiquetas.', 'Genera las etiquetas de la primera orden y ubica sus cajas.'],
         links: [{ to: '/warehouse/receipts', label: 'Ir a Recepción y perchas' }, { to: '/etiquetas', label: 'Ir a Etiquetas' }],
     },
     {

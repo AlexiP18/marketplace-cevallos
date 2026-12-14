@@ -45,12 +45,13 @@ test('ECOMM-212: el servicio revisa el rol, el motivo y la selección antes de t
 });
 
 test('ECOMM-212: el panel separa los ingresos unidos, deja fuera lo reservado y busca por características', () => {
-    const groups = pending.pendingGroups({
-        receipts: [receipt('1', '38'), receipt('2', '36', { groupId: C, groupName: 'Remisión 8' }), receipt('3', '37', { groupId: C, groupName: 'Remisión 8' })],
+    const orders = pending.pendingOrders({
+        receipts: [receipt('1', '38', { orderNumber: 1 }), receipt('2', '36', { groupId: C, groupName: 'Remisión 8', orderNumber: 2 }), receipt('3', '37', { groupId: C, groupName: 'Remisión 8', orderNumber: 2 })],
         legacy: [{ variantId: '7', sourceLocationId: '4', sku: 'VIEJO', sourceName: 'Bodega', onHand: 5, allocated: 2, product: null }, { variantId: '8', sourceLocationId: '4', sku: 'RESERVADO', sourceName: 'Bodega', onHand: 2, allocated: 2, product: null }],
     });
-    assert.deepEqual(groups.map(group => [group.name, group.rows.map(row => [row.sku, row.pairs])]), [['Remisión 8', [['M-1-36', 2], ['M-1-37', 2]]], ['', [['M-1-38', 2], ['VIEJO', 3]]]]);
-    const row = groups[0].rows[0];
+    // ECOMM-221: cada ingreso suelto es su propia orden y el stock sin QR va aparte (antes, todos en un grupo sin nombre).
+    assert.deepEqual(orders.map(order => [order.name, order.rows.map(row => [row.sku, row.pairs])]), [['Remisión 8', [['M-1-36', 2], ['M-1-37', 2]]], ['Orden n.º 1', [['M-1-38', 2]]], ['Stock anterior sin QR', [['VIEJO', 3]]]]);
+    const row = orders[0].rows[0];
     assert.ok(pending.matchesPending(row, 'talla 36') && pending.matchesPending(row, 'AZUL remisión') && pending.matchesPending(row, ''));
     assert.ok(!pending.matchesPending(row, 'rojo'));
 });

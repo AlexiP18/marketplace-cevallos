@@ -45,7 +45,7 @@ export const WAREHOUSE_TOURS: Tour[] = [
             {
                 nav: { href: '/etiquetas', sections: ['Etiquetas'] },
                 title: 'Etiquetas',
-                text: 'Diseña e imprime las etiquetas con código QR de tus pares.',
+                text: 'Diseña las plantillas de tus etiquetas con código QR. Las cajas para imprimir llegan desde Recepción y perchas.',
                 side: 'right',
             },
             {
@@ -213,13 +213,13 @@ export const WAREHOUSE_TOURS: Tour[] = [
             {
                 targets: ['[data-tour="stock-movement"]'],
                 title: 'Reponer o ajustar stock',
-                text: 'Elige el producto y escribe en la tabla cuántos pares llegaron de cada color y talla. Entran a recepción: imprime sus etiquetas y pégalas antes de ubicarlos.',
+                text: 'Elige el producto y escribe en la tabla cuántos pares llegaron de cada color y talla. Quedan como una orden de ingreso: genera sus etiquetas y pégalas antes de ubicarlos.',
                 side: 'bottom',
             },
             {
                 targets: ['[data-tour="place-boxes"]'],
                 title: 'Ubicar las cajas',
-                text: 'Este botón abre el lector: escanea la percha, pulsa el lugar en el dibujo, escanea cada caja y guarda. Los pares que esperan percha aparecen en la lista de abajo.',
+                text: 'Este botón abre el lector: escanea la percha, pulsa el lugar en el dibujo, escanea cada caja y guarda. Los pares que esperan percha aparecen abajo, por orden de ingreso: primero genera sus etiquetas.',
                 side: 'bottom',
             },
             {

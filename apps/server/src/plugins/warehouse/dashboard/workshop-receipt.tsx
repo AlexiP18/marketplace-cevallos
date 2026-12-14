@@ -24,13 +24,13 @@ const variantsText = (count: number) => count === 1 ? '1 variante' : `${count} v
  * trae las variantes que el producto ya tiene. Cada celda con pares es un ingreso: entra a recepción con sus QR, sin
  * percha, que se elige al ubicar cada caja.
  */
-export function WorkshopReceipt({ shelves, active, scanInto, refresh, onPlace, onMessage, onFailure }: {
+export function WorkshopReceipt({ shelves, active, scanInto, refresh, onOpenOrder, onMessage, onFailure }: {
     shelves: Shelf[];
     /** La cámara solo existe en la pestaña visible. */
     active: boolean;
     scanInto: ScanInto;
     refresh: () => Promise<unknown>;
-    onPlace: () => void;
+    onOpenOrder: (orderId: string) => void;
     onMessage: (text: string) => void;
     onFailure: (text: string) => void;
 }) {
@@ -47,12 +47,14 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onPlace, o
     const [page, setPage] = useState(0);
     const [progress, setProgress] = useState('');
     const [similar, setSimilar] = useState<SimilarReceipt[] | null>(null);
-    const [receipt, setReceipt] = useState<{ pairs: number; sheets: LabelSheet[] } | null>(null);
+    const [receipt, setReceipt] = useState<{ pairs: number; orderId: string; sheets: LabelSheet[] } | null>(null);
     const region = useRef<HTMLDivElement>(null);
     const nextSteps = useRef<HTMLDivElement>(null);
     useEffect(() => { if (receipt) nextSteps.current?.scrollIntoView({ block: 'nearest' }); }, [receipt]);
     // Una clave por variante: si el envío falla y se reintenta, el servidor no suma dos veces.
     const requestKeys = useRef(new Map<string, string>());
+    // ECOMM-221: todo lo que se registra junto es una orden; si se corta, lo que falta sigue en la misma.
+    const orderKey = useRef('');
     const { data, error, isLoading } = useWarehouseQuery<GridData>('warehouse-receipt-grid', receiptGridQuery, { productId: product?.id }, Boolean(product));
 
     const locations = useMemo(() => new Set(shelves.filter(shelf => shelf.active && shelf.stockLocationId).map(shelf => String(shelf.stockLocationId))), [shelves]);
@@ -80,6 +82,7 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onPlace, o
     function open(next: ChoiceProduct | null) {
         setSwitching(null); setProduct(next); setQuantities({}); changeFilters(NO_FILTERS);
         requestKeys.current.clear();
+        orderKey.current = '';
     }
     function choose(next: ChoiceProduct | null) {
         if (next?.id === product?.id) return;
@@ -122,6 +125,7 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onPlace, o
         setProgress('Revisando…');
         const entries: Parameters<typeof labelSheets>[0] = [];
         let pairs = 0;
+        let orderId = '';
         try {
             if (!confirmed) {
                 // ECOMM-214: la misma entrega registrada dos veces contaría el stock dos veces.
@@ -130,22 +134,25 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onPlace, o
                 if (found.length) { setSimilar(found); return; }
             }
             setReceipt(null);
+            orderKey.current ||= newRequestKey();
             for (const [index, { key, quantity, variant }] of cells.entries()) {
                 setProgress(`Ingresando ${index + 1} de ${cells.length}…`);
                 if (!requestKeys.current.has(variant.id)) requestKeys.current.set(variant.id, newRequestKey());
-                const result = (await api.mutate(receiveMutation, { input: { variantId: variant.id, quantity, reason: reference.trim(), requestKey: requestKeys.current.get(variant.id) } }) as { receiveWarehouseStock: ReceiptResult }).receiveWarehouseStock;
+                const result = (await api.mutate(receiveMutation, { input: { variantId: variant.id, quantity, reason: reference.trim(), requestKey: requestKeys.current.get(variant.id), orderKey: orderKey.current } }) as { receiveWarehouseStock: ReceiptResult }).receiveWarehouseStock;
                 requestKeys.current.delete(variant.id);
                 pairs += result.pairs ?? quantity;
+                orderId = result.orderId ?? orderId;
                 if (result.labelBatchId && result.pairs) entries.push({ labelBatchId: result.labelBatchId, variantId: variant.id, pairs: result.pairs, sku: variant.sku, product: { productId: product!.id, productName: product!.name } });
                 setQuantities(current => { const next = { ...current }; delete next[key]; return next; });
             }
+            orderKey.current = '';
             setReference('');
             onMessage(`Ingresaste ${pairsText(pairs)} a recepción.`);
         } catch (cause) {
             onFailure(`No se completó el ingreso${entries.length ? ` (${entries.length === 1 ? 'entró 1 celda' : `entraron ${entries.length} celdas`}, que ya no muestran cantidad)` : ''}: ${messageOf(cause)}`);
         } finally {
             // Lo que sí entró se puede etiquetar aunque el guardado se haya cortado.
-            if (entries.length) { setReceipt({ pairs, sheets: labelSheets(entries) }); await refresh(); }
+            if (entries.length) { setReceipt({ pairs, orderId, sheets: labelSheets(entries, true, orderId) }); await refresh(); }
             setProgress('');
         }
     }
@@ -182,7 +189,7 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onPlace, o
             </div>
         </>}
         {/* Junto al botón que se acaba de pulsar, y a la vista. */}
-        {receipt && <div ref={nextSteps}><ReceiptSteps pairs={receipt.pairs} sheets={receipt.sheets} onClose={() => setReceipt(null)} onPlace={onPlace} /></div>}
+        {receipt && <div ref={nextSteps}><ReceiptSteps pairs={receipt.pairs} sheets={receipt.sheets} onClose={() => setReceipt(null)} onOpenOrder={() => onOpenOrder(receipt.orderId)} /></div>}
         <ConfirmDialog open={Boolean(similar)} onOpenChange={next => { if (!next) setSimilar(null); }} title="¿Es un ingreso repetido?" description={similar ? similarReceiptsText(similar) : ''}
             cancelLabel="No registrar" confirmLabel="Registrar de todos modos" onConfirm={() => save(true)} />
         <ConfirmDialog open={Boolean(switching)} onOpenChange={next => { if (!next) setSwitching(null); }} title="¿Cambiar de producto?" description={`Escribiste ${pairsText(totals.total)} de ${product?.name ?? ''} que todavía no registras. Si cambias de producto se borran.`}
