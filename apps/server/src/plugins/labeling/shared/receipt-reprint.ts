@@ -4,6 +4,8 @@
  *   Un ingreso:  ?lote=<uuid>&variante=<id>&pares=<n>
  *   Varios:      ?lotes=<uuid>:<id>:<n>,<uuid>:<id>:<n>
  * ECOMM-212: una variante puede tener varios ingresos, y `solo=recepcion` imprime nada más las cajas sin percha.
+ * ECOMM-223: sin más, solo las cajas cuya etiqueta nunca se imprimió; `reimprimir=1` (solo el administrador) también las
+ * ya impresas.
  */
 export type ReceiptReprintEntry = { batch: string; variantId: string; pairs: number };
 
@@ -11,8 +13,8 @@ const BATCH = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 /** Ingresos por PDF. */
 export const MAX_REPRINT_BATCHES = 200;
 
-export function receiptReprintSearch(entries: ReceiptReprintEntry[], onlyReception = false): Record<string, string> {
-    const only: Record<string, string> = onlyReception ? { solo: 'recepcion' } : {};
+export function receiptReprintSearch(entries: ReceiptReprintEntry[], onlyReception = false, reprint = false): Record<string, string> {
+    const only: Record<string, string> = { ...(onlyReception ? { solo: 'recepcion' } : {}), ...(reprint ? { reimprimir: '1' } : {}) };
     if (entries.length === 1) return { lote: entries[0].batch, variante: entries[0].variantId, pares: String(entries[0].pairs), ...only };
     return { lotes: entries.map(entry => `${entry.batch}:${entry.variantId}:${entry.pairs}`).join(','), ...only };
 }
@@ -29,3 +31,6 @@ export function parseReprintList(value: string): ReceiptReprintEntry[] {
     if (new Set(entries.map(entry => entry.batch)).size !== entries.length) return [];
     return entries;
 }
+
+/** ECOMM-223: el enlace pide reimprimir etiquetas ya impresas. */
+export const readReprintMode = (search: string) => (new URLSearchParams(search).get('reimprimir') ?? '').replace(/"/g, '') === '1';

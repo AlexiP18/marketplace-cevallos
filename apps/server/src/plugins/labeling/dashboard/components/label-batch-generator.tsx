@@ -1,4 +1,4 @@
-import { Button } from '@vendure/dashboard';
+import { Button, usePermissions } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { PackageOpen } from 'lucide-react';
 import type { LabelVariant } from '../label-renderer';
@@ -55,14 +55,16 @@ export function LabelBatchGenerator({
     onOpenPdfPreview: () => void;
 }) {
     const toPrint = Object.values(quantities).reduce((sum, value) => sum + (value || 0), 0);
+    const admin = usePermissions().hasPermissions(['UpdateSeller']);
     if (!fromWarehouse) return (
         <section aria-labelledby="label-batch-title" className="flex flex-col items-center gap-3 rounded-md border border-dashed px-4 py-12 text-center" data-label-batch-empty>
             <PackageOpen className="size-8 text-muted-foreground" aria-hidden="true" />
             <h2 id="label-batch-title" className="text-base font-medium">Las etiquetas se generan desde Bodega</h2>
-            <p className="max-w-[60ch] text-sm text-muted-foreground">En «Recepción y perchas» elige la orden de ingreso y pulsa «Generar etiquetas»: aquí llegan sus cajas con las cantidades listas. Para repetir una etiqueta ya generada, usa «Reimprimir» en «Ingresos con QR».</p>
+            <p className="max-w-[60ch] text-sm text-muted-foreground">En «Recepción y perchas» elige la orden de ingreso y pulsa «Generar etiquetas»: aquí llegan sus cajas con las cantidades listas.{admin ? ' Para repetir una etiqueta ya impresa, usa «Reimprimir» en «Ingresos con QR».' : ' Cada caja se imprime una vez: si se pierde una etiqueta, pide al administrador que la reimprima.'}</p>
             <div className="flex flex-wrap justify-center gap-2">
                 <Button render={<Link to="/warehouse/receipts" />}>Ir a Recepción y perchas</Button>
-                <Button variant="outline" render={<Link to="/warehouse/receipts" search={{ pestana: 'ingresos' } as never} />}>Reimprimir etiquetas</Button>
+                {/* ECOMM-223: lo ya impreso solo lo reimprime el administrador. */}
+                {admin && <Button variant="outline" render={<Link to="/warehouse/receipts" search={{ pestana: 'ingresos' } as never} />}>Reimprimir etiquetas</Button>}
             </div>
         </section>
     );

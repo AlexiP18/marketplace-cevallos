@@ -52,7 +52,7 @@ test('ECOMM-221: unificar pide dos órdenes distintas, y repetir la solicitud no
 test('ECOMM-221: ubicar solo se ofrece en lo etiquetado, y los ingresos llevan a su orden', () => {
     const panel = read('src/plugins/warehouse/dashboard/pending-reception-panel.tsx');
     assert.equal(panel.match(/Ubicar en perchas/g).length, 1);
-    assert.match(panel, /order\.status === 'ETIQUETADA' && <>[\s\S]{0,400}Ubicar en perchas/);
+    assert.match(panel, /order\.status === 'ETIQUETADA' && <Button[\s\S]{0,400}Ubicar en perchas/);
     assert.ok(!panel.includes('Unir en un solo ingreso'));
     const matrix = read('src/plugins/footwear-catalog/dashboard/components/editable-variant-matrix.tsx');
     assert.match(matrix, /orderKey: orderKey\.current/);

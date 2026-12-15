@@ -44,7 +44,7 @@ test('el servidor solo consulta las variantes que llevan etiquetas, y sigue rech
     const asked = [];
     const variants = { findOne: async (_ctx, id) => { asked.push(id); return id === 'ajena' ? undefined : { id }; } };
     const service = new LabelPdfService({}, variants, { pairCount: async () => 5 }, {}, {});
-    const input = items => ({ items, pairPrint: { onlyUnprinted: false }, layout: { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 },
+    const input = items => ({ items, pairPrint: { onlyUnprinted: true }, layout: { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 },
         draft: { name: 'x', widthMm: 70, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'group', data: { field: 'qr' } }, { type: 'group', data: { field: 'barcode' } }] }) } });
     await service.validate(ctx, input([{ variantId: '1', quantity: 0 }, { variantId: '2', quantity: 3 }, { variantId: '3', quantity: 0 }]));
     assert.deepEqual(asked, ['2']);

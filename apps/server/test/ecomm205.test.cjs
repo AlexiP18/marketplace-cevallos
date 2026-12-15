@@ -13,7 +13,7 @@ const reasons = require('../src/plugins/warehouse/adjustment-reasons');
 const { WarehousePairService } = require('../src/plugins/warehouse/services/warehouse-pair.service');
 const { WarehouseControlService } = require('../src/plugins/warehouse/services/warehouse-control.service');
 const { WarehouseService } = require('../src/plugins/warehouse/services/warehouse.service');
-const { LabelPdfService } = require('../src/plugins/labeling/services/label-pdf.service');
+const { LabelPdfService, labelsPerBatch } = require('../src/plugins/labeling/services/label-pdf.service');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const BATCH_A = '0b8f4c1e-2d3a-4f5b-9c6d-7e8f9a0b1c2d';
@@ -115,6 +115,7 @@ test('ECOMM-205: el PDF rechaza una plantilla sin código de barras', async () =
 });
 
 test('ECOMM-205: un PDF imprime varios ingresos con sus propios QR y registra cada impresión', async () => {
+    // ECOMM-223: la vista previa no registra nada; cada ingreso registra sus etiquetas al descargar o imprimir.
     const printed = [];
     const summaries = { [BATCH_A]: { variantId: '11', count: 3 }, [BATCH_B]: { variantId: '12', count: 2 } };
     const labelCodes = { batchSummary: async (_ctx, batch) => summaries[batch] ?? null, recordPrint: async (_ctx, batch, labels) => { printed.push([batch, labels]); } };
@@ -126,15 +127,16 @@ test('ECOMM-205: un PDF imprime varios ingresos con sus propios QR y registra ca
     const code = await service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 3 }, { variantId: '12', quantity: 2 }, { variantId: '13', quantity: 0 }], reprintBatches: batches });
     assert.match(code, /^[a-f0-9-]{36}$/);
     assert.notEqual(code, BATCH_A);
-    assert.deepEqual(printed, [[BATCH_A, 3], [BATCH_B, 2]]);
+    assert.deepEqual(printed, [], 'pedir la vista previa no es imprimir');
+    assert.deepEqual([...labelsPerBatch(3, 1, [[BATCH_A, 3]]), ...labelsPerBatch(2, 1, [[BATCH_B, 2]])], [[BATCH_A, 3], [BATCH_B, 2]]);
     await assert.rejects(service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 1 }, { variantId: '12', quantity: 3 }], reprintBatches: batches }), /2 pares/, 'no se piden más etiquetas que pares');
-    assert.equal(printed.length, 2, 'un PDF rechazado no deja registro de ninguno de sus ingresos');
+    assert.equal(printed.length, 0, 'un PDF rechazado no deja registro de ninguno de sus ingresos');
     await assert.rejects(service.validate(ctx, { ...base, items: [{ variantId: '14', quantity: 1 }], reprintBatches: batches }), /no tiene un ingreso/);
     await assert.rejects(service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 1 }], reprintBatches: [{ variantId: '11', batch: 'x' }] }), /lotes de etiquetas no son válidos/);
     // Cada variante usa los QR de su propio lote, desde el primero.
     const source = read('src/plugins/labeling/services/label-pdf.service.ts');
     // ECOMM-212: los de un ingreso salen de sus pares; un lote sin ingreso (reemplazo de QR) sigue usando sus códigos.
-    assert.match(source, /this\.labelCodes\.receiptLabels\(ctx, batch, input\.onlyReception === true, missing\)/);
+    assert.match(source, /this\.labelCodes\.receiptLabels\(ctx, batch, input\.onlyReception === true, missing, reprint\)/);
     assert.match(source, /issueLabels\(ctx, variant\.id, batch, 0,/);
 });
 

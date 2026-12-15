@@ -127,7 +127,7 @@ function pdfService() {
 test('ECOMM-217: el servidor rechaza una hoja que deja ilegible el código', async () => {
     const ctx = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
     const draft = { name: 'x', ...LABEL, design: JSON.stringify(design([area('qr', { fromColumn: 0, toColumn: 7, fromRow: 0, toRow: 7 }), strip()])) };
-    const input = layout => ({ draft, layout: sheet(layout), items: [{ variantId: '1', quantity: 1 }], pairPrint: { onlyUnprinted: false } });
+    const input = layout => ({ draft, layout: sheet(layout), items: [{ variantId: '1', quantity: 1 }], pairPrint: { onlyUnprinted: true } });
     await pdfService().validate(ctx, input({ columns: 2, rows: 5 }));
     await assert.rejects(pdfService().validate(ctx, input({ columns: 4, rows: 5 })), /4 × 5 etiquetas por hoja, una pistola 1D no lee el código de barras\. Esta hoja admite hasta 2 columnas/);
     await assert.rejects(pdfService().validate(ctx, input({ columns: 2, rows: 12 })), /no lee el código de barras/);

@@ -79,9 +79,12 @@ const reservationSchema = gql`
     `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
+        type MarketplaceLabelPrint { labels: Int! reprint: Boolean! }
         type MarketplaceFileJob { id: ID! state: String! "Avance de 0 a 100 (ECOMM-142)." progress: Int message: String result: JSON downloadUrl: String }
         extend type Mutation {
             generateMarketplaceLabels(input: JSON!): MarketplaceFileJob!
+            "ECOMM-223: anota como impresas las etiquetas de un PDF ya generado, al descargarlo o imprimirlo. Una sola vez por PDF."
+            confirmMarketplaceLabels(id: ID!): MarketplaceLabelPrint!
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!
             "Extiende el plazo de pago de un pedido del almacén activo por acuerdo con el comprador (1 a 72 horas, ECOMM-127)."
             extendWarehouseReservation(orderId: ID!, hours: Int!, reason: String!): DateTime!

@@ -132,13 +132,16 @@ test('ECOMM-187: el servidor rechaza fichas incompletas y más de 4 fotos', asyn
     const connection = { getRepository: (_ctx, entity) => entity.name === 'ProductAsset'
         ? { count: async () => state.assets }
         : { findOne: async () => state.product } };
-    new ProductCompletenessSubscriber(events, connection).onApplicationBootstrap();
+    // ECOMM-219: la ficha completa también revisa que su código no repita el de otro producto del almacén.
+    const checkedCodes = [];
+    new ProductCompletenessSubscriber(events, connection, { assertUnique: async (_ctx, product) => { checkedCodes.push(product.customFields.codigo); } }).onApplicationBootstrap();
     const ctx = { apiType: 'admin', req: {} };
     const product = (fields, name = 'Botín') => ({ translations: [{ name }], customFields: fields });
     const full = complete();
     const fields = { codigo: full.codigo, genero: full.genero, tipo: full.tipo, estilo: full.estilo, combinacionesColores: full.combinacionesColores, precioBase: full.precioBase, rangoTallas: full.rangoTallas, capellada: full.capellada, suela: full.suela, pesoParKg: full.pesoParKg };
     state.product = product(fields);
     await handler({ type: 'created', ctx, entity: { id: 1 }, input: {} });
+    assert.deepEqual(checkedCodes, [full.codigo]);
     state.product = product({ ...fields, pesoParKg: null, suela: [] });
     await assert.rejects(handler({ type: 'created', ctx, entity: { id: 1 }, input: {} }), /Falta completar: peso por par con caja y al menos una suela\./);
     await assert.rejects(handler({ type: 'updated', ctx, entity: { id: 1 }, input: { customFields: {} } }), /Falta completar/);

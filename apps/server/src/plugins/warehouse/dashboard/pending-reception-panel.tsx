@@ -33,7 +33,8 @@ const SECTIONS: Array<{ status: OrderStatus; title: string; text: string }> = [
 const sheetsOf = (rows: PendingRow[]) => {
     const orders = new Set(rows.flatMap(row => row.receipt ? [orderKeyOf(row.receipt)] : []));
     const [only] = orders;
-    return labelSheets(rows.flatMap(row => row.receipt ? [{ labelBatchId: row.receipt.labelBatchId, variantId: row.receipt.variantId, pairs: row.pairs, product: row.product, sku: row.sku }] : []), true, orders.size === 1 ? only : '');
+    // ECOMM-223: solo las cajas sin etiqueta impresa; lo impreso se reimprime desde «Ingresos con QR».
+    return labelSheets(rows.flatMap(row => row.receipt ? [{ labelBatchId: row.receipt.labelBatchId, variantId: row.receipt.variantId, pairs: row.receipt.unprinted, product: row.product, sku: row.sku }] : []), true, orders.size === 1 ? only : '');
 };
 
 /** Estado de la orden, siempre con texto e icono. */
@@ -75,8 +76,7 @@ function OrderItem({ order, visible, selected, onToggle, open, onOpen, admin, on
             <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" size="sm" variant="ghost" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => onOpen(!open)}><ChevronRight className={`size-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true" />{open ? 'Ocultar pares' : 'Ver pares'}<span className="sr-only"> de {order.name}</span></Button>
                 {order.status === 'POR_ETIQUETAR' && <LabelsButton sheets={sheets} text="Generar etiquetas" size="sm" variant="outline" onChoose={onLabels} />}
-                {order.status === 'ETIQUETADA' && <><LabelsButton sheets={sheets} text="Reimprimir" size="sm" variant="ghost" onChoose={onLabels} />
-                    <Button type="button" size="sm" variant="outline" aria-haspopup="dialog" onClick={onPlace}><ScanLine className="size-4" aria-hidden="true" />Ubicar en perchas</Button></>}
+                {order.status === 'ETIQUETADA' && <Button type="button" size="sm" variant="outline" aria-haspopup="dialog" onClick={onPlace}><ScanLine className="size-4" aria-hidden="true" />Ubicar en perchas</Button>}
                 {order.status === 'SIN_QR' && admin && <Button type="button" size="sm" variant="outline" aria-haspopup="dialog" onClick={() => onGiveCodes(order.rows)}><QrCode className="size-4" aria-hidden="true" />Crear orden con QR</Button>}
             </div>
         </div>
@@ -166,7 +166,7 @@ export function PendingReceptionPanel({ data, focusOrder, onFocused, onPlace, on
         <div className="space-y-2 border-t pt-4">
             <p className="text-sm" aria-live="polite">{chosen.length ? <><strong>{pairs(total(chosen))}</strong> de {chosenOrders.length === 1 ? `«${chosenOrders[0].name}»` : ordersText(chosenOrders.length)}.{withoutQr.length > 0 && ` ${variantsText(withoutQr.length)} sin QR: ${admin ? 'crea su orden para darles etiquetas' : 'pide al administrador que cree su orden para darles etiquetas'}.`}</> : `Elige una o varias órdenes para ${admin ? 'etiquetarlas juntas, unificarlas o rechazarlas' : 'etiquetarlas juntas o unificarlas'}.`}</p>
             <div className="flex flex-wrap gap-2">
-                <LabelsButton sheets={sheets} text={chosen.length > 0 && chosen.every(row => row.receipt && !row.receipt.unprinted) ? 'Reimprimir lo elegido' : 'Generar etiquetas de lo elegido'} onChoose={setSheetsToChoose} />
+                <LabelsButton sheets={sheets} text="Generar etiquetas de lo elegido" onChoose={setSheetsToChoose} />
                 <Button type="button" variant="outline" aria-haspopup="dialog" disabled={!canMerge} onClick={() => setMerging(mergeRows)}><Merge className="size-4" aria-hidden="true" />{canMerge ? `Unificar ${chosenOrders.length} órdenes` : 'Unificar órdenes'}</Button>
                 {admin && <Button type="button" variant="destructive" className="sm:ml-auto" disabled={!chosen.length} onClick={() => setRejecting(true)}>Rechazar</Button>}
             </div>

@@ -265,10 +265,11 @@ export class WarehousePairService {
 
     /** Ingresos recientes del almacén con su lote de etiquetas, para imprimir o reimprimir. */
     async receipts(ctx: RequestContext, take = 30) {
-        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number; annulled: number; groupId: string | null; groupName: string | null; orderNumber: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number; annulled: number; unprinted: number; groupId: string | null; groupName: string | null; orderNumber: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
             `SELECT r.id, r."createdAt", r.kind, ${ORDER_NUMBER_SQL} AS "orderNumber", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
                     (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state NOT IN ('EN_RECEPCION', 'ANULADO')) AS located,
-                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state = 'ANULADO') AS annulled
+                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state = 'ANULADO') AS annulled,
+                    (SELECT count(*)::int FROM warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId" WHERE p."receiptId" = r.id AND p.state <> 'ANULADO' AND c."printedAt" IS NULL) AS unprinted
                FROM warehouse_receipt r JOIN product_variant v ON v.id = r."productVariantId"
               WHERE r."channelId" = $1
                 -- ECOMM-212: un ingreso unido cuenta como uno y se muestra completo.
@@ -281,7 +282,7 @@ export class WarehousePairService {
         return rows.map(row => {
             const own = prints.filter(print => print.batchId === String(row.labelBatchId));
             const last = own[own.length - 1];
-            return { ...row, id: String(row.id), variantId: String(row.variantId), located: Number(row.located), annulled: Number(row.annulled), prints: own.length, lastPrintedAt: last?.createdAt ?? null, lastPrintedBy: last?.actorName ?? null };
+            return { ...row, id: String(row.id), variantId: String(row.variantId), located: Number(row.located), annulled: Number(row.annulled), unprinted: Number(row.unprinted), prints: own.length, lastPrintedAt: last?.createdAt ?? null, lastPrintedBy: last?.actorName ?? null };
         });
     }
 

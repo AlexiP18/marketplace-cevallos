@@ -478,6 +478,8 @@ export const readOnlyReception = (search: string) => (new URLSearchParams(search
 export const reprintVariantQuery = `query ReceiptReprintVariant($id: ID!) { productVariant(id: $id) { id sku product { id name customFields { codigo } } } }`;
 
 /** ECOMM-205: impresiones anteriores del ingreso, para avisar antes de reimprimir. */
+/** ECOMM-223: anota como impresas las etiquetas del PDF antes de descargarlo o imprimirlo. */
+export const confirmLabelsMutation = `mutation ConfirmMarketplaceLabels($id: ID!) { confirmMarketplaceLabels(id: $id) { labels reprint } }`;
 export const batchPrintsQuery = `query LabelBatchPrints($batchId: String!) { labelBatchPrints(batchId: $batchId) { createdAt labels actorName } }`;
 export type BatchPrint = { createdAt: string; labels: number; actorName: string };
 

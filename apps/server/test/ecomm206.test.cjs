@@ -90,12 +90,13 @@ test('ECOMM-206: falta de QR o de código de barras se avisa en un mensaje flota
 test('ECOMM-206: la vista previa lleva Descargar e Imprimir en el encabezado y «Aplicar cambios» en un pie fijo', () => {
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
     const header = page.slice(page.indexOf('data-preview-header'), page.indexOf('</DialogHeader>', page.indexOf('data-preview-header')));
-    assert.match(header, /onClick=\{downloadPdf\}><Download[^>]*\/>Descargar PDF<\/Button>/);
-    assert.match(header, /onClick=\{printPdf\}><Printer[^>]*\/>Imprimir<\/Button>/);
+    // ECOMM-223: los dos registran la impresión antes de descargar o imprimir.
+    assert.match(header, /onClick=\{\(\) => void finishPdf\('download'\)\}><Download[^>]*\/>\{finishing === 'download' \? 'Registrando…' : 'Descargar PDF'\}<\/Button>/);
+    assert.match(header, /onClick=\{\(\) => void finishPdf\('print'\)\}><Printer[^>]*\/>\{finishing === 'print' \? 'Registrando…' : 'Imprimir'\}<\/Button>/);
     const column = page.slice(page.indexOf('data-sheet-column'), page.indexOf('data-sheet-apply'));
     assert.match(column, /<div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">/, 'la configuración se desplaza');
     assert.match(page, /<div className="shrink-0 space-y-1 border-t bg-background pt-3" data-sheet-apply>/, 'el pie no se desplaza');
-    assert.equal((page.match(/>Descargar PDF</g) || []).length, 1, 'un solo botón de descarga');
+    assert.equal((page.match(/'Descargar PDF'/g) || []).length, 1, 'un solo botón de descarga');
 });
 
 test('ECOMM-206: la percha se elige leyendo su QR, escribiendo su código o en una lista con buscador', () => {

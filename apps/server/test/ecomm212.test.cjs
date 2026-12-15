@@ -9,7 +9,7 @@ const pending = require('../src/plugins/warehouse/dashboard/pending-reception');
 const grid = require('../src/plugins/footwear-catalog/dashboard/components/variant-grid');
 const { WarehouseReceptionResolver } = require('../src/plugins/warehouse/api/warehouse-reception.resolver');
 const { WarehouseReceptionService } = require('../src/plugins/warehouse/services/warehouse-reception.service');
-const { LabelPdfService } = require('../src/plugins/labeling/services/label-pdf.service');
+const { LabelPdfService, labelsPerBatch } = require('../src/plugins/labeling/services/label-pdf.service');
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -79,12 +79,11 @@ test('ECOMM-212: una hoja con varios ingresos de la misma variante los llena en 
     const ctx = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
     const base = { draft: { widthMm: 60, heightMm: 40, design: JSON.stringify({ objects: [{ data: { field: 'qr' } }, { data: { field: 'barcode' } }] }) }, layout: { paper: 'a4', columns: 1, rows: 1, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0 },
         reprintBatches: [{ variantId: '11', batch: A }, { variantId: '11', batch: B }], onlyReception: true };
+    // ECOMM-223: validar no registra; el reparto por ingreso se registra al descargar o imprimir.
     await service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 4 }] });
-    assert.deepEqual(printed, [[A, 2], [B, 2]]);
-    printed.length = 0;
+    assert.deepEqual(labelsPerBatch(4, 1, [[A, 2], [B, 2]]), [[A, 2], [B, 2]]);
     await service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 9, copiesPerPair: 2 }] });
-    assert.deepEqual(printed, [[A, 4], [B, 5]], 'con dos por par, la última etiqueta suelta no se cuenta doble');
-    printed.length = 0;
+    assert.deepEqual(labelsPerBatch(9, 2, [[A, 2], [B, 3]]), [[A, 4], [B, 5]], 'con dos por par, la última etiqueta suelta no se cuenta doble');
     await assert.rejects(service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 6 }] }), /tienen 5 pares/);
     await assert.rejects(service.validate(ctx, { ...base, items: [{ variantId: '11', quantity: 1 }], reprintBatches: [base.reprintBatches[0], base.reprintBatches[0]] }), /no son válidos/);
     assert.equal(printed.length, 0);

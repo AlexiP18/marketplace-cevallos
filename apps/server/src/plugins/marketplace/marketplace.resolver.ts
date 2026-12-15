@@ -167,6 +167,8 @@ export class MarketplaceAdminResolver {
     removeCurrentSellerPayPal(@Ctx() ctx: RequestContext) { return this.paypal.remove(ctx); }
     @Allow(Permission.ReadCatalog) @Mutation()
     generateMarketplaceLabels(@Ctx() ctx: RequestContext, @Args('input') input: any) { return this.files.labels(ctx, input); }
+    @Allow(Permission.ReadCatalog) @Transaction() @Mutation()
+    confirmMarketplaceLabels(@Ctx() ctx: RequestContext, @Args('id') id: string) { return this.files.confirmLabels(ctx, id); }
     @Allow(Permission.ReadOrder) @Mutation()
     generateMarketplaceReport(@Ctx() ctx: RequestContext, @Args('startDate') startDate: Date, @Args('endDate') endDate: Date) { return this.files.report(ctx, startDate, endDate); }
     @Allow(Permission.Authenticated) @Query()

@@ -292,19 +292,32 @@ async function main(){
         const [sibling]=await app.get(ProductVariantService).create(sellerCtx,[{productId:otherProduct.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:'Otra talla'}]}]);
         assert.equal(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3},{variantId:String(sibling.id),quantity:0}],reprintBatch:first.labelBatchId}),first.labelBatchId);
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:2},{variantId:String(sibling.id),quantity:1}],reprintBatch:first.labelBatchId}),/tiene 3 pares/);
+        // ECOMM-223: la vista previa no registra nada. Descargar o imprimir anota las etiquetas una vez; después solo el
+        // administrador las reimprime, y también queda registrado.
+        const labelCodes=app.get(LabelCodeService);
+        assert.equal((await labelCodes.prints(sellerCtx,[first.labelBatchId])).length,0,'pedir la vista previa no es imprimir');
+        const firstLabels=(await labelCodes.receiptLabels(sellerCtx,first.labelBatchId,false,3,false))!;
+        const plan={codes:firstLabels.map(label=>label.id),batches:[] as string[],prints:[[first.labelBatchId,3]] as Array<[string,number]>,reprint:false};
+        await tx(c=>labelCodes.confirmPrint(c,plan));
+        await assert.rejects(tx(c=>labelCodes.confirmPrint(c,plan)),/ya se imprimieron/,'el mismo PDF no se registra dos veces');
+        await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:1}],reprintBatch:first.labelBatchId}),/ya se imprimieron/);
+        const clerkCtx=sellerCtx.copy();(clerkCtx as any).userHasAllPermissions=(permissions:string[])=>!permissions.includes('SuperAdmin')&&!permissions.includes('UpdateSeller');
+        await assert.rejects(pdf.validate(clerkCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3}],reprintBatch:first.labelBatchId,reprint:true}),/Solo el administrador/);
+        assert.equal(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3}],reprintBatch:first.labelBatchId,reprint:true}),first.labelBatchId);
+        await tx(c=>labelCodes.confirmPrint(c,{...plan,reprint:true}));
         // ECOMM-208: sin un ingreso, Etiquetas imprime cajas de Bodega (`pairPrint`) y ya no emite códigos nuevos.
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:1}]}),/cajas registradas en Bodega/);
         const stock=(await app.get(LabelCodeService).pairStock(sellerCtx,product.id)).find(entry=>entry.variantId===String(variant.id))!;
         assert.ok(stock.boxes>0&&stock.unprinted<=stock.boxes,'cajas de la variante en Bodega');
-        assert.notEqual(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes}],pairPrint:{onlyUnprinted:false}}),first.labelBatchId);
-        await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes+1}],pairPrint:{onlyUnprinted:false}}),new RegExp(`tiene ${stock.boxes} caja`));
+        assert.notEqual(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes}],pairPrint:{onlyUnprinted:false},reprint:true}),first.labelBatchId);
+        await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes+1}],pairPrint:{onlyUnprinted:false},reprint:true}),new RegExp(`tiene ${stock.boxes} caja`));
         const toPrint=await app.get(LabelCodeService).pairLabels(sellerCtx,variant.id,false,stock.boxes);
         await app.get(LabelCodeService).markPrinted(sellerCtx,toPrint.map(label=>label.id));
         assert.equal(await app.get(LabelCodeService).pairCount(sellerCtx,variant.id,true),0,'impresas, ya no quedan cajas sin imprimir');
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:1}],pairPrint:{onlyUnprinted:true}}),/no tiene cajas sin imprimir/);
-        // ECOMM-205: cada reimpresión queda registrada con su usuario.
+        // ECOMM-205: cada impresión queda registrada con su usuario (ECOMM-223: la primera y la reimpresión).
         const prints=await app.get(LabelCodeService).prints(sellerCtx,[first.labelBatchId]);
-        assert.deepEqual(prints.map((row:any)=>row.labels),[3,3],'las dos reimpresiones aceptadas del ingreso');
+        assert.deepEqual(prints.map((row:any)=>row.labels),[3,3],'la impresión y la reimpresión del ingreso');
         assert.ok(prints.every((row:any)=>row.actorName));
 
         // 10. ECOMM-212: pares sin percha. Dos ingresos de la misma variante y stock anterior sin QR se unen, se imprimen y se rechazan.

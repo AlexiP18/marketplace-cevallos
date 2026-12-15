@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { MARKETPLACE_OPTIONS, MarketplaceOptions } from './marketplace.options';
 import { jobContext } from './job-context';
 import { LabelPdfService } from '../labeling/services/label-pdf.service';
+import { LabelCodeService, type LabelPrintPlan } from '../labeling/services/label-code.service';
 import { StatisticsExportService } from '../statistics/services/statistics-export.service';
 
 @Injectable()
@@ -14,7 +15,7 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
     private queue: Queue;
     private worker?: Worker;
     private cleanupTimer?: ReturnType<typeof setInterval>;
-    constructor(private process: ProcessContext, private labelPdf: LabelPdfService, private reports: StatisticsExportService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions) {}
+    constructor(private process: ProcessContext, private labelPdf: LabelPdfService, private reports: StatisticsExportService, @Inject(MARKETPLACE_OPTIONS) private options: MarketplaceOptions, private labelCodes: LabelCodeService) {}
     async onModuleInit() {
         await mkdir(this.options.privateFiles, { recursive: true, mode: 0o700 });
         this.queue = new Queue('marketplace-files', { connection: this.options.redisProducer ?? this.options.redis, prefix: this.options.queuePrefix, defaultJobOptions: { removeOnComplete: { age: 86400 }, removeOnFail: { age: 86400 } } });
@@ -68,7 +69,26 @@ export class MarketplaceFileService implements OnModuleInit, OnApplicationBootst
         // ECOMM-210: si el trabajo terminó después de leerlo, `owned` aún no tiene el resultado ni el motivo del fallo:
         // se respondía «completado» con `result: null`. Se vuelve a leer cuando ya se sabe que terminó.
         const job = state === 'completed' || state === 'failed' ? await this.queue.getJob(id) ?? owned : owned;
-        return { id, state, progress: typeof job.progress === 'number' ? job.progress : 0, message: job.failedReason || null, result: job.returnvalue, downloadUrl: `${this.options.apiOrigin}/admin-api/marketplace-files/${id}` };
+        // ECOMM-223: los códigos del PDF se quedan en el servidor.
+        const result = job.returnvalue && typeof job.returnvalue === 'object' ? (({ print: _codes, ...summary }) => summary)(job.returnvalue) : job.returnvalue;
+        return { id, state, progress: typeof job.progress === 'number' ? job.progress : 0, message: job.failedReason || null, result, downloadUrl: `${this.options.apiOrigin}/admin-api/marketplace-files/${id}` };
+    }
+    /**
+     * ECOMM-223: «Descargar PDF» o «Imprimir» de un PDF de etiquetas ya generado. Anota sus etiquetas como impresas y
+     * registra la impresión una sola vez por PDF; el dashboard descarga o imprime después.
+     */
+    async confirmLabels(ctx: RequestContext, id: string) {
+        await this.ownedJob(ctx, id);
+        await this.labelCodes.lockPrintJob(ctx, id);
+        const job = await this.ownedJob(ctx, id);
+        if (job.name !== 'labels' || await job.getState() !== 'completed') throw new UserInputError('El PDF de etiquetas todavía no está listo.');
+        if (job.data.confirmed) throw new UserInputError('Este PDF ya se descargó o se imprimió. Vuelve a abrir las etiquetas desde Bodega.');
+        const print = job.returnvalue?.print as LabelPrintPlan | undefined;
+        if (!print) throw new UserInputError('Este PDF se generó antes de la última actualización. Vuelve a pedir la vista previa.');
+        if (print.reprint && !ctx.userHasAllPermissions([Permission.UpdateSeller])) throw new ForbiddenError();
+        await this.labelCodes.confirmPrint(ctx, print);
+        await job.updateData({ ...job.data, confirmed: true });
+        return { labels: Number(job.returnvalue.labels), reprint: print.reprint };
     }
     async download(ctx: RequestContext, id: string) {
         const job = await this.ownedJob(ctx, id);

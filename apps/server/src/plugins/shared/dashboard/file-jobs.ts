@@ -19,7 +19,7 @@ export async function generateWorkerFile(kind: 'labels' | 'report', variables: R
         if (job.state === 'completed' && job.downloadUrl && job.result) {
             const file = await fetch(job.downloadUrl, { headers: { Authorization: `Bearer ${localStorage.getItem(LS_KEY_SESSION_TOKEN) || ''}`, 'vendure-token': localStorage.getItem(LS_KEY_SELECTED_CHANNEL_TOKEN) || '' } });
             if (!file.ok) throw new Error('No se pudo descargar el archivo del almacén.');
-            return { blob: await file.blob(), result: job.result };
+            return { id, blob: await file.blob(), result: job.result };
         }
         // Las primeras consultas, más seguidas: un lote chico termina en menos de un segundo.
         await new Promise(resolve => window.setTimeout(resolve, attempt < 5 ? 400 : 1000));

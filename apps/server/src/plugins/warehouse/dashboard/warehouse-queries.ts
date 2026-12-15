@@ -15,7 +15,7 @@ export type ShelfCell = { shelfId: string; level: number | null; column: number 
 export type ShelfProduct = { variantId: string; sku: string; variantName: string; level: number | null; column: number | null; pairs: number; picked: number; relocation: number; product: ProductInfo | null };
 export type PairListItem = { code: string; sku: string; variantName: string; state: string; location: string | null; position: string; relocationPending: boolean; updatedAt: string };
 export type SerializationRow = { shelfId: string; shelfCode: string; variantId: string; sku: string; variantName: string; onHand: number; serialized: number; pending: number };
-export type ReceiptRecord = { id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number;
+export type ReceiptRecord = { /** ECOMM-223 */ unprinted: number; id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number;
     /** ECOMM-205: veces que se imprimieron sus etiquetas, y la última impresión. */ prints: number; lastPrintedAt?: string | null; lastPrintedBy?: string | null;
     /** ECOMM-212: pares rechazados o anulados, y el ingreso unido del que forma parte. */ annulled: number; groupId: string | null; groupName: string | null; /** ECOMM-221 */ orderNumber: number; product: ProductInfo | null };
 export type ReceptionStock = { variantId: string; sku: string; count: number };
@@ -86,7 +86,7 @@ export const receiveMutation = `mutation ReceiveWarehouseStock($input: Warehouse
 export const serializeMutation = `mutation SerializeWarehouseStock($input: WarehouseSerializeInput!) { serializeWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
 export const placePairMutation = `mutation PlaceWarehousePair($input: WarehousePlacePairInput!) { placeWarehousePair(input: $input) { code variantId sku shelfCode position state alreadyThere ${productFields} } }`;
 export const serializationQuery = `query WarehouseSerializationPending { warehouseSerializationPending { shelfId shelfCode variantId sku variantName onHand serialized pending } }`;
-export const receiptsQuery = `query WarehouseReceipts($take: Int) { warehouseReceipts(take: $take) { receipts { id createdAt kind variantId sku quantity labelBatchId reason located annulled groupId groupName orderNumber prints lastPrintedAt lastPrintedBy ${productFields} } inReception { variantId sku count } } }`;
+export const receiptsQuery = `query WarehouseReceipts($take: Int) { warehouseReceipts(take: $take) { receipts { id createdAt kind variantId sku quantity labelBatchId reason located annulled unprinted groupId groupName orderNumber prints lastPrintedAt lastPrintedBy ${productFields} } inReception { variantId sku count } } }`;
 export const pendingReceptionQuery = `query WarehousePendingReception { warehousePendingReception { receipts { id createdAt variantId sku quantity pending unprinted labelBatchId reason groupId groupName orderNumber ${productFields} } legacy { variantId sourceLocationId sku sourceName onHand allocated ${productFields} } } }`;
 export const rejectPendingMutation = `mutation RejectWarehousePending($input: RejectWarehousePendingInput!) { rejectWarehousePending(input: $input) { pairs } }`;
 export const mergeReceiptsMutation = `mutation MergeWarehouseReceipts($input: MergeWarehouseReceiptsInput!) { mergeWarehouseReceipts(input: $input) { groupId groupName receipts } }`;
@@ -118,8 +118,8 @@ export function newRequestKey() {
 }
 
 /** Parámetros del enlace a Etiquetas para imprimir los QR de un ingreso (los mismos códigos, sin crear nuevos). */
-export function reprintSearch(receipt: { labelBatchId: string; variantId: string; pairs: number }) {
-    return { lote: receipt.labelBatchId, variante: receipt.variantId, pares: String(receipt.pairs) };
+export function reprintSearch(receipt: { labelBatchId: string; variantId: string; pairs: number }, reprint = false) {
+    return { lote: receipt.labelBatchId, variante: receipt.variantId, pares: String(receipt.pairs), ...(reprint ? { reimprimir: '1' } : {}) };
 }
 
 /**
