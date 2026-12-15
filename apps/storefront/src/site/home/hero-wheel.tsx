@@ -3,18 +3,9 @@
 import {useEffect, useState, type ReactNode} from 'react';
 import {PhotoWheel, type WheelPhoto} from '@/components/ui/photo-wheel';
 import {usePriceText} from '@/features/pricing/price';
+import {shuffle} from '@/lib/shuffle';
 
 export type HeroWheelProduct = {id: string; name: string; slug: string; image: string; price: number; fromPrice: boolean; currencyCode: string};
-
-/** Fisher-Yates: cada carga de la página muestra el calzado en otro orden. */
-export function shuffle<T>(list: readonly T[], random: () => number = Math.random): T[] {
-    const copy = [...list];
-    for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy;
-}
 
 /**
  * ECOMM-227: el hero con la rueda de fotos. El servidor manda un grupo de modelos (en caché) y el navegador lo baraja al

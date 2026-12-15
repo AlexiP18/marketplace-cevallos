@@ -290,6 +290,7 @@
     "STRIKE": {
       "title": "{workshop} hat einen Strike für dein Konto erfasst",
       "body": "Grund: {reason}"
-    }
+    },
+    "quietBell": "Keine neuen Hinweise. Läute die Glocke"
   }
 }

@@ -83,7 +83,7 @@
     "pendingReservation": "Existe una reserva pendiente",
     "demoOperations": "El modo demo no permite operaciones reales.",
     "cartError": "No se pudo consultar el carrito.",
-    "cartEmpty": "Tu carrito todavía está vacío.",
+    "cartEmpty": "Todavía no agregas pares. Explora el calzado de los talleres de Cevallos y elige tu talla.",
     "browseFootwear": "Explorar calzado",
     "cartReserveHelp": "La reserva de hasta 45 minutos empieza al confirmar cliente y envío. Añadir al carrito todavía no bloquea existencias.",
     "total": "Total",
@@ -176,6 +176,16 @@
     "proofCompressed": "Imagen comprimida: {from} KB → {to} KB",
     "cartShippingLater": "El envío se calcula al completar tus datos.",
     "cartShippingIncluded": "Incluye {price} de envío.",
-    "quantityOf": "Cantidad de {name}"
+    "quantityOf": "Cantidad de {name}",
+    "cartEmptyTitle": "Tu carrito está vacío",
+    "cartEmptyImage": "Una bolsa de compras vacía",
+    "proofDropHere": "Suelta tu comprobante aquí o",
+    "proofBrowse": "búscalo en tu equipo",
+    "proofDropRelease": "Suelta para cargarlo",
+    "proofTray": "Comprobante cargado",
+    "proofProgress": "Carga de {name}",
+    "proofReading": "Leyendo el archivo en este equipo…",
+    "proofReady": "Listo para enviar · {size} KB",
+    "proofRetry": "Reintentar"
   }
 }

@@ -15,6 +15,7 @@ import {Navbar} from '@/site/navigation/navbar';
 import {Footer} from "@/site/footer";
 import {ThemeProvider} from "@/site/providers/theme-provider";
 import {ShoppingExperience} from '@/features/shopping/experience';
+import {OfflineNotice} from '@/features/shopping/offline-notice';
 import {GlobalReservationTimer} from '@/features/orders/reservation-countdown';
 import {Suspense} from 'react';
 import {SITE_NAME, SITE_URL} from "@/config/metadata";
@@ -118,6 +119,8 @@ export default async function LocaleLayout({children}: {children: React.ReactNod
                         {/* usePathname() solo existe al ejecutar: dentro de Suspense no bloquea el prerender de Next. */}
                         <Suspense fallback={null}><GlobalReservationTimer/></Suspense>
                         <Toaster/>
+                        {/* ECOMM-229: aviso «Sin conexión» al perder la red. */}
+                        <OfflineNotice/>
                       </ShoppingExperience>
                     </ThemeProvider>
                 </NextIntlClientProvider>

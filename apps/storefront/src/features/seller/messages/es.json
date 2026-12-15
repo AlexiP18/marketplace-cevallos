@@ -69,7 +69,12 @@
     "quoteWhatsappLabel": "Cotizar la curva de {product} con {workshop} por WhatsApp",
     "productAskTitle": "¿Dudas sobre este modelo? Pregunta a {workshop}",
     "productAskBody": "Consulta tallas, colores o disponibilidad directamente con el taller.",
-    "whatsappWholesaleAskPrice": "¿Cuál es su precio mayorista para esta curva?"
+    "whatsappWholesaleAskPrice": "¿Cuál es su precio mayorista para esta curva?",
+    "showcaseRegion": "Modelos del taller",
+    "showcaseTabs": "Elige un modelo",
+    "showcaseView": "Ver el modelo",
+    "showcaseModel": "Modelo {n} de {total}",
+    "showcaseFrom": "Desde {price}"
   },
   "SellerRegistration": {
     "metaTitle": "Registro de Vendedor / Almacenista | Marketplace de Calzado",

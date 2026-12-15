@@ -23,6 +23,7 @@ import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
 import {RatingBadge} from '@/features/reviews/rating-badge';
 import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
 import {getWorkshop} from '../data';
+import {WorkshopShowcase} from '../showcase';
 import {safeGoogleMapsUrl, workshopContactLinks, type WorkshopContactKind} from '../contact';
 import {visibleContactLinks, workshopHeaderTheme} from '../theme';
 
@@ -172,6 +173,9 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                 queda como franja al pie de la cabecera. */}
             {theme && <span aria-hidden="true" data-workshop-accent className="absolute inset-x-0 bottom-0 h-1.5" style={{backgroundColor: theme.accent}}/>}
         </header>
+
+        {/* ECOMM-229: vitrina con modelos al azar del taller, debajo del encabezado. */}
+        <Suspense fallback={null}><WorkshopShowcase slug={workshop.slug} locale={locale} accent={theme?.accent}/></Suspense>
 
         {(about || schedule) && <section className="mb-10 grid gap-4 md:grid-cols-3" aria-label={t('aboutTitle')}>
             {about && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${schedule ? 'md:col-span-2' : 'md:col-span-3'}`}>

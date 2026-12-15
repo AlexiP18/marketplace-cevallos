@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { RollingNumber } from "@/components/ui/rolling-number";
+import { EmptyBag } from "@/components/ui/empty-bag";
 import { useCalmMotion } from "@/lib/use-calm-motion";
 import { Link } from "@/platform/i18n/navigation";
 import { catalogCart, changeCatalogCartLine, type CartOrder } from "./actions";
@@ -234,16 +235,26 @@ export function CartDrawer({
               <span className="sr-only">{t("loading")}</span>
             </div>
           ) : !order?.lines.length ? (
-            <div className="flex h-full flex-col items-center justify-center py-8 text-center">
-              <span className="mb-3 grid size-16 place-items-center rounded-2xl bg-muted text-muted-foreground" aria-hidden="true"><ShoppingBag className="size-7" /></span>
-              <p className="max-w-64 text-sm text-muted-foreground">{t("cartEmpty")}</p>
-              <Link
-                href="/search"
-                className="catalog-cta mt-4 inline-flex items-center justify-center"
-                onClick={() => setOpen(false)}
-              >
-                {t("browseFootwear")}
-              </Link>
+            <div className="flex h-full flex-col items-center justify-center py-8">
+              {/* ECOMM-229: bolsa vacía que levanta la vista al llegar a «Explorar calzado». */}
+              <EmptyBag
+                title={t("cartEmptyTitle")}
+                description={t("cartEmpty")}
+                imageLabel={t("cartEmptyImage")}
+                action={(peek) => (
+                  <Link
+                    href="/search"
+                    className="catalog-cta inline-flex items-center justify-center"
+                    onClick={() => setOpen(false)}
+                    onPointerEnter={(event) => event.pointerType === "mouse" && peek(true)}
+                    onPointerLeave={() => peek(false)}
+                    onFocus={(event) => event.currentTarget.matches(":focus-visible") && peek(true)}
+                    onBlur={() => peek(false)}
+                  >
+                    {t("browseFootwear")}
+                  </Link>
+                )}
+              />
             </div>
           ) : (
             <>

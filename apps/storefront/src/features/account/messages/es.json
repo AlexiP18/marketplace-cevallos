@@ -290,6 +290,7 @@
     "STRIKE": {
       "title": "{workshop} registró un strike en tu cuenta",
       "body": "Motivo: {reason}"
-    }
+    },
+    "quietBell": "Sin avisos nuevos. Toca la campana"
   }
 }

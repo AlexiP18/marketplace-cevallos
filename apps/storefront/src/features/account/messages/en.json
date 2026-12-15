@@ -290,6 +290,7 @@
     "STRIKE": {
       "title": "{workshop} added a strike to your account",
       "body": "Reason: {reason}"
-    }
+    },
+    "quietBell": "No new notices. Ring the bell"
   }
 }

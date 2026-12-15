@@ -8,7 +8,9 @@ const json = path => JSON.parse(read(path));
 const load = async path => import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(read(path).replace(/^import .*$/gm, '').replace(/^'use client';$/m, ''), {compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.Preserve}}).outputText.replace(/export function HeroWheel[\s\S]*$/, '')).toString('base64')}`);
 
 test('ECOMM-227: el calzado del hero se baraja en cada carga sin perder ni repetir modelos', async () => {
-    const {shuffle} = await load('site/home/hero-wheel.tsx');
+    // ECOMM-229: el barajado vive en lib/shuffle.ts y lo comparten la rueda y la vitrina del taller.
+    const {shuffle} = await load('lib/shuffle.ts');
+    assert.match(read('site/home/hero-wheel.tsx'), /import \{shuffle\} from '@\/lib\/shuffle';/);
     const list = ['a', 'b', 'c', 'd', 'e'];
     const seq = [0.9, 0.1, 0.5, 0.3];
     const out = shuffle(list, () => seq.shift() ?? 0);
