@@ -103,7 +103,7 @@ export type SelectOption = { id: string; name: string; hint?: string; colors?: G
  * ECOMM-204: lista desplegable de opción múltiple para los filtros y las columnas fijas. Sin nada marcado muestra
  * `emptyLabel`. Con `max`, las opciones sin marcar se desactivan al llegar al límite.
  */
-function MultiSelect({ label, icon, options, value, onChange, emptyLabel, max, hint }: {
+export function MultiSelect({ label, icon, options, value, onChange, emptyLabel, max, hint }: {
     label: string;
     icon?: ReactNode;
     options: SelectOption[];

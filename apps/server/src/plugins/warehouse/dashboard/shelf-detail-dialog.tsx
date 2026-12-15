@@ -1,6 +1,7 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard } from '@vendure/dashboard';
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
 import { Pencil, Printer } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { buildVocabulary, type WorkshopVocabularyValue } from '../../footwear-catalog/catalog-vocabulary';
 import { layoutSummary, positionText, shelfDiagram, type ShelfPosition } from '../shelf-layout';
 import { ShelfDesigner } from './shelf-designer';
 import { ShelfDiagram } from './shelf-diagram';
@@ -10,12 +11,13 @@ import { boxesText, leavingProducts, pendingAt, pendingProducts } from './placem
 import { filterShelfProducts, NO_SHELF_FILTERS, activeShelfFilters } from './shelf-product-filters';
 import { ShelfProductFilterBar } from './shelf-product-filter-bar';
 import { ShelfProductTable } from './shelf-product-table';
-import { shelfProductsQuery, useWarehouseQuery, type Shelf, type ShelfCell, type ShelfProduct } from './warehouse-queries';
+import { shelfProductsQuery, useWarehouseQuery, workshopVocabularyQuery, type Shelf, type ShelfCell, type ShelfProduct } from './warehouse-queries';
 
 /**
  * ECOMM-209: detalle de una percha: sus características, su diagrama y los productos que tiene, con su posición.
  * ECOMM-214: las cajas leídas se guardan con el botón del pie, y la tabla de productos tiene filtros. ECOMM-217: el
  * encabezado y el pie no se mueven, y la tabla separa las cajas leídas sin guardar de las que ya estaban en el lugar.
+ * ECOMM-224: las dos listas van en pestañas; leer una caja abre «Por guardar» y terminar de guardar abre «Ya guardadas».
  */
 export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: { shelf: Shelf; cells: ShelfCell[]; onClose: () => void; onSaved: (message: string) => void; onPrint: (shelf: Shelf) => void }) {
     const [editing, setEditing] = useState(false);
@@ -25,6 +27,9 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
     const guard = useLeaveGuard(queue, onClose);
     const { data, error, isLoading } = useWarehouseQuery<{ warehouseShelfProducts: ShelfProduct[] }>('warehouse-shelf-products', shelfProductsQuery, { shelfId: shelf.id });
     const products = data?.warehouseShelfProducts ?? [];
+    const vocabulary = useWarehouseQuery<{ workshopCatalogValues: WorkshopVocabularyValue[] }>('warehouse-workshop-vocabulary', workshopVocabularyQuery);
+    const ranges = useMemo(() => buildVocabulary(vocabulary.data?.workshopCatalogValues ?? []).ranges, [vocabulary.data]);
+    const [tab, setTab] = useState<'pending' | 'saved'>('saved');
     // Un nivel sin columnas es un solo cuadro: reúne todas las cajas del nivel.
     const atPlace = <T extends ShelfProduct>(rows: T[]) => picked ? rows.filter(row => row.level === picked.level && (picked.column == null || row.column === picked.column)) : rows;
     const inPlace = atPlace(products);
@@ -32,9 +37,11 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
     const all = [...waiting, ...inPlace];
     // Con un cuadro elegido, el nivel ya lo fija el diagrama.
     const applied = picked ? { ...filters, level: '' } : filters;
-    const shown = filterShelfProducts(inPlace, applied);
-    const shownWaiting = filterShelfProducts(waiting, applied);
+    const shown = filterShelfProducts(inPlace, applied, ranges);
+    const shownWaiting = filterShelfProducts(waiting, applied, ranges);
+    const recent = new Set(queue.recent.filter(key => key.startsWith(`${shelf.code}|`)).map(key => key.slice(shelf.code.length + 1)));
     const pairsOf = (rows: ShelfProduct[]) => rows.reduce((sum, row) => sum + row.pairs, 0);
+    const leaving = leavingProducts(queue.boxes, shelf.code);
     const diagram = shelfDiagram(shelf, cells);
     // ECOMM-216: el dibujo cuenta también las cajas leídas que esperan «Guardar».
     const pending = pendingAt(queue.boxes, shelf.code);
@@ -42,7 +49,18 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
     const variants = new Set(products.map(row => row.variantId)).size;
     const withoutQr = shelf.pairs - diagram.total;
     // ECOMM-217: pulsar el cuadro elegido no lo suelta: se pulsa para ver sus productos mientras se leen cajas.
-    const pick = (position: ShelfPosition) => setPicked({ ...position });
+    // ECOMM-224: otro lugar tiene otros productos: los filtros vuelven a empezar.
+    const pick = (position: ShelfPosition) => {
+        if (picked?.level !== position.level || picked?.column !== position.column) setFilters(NO_SHELF_FILTERS);
+        setPicked({ ...position });
+    };
+    const waitingBoxes = pairsOf(waiting);
+    const seenBoxes = useRef(waitingBoxes);
+    useEffect(() => {
+        if (waitingBoxes > seenBoxes.current) setTab('pending');
+        seenBoxes.current = waitingBoxes;
+    }, [waitingBoxes]);
+    useEffect(() => { if (queue.rounds) setTab('saved'); }, [queue.rounds]);
     const productsSection = useRef<HTMLElement>(null);
     const showProducts = () => { productsSection.current?.scrollIntoView({ block: 'start' }); productsSection.current?.focus({ preventScroll: true }); };
     const facts: Array<[string, string]> = [
@@ -53,7 +71,7 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
     ];
 
     return <Dialog open onOpenChange={open => { if (!open) guard.requestClose(); }}>
-        <DialogContent className="flex h-[94vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl" data-shelf-detail={shelf.code}>
+        <DialogContent className="flex h-[94vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(96vw,92rem)]" data-shelf-detail={shelf.code}>
             <DialogHeader className="shrink-0 border-b px-4 py-4 pr-14 sm:px-6 sm:pr-14" data-shelf-detail-header>
                 <DialogTitle className="text-2xl">{editing ? `Editar percha ${shelf.code}` : `Percha ${shelf.code}`}</DialogTitle>
                 <DialogDescription>{editing ? 'No se puede quitar un nivel o una columna que tiene cajas: muévelas antes.' : shelf.description || 'Sin descripción.'}</DialogDescription>
@@ -84,15 +102,24 @@ export function ShelfDetailDialog({ shelf, cells, onClose, onSaved, onPrint }: {
                     <section ref={productsSection} tabIndex={-1} aria-labelledby="shelf-products-title" className="min-w-0 space-y-2 lg:col-start-2 lg:row-start-2 focus:outline-none">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h3 id="shelf-products-title" className="text-base font-semibold">Productos{picked ? ` en ${positionText(picked)}` : ' de toda la percha'}</h3>
-                            {picked && <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(null)}>Ver toda la percha</Button>}
+                            {picked && <Button type="button" size="sm" variant="ghost" onClick={() => { setPicked(null); setFilters(NO_SHELF_FILTERS); }}>Ver toda la percha</Button>}
                         </div>
-                        {all.length > 1 && <ShelfProductFilterBar rows={all} filters={applied} onChange={setFilters} showLevel={!picked} />}
+                        {(all.length > 1 || activeShelfFilters(applied) > 0) && <ShelfProductFilterBar rows={all} filters={applied} onChange={setFilters} showLevel={!picked} ranges={ranges} />}
                         {activeShelfFilters(applied) > 0 && all.length > 0 && <p className="text-sm text-muted-foreground" aria-live="polite">Se muestran {pairsOf([...shownWaiting, ...shown])} de {pairsOf(all)} cajas.</p>}
                         {isLoading && <p className="text-sm text-muted-foreground" aria-busy="true">Cargando productos…</p>}
                         {Boolean(error) && <p role="alert" className="text-sm text-destructive">No se pudieron cargar los productos de la percha.</p>}
-                        {!isLoading && !error && (shown.length || shownWaiting.length
-                            ? <ShelfProductTable saved={shown} pending={shownWaiting} leaving={leavingProducts(queue.boxes, shelf.code)} showPosition={!picked} labelledBy="shelf-products-title" />
-                            : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{all.length ? 'Ninguna caja coincide con los filtros.' : picked ? 'No hay cajas en este lugar. Las que leas aparecen aquí.' : 'La percha está vacía. Pulsa un cuadro del diagrama para ubicar cajas.'}</p>)}
+                        {!isLoading && !error && <Tabs value={tab} onValueChange={value => setTab(value as 'pending' | 'saved')} className="gap-3" data-shelf-product-tabs>
+                            <TabsList className="h-auto! w-full justify-start gap-1 p-1 sm:w-auto">
+                                <TabsTrigger value="pending" className="min-h-9 px-3" data-tab-pending>Por guardar ({pairsOf(shownWaiting)})</TabsTrigger>
+                                <TabsTrigger value="saved" className="min-h-9 px-3" data-tab-saved>Ya guardadas ({pairsOf(shown)})</TabsTrigger>
+                            </TabsList>
+                            <TabsContent value="pending">{shownWaiting.length
+                                ? <ShelfProductTable kind="pending" rows={shownWaiting} leaving={leaving} recent={recent} showPosition={!picked} labelledBy="shelf-products-title" />
+                                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{waiting.length ? 'Ninguna caja leída coincide con los filtros.' : picked ? 'No hay cajas leídas para este lugar. Lee el QR de una caja y aparece aquí hasta que la guardes.' : 'No hay cajas leídas. Pulsa un cuadro del diagrama y lee el QR de las cajas que vas a guardar.'}</p>}</TabsContent>
+                            <TabsContent value="saved">{shown.length
+                                ? <ShelfProductTable kind="saved" rows={shown} leaving={leaving} recent={recent} showPosition={!picked} labelledBy="shelf-products-title" />
+                                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{inPlace.length ? 'Ninguna caja guardada coincide con los filtros.' : picked ? 'No hay cajas guardadas en este lugar.' : 'La percha está vacía. Pulsa un cuadro del diagrama para ubicar cajas.'}</p>}</TabsContent>
+                        </Tabs>}
                     </section>
                 </div>
             </div>}

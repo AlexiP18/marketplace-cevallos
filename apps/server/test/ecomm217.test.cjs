@@ -204,7 +204,8 @@ test('ECOMM-217: el modal de la percha tiene encabezado y pie fijos, y pulsar el
     assert.match(dialog, /DialogHeader className="shrink-0 /);
     assert.match(dialog, /min-h-0 min-w-0 flex-1 overflow-y-auto [^"]*" data-shelf-detail-body/);
     assert.match(dialog, /<PlacementSaveBar queue=\{queue\} onClose=\{guard\.requestClose\} \/>/);
-    assert.match(dialog, /const pick = \(position: ShelfPosition\) => setPicked\(\{ \.\.\.position \}\);/);
-    const table = read('warehouse/dashboard/shelf-product-table.tsx');
-    assert.ok(table.indexOf('data-products-pending') < table.indexOf('data-products-saved'));
+    // ECOMM-224: pulsar un cuadro sigue sin soltarlo; además vacía los filtros si es otro lugar.
+    assert.match(dialog, /const pick = \(position: ShelfPosition\) => \{[^}]*\n\s*setPicked\(\{ \.\.\.position \}\);\n\s*\};/);
+    // ECOMM-224: «Por guardar» y «Ya guardadas» son pestañas, en ese orden.
+    assert.ok(dialog.indexOf('data-tab-pending') > 0 && dialog.indexOf('data-tab-pending') < dialog.indexOf('data-tab-saved'));
 });

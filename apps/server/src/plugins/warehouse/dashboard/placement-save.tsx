@@ -1,5 +1,6 @@
 import { api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useChannel, useQueryClient } from '@vendure/dashboard';
 import { useBlocker } from '@tanstack/react-router';
+import { positionCode } from '../shelf-layout';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { showActionToast } from '../../shared/dashboard/action-toast';
@@ -32,6 +33,9 @@ export function usePlacementQueue() {
     const [reading, setReading] = useState(0);
     const [saving, setSaving] = useState(false);
     const [last, setLast] = useState<LastReading | null>(null);
+    // ECOMM-224: lo guardado mientras el modal está abierto («percha|SKU|posición») y cuántas veces terminó un guardado.
+    const [recent, setRecent] = useState<string[]>([]);
+    const [rounds, setRounds] = useState(0);
     const update = (next: QueuedBox[]) => { current.current = next; setBoxes(next); };
 
     // La última lectura se quita sola; un rechazo se queda hasta la siguiente, porque hay que resolverlo.
@@ -76,6 +80,8 @@ export function usePlacementQueue() {
         await order.current;
         const batch = [...current.current].reverse();
         const saved: QueuedBox[] = [];
+        // ECOMM-224: una consulta que salió antes de guardar volvería con la tabla vieja y taparía lo guardado.
+        await Promise.all(['warehouse-shelf-map', 'warehouse-shelf-products'].map(key => client.cancelQueries({ queryKey: [key, activeChannel?.id] })));
         for (const box of batch) {
             const { shelf, level, column } = box.target;
             try {
@@ -92,6 +98,10 @@ export function usePlacementQueue() {
             } catch (cause) { update(current.current.map(item => item === box ? { ...box, error: messageOf(cause) } : item)); }
         }
         setSaving(false); setLast(null);
+        if (saved.length) {
+            setRecent(keys => [...new Set([...saved.map(box => `${box.target.shelfCode}|${box.sku}|${positionCode(box.target)}`), ...keys])]);
+            setRounds(count => count + 1);
+        }
         void refresh();
         const failed = batch.length - saved.length;
         if (saved.length) showActionToast(`${boxesText(saved.length)} ${saved.length === 1 ? 'guardada' : 'guardadas'} en ${queueSummary([...saved].reverse())}`, 'success');
@@ -99,7 +109,7 @@ export function usePlacementQueue() {
         return failed === 0;
     }
     return {
-        boxes, reading: reading > 0, saving, last, stage, save,
+        boxes, reading: reading > 0, saving, last, stage, save, recent, rounds,
         remove: (code: string) => update(current.current.filter(box => box.code !== code)),
         clear: () => { update([]); setLast(null); },
     };

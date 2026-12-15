@@ -79,6 +79,8 @@ export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors 
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
 export const updateShelfMutation = `mutation UpdateWarehouseShelf($input: UpdateWarehouseShelfInput!) { updateWarehouseShelf(input: $input) { id levels columnsPerLevel description } }`;
 export const shelfMapQuery = `query WarehouseShelfMap { warehouseShelfMap { shelves { id code description active pairs scanCode levels columnsPerLevel } cells { shelfId level column pairs picked relocation } } }`;
+/** ECOMM-224: rangos de talla y demás valores del taller, para filtrar la percha por rango de número. */
+export const workshopVocabularyQuery = `query WarehouseWorkshopVocabulary { workshopCatalogValues { id kind value label sizeFrom sizeTo hidden removed colorCode } }`;
 export const shelfProductsQuery = `query WarehouseShelfProducts($shelfId: ID!) { warehouseShelfProducts(shelfId: $shelfId) { variantId sku variantName level column pairs picked relocation ${productFields} } }`;
 export const pairsQuery = `query WarehousePairs($filter: WarehousePairFilter) { warehousePairs(filter: $filter) { totalItems items { code sku variantName state location position relocationPending updatedAt } } }`;
 export const relocationTasksQuery = `query WarehouseRelocationTasks { warehouseRelocationTasks { code sku variantName shelfCode position since orderCode } }`;
