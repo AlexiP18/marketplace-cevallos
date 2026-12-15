@@ -1,8 +1,9 @@
-import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardAlertDefinition, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
+import { BellQuiet } from '../../shared/dashboard/bell-quiet';
 
 type Notification = { id: string; createdAt: string; kind: string; title: string; body: string; communityShipmentId: string | null; orderId: string | null; readAt: string | null };
 /** ECOMM-144: los avisos de pedidos se consultan cada 15 s, también la campana. */
@@ -21,7 +22,6 @@ const shipmentFields = 'id createdAt orderCode consolidatorChannelId isConsolida
 const listQuery = `query ShippingNotifications { shippingNotifications { id createdAt kind title body communityShipmentId orderId readAt } communityShipments { ${shipmentFields} } activeChannel { id } }`;
 // ECOMM-193: el detalle trae el estado del pedido de cada taller y el pedido del almacén activo.
 const detailQuery = `query CommunityShipment($id: ID!) { communityShipment(id: $id) { ${shipmentFields} participants { channelId orderState } ownOrderId messages { id createdAt channelId author body } } }`;
-const unreadQuery = `query UnreadShippingNotifications { unreadShippingNotifications }`;
 const markRead = `mutation MarkShippingNotificationsRead($ids: [ID!]) { markShippingNotificationsRead(ids: $ids) }`;
 const sendMessage = `mutation SendCommunityShipmentMessage($id: ID!, $body: String!) { sendCommunityShipmentMessage(id: $id, body: $body) { id } }`;
 
@@ -163,7 +163,12 @@ function NotificationsPage() {
             </CardHeader>
             <CardContent className="space-y-2">
                 {unread.length > 0 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void read(null)}>Marcar todo como leído</Button>}
-                {data.shippingNotifications.length === 0 && <p className="text-sm text-muted-foreground">No tienes avisos.</p>}
+                {data.shippingNotifications.length === 0 && <div className="flex flex-col items-center gap-2 py-6 text-center" data-notifications-empty>
+                    {/* ECOMM-230: sin avisos, la campana dormida del panel del encabezado. */}
+                    <BellQuiet label="Campana dormida: no hay avisos" className="max-w-52" />
+                    <p className="font-medium">Todo en calma</p>
+                    <p className="max-w-[40ch] text-sm text-muted-foreground">Aquí llegan las compras nuevas, los comprobantes por revisar, los pagos confirmados y los envíos comunitarios.</p>
+                </div>}
                 <ul className="space-y-2">
                     {data.shippingNotifications.map(item => <li key={item.id} className={`rounded-md border p-3 text-sm ${item.readAt ? '' : 'border-primary bg-primary/5'}`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -188,23 +193,4 @@ export const notificationsRoute: DashboardRouteDefinition = {
     navMenuItem: { sectionId: 'multivendor', id: 'warehouse-notifications', title: 'Notificaciones', icon: Bell, requiresPermission: 'ReadOrder' },
     loader: () => ({ breadcrumb: 'Notificaciones' }),
     component: NotificationsPage,
-};
-
-function NotificationsLink({ dismiss }: { dismiss: () => void }) {
-    return <Button size="sm" variant="outline" render={<Link to="/notifications" onClick={dismiss} />}>Ver notificaciones</Button>;
-}
-
-/** Aviso en la campana del dashboard cuando hay notificaciones sin leer (ECOMM-118). */
-export const unreadNotificationsAlert: DashboardAlertDefinition<number> = {
-    id: 'warehouse-unread-notifications',
-    title: count => count === 1 ? 'Tienes 1 notificación sin leer' : `Tienes ${count} notificaciones sin leer`,
-    description: 'Compras nuevas, comprobantes, pagos y envíos comunitarios. Revísalos en Multivendedor → Notificaciones.',
-    severity: 'info',
-    check: async () => {
-        try { return ((await api.query(unreadQuery)) as { unreadShippingNotifications: number }).unreadShippingNotifications; }
-        catch { return 0; }
-    },
-    shouldShow: count => count > 0,
-    recheckInterval: LIVE_MS,
-    actions: [{ component: NotificationsLink }],
 };

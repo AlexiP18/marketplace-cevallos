@@ -1,0 +1,65 @@
+/*
+ * ECOMM-230: animaciones de la campana dormida («Bell Quiet») y del enchufe («Unplugged») del dashboard, sin la
+ * librería motion: el servidor no la tiene como dependencia. Ninguna dura más de 500 ms ni se repite sola; con
+ * movimiento reducido no se mueven.
+ */
+@keyframes vq-bell-swing {
+    0% { transform: rotate(0deg); }
+    14% { transform: rotate(16deg); }
+    32% { transform: rotate(-13deg); }
+    50% { transform: rotate(9deg); }
+    68% { transform: rotate(-5deg); }
+    84% { transform: rotate(2deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes vq-bell-wave {
+    0% { opacity: 0; translate: 0 0; }
+    40% { opacity: 1; }
+    100% { opacity: 0; translate: var(--vq-wave-x, 6px) 0; }
+}
+
+@keyframes vq-spark {
+    0% { opacity: 0; scale: 0.5; }
+    25% { opacity: 1; scale: 1.1; }
+    50% { opacity: 0.2; scale: 0.8; }
+    75% { opacity: 1; scale: 1; }
+    100% { opacity: 0; scale: 0.6; }
+}
+
+.vq-bell[data-ringing='true'] .vq-bell-body {
+    animation: vq-bell-swing 500ms ease-out;
+    transform-box: view-box;
+    transform-origin: 200px 42px;
+}
+
+.vq-bell .vq-bell-wave { opacity: 0; }
+.vq-bell[data-ringing='true'] .vq-bell-wave {
+    animation: vq-bell-wave 400ms ease-out both;
+}
+
+.vq-bell .vq-bell-eye { transition: opacity 120ms ease-out; }
+.vq-bell .vq-bell-z { transition: opacity 200ms ease-out, translate 200ms ease-out; }
+.vq-bell[data-awake='true'] .vq-bell-z { opacity: 0; translate: 0 -6px; transition-delay: 0ms; }
+
+.vq-plug-head {
+    transition: transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.vq-plug-cable {
+    transition: d 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.vq-spark {
+    animation: vq-spark 450ms ease-out 800ms both;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vq-bell[data-ringing='true'] .vq-bell-body,
+    .vq-bell[data-ringing='true'] .vq-bell-wave,
+    .vq-spark { animation: none; }
+    .vq-bell .vq-bell-z,
+    .vq-plug-head,
+    .vq-plug-cable { transition: none; }
+    .vq-spark { opacity: 0; }
+}
