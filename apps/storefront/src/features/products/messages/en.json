@@ -122,6 +122,13 @@
     "sizeAskHint": "Ask {workshop} which sizes they have or whether they can make yours.",
     "sizeAskWhatsapp": "Ask on WhatsApp",
     "sizeAskMessage": "Hi {workshop}, I saw “{product}” on CalzArte and I am looking for size {size}. Which sizes do you have available?",
-    "optionDeselectHint": "Click again to remove this option"
+    "optionDeselectHint": "Click again to remove this option",
+    "descriptionLabel": "Product description",
+    "fewLeft": "{count, plural, one {# pair left} other {# pairs left}}",
+    "maxReached": "{count, plural, one {This is the only pair left in this combination.} other {These are the # pairs left in this combination.}}",
+    "cartHasAll": "{count, plural, one {Your cart already has the only pair left in this combination.} other {Your cart already has the # pairs left in this combination.}} Pick another size or colour.",
+    "allInCart": "Already all in your cart",
+    "limitedTitle": "{count, plural, one {Only # pair was left} other {Only # pairs were left}}",
+    "limitedDescription": "{count, plural, one {We added # pair of {name} to your cart.} other {We added # pairs of {name} to your cart.}} Availability has been updated."
   }
 }

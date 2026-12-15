@@ -9,8 +9,12 @@ import {setAuthToken} from '@/platform/vendure/auth-token';
 import {getActiveCustomer} from '@/features/account/customer';
 import {cartErrorMessage, INSUFFICIENT_STOCK_ERROR} from '@/features/cart/cart-error';
 
+/**
+ * ECOMM-225: `limited` dice cuántos pares agregó Vendure cuando se pidieron más de los que quedaban: los agrega igual
+ * y responde `InsufficientStockError` con esa cantidad.
+ */
 export type AddToCartResult =
-    | {success: true; order: unknown}
+    | {success: true; order: unknown; limited?: number}
     | {success: false; error?: string; requiresLogin?: true; soldOut?: true};
 
 /** Solo los clientes registrados compran (ECOMM-69): sin sesión no se toca el carrito y la tienda pide iniciar sesión. */
@@ -35,6 +39,11 @@ export async function addToCart(variantId: string, quantity = 1): Promise<AddToC
             return {success: true, order: result.data.addItemToOrder};
         }
         const error = result.data.addItemToOrder;
+        if ('quantityAvailable' in error && typeof error.quantityAvailable === 'number' && error.quantityAvailable > 0) {
+            updateTag('cart');
+            updateTag('active-order');
+            return {success: true, order: null, limited: error.quantityAvailable};
+        }
         return {success: false, error: await cartErrorMessage(error), ...('errorCode' in error && error.errorCode === INSUFFICIENT_STOCK_ERROR && {soldOut: true as const})};
     } catch {
         return {success: false, error: t('failedAddToCart')};

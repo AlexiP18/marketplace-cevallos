@@ -20,6 +20,7 @@ import { VariantSkuSubscriber } from './services/variant-sku.subscriber';
 import { CatalogAttribute } from './services/catalog-attribute';
 import { PublicCatalogService } from './services/public-catalog.service';
 import { FootwearFiltersResolver } from './api/footwear-filters.resolver';
+import { VariantStockResolver } from './api/variant-stock.resolver';
 import gql from 'graphql-tag';
 import { footwearFiltersSchema, footwearShopApiSchema, workshopVocabularyAdminSchema } from './api/footwear-catalog.graphql';
 import { footwearCategoryFilter } from './footwear-category.filter';
@@ -31,7 +32,7 @@ import { ProductCompletenessSubscriber } from './services/product-completeness.s
     entities: [MarketplaceHiddenProduct, WorkshopCatalogValue, FootwearCombinationChoice],
     providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService, WorkshopVocabularyService, ProductCodeService, ProductCompletenessSubscriber, PriceTaxService, VariantGridService, CombinationChoiceService, VariantRemovalSubscriber],
     exports: [CatalogAttribute, WorkshopVocabularyService],
-    shopApiExtensions: { schema: footwearShopApiSchema, resolvers: [FootwearFiltersResolver] },
+    shopApiExtensions: { schema: footwearShopApiSchema, resolvers: [FootwearFiltersResolver, VariantStockResolver] },
     adminApiExtensions: { schema: gql`${footwearFiltersSchema} ${workshopVocabularyAdminSchema}`, resolvers: [WorkshopVocabularyResolver, PriceTaxResolver, ProductCodeResolver, VariantGridResolver, CombinationChoiceResolver] },
     dashboard: './dashboard/index.tsx',
     configuration: config => {

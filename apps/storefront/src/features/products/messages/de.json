@@ -122,6 +122,13 @@
     "sizeAskHint": "Frag {workshop}, welche Größen es gibt oder ob deine angefertigt werden kann.",
     "sizeAskWhatsapp": "Per WhatsApp fragen",
     "sizeAskMessage": "Hallo {workshop}, ich habe „{product}“ auf CalzArte gesehen und suche Größe {size}. Welche Größen habt ihr verfügbar?",
-    "optionDeselectHint": "Erneut klicken, um diese Option zu entfernen"
+    "optionDeselectHint": "Erneut klicken, um diese Option zu entfernen",
+    "descriptionLabel": "Produktbeschreibung",
+    "fewLeft": "{count, plural, one {Noch # Paar} other {Noch # Paare}}",
+    "maxReached": "{count, plural, one {Das ist das einzige verbleibende Paar dieser Kombination.} other {Das sind die # verbleibenden Paare dieser Kombination.}}",
+    "cartHasAll": "{count, plural, one {Dein Warenkorb enthält bereits das einzige verbleibende Paar dieser Kombination.} other {Dein Warenkorb enthält bereits die # verbleibenden Paare dieser Kombination.}} Wähle eine andere Größe oder Farbe.",
+    "allInCart": "Bereits alles im Warenkorb",
+    "limitedTitle": "{count, plural, one {Nur noch # Paar verfügbar} other {Nur noch # Paare verfügbar}}",
+    "limitedDescription": "{count, plural, one {Wir haben # Paar {name} in deinen Warenkorb gelegt.} other {Wir haben # Paare {name} in deinen Warenkorb gelegt.}} Die Verfügbarkeit wurde aktualisiert."
   }
 }

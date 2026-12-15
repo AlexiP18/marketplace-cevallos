@@ -26,7 +26,7 @@
     "failedPasswordReset": "No se pudo solicitar el restablecimiento de contraseña",
     "verificationTokenRequired": "Se necesita el código de verificación",
     "failedAddToCart": "No se pudo agregar el producto al carrito",
-    "insufficientStock": "Ya no quedan pares de esta combinación: otro comprador los reservó. Elige otra talla o color; actualizamos la disponibilidad.",
+    "insufficientStock": "Ya no quedan pares de esta combinación. Elige otra talla o color; actualizamos la disponibilidad.",
     "pendingPaymentCart": "Tu carrito tiene un pedido reservado que espera el pago. Termina de pagar o de enviar el comprobante en «Finalizar compra» y luego podrás seguir comprando.",
     "phoneRequired": "Ingresa tu celular: es obligatorio.",
     "ecuadorId": {

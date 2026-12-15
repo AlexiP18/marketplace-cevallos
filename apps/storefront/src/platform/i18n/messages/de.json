@@ -26,7 +26,7 @@
     "failedPasswordReset": "Passwort-Zurücksetzung konnte nicht angefordert werden",
     "verificationTokenRequired": "Bestätigungs-Token ist erforderlich",
     "failedAddToCart": "Artikel konnte nicht zum Warenkorb hinzugefügt werden",
-    "insufficientStock": "Von dieser Kombination sind keine Paare mehr verfügbar: Ein anderer Kunde hat sie reserviert. Wähle eine andere Größe oder Farbe; die Verfügbarkeit wurde aktualisiert.",
+    "insufficientStock": "Von dieser Kombination sind keine Paare mehr verfügbar. Wähle eine andere Größe oder Farbe; die Verfügbarkeit wurde aktualisiert.",
     "pendingPaymentCart": "Dein Warenkorb enthält eine reservierte Bestellung, die auf die Zahlung wartet. Schließe die Zahlung oder den Beleg an der Kasse ab, dann kannst du weiter einkaufen.",
     "phoneRequired": "Gib deine Mobilnummer ein: Sie ist erforderlich.",
     "ecuadorId": {

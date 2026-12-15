@@ -1,4 +1,6 @@
 import {graphql} from '@/platform/vendure/graphql';
+import {parse} from 'graphql';
+import type {TadaDocumentNode} from 'gql.tada';
 
 export const ProductCardFragment = graphql(`
     fragment ProductCard on SearchResult {
@@ -75,17 +77,21 @@ export const GetProductDetailQuery = graphql(`
     }
 `);
 
-/** ECOMM-171: disponibilidad al momento; la ficha guarda el resto del producto en caché por horas. */
-export const GetProductStockQuery = graphql(`
+/**
+ * ECOMM-171: disponibilidad al momento; la ficha guarda el resto del producto en caché por horas. ECOMM-225: también los
+ * pares que se pueden comprar (`saleableQuantity`, campo propio de la Shop API que el esquema de ejemplo no tiene).
+ */
+export const GetProductStockQuery = parse(`
     query GetProductStock($slug: String!) {
         product(slug: $slug) {
             variants {
                 id
                 stockLevel
+                saleableQuantity
             }
         }
     }
-`);
+`) as unknown as TadaDocumentNode<{product: {variants: Array<{id: string; stockLevel: string; saleableQuantity: number}>} | null}, {slug: string}>;
 
 export const FeaturedProductsQuery = graphql(`
     query FeaturedProducts($input: SearchInput!) {
