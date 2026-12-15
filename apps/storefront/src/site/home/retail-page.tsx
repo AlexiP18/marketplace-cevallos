@@ -7,6 +7,7 @@ import {FeaturedProducts} from '@/features/products/featured-products';
 import {SITE_NAME, SITE_URL, buildCanonicalUrl} from "@/config/metadata";
 import {CategoryNavigation} from './category-navigation';
 import {HoverFeatures} from './hover-features';
+import {WorkshopTicker} from './workshop-ticker';
 import {WorkshopDirectory} from '@/features/seller/discovery';
 import {Truck, PackageCheck, Footprints} from 'lucide-react';
 import {Link} from '@/platform/i18n/navigation';
@@ -62,6 +63,8 @@ export default async function Home() {
 
     return <div>
         <HeroSection/>
+        {/* ECOMM-227: los talleres en una cinta de logos, justo bajo el hero. */}
+        <Suspense><WorkshopTicker/></Suspense>
         <Suspense><CategoryNavigation/></Suspense>
         <Suspense><FeaturedProducts/></Suspense>
         {/* ECOMM-213: tres accesos con efecto al pasar el cursor o enfocar; cada uno lleva a lo que describe. */}
