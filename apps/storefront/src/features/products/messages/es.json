@@ -122,6 +122,13 @@
     "sizeAskHint": "Pregunta a {workshop} qué números tiene o si puede hacer el tuyo.",
     "sizeAskWhatsapp": "Preguntar por WhatsApp",
     "sizeAskMessage": "Hola {workshop}, vi «{product}» en CalzArte y busco el número {size}. ¿Qué números tienen disponibles?",
-    "optionDeselectHint": "Vuelve a hacer clic para quitar esta opción"
+    "optionDeselectHint": "Vuelve a hacer clic para quitar esta opción",
+    "descriptionLabel": "Descripción del producto",
+    "fewLeft": "{count, plural, one {Queda # par} other {Quedan # pares}}",
+    "maxReached": "{count, plural, one {Es el único par que queda de esta combinación.} other {Son los # pares que quedan de esta combinación.}}",
+    "cartHasAll": "{count, plural, one {Ya tienes en tu carrito el único par que queda de esta combinación.} other {Ya tienes en tu carrito los # pares que quedan de esta combinación.}} Elige otra talla o color.",
+    "allInCart": "Ya está todo en tu carrito",
+    "limitedTitle": "{count, plural, one {Solo quedaba # par} other {Solo quedaban # pares}}",
+    "limitedDescription": "{count, plural, one {Agregamos # par de {name} a tu carrito.} other {Agregamos # pares de {name} a tu carrito.}} Actualizamos la disponibilidad."
   }
 }

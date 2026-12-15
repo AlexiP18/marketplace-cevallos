@@ -2,7 +2,9 @@
 
 import {primeFeedback, playFeedback} from '@/features/shopping/preferences';
 import {SaveProductButton} from '@/features/shopping/widgets';
-import {safeHtml} from '@/lib/safe-html';
+import {ProductDescription} from '@/features/products/components/product-description';
+import {clampQuantity, MAX_ORDER_QUANTITY, orderLimit, quantityInCart} from '@/features/products/order-quantity';
+import {catalogCart} from '@/features/catalog/actions';
 
 import {useEffect, useMemo, useState, useTransition} from 'react';
 import {useSearchParams} from 'next/navigation';
@@ -16,7 +18,7 @@ import {optionGroupKind, swatchBackground, swatchColors, type OptionColor, type 
 import {addToCart} from '@/features/products/add-to-cart';
 import {useLoginRequired} from '@/features/authentication/login-required';
 import {toast} from 'sonner';
-import {useQueryClient} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {Price} from '@/features/pricing/price';
 import {useLocale, useTranslations} from 'next-intl';
 import {SizeGuidePanel} from '@/features/products/size-guide-panel';
@@ -37,6 +39,8 @@ interface ProductInfoProps {
             sku: string;
             priceWithTax: number;
             stockLevel: string;
+            /** ECOMM-225: pares que se pueden comprar ahora; sin dato, el servidor valida al agregar. */
+            saleableQuantity?: number | null;
             options: Array<{
                 id: string;
                 code: string;
@@ -142,6 +146,14 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
         setQuantity(1);
     }, [selectedVariant?.id]);
 
+    // ECOMM-225: el contador no pasa de los pares que quedan, descontando los que ya están en el carrito.
+    const cart = useQuery({queryKey: ['catalog-cart'], queryFn: catalogCart});
+    const inCart = quantityInCart(cart.data?.lines, selectedVariant?.id);
+    const limit = orderLimit(selectedVariant?.saleableQuantity, inCart);
+    useEffect(() => {
+        setQuantity(current => clampQuantity(current, limit.remaining));
+    }, [limit.remaining]);
+
     const handleOptionChange = (groupId: string, optionId: string) => {
         const deselecting = selectedOptions[groupId] === optionId;
         if (!deselecting && !selectableOptionIds.has(optionId)) return;
@@ -173,6 +185,14 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                 requireLogin();
                 return;
             }
+            if (result.success && result.limited) {
+                // ECOMM-225: quedaban menos pares de los pedidos; Vendure agregó los que había.
+                void queryClient.invalidateQueries({queryKey: ['catalog-cart']});
+                playFeedback('error');
+                toast.warning(t('limitedTitle', {count: result.limited}), {description: t('limitedDescription', {count: result.limited, name: product.name})});
+                router.refresh();
+                return;
+            }
             if (result.success) {
                 // ECOMM-115: el contador del encabezado se actualiza al instante, sin esperar su consulta periódica.
                 void queryClient.invalidateQueries({queryKey: ['catalog-cart']});
@@ -196,7 +216,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
     };
 
     const isInStock = selectedVariant && selectedVariant.stockLevel !== 'OUT_OF_STOCK';
-    const canAddToCart = selectedVariant && isInStock;
+    const canAddToCart = selectedVariant && isInStock && limit.remaining > 0;
     const displayPrice = selectedVariant?.priceWithTax ?? (product.variants.length ? Math.min(...product.variants.map(v => v.priceWithTax)) : null);
 
     return (
@@ -215,9 +235,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             <Separator />
 
             {/* Product Description */}
-            <div className="product-description max-w-none text-sm leading-relaxed text-muted-foreground">
-                <div dangerouslySetInnerHTML={{__html: safeHtml(product.description)}}/>
-            </div>
+            <ProductDescription html={product.description}/>
 
             {/* Option Groups */}
             {product.optionGroups.length > 0 && (
@@ -313,10 +331,12 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             {/* Stock Status */}
             {selectedVariant && (
                 <div className="text-sm">
-                    {isInStock ? (
+                    {isInStock && limit.cartHasAll ? (
+                        <p className="font-medium" role="status" data-cart-has-all>{t('cartHasAll', {count: inCart})}</p>
+                    ) : isInStock ? (
                         <span className="inline-flex items-center gap-1.5 font-medium text-green-700 dark:text-green-400">
                             <span className="h-2 w-2 rounded-full bg-green-700 dark:bg-green-400" />
-                            {t('inStock')}
+                            {limit.few ? t('fewLeft', {count: limit.remaining}) : t('inStock')}
                         </span>
                     ) : (
                         <span className="inline-flex items-center gap-1.5 text-destructive font-medium">
@@ -348,8 +368,8 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('increaseQuantity')}
-                            disabled={!canAddToCart || isPending || quantity >= 99}
-                            onClick={() => setQuantity(current => Math.min(99, current + 1))}
+                            disabled={!canAddToCart || isPending || quantity >= Math.min(MAX_ORDER_QUANTITY, limit.remaining)}
+                            onClick={() => setQuantity(current => Math.min(MAX_ORDER_QUANTITY, limit.remaining, current + 1))}
                         >
                             <Plus className="size-4" aria-hidden="true"/>
                         </Button>
@@ -375,10 +395,13 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                     ? t('selectOptions')
                                     : !isInStock
                                         ? t('outOfStock')
-                                        : t('addToCart')}
+                                        : limit.cartHasAll
+                                            ? t('allInCart')
+                                            : t('addToCart')}
                         </>
                     )}
                 </Button>
+                {canAddToCart && quantity >= limit.remaining && limit.remaining < MAX_ORDER_QUANTITY && <p className="text-xs text-muted-foreground" aria-live="polite" data-quantity-max>{t('maxReached', {count: limit.remaining})}</p>}
                 {loginDialog}
             </div>
 

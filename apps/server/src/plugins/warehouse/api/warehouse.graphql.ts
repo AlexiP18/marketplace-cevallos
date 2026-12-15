@@ -41,9 +41,12 @@ export const warehouseAdminApi = gql`
         id: ID! createdAt: DateTime! type: String! quantity: Int! sku: String! modelCode: String variantId: ID!
         orderLineId: ID locationCode: String! actorUserId: ID actorName: String operation: String reason: String reasonCode: String
         onHandAfter: Int! allocatedAfter: Int!
+        "ECOMM-226: número del movimiento en el almacén, tipo (operación de Bodega o tipo de Vendure), área (ENTRADA, SALIDA, AJUSTE o INTERNO), y de dónde a dónde va."
+        sequence: Int! kind: String! area: String! origin: String! destination: String!
     }
+    type WarehouseKardexAreaCount { area: String! count: Int! }
     type WarehouseScanLookup { variantId: ID! sku: String! variantName: String! source: String! "ECOMM-200: estado y percha del par del QR; vacíos para un código de barras con el SKU o un QR sin par." pairState: String pairShelfCode: String "ECOMM-207: QR de la caja leída (por su QR o su código de barras corto)." pairCode: String "ECOMM-214: posición en la percha, ficha del calzado y motivo por el que no se puede llevar a una percha (vacío si se puede)." pairPosition: String relocationPending: Boolean! product: WarehouseProductInfo placementError: String }
-    type WarehouseKardex { totalItems: Int! items: [WarehouseKardexEntry!]! }
+    type WarehouseKardex { totalItems: Int! items: [WarehouseKardexEntry!]! "ECOMM-226: movimientos por área con los demás filtros, para las pestañas." areaCounts: [WarehouseKardexAreaCount!]! }
     type WarehouseKardexActor { id: ID! name: String! }
     type WarehouseDispatchDocument { id: ID! createdAt: DateTime! kind: String! fileName: String! mimeType: String! size: Int! }
     type WarehouseDispatchCarrier { id: ID! name: String! kind: String! trackingUrl: String! }
@@ -89,7 +92,7 @@ export const warehouseAdminApi = gql`
     input WarehouseMoveInput { variantId: ID! fromShelfId: ID! toShelfId: ID! quantity: Int! reason: String! }
     "ECOMM-200: shelfId solo hace falta para un QR sin par; con par se usa la percha donde está registrado."
     input WarehouseScanInput { orderLineId: ID! shelfId: ID code: String! }
-    input WarehouseKardexFilter { from: String to: String type: String sku: String userId: ID skip: Int take: Int }
+    input WarehouseKardexFilter { from: String to: String type: String "ECOMM-226" kind: String area: String sku: String userId: ID skip: Int take: Int }
     "ECOMM-158: trabajo pendiente del almacén activo: comprobantes por revisar, pedidos pagados por alistar y alistados por despachar."
     type WarehousePendingWork { toReview: Int! toPick: Int! toDispatch: Int! }
     "ECOMM-202: batchId es el lote de los QR nuevos, para imprimirlos desde Etiquetas; repeated indica que la solicitud ya se había hecho."

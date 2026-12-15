@@ -94,6 +94,10 @@ export const footwearShopSchema = gql`
         footwearFilterValues(collectionSlug: String, workshop: String): FootwearFilterValues!
         calzarteCatalog(input: SearchInput!): CalzarteCatalog!
     }
+    extend type ProductVariant {
+        "ECOMM-225: pares que se pueden comprar ahora (existencias menos reservas), de 0 a 99. Sin control de inventario, 99."
+        saleableQuantity: Int!
+    }
 `;
 
 /** Esquema completo de la API de tienda (Vendure admite un único documento por extensión). */

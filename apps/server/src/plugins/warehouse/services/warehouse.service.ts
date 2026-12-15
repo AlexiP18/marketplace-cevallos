@@ -34,6 +34,7 @@ import { WarehouseDispatchDocument } from '../entities/warehouse-dispatch-docume
 import { DISPATCH_DOCUMENT_LABELS, DISPATCH_DOCUMENT_LIMITS, missingDispatchDocuments, validateDispatchDocument } from './dispatch-document';
 import { MarketplaceShippingService } from '../../shipping/services/marketplace-shipping.service';
 import { CommunityShipmentService } from '../../shipping/services/community-shipment.service';
+import { isKardexArea, KARDEX_AREAS, kardexAreaSql, kardexKind, kardexRoute, placeName } from '../kardex-movements';
 
 type ShelfInput = { code: string; description?: string; sourceLocationId?: ID; levels?: number | null; columnsPerLevel?: number[] | null };
 type ShelfUpdateInput = { id: ID; description?: string | null; levels: number; columnsPerLevel?: number[] | null };
@@ -1226,17 +1227,26 @@ export class WarehouseService {
         return { id: saved.id, scanned: scanned + 1, expected, shelfCode: shelf.code, repeated: false };
     }
 
-    async kardex(ctx: RequestContext, filter: { from?: string; to?: string; type?: string; sku?: string; userId?: ID; skip?: number; take?: number }) {
+    /**
+     * ECOMM-226: cada movimiento lleva su número dentro del almacén (`sequence`, por fecha y id), su tipo y su área
+     * (`kardex-movements.ts`), y de dónde a dónde va. `areaCounts` cuenta por área con los demás filtros, para las
+     * pestañas. Origen y destino se buscan solo para las filas de la página.
+     */
+    async kardex(ctx: RequestContext, filter: { from?: string; to?: string; type?: string; kind?: string; area?: string; sku?: string; userId?: ID; skip?: number; take?: number }) {
         const profile = await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO', 'DESPACHADOR']);
         const skip = Math.min(1000000, Math.max(0, Number(filter.skip) || 0));
         const take = Math.min(100, Math.max(1, Number(filter.take) || 30));
         const params: unknown[] = [profile.channel.id];
         const predicates: string[] = [];
+        const key = `COALESCE(note."operation", m."type")`;
         if (filter.from) { params.push(filter.from); predicates.push(`m."createdAt" >= $${params.length}::timestamptz`); }
         if (filter.to) { params.push(filter.to); predicates.push(`m."createdAt" < ($${params.length}::date + interval '1 day')`); }
         if (filter.type) { params.push(filter.type); predicates.push(`m."type" = $${params.length}`); }
+        if (filter.kind) { params.push(filter.kind); predicates.push(`${key} = $${params.length}`); }
         if (filter.sku) { params.push(`%${filter.sku.trim()}%`); predicates.push(`(v."sku" ILIKE $${params.length} OR product."customFieldsCodigo" ILIKE $${params.length})`); }
         if (filter.userId) { params.push(Number(filter.userId)); predicates.push(`note."actorUserId" = $${params.length}`); }
+        let inArea = 'TRUE';
+        if (isKardexArea(filter.area)) { params.push(filter.area); inArea = `base."area" = $${params.length}`; }
         params.push(take, skip);
         const rows = await this.connection.getRepository(ctx, WarehouseMovementNote).query(`
             -- ECOMM-188: Vendure guarda las ventas en negativo; -ABS() las resta del saldo físico y del reservado.
@@ -1244,37 +1254,83 @@ export class WarehouseService {
                 SELECT movement.*, COALESCE(SUM(CASE movement."type" WHEN 'ADJUSTMENT' THEN movement."quantity" WHEN 'SALE' THEN -ABS(movement."quantity") WHEN 'CANCELLATION' THEN movement."quantity" ELSE 0 END)
                     OVER (PARTITION BY movement."productVariantId", movement."stockLocationId" ORDER BY movement."createdAt" DESC, movement."id" DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS later_physical,
                     COALESCE(SUM(CASE movement."type" WHEN 'ALLOCATION' THEN movement."quantity" WHEN 'RELEASE' THEN -movement."quantity" WHEN 'SALE' THEN -ABS(movement."quantity") ELSE 0 END)
-                    OVER (PARTITION BY movement."productVariantId", movement."stockLocationId" ORDER BY movement."createdAt" DESC, movement."id" DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS later_allocated
+                    OVER (PARTITION BY movement."productVariantId", movement."stockLocationId" ORDER BY movement."createdAt" DESC, movement."id" DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS later_allocated,
+                    -- ECOMM-226: número del movimiento en este almacén. Los movimientos no se borran, así que no cambia.
+                    ROW_NUMBER() OVER (ORDER BY movement."createdAt", movement."id") AS sequence
                 FROM "stock_movement" movement
                 -- Auditoría P1: solo las ubicaciones del almacén, antes de las ventanas. Las ventanas van por variante y
                 -- ubicación, así que filtrar aquí no cambia los saldos y evita recorrer los movimientos de todos los talleres.
                 WHERE movement."stockLocationId" IN (SELECT "stockLocationId" FROM "stock_location_channels_channel" WHERE "channelId" = $1)
+            ), base AS MATERIALIZED (
+                SELECT m."id", m."createdAt", m."type", m."quantity", m.sequence, ${key} AS "kind", ${kardexAreaSql(key)} AS "area",
+                    v."sku", product."customFieldsCodigo" AS "modelCode", m."productVariantId" AS "variantId", m."orderLineId", m."stockLocationId",
+                    -- ECOMM-226: sin percha, el nombre corto de la ubicación («RECEPCION», no «taller / RECEPCION»).
+                    COALESCE(shelf."code", regexp_replace(location."name", '^.*/ *', '')) AS "locationCode",
+                    note."actorUserId", COALESCE(NULLIF(TRIM(CONCAT_WS(' ', admin."firstName", admin."lastName")), ''), actor."identifier", 'Sistema') AS "actorName",
+                    note."operation", note."reason", note."reasonCode",
+                    COALESCE(level."stockOnHand", 0) - m.later_physical AS "onHandAfter",
+                    COALESCE(level."stockAllocated", 0) - m.later_allocated AS "allocatedAfter"
+                FROM history m
+                JOIN "stock_location" location ON location."id" = m."stockLocationId"
+                JOIN "stock_location_channels_channel" lc ON lc."stockLocationId" = location."id" AND lc."channelId" = $1
+                JOIN "product_variant" v ON v."id" = m."productVariantId"
+                JOIN "product" product ON product."id" = v."productId"
+                LEFT JOIN "stock_level" level ON level."stockLocationId" = m."stockLocationId" AND level."productVariantId" = m."productVariantId"
+                LEFT JOIN "warehouse_shelf" shelf ON shelf."stockLocationId" = location."id" AND shelf."channelId" = $1
+                LEFT JOIN "warehouse_movement_note" note ON note."stockMovementId" = m."id"
+                LEFT JOIN "administrator" admin ON admin."userId" = note."actorUserId"
+                LEFT JOIN "user" actor ON actor."id" = note."actorUserId"
+                ${predicates.length ? `WHERE ${predicates.join(' AND ')}` : ''}
+            ), page AS (
+                SELECT * FROM base WHERE ${inArea} ORDER BY "createdAt" DESC, "id" DESC LIMIT $${params.length - 1} OFFSET $${params.length}
             )
-            SELECT m."id", m."createdAt", m."type", m."quantity", v."sku", product."customFieldsCodigo" AS "modelCode", m."productVariantId" AS "variantId",
-                m."orderLineId", COALESCE(shelf."code", location."name") AS "locationCode",
-                note."actorUserId", COALESCE(NULLIF(TRIM(CONCAT_WS(' ', admin."firstName", admin."lastName")), ''), actor."identifier", 'Sistema') AS "actorName",
-                note."operation", note."reason", note."reasonCode",
-                COALESCE(level."stockOnHand", 0) - m.later_physical AS "onHandAfter",
-                COALESCE(level."stockAllocated", 0) - m.later_allocated AS "allocatedAfter",
-                COUNT(*) OVER() AS "totalItems"
-            FROM history m
-            JOIN "stock_location" location ON location."id" = m."stockLocationId"
-            JOIN "stock_location_channels_channel" lc ON lc."stockLocationId" = location."id" AND lc."channelId" = $1
-            JOIN "product_variant" v ON v."id" = m."productVariantId"
-            JOIN "product" product ON product."id" = v."productId"
-            LEFT JOIN "stock_level" level ON level."stockLocationId" = m."stockLocationId" AND level."productVariantId" = m."productVariantId"
-            LEFT JOIN "warehouse_shelf" shelf ON shelf."stockLocationId" = location."id" AND shelf."channelId" = $1
-            LEFT JOIN "warehouse_movement_note" note ON note."stockMovementId" = m."id"
-            LEFT JOIN "administrator" admin ON admin."userId" = note."actorUserId"
-            LEFT JOIN "user" actor ON actor."id" = note."actorUserId"
-            ${predicates.length ? `WHERE ${predicates.join(' AND ')}` : ''}
-            ORDER BY m."createdAt" DESC, m."id" DESC LIMIT $${params.length - 1} OFFSET $${params.length}
+            SELECT (SELECT count(*) FROM base WHERE ${inArea})::int AS "totalItems",
+                (SELECT COALESCE(jsonb_object_agg(c."area", c.n), '{}'::jsonb) FROM (SELECT "area", count(*)::int AS n FROM base GROUP BY "area") c) AS "areaCounts",
+                page.*, ord."code" AS "orderCode", counterpart."code" AS "counterpartCode", receipt."name" AS "receiptName"
+            FROM (SELECT 1) one
+            LEFT JOIN page ON TRUE
+            LEFT JOIN "order_line" line ON line."id" = page."orderLineId"
+            LEFT JOIN "order" ord ON ord."id" = line."orderId"
+            -- Un traslado guarda la salida y la entrada en la misma transacción: misma variante y misma fecha.
+            LEFT JOIN LATERAL (
+                SELECT COALESCE(other_shelf."code", regexp_replace(other_location."name", '^.*/ *', '')) AS "code"
+                FROM "stock_movement" other
+                JOIN "warehouse_movement_note" other_note ON other_note."stockMovementId" = other."id"
+                    AND other_note."operation" = CASE page."kind" WHEN 'TRASLADO_SALIDA' THEN 'TRASLADO_ENTRADA' ELSE 'TRASLADO_SALIDA' END
+                JOIN "stock_location" other_location ON other_location."id" = other."stockLocationId"
+                LEFT JOIN "warehouse_shelf" other_shelf ON other_shelf."stockLocationId" = other_location."id" AND other_shelf."channelId" = $1
+                WHERE page."kind" IN ('TRASLADO_SALIDA', 'TRASLADO_ENTRADA') AND other."productVariantId" = page."variantId"
+                    AND other."createdAt" = page."createdAt" AND other."id" <> page."id"
+                ORDER BY ABS(other."id" - page."id") LIMIT 1
+            ) counterpart ON TRUE
+            -- La orden de ingreso de una recepción: por el par que entró con ella o, sin evento, por el ingreso de esa transacción.
+            LEFT JOIN LATERAL (
+                SELECT COALESCE(r."groupName", 'Orden n.º ' || COALESCE((SELECT min(o."id") FROM "warehouse_receipt" o WHERE o."channelId" = r."channelId" AND o."groupId" = r."groupId"), r."id")) AS "name"
+                FROM "warehouse_receipt" r
+                WHERE page."kind" = 'RECEPCION' AND r."channelId" = $1 AND r."id" = COALESCE(
+                    (SELECT p."receiptId" FROM "warehouse_pair_event" e JOIN "warehouse_pair" p ON p."id" = e."pairId" WHERE e."stockMovementId" = page."id" LIMIT 1),
+                    (SELECT r2."id" FROM "warehouse_receipt" r2 WHERE r2."channelId" = $1 AND r2."productVariantId" = page."variantId" AND r2."createdAt" = page."createdAt" LIMIT 1))
+                LIMIT 1
+            ) receipt ON TRUE
+            ORDER BY page."createdAt" DESC, page."id" DESC
         `, params);
-        return { totalItems: rows.length ? Number(rows[0].totalItems) : 0, items: rows.map((row: Record<string, unknown>) => ({
-            ...row, id: String(row.id), variantId: String(row.variantId), orderLineId: row.orderLineId && String(row.orderLineId),
-            quantity: Number(row.quantity), actorUserId: row.actorUserId && String(row.actorUserId),
-            onHandAfter: Number(row.onHandAfter), allocatedAfter: Number(row.allocatedAfter), totalItems: undefined,
-        })) };
+        const head = rows[0] ?? { totalItems: 0, areaCounts: {} };
+        const counts = (head.areaCounts ?? {}) as Record<string, number>;
+        return {
+            totalItems: Number(head.totalItems) || 0,
+            areaCounts: KARDEX_AREAS.map(({ area }) => ({ area, count: Number(counts[area]) || 0 })),
+            items: rows.filter((row: Record<string, unknown>) => row.id != null).map((row: Record<string, unknown>) => {
+                const quantity = Number(row.quantity);
+                const kind = String(row.kind);
+                return {
+                    ...row, id: String(row.id), variantId: String(row.variantId), orderLineId: row.orderLineId && String(row.orderLineId),
+                    quantity, actorUserId: row.actorUserId && String(row.actorUserId), sequence: Number(row.sequence), kind, area: kardexKind(kind).area,
+                    locationCode: placeName(String(row.locationCode)),
+                    ...kardexRoute({ kind, quantity, locationCode: placeName(String(row.locationCode)), counterpartCode: row.counterpartCode ? placeName(String(row.counterpartCode)) : null, orderCode: row.orderCode as string | null, receiptName: row.receiptName as string | null }),
+                    onHandAfter: Number(row.onHandAfter), allocatedAfter: Number(row.allocatedAfter), totalItems: undefined, areaCounts: undefined,
+                };
+            }),
+        };
     }
 
     async kardexActors(ctx: RequestContext) {

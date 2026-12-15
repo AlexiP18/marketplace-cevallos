@@ -26,7 +26,7 @@
     "failedPasswordReset": "Failed to request password reset",
     "verificationTokenRequired": "Verification token is required",
     "failedAddToCart": "Failed to add item to cart",
-    "insufficientStock": "There are no pairs left in this combination: another buyer reserved them. Pick another size or colour; availability has been updated.",
+    "insufficientStock": "There are no pairs left in this combination. Pick another size or colour; availability has been updated.",
     "pendingPaymentCart": "Your cart has a reserved order awaiting payment. Finish paying or sending the receipt at Checkout, then you can keep shopping.",
     "phoneRequired": "Enter your mobile phone: it is required.",
     "ecuadorId": {
