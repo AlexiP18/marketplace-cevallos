@@ -85,7 +85,9 @@
         "title": "Review what you bought",
         "description": "Rate the product and the workshop once your order arrives."
       }
-    }
+    },
+    "emailLooksValid": "Email format looks valid",
+    "dataNotice": "By creating your account you accept the <link>processing of your personal data</link>. We only use it for your orders and store notices."
   },
   "Verify": {
     "invalidLink": "Invalid Verification Link",

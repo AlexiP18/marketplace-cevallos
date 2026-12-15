@@ -85,7 +85,9 @@
         "title": "Bewerte deine Einkäufe",
         "description": "Bewerte Produkt und Werkstatt, sobald deine Bestellung da ist."
       }
-    }
+    },
+    "emailLooksValid": "E-Mail-Format ist gültig",
+    "dataNotice": "Mit deinem Konto akzeptierst du die <link>Verarbeitung deiner personenbezogenen Daten</link>. Wir nutzen sie nur für Bestellungen und Hinweise des Shops."
   },
   "Verify": {
     "invalidLink": "Ungültiger Bestätigungslink",

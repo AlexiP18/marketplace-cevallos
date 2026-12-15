@@ -57,6 +57,8 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
     ],
     // Cada sesión de comprador: los reintentos legítimos (un rechazo, otro taller) caben de sobra.
     submitActiveOrderPaymentProof: [{ name: 'proof', key: (_args, req) => fingerprint(req.authorization), limit: 20, windowMs: HOUR, countOn: 'attempt' }],
+    // ECOMM-228: cambiar la foto de perfil. Cada intento decodifica una imagen; 20 por hora y sesión sobran.
+    updateActiveCustomerAvatar: [{ name: 'avatar', key: (_args, req) => fingerprint(req.authorization), limit: 20, windowMs: HOUR, countOn: 'attempt' }],
 };
 
 export const RATE_LIMIT_MESSAGE = 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
