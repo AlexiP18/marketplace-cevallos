@@ -48,17 +48,19 @@ test('ECOMM-214: la lectura rechaza las mismas cajas que rechaza el guardado', (
 });
 
 test('ECOMM-214: los filtros de la percha buscan sin tildes y ofrecen solo lo que hay', () => {
-    const row = (talla, color, extra = {}) => ({ variantId: talla, sku: `S-${talla}`, variantName: '', level: 1, column: 1, pairs: 1, picked: 0, relocation: 0, product: { productName: 'Botín Andino', productCode: 'BA-1', attributes: { talla, color, capellada: 'Cuero', suela: 'TR' } }, ...extra });
+    const row = (talla, color, extra = {}) => ({ variantId: talla, sku: `S-${talla}`, variantName: '', level: 1, column: 1, pairs: 1, picked: 0, relocation: 0, product: { productId: '7', productName: 'Botín Andino', productCode: 'BA-1', attributes: { talla, color, capellada: 'Cuero', suela: 'TR' }, colorCodes: [] }, ...extra });
     const rows = [row('38', 'Café'), row('9', 'Negro', { level: 2, picked: 1 }), row('40', 'Café', { product: null })];
     const options = filters.shelfFilterOptions(rows);
-    assert.deepEqual([options.talla, options.color, options.levels, options.picked, options.relocation], [['9', '38'], ['Café', 'Negro'], [1, 2], true, false]);
+    assert.deepEqual([options.sizes.map(item => item.id), options.colors.map(item => item.id), options.levels, options.picked, options.relocation], [['9', '38'], ['Café', 'Negro'], [1, 2], true, false]);
     const run = change => filters.filterShelfProducts(rows, { ...filters.NO_SHELF_FILTERS, ...change }).map(item => item.variantId);
     assert.deepEqual(run({}), ['38', '9', '40']);
-    assert.deepEqual(run({ search: 'botin cafe' }), ['38']);
-    assert.deepEqual(run({ search: 's-40' }), ['40'], 'una caja sin ficha se encuentra por su SKU');
-    assert.deepEqual(run({ color: 'Negro', level: '2', status: 'picked' }), ['9']);
-    assert.deepEqual(run({ color: 'Negro', level: '1' }), []);
-    assert.equal(filters.activeShelfFilters({ ...filters.NO_SHELF_FILTERS, search: ' ', color: 'Negro' }), 1);
+    // ECOMM-224: el texto libre pasó a un buscador de productos: busca sin tildes por nombre o código.
+    const [choice] = filters.shelfProductChoices(rows);
+    assert.ok(filters.productChoiceMatches(choice, 'botin ba-1'));
+    assert.deepEqual(run({ productId: choice.id, colors: ['Café'] }), ['38']);
+    assert.deepEqual(run({ colors: ['Negro'], level: '2', status: 'picked' }), ['9']);
+    assert.deepEqual(run({ colors: ['Negro'], level: '1' }), []);
+    assert.equal(filters.activeShelfFilters({ ...filters.NO_SHELF_FILTERS, level: ' ', colors: ['Negro'] }), 1);
 });
 
 const option = (id, name) => ({ id, name });
@@ -115,7 +117,8 @@ test('ECOMM-214: ninguna pantalla ni el API ingresan pares directo a una percha'
     const form = read('warehouse/dashboard/stock-movement-form.tsx');
     // ECOMM-216: el ingreso tampoco anota una percha de destino.
     for (const file of ['warehouse/api/warehouse.graphql.ts', 'warehouse/services/warehouse.service.ts', 'warehouse/dashboard/workshop-receipt.tsx', 'footwear-catalog/dashboard/components/editable-variant-matrix.tsx']) assert.doesNotMatch(read(file), /destinationShelf/, file);
-    assert.match(form, /Elige la percha que quieres ajustar/, 'el ajuste sí lleva percha');
+    // ECOMM-222: lo que queda del ajuste lleva percha y solo descuenta.
+    assert.match(form, /shelfId: row\.shelfId, quantity: -Number\(quantity\)/);
     assert.match(read('warehouse/dashboard/index.tsx'), /blockId: 'stock', order: 'replace'/);
 });
 

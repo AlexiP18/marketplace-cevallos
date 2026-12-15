@@ -15,7 +15,7 @@ export type ShelfCell = { shelfId: string; level: number | null; column: number 
 export type ShelfProduct = { variantId: string; sku: string; variantName: string; level: number | null; column: number | null; pairs: number; picked: number; relocation: number; product: ProductInfo | null };
 export type PairListItem = { code: string; sku: string; variantName: string; state: string; location: string | null; position: string; relocationPending: boolean; updatedAt: string };
 export type SerializationRow = { shelfId: string; shelfCode: string; variantId: string; sku: string; variantName: string; onHand: number; serialized: number; pending: number };
-export type ReceiptRecord = { id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number;
+export type ReceiptRecord = { /** ECOMM-223 */ unprinted: number; id: string; createdAt: string; kind: 'INGRESO' | 'SERIALIZACION'; variantId: string; sku: string; quantity: number; labelBatchId: string; reason: string; located: number;
     /** ECOMM-205: veces que se imprimieron sus etiquetas, y la última impresión. */ prints: number; lastPrintedAt?: string | null; lastPrintedBy?: string | null;
     /** ECOMM-212: pares rechazados o anulados, y el ingreso unido del que forma parte. */ annulled: number; groupId: string | null; groupName: string | null; /** ECOMM-221 */ orderNumber: number; product: ProductInfo | null };
 export type ReceptionStock = { variantId: string; sku: string; count: number };
@@ -79,6 +79,8 @@ export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors 
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
 export const updateShelfMutation = `mutation UpdateWarehouseShelf($input: UpdateWarehouseShelfInput!) { updateWarehouseShelf(input: $input) { id levels columnsPerLevel description } }`;
 export const shelfMapQuery = `query WarehouseShelfMap { warehouseShelfMap { shelves { id code description active pairs scanCode levels columnsPerLevel } cells { shelfId level column pairs picked relocation } } }`;
+/** ECOMM-224: rangos de talla y demás valores del taller, para filtrar la percha por rango de número. */
+export const workshopVocabularyQuery = `query WarehouseWorkshopVocabulary { workshopCatalogValues { id kind value label sizeFrom sizeTo hidden removed colorCode } }`;
 export const shelfProductsQuery = `query WarehouseShelfProducts($shelfId: ID!) { warehouseShelfProducts(shelfId: $shelfId) { variantId sku variantName level column pairs picked relocation ${productFields} } }`;
 export const pairsQuery = `query WarehousePairs($filter: WarehousePairFilter) { warehousePairs(filter: $filter) { totalItems items { code sku variantName state location position relocationPending updatedAt } } }`;
 export const relocationTasksQuery = `query WarehouseRelocationTasks { warehouseRelocationTasks { code sku variantName shelfCode position since orderCode } }`;
@@ -86,7 +88,7 @@ export const receiveMutation = `mutation ReceiveWarehouseStock($input: Warehouse
 export const serializeMutation = `mutation SerializeWarehouseStock($input: WarehouseSerializeInput!) { serializeWarehouseStock(input: $input) { variantId shelfCode onHand receiptId labelBatchId pairs repeated } }`;
 export const placePairMutation = `mutation PlaceWarehousePair($input: WarehousePlacePairInput!) { placeWarehousePair(input: $input) { code variantId sku shelfCode position state alreadyThere ${productFields} } }`;
 export const serializationQuery = `query WarehouseSerializationPending { warehouseSerializationPending { shelfId shelfCode variantId sku variantName onHand serialized pending } }`;
-export const receiptsQuery = `query WarehouseReceipts($take: Int) { warehouseReceipts(take: $take) { receipts { id createdAt kind variantId sku quantity labelBatchId reason located annulled groupId groupName orderNumber prints lastPrintedAt lastPrintedBy ${productFields} } inReception { variantId sku count } } }`;
+export const receiptsQuery = `query WarehouseReceipts($take: Int) { warehouseReceipts(take: $take) { receipts { id createdAt kind variantId sku quantity labelBatchId reason located annulled unprinted groupId groupName orderNumber prints lastPrintedAt lastPrintedBy ${productFields} } inReception { variantId sku count } } }`;
 export const pendingReceptionQuery = `query WarehousePendingReception { warehousePendingReception { receipts { id createdAt variantId sku quantity pending unprinted labelBatchId reason groupId groupName orderNumber ${productFields} } legacy { variantId sourceLocationId sku sourceName onHand allocated ${productFields} } } }`;
 export const rejectPendingMutation = `mutation RejectWarehousePending($input: RejectWarehousePendingInput!) { rejectWarehousePending(input: $input) { pairs } }`;
 export const mergeReceiptsMutation = `mutation MergeWarehouseReceipts($input: MergeWarehouseReceiptsInput!) { mergeWarehouseReceipts(input: $input) { groupId groupName receipts } }`;
@@ -98,9 +100,8 @@ export const adjustMutation = `mutation AdjustWarehouseStock($input: WarehouseSt
 export const scanMutation = `mutation ScanWarehousePair($input: WarehouseScanInput!) { scanWarehousePair(input: $input) { id scanned expected shelfCode repeated } }`;
 /** ECOMM-214: productos del almacén por nombre, código o SKU, y las opciones y variantes del elegido (contrato de Catálogo). */
 export const choiceProductsQuery = `query WarehouseChoiceProducts($search: String!) { products(options: { take: 30, sort: { updatedAt: DESC }, filter: { _or: [{ name: { contains: $search } }, { codigo: { contains: $search } }, { sku: { contains: $search } }] } }) { items { id name customFields { codigo } featuredAsset { preview } } } }`;
-export const choiceVariantsQuery = `query WarehouseChoiceVariants($productId: ID!) { product(id: $productId) { id optionGroups { id code options { id name customFields { colores { codigo } } } } } footwearVariantGrid(productId: $productId) { id sku optionIds colorCodes } }`;
 /** ECOMM-216: lo mismo con el stock de cada variante y los rangos de talla del almacén, para la tabla de «Ingreso del taller». */
-export const receiptGridQuery = `query WarehouseReceiptGrid($productId: ID!) { product(id: $productId) { id optionGroups { id code options { id name customFields { colores { nombre codigo } } } } } footwearVariantGrid(productId: $productId) { id sku optionIds colorCodes stockLevels { stockLocationId stockOnHand stockAllocated } } workshopCatalogValues { id kind value label sizeFrom sizeTo hidden removed colorCode } }`;
+export const receiptGridQuery = `query WarehouseReceiptGrid($productId: ID!) { warehouseReceivedVariants(productId: $productId) product(id: $productId) { id optionGroups { id code options { id name customFields { colores { nombre codigo } } } } } footwearVariantGrid(productId: $productId) { id sku optionIds colorCodes stockLevels { stockLocationId stockOnHand stockAllocated } } workshopCatalogValues { id kind value label sizeFrom sizeTo hidden removed colorCode } }`;
 export const scanLookupQuery = `query WarehouseScanLookup($code: String!) { warehouseScanLookup(code: $code) { variantId sku variantName source pairState pairShelfCode pairCode pairPosition relocationPending placementError ${productFields} } }`;
 
 export const fieldClass = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
@@ -119,8 +120,8 @@ export function newRequestKey() {
 }
 
 /** Parámetros del enlace a Etiquetas para imprimir los QR de un ingreso (los mismos códigos, sin crear nuevos). */
-export function reprintSearch(receipt: { labelBatchId: string; variantId: string; pairs: number }) {
-    return { lote: receipt.labelBatchId, variante: receipt.variantId, pares: String(receipt.pairs) };
+export function reprintSearch(receipt: { labelBatchId: string; variantId: string; pairs: number }, reprint = false) {
+    return { lote: receipt.labelBatchId, variante: receipt.variantId, pares: String(receipt.pairs), ...(reprint ? { reimprimir: '1' } : {}) };
 }
 
 /**

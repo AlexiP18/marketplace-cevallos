@@ -54,9 +54,9 @@ export type LabelSheet = { key: string; title: string; pairs: number; search: Re
 /**
  * Enlaces a Etiquetas de las cajas sin percha elegidas. Etiquetas trabaja con un producto por hoja, así que hay uno por
  * producto, en partes si pasa de lo que admite un PDF. El stock sin QR no entra: primero necesita su orden. Con `orderId`,
- * Etiquetas ofrece volver a esa orden.
+ * Etiquetas ofrece volver a esa orden. ECOMM-223: `pairs` son las cajas sin imprimir, salvo en una reimpresión.
  */
-export function labelSheets(rows: Array<{ labelBatchId: string; variantId: string; pairs: number; product: Pick<ProductInfo, 'productId' | 'productName'> | null; sku: string }>, onlyReception = true, orderId = ''): LabelSheet[] {
+export function labelSheets(rows: Array<{ labelBatchId: string; variantId: string; pairs: number; product: Pick<ProductInfo, 'productId' | 'productName'> | null; sku: string }>, onlyReception = true, orderId = '', reprint = false): LabelSheet[] {
     const products = new Map<string, { title: string; parts: Array<Array<{ batch: string; variantId: string; pairs: number }>> }>();
     for (const row of rows) {
         if (row.pairs < 1) continue;
@@ -71,6 +71,6 @@ export function labelSheets(rows: Array<{ labelBatchId: string; variantId: strin
     }
     return [...products].flatMap(([id, { title, parts }]) => parts.map((entries, index) => ({
         key: `${id}-${index}`, title: parts.length > 1 ? `${title}, parte ${index + 1} de ${parts.length}` : title,
-        pairs: entries.reduce((sum, entry) => sum + entry.pairs, 0), search: { ...receiptReprintSearch(entries, onlyReception), ...(orderId ? { orden: orderId } : {}) },
+        pairs: entries.reduce((sum, entry) => sum + entry.pairs, 0), search: { ...receiptReprintSearch(entries, onlyReception, reprint), ...(orderId ? { orden: orderId } : {}) },
     })));
 }

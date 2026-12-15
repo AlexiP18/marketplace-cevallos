@@ -9,19 +9,19 @@ import { similarReceiptsQuery, similarReceiptsText, type SimilarReceipt } from '
 import { activeFilters, cellKey, cellOptionIds, filterGrid, gridSummary, gridTotals, MAX_CELL_QUANTITY, NO_FILTERS, pageOf, parseQuantity, variantForCell, type CellApplies, type GridFilters } from '../../shared/variant-grid';
 import { ReceiptSteps } from './pair-operations';
 import { labelSheets, type LabelSheet } from './pending-reception';
-import { receiptGrid, type ReceiptVariantData } from './receipt-grid';
+import { receiptGrid, receivedOnly, sizesInUse, type ReceiptVariantData } from './receipt-grid';
 import type { ChoiceGroup, ChoiceProduct } from './variant-choice';
 import { MissingVariantHint, ProductPicker, scannedProduct } from './variant-picker';
 import { fieldClass, messageOf, newRequestKey, receiptGridQuery, receiveMutation, useWarehouseQuery, type ReceiptResult, type ScanLookup, type Shelf } from './warehouse-queries';
 
 type ScanInto = (code: string, apply: (found: ScanLookup) => string | { text: string; error?: boolean }) => Promise<void>;
-type GridData = { product: { optionGroups: ChoiceGroup[] } | null; footwearVariantGrid: ReceiptVariantData[]; workshopCatalogValues: WorkshopVocabularyValue[] };
+type GridData = { warehouseReceivedVariants: string[]; product: { optionGroups: ChoiceGroup[] } | null; footwearVariantGrid: ReceiptVariantData[]; workshopCatalogValues: WorkshopVocabularyValue[] };
 const pairsText = (count: number) => count === 1 ? '1 par' : `${count} pares`;
 const variantsText = (count: number) => count === 1 ? '1 variante' : `${count} variantes`;
 
 /**
- * ECOMM-216: «Ingreso del taller» como tabla de combinaciones por talla, con los filtros de «Gestionar variantes». Solo
- * trae las variantes que el producto ya tiene. Cada celda con pares es un ingreso: entra a recepción con sus QR, sin
+ * ECOMM-216: «Ingreso del taller» como tabla de combinaciones por talla, con los filtros de «Gestionar variantes». ECOMM-222:
+ * solo trae las variantes que ya tuvieron un ingreso. Cada celda con pares es un ingreso: entra a recepción con sus QR, sin
  * percha, que se elige al ubicar cada caja.
  */
 export function WorkshopReceipt({ shelves, active, scanInto, refresh, onOpenOrder, onMessage, onFailure }: {
@@ -58,11 +58,14 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onOpenOrde
     const { data, error, isLoading } = useWarehouseQuery<GridData>('warehouse-receipt-grid', receiptGridQuery, { productId: product?.id }, Boolean(product));
 
     const locations = useMemo(() => new Set(shelves.filter(shelf => shelf.active && shelf.stockLocationId).map(shelf => String(shelf.stockLocationId))), [shelves]);
-    const grid = useMemo(() => receiptGrid(data?.product?.optionGroups ?? [], data?.footwearVariantGrid ?? [], locations), [data, locations]);
+    // ECOMM-222: solo lo que ya se ingresó alguna vez; lo demás de la ficha empieza en «Gestionar variantes».
+    const received = useMemo(() => receivedOnly(data?.footwearVariantGrid ?? [], data?.warehouseReceivedVariants ?? []), [data]);
+    const grid = useMemo(() => receiptGrid(data?.product?.optionGroups ?? [], received.variants, locations), [data, received, locations]);
     const ranges = useMemo(() => buildVocabulary(data?.workshopCatalogValues ?? []).ranges, [data]);
     const inRange = (size: { name: string }, range: string) => isAllowedSize(size.name, [range], ranges);
     const applies: CellApplies = (row, size) => Boolean(variantForCell(grid.variants, cellOptionIds(row, size)));
-    const view = filterGrid(grid.rows, grid.sizes, grid.variants, filters, applies, inRange);
+    const filtered = filterGrid(grid.rows, grid.sizes, grid.variants, filters, applies, inRange);
+    const view = { ...filtered, sizes: sizesInUse(filtered.rows, filtered.sizes, applies) };
     const paged = pageOf(view.rows, page, pageSize);
     // El ingreso cuenta todas las celdas; la tabla y su pie, solo lo que dejan ver los filtros.
     const totals = gridTotals(grid.rows, grid.sizes, quantities, applies);
@@ -101,7 +104,7 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onOpenOrde
     useEffect(() => {
         if (!scanned || !data || !product) return;
         const variant = grid.variants.find(item => item.id === scanned);
-        if (!variant) { setScanned(''); onFailure('Esa variante no tiene una celda en la tabla.'); return; }
+        if (!variant) { setScanned(''); onFailure('Esa talla todavía no tuvo un ingreso: registra el primero en «Gestionar variantes».'); return; }
         const index = grid.rows.findIndex(row => grid.sizes.some(size => variantForCell(grid.variants, cellOptionIds(row, size)) === variant));
         setFilters(NO_FILTERS);
         setPage(pageSize ? Math.floor(index / pageSize) : 0);
@@ -165,17 +168,17 @@ export function WorkshopReceipt({ shelves, active, scanInto, refresh, onOpenOrde
         {!product && !receipt && <p className="rounded-md border border-dashed px-4 py-12 text-center text-sm text-muted-foreground">Elige el producto que llegó del taller. Aquí aparece la tabla con sus combinaciones y tallas para escribir cuántos pares ingresan de cada una.</p>}
         {product && isLoading && <p className="py-6 text-sm text-muted-foreground" aria-busy="true">Cargando las combinaciones de {product.name}…</p>}
         {product && Boolean(error) && <p role="alert" className="text-sm text-destructive">No se pudieron cargar las combinaciones del producto. Elígelo de nuevo.</p>}
-        {product && data && !grid.rows.length && <p className="rounded-md border border-dashed px-4 py-8 text-center text-sm">Este producto todavía no tiene variantes. <MissingVariantHint productId={product.id} /></p>}
+        {product && data && !grid.rows.length && <p className="rounded-md border border-dashed px-4 py-12 text-center text-sm">Este producto todavía no tiene ingresos. <MissingVariantHint productId={product.id} /></p>}
         {product && data && grid.rows.length > 0 && <>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-                <p>Mostrando <strong>{view.rows.length}</strong> de {grid.rows.length === 1 ? '1 combinación' : `${grid.rows.length} combinaciones`} con variantes{activeFilters(filters) ? ` (${activeFilters(filters) === 1 ? '1 filtro' : `${activeFilters(filters)} filtros`})` : ''}. Debajo de cada celda está su stock en percha.</p>
-                <p className="text-muted-foreground"><MissingVariantHint productId={product.id} /></p>
+                <p>Mostrando <strong>{view.rows.length}</strong> de {grid.rows.length === 1 ? '1 combinación' : `${grid.rows.length} combinaciones`} con ingresos{activeFilters(filters) ? ` (${activeFilters(filters) === 1 ? '1 filtro' : `${activeFilters(filters)} filtros`})` : ''}. Debajo de cada celda está su stock en percha.</p>
+                <p className="text-muted-foreground">{received.missing > 0 && `${received.missing === 1 ? '1 variante de la ficha no aparece porque nunca ingresó' : `${received.missing} variantes de la ficha no aparecen porque nunca ingresaron`}. `}<MissingVariantHint productId={product.id} /></p>
             </div>
             <VariantGridFilterBar
                 ranges={ranges.filter(range => grid.sizes.some(size => inRange(size, range.value))).map(range => ({ id: range.value, name: range.label, hint: range.from === range.to ? `Talla ${range.from}` : `Tallas ${range.from} a ${range.to}` }))}
                 colors={grid.colors} uppers={grid.uppers} soles={grid.soles} filters={filters} onFilters={changeFilters} pinned={pinned} onPinned={setPinned} hiddenPairs={totals.total - viewTotals.total} />
             <VariantGridTable view={view} rows={paged.items} variants={grid.variants} quantities={quantities} onQuantity={(key, value) => setQuantities(current => ({ ...current, [key]: value }))} totals={viewTotals} invalid={new Set(totals.invalid)} applies={applies}
-                colorsOf={row => grid.colors.find(color => color.id === row.color.id)?.colors ?? []} pinned={pinned} busy={busy} missingText="El producto no tiene esta variante" onClearFilters={() => changeFilters(NO_FILTERS)} regionRef={region} />
+                colorsOf={row => grid.colors.find(color => color.id === row.color.id)?.colors ?? []} pinned={pinned} busy={busy} missingText="Esta talla todavía no tuvo un ingreso en esta combinación" onClearFilters={() => changeFilters(NO_FILTERS)} regionRef={region} />
             <VariantGridPager paged={paged} total={view.rows.length} pageSize={pageSize} onPageSize={setPageSize} onPage={goToPage} />
             {grid.repeated.length > 0 && <p className="text-sm text-muted-foreground">{variantsText(grid.repeated.length)} con las mismas opciones que otra no {grid.repeated.length === 1 ? 'aparece' : 'aparecen'}: {grid.repeated.slice(0, 3).join(', ')}{grid.repeated.length > 3 ? ` y ${grid.repeated.length - 3} más` : ''}. Revísalas en «Gestionar variantes».</p>}
             <div className="grid items-end gap-4 rounded-md border bg-muted/30 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)_auto]" data-receipt-summary>

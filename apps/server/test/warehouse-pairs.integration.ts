@@ -69,6 +69,11 @@ async function main(){
         const locA=Number(shelfA.stockLocationId),locB=Number(shelfB.stockLocationId);
 
         const pairs=async()=>(await connection.rawConnection.query(`SELECT p.id,c.code,p.state,p."stockLocationId" AS loc,p."orderLineId" AS line FROM warehouse_pair p JOIN label_code c ON c.id=p."labelCodeId" WHERE p."productVariantId"=$1 ORDER BY p.id`,[variant.id])).map((row:any)=>({...row,loc:row.loc==null?null:Number(row.loc),line:row.line==null?null:Number(row.line)}));
+        /** ECOMM-222: existencias anteriores al QR. Ningún servicio de Bodega suma por cantidad, así que se cargan directo. */
+        async function addWithoutQr(shelf:{stockLocationId?:any},count:number){
+            const [level]=await connection.rawConnection.query('SELECT "stockOnHand" AS n FROM stock_level WHERE "productVariantId"=$1 AND "stockLocationId"=$2',[Number(variant.id),Number(shelf.stockLocationId)]);
+            await tx(c=>warehouse.adjustStock(c,variant.id,shelf.stockLocationId!,Number(level?.n??0)+count));
+        }
         async function check(step:string){
             const rows=await connection.rawConnection.query(`
                 SELECT s."stockLocationId" AS loc,s."stockOnHand" AS "onHand",s."stockAllocated" AS allocated,
@@ -118,8 +123,9 @@ async function main(){
         assert.equal(await sellable(),3);
         await check('traslados');
 
-        // 4. Stock sin QR (ajuste positivo): aparece como pendiente, se serializa sin mover stock y no admite de más.
-        await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Conteo con sobrante ECOMM-200',reasonCode:'DIFERENCIA_CONTEO'}));
+        // 4. Stock sin QR (anterior a la serialización; ECOMM-222: un ajuste ya no lo crea): aparece como pendiente, se serializa sin mover stock y no admite de más.
+        await assert.rejects(tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Conteo con sobrante ECOMM-200',reasonCode:'DIFERENCIA_CONTEO'})),/solo se dan de baja/);
+        await addWithoutQr(shelfB,2);
         let pending=(await warehouse.pendingSerialization(sellerCtx)).filter((row:any)=>String(row.variantId)===String(variant.id));
         assert.deepEqual(pending.map((row:any)=>[row.shelfCode,row.pending]),[[shelfB.code,2]]);
         const serial=await tx(c=>warehouse.serialize(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,requestKey:`serie-${stamp}`}));
@@ -129,6 +135,11 @@ async function main(){
         assert.equal(pending.length,0);
         assert.equal(await sellable(),5);
         await check('serialización');
+        // ECOMM-222: «Ingreso del taller» solo ofrece las variantes que ya entraron al almacén.
+        assert.deepEqual(await warehouse.receivedVariants(sellerCtx,product.id),[String(variant.id)]);
+        const fresh=await app.get(ProductService).create(sellerCtx,{translations:[{languageCode:ctx.languageCode,name:'Prueba solo en la ficha',slug:`pairs-ficha-${stamp}`,description:''}]});
+        await app.get(ProductVariantService).create(sellerCtx,[{productId:fresh.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:'Solo en la ficha'}]}]);
+        assert.deepEqual(await warehouse.receivedVariants(sellerCtx,fresh.id),[],'la variante que nunca ingresó no aparece');
 
         // 5. Pedido pagado: el alistamiento valida el par, usa su percha real y es idempotente ante un doble escaneo.
         assert.ok(await marketplaceShippingMethod(connection,ctx));
@@ -281,19 +292,32 @@ async function main(){
         const [sibling]=await app.get(ProductVariantService).create(sellerCtx,[{productId:otherProduct.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:'Otra talla'}]}]);
         assert.equal(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3},{variantId:String(sibling.id),quantity:0}],reprintBatch:first.labelBatchId}),first.labelBatchId);
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:2},{variantId:String(sibling.id),quantity:1}],reprintBatch:first.labelBatchId}),/tiene 3 pares/);
+        // ECOMM-223: la vista previa no registra nada. Descargar o imprimir anota las etiquetas una vez; después solo el
+        // administrador las reimprime, y también queda registrado.
+        const labelCodes=app.get(LabelCodeService);
+        assert.equal((await labelCodes.prints(sellerCtx,[first.labelBatchId])).length,0,'pedir la vista previa no es imprimir');
+        const firstLabels=(await labelCodes.receiptLabels(sellerCtx,first.labelBatchId,false,3,false))!;
+        const plan={codes:firstLabels.map(label=>label.id),batches:[] as string[],prints:[[first.labelBatchId,3]] as Array<[string,number]>,reprint:false};
+        await tx(c=>labelCodes.confirmPrint(c,plan));
+        await assert.rejects(tx(c=>labelCodes.confirmPrint(c,plan)),/ya se imprimieron/,'el mismo PDF no se registra dos veces');
+        await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:1}],reprintBatch:first.labelBatchId}),/ya se imprimieron/);
+        const clerkCtx=sellerCtx.copy();(clerkCtx as any).userHasAllPermissions=(permissions:string[])=>!permissions.includes('SuperAdmin')&&!permissions.includes('UpdateSeller');
+        await assert.rejects(pdf.validate(clerkCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3}],reprintBatch:first.labelBatchId,reprint:true}),/Solo el administrador/);
+        assert.equal(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:3}],reprintBatch:first.labelBatchId,reprint:true}),first.labelBatchId);
+        await tx(c=>labelCodes.confirmPrint(c,{...plan,reprint:true}));
         // ECOMM-208: sin un ingreso, Etiquetas imprime cajas de Bodega (`pairPrint`) y ya no emite códigos nuevos.
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:1}]}),/cajas registradas en Bodega/);
         const stock=(await app.get(LabelCodeService).pairStock(sellerCtx,product.id)).find(entry=>entry.variantId===String(variant.id))!;
         assert.ok(stock.boxes>0&&stock.unprinted<=stock.boxes,'cajas de la variante en Bodega');
-        assert.notEqual(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes}],pairPrint:{onlyUnprinted:false}}),first.labelBatchId);
-        await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes+1}],pairPrint:{onlyUnprinted:false}}),new RegExp(`tiene ${stock.boxes} caja`));
+        assert.notEqual(await pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes}],pairPrint:{onlyUnprinted:false},reprint:true}),first.labelBatchId);
+        await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:stock.boxes+1}],pairPrint:{onlyUnprinted:false},reprint:true}),new RegExp(`tiene ${stock.boxes} caja`));
         const toPrint=await app.get(LabelCodeService).pairLabels(sellerCtx,variant.id,false,stock.boxes);
         await app.get(LabelCodeService).markPrinted(sellerCtx,toPrint.map(label=>label.id));
         assert.equal(await app.get(LabelCodeService).pairCount(sellerCtx,variant.id,true),0,'impresas, ya no quedan cajas sin imprimir');
         await assert.rejects(pdf.validate(labelCtx,{draft,layout,items:[{variantId:String(variant.id),quantity:1}],pairPrint:{onlyUnprinted:true}}),/no tiene cajas sin imprimir/);
-        // ECOMM-205: cada reimpresión queda registrada con su usuario.
+        // ECOMM-205: cada impresión queda registrada con su usuario (ECOMM-223: la primera y la reimpresión).
         const prints=await app.get(LabelCodeService).prints(sellerCtx,[first.labelBatchId]);
-        assert.deepEqual(prints.map((row:any)=>row.labels),[3,3],'las dos reimpresiones aceptadas del ingreso');
+        assert.deepEqual(prints.map((row:any)=>row.labels),[3,3],'la impresión y la reimpresión del ingreso');
         assert.ok(prints.every((row:any)=>row.actorName));
 
         // 10. ECOMM-212: pares sin percha. Dos ingresos de la misma variante y stock anterior sin QR se unen, se imprimen y se rechazan.

@@ -248,12 +248,28 @@ export class WarehousePairService {
         return rows.map(row => ({ ...row, shelfId: String(row.shelfId), variantId: String(row.variantId), onHand: Number(row.onHand), serialized: Number(row.serialized), pending: Number(row.onHand) - Number(row.serialized) }));
     }
 
+    /**
+     * ECOMM-222: variantes del producto que ya entraron alguna vez al almacén: con un par que no se anuló, o con
+     * existencias anteriores al QR. Las demás solo están definidas en la ficha.
+     */
+    async receivedVariants(ctx: RequestContext, productId: ID): Promise<string[]> {
+        const rows: Array<{ id: number }> = await this.connection.getRepository(ctx, WarehousePair).query(
+            `SELECT v.id FROM product_variant v
+              WHERE v."productId" = $2 AND v."deletedAt" IS NULL
+                AND (EXISTS (SELECT 1 FROM warehouse_pair p WHERE p."productVariantId" = v.id AND p."channelId" = $1 AND p.state <> 'ANULADO')
+                  OR EXISTS (SELECT 1 FROM stock_level l JOIN stock_location_channels_channel c ON c."stockLocationId" = l."stockLocationId" AND c."channelId" = $1
+                              WHERE l."productVariantId" = v.id AND l."stockOnHand" > 0))
+              ORDER BY v.id`, [Number(ctx.channelId), Number(productId)]);
+        return rows.map(row => String(row.id));
+    }
+
     /** Ingresos recientes del almacén con su lote de etiquetas, para imprimir o reimprimir. */
     async receipts(ctx: RequestContext, take = 30) {
-        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number; annulled: number; groupId: string | null; groupName: string | null; orderNumber: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
+        const rows: Array<{ id: number; createdAt: Date; kind: string; variantId: number; sku: string; quantity: number; labelBatchId: string; reason: string; located: number; annulled: number; unprinted: number; groupId: string | null; groupName: string | null; orderNumber: number }> = await this.connection.getRepository(ctx, WarehouseReceipt).query(
             `SELECT r.id, r."createdAt", r.kind, ${ORDER_NUMBER_SQL} AS "orderNumber", r."productVariantId" AS "variantId", v.sku, r.quantity, r."labelBatchId", r.reason, r."groupId", r."groupName",
                     (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state NOT IN ('EN_RECEPCION', 'ANULADO')) AS located,
-                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state = 'ANULADO') AS annulled
+                    (SELECT count(*)::int FROM warehouse_pair p WHERE p."receiptId" = r.id AND p.state = 'ANULADO') AS annulled,
+                    (SELECT count(*)::int FROM warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId" WHERE p."receiptId" = r.id AND p.state <> 'ANULADO' AND c."printedAt" IS NULL) AS unprinted
                FROM warehouse_receipt r JOIN product_variant v ON v.id = r."productVariantId"
               WHERE r."channelId" = $1
                 -- ECOMM-212: un ingreso unido cuenta como uno y se muestra completo.
@@ -266,7 +282,7 @@ export class WarehousePairService {
         return rows.map(row => {
             const own = prints.filter(print => print.batchId === String(row.labelBatchId));
             const last = own[own.length - 1];
-            return { ...row, id: String(row.id), variantId: String(row.variantId), located: Number(row.located), annulled: Number(row.annulled), prints: own.length, lastPrintedAt: last?.createdAt ?? null, lastPrintedBy: last?.actorName ?? null };
+            return { ...row, id: String(row.id), variantId: String(row.variantId), located: Number(row.located), annulled: Number(row.annulled), unprinted: Number(row.unprinted), prints: own.length, lastPrintedAt: last?.createdAt ?? null, lastPrintedBy: last?.actorName ?? null };
         });
     }
 

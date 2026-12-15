@@ -21,7 +21,9 @@ const expected = {
         'warehouseShelfProducts'],
     ReadProduct: ['warehouseUnlocatedStock', 'receiveWarehouseStock', 'moveWarehouseStock', 'scanWarehousePair',
         // ECOMM-200: serialización, ubicación por escaneo e ingresos con su lote de etiquetas (administrador y bodeguero).
-        'serializeWarehouseStock', 'placeWarehousePair', 'warehouseSerializationPending', 'warehouseReceipts'],
+        'serializeWarehouseStock', 'placeWarehousePair', 'warehouseSerializationPending', 'warehouseReceipts',
+        // ECOMM-222: variantes que ya tuvieron un ingreso, para la tabla de «Ingreso del taller» (solo lectura).
+        'warehouseReceivedVariants'],
     UpdateSeller: ['createWarehouseShelf', 'placeWarehouseStock', 'adjustWarehouseStock',
         // ECOMM-205: niveles y columnas de una percha (solo el administrador).
         'updateWarehouseShelf'],

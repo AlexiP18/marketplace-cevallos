@@ -127,7 +127,7 @@ function pdfService() {
 test('ECOMM-217: el servidor rechaza una hoja que deja ilegible el código', async () => {
     const ctx = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
     const draft = { name: 'x', ...LABEL, design: JSON.stringify(design([area('qr', { fromColumn: 0, toColumn: 7, fromRow: 0, toRow: 7 }), strip()])) };
-    const input = layout => ({ draft, layout: sheet(layout), items: [{ variantId: '1', quantity: 1 }], pairPrint: { onlyUnprinted: false } });
+    const input = layout => ({ draft, layout: sheet(layout), items: [{ variantId: '1', quantity: 1 }], pairPrint: { onlyUnprinted: true } });
     await pdfService().validate(ctx, input({ columns: 2, rows: 5 }));
     await assert.rejects(pdfService().validate(ctx, input({ columns: 4, rows: 5 })), /4 × 5 etiquetas por hoja, una pistola 1D no lee el código de barras\. Esta hoja admite hasta 2 columnas/);
     await assert.rejects(pdfService().validate(ctx, input({ columns: 2, rows: 12 })), /no lee el código de barras/);
@@ -204,7 +204,8 @@ test('ECOMM-217: el modal de la percha tiene encabezado y pie fijos, y pulsar el
     assert.match(dialog, /DialogHeader className="shrink-0 /);
     assert.match(dialog, /min-h-0 min-w-0 flex-1 overflow-y-auto [^"]*" data-shelf-detail-body/);
     assert.match(dialog, /<PlacementSaveBar queue=\{queue\} onClose=\{guard\.requestClose\} \/>/);
-    assert.match(dialog, /const pick = \(position: ShelfPosition\) => setPicked\(\{ \.\.\.position \}\);/);
-    const table = read('warehouse/dashboard/shelf-product-table.tsx');
-    assert.ok(table.indexOf('data-products-pending') < table.indexOf('data-products-saved'));
+    // ECOMM-224: pulsar un cuadro sigue sin soltarlo; además vacía los filtros si es otro lugar.
+    assert.match(dialog, /const pick = \(position: ShelfPosition\) => \{[^}]*\n\s*setPicked\(\{ \.\.\.position \}\);\n\s*\};/);
+    // ECOMM-224: «Por guardar» y «Ya guardadas» son pestañas, en ese orden.
+    assert.ok(dialog.indexOf('data-tab-pending') > 0 && dialog.indexOf('data-tab-pending') < dialog.indexOf('data-tab-saved'));
 });

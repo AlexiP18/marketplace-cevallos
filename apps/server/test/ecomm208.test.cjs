@@ -49,7 +49,11 @@ test('ECOMM-208: Etiquetas imprime solo cajas de Bodega y no emite códigos nuev
     const ctx = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
     const draft = { name: 'x', widthMm: 70, heightMm: 40, design: JSON.stringify(design([{ type: 'group', data: { field: 'qr' } }, barcode({ fromColumn: 0, toColumn: 11, fromRow: 4, toRow: 7 })])) };
     const layout = { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 };
-    const input = (items, pairPrint) => ({ draft, layout, items, ...(pairPrint === undefined ? {} : { pairPrint }) });
+    // ECOMM-223: imprimir también las cajas ya impresas es una reimpresión, solo del administrador.
+    const input = (items, pairPrint) => ({ draft, layout, items, ...(pairPrint === undefined ? {} : { pairPrint, ...(pairPrint.onlyUnprinted === false ? { reprint: true } : {}) }) });
+    const clerk = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') && !permissions.includes('UpdateSeller') };
+    await assert.rejects(service.validate(clerk, input([{ variantId: '1', quantity: 1 }], { onlyUnprinted: false })), /Solo el administrador puede reimprimir/);
+    await assert.rejects(service.validate(ctx, { ...input([{ variantId: '1', quantity: 1 }], { onlyUnprinted: false }), reprint: false }), /ya se imprimieron/);
     await assert.rejects(service.validate(ctx, input([{ variantId: '1', quantity: 1 }])), error => error.message === NEW_CODES_DISABLED);
     await assert.rejects(service.validate(ctx, input([{ variantId: '1', quantity: 1 }], { onlyUnprinted: 'si' })), /no es válida/);
     assert.match(await service.validate(ctx, input([{ variantId: '1', quantity: 3 }, { variantId: '2', quantity: 0 }], { onlyUnprinted: false })), /^[a-f0-9-]{36}$/);
@@ -64,7 +68,10 @@ test('ECOMM-208: Etiquetas imprime solo cajas de Bodega y no emite códigos nuev
     assert.match(codes, /c\."voidedAt" IS NULL/, 'con su código vigente');
     assert.match(codes, /SET "printedAt" = now\(\) WHERE id = ANY\(\$1::int\[\]\) AND "channelId" = \$2 AND "printedAt" IS NULL/, 'la reimpresión no cambia la fecha');
     const pdf = read('src/plugins/labeling/services/label-pdf.service.ts');
-    assert.match(pdf, /await this\.labelCodes\.complete\(ctx, input\.batchCode\);\n\s+await this\.labelCodes\.markPrinted\(ctx, printedCodes\);\n\s+await this\.labelCodes\.markBatchesPrinted\(ctx, \[\.\.\.printedBatches\]\);/, 'se anota al terminar el PDF');
+    // ECOMM-223: el PDF guarda lo que imprime y se anota al descargarlo o imprimirlo, no al terminar la vista previa.
+    assert.doesNotMatch(pdf, /markPrinted|markBatchesPrinted|recordPrint/);
+    assert.match(pdf, /const print: LabelPrintPlan = \{ codes: printedCodes, batches: \[\.\.\.printedBatches\], prints: \[\.\.\.prints\], reprint \};/);
+    assert.match(codes, /await this\.markPrinted\(ctx, plan\.codes\);\n\s+await this\.markBatchesPrinted\(ctx, plan\.batches\);/, 'se anota al descargar o imprimir');
     const migration = read('src/migrations/1791781100000-label-code-printed-at.ts');
     assert.match(migration, /ADD COLUMN "printedAt" TIMESTAMP/);
     assert.match(migration, /FROM "label_print"/, 'los lotes ya impresos de Bodega quedan impresos');

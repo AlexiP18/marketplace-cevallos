@@ -10,7 +10,7 @@ export const warehouseAdminApi = gql`
     type WarehousePairPlacement { code: String! variantId: ID! sku: String! shelfCode: String! "ECOMM-205: nivel y columna, como N2-C3." position: String! state: String! alreadyThere: Boolean! "ECOMM-212" product: WarehouseProductInfo }
     "ECOMM-200: existencias de una percha sin par serializado. pending negativo: hay más pares con QR que existencias."
     type WarehouseSerializationRow { shelfId: ID! shelfCode: String! variantId: ID! sku: String! variantName: String! onHand: Int! serialized: Int! pending: Int! }
-    type WarehouseReceiptRecord { "ECOMM-212: pares anulados del ingreso y, si se unió con otros, su grupo." annulled: Int! groupId: ID groupName: String "ECOMM-221: número de la orden de ingreso." orderNumber: Int! product: WarehouseProductInfo id: ID! createdAt: DateTime! kind: String! variantId: ID! sku: String! quantity: Int! labelBatchId: String! reason: String! located: Int! "ECOMM-205: impresiones de sus etiquetas y la última." prints: Int! lastPrintedAt: DateTime lastPrintedBy: String }
+    type WarehouseReceiptRecord { "ECOMM-212: pares anulados del ingreso y, si se unió con otros, su grupo." annulled: Int! "ECOMM-223: pares no anulados cuya etiqueta nunca se imprimió." unprinted: Int! groupId: ID groupName: String "ECOMM-221: número de la orden de ingreso." orderNumber: Int! product: WarehouseProductInfo id: ID! createdAt: DateTime! kind: String! variantId: ID! sku: String! quantity: Int! labelBatchId: String! reason: String! located: Int! "ECOMM-205: impresiones de sus etiquetas y la última." prints: Int! lastPrintedAt: DateTime lastPrintedBy: String }
     "ECOMM-212: ficha del calzado de una caja. colorCodes: tonos HEX de su color; la foto es la de la variante o la del producto."
     type WarehouseProductInfo { variantId: ID! sku: String! productId: ID! productName: String! productCode: String! variantName: String! attributes: WarehousePickAttributes! colorCodes: [String!]! featuredAsset: Asset }
     "ECOMM-212: ingreso con pares en recepción. pending: cuántos esperan percha; unprinted: cuántos de ellos no tienen su etiqueta impresa."
@@ -144,6 +144,8 @@ export const warehouseAdminApi = gql`
         warehouseKardexActors: [WarehouseKardexActor!]!
         "ECOMM-200: existencias de perchas que aún no tienen QR por par."
         warehouseSerializationPending: [WarehouseSerializationRow!]!
+        "ECOMM-222: variantes del producto que ya tuvieron un ingreso en este almacén."
+        warehouseReceivedVariants(productId: ID!): [ID!]!
         "ECOMM-200: ingresos recientes con su lote de etiquetas y pares que esperan percha."
         warehouseReceipts("ECOMM-221: cuántas órdenes traer (30 si falta)." take: Int): WarehouseReceipts!
         "ECOMM-201: estado, ubicación e historial de un QR."

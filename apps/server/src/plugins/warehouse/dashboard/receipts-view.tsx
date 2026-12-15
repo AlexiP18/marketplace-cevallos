@@ -95,7 +95,7 @@ export function ReceiptsView() {
         <Tabs value={tab} onValueChange={value => openTab(value as TabId)} className="gap-4" data-receipts-tabs>
             <TabsList className="h-auto! w-full flex-wrap justify-start gap-1 p-1">
                 <TabsTrigger value="perchas" data-tour="shelves" className={tabClass}>Perchas y ubicaciones</TabsTrigger>
-                <TabsTrigger value="movimiento" data-tour="stock-movement" className={tabClass}>Reponer o ajustar stock</TabsTrigger>
+                <TabsTrigger value="movimiento" data-tour="stock-movement" className={tabClass}>Ingreso del taller</TabsTrigger>
                 <TabsTrigger value="ingresos" data-tour="receipts" className={tabClass}>Ingresos con QR</TabsTrigger>
                 <TabsTrigger value="trasladar" data-tour="move-stock" className={tabClass}>Trasladar entre perchas</TabsTrigger>
             </TabsList>

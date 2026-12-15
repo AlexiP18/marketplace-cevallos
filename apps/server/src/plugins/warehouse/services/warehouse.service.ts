@@ -1068,6 +1068,12 @@ export class WarehouseService {
         return result(false);
     }
 
+    /** ECOMM-222: variantes de un producto que ya tuvieron un ingreso en este almacén, para «Ingreso del taller». */
+    async receivedVariants(ctx: RequestContext, productId: ID) {
+        await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
+        return this.pairs.receivedVariants(ctx, productId);
+    }
+
     async pendingSerialization(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
         return this.pairs.pendingSerialization(ctx);
@@ -1090,14 +1096,15 @@ export class WarehouseService {
         const reason = (input.reason || '').trim();
         const minimum = minimumAdjustmentNote(reasonCode);
         if (reason.length < minimum || reason.length > 500) throw new UserInputError(`Explica el ajuste con al menos ${minimum} caracteres${reasonCode === 'OTRO' ? ', porque el motivo es «Otro»' : ''}.`);
-        if (!Number.isInteger(input.quantity) || input.quantity === 0 || Math.abs(input.quantity) > 100000) throw new UserInputError('El ajuste debe ser un entero distinto de cero.');
+        // ECOMM-222: un ajuste no suma. Un par que entra por cantidad quedaría a la venta sin QR, etiqueta ni orden de ingreso.
+        if (!Number.isInteger(input.quantity) || input.quantity >= 0 || input.quantity < -100000) throw new UserInputError('Aquí solo se dan de baja pares sin QR. Los pares nuevos o encontrados entran por «Ingreso del taller», con su QR y su etiqueta.');
         await this.connection.getRepository(ctx, StockLevel).query('SELECT pg_advisory_xact_lock($1, $2)', [Number(variant.id), 0]);
         await this.connection.getRepository(ctx, StockLevel).query('SELECT pg_advisory_xact_lock($1, $2)', [Number(variant.id), Number(shelf.stockLocation.id)]);
         const level = await this.connection.getRepository(ctx, StockLevel).findOne({ where: { productVariantId: variant.id, stockLocationId: shelf.stockLocation.id } });
         const after = (level?.stockOnHand || 0) + input.quantity;
         if (after < (level?.stockAllocated || 0)) throw new UserInputError('El ajuste dejaría menos pares físicos que los reservados.');
         // ECOMM-200: un par con QR no desaparece por cantidad; se da de baja por par en «Control de pares» (ECOMM-201).
-        const withCode = input.quantity < 0 ? await this.pairs.activeCount(ctx, variant.id, shelf.stockLocation.id) : 0;
+        const withCode = await this.pairs.activeCount(ctx, variant.id, shelf.stockLocation.id);
         if (after < withCode) throw new UserInputError(`En ${shelf.code} hay ${withCode} pares con QR de esta variante; el ajuste solo puede bajar los pares sin QR (${Math.max(0, (level?.stockOnHand || 0) - withCode)}). Los pares con QR se dan de baja en «Control de pares».`);
         const movements = await this.adjustStock(ctx, variant.id, shelf.stockLocation.id, after);
         for (const movement of movements) await this.record(ctx, movement.id, 'AJUSTE', reason, reasonCode);

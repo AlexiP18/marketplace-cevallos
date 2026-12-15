@@ -12,8 +12,15 @@ export const NOT_A_BOX = 'Ese código no identifica una caja. Lee la etiqueta QR
 const DAMAGED = 'El código de barras no se leyó completo: vuelve a leerlo o lee el QR de la misma etiqueta.';
 const SHELF_NOT_BOX = 'Ese código de barras es de una percha, no de una caja. Lee la etiqueta de la caja.';
 
-/** ECOMM-212: pares de un ingreso que llevan etiqueta: todos menos los anulados o solo los que esperan percha. */
-const receiptPairs = (onlyReception: boolean) => onlyReception ? `p.state = 'EN_RECEPCION'` : `p.state <> 'ANULADO'`;
+/**
+ * ECOMM-212: pares de un ingreso que llevan etiqueta: todos menos los anulados o solo los que esperan percha.
+ * ECOMM-223: salvo en una reimpresión, solo los que nunca se imprimieron (`c` es su `label_code`).
+ */
+const receiptPairs = (onlyReception: boolean, reprint = false) => `${onlyReception ? `p.state = 'EN_RECEPCION'` : `p.state <> 'ANULADO'`}${reprint ? '' : ` AND c."printedAt" IS NULL`}`;
+
+/** ECOMM-223: lo que sale en un PDF de etiquetas y se anota como impreso al descargarlo o imprimirlo. */
+export type LabelPrintPlan = { codes: number[]; batches: string[]; prints: Array<[string, number]>; reprint: boolean };
+export const ALREADY_PRINTED = 'Estas etiquetas ya se imprimieron. Solo el administrador puede reimprimirlas, desde «Ingresos con QR» en Recepción y perchas.';
 
 /** ECOMM-207: código de barras al azar para una caja; nunca el del ejemplo del lienzo. */
 function newBarcode(): string {
@@ -99,27 +106,28 @@ export class LabelCodeService {
      * el lote es de un ingreso de Bodega, cuenta sus pares sin los anulados (con `onlyReception`, solo los que no tienen
      * percha).
      */
-    async batchSummary(ctx: RequestContext, batchId: string, onlyReception = false) {
+    async batchSummary(ctx: RequestContext, batchId: string, onlyReception = false, reprint = true) {
         const [receipt] = await this.connection.getRepository(ctx, LabelCode).query(
-            `SELECT r."productVariantId" AS "variantId", count(p.id)::int AS count
-               FROM warehouse_receipt r LEFT JOIN warehouse_pair p ON p."receiptId" = r.id AND ${receiptPairs(onlyReception)}
+            `SELECT r."productVariantId" AS "variantId", count(c.id)::int AS count
+               FROM warehouse_receipt r LEFT JOIN (warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId") ON p."receiptId" = r.id AND ${receiptPairs(onlyReception, reprint)}
               WHERE r."labelBatchId" = $1 AND r."channelId" = $2 GROUP BY 1`, [batchId, Number(ctx.channelId)]);
         if (receipt) return { variantId: String(receipt.variantId), count: Number(receipt.count) };
+        // Un lote que no es de un ingreso (el de un reemplazo de QR) se imprime entero o no se imprime.
         const [row] = await this.connection.getRepository(ctx, LabelCode).query(
-            'SELECT "productVariantId" AS "variantId", count(*)::int AS count FROM label_code WHERE "batchId" = $1 AND "channelId" = $2 GROUP BY "productVariantId"', [batchId, Number(ctx.channelId)]);
+            `SELECT "productVariantId" AS "variantId", count(*)::int AS count FROM label_code WHERE "batchId" = $1 AND "channelId" = $2${reprint ? '' : ` AND "printedAt" IS NULL`} GROUP BY "productVariantId"`, [batchId, Number(ctx.channelId)]);
         return row ? { variantId: String(row.variantId), count: Number(row.count) } : null;
     }
     /**
      * ECOMM-212: códigos vigentes de los pares de un ingreso, en orden, sin los anulados (con `onlyReception`, solo los
      * que no tienen percha). `null` si el lote no es de un ingreso (por ejemplo, el de un reemplazo de QR).
      */
-    async receiptLabels(ctx: RequestContext, batchId: string, onlyReception: boolean, count: number): Promise<Array<{ id: number; code: string; barcode: string }> | null> {
+    async receiptLabels(ctx: RequestContext, batchId: string, onlyReception: boolean, count: number, reprint = true): Promise<Array<{ id: number; code: string; barcode: string }> | null> {
         const repo = this.connection.getRepository(ctx, LabelCode);
         const [receipt] = await repo.query('SELECT id FROM warehouse_receipt WHERE "labelBatchId" = $1 AND "channelId" = $2', [batchId, Number(ctx.channelId)]);
         if (!receipt) return null;
         const rows: Array<{ id: number; code: string; barcode: string | null }> = await repo.query(
             `SELECT c.id, c.code, c.barcode FROM warehouse_pair p JOIN label_code c ON c.id = p."labelCodeId"
-              WHERE p."receiptId" = $1 AND ${receiptPairs(onlyReception)} ORDER BY p.id LIMIT $2`, [Number(receipt.id), count]);
+              WHERE p."receiptId" = $1 AND ${receiptPairs(onlyReception, reprint)} ORDER BY p.id LIMIT $2`, [Number(receipt.id), count]);
         return Promise.all(rows.map(async row => ({ id: Number(row.id), code: row.code, barcode: row.barcode ?? await this.assignBarcode(ctx, Number(row.id)) })));
     }
     /** ECOMM-202: el código vigente que reemplaza a uno anulado (sigue la cadena si se reemplazó más de una vez). */
@@ -202,6 +210,30 @@ export class LabelCodeService {
         if (!batchIds.length) return;
         await this.connection.getRepository(ctx, LabelCode).query(
             `UPDATE label_code SET "printedAt" = now() WHERE "batchId" = ANY($1::uuid[]) AND "channelId" = $2 AND "printedAt" IS NULL`, [batchIds, Number(ctx.channelId)]);
+    }
+
+    /**
+     * ECOMM-223: anota como impresas las etiquetas de un PDF cuando se descarga o se imprime, y deja el registro de quién y
+     * cuándo. La vista previa no cuenta. Si otra persona imprimió alguna mientras tanto, no anota nada: la transacción se
+     * deshace con el error.
+     */
+    async confirmPrint(ctx: RequestContext, plan: LabelPrintPlan) {
+        const repo = this.connection.getRepository(ctx, LabelCode);
+        const channelId = Number(ctx.channelId);
+        if (!plan.reprint) {
+            // FOR UPDATE: quien llega segundo espera y ya no encuentra los códigos sin imprimir.
+            const codes = plan.codes.length ? await repo.query(`SELECT id FROM label_code WHERE id = ANY($1::int[]) AND "channelId" = $2 AND "printedAt" IS NULL FOR UPDATE`, [plan.codes, channelId]) : [];
+            const batches: Array<{ batchId: string }> = plan.batches.length ? await repo.query(`SELECT "batchId" FROM label_code WHERE "batchId" = ANY($1::uuid[]) AND "channelId" = $2 AND "printedAt" IS NULL FOR UPDATE`, [plan.batches, channelId]) : [];
+            if (codes.length !== plan.codes.length || new Set(batches.map(row => row.batchId)).size !== plan.batches.length) throw new UserInputError(ALREADY_PRINTED);
+        }
+        await this.markPrinted(ctx, plan.codes);
+        await this.markBatchesPrinted(ctx, plan.batches);
+        for (const [batchId, labels] of plan.prints) if (labels > 0) await this.recordPrint(ctx, batchId, labels);
+    }
+
+    /** ECOMM-223: un PDF se confirma de a uno; el segundo intento espera al primero y lo encuentra confirmado. */
+    async lockPrintJob(ctx: RequestContext, jobId: string) {
+        await this.connection.getRepository(ctx, LabelCode).query('SELECT pg_advisory_xact_lock(17917766, hashtext($1))', [jobId]);
     }
 
     async complete(ctx: RequestContext, batchId: string) {

@@ -1,4 +1,4 @@
-import { api, Button, Card, CardContent, CardHeader, CardTitle } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, CardHeader, CardTitle, usePermissions } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react';
@@ -18,9 +18,9 @@ import { isSimpleShelf, layoutSummary, levelColumns, positionText, type ShelfPos
 import { ShelfDiagram } from './shelf-diagram';
 import { ShelfPicker } from './shelf-picker';
 
-/** Enlace a Etiquetas que imprime los QR ya emitidos de un ingreso. */
-export function ReprintLink({ receipt, children }: { receipt: { labelBatchId: string; variantId: string; pairs: number }; children: string }) {
-    return <Link to="/etiquetas" search={reprintSearch(receipt) as never} className="inline-flex min-h-6 items-center text-sm font-medium text-primary underline underline-offset-2">{children}</Link>;
+/** Enlace a Etiquetas que imprime los QR ya emitidos de un ingreso. ECOMM-223: `reprint` incluye los ya impresos (administrador). */
+export function ReprintLink({ receipt, children, reprint = false }: { receipt: { labelBatchId: string; variantId: string; pairs: number }; children: string; reprint?: boolean }) {
+    return <Link to="/etiquetas" search={reprintSearch(receipt, reprint) as never} className="inline-flex min-h-6 items-center text-sm font-medium text-primary underline underline-offset-2">{children}</Link>;
 }
 
 /** Aviso tras una serialización, con el enlace para imprimir sus etiquetas. */
@@ -240,6 +240,7 @@ const RECEIPTS_PAGE = 30;
 export function RecentReceiptsCard() {
     // ECOMM-221: las etiquetas se reimprimen desde aquí, así que se puede llegar hasta la primera orden.
     const [take, setTake] = useState(RECEIPTS_PAGE);
+    const admin = usePermissions().hasPermissions(['UpdateSeller']);
     const { data: current, error, isLoading } = useWarehouseQuery<{ warehouseReceipts: { receipts: ReceiptRecord[]; inReception: ReceptionStock[] } }>('warehouse-receipts', receiptsQuery, { take });
     // Al pedir más, las que ya se ven no desaparecen mientras llegan las otras.
     const shown = useRef(current);
@@ -250,10 +251,10 @@ export function RecentReceiptsCard() {
     const entries = [...receipts.reduce((map, receipt) => { const key = orderKeyOf(receipt); return map.set(key, [...(map.get(key) ?? []), receipt]); }, new Map<string, ReceiptRecord[]>())];
     if (error) return <p role="alert" className="text-sm text-destructive">No se pudieron cargar los ingresos.</p>;
     if (isLoading && !data) return <p className="text-sm text-muted-foreground" aria-busy="true">Cargando ingresos…</p>;
-    if (!receipts.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Reponer o ajustar stock» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
+    if (!receipts.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Ingreso del taller» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
     return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent className="space-y-3">
         <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Orden</th><th className="p-2">Producto</th><th className="p-2">Tipo</th><th className="p-2 text-right">Pares</th><th className="p-2 text-right">En percha</th><th className="p-2">Etiquetas</th></tr></thead>
-            {entries.map(([key, rows]) => rows.length > 1 || rows[0].groupName ? <ReceiptGroupRows key={key} rows={rows} /> : <tbody key={key}><ReceiptRow receipt={rows[0]} /></tbody>)}</table></div>
+            {entries.map(([key, rows]) => rows.length > 1 || rows[0].groupName ? <ReceiptGroupRows key={key} rows={rows} admin={admin} /> : <tbody key={key}><ReceiptRow receipt={rows[0]} admin={admin} /></tbody>)}</table></div>
         {entries.length >= take && <Button type="button" variant="outline" size="sm" aria-busy={isLoading || undefined} onClick={() => { if (!isLoading) setTake(value => Math.min(1000, value + RECEIPTS_PAGE)); }}>{isLoading ? 'Cargando…' : 'Mostrar órdenes anteriores'}</Button>}
     </CardContent></Card>;
 }
@@ -269,28 +270,51 @@ function ReceiptPairs({ rows }: { rows: ReceiptRecord[] }) {
         <td className="p-2 text-right align-top tabular-nums">{sumOf(rows, row => row.located)} de {sumOf(rows, livePairs)}</td></>;
 }
 
-function ReceiptRow({ receipt, nested = false }: { receipt: ReceiptRecord; nested?: boolean }) {
+/**
+ * ECOMM-223: «Imprimir» lleva las cajas cuya etiqueta nunca se imprimió. Lo ya impreso solo lo reimprime el administrador,
+ * y cada reimpresión queda registrada.
+ */
+function PrintLinks({ receipt, admin }: { receipt: ReceiptRecord; admin: boolean }) {
     const live = livePairs(receipt);
+    if (live <= 0) return <span className="text-muted-foreground">Rechazado</span>;
+    const batch = { labelBatchId: receipt.labelBatchId, variantId: receipt.variantId };
+    return <span className="flex flex-wrap gap-x-3">
+        {receipt.unprinted > 0 && <ReprintLink receipt={{ ...batch, pairs: receipt.unprinted }}>{receipt.unprinted < live ? `Imprimir ${receipt.unprinted} sin etiqueta` : 'Imprimir'}</ReprintLink>}
+        {receipt.unprinted < live && (admin ? <ReprintLink receipt={{ ...batch, pairs: live }} reprint>Reimprimir</ReprintLink> : <span className="text-muted-foreground">Impresas</span>)}
+    </span>;
+}
+
+function ReceiptRow({ receipt, nested = false, admin }: { receipt: ReceiptRecord; nested?: boolean; admin: boolean }) {
     return <tr className="border-t"><td className={`p-2 align-top ${nested ? 'pl-8' : ''}`}>{!nested && <span className="block font-medium whitespace-nowrap">{orderName(receipt)}</span>}<span className={nested ? undefined : 'text-xs text-muted-foreground'}>{dateTime(receipt.createdAt)}</span></td><td className="p-2"><ProductSummary product={receipt.product} sku={receipt.sku} /></td><td className="p-2 align-top">{receipt.kind === 'INGRESO' ? 'Ingreso' : 'Serialización'}</td><ReceiptPairs rows={[receipt]} />
-        <td className="p-2 align-top">{live > 0 ? <ReprintLink receipt={{ labelBatchId: receipt.labelBatchId, variantId: receipt.variantId, pairs: live }}>{receipt.prints ? 'Reimprimir' : 'Imprimir'}</ReprintLink> : <span className="text-muted-foreground">Rechazado</span>}
+        <td className="p-2 align-top"><PrintLinks receipt={receipt} admin={admin} />
             {/* ECOMM-205: cada impresión queda registrada con quién y cuándo. */}
             {receipt.prints > 0 && <span className="block text-xs text-muted-foreground">{receipt.prints === 1 ? 'Impresa 1 vez' : `Impresa ${receipt.prints} veces`}{receipt.lastPrintedAt ? `; última ${dateTime(receipt.lastPrintedAt)}${receipt.lastPrintedBy ? ` por ${receipt.lastPrintedBy}` : ''}` : ''}</span>}</td></tr>;
 }
 
+/** Enlace directo si es una hoja; con varias, abre la lista. */
+function SheetsLink({ sheets, className, onChoose, children }: { sheets: LabelSheet[]; className: string; onChoose: (sheets: LabelSheet[]) => void; children: string }) {
+    return sheets.length === 1 ? <Link to="/etiquetas" search={sheets[0].search as never} className={className}>{children}</Link> : <button type="button" className={className} onClick={() => onChoose(sheets)}>{children}</button>;
+}
+
 /** ECOMM-212 y ECOMM-221: orden con varias variantes: sus totales y un enlace de etiquetas para todas; se despliega para verlas. */
-function ReceiptGroupRows({ rows }: { rows: ReceiptRecord[] }) {
+function ReceiptGroupRows({ rows, admin }: { rows: ReceiptRecord[]; admin: boolean }) {
     const [open, setOpen] = useState(false);
-    const [choosing, setChoosing] = useState(false);
-    const sheets = labelSheets(rows.map(row => ({ labelBatchId: row.labelBatchId, variantId: row.variantId, pairs: livePairs(row), product: row.product, sku: row.sku })), false);
+    const [choosing, setChoosing] = useState<LabelSheet[] | null>(null);
+    // ECOMM-223: «Imprimir» lleva lo que nunca se imprimió; «Reimprimir todo», solo del administrador, todo lo vigente.
+    const unprinted = sumOf(rows, row => row.unprinted);
+    const live = sumOf(rows, livePairs);
+    const sheetsOf = (reprint: boolean) => labelSheets(rows.map(row => ({ labelBatchId: row.labelBatchId, variantId: row.variantId, pairs: reprint ? livePairs(row) : row.unprinted, product: row.product, sku: row.sku })), false, '', reprint);
     const products = [...new Map(rows.map(row => [row.product?.productId ?? row.sku, row.product?.productName || row.sku])).values()];
-    const text = rows.some(row => row.prints > 0) ? 'Reimprimir todo' : 'Imprimir todo';
     const linkClass = 'inline-flex min-h-6 items-center text-sm font-medium text-primary underline underline-offset-2';
     return <tbody data-receipt-group={rows[0].groupId}>
         <tr className="border-t bg-muted/30"><td className="p-2 align-top"><span className="block font-medium [overflow-wrap:anywhere]">{orderName(rows[0])}</span><span className="text-xs text-muted-foreground">{dateTime(rows[0].createdAt)}</span></td>
             <td className="p-2 align-top"><button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="inline-flex min-h-6 items-center gap-1.5 text-left font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><ChevronRight className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true" />{products.slice(0, 2).join(' y ')}{products.length > 2 ? ` y ${products.length - 2} más` : ''}</button><span className="block pl-5.5 text-xs text-muted-foreground">{rows.length === 1 ? '1 variante' : `${rows.length} variantes`}</span></td>
             <td className="p-2 align-top">{rows[0].groupName ? 'Unificada' : rows[0].kind === 'INGRESO' ? 'Ingreso' : 'Serialización'}</td><ReceiptPairs rows={rows} />
-            <td className="p-2 align-top">{sheets.length === 1 ? <Link to="/etiquetas" search={sheets[0].search as never} className={linkClass}>{text}</Link> : sheets.length ? <button type="button" className={linkClass} onClick={() => setChoosing(true)}>{text}</button> : <span className="text-muted-foreground">Rechazado</span>}{choosing && <LabelSheetsDialog sheets={sheets} onClose={() => setChoosing(false)} />}</td></tr>
-        {open && rows.map(row => <ReceiptRow key={row.id} receipt={row} nested />)}
+            <td className="p-2 align-top">{live <= 0 ? <span className="text-muted-foreground">Rechazado</span> : <span className="flex flex-wrap gap-x-3">
+                {unprinted > 0 && <SheetsLink sheets={sheetsOf(false)} className={linkClass} onChoose={setChoosing}>{unprinted < live ? `Imprimir ${unprinted} sin etiqueta` : 'Imprimir todo'}</SheetsLink>}
+                {unprinted < live && (admin ? <SheetsLink sheets={sheetsOf(true)} className={linkClass} onChoose={setChoosing}>Reimprimir todo</SheetsLink> : <span className="text-muted-foreground">Impresas</span>)}
+            </span>}{choosing && <LabelSheetsDialog sheets={choosing} onClose={() => setChoosing(null)} />}</td></tr>
+        {open && rows.map(row => <ReceiptRow key={row.id} receipt={row} nested admin={admin} />)}
     </tbody>;
 }
 

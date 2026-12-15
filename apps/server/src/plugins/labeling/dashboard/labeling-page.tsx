@@ -1,6 +1,7 @@
 import { generateWorkerFile, type WorkerFileProgress } from '../../shared/dashboard/file-jobs';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Switch, Tabs, TabsContent, TabsList, TabsTrigger, toast, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { Link } from '@tanstack/react-router';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, api, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Switch, Tabs, TabsContent, TabsList, TabsTrigger, toast, useChannel, usePermissions, useQuery, useQueryClient } from '@vendure/dashboard';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { readReprintMode } from '../shared/receipt-reprint';
 import { Download, ImageIcon, Maximize, Minus, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Plus, Printer, Redo2, Shapes, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import QRCode from 'qrcode';
@@ -41,6 +42,7 @@ import {
     readReceiptReprints,
     reprintVariantQuery,
     batchPrintsQuery,
+    confirmLabelsMutation,
     previousPrintsText,
     printRounds,
     type BatchPrint,
@@ -134,7 +136,7 @@ export function LabelingPage() {
     const [zoom, setZoom] = useState(100);
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
-    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }>; onlyReception?: boolean } | null>(null);
+    const [previewRequest, setPreviewRequest] = useState<{ draft: LabelTemplateDraft; items: Array<{ variant: LabelVariant; quantity: number }>; reprintBatch?: string; reprintBatches?: Array<{ variantId: string; batch: string }>; onlyReception?: boolean; reprint?: boolean } | null>(null);
     // ECOMM-200: al llegar desde un ingreso de Recepción se imprimen los QR ya emitidos de sus pares, no códigos nuevos.
     // ECOMM-205: uno o varios ingresos (la tabla de combinaciones envía todos los de un producto).
     const [reprints, setReprints] = useState<ReceiptReprint[]>(() => readReceiptReprints(window.location.search));
@@ -142,11 +144,19 @@ export function LabelingPage() {
     const [onlyReception] = useState(() => readOnlyReception(window.location.search));
     // ECOMM-221: la orden de ingreso de la que vienen las cajas, para volver a ella.
     const [orderId] = useState(() => readReceiptOrder(window.location.search));
+    // ECOMM-223: lo ya impreso solo lo reimprime el administrador; sin `reimprimir=1` salen las cajas sin etiqueta impresa.
+    const admin = usePermissions().hasPermissions(['UpdateSeller']);
+    const [reprintRequested, setReprintRequested] = useState(() => readReprintMode(window.location.search));
+    const reprintMode = reprintRequested && admin;
+    const navigate = useNavigate();
+    // ECOMM-223: «Descargar PDF» o «Imprimir» en curso, y el aviso de lo que se imprimió.
+    const [finishing, setFinishing] = useState<'' | 'download' | 'print'>('');
+    const [printed, setPrinted] = useState<{ labels: number; reprint: boolean } | null>(null);
     const reprintPairs = reprints.reduce((sum, entry) => sum + entry.pairs, 0);
     const reprintKey = reprints.map(entry => entry.batch).join(',');
-    // ECOMM-205: impresiones anteriores del ingreso (quién y cuándo); cada vista previa queda registrada.
+    // ECOMM-205: impresiones anteriores del ingreso (quién y cuándo). ECOMM-223: cuenta al descargar o imprimir.
     const [batchPrints, setBatchPrints] = useState<BatchPrint[]>([]);
-    const [pdfPreview, setPdfPreview] = useState<{ url: string; result: LabelPdfSummary } | null>(null);
+    const [pdfPreview, setPdfPreview] = useState<{ url: string; result: LabelPdfSummary; blob: Blob; jobId: string } | null>(null);
     const [pdfBusy, setPdfBusy] = useState(false);
     const [pdfError, setPdfError] = useState('');
     const [automaticRows, setAutomaticRows] = useState(true);
@@ -274,14 +284,9 @@ export function LabelingPage() {
         setPdfPreview(null);
         setPdfProgress({ state: 'waiting', progress: 0 });
         const timer = window.setTimeout(() => {
-            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.filter(item => item.quantity > 0).map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.onlyReception ? { onlyReception: true } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
-                .then(result => {
-                    if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result });
-                    // ECOMM-205: la impresión quedó registrada; el aviso muestra la cuenta al día.
-                    // ECOMM-221: sus órdenes pasan a «Etiquetado» en Recepción y perchas.
-                    for (const key of ['warehouse-pending', 'warehouse-receipts']) void client.invalidateQueries({ queryKey: [key] });
-                    if (previewRequest.reprintBatch || previewRequest.reprintBatches) void loadBatchPrints(reprints.map(entry => entry.batch)).then(setBatchPrints).catch(() => undefined);
-                })
+            generateWorkerFile('labels', { input: { draft: previewRequest.draft, items: previewRequest.items.filter(item => item.quantity > 0).map(item => ({ variantId: item.variant.id, quantity: item.quantity, copiesPerPair: (item as any).copiesPerPair || 1 })), layout: sheetLayout, ...(previewRequest.reprintBatch ? { reprintBatch: previewRequest.reprintBatch } : {}), ...(previewRequest.reprintBatches ? { reprintBatches: previewRequest.reprintBatches } : {}), ...(previewRequest.onlyReception ? { onlyReception: true } : {}), ...(previewRequest.reprint ? { reprint: true } : {}) } }, () => !active, progress => { if (active) setPdfProgress(progress); })
+                // ECOMM-223: la vista previa no cuenta como impresión; se anota al descargar o imprimir.
+                .then(result => { if (active) setPdfPreview({ url: URL.createObjectURL(result.blob), result: result.result, blob: result.blob, jobId: String(result.id) }); })
                 .catch(error => { if (active) setPdfError(error instanceof Error ? error.message : 'No se pudo crear el PDF.'); })
                 .finally(() => { if (active) setPdfBusy(false); });
         }, 500);
@@ -735,7 +740,7 @@ export function LabelingPage() {
             if (!Number.isInteger(total) || total < 1 || total > 1000 || items.some(item => !Number.isInteger(item.quantity) || item.quantity < 0)) {
                 throw new Error(total > 1000 ? 'Un PDF admite hasta 1000 etiquetas. Elige menos cajas en Recepción y perchas.' : 'No hay cajas para imprimir. Elige una orden de ingreso en Recepción y perchas.');
             }
-            const request = { draft: draft(true), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, onlyReception };
+            const request = { draft: draft(true), items, reprintBatch: reprints.length === 1 ? reprint?.batch : undefined, reprintBatches: reprints.length > 1 ? reprints.map(entry => ({ variantId: entry.variantId, batch: entry.batch })) : undefined, onlyReception, reprint: reprintMode || undefined };
             const design = JSON.parse(request.draft.design);
             // La distribución inicial es la sugerida para la proporción del lienzo, con el código de barras legible.
             const initial = { ...sheetLayout, ...recommendedSheetGrid(request.draft, sheetLayout, barcodeSheetLimits(minimumLabelSize(design, request.draft), sheetLayout)) };
@@ -768,20 +773,47 @@ export function LabelingPage() {
         setQuantities({});
     }
 
-    function downloadPdf() {
-        if (!pdfPreview || !previewRequest) return;
-        const link = document.createElement('a');
-        link.href = pdfPreview.url;
-        link.download = `etiquetas-${previewRequest.draft.name.trim().replace(/[^a-z0-9]+/gi, '-') || 'calzado'}.pdf`;
-        link.click();
+    /**
+     * ECOMM-223: «Descargar PDF» e «Imprimir» anotan primero las etiquetas como impresas. Después se descarga o se imprime,
+     * se cierra la vista previa y la página vuelve a empezar: el mismo PDF no se puede pedir otra vez.
+     */
+    async function finishPdf(kind: 'download' | 'print') {
+        if (!pdfPreview || !previewRequest || finishing) return;
+        // La ventana se abre en el mismo clic; si se abre después de esperar al servidor, el navegador la bloquea.
+        const tab = kind === 'print' ? window.open('about:blank', '_blank') : null;
+        if (kind === 'print' && !tab) { setPdfError('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para imprimir.'); return; }
+        setFinishing(kind); setPdfError('');
+        try {
+            const done = (await api.mutate(confirmLabelsMutation, { id: pdfPreview.jobId }) as { confirmMarketplaceLabels: { labels: number; reprint: boolean } }).confirmMarketplaceLabels;
+            // Una dirección propia: la de la vista previa se libera al cerrarla.
+            const url = URL.createObjectURL(pdfPreview.blob);
+            window.setTimeout(() => URL.revokeObjectURL(url), 600000);
+            if (tab) {
+                tab.location.href = url;
+                tab.addEventListener('load', () => { tab.focus(); tab.print(); }, { once: true });
+            } else {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `etiquetas-${previewRequest.draft.name.trim().replace(/[^a-z0-9]+/gi, '-') || 'calzado'}.pdf`;
+                link.click();
+            }
+            // ECOMM-221: sus órdenes pasan a «Etiquetado» en Recepción y perchas.
+            for (const key of ['warehouse-pending', 'warehouse-receipts']) void client.invalidateQueries({ queryKey: [key] });
+            startOver(done);
+        } catch (error) {
+            tab?.close();
+            setPdfError(error instanceof Error ? error.message : 'No se pudo registrar la impresión.');
+        } finally { setFinishing(''); }
     }
 
-    function printPdf() {
-        if (!pdfPreview) return;
-        const tab = window.open('about:blank', '_blank');
-        if (!tab) { setPdfError('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para imprimir.'); return; }
-        tab.location.href = pdfPreview.url;
-        tab.addEventListener('load', () => { tab.focus(); tab.print(); }, { once: true });
+    /** ECOMM-223: sin cajas, sin plantilla y sin los datos del enlace, con el aviso de lo impreso. */
+    function startOver(done: { labels: number; reprint: boolean }) {
+        setPreviewRequest(null);
+        setReprints([]); setReprintRequested(false); setBatchPrints([]);
+        setQuantities({}); setSelectedProduct(null); setProductId(''); setLogoSellerId('');
+        resetTemplate();
+        setPrinted(done);
+        void navigate({ to: '/etiquetas', search: {} as never, replace: true });
     }
 
     // ECOMM-158: `min-w-0` y `contain` en «Generar etiquetas»: la tabla de cantidades ya no ensancha la página (y el lienzo) al elegir un producto.
@@ -997,8 +1029,16 @@ export function LabelingPage() {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        {/* ECOMM-223: lo que se acaba de imprimir; la página ya no tiene cajas. */}
+        {printed && !reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-600/50 bg-emerald-600/10 p-3 text-sm" data-printed-notice>
+            <p className="min-w-0 flex-1 basis-72"><strong>{printed.labels === 1 ? '1 etiqueta registrada' : `${printed.labels} etiquetas registradas`}{printed.reprint ? ' como reimpresión' : ''}.</strong> Pégalas en las cajas y ubícalas desde su orden. Desde aquí ya no se pueden volver a imprimir.</p>
+            <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" render={<Link to="/warehouse/receipts" search={(orderId ? { orden: orderId } : {}) as never} />}>{orderId ? 'Volver a la orden' : 'Ir a Recepción y perchas'}</Button>
+                <Button size="sm" variant="ghost" onClick={() => setPrinted(null)}>Cerrar aviso</Button>
+            </div>
+        </div>}
         {reprint && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-            <p><strong>{batchPrints.length ? 'Reimpresión de QR de bodega.' : 'Etiquetas del ingreso de bodega.'}</strong> Se imprimen los QR vigentes de {reprintPairs === 1 ? 'su par' : `sus ${reprintPairs} pares`}{onlyReception ? ' sin percha' : ''}{reprints.length > 1 ? ` (${new Set(reprints.map(entry => entry.variantId)).size === 1 ? '1 variante' : `${new Set(reprints.map(entry => entry.variantId)).size} variantes`})` : ''}: no se crean códigos nuevos ni se suma stock. {previousPrintsText(batchPrints)} Cada vista previa queda registrada con tu usuario. Elige la plantilla y pulsa «Vista previa».</p>
+            <p><strong>{reprintMode ? 'Reimpresión de QR de bodega.' : 'Etiquetas del ingreso de bodega.'}</strong> Se imprimen los QR vigentes de {reprintPairs === 1 ? 'su par' : `sus ${reprintPairs} pares`}{onlyReception ? ' sin percha' : ''}{reprints.length > 1 ? ` (${new Set(reprints.map(entry => entry.variantId)).size === 1 ? '1 variante' : `${new Set(reprints.map(entry => entry.variantId)).size} variantes`})` : ''}: no se crean códigos nuevos ni se suma stock. {previousPrintsText(batchPrints)} {reprintMode ? 'Al descargar o imprimir, la reimpresión queda registrada con tu usuario.' : 'Solo salen las cajas sin etiqueta impresa. Al descargar o imprimir quedan registradas con tu usuario y no se vuelven a imprimir.'} Elige la plantilla y pulsa «Vista previa».</p>
             {/* ECOMM-221: las cajas se eligen en Bodega; desde aquí se vuelve a su orden, ya etiquetada, para ubicarla. */}
             <Button size="sm" variant="outline" render={<Link to="/warehouse/receipts" search={(orderId ? { orden: orderId } : { pestana: 'ingresos' }) as never} />}>{orderId ? 'Volver a la orden' : 'Volver a los ingresos'}</Button>
         </div>}
@@ -1023,10 +1063,10 @@ export function LabelingPage() {
             <DialogContent className="flex h-[92vh] w-[96vw] flex-col sm:max-w-[1200px]">
                 {/* ECOMM-206: «Descargar PDF» e «Imprimir» van en el encabezado; el espacio a la derecha es para la X del modal. */}
                 <DialogHeader className="flex-row flex-wrap items-start justify-between gap-3 pr-10" data-preview-header>
-                    <div className="min-w-0 flex-1 basis-72 space-y-1.5"><DialogTitle>Vista previa de etiquetas</DialogTitle><DialogDescription>Configura la hoja y comprueba cómo quedarán las etiquetas antes de descargar o imprimir.</DialogDescription></div>
+                    <div className="min-w-0 flex-1 basis-72 space-y-1.5"><DialogTitle>Vista previa de etiquetas</DialogTitle><DialogDescription>Configura la hoja y comprueba cómo quedarán las etiquetas. Al descargar o imprimir quedan registradas y esta ventana se cierra.</DialogDescription></div>
                     <div className="flex flex-wrap gap-2" data-preview-actions>
-                        <Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de descargar' : undefined} onClick={downloadPdf}><Download className="size-4" aria-hidden="true" />Descargar PDF</Button>
-                        <Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de imprimir' : undefined} variant="outline" onClick={printPdf}><Printer className="size-4" aria-hidden="true" />Imprimir</Button>
+                        <Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de descargar' : undefined} aria-busy={finishing === 'download' || undefined} onClick={() => void finishPdf('download')}><Download className="size-4" aria-hidden="true" />{finishing === 'download' ? 'Registrando…' : 'Descargar PDF'}</Button>
+                        <Button disabled={!pdfPreview || pdfBusy || sheetDirty} title={sheetDirty ? 'Aplica los cambios antes de imprimir' : undefined} variant="outline" aria-busy={finishing === 'print' || undefined} onClick={() => void finishPdf('print')}><Printer className="size-4" aria-hidden="true" />{finishing === 'print' ? 'Registrando…' : 'Imprimir'}</Button>
                     </div>
                 </DialogHeader>
                 <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 lg:grid-cols-[250px_minmax(0,1fr)] lg:grid-rows-1">
@@ -1068,7 +1108,7 @@ export function LabelingPage() {
                             </div>
                         </div>}
                         {pdfError && <p role="alert" className="p-4 text-sm text-destructive">{pdfError}</p>}
-                        {pdfPreview && !pdfBusy && <iframe title="Vista previa del PDF de etiquetas" src={pdfPreview.url} className="min-h-0 w-full flex-1 bg-white" />}
+                        {pdfPreview && !pdfBusy && <iframe title="Vista previa del PDF de etiquetas" src={`${pdfPreview.url}#toolbar=0&navpanes=0`} className="min-h-0 w-full flex-1 bg-white" />}
                     </div>
                 </div>
             </DialogContent>

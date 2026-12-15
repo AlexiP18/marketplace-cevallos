@@ -1,4 +1,4 @@
-import { stockSplit, type GridOption, type GridRow, type GridVariant, type StockSplit } from '../../shared/variant-grid';
+import { stockSplit, type CellApplies, type GridOption, type GridRow, type GridVariant, type StockSplit } from '../../shared/variant-grid';
 import { STEPS, colorCodesOf, type ChoiceGroup, type ChoiceVariant, type StepKey } from './variant-choice';
 
 /** ECOMM-216: tabla de «Ingreso del taller» con las variantes que el producto ya tiene. Puro. */
@@ -10,6 +10,19 @@ export type ReceiptGrid = {
     variants: ReceiptGridVariant[];
     /** SKU que repiten las opciones de otra variante: no tienen una celda propia. */ repeated: string[];
 };
+
+/**
+ * ECOMM-222: variantes que ya tuvieron un ingreso en el almacén y cuántas faltan. Las que solo están definidas en la ficha
+ * no entran a la tabla: su primer ingreso se registra en «Gestionar variantes».
+ */
+export function receivedOnly<T extends { id: string }>(variants: readonly T[], received: readonly string[]) {
+    const known = new Set(received.map(String));
+    const own = variants.filter(variant => known.has(String(variant.id)));
+    return { variants: own, missing: variants.length - own.length };
+}
+
+/** ECOMM-222: solo las tallas que tiene alguna de las filas a la vista. */
+export const sizesInUse = (rows: readonly GridRow[], sizes: readonly GridOption[], applies: CellApplies) => sizes.filter(size => rows.some(row => applies(row, size)));
 
 const NONE: GridOption = { id: '', name: '—' };
 

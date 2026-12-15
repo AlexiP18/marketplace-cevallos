@@ -165,6 +165,10 @@ export class WarehouseResolver {
 
     @Allow(ADMIN_OR_STOCK)
     @Query()
+    warehouseReceivedVariants(@Ctx() ctx: RequestContext, @Args('productId') productId: string) { return this.warehouse.receivedVariants(ctx, productId); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Query()
     warehouseReceipts(@Ctx() ctx: RequestContext, @Args('take') take?: number | null) { return this.warehouse.receipts(ctx, take ?? undefined); }
 
     @Allow(ADMIN_ONLY)
