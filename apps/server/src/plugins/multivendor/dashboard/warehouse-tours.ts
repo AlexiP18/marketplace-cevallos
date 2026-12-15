@@ -212,7 +212,7 @@ export const WAREHOUSE_TOURS: Tour[] = [
             },
             {
                 targets: ['[data-tour="stock-movement"]'],
-                title: 'Reponer o ajustar stock',
+                title: 'Ingreso del taller',
                 text: 'Elige el producto y escribe en la tabla cuántos pares llegaron de cada color y talla. Quedan como una orden de ingreso: genera sus etiquetas y pégalas antes de ubicarlos.',
                 side: 'bottom',
             },

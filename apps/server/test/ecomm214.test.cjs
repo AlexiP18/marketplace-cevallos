@@ -115,7 +115,8 @@ test('ECOMM-214: ninguna pantalla ni el API ingresan pares directo a una percha'
     const form = read('warehouse/dashboard/stock-movement-form.tsx');
     // ECOMM-216: el ingreso tampoco anota una percha de destino.
     for (const file of ['warehouse/api/warehouse.graphql.ts', 'warehouse/services/warehouse.service.ts', 'warehouse/dashboard/workshop-receipt.tsx', 'footwear-catalog/dashboard/components/editable-variant-matrix.tsx']) assert.doesNotMatch(read(file), /destinationShelf/, file);
-    assert.match(form, /Elige la percha que quieres ajustar/, 'el ajuste sí lleva percha');
+    // ECOMM-222: lo que queda del ajuste lleva percha y solo descuenta.
+    assert.match(form, /shelfId: row\.shelfId, quantity: -Number\(quantity\)/);
     assert.match(read('warehouse/dashboard/index.tsx'), /blockId: 'stock', order: 'replace'/);
 });
 

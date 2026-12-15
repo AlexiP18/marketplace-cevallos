@@ -144,6 +144,8 @@ export const warehouseAdminApi = gql`
         warehouseKardexActors: [WarehouseKardexActor!]!
         "ECOMM-200: existencias de perchas que aún no tienen QR por par."
         warehouseSerializationPending: [WarehouseSerializationRow!]!
+        "ECOMM-222: variantes del producto que ya tuvieron un ingreso en este almacén."
+        warehouseReceivedVariants(productId: ID!): [ID!]!
         "ECOMM-200: ingresos recientes con su lote de etiquetas y pares que esperan percha."
         warehouseReceipts("ECOMM-221: cuántas órdenes traer (30 si falta)." take: Int): WarehouseReceipts!
         "ECOMM-201: estado, ubicación e historial de un QR."

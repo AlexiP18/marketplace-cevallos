@@ -69,6 +69,11 @@ async function main(){
         const locA=Number(shelfA.stockLocationId),locB=Number(shelfB.stockLocationId);
 
         const pairs=async()=>(await connection.rawConnection.query(`SELECT p.id,c.code,p.state,p."stockLocationId" AS loc,p."orderLineId" AS line FROM warehouse_pair p JOIN label_code c ON c.id=p."labelCodeId" WHERE p."productVariantId"=$1 ORDER BY p.id`,[variant.id])).map((row:any)=>({...row,loc:row.loc==null?null:Number(row.loc),line:row.line==null?null:Number(row.line)}));
+        /** ECOMM-222: existencias anteriores al QR. Ningún servicio de Bodega suma por cantidad, así que se cargan directo. */
+        async function addWithoutQr(shelf:{stockLocationId?:any},count:number){
+            const [level]=await connection.rawConnection.query('SELECT "stockOnHand" AS n FROM stock_level WHERE "productVariantId"=$1 AND "stockLocationId"=$2',[Number(variant.id),Number(shelf.stockLocationId)]);
+            await tx(c=>warehouse.adjustStock(c,variant.id,shelf.stockLocationId!,Number(level?.n??0)+count));
+        }
         async function check(step:string){
             const rows=await connection.rawConnection.query(`
                 SELECT s."stockLocationId" AS loc,s."stockOnHand" AS "onHand",s."stockAllocated" AS allocated,
@@ -118,8 +123,9 @@ async function main(){
         assert.equal(await sellable(),3);
         await check('traslados');
 
-        // 4. Stock sin QR (ajuste positivo): aparece como pendiente, se serializa sin mover stock y no admite de más.
-        await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Conteo con sobrante ECOMM-200',reasonCode:'DIFERENCIA_CONTEO'}));
+        // 4. Stock sin QR (anterior a la serialización; ECOMM-222: un ajuste ya no lo crea): aparece como pendiente, se serializa sin mover stock y no admite de más.
+        await assert.rejects(tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,reason:'Conteo con sobrante ECOMM-200',reasonCode:'DIFERENCIA_CONTEO'})),/solo se dan de baja/);
+        await addWithoutQr(shelfB,2);
         let pending=(await warehouse.pendingSerialization(sellerCtx)).filter((row:any)=>String(row.variantId)===String(variant.id));
         assert.deepEqual(pending.map((row:any)=>[row.shelfCode,row.pending]),[[shelfB.code,2]]);
         const serial=await tx(c=>warehouse.serialize(c,{variantId:variant.id,shelfId:shelfB.id,quantity:2,requestKey:`serie-${stamp}`}));
@@ -129,6 +135,11 @@ async function main(){
         assert.equal(pending.length,0);
         assert.equal(await sellable(),5);
         await check('serialización');
+        // ECOMM-222: «Ingreso del taller» solo ofrece las variantes que ya entraron al almacén.
+        assert.deepEqual(await warehouse.receivedVariants(sellerCtx,product.id),[String(variant.id)]);
+        const fresh=await app.get(ProductService).create(sellerCtx,{translations:[{languageCode:ctx.languageCode,name:'Prueba solo en la ficha',slug:`pairs-ficha-${stamp}`,description:''}]});
+        await app.get(ProductVariantService).create(sellerCtx,[{productId:fresh.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:'Solo en la ficha'}]}]);
+        assert.deepEqual(await warehouse.receivedVariants(sellerCtx,fresh.id),[],'la variante que nunca ingresó no aparece');
 
         // 5. Pedido pagado: el alistamiento valida el par, usa su percha real y es idempotente ante un doble escaneo.
         assert.ok(await marketplaceShippingMethod(connection,ctx));

@@ -1,6 +1,6 @@
 /**
- * ECOMM-214: aviso de posible ingreso repetido. Lo usan los dos formularios que registran un ingreso: «Reponer o ajustar
- * stock» (Bodega) y «Gestionar variantes» (Catálogo).
+ * ECOMM-214: aviso de posible ingreso repetido. Lo usan los dos formularios que registran un ingreso: «Ingreso del
+ * taller» (Bodega) y «Gestionar variantes» (Catálogo).
  */
 export const similarReceiptsQuery = `query WarehouseSimilarReceipts($items: [WarehouseSimilarReceiptInput!]!) { warehouseSimilarReceipts(items: $items) { variantId sku quantity minutesAgo reason } }`;
 export type SimilarReceipt = { variantId: string; sku: string; quantity: number; minutesAgo: number; reason: string };

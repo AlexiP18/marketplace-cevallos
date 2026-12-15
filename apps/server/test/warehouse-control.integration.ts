@@ -66,6 +66,11 @@ async function main(){
         const locA=Number(shelfA.stockLocationId),locB=Number(shelfB.stockLocationId);
         const pairs=async(variantId:any=variant.id)=>(await connection.rawConnection.query(`SELECT p.id,c.code,p.state,p."stockLocationId" AS loc,p."orderLineId" AS line FROM warehouse_pair p JOIN label_code c ON c.id=p."labelCodeId" WHERE p."productVariantId"=$1 ORDER BY p.id`,[variantId])).map((row:any)=>({...row,loc:row.loc==null?null:Number(row.loc),line:row.line==null?null:Number(row.line)}));
         const pair=async(code:string)=>(await pairs(variant.id)).concat(await pairs(other.id)).find((row:any)=>row.code===code)!;
+        /** ECOMM-222: existencias anteriores al QR. Ningún servicio de Bodega suma por cantidad, así que se cargan directo. */
+        async function addWithoutQr(shelf:{stockLocationId?:any},count:number){
+            const [level]=await connection.rawConnection.query('SELECT "stockOnHand" AS n FROM stock_level WHERE "productVariantId"=$1 AND "stockLocationId"=$2',[Number(variant.id),Number(shelf.stockLocationId)]);
+            await tx(c=>warehouse.adjustStock(c,variant.id,shelf.stockLocationId!,Number(level?.n??0)+count));
+        }
         async function check(step:string){
             const rows=await connection.rawConnection.query(`
                 SELECT s."productVariantId" AS variant,s."stockLocationId" AS loc,s."stockOnHand" AS "onHand",s."stockAllocated" AS allocated,
@@ -228,7 +233,7 @@ async function main(){
         // 7. Conteo cíclico de A: falta un par, aparece uno de B, uno perdido y uno despachado; un par sin QR se informa aparte.
         await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:variant.id,shelf:shelfA,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-c-${stamp}`});
         await receiveOnShelf(connection,warehouse,sellerCtx,{variantId:variant.id,shelf:shelfB,quantity:2,reason:'Remisión para el conteo',requestKey:`ctl-d-${stamp}`});
-        await tx(c=>warehouse.adjust(c,{variantId:variant.id,shelfId:shelfA.id,quantity:1,reason:'Par sin etiqueta encontrado ECOMM-201',reasonCode:'DIFERENCIA_CONTEO'}));
+        await addWithoutQr(shelfA,1);
         rows=await pairs();
         const atA=rows.filter((row:any)=>row.state==='EN_PERCHA'&&row.loc===locA);
         const atB=rows.filter((row:any)=>row.state==='EN_PERCHA'&&row.loc===locB);

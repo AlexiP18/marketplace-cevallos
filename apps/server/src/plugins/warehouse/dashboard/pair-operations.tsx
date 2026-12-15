@@ -250,7 +250,7 @@ export function RecentReceiptsCard() {
     const entries = [...receipts.reduce((map, receipt) => { const key = orderKeyOf(receipt); return map.set(key, [...(map.get(key) ?? []), receipt]); }, new Map<string, ReceiptRecord[]>())];
     if (error) return <p role="alert" className="text-sm text-destructive">No se pudieron cargar los ingresos.</p>;
     if (isLoading && !data) return <p className="text-sm text-muted-foreground" aria-busy="true">Cargando ingresos…</p>;
-    if (!receipts.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Reponer o ajustar stock» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
+    if (!receipts.length) return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">Todavía no hay ingresos. Registra uno en «Ingreso del taller» o en Gestionar variantes, y aquí podrás imprimir sus etiquetas.</p></CardContent></Card>;
     return <Card><CardHeader><CardTitle>Ingresos con QR</CardTitle></CardHeader><CardContent className="space-y-3">
         <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Orden</th><th className="p-2">Producto</th><th className="p-2">Tipo</th><th className="p-2 text-right">Pares</th><th className="p-2 text-right">En percha</th><th className="p-2">Etiquetas</th></tr></thead>
             {entries.map(([key, rows]) => rows.length > 1 || rows[0].groupName ? <ReceiptGroupRows key={key} rows={rows} /> : <tbody key={key}><ReceiptRow receipt={rows[0]} /></tbody>)}</table></div>

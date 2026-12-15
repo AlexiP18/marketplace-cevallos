@@ -58,10 +58,10 @@ test('la recepción suma stock en recepción, nunca en una percha, y asienta el 
     const movements = { adjustProductVariantStock: async (_ctx, id, levels) => { calls.push(['stock', id, levels]); return [{ id: '80' }]; } };
     const service = new WarehouseService(connection, {}, movements, {});
     // ECOMM-200: cada ingreso crea sus pares con QR en el mismo paso.
-    service.pairs = { findReceipt: async () => null, createReceipt: async (_ctx, input) => { calls.push(['pairs', input]); return { id: '30', labelBatchId: 'lote', quantity: input.quantity }; } };
+    service.pairs = { findReceipt: async () => null, createReceipt: async (_ctx, input) => { calls.push(['pairs', input]); return { id: '30', groupId: 'orden', labelBatchId: 'lote', quantity: input.quantity }; } };
     service.holdingLocation = async () => ({ id: '20' });
     const ctx = { activeUserId: '42', channelId: '7', userHasAllPermissions: () => true };
-    assert.deepEqual(await service.receive(ctx, { variantId: '5', quantity: 3 }), { variantId: '5', shelfCode: 'RECEPCION', onHand: 7, receiptId: '30', labelBatchId: 'lote', pairs: 3, repeated: false });
+    assert.deepEqual(await service.receive(ctx, { variantId: '5', quantity: 3 }), { variantId: '5', shelfCode: 'RECEPCION', onHand: 7, receiptId: '30', orderId: 'orden', labelBatchId: 'lote', pairs: 3, repeated: false });
     assert.equal(calls[0][2][0].stockLocationId, '20', 'ECOMM-214: la ubicación de recepción, no la de una percha');
     assert.equal(calls[0][2][0].stockOnHand, 7);
     assert.equal(calls[1][1].actorUserId, 42);

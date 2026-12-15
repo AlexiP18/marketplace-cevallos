@@ -78,14 +78,15 @@ test('la plantilla elegida detalla sus variables una sola vez, por grupo', () =>
 // ECOMM-212: «Ubicar cajas escaneando» y «Existencias ubicadas» pasaron de pestaña a modal de «Perchas y ubicaciones».
 test('Recepción y perchas separa sus tareas en pestañas y modales, y apaga la cámara de las ocultas', () => {
     const view = read('warehouse/dashboard/receipts-view.tsx');
-    for (const label of ['Perchas y ubicaciones', 'Reponer o ajustar stock', 'Ingresos con QR', 'Trasladar entre perchas']) assert.match(view, new RegExp(`<TabsTrigger [^>]*>${label}`));
+    for (const label of ['Perchas y ubicaciones', 'Ingreso del taller', 'Ingresos con QR', 'Trasladar entre perchas']) assert.match(view, new RegExp(`<TabsTrigger [^>]*>${label}`));
     assert.equal(view.match(/<TabsTrigger /g).length, 4);
     for (const modal of ['ubicar', 'existencias']) assert.match(view, new RegExp(`\\{modal === '${modal}' && <`), 'un modal cerrado no existe, y su cámara tampoco');
     // ECOMM-216: los lectores están en los componentes de cada pestaña, que reciben si es la visible.
     assert.doesNotMatch(view, /<CodeScanner/);
     assert.match(view, /<StockMovementForm [^>]*active=\{tab === 'movimiento'\}/);
     assert.match(view, /<MoveBoxes active=\{tab === 'trasladar'\}/);
-    for (const file of ['stock-movement-form.tsx', 'workshop-receipt.tsx', 'move-boxes.tsx']) {
+    // ECOMM-222: «Dar de baja pares sin QR» no lleva cámara.
+    for (const file of ['workshop-receipt.tsx', 'move-boxes.tsx']) {
         const source = read(`warehouse/dashboard/${file}`);
         const scanners = source.match(/<CodeScanner/g).length;
         assert.equal(source.match(/\{active && <CodeScanner/g).length, scanners, file);
