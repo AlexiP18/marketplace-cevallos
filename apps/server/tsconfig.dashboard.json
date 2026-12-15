@@ -36,6 +36,7 @@
     "src/plugins/multivendor/social-links.ts",
     "src/plugins/multivendor/segment-one-cooperatives.ts",
     "src/plugins/support/support-rules.ts",
+    "src/plugins/warehouse/kardex-movements.ts",
     "src/plugins/shipping/shipping-rules.ts",
     "src/plugins/shipping/ecuador-places.ts",
     "src/plugins/marketplace/ecuador-regions.ts",

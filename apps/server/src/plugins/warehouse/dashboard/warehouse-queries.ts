@@ -63,6 +63,12 @@ export type KardexEntry = {
     reasonCode?: string | null;
     onHandAfter: number;
     allocatedAfter: number;
+    /** ECOMM-226: número del movimiento en el almacén, tipo, área, y de dónde a dónde va. */
+    sequence: number;
+    kind: string;
+    area: string;
+    origin: string;
+    destination: string;
 };
 export type ScanLookup = { variantId: string; sku: string; variantName: string; source: 'LABEL_QR' | 'BARCODE'; pairState?: string | null; pairShelfCode?: string | null; /** ECOMM-207: QR de la caja leída, por su QR o su código de barras. */ pairCode?: string | null;
     /** ECOMM-214: posición y ficha de la caja, y por qué no se puede llevar a una percha (vacío si se puede). */ pairPosition?: string | null; relocationPending?: boolean; product?: ProductInfo | null; placementError?: string | null };
@@ -74,7 +80,7 @@ export const shelvesQuery = `query WarehouseShelves { warehouseShelves { id code
 export const inventoryQuery = `query WarehouseInventory($search: String) { warehouseInventory(search: $search) { variantId sku variantName shelfId shelfCode onHand allocated available } }`;
 export const unlocatedQuery = `query WarehouseUnlocated { warehouseUnlocatedStock { variantId sourceLocationId sku sourceName onHand allocated } }`;
 export const pickQuery = `query WarehousePickOrders { warehousePickOrders { id code state placedAt customer { name city phone } lines { id variantId sku productName productCode variantName quantity scanned unlocated relocationPending positions { shelfId shelfCode code pairs relocation } shelves { shelfId code quantity scanned } featuredAsset { preview } attributes { talla color capellada suela } } } }`;
-export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems items { id createdAt type quantity sku modelCode locationCode actorUserId actorName operation reason reasonCode onHandAfter allocatedAfter } } }`;
+export const kardexQuery = `query WarehouseKardex($filter: WarehouseKardexFilter) { warehouseKardex(filter: $filter) { totalItems areaCounts { area count } items { id sequence createdAt type kind area quantity sku modelCode locationCode origin destination actorUserId actorName operation reason reasonCode onHandAfter allocatedAfter } } }`;
 export const actorsQuery = `query WarehouseKardexActors { warehouseKardexActors { id name } }`;
 export const createShelfMutation = `mutation CreateWarehouseShelf($input: CreateWarehouseShelfInput!) { createWarehouseShelf(input: $input) { id } }`;
 export const updateShelfMutation = `mutation UpdateWarehouseShelf($input: UpdateWarehouseShelfInput!) { updateWarehouseShelf(input: $input) { id levels columnsPerLevel description } }`;
