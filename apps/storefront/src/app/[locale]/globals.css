@@ -136,11 +136,18 @@
 .dark .wholesale-notice { background: #3A2418; color: #F6E3D6; border-color: #E49A70; }
 .wholesale-notice svg { color: #A04018; }
 .dark .wholesale-notice svg { color: #E49A70; }
-.product-card { border: 1px solid var(--border); border-radius: .75rem; background: var(--card); transition: border-color .18s, box-shadow .18s; }
-.product-card:hover { border-color: #859fae; box-shadow: 0 5px 18px #142f400c; }
+/* ECOMM-231: borde degradado de «Background Gradient» al pasar el cursor o enfocar. Un aro fino (::after) y un
+   resplandor difuso (::before) detrás de la tarjeta; aparecen y el degradado se desplaza una sola vez en 450 ms, sin
+   bucle. Decorativo: la tarjeta conserva su borde y su foco propios. */
+.background-gradient { position: relative; isolation: isolate; padding: 3px; border-radius: calc(.75rem + 3px); }
+.background-gradient::before, .background-gradient::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle farthest-side at 0 100%, #00ccb1, transparent), radial-gradient(circle farthest-side at 100% 0, #7b61ff, transparent), radial-gradient(circle farthest-side at 100% 100%, #ffc414, transparent), radial-gradient(circle farthest-side at 0 0, #1ca0fb, #141316);
+  background-size: 200% 200%; background-position: 0 50%; opacity: 0; transition: opacity 300ms ease-out, background-position 450ms ease-out; }
+.background-gradient::before { inset: -3px; filter: blur(16px); }
+.background-gradient:hover::after, .background-gradient:focus-within::after { opacity: 1; background-position: 100% 50%; }
+.background-gradient:hover::before, .background-gradient:focus-within::before { opacity: .8; background-position: 100% 50%; }
+@media (prefers-reduced-motion: reduce) { .background-gradient::before, .background-gradient::after { transition: none; } }
 .save-product { position: absolute; right: .6rem; top: .6rem; z-index: 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--card); }
-/* ECOMM-117: con el taller arriba, el corazón baja a la foto. */
-.product-card:has(.product-card-workshop) .save-product { top: 3.4rem; }
 .shopping-count { position: absolute; top: 0; right: 0; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 .2rem; background: #f2c46d; color: #142b39; font-size: .6rem; font-weight: 700; border-radius: 1rem; }
 /* ECOMM-213: el pie es azul noche en los dos temas; el aro de foco usa el blanco cálido del pie. */
 .storefront-footer { --primary: #E49A70; --ring: #E49A70; background: #0F172A; color: #f8fafc; }
