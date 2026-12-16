@@ -44,6 +44,39 @@
     "categoryFrom": "ab {price}",
     "tickerTitle": "{count, plural, one {# Werkstatt aus Cevallos verkauft hier} other {# Werkstätten aus Cevallos verkaufen hier}}",
     "tickerPause": "Werkstattband anhalten",
-    "tickerPlay": "Werkstattband fortsetzen"
+    "tickerPlay": "Werkstattband fortsetzen",
+    "joinUs": {
+      "eyebrow": "Arbeite mit uns",
+      "title": "Registriere deine Werkstatt in sechs Schritten",
+      "intro": "So registriert sich eine Schuhwerkstatt oder ein Schuhgeschäft aus Cevallos, von Anfang bis Ende.",
+      "marquee": "Arbeite mit uns",
+      "stepLabel": "Schritt {n} von {total}: {title}. {line}",
+      "steps": {
+        "place": {
+          "title": "Cevallos bestätigen",
+          "line": "Die Registrierung gilt für Schuhwerkstätten und -geschäfte im Kanton Cevallos."
+        },
+        "business": {
+          "title": "Dein Geschäft",
+          "line": "Handelsname, Adresse, Telefon und soziale Netzwerke der Werkstatt."
+        },
+        "tax": {
+          "title": "SRI-Steuern",
+          "line": "Deine RUC und deine Steuerregelung."
+        },
+        "admin": {
+          "title": "Administrator",
+          "line": "E-Mail und Passwort für dein Dashboard."
+        },
+        "payments": {
+          "title": "Zahlungen und Banken",
+          "line": "Wie du kassierst und das Konto für deine Abrechnungen."
+        },
+        "review": {
+          "title": "Prüfung",
+          "line": "Du akzeptierst die Bedingungen und das Team gibt deine Werkstatt frei."
+        }
+      }
+    }
   }
 }
