@@ -8,7 +8,8 @@ import { VariantBarcode } from './components/variant-barcode';
 import { HiddenDashboardField } from './components/price-adjusted-multi-input';
 import { ProductCodeInput } from './components/product-code-input';
 import { ProductPricingBlock } from './components/product-pricing-input';
-import { priceTaxRoute } from './price-tax-page';
+import { priceTaxMenuItem, priceTaxRoute } from './price-tax-page';
+import { addSectionMenuItems } from '../../shared/dashboard/section-menu';
 import '../../shared/dashboard/image-size-field';
 import '../../shared/dashboard/dialog-frame.css';
 import './catalog-fields.css';
@@ -145,7 +146,8 @@ defineDashboardExtension({
             { id: 'hidden-dashboard-field', component: HiddenDashboardField },
         ],
     },
-    navSections: config => ({ sections: config.sections.map(section => section.id === 'catalog' && 'items' in section ? { ...section, items: section.items?.filter(item => item.id !== 'option-groups') } : section) }),
+    // ECOMM-234: «IVA» se agrega aquí porque `footwear-catalog` se registra antes que la sección `multivendor`.
+    navSections: config => addSectionMenuItems('multivendor', [priceTaxMenuItem])({ ...config, sections: config.sections.map(section => section.id === 'catalog' && 'items' in section ? { ...section, items: section.items?.filter(item => item.id !== 'option-groups') } : section) }),
     // ECOMM-104: en el celular solo caben 2 o 3 columnas; el nombre va justo después de la foto. Solo es el orden
     // inicial: cada usuario puede cambiarlo y su preferencia se respeta.
     dataTables: [{ pageId: 'product-list', viewOptionDefaults: { columnOrder: ['featuredAsset', 'name', 'codigo', 'rangoTallas', 'enabled', 'slug'] } }],

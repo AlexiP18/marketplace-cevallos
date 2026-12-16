@@ -1,4 +1,5 @@
 import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardAlertDefinition, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { addSectionMenuItems } from '../../shared/dashboard/section-menu';
 import { type FormEvent, useState } from 'react';
 import { Images } from 'lucide-react';
 import { useActionToast } from '../../shared/dashboard/action-toast';
@@ -178,18 +179,8 @@ export const imageStorageRoute: DashboardRouteDefinition = {
     component: ImageStoragePage,
 };
 
-/**
- * «Imágenes» en la sección Multivendedor, que define otro plugin. Un `navMenuItem` en la ruta se descarta si esta
- * extensión se registra antes que la sección; los modificadores se aplican cuando ya existen todas.
- */
-export function addImageStorageMenuItem<T extends { sections: Array<{ id: string; items?: Array<{ id: string }> }> }>(config: T): T {
-    return {
-        ...config,
-        sections: config.sections.map(section => section.id !== 'multivendor' || !section.items || section.items.some(item => item.id === 'image-storage')
-            ? section
-            : { ...section, items: [...section.items, { id: 'image-storage', title: 'Imágenes', url: '/image-storage', icon: Images, requiresPermission: 'UpdateSeller' }] }),
-    };
-}
+/** «Imágenes» en la sección Multivendedor, que define otro plugin (ver `addSectionMenuItems`). */
+export const addImageStorageMenuItem = addSectionMenuItems('multivendor', [{ id: 'image-storage', title: 'Imágenes', url: '/image-storage', icon: Images, requiresPermission: 'UpdateSeller' }]);
 
 /** Alerta del dashboard desde el 80 % del cupo de imágenes del sistema, sin Cloudinary conectado (ECOMM-105). */
 export const storageQuotaAlert: DashboardAlertDefinition<CloudinaryStatus | null> = {

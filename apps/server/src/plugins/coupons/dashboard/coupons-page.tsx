@@ -176,9 +176,11 @@ function CouponsPage() {
     </div>;
 }
 
+/** En el menú Multivendedor; se agrega con `navSections` (ECOMM-234). */
+export const couponsMenuItem = { id: 'marketplace-coupons', title: 'Cupones', url: '/coupons', icon: TicketPercent, requiresPermission: 'UpdateSeller' };
+
 export const couponsRoute: DashboardRouteDefinition = {
     path: '/coupons',
-    navMenuItem: { sectionId: 'multivendor', id: 'marketplace-coupons', title: 'Cupones', icon: TicketPercent, requiresPermission: 'UpdateSeller' },
     loader: () => ({ breadcrumb: 'Cupones' }),
     component: CouponsPage,
 };
