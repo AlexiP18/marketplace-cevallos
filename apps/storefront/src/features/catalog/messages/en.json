@@ -83,7 +83,7 @@
     "pendingReservation": "There is an active reservation",
     "demoOperations": "Demo mode does not allow real transactions.",
     "cartError": "Could not load the cart.",
-    "cartEmpty": "Your cart is still empty.",
+    "cartEmpty": "No pairs added yet. Browse footwear from Cevallos workshops and pick your size.",
     "browseFootwear": "Browse footwear",
     "cartReserveHelp": "Your reservation of up to 45 minutes starts after confirming customer and delivery details. Adding to cart does not hold stock.",
     "total": "Total",
@@ -176,6 +176,16 @@
     "proofCompressed": "Image compressed: {from} KB → {to} KB",
     "cartShippingLater": "Shipping is calculated once you complete your details.",
     "cartShippingIncluded": "Includes {price} shipping.",
-    "quantityOf": "Quantity of {name}"
+    "quantityOf": "Quantity of {name}",
+    "cartEmptyTitle": "Your cart is empty",
+    "cartEmptyImage": "An empty shopping bag",
+    "proofDropHere": "Drop your receipt here or",
+    "proofBrowse": "browse your device",
+    "proofDropRelease": "Let go to load it",
+    "proofTray": "Loaded receipt",
+    "proofProgress": "Loading {name}",
+    "proofReading": "Reading the file on this device…",
+    "proofReady": "Ready to send · {size} KB",
+    "proofRetry": "Retry"
   }
 }

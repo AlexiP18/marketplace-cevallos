@@ -16,6 +16,7 @@ import { PendingRegistrationsNotice } from './pending-registrations-notice';
 import { WarehouseLoginIntro, MarketplaceLoginBrand, MarketplaceToolbarBrand } from './warehouse-login-intro';
 import { WarehouseWelcome, WarehouseWelcomeButton } from './warehouse-welcome';
 import { WarehouseGuidedTours, WarehouseTourMenu } from './warehouse-guided-tours';
+import { DashboardOfflineNotice } from '../../shared/dashboard/offline-notice';
 import './navigation-scope.css';
 import './responsive.css';
 
@@ -34,6 +35,8 @@ defineDashboardExtension({
         // ECOMM-195: guía de bienvenida del dueño del taller, la primera vez que entra.
         { id: 'warehouse-welcome', location: 'layout', component: WarehouseWelcome },
         { id: 'warehouse-guided-tours', location: 'layout', component: WarehouseGuidedTours },
+        // ECOMM-230: aviso «Sin conexión a internet» en todo el dashboard.
+        { id: 'dashboard-offline-notice', location: 'layout', component: DashboardOfflineNotice },
     ],
     navSections: [
         {

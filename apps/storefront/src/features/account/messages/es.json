@@ -218,7 +218,30 @@
     "strikeNoticeDismiss": "Entendido",
     "workshopWhatsapp": "Escribir a {workshop} por WhatsApp",
     "workshopWhatsappMessage": "Hola {workshop}, tengo una consulta sobre mis pares del pedido {code} en CalzArte.",
-    "workshopWhatsappPill": "WhatsApp"
+    "workshopWhatsappPill": "WhatsApp",
+    "photoTitle": "Foto de perfil",
+    "photoDescription": "JPG, PNG o WebP de hasta 5 MB. Se guarda recortada en un círculo de 320 px.",
+    "photoCurrent": "Tu foto de perfil",
+    "photoChoose": "Elegir una foto",
+    "photoChange": "Cambiar la foto",
+    "photoDrop": "o arrástrala hasta aquí",
+    "photoRemove": "Quitar la foto",
+    "photoCropHint": "Arrastra la foto o usa las flechas para encuadrarla; + y − cambian el zoom.",
+    "photoCropRole": "recorte de la foto",
+    "photoCropLabel": "Encuadre de {name}",
+    "photoZoom": "Zoom",
+    "photoZoomIn": "Acercar",
+    "photoZoomOut": "Alejar",
+    "photoRotate": "Girar 90 grados",
+    "photoCancel": "Cancelar",
+    "photoSave": "Guardar la foto",
+    "photoSaving": "Guardando…",
+    "photoSaved": "Foto de perfil guardada.",
+    "photoRemoved": "Foto de perfil quitada.",
+    "photoTypeError": "Usa una foto JPG, PNG o WebP.",
+    "photoSizeError": "La foto pesa más de 5 MB. Elige una más liviana.",
+    "photoReadError": "No se pudo abrir la foto. Elige otra foto JPG, PNG o WebP.",
+    "photoSmallError": "La foto mide menos de 64 píxeles por lado. Elige una más grande."
   },
   "BuyerNotices": {
     "title": "Avisos",
@@ -267,6 +290,7 @@
     "STRIKE": {
       "title": "{workshop} registró un strike en tu cuenta",
       "body": "Motivo: {reason}"
-    }
+    },
+    "quietBell": "Sin avisos nuevos. Toca la campana"
   }
 }

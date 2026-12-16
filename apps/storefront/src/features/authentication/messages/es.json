@@ -85,7 +85,9 @@
         "title": "Opina sobre lo que compraste",
         "description": "Califica el producto y al taller cuando recibas tu pedido."
       }
-    }
+    },
+    "emailLooksValid": "Correo con formato válido",
+    "dataNotice": "Al crear tu cuenta aceptas el <link>tratamiento de tus datos personales</link>. Solo los usamos para tus pedidos y avisos de la tienda."
   },
   "Verify": {
     "invalidLink": "Enlace de verificación inválido",

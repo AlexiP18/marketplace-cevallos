@@ -3,6 +3,7 @@
 import {useLocale, useTranslations} from 'next-intl';
 import {RotateCcw} from 'lucide-react';
 import {CardPile} from '@/components/ui/card-pile';
+import {BellQuiet} from '@/components/ui/bell-quiet';
 import {Button} from '@/components/ui/button';
 import {buttonVariants} from '@/components/ui/button-variants';
 import {Link} from '@/platform/i18n/navigation';
@@ -41,6 +42,7 @@ export function BuyerNoticesPile({notices, hiddenCount, onDismiss, onDismissAll,
                 }))}
                 labels={{hint: t('hint'), dismiss: title => t('dismiss', {title}), emptyTitle: t('emptyTitle'), emptyBody: t('emptyBody')}}
                 onDismiss={item => onDismiss(item.id)}
+                emptyArt={<BellQuiet label={t('quietBell')} className="max-w-36"/>}
                 emptyAction={hiddenCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={onRestore}><RotateCcw className="size-4" aria-hidden="true"/>{t('restore', {count: hiddenCount})}</Button>}
             />
         </div>

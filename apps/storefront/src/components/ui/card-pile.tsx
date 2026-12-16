@@ -39,8 +39,10 @@ const SWIPE = 90;
  * Pila de avisos (ECOMM-213, de «Card Pile» de devl.dev). El de encima se descarta deslizándolo, con su botón o con
  * Suprimir. Quien la usa guarda cuáles se descartaron: aquí solo se apilan los que recibe.
  */
-export function CardPile({items, labels, onDismiss, emptyAction, className}: {
+export function CardPile({items, labels, onDismiss, emptyAction, emptyArt, className}: {
     items: CardPileItem[]; labels: CardPileLabels; onDismiss: (item: CardPileItem) => void; emptyAction?: ReactNode; className?: string;
+    /** ECOMM-229: dibujo del estado vacío en lugar de la marca de visto (la campana dormida de los avisos). */
+    emptyArt?: ReactNode;
 }) {
     const calm = useCalmMotion();
     const [direction, setDirection] = useState<1 | -1>(1);
@@ -109,7 +111,7 @@ export function CardPile({items, labels, onDismiss, emptyAction, className}: {
                     })}
                 </AnimatePresence>
                 {!items.length && <div tabIndex={-1} data-pile-empty className="absolute inset-x-0 bottom-0 flex h-48 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed bg-muted/40 px-4 text-center">
-                    <span className="grid size-8 place-items-center rounded-full bg-success/12 text-success" aria-hidden="true"><CheckCheck className="size-4"/></span>
+                    {emptyArt ?? <span className="grid size-8 place-items-center rounded-full bg-success/12 text-success" aria-hidden="true"><CheckCheck className="size-4"/></span>}
                     <p className="text-sm font-semibold">{labels.emptyTitle}</p>
                     <p className="text-xs text-muted-foreground">{labels.emptyBody}</p>
                     {emptyAction}

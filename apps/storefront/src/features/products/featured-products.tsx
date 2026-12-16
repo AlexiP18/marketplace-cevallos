@@ -12,8 +12,6 @@ import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller
 import {preconnect} from 'react-dom';
 import {readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
-import Image from 'next/image';
-import {Price} from '@/features/pricing/price';
 
 function getAssetOrigin(preview?: string) {
     if (!preview) return undefined;
@@ -45,24 +43,32 @@ async function getFeaturedCollectionProducts(currencyCode: string) {
 }
 
 
-export async function FeaturedProductSpotlight() {
-    const products = await getFeaturedCollectionProducts(await getActiveCurrencyCode());
-    if (!products[0]) return null;
-    const product = readFragment(ProductCardFragment, products[0]);
-    const spotlightImage = product.productAsset ? new URL(product.productAsset.preview) : null;
-    if (spotlightImage) {
-        // Vendure crops empty margins by image entropy; contain keeps the result complete at every width.
-        spotlightImage.searchParams.set('w', '960');
-        spotlightImage.searchParams.set('h', '640');
-        spotlightImage.searchParams.set('mode', 'crop');
-    }
-    const price = product.priceWithTax.__typename === 'PriceRange' ? product.priceWithTax.min : product.priceWithTax.__typename === 'SinglePrice' ? product.priceWithTax.value : null;
-    return <Link href={`/product/${product.slug}`} className="product-spotlight">
-        <div className="relative h-40 sm:h-52 lg:h-60">{spotlightImage && <Image src={spotlightImage.toString()} alt="" fill preload unoptimized className="object-contain p-3 sm:p-5"/>}</div>
-        <div className="flex flex-col gap-1 border-t border-slate-100 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <span className="font-semibold">{product.productName}</span>{price !== null && <span className="font-bold"><Price value={price} currencyCode={product.currencyCode}/></span>}
-        </div>
-    </Link>;
+/**
+ * ECOMM-227: hasta 30 modelos con foto para la rueda del inicio. El grupo va en caché; el navegador lo baraja en cada
+ * carga. La foto se pide cuadrada y entera (`mode=resize`) en WebP.
+ */
+export async function getHeroWheelProducts(currencyCode: string) {
+    'use cache'
+    cacheLife('hours')
+
+    const locale = await getRouteLocale();
+    cacheTag(`hero-wheel-${locale}-${currencyCode}`);
+    cacheTag('products');
+
+    const result = await query(FeaturedProductsQuery, {input: {take: 30, skip: 0, groupByProduct: true}}, {languageCode: locale, currencyCode});
+    return result.data.search.items.flatMap(item => {
+        const product = readFragment(ProductCardFragment, item);
+        if (!product.productAsset) return [];
+        const image = new URL(product.productAsset.preview);
+        image.searchParams.set('w', '480');
+        image.searchParams.set('h', '480');
+        image.searchParams.set('mode', 'resize');
+        image.searchParams.set('format', 'webp');
+        const range = product.priceWithTax.__typename === 'PriceRange' ? product.priceWithTax : null;
+        const price = range ? range.min : product.priceWithTax.__typename === 'SinglePrice' ? product.priceWithTax.value : null;
+        if (price === null) return [];
+        return [{id: String(product.productId), name: product.productName, slug: product.slug, image: image.toString(), price, fromPrice: Boolean(range && range.min !== range.max), currencyCode: product.currencyCode}];
+    });
 }
 
 export async function FeaturedProducts() {

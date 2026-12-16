@@ -56,6 +56,9 @@ test('ECOMM-144: el dashboard consulta en vivo y abre el modal con lo nuevo', ()
     assert.doesNotMatch(notice, /sessionStorage\.setItem\(key, '1'\)/, 'ya no se marca como visto sin haber mostrado nada');
     const page = read('src/plugins/shipping/dashboard/notifications-page.tsx');
     assert.match(page, /refetchInterval: LIVE_MS/);
-    assert.match(page, /recheckInterval: LIVE_MS/);
+    // ECOMM-230: la campana del encabezado es el panel de notificaciones; su conteo sigue consultándose cada 15 s.
+    const center = read('src/plugins/shipping/dashboard/notification-center.tsx');
+    assert.match(center, /const LIVE_MS = 15_000;/);
+    assert.match(center, /queryKey: \['shipping-notifications', 'unread', activeChannel\?\.id\],[\s\S]*?refetchInterval: LIVE_MS,/);
     assert.match(page, /Ver pedido/);
 });

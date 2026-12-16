@@ -69,7 +69,12 @@
     "quoteWhatsappLabel": "Quote the {product} size run with {workshop} on WhatsApp",
     "productAskTitle": "Questions about this model? Ask {workshop}",
     "productAskBody": "Ask about sizes, colors or availability directly with the workshop.",
-    "whatsappWholesaleAskPrice": "What is your wholesale price for this size run?"
+    "whatsappWholesaleAskPrice": "What is your wholesale price for this size run?",
+    "showcaseRegion": "Workshop models",
+    "showcaseTabs": "Choose a model",
+    "showcaseView": "View model",
+    "showcaseModel": "Model {n} of {total}",
+    "showcaseFrom": "From {price}"
   },
   "SellerRegistration": {
     "metaTitle": "Seller / Warehouse Registration | Footwear Marketplace",

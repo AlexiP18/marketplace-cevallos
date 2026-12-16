@@ -15,5 +15,19 @@
     "emptyTitle": "Aquí van tus próximos favoritos",
     "emptyDescription": "Toca el corazón de un producto para guardarlo y volver a verlo después.",
     "browse": "Explorar el catálogo"
+  },
+  "OfflineNotice": {
+    "title": "Sin conexión a internet",
+    "description": "Lo que ya cargaste sigue a la vista. Tu carrito se guarda en la tienda y vuelve al reconectar.",
+    "onlineTitle": "Conexión recuperada",
+    "onlineDescription": "Ya puedes seguir comprando donde te quedaste.",
+    "action": "Reconectar",
+    "connecting": "Conectando",
+    "connected": "Conectado",
+    "pillOffline": "Sin conexión",
+    "pillConnecting": "Reconectando",
+    "pillOnline": "Conectado",
+    "imageOffline": "Un enchufe desconectado de su tomacorriente",
+    "imageOnline": "El enchufe conectado de nuevo"
   }
 }

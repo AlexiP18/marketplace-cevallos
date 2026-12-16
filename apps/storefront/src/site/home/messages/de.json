@@ -9,7 +9,11 @@
     "viewCollections": "Katalog entdecken",
     "craftTitle": "Ein Ort. Viele Werkstätten.",
     "craftDescription": "Dieser Marktplatz vereint Schuhe aus Cevallos. Jede Werkstatt verwaltet ihren eigenen Katalog und Bestand.",
-    "footnote": "Lokale Werkstätten · Schuhe mit Herkunft"
+    "footnote": "Lokale Werkstätten · Schuhe mit Herkunft",
+    "wheelLabel": "Schuhe aus dem Katalog auf einem Fotorad",
+    "wheelPause": "Fotorad anhalten",
+    "wheelPlay": "Fotorad fortsetzen",
+    "wheelFrom": "Ab"
   },
   "Home": {
     "pageTitle": "Schuhe aus Cevallos",
@@ -33,6 +37,13 @@
     "categoriesTitle": "Welche Schuhe suchst du?",
     "sellTitle": "Auch deine Werkstatt hat hier Platz",
     "sellDescription": "Registriere deinen Betrieb und verwalte Katalog, Bestand und Bestellungen in deinem eigenen Kanal.",
-    "sellAction": "Werkstatt registrieren"
+    "sellAction": "Werkstatt registrieren",
+    "categoriesDescription": "Wähle eine Kategorie, um ihre Modelle, Größen und Preise zu sehen. Fahre mit der Maus darüber oder nutze die Tastatur, um sie zu öffnen.",
+    "categoriesAction": "Alle Schuhe ansehen",
+    "categoryModels": "{count, plural, =0 {Noch keine Modelle} one {# Modell} other {# Modelle}}",
+    "categoryFrom": "ab {price}",
+    "tickerTitle": "{count, plural, one {# Werkstatt aus Cevallos verkauft hier} other {# Werkstätten aus Cevallos verkaufen hier}}",
+    "tickerPause": "Werkstattband anhalten",
+    "tickerPlay": "Werkstattband fortsetzen"
   }
 }

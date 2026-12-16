@@ -15,5 +15,19 @@
     "emptyTitle": "Your next favorites belong here",
     "emptyDescription": "Tap a product’s heart to save it and find it again later.",
     "browse": "Explore the catalog"
+  },
+  "OfflineNotice": {
+    "title": "No internet connection",
+    "description": "What you already loaded stays visible. Your cart is saved in the store and comes back when you reconnect.",
+    "onlineTitle": "Back online",
+    "onlineDescription": "You can keep shopping where you left off.",
+    "action": "Reconnect",
+    "connecting": "Connecting",
+    "connected": "Connected",
+    "pillOffline": "Offline",
+    "pillConnecting": "Reconnecting",
+    "pillOnline": "Connected",
+    "imageOffline": "A plug pulled out of its socket",
+    "imageOnline": "The plug connected again"
   }
 }

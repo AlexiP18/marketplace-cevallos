@@ -1,13 +1,15 @@
 import { defineDashboardExtension } from '@vendure/dashboard';
 
 import { HiddenDashboardField } from '../../shared/dashboard/hidden-field';
-import { notificationsRoute, unreadNotificationsAlert } from './notifications-page';
+import { NotificationCenter } from './notification-center';
+import { notificationsRoute } from './notifications-page';
 import { ProductPairWeightBlock } from './product-pair-weight-block';
 import { shippingRoute } from './shipping-page';
 
 defineDashboardExtension({
     routes: [shippingRoute, notificationsRoute],
-    alerts: [unreadNotificationsAlert],
+    // ECOMM-230: la campana del encabezado abre el panel de notificaciones; las demás alertas siguen dentro de él.
+    toolbarItems: [{ id: 'notification-center', component: NotificationCenter, position: { itemId: 'alerts', order: 'replace' } }],
     // ECOMM-187: el peso por par del producto va en su propio bloque; su celda en «Campos personalizados» se oculta.
     customFormComponents: { customFields: [{ id: 'pair-weight-hidden-field', component: HiddenDashboardField }] },
     pageBlocks: [{

@@ -69,7 +69,12 @@
     "quoteWhatsappLabel": "Größenlauf von {product} bei {workshop} per WhatsApp anfragen",
     "productAskTitle": "Fragen zu diesem Modell? Frag {workshop}",
     "productAskBody": "Frage direkt bei der Werkstatt nach Größen, Farben oder Verfügbarkeit.",
-    "whatsappWholesaleAskPrice": "Wie ist Ihr Großhandelspreis für diesen Größenlauf?"
+    "whatsappWholesaleAskPrice": "Wie ist Ihr Großhandelspreis für diesen Größenlauf?",
+    "showcaseRegion": "Modelle der Werkstatt",
+    "showcaseTabs": "Modell wählen",
+    "showcaseView": "Modell ansehen",
+    "showcaseModel": "Modell {n} von {total}",
+    "showcaseFrom": "Ab {price}"
   },
   "SellerRegistration": {
     "metaTitle": "Registrierung als Verkäufer / Lagerhalter | Schuh-Marktplatz",
