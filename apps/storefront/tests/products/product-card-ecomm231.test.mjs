@@ -9,21 +9,25 @@ test('la tarjeta de producto usa el estilo «Product Card» con datos reales (EC
     assert.match(card, /<BackgroundGradient className="h-full rounded-xl">/);
     assert.match(card, /<ProductCardMedia className=\{cn\('aspect-\[4\/3\] w-full shrink-0'/, 'foto 4:3');
     assert.match(card, /const inStock = product\.inStock !== false;/, 'disponibilidad del índice');
-    assert.match(card, /<ProductCardStock inStock=\{inStock\} label=\{t\(inStock \? 'inStock' : 'outOfStock'\)\}\/>/);
+    // ECOMM-233: la disponibilidad pasó a `ProductCardBuy`, que parte de la del índice.
+    assert.match(card, /<ProductCardBuy productId=\{String\(product\.productId\)\} slug=\{product\.slug\} name=\{product\.productName\} inStock=\{inStock\} stock=\{stock\}\/>/);
+    assert.match(read('features/products/components/product-card-buy.tsx'), /<ProductCardStock status=\{inStock \? 'in-stock' : 'out-of-stock'\} label=\{t\(inStock \? 'inStock' : 'outOfStock'\)\}\/>/);
     assert.match(read('features/products/graphql.ts'), /currencyCode\n        inStock\n    \}/);
     // Sin datos inventados: ni calificación ni comparar.
     assert.doesNotMatch(card, /rating|compare/i);
 });
 
-test('el botón es el enlace a la ficha, lleva el nombre del producto y cubre la tarjeta', () => {
+// ECOMM-233: el enlace extendido pasó del botón al nombre del producto; el botón principal es «Elegir talla».
+test('el nombre es el enlace a la ficha y cubre la tarjeta; el botón principal mide 44 px', () => {
     const card = read('features/products/components/product-card.tsx');
-    assert.match(card, /href=\{`\/product\/\$\{product\.slug\}`\}\s+data-card-link=""/);
-    assert.match(card, /after:absolute after:inset-0/, 'la foto y el nombre también abren la ficha');
+    assert.match(card, /<Link href=\{`\/product\/\$\{product\.slug\}`\} data-card-link=""/);
+    assert.match(card, /after:absolute after:inset-0/, 'la foto también abre la ficha');
     assert.match(card, /focus-visible:after:outline-2/, 'foco visible alrededor de la tarjeta');
-    assert.match(card, /\{t\('viewDetails'\)\}<span className="sr-only">: \{product\.productName\}<\/span>/);
-    assert.match(card, /min-h-11 w-full/, 'objetivo de 44 px');
-    // El taller y WhatsApp quedan encima del enlace extendido.
+    assert.match(card, /data-card-link=""[\s\S]*?>\s*\{product\.productName\}\s*<\/Link>/, 'el enlace se llama como el producto');
+    assert.match(read('features/products/components/product-card-buy.tsx'), /<PopoverTrigger render=\{<Button className="min-h-11 w-full font-semibold"\/>\}>/, 'objetivo de 44 px');
+    // El taller, «Elegir talla» y WhatsApp quedan encima del enlace extendido.
     assert.match(card, /className="product-card-workshop relative z-\[1\]/);
+    assert.match(read('features/products/components/product-card-buy.tsx'), /<div className="relative z-\[1\] mt-auto">/);
     assert.match(card, /\{whatsapp && <div className="relative z-\[1\]">/);
 });
 

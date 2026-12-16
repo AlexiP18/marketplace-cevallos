@@ -129,6 +129,14 @@
     "cartHasAll": "{count, plural, one {Dein Warenkorb enthält bereits das einzige verbleibende Paar dieser Kombination.} other {Dein Warenkorb enthält bereits die # verbleibenden Paare dieser Kombination.}} Wähle eine andere Größe oder Farbe.",
     "allInCart": "Bereits alles im Warenkorb",
     "limitedTitle": "{count, plural, one {Nur noch # Paar verfügbar} other {Nur noch # Paare verfügbar}}",
-    "limitedDescription": "{count, plural, one {Wir haben # Paar {name} in deinen Warenkorb gelegt.} other {Wir haben # Paare {name} in deinen Warenkorb gelegt.}} Die Verfügbarkeit wurde aktualisiert."
+    "limitedDescription": "{count, plural, one {Wir haben # Paar {name} in deinen Warenkorb gelegt.} other {Wir haben # Paare {name} in deinen Warenkorb gelegt.}} Die Verfügbarkeit wurde aktualisiert.",
+    "chooseSize": "Größe wählen",
+    "quickAddHint": "Wähle eine Kombination und lege sie in den Warenkorb, ohne die Liste zu verlassen.",
+    "quickAddLoading": "Größen werden geladen…",
+    "quickAddLoadError": "Die Größen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+    "retry": "Erneut versuchen",
+    "optionSoldOut": "{option}, ausverkauft",
+    "chooseGroup": "{group} wählen",
+    "quickAddDetails": "Details und Größentabelle ansehen"
   }
 }

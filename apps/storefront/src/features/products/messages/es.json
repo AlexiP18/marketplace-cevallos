@@ -129,6 +129,14 @@
     "cartHasAll": "{count, plural, one {Ya tienes en tu carrito el único par que queda de esta combinación.} other {Ya tienes en tu carrito los # pares que quedan de esta combinación.}} Elige otra talla o color.",
     "allInCart": "Ya está todo en tu carrito",
     "limitedTitle": "{count, plural, one {Solo quedaba # par} other {Solo quedaban # pares}}",
-    "limitedDescription": "{count, plural, one {Agregamos # par de {name} a tu carrito.} other {Agregamos # pares de {name} a tu carrito.}} Actualizamos la disponibilidad."
+    "limitedDescription": "{count, plural, one {Agregamos # par de {name} a tu carrito.} other {Agregamos # pares de {name} a tu carrito.}} Actualizamos la disponibilidad.",
+    "chooseSize": "Elegir talla",
+    "quickAddHint": "Elige la combinación y agrégala sin salir de la lista.",
+    "quickAddLoading": "Cargando tallas…",
+    "quickAddLoadError": "No se pudieron cargar las tallas. Revisa tu conexión e intenta de nuevo.",
+    "retry": "Reintentar",
+    "optionSoldOut": "{option}, sin existencias",
+    "chooseGroup": "Elige {group}",
+    "quickAddDetails": "Ver detalles y guía de tallas"
   }
 }

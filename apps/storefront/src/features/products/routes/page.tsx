@@ -1,8 +1,7 @@
 import {Suspense} from 'react';
 import type { Metadata } from 'next';
 import { Link } from '@/platform/i18n/navigation';
-import { query } from '@/platform/vendure/api';
-import {GetProductDetailQuery, GetProductStockQuery} from '@/features/products/graphql';
+import {getLiveStock, getProductData} from '@/features/products/product-data';
 import { ProductImageCarousel } from '@/features/products/components/product-image-carousel';
 import { ProductInfo } from '@/features/products/components/product-info';
 import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
@@ -28,7 +27,6 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { notFound } from 'next/navigation';
-import { cacheLife, cacheTag } from 'next/cache';
 import { Truck, RotateCcw, ClipboardCheck, Clock } from 'lucide-react';
 import { routing } from '@/platform/i18n/routing';
 import {
@@ -41,34 +39,13 @@ import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {getRouteLocale} from '@/platform/i18n/server';
 
-async function getProductData(slug: string, currencyCode: string) {
-    'use cache';
-    cacheLife('hours');
-
-    const locale = await getRouteLocale();
-    cacheTag(`product-${slug}-${locale}-${currencyCode}`);
-    cacheTag('products');
-
-    return await query(GetProductDetailQuery, {slug}, {languageCode: locale, currencyCode});
-}
-
-/** ECOMM-171: sin caché, para no ofrecer un par que otro comprador ya reservó o que la bodega descontó. */
-async function getLiveStock(slug: string) {
-    try {
-        const result = await query(GetProductStockQuery, {slug});
-        return result.data.product?.variants ?? null;
-    } catch {
-        return null;
-    }
-}
-
 export async function generateMetadata({
     params,
 }: PageProps<'/[locale]/product/[slug]'>): Promise<Metadata> {
     const { slug } = await params;
     const locale = await getRouteLocale();
     const currencyCode = await getActiveCurrencyCode();
-    const result = await getProductData(slug, currencyCode);
+    const result = await getProductData(slug, currencyCode, locale);
     const product = result.data.product;
 
     const t = await getTranslations({locale, namespace: 'Product'});
@@ -128,7 +105,7 @@ export default async function ProductDetailPage({
     const currencyCode = await getActiveCurrencyCode();
     const t = await getTranslations({locale, namespace: 'Product'});
 
-    const [result, liveStock] = await Promise.all([getProductData(slug, currencyCode), getLiveStock(slug)]);
+    const [result, liveStock] = await Promise.all([getProductData(slug, currencyCode, locale), getLiveStock(slug)]);
 
     const cachedProduct = result.data.product;
 
