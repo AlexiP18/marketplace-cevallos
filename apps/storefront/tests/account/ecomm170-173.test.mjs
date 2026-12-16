@@ -51,8 +51,11 @@ test('ECOMM-171: la ficha consulta el stock al momento y explica el stock insufi
     assert.deepEqual(withLiveStock(cached, [{id: '323', stockLevel: 'OUT_OF_STOCK'}, {id: '324', stockLevel: 'LOW_STOCK'}]).map(v => v.stockLevel), ['OUT_OF_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK']);
     assert.equal(withLiveStock(cached, null), cached, 'sin consulta se deja la caché');
     const page = read('features/products/routes/page.tsx');
-    assert.match(page, /Promise\.all\(\[getProductData\(slug, currencyCode\), getLiveStock\(slug\)\]\)/);
-    const live = page.slice(page.indexOf('async function getLiveStock'), page.indexOf('export async function generateMetadata'));
+    assert.match(page, /Promise\.all\(\[getProductData\(slug, currencyCode, locale\), getLiveStock\(slug\)\]\)/);
+    // ECOMM-233: las dos funciones se movieron a `product-data.ts` para que el panel de la tarjeta las reutilice.
+    const data = read('features/products/product-data.ts');
+    const live = data.slice(data.indexOf('async function getLiveStock'), data.indexOf('/** `saleableQuantity`'));
+    assert.match(live, /query\(GetProductStockQuery, \{slug\}\)/);
     assert.doesNotMatch(live, /use cache/);
     assert.match(read('features/cart/cart-error.ts'), /INSUFFICIENT_STOCK_ERROR \? t\('insufficientStock'\)/);
     assert.match(read('features/products/components/product-info.tsx'), /if \('soldOut' in result && result\.soldOut\) router\.refresh\(\);/);

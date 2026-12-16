@@ -8,6 +8,7 @@ import { readFragment } from "@/platform/vendure/graphql";
 import {ProductCardFragment} from '@/features/products/graphql';
 import {getTranslations} from 'next-intl/server';
 import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller/workshops/data';
+import {getProductCardStock} from '@/features/products/product-data';
 
 interface RelatedProductsProps {
     collectionSlug: string;
@@ -57,6 +58,7 @@ export async function RelatedProducts({ collectionSlug, currentProductId }: Rela
             products={products}
             whatsapp={await getProductWhatsappContacts(products.map(item => readFragment(ProductCardFragment, item).productId))}
                 workshops={await getProductWorkshops(products.map(item => readFragment(ProductCardFragment, item).productId))}
+            stock={getProductCardStock(products.map(item => readFragment(ProductCardFragment, item).productId))}
         />
     );
 }

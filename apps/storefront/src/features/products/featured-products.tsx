@@ -9,6 +9,7 @@ import { Link } from '@/platform/i18n/navigation';
 import {ArrowRight} from "lucide-react";
 import {getTranslations} from 'next-intl/server';
 import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller/workshops/data';
+import {getProductCardStock} from './product-data';
 import {preconnect} from 'react-dom';
 import {readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
@@ -102,7 +103,7 @@ export async function FeaturedProducts() {
     </ProductStack>;
     return (
         <div>
-            <ProductCarousel title={t('featuredProducts')} products={products} preloadFirstProduct whatsapp={whatsapp} workshops={workshops}/>
+            <ProductCarousel title={t('featuredProducts')} products={products} preloadFirstProduct whatsapp={whatsapp} workshops={workshops} stock={getProductCardStock(productIds)}/>
             <div className="container mx-auto -mt-6 mb-8 flex justify-center px-4">{viewAll}</div>
         </div>
     )

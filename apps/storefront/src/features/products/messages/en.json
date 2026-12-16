@@ -129,6 +129,14 @@
     "cartHasAll": "{count, plural, one {Your cart already has the only pair left in this combination.} other {Your cart already has the # pairs left in this combination.}} Pick another size or colour.",
     "allInCart": "Already all in your cart",
     "limitedTitle": "{count, plural, one {Only # pair was left} other {Only # pairs were left}}",
-    "limitedDescription": "{count, plural, one {We added # pair of {name} to your cart.} other {We added # pairs of {name} to your cart.}} Availability has been updated."
+    "limitedDescription": "{count, plural, one {We added # pair of {name} to your cart.} other {We added # pairs of {name} to your cart.}} Availability has been updated.",
+    "chooseSize": "Choose size",
+    "quickAddHint": "Pick a combination and add it without leaving the list.",
+    "quickAddLoading": "Loading sizes…",
+    "quickAddLoadError": "Sizes could not be loaded. Check your connection and try again.",
+    "retry": "Try again",
+    "optionSoldOut": "{option}, sold out",
+    "chooseGroup": "Choose {group}",
+    "quickAddDetails": "View details and size guide"
   }
 }
