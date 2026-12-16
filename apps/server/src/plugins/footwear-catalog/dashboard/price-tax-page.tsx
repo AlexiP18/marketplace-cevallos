@@ -111,9 +111,11 @@ function PriceTaxPage() {
     </div>;
 }
 
+/** En el menú Multivendedor; se agrega con `navSections` (ECOMM-234). */
+export const priceTaxMenuItem = { id: 'footwear-price-tax', title: 'IVA', url: '/iva', icon: Percent, requiresPermission: 'ReadProduct' };
+
 export const priceTaxRoute: DashboardRouteDefinition = {
     path: '/iva',
-    navMenuItem: { sectionId: 'multivendor', id: 'footwear-price-tax', title: 'IVA', requiresPermission: 'ReadProduct' },
     loader: () => ({ breadcrumb: 'IVA' }),
     component: () => <PriceTaxPage />,
 };
