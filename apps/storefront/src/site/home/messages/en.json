@@ -44,6 +44,39 @@
     "categoryFrom": "from {price}",
     "tickerTitle": "{count, plural, one {# Cevallos workshop sells here} other {# Cevallos workshops sell here}}",
     "tickerPause": "Pause the workshop strip",
-    "tickerPlay": "Resume the workshop strip"
+    "tickerPlay": "Resume the workshop strip",
+    "joinUs": {
+      "eyebrow": "Work with us",
+      "title": "Register your workshop in six steps",
+      "intro": "This is how a Cevallos footwear workshop or shop registers, from start to finish.",
+      "marquee": "Work with us",
+      "stepLabel": "Step {n} of {total}: {title}. {line}",
+      "steps": {
+        "place": {
+          "title": "Confirm Cevallos",
+          "line": "Registration is for footwear workshops and shops in the Cevallos canton."
+        },
+        "business": {
+          "title": "Your business",
+          "line": "Trade name, address, phone and social links of the workshop."
+        },
+        "tax": {
+          "title": "SRI taxes",
+          "line": "Your RUC and your tax regime."
+        },
+        "admin": {
+          "title": "Administrator",
+          "line": "The email and password to sign in to your dashboard."
+        },
+        "payments": {
+          "title": "Payments and banks",
+          "line": "How you will get paid and the account for your settlements."
+        },
+        "review": {
+          "title": "Review",
+          "line": "You accept the terms and the team approves your workshop."
+        }
+      }
+    }
   }
 }

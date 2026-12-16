@@ -120,16 +120,21 @@
 .page-hero-badge { display: grid; place-items: center; flex: none; width: 3.5rem; height: 3.5rem; border-radius: 1rem; background: var(--hero-accent); color: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .1), 0 10px 24px rgb(0 0 0 / .25); }
 .page-hero a:focus-visible { outline: 2px solid #F3B48C; outline-offset: 2px; }
 .dark .page-hero { box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
-/* Carrusel de talleres del inicio (ECOMM-89): dos copias idénticas recorren la mitad del ancho y el ciclo no salta. */
-@keyframes workshop-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.workshop-track { animation: workshop-marquee var(--marquee-duration, 40s) linear infinite; }
-.workshop-carousel:hover .workshop-track, .workshop-carousel:focus-within .workshop-track, .workshop-carousel:active .workshop-track { animation-play-state: paused; }
-.workshop-viewport { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+/* Anillo de talleres del inicio (ECOMM-232, «Spin Ring Stats»). Las bandas toman el color de la tarjeta del frente y
+   los botones deslizan su flecha al pasar el cursor; todo en 300 ms. Sin bucles. */
+.spin-ring-stage:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 1rem; }
+.spin-ring-band { background: radial-gradient(closest-side, color-mix(in srgb, currentColor 60%, transparent), transparent); opacity: .16; transition: color 300ms ease-out; }
+.spin-ring-button { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .5rem; background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); transition: background-color 300ms ease-out; }
+.spin-ring-button:hover { background: color-mix(in srgb, var(--foreground) 11%, transparent); }
+.spin-ring-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.spin-ring-track { display: grid; width: 1rem; height: 1rem; overflow: hidden; }
+.spin-ring-a, .spin-ring-b { grid-area: 1 / 1; transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+.spin-ring-b { transform: translateX(var(--from)); }
+.spin-ring-button:hover .spin-ring-a { transform: translateX(var(--to)); }
+.spin-ring-button:hover .spin-ring-b { transform: translateX(0); }
+.spin-ring-card[data-front] a:focus-visible { outline-color: #fff; }
 @media (prefers-reduced-motion: reduce) {
-  .workshop-track { animation: none; }
-  .workshop-viewport { overflow-x: auto; mask-image: none; scroll-snap-type: x mandatory; }
-  .workshop-viewport li { scroll-snap-align: start; }
-  .workshop-viewport [data-copy] { display: none; }
+  .spin-ring-band, .spin-ring-a, .spin-ring-b { transition: none; }
 }
 /* Aviso de Mayorista B2B (ECOMM-93): precios a negociar con el taller y cédula o RUC para cotizar. */
 .wholesale-notice { display: flex; gap: .875rem; align-items: flex-start; margin: 1rem 1.5rem 0; padding: 1rem 1.25rem; border: 1px solid #C86428; border-radius: .5rem; background: #FBF1EA; color: #3A1D0C; }
@@ -151,7 +156,7 @@
 .shopping-count { position: absolute; top: 0; right: 0; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 .2rem; background: #f2c46d; color: #142b39; font-size: .6rem; font-weight: 700; border-radius: 1rem; }
 /* ECOMM-213: el pie es azul noche en los dos temas; el aro de foco usa el blanco cálido del pie. */
 .storefront-footer { --primary: #E49A70; --ring: #E49A70; background: #0F172A; color: #f8fafc; }
-.maker-invitation { background: #173c50; color: #fff; }
+.join-us-night { background: #0F172A; color: #fff; }
 /* ECOMM-227: hero con la rueda de fotos. Superficie de marca oscura en ambos modos, como .page-hero; las fotos sobre
    blanco y su nombre y precio en una banda oscura (contraste AA sobre cualquier foto). */
 .photo-wheel-hero { --wheel-bg: #0F172A; background: radial-gradient(90% 70% at 100% 100%, rgb(160 64 24 / .28), transparent 60%), var(--wheel-bg); color: #fff; }

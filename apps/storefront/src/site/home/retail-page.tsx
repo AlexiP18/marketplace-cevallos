@@ -9,8 +9,8 @@ import {CategoryNavigation} from './category-navigation';
 import {HoverFeatures} from './hover-features';
 import {WorkshopTicker} from './workshop-ticker';
 import {WorkshopDirectory} from '@/features/seller/discovery';
+import {JoinUs} from './join-us';
 import {Truck, PackageCheck, Footprints} from 'lucide-react';
-import {Link} from '@/platform/i18n/navigation';
 import {getTranslations} from 'next-intl/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
 
@@ -76,11 +76,7 @@ export default async function Home() {
             ]}/>
         </section>
         <Suspense><WorkshopDirectory/></Suspense>
-        <section className="container mx-auto px-4 pb-12">
-            <div className="maker-invitation flex flex-col justify-between gap-5 rounded-2xl p-6 sm:flex-row sm:items-center md:p-8">
-                <div><h2 className="text-xl font-semibold">{t('sellTitle')}</h2><p className="mt-2 max-w-xl text-sm leading-relaxed">{t('sellDescription')}</p></div>
-                <Link href="/seller-registration" className="shrink-0 self-start rounded-lg bg-white px-5 py-3 text-sm font-semibold text-slate-900 sm:self-center">{t('sellAction')}</Link>
-            </div>
-        </section>
+        {/* ECOMM-232: «Trabaja con nosotros» cuenta el registro de taller paso a paso y termina con el botón para registrarse. */}
+        <Suspense><JoinUs/></Suspense>
     </div>;
 }

@@ -44,6 +44,39 @@
     "categoryFrom": "desde {price}",
     "tickerTitle": "{count, plural, one {# taller de Cevallos vende aquí} other {# talleres de Cevallos venden aquí}}",
     "tickerPause": "Pausar la cinta de talleres",
-    "tickerPlay": "Reanudar la cinta de talleres"
+    "tickerPlay": "Reanudar la cinta de talleres",
+    "joinUs": {
+      "eyebrow": "Trabaja con nosotros",
+      "title": "Registra tu taller en seis pasos",
+      "intro": "Así es el registro de un taller o local de calzado de Cevallos, de principio a fin.",
+      "marquee": "Trabaja con nosotros",
+      "stepLabel": "Paso {n} de {total}: {title}. {line}",
+      "steps": {
+        "place": {
+          "title": "Confirma Cevallos",
+          "line": "El registro es para talleres y locales de calzado del cantón Cevallos."
+        },
+        "business": {
+          "title": "Tu negocio",
+          "line": "Nombre comercial, dirección, teléfono y redes del taller."
+        },
+        "tax": {
+          "title": "Tributación SRI",
+          "line": "Tu RUC y tu régimen tributario."
+        },
+        "admin": {
+          "title": "Administrador",
+          "line": "El correo y la contraseña para entrar a tu panel."
+        },
+        "payments": {
+          "title": "Pagos y bancos",
+          "line": "Cómo cobrarás y la cuenta para tus liquidaciones."
+        },
+        "review": {
+          "title": "Revisión",
+          "line": "Aceptas los términos y el equipo aprueba tu taller."
+        }
+      }
+    }
   }
 }
