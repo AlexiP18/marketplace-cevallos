@@ -1,0 +1,14 @@
+{
+  "Campaigns": {
+    "bannerLabel": "Seasonal campaign",
+    "discount": "{percent}% off at {count, plural, one {# workshop} other {# workshops}}",
+    "freeShipping": "free shipping from {amount}",
+    "freeShippingAlways": "free shipping",
+    "until": "until {date}",
+    "joinedWorkshopsLabel": "Participating workshops:",
+    "productTitle": "{name}: {percent}% off",
+    "productText": "The discount applies automatically when you add this product to the cart, {until}.",
+    "productShipping": "If your cart reaches {amount} or more, this workshop's share of shipping is free.",
+    "productShippingAlways": "This workshop's share of shipping is free."
+  }
+}

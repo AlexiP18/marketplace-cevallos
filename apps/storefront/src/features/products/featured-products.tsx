@@ -8,6 +8,8 @@ import {FeaturedProductsQuery} from '@/features/products/graphql';
 import { Link } from '@/platform/i18n/navigation';
 import {ArrowRight} from "lucide-react";
 import {getTranslations} from 'next-intl/server';
+import {getActiveCampaigns} from '@/features/campaigns/data';
+import {campaignsByWorkshop} from '@/features/campaigns/pricing';
 import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller/workshops/data';
 import {getProductCardStock} from './product-data';
 import {preconnect} from 'react-dom';
@@ -88,7 +90,7 @@ export async function FeaturedProducts() {
     }
 
     const productIds = products.map(item => readFragment(ProductCardFragment, item).productId);
-    const [whatsapp, workshops] = await Promise.all([getProductWhatsappContacts(productIds), getProductWorkshops(productIds)]);
+    const [whatsapp, workshops, campaigns] = await Promise.all([getProductWhatsappContacts(productIds), getProductWorkshops(productIds), getActiveCampaigns().then(campaignsByWorkshop)]);
     const viewAll = <Link
         href="/search"
         className="group inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-4 transition-colors"
@@ -103,7 +105,7 @@ export async function FeaturedProducts() {
     </ProductStack>;
     return (
         <div>
-            <ProductCarousel title={t('featuredProducts')} products={products} preloadFirstProduct whatsapp={whatsapp} workshops={workshops} stock={getProductCardStock(productIds)}/>
+            <ProductCarousel title={t('featuredProducts')} products={products} preloadFirstProduct whatsapp={whatsapp} workshops={workshops} stock={getProductCardStock(productIds)} campaigns={campaigns}/>
             <div className="container mx-auto -mt-6 mb-8 flex justify-center px-4">{viewAll}</div>
         </div>
     )

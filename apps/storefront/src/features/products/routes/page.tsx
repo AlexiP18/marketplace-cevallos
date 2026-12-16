@@ -5,6 +5,7 @@ import {getLiveStock, getProductData} from '@/features/products/product-data';
 import { ProductImageCarousel } from '@/features/products/components/product-image-carousel';
 import { ProductInfo } from '@/features/products/components/product-info';
 import {ProductWorkshop} from '@/features/seller/workshops/product-workshop';
+import {ProductCampaign} from '@/features/campaigns/product-campaign';
 import {ProductWhatsappContact} from '@/features/seller/workshops/product-whatsapp-contact';
 import {getProductSizeCharts, getProductWhatsappContacts} from '@/features/seller/workshops/data';
 import {getProductOptionColors} from '@/features/products/option-colors';
@@ -159,6 +160,8 @@ export default async function ProductDetailPage({
                     {/* Right Column: Product Info */}
                     <div>
                         <Suspense fallback={null}><ProductWorkshop productSlug={product.slug} /></Suspense>
+                        {/* ECOMM-235: descuento y envío gratis de la campaña del taller. */}
+                        <Suspense fallback={null}><ProductCampaign productSlug={product.slug} /></Suspense>
                         <Suspense fallback={null}><RatingBadge kind="PRODUCT" reviewKey={String(product.id)} className="mb-3" /></Suspense>
                         <ProductInfo product={productForDisplay} searchParams={searchParamsResolved} currencyCode={currencyCode} sizeChart={sizeChart} optionColors={optionColors} whatsapp={whatsappContacts[String(product.id)] ?? null} />
                         {/* Consultar al taller por WhatsApp desde la ficha (ECOMM-91). */}

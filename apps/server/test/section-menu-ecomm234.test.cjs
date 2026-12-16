@@ -30,7 +30,7 @@ test('ECOMM-234: Cupones, IVA e Imágenes se agregan a Multivendedor con navSect
     assert.match(read('footwear-catalog/dashboard/index.tsx'), /addSectionMenuItems\('multivendor', \[priceTaxMenuItem\]\)/);
     assert.match(read('media/dashboard/image-storage.tsx'), /export const addImageStorageMenuItem = addSectionMenuItems\('multivendor', \[\{ id: 'image-storage'/);
     // Las extensiones que se registran antes que `multivendor` no pueden usar `navMenuItem` con esa sección.
-    const early = ['coupons', 'footwear-catalog', 'labeling', 'media'];
+    const early = ['campaigns', 'coupons', 'footwear-catalog', 'labeling', 'media'];
     for (const plugin of early) {
         const dir = path.join(__dirname, '..', 'src/plugins', plugin, 'dashboard');
         for (const file of fs.readdirSync(dir, { recursive: true }).filter(name => /\.tsx?$/.test(name))) {

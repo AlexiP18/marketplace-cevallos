@@ -137,6 +137,10 @@
     "retry": "Reintentar",
     "optionSoldOut": "{option}, sin existencias",
     "chooseGroup": "Elige {group}",
-    "quickAddDetails": "Ver detalles y guía de tallas"
+    "quickAddDetails": "Ver detalles y guía de tallas",
+    "campaignBadge": "-{percent} %",
+    "campaignBadgeLabel": "{percent} % de descuento por {name}",
+    "campaignRegularPrice": "Precio normal",
+    "campaignPrice": "Precio con descuento"
   }
 }
