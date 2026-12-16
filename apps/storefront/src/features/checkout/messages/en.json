@@ -299,6 +299,7 @@
     "freeShippingCovers": "Takes off the shipping cost.",
     "freeShippingCoversCommunity": "Takes off the community shipping.",
     "freeShippingCoversBoth": "Takes off the community shipping plus the separate shipping.",
+    "freeShippingCoversPart": "Takes off the shipping share of the workshops that joined the campaign.",
     "summaryColor": "Color",
     "summarySize": "Size",
     "summaryUpper": "Upper",

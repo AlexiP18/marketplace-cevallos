@@ -137,6 +137,10 @@
     "retry": "Erneut versuchen",
     "optionSoldOut": "{option}, ausverkauft",
     "chooseGroup": "{group} wählen",
-    "quickAddDetails": "Details und Größentabelle ansehen"
+    "quickAddDetails": "Details und Größentabelle ansehen",
+    "campaignBadge": "-{percent} %",
+    "campaignBadgeLabel": "{percent} % Rabatt durch {name}",
+    "campaignRegularPrice": "Normalpreis",
+    "campaignPrice": "Rabattpreis"
   }
 }

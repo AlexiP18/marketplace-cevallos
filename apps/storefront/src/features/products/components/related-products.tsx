@@ -8,6 +8,8 @@ import { readFragment } from "@/platform/vendure/graphql";
 import {ProductCardFragment} from '@/features/products/graphql';
 import {getTranslations} from 'next-intl/server';
 import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller/workshops/data';
+import {getActiveCampaigns} from '@/features/campaigns/data';
+import {campaignsByWorkshop} from '@/features/campaigns/pricing';
 import {getProductCardStock} from '@/features/products/product-data';
 
 interface RelatedProductsProps {
@@ -59,6 +61,7 @@ export async function RelatedProducts({ collectionSlug, currentProductId }: Rela
             whatsapp={await getProductWhatsappContacts(products.map(item => readFragment(ProductCardFragment, item).productId))}
                 workshops={await getProductWorkshops(products.map(item => readFragment(ProductCardFragment, item).productId))}
             stock={getProductCardStock(products.map(item => readFragment(ProductCardFragment, item).productId))}
+            campaigns={campaignsByWorkshop(await getActiveCampaigns())}
         />
     );
 }

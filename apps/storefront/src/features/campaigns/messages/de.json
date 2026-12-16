@@ -1,0 +1,14 @@
+{
+  "Campaigns": {
+    "bannerLabel": "Saisonaktion",
+    "discount": "{percent} % Rabatt bei {count, plural, one {# Werkstatt} other {# Werkstätten}}",
+    "freeShipping": "kostenloser Versand ab {amount}",
+    "freeShippingAlways": "kostenloser Versand",
+    "until": "bis {date}",
+    "joinedWorkshopsLabel": "Teilnehmende Werkstätten:",
+    "productTitle": "{name}: {percent} % Rabatt",
+    "productText": "Der Rabatt gilt automatisch, wenn du dieses Produkt in den Warenkorb legst, {until}.",
+    "productShipping": "Ab {amount} im Warenkorb ist der Versandanteil dieser Werkstatt kostenlos.",
+    "productShippingAlways": "Der Versandanteil dieser Werkstatt ist kostenlos."
+  }
+}

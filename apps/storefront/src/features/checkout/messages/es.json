@@ -299,6 +299,7 @@
     "freeShippingCovers": "Descuenta el costo del envío.",
     "freeShippingCoversCommunity": "Descuenta el envío comunitario.",
     "freeShippingCoversBoth": "Descuenta la suma del envío comunitario y del envío aparte.",
+    "freeShippingCoversPart": "Descuenta la parte del envío de los talleres que se sumaron a la campaña.",
     "summaryColor": "Color",
     "summarySize": "Talla",
     "summaryUpper": "Capellada",

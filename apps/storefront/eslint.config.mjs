@@ -5,6 +5,7 @@ const featureNames = [
   "legal",
   "catalog",
   "authentication",
+  "campaigns",
   "cart",
   "checkout",
   "collections",

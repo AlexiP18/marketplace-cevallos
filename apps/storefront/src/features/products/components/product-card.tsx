@@ -14,6 +14,8 @@ import {ProductCardMedia, productCardSurface} from '@/components/ui/product-card
 import {cn} from '@/lib/utils';
 import {ProductCardPrice} from './product-card-price';
 import {ProductCardBuy} from './product-card-buy';
+import type {CardCampaign} from '@/features/campaigns/pricing';
+import {BadgePercent} from 'lucide-react';
 
 interface ProductCardProps {
     product: FragmentOf<typeof ProductCardFragment>;
@@ -25,6 +27,8 @@ interface ProductCardProps {
     workshop?: ProductCardWorkshop | null;
     /** ECOMM-233: pares que se pueden comprar por producto; sin él, la tarjeta muestra lo del buscador. */
     stock?: Promise<Record<string, number>>;
+    /** ECOMM-235: campaña de temporada del taller dueño; con ella, el precio con descuento y su etiqueta. */
+    campaign?: CardCampaign | null;
 }
 
 /**
@@ -33,7 +37,7 @@ interface ProductCardProps {
  * así la foto también la abre; el taller, guardar, «Elegir talla» (ECOMM-233) y WhatsApp quedan encima y siguen siendo
  * controles propios. Al pasar el cursor o enfocar, el borde se ilumina con `BackgroundGradient`.
  */
-export function ProductCard({product: productProp, preload, horizontal = false, whatsapp, workshop, stock}: ProductCardProps) {
+export function ProductCard({product: productProp, preload, horizontal = false, whatsapp, workshop, stock, campaign}: ProductCardProps) {
     const t = useTranslations('Product');
     const product = readFragment(ProductCardFragment, productProp);
     // `inStock` viene del índice con `indexStockStatus: true`; el esquema de tipos de la tienda no lo trae (ECOMM-231).
@@ -71,11 +75,19 @@ export function ProductCard({product: productProp, preload, horizontal = false, 
                     </Link>
                 </h3>
             </div>
-            <Suspense fallback={<div className="h-7 w-28 rounded bg-muted"></div>}>
-                <p className="text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
-                    <ProductCardPrice product={product}/>
-                </p>
-            </Suspense>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Suspense fallback={<div className="h-7 w-28 rounded bg-muted"></div>}>
+                    <p className="text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
+                        <ProductCardPrice product={product} discountPercent={campaign?.percent}/>
+                    </p>
+                </Suspense>
+                {campaign && <span data-card-campaign="" title={campaign.name}
+                                   className="inline-flex min-h-6 items-center gap-1 rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground">
+                    <BadgePercent className="size-3.5 shrink-0" aria-hidden="true"/>
+                    <span aria-hidden="true">{t('campaignBadge', {percent: campaign.percent})}</span>
+                    <span className="sr-only">{t('campaignBadgeLabel', {percent: campaign.percent, name: campaign.name})}</span>
+                </span>}
+            </div>
             <ProductCardBuy productId={String(product.productId)} slug={product.slug} name={product.productName} inStock={inStock} stock={stock}/>
             {whatsapp && <div className="relative z-[1]">
                 <ProductWhatsappButton contact={whatsapp} productName={product.productName} productSlug={product.slug}/>

@@ -299,6 +299,7 @@
     "freeShippingCovers": "Zieht die Versandkosten ab.",
     "freeShippingCoversCommunity": "Zieht den Gemeinschaftsversand ab.",
     "freeShippingCoversBoth": "Zieht die Summe aus Gemeinschaftsversand und separatem Versand ab.",
+    "freeShippingCoversPart": "Zieht den Versandanteil der Werkstätten ab, die an der Aktion teilnehmen.",
     "summaryColor": "Farbe",
     "summarySize": "Größe",
     "summaryUpper": "Schaft",

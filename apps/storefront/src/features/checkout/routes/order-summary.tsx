@@ -134,7 +134,9 @@ function OrderSummaryContent({ order, t }: { order: ReturnType<typeof useCheckou
                 />
                 {index === freeShippingIndex && (
                   <p className="text-xs text-muted-foreground" data-free-shipping-covers>
-                    {t(shippingParts?.some(part => part.kind === 'community') && shippingParts.some(part => part.kind === 'separate')
+                    {/* ECOMM-235: el envío gratis de una campaña cubre solo la parte de los talleres que se sumaron. */}
+                    {t(freeShipping < shippingTotal ? 'freeShippingCoversPart'
+                      : shippingParts?.some(part => part.kind === 'community') && shippingParts.some(part => part.kind === 'separate')
                       ? 'freeShippingCoversBoth'
                       : shippingParts?.some(part => part.kind === 'community') ? 'freeShippingCoversCommunity' : 'freeShippingCovers')}
                   </p>

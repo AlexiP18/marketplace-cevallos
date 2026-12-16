@@ -1,0 +1,14 @@
+{
+  "Campaigns": {
+    "bannerLabel": "Campaña de temporada",
+    "discount": "{percent} % de descuento en {count, plural, one {# taller} other {# talleres}}",
+    "freeShipping": "envío gratis desde {amount}",
+    "freeShippingAlways": "envío gratis",
+    "until": "hasta el {date}",
+    "joinedWorkshopsLabel": "Talleres sumados:",
+    "productTitle": "{name}: {percent} % de descuento",
+    "productText": "El descuento se aplica solo al agregar este producto al carrito, {until}.",
+    "productShipping": "Si tu carrito suma {amount} o más, la parte del envío de este taller es gratis.",
+    "productShippingAlways": "La parte del envío de este taller es gratis."
+  }
+}
