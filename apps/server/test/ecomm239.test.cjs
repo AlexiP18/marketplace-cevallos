@@ -13,7 +13,7 @@ const { PriceTaxService } = require('../src/plugins/footwear-catalog/services/pr
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const rules = manual => ({
     precioBase: 1000, margenGanancia: 500, extrasPrecio: [{ ajuste: 500 }],
-    ajustesRangoTalla: [{ rangoTalla: 'Pequeno_21_26', ajuste: 200, factorMaterial: 8000 }, { rangoTalla: 'Grande_37_45', ajuste: 500 }],
+    ajustesRangoTalla: [{ rangoTalla: 'Pequeno_21_26', ajuste: 200 }, { rangoTalla: 'Grande_37_45', ajuste: 500 }],
     ajustesCapellada: [{ capellada: 'Cuero', ajuste: 400 }], ajustesSuela: [{ suela: 'PVC', ajuste: 200 }],
     preciosManuales: manual,
 });
@@ -22,8 +22,8 @@ const large = { range: 'Grande_37_45', upper: 'Cuero', sole: 'PVC' };
 
 test('ECOMM-239: un precio manual manda sobre la sugerencia solo en su configuración', () => {
     const manual = [{ rangoTalla: 'Pequeno_21_26', capellada: 'Cuero', suela: 'PVC', precio: 2900 }];
-    assert.deepEqual(pricing.configurationPrice(rules([]), small, 15), { cost: 2180, net: 2289, tax: 343, pvp: 2632, suggested: 2632, manual: false }, 'sugerencia de ECOMM-238');
-    assert.deepEqual(pricing.configurationPrice(rules(manual), small, 15), { cost: 2180, net: 2522, tax: 378, pvp: 2900, suggested: 2632, manual: true });
+    assert.deepEqual(pricing.configurationPrice(rules([]), small, 15), { cost: 2300, net: 2415, tax: 362, pvp: 2777, suggested: 2777, manual: false }, 'sugerencia de la fórmula');
+    assert.deepEqual(pricing.configurationPrice(rules(manual), small, 15), { cost: 2300, net: 2522, tax: 378, pvp: 2900, suggested: 2777, manual: true });
     assert.equal(pricing.configurationPrice(rules(manual), large, 15).manual, false, 'otra configuración sigue con la sugerencia');
     assert.equal(grid.variantPrice(rules(manual), small, { ratePercent: 15, pricesIncludeTax: true }), 2900, 'canal con IVA incluido: se guarda el PVP manual');
     assert.equal(grid.variantPrice(rules(manual), small, { ratePercent: 15, pricesIncludeTax: false }), 2522, 'canal sin IVA incluido: el precio sin IVA de ese PVP');
@@ -76,10 +76,10 @@ const row = (id, size, upper, price, sole = 'PVC') => ({ id, sku: `URB-${id}`, p
 ] });
 
 test('ECOMM-239: la revisión cuenta qué variantes cambian de precio sin tocar nada', async () => {
-    const rows = [row(1, '21', 'Cuero', 2632), row(2, '22', 'Cuero', 3000), row(3, '40', 'Cuero', 3140), row(4, '30', 'Cuero', 2900), { id: 5, sku: 'SIN-OPC', price: 100, options: null }];
+    const rows = [row(1, '21', 'Cuero', 2777), row(2, '22', 'Cuero', 3000), row(3, '40', 'Cuero', 3140), row(4, '30', 'Cuero', 2900), { id: 5, sku: 'SIN-OPC', price: 100, options: null }];
     const { service, updates } = pricingService({ rows });
     const preview = await service.preview(ctx, '93');
-    assert.deepEqual(preview, { changed: 1, unchanged: 2, skipped: 2, examples: [{ variantId: '2', sku: 'URB-2', current: 3000, next: 2632 }] }, 'la talla 30 no está en los rangos del producto');
+    assert.deepEqual(preview, { changed: 1, unchanged: 2, skipped: 2, examples: [{ variantId: '2', sku: 'URB-2', current: 3000, next: 2777 }] }, 'la talla 30 no está en los rangos del producto');
     assert.equal(updates.length, 0);
     await assert.rejects(service.preview(ctx, '94'), /no pertenece a este almacén/);
 });

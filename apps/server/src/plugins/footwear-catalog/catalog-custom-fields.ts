@@ -169,17 +169,7 @@ export const footwearCustomFields: CustomFields = {
             name: 'ajustesRangoTalla',
             type: 'struct', list: true, nullable: true,
             ui: { component: 'hidden-dashboard-field' },
-            fields: [
-                { name: 'rangoTalla', type: 'string' },
-                { name: 'ajuste', type: 'int' },
-                // ECOMM-238: porcentaje de material del rango en centésimas de punto (10000 = 100 %); escala la capellada y
-                // la suela. Sin dato vale 100 %. Mismos límites que MATERIAL_LIMITS en dashboard/components/variant-grid.ts.
-                {
-                    name: 'factorMaterial', type: 'int',
-                    validate: (value: number | null | undefined) => value == null || (Number.isInteger(value) && value >= 1000 && value <= 30000)
-                        ? undefined : 'El porcentaje de material de un rango de talla debe estar entre 10 % y 300 %.',
-                },
-            ],
+            fields: [{ name: 'rangoTalla', type: 'string' }, { name: 'ajuste', type: 'int' }],
             label: [{ languageCode: LanguageCode.es, value: 'Ajustes por rango de talla' }],
         },
         {
