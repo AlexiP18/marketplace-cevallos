@@ -59,9 +59,20 @@ export const CollectionHeroQuery = graphql(`
                 productId
                 productName
                 slug
+                currencyCode
                 productAsset {
                     id
                     preview
+                }
+                priceWithTax {
+                    __typename
+                    ... on PriceRange {
+                        min
+                        max
+                    }
+                    ... on SinglePrice {
+                        value
+                    }
                 }
             }
             collections {

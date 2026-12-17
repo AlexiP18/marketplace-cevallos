@@ -58,7 +58,9 @@
       "logos": "Marketplace workshops",
       "sellTitle": "Do you run a footwear workshop?",
       "sellBody": "Publish your models and receive orders.",
-      "sellCta": "Sell with us"
+      "sellCta": "Sell with us",
+      "expand": "Enlarge {name}",
+      "view": "Visit {name}"
     },
     "carousel": {
       "region": "Workshops of Cevallos",

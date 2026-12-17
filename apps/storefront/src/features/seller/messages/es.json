@@ -58,7 +58,9 @@
       "logos": "Talleres del marketplace",
       "sellTitle": "¿Tienes un taller de calzado?",
       "sellBody": "Publica tus modelos y recibe pedidos.",
-      "sellCta": "Vende con nosotros"
+      "sellCta": "Vende con nosotros",
+      "expand": "Ampliar {name}",
+      "view": "Ver el taller {name}"
     },
     "carousel": {
       "region": "Talleres de Cevallos",

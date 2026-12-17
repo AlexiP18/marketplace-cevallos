@@ -46,10 +46,7 @@
     "tickerPause": "Pause the workshop strip",
     "tickerPlay": "Resume the workshop strip",
     "joinUs": {
-      "eyebrow": "Work with us",
       "title": "Register your workshop in six steps",
-      "intro": "This is how a Cevallos footwear workshop or shop registers, from start to finish.",
-      "marquee": "Work with us",
       "stepLabel": "Step {n} of {total}: {title}. {line}",
       "steps": {
         "place": {
@@ -77,6 +74,8 @@
           "line": "You accept the terms and the team approves your workshop."
         }
       }
-    }
+    },
+    "tickerModels": "{count, plural, =0 {Models coming soon} one {# model} other {# models}}",
+    "tickerFrom": "from {price}"
   }
 }

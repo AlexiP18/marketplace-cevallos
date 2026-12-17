@@ -36,22 +36,16 @@ export async function JoinUs() {
         label: t('joinUs.stepLabel', {n: item.n, total, title: item.title, line: item.line}),
         content: <StepFace total={total} {...item}/>,
     }));
-    const heading = <div className="max-w-xl">
-        <p className="photo-wheel-eyebrow">{t('joinUs.eyebrow')}</p>
-        <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white md:text-4xl">{t('joinUs.title')}</h2>
-        <p className="mt-3 text-sm leading-relaxed text-white/75">{t('joinUs.intro')}</p>
-    </div>;
-
-    return <div className="join-us">
+    // ECOMM-244: sin antetítulo, título, descripción ni la cinta «Trabaja con nosotros» a la vista; el mazo de pasos
+    // cuenta la sección. El título queda para los lectores de pantalla, así la sección conserva su encabezado.
+    return <section className="join-us" aria-labelledby="join-us-title">
+        <h2 id="join-us-title" className="sr-only">{t('joinUs.title')}</h2>
         <StepStack
             steps={steps}
-            marquee={t('joinUs.marquee')}
             length={4}
-            marqueeClassName="text-[clamp(4rem,12vw,12rem)] font-light leading-none tracking-[-0.045em] text-white/90"
             still={<div className="join-us-night px-4 py-14">
                 <div className="container mx-auto">
-                    {heading}
-                    <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {items.map(item => <li key={item.n} className="aspect-[1/1.12] overflow-hidden rounded-3xl">
                             <StepFace total={total} {...item}/>
                         </li>)}
@@ -61,17 +55,15 @@ export async function JoinUs() {
         >
             <div className="join-us-night absolute inset-0"/>
             <div className="absolute inset-x-[-20%] bottom-0 h-[70svh] bg-[radial-gradient(50%_60%_at_50%_100%,rgba(200,100,40,0.42),rgba(200,100,40,0.1)_50%,transparent_80%)]"/>
-            {/* En pantallas anchas el título ocupa la mitad izquierda, fuera del mazo, que va centrado. */}
-            <div className="container relative mx-auto px-4 pt-28 md:pt-36 md:[&>div]:max-w-[calc(50%-11rem)]">{heading}</div>
         </StepStack>
         <div className="container mx-auto flex flex-col items-start gap-5 px-4 py-12 sm:flex-row sm:items-center sm:justify-between md:py-16">
             <div>
-                <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">{t('sellTitle')}</h2>
+                <h3 className="text-2xl font-semibold tracking-tight md:text-3xl">{t('sellTitle')}</h3>
                 <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">{t('sellDescription')}</p>
             </div>
             <Link href="/seller-registration" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 {t('sellAction')}<ArrowRight className="size-4" aria-hidden="true"/>
             </Link>
         </div>
-    </div>;
+    </section>;
 }

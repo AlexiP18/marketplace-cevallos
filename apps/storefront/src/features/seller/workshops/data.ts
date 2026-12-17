@@ -211,3 +211,27 @@ export async function getWorkshopProductCounts(locale: string): Promise<Record<s
         return {};
     }
 }
+
+const WorkshopStatsQuery = parse(`query StorefrontWorkshopStats($input: SearchInput!) {
+    search(input: $input) { totalItems items { currencyCode priceWithTax { __typename ... on PriceRange { min } ... on SinglePrice { value } } } }
+}`) as unknown as TadaDocumentNode<{search: {totalItems: number; items: Array<{currencyCode: string; priceWithTax: {min?: number; value?: number}}>}}, {input: Record<string, unknown>}>;
+
+export interface WorkshopStats {
+    /** Modelos publicados (productos agrupados). */
+    models: number;
+    /** Precio con impuestos más bajo, en centavos; nulo sin modelos. */
+    lowestPrice: number | null;
+    currencyCode: string;
+}
+
+/** ECOMM-244: modelos publicados y precio más bajo de un taller, para su tarjeta en la cinta del inicio. */
+export async function getWorkshopStats(slug: string, locale: string, currencyCode: string): Promise<WorkshopStats> {
+    'use cache';
+    cacheLife('minutes');
+    cacheTag('products');
+    cacheTag(`workshop-${slug}`);
+    const result = await query(WorkshopStatsQuery, {input: {workshop: slug, groupByProduct: true, take: 1, skip: 0, sort: {price: 'ASC'}}}, {languageCode: locale, currencyCode});
+    const cheapest = result.data.search.items[0];
+    const price = cheapest ? cheapest.priceWithTax.min ?? cheapest.priceWithTax.value ?? null : null;
+    return {models: result.data.search.totalItems, lowestPrice: typeof price === 'number' ? price : null, currencyCode: cheapest?.currencyCode ?? currencyCode};
+}

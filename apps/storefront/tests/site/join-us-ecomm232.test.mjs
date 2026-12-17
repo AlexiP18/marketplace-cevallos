@@ -17,7 +17,8 @@ test('«Trabaja con nosotros» cuenta los pasos del registro de taller y termina
     assert.doesNotMatch(page, /maker-invitation/, 'reemplaza a la invitación anterior');
     for (const lang of ['es', 'en', 'de']) {
         const {joinUs: texts} = JSON.parse(read(`site/home/messages/${lang}.json`)).Home;
-        for (const key of ['eyebrow', 'title', 'intro', 'marquee', 'stepLabel']) assert.ok(texts[key], `${lang} ${key}`);
+        // ECOMM-244: sin antetítulo, descripción ni cinta; el título queda para lectores de pantalla.
+        for (const key of ['title', 'stepLabel']) assert.ok(texts[key], `${lang} ${key}`);
         for (const step of ['place', 'business', 'tax', 'admin', 'payments', 'review']) {
             assert.ok(texts.steps[step]?.title && texts.steps[step]?.line, `${lang} ${step}`);
         }

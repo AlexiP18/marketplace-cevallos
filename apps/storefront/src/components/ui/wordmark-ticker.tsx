@@ -11,6 +11,15 @@ export interface TickerLogo {
     href: string;
     /** Logo del taller; sin logo se muestran sus iniciales. */
     logo: string | null;
+    /** ECOMM-244: fondo de la página del taller (CSS o foto) detrás de su logo. */
+    background?: string | null;
+    backgroundImage?: string | null;
+    /** Lema o dirección del taller. */
+    detail?: string | null;
+    /** «12 modelos», ya traducido. */
+    models?: string | null;
+    /** «desde $25,00», ya traducido. */
+    from?: string | null;
 }
 
 export interface WordmarkTickerProps {
@@ -24,18 +33,34 @@ export interface WordmarkTickerProps {
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase();
 
-function Wordmark({logo, focusable}: {logo: TickerLogo; focusable: boolean}) {
+/**
+ * ECOMM-244: tarjeta de un taller. El logo va grande y centrado sobre el fondo de su página, con una copia difuminada
+ * detrás; abajo, el nombre, el lema o la dirección, los modelos publicados y el precio desde.
+ */
+function TickerCard({logo, focusable}: {logo: TickerLogo; focusable: boolean}) {
     return <Link
         href={logo.href}
         tabIndex={focusable ? undefined : -1}
         draggable={false}
-        className="wordmark-link flex min-h-11 items-center gap-2.5 whitespace-nowrap rounded-md px-2 text-base font-semibold tracking-tight"
+        className="wordmark-link flex w-60 flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary hover:shadow-md sm:w-64"
+        data-ticker-card
     >
-        {logo.logo
-            // logo del taller en su tamaño
-            ? <img src={logo.logo} alt="" draggable={false} className="size-8 shrink-0 rounded-md bg-white object-contain p-0.5"/>
-            : <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-xs font-bold">{initials(logo.name)}</span>}
-        {logo.name}
+        <span aria-hidden="true" className="relative isolate block h-28 overflow-hidden bg-gradient-to-br from-[#F3E4D8] to-[#E7CDB8] dark:from-[#2A1F1A] dark:to-[#3A2A22]"
+              style={logo.background ? {background: logo.background} : undefined}>
+            {logo.backgroundImage && <img src={logo.backgroundImage} alt="" draggable={false} className="absolute inset-0 -z-20 size-full object-cover"/>}
+            {logo.logo && <img src={logo.logo} alt="" draggable={false} className="absolute left-1/2 top-1/2 -z-10 size-48 -translate-x-1/2 -translate-y-1/2 object-contain opacity-25 blur-md"/>}
+            <span className="absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 text-lg font-bold text-[#843210] shadow-lg ring-1 ring-black/5">
+                {logo.logo ? <img src={logo.logo} alt="" draggable={false} className="size-full object-contain"/> : initials(logo.name)}
+            </span>
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 p-3">
+            <span className="truncate text-sm font-semibold text-foreground">{logo.name}</span>
+            {logo.detail && <span className="truncate text-xs text-muted-foreground">{logo.detail}</span>}
+            {(logo.models || logo.from) && <span className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                {logo.models && <span className="font-medium tabular-nums text-foreground">{logo.models}</span>}
+                {logo.from && <span className="truncate text-muted-foreground">{logo.from}</span>}
+            </span>}
+        </span>
     </Link>;
 }
 
@@ -135,19 +160,20 @@ function TickerRow({logos, speed, reverse, paused}: {logos: TickerLogo[]; speed:
     >
         <motion.div className="flex w-max" style={{x}}>
             {Array.from({length: copies}, (_, copy) => {
-                const items = logos.map(logo => <li key={logo.href} className="flex items-center text-muted-foreground transition-colors duration-200 ease-out hover:text-foreground">
-                    <Wordmark logo={logo} focusable={copy === 0}/>
+                const items = logos.map(logo => <li key={logo.href} className="flex">
+                    <TickerCard logo={logo} focusable={copy === 0}/>
                 </li>);
                 return copy === 0
-                    ? <ul key="main" ref={copyRef} className="flex shrink-0 items-center gap-6 pe-6 sm:gap-10 sm:pe-10">{items}</ul>
-                    : <ul key={copy} aria-hidden="true" className="flex shrink-0 items-center gap-6 pe-6 sm:gap-10 sm:pe-10">{items}</ul>;
+                    ? <ul key="main" ref={copyRef} className="flex shrink-0 items-stretch gap-4 pe-4 sm:gap-5 sm:pe-5">{items}</ul>
+                    : <ul key={copy} aria-hidden="true" className="flex shrink-0 items-stretch gap-4 pe-4 sm:gap-5 sm:pe-5">{items}</ul>;
             })}
         </motion.div>
     </div>;
 }
 
 /**
- * ECOMM-227: cinta de logos, del estilo «Wordmark Ticker» de devl.dev, con los talleres del marketplace. Se frena bajo
+ * ECOMM-227: cinta de logos, del estilo «Wordmark Ticker» de devl.dev, con los talleres del marketplace. ECOMM-244: cada
+ * taller es una tarjeta con su logo, su fondo y sus cifras. Se frena bajo
  * el cursor o con el foco, se lanza al arrastrarla y se pausa con el botón. Cada logo abre su taller; tras un arrastre,
  * el clic no navega. Las copias que completan la vuelta no se anuncian ni reciben el foco.
  */

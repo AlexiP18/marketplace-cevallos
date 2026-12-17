@@ -46,10 +46,7 @@
     "tickerPause": "Pausar la cinta de talleres",
     "tickerPlay": "Reanudar la cinta de talleres",
     "joinUs": {
-      "eyebrow": "Trabaja con nosotros",
       "title": "Registra tu taller en seis pasos",
-      "intro": "Así es el registro de un taller o local de calzado de Cevallos, de principio a fin.",
-      "marquee": "Trabaja con nosotros",
       "stepLabel": "Paso {n} de {total}: {title}. {line}",
       "steps": {
         "place": {
@@ -77,6 +74,8 @@
           "line": "Aceptas los términos y el equipo aprueba tu taller."
         }
       }
-    }
+    },
+    "tickerModels": "{count, plural, =0 {Pronto con modelos} one {# modelo} other {# modelos}}",
+    "tickerFrom": "desde {price}"
   }
 }

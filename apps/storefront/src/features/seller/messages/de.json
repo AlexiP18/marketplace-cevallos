@@ -58,7 +58,9 @@
       "logos": "Werkstätten des Marktplatzes",
       "sellTitle": "Hast du eine Schuhwerkstatt?",
       "sellBody": "Veröffentliche deine Modelle und erhalte Bestellungen.",
-      "sellCta": "Bei uns verkaufen"
+      "sellCta": "Bei uns verkaufen",
+      "expand": "{name} vergrößern",
+      "view": "{name} besuchen"
     },
     "carousel": {
       "region": "Werkstätten aus Cevallos",

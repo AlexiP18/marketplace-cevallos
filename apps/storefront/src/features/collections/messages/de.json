@@ -17,7 +17,10 @@
         "women": "Pumps, Ballerinas, Stiefeletten und Sneaker für Damen, mit dem Finish der Werkstätten aus Cevallos.",
         "kids": "Schulschuhe und robuste Sneaker für jeden Tag.",
         "baby": "Weiche Schuhe für Babys und die ersten Schritte."
-      }
+      },
+      "gallery": "Modelle dieser Kategorie",
+      "expand": "{name} vergrößern",
+      "view": "{name} ansehen"
     }
   }
 }

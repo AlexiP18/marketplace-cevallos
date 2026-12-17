@@ -24,10 +24,11 @@ interface PageHeroProps {
 /**
  * Encabezado destacado de las páginas de listado (ECOMM-88): banda azul noche con una costura decorativa, el acento
  * de la sección, cifras en una lista de definiciones y una columna visual. Es el único `h1` de la página. No lleva
- * texto propio: los textos llegan traducidos desde cada funcionalidad.
+ * texto propio: los textos llegan traducidos desde cada funcionalidad. ECOMM-244: esquinas de 2 rem, como la galería que
+ * se expande de su columna visual.
  */
 export function PageHero({id, eyebrow, title, description, icon: Icon, accent, stats = [], children, aside}: PageHeroProps) {
-    return <section aria-labelledby={id} className="page-hero relative isolate mb-8 overflow-hidden rounded-2xl"
+    return <section aria-labelledby={id} className="page-hero relative isolate mb-8 overflow-hidden rounded-[2rem]"
                     style={accent ? {'--hero-accent': accent} as CSSProperties : undefined}>
         <div className={`relative grid gap-8 p-6 sm:p-8 lg:items-center lg:p-10 ${aside ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : ''}`}>
             <div className="min-w-0">
