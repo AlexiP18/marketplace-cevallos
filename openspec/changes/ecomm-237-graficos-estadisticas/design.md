@@ -9,7 +9,7 @@
 - Color de la curva: verde si sube, rojo si baja y el color base si no cambia, frente al período anterior. Un ícono repite el sentido y el texto de la variación sigue igual, así el color no es la única pista. La curva es decorativa para el lector de pantalla, que recibe el mínimo y el máximo diario.
 - Promedio móvil hacia atrás: sin valor hasta juntar la ventana completa, para no mostrar un promedio de menos períodos como si fuera el mismo.
 - Dona: solo pares vendidos netos, la cifra de la tabla. «Otros» indica cuántas categorías agrupa. La leyenda reinicia al cambiar de atributo. Pasar el cursor o el foco por una fila resalta su porción.
-- Animaciones de 400 ms con `ease-out`, desactivadas con «reducir movimiento». Las barras de antes usaban la duración de recharts (1,5 s).
+- Animaciones de 400 ms con `ease-out`, desactivadas con «reducir movimiento». recharts anima líneas, áreas y donas en 1,5 s por defecto; aquí todo queda en 400 ms.
 
 ## Risks / Trade-offs
 
