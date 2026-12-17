@@ -352,25 +352,32 @@ Los textos SHALL estar en es, en y de.
 - **THEN** ve cuántos talleres activos y modelos publicados hay, cómo se compra, los logos que llevan a cada taller (en pantallas medianas o mayores) y el enlace «Vende con nosotros»
 
 ### Requirement: Carrusel de talleres en el inicio
-El inicio SHALL mostrar los talleres activos en un carrusel continuo. Cada tarjeta SHALL mostrar el logo (o las iniciales), el nombre y la cantidad de productos, y toda tarjeta visible SHALL abrir su taller al pulsarla. El carrusel SHALL pausarse con el mouse encima, al enfocar una tarjeta o con un botón, MUST NOT repetir tarjetas para el teclado ni los lectores de pantalla, y SHALL quedar sin animación con movimiento reducido.
+El inicio SHALL mostrar los talleres activos en un anillo 3D que gira una tarjeta a la vez. Cada tarjeta SHALL mostrar el logo (o las iniciales), el nombre y la cantidad de productos, y la tarjeta del frente SHALL abrir su taller al pulsarla. El anillo SHALL girar con botones, con las flechas del teclado, arrastrando o pulsando una tarjeta lateral, en 450 ms como máximo, y MUST NOT avanzar solo.
 
 #### Scenario: Recorrido continuo
 - **GIVEN** cinco talleres activos con productos
-- **WHEN** el comprador abre el inicio
-- **THEN** las tarjetas avanzan sin saltos ni huecos y cada una indica sus productos, por ejemplo «5 productos» para Nike
+- **WHEN** el comprador pulsa «Taller siguiente»
+- **THEN** la siguiente tarjeta pasa al frente, muestra su cantidad de productos, por ejemplo «5 productos» para Nike, y la línea de estado anuncia la posición
 
 #### Scenario: Pulsar una copia
-- **WHEN** la tarjeta visible de Nike es una copia de la vuelta y el comprador la pulsa
-- **THEN** se abre la página de Nike
+- **WHEN** el comprador pulsa una tarjeta lateral
+- **THEN** esa tarjeta gira al frente sin abrir el taller, y al pulsarla de nuevo se abre su página
+
+#### Scenario: Sin botón de pausa
+- **WHEN** el comprador abre el inicio
+- **THEN** el carrusel no muestra un botón de pausa
+
+### Requirement: Anillo de talleres con teclado y movimiento reducido
+Solo la tarjeta del frente del anillo de talleres SHALL ser enfocable y leída por los lectores de pantalla, y con movimiento reducido el cambio SHALL ser inmediato.
 
 #### Scenario: Pausa y teclado
-- **WHEN** el comprador pulsa el botón de pausa o enfoca una tarjeta con el teclado
-- **THEN** el carrusel se detiene y cada taller se recorre una sola vez con el tabulador
+- **WHEN** el comprador enfoca el anillo y usa las flechas
+- **THEN** el anillo gira una tarjeta por pulsación, no avanza solo y el tabulador solo alcanza el enlace de la tarjeta del frente
 
 #### Scenario: Movimiento reducido
 - **GIVEN** el sistema pide reducir el movimiento
-- **WHEN** el comprador abre el inicio
-- **THEN** los talleres aparecen en una fila desplazable a mano, sin animación ni copias
+- **WHEN** el comprador gira el anillo
+- **THEN** la tarjeta cambia de inmediato, sin giro animado ni desenfoque
 
 ### Requirement: Consulta por WhatsApp en la ficha del producto
 La ficha del producto SHALL ofrecer «Consultar por WhatsApp» al taller dueño del producto, con el mismo contacto y las mismas reglas que las tarjetas del listado. Si el taller oculta su WhatsApp o no tiene un celular válido, MUST NOT mostrarse.
@@ -856,12 +863,30 @@ La barra de filtros de /search SHALL quedar fija justo bajo el encabezado visibl
 - **THEN** los filtros suben con el encabezado sin dejar un hueco
 
 ### Requirement: Disponibilidad al momento en la ficha
-La ficha del producto SHALL mostrar la disponibilidad de cada variante consultada al abrirla, aunque el resto del producto venga de la caché. Si al agregar al carrito ya no quedan pares, la tienda SHALL explicarlo en su idioma y SHALL recargar la disponibilidad.
+La ficha del producto SHALL mostrar la disponibilidad de cada variante consultada al abrirla, aunque el resto del producto venga de la caché, incluido el número de pares que se pueden comprar. El contador de cantidad SHALL limitarse a esos pares menos los que el comprador ya tiene en su carrito. Si el carrito ya tiene todos, «Agregar al carrito» SHALL quedar bloqueado con una explicación.
 
 #### Scenario: Último par reservado por otro comprador
 - **GIVEN** una variante con su último par reservado por otro pedido
 - **WHEN** el cliente abre la ficha
 - **THEN** esa talla y color aparecen agotados y no se pueden agregar
+
+#### Scenario: Un solo par disponible
+- **GIVEN** una combinación con un solo par del número 32
+- **WHEN** el cliente la elige
+- **THEN** la ficha dice «Queda 1 par» y el contador no pasa de 1
+
+#### Scenario: El par ya está en el carrito
+- **GIVEN** el único par de una combinación ya está en el carrito del cliente
+- **WHEN** el cliente vuelve a elegir esa combinación
+- **THEN** «Agregar al carrito» queda bloqueado y la ficha explica que el carrito ya tiene el único par
+
+### Requirement: Pares que se acabaron al agregar
+Si al agregar al carrito quedaban menos pares de los pedidos, la tienda SHALL decir cuántos se agregaron. Si no quedaba ninguno, SHALL explicarlo en su idioma. En ambos casos SHALL recargar la disponibilidad.
+
+#### Scenario: Quedaban menos pares de los pedidos
+- **GIVEN** el cliente pide 3 pares y, mientras tanto, otro comprador reservó 2 de los 3 que había
+- **WHEN** pulsa «Agregar al carrito»
+- **THEN** el aviso dice «Solo quedaba 1 par» y que lo agregó al carrito
 
 ### Requirement: Pedido de varios talleres según sus pagos
 En una compra de varios talleres, solo SHALL despachar los talleres que confirmaron el pago. Si se cancelan los pedidos de todos, el pedido principal SHALL pasar a «Cancelado» con una nota pública. «Mis pedidos» SHALL mostrar el estado según los talleres y cuántos se cancelaron.
@@ -973,3 +998,297 @@ En «Productos del pedido», la fila del nombre de cada taller SHALL tener una v
 - **GIVEN** un pedido con pares de GUSMAR, que publica su WhatsApp
 - **WHEN** el comprador abre el detalle
 - **THEN** la fila de GUSMAR tiene la viñeta de WhatsApp, que abre el chat con el código del pedido
+
+### Requirement: Comprobante comprimido de un solo archivo
+El comprobante de cada pago SHALL admitir un solo archivo: una imagen PNG, JPG o WebP, o un PDF. Una imagen de más de 300 KB, o una WebP, SHALL comprimirse en el navegador a JPG de hasta 1600 px de lado mayor y 300 KB, y SHALL enviarse y guardarse la versión comprimida. La tienda SHALL mostrar el peso antes y después. Un PDF SHALL mantener el tope de 512 KB. Si se sueltan varios archivos, la tienda SHALL avisar y no adjuntar ninguno.
+
+#### Scenario: Foto pesada
+- **WHEN** el comprador adjunta una foto JPG de 1712 KB
+- **THEN** ve «Imagen comprimida: 1712 KB → X KB», con X de 300 o menos, y puede enviar el comprobante
+
+#### Scenario: Varios archivos
+- **WHEN** el comprador suelta dos imágenes en el comprobante
+- **THEN** ve «Sube un solo archivo: el comprobante de este pago.» y el comprobante queda sin archivo
+
+#### Scenario: PDF pesado
+- **WHEN** el comprador adjunta un PDF de 600 KB
+- **THEN** ve que el PDF supera 512 KB y que puede subirlo como foto o captura
+
+### Requirement: Página del taller sin enlace al catálogo mayorista
+La página pública de un taller MUST NOT mostrar el enlace al catálogo mayorista, porque ya lista el catálogo del taller. El color de acento del taller SHALL seguir visible en su cabecera.
+
+#### Scenario: Taller personalizado
+- **WHEN** un comprador abre la página de un taller con colores propios
+- **THEN** ve la cabecera con su franja de color de acento y no ve «Ver en el catálogo mayorista»
+
+### Requirement: Campana de avisos del comprador
+Con sesión iniciada, la cabecera SHALL mostrar una campana con los cambios de los pedidos movidos en los últimos 14 días (pago, alistamiento, despacho, entrega, cancelación y comprobante rechazado) y los strikes vigentes de ese plazo. La campana SHALL decir cuántos avisos hay sin descartar, también a un lector de pantalla, y cada aviso de un pedido SHALL llevar a su detalle.
+
+#### Scenario: Despacho de un pedido
+- **GIVEN** una compradora con un pedido que su taller acaba de despachar
+- **WHEN** abre la campana
+- **THEN** ve el aviso con el taller, el código del pedido y «Ver pedido»
+
+#### Scenario: Sin sesión
+- **WHEN** un visitante sin sesión abre la tienda
+- **THEN** la cabecera no muestra la campana
+
+### Requirement: Descartar avisos del comprador
+Cada aviso de la campana SHALL poder descartarse con un botón o deslizándolo. Un aviso descartado no SHALL volver en ese navegador, salvo que el pedido cambie de estado.
+
+#### Scenario: Descartar y avanzar
+- **GIVEN** un comprador que descartó el aviso «Pago aprobado» de un pedido
+- **WHEN** el taller despacha ese pedido
+- **THEN** la campana muestra el aviso del despacho y no el del pago
+
+### Requirement: Ayuda al elegir una contraseña
+Los formularios que piden una contraseña nueva (crear cuenta, restablecerla, cambiarla y registrar un taller) SHALL mostrar mientras se escribe qué tan difícil es de adivinar, con una palabra y no solo con color, y qué le falta. La tienda SHALL exigir de 8 a 72 caracteres, como el servidor; el resto SHALL ser una sugerencia que no bloquea el envío. La contraseña no SHALL enviarse a ningún servicio para evaluarla.
+
+#### Scenario: Palabra común con un año
+- **WHEN** una persona escribe «Ecuador2024» al crear su cuenta
+- **THEN** la tienda dice que es muy débil porque contiene «ecuador» y el año 2024
+- **AND** puede enviar el formulario, porque cumple el largo exigido
+
+#### Scenario: Contraseña corta
+- **WHEN** escribe «abc»
+- **THEN** la tienda dice que tiene 3 de los 8 caracteres exigidos y no envía el formulario
+
+### Requirement: Búsqueda y sugerencia en la página 404
+La página 404 SHALL mostrar la dirección pedida y, si se parece a una página de la tienda, SHALL sugerirla. SHALL tener un buscador de páginas y categorías que también lleve a buscar el texto en el catálogo, manejable con el teclado.
+
+#### Scenario: Dirección mal escrita
+- **WHEN** un visitante abre `/es/workshop`
+- **THEN** recibe HTTP 404 y la página le sugiere «Ver talleres»
+
+#### Scenario: Dirección que no se parece a ninguna
+- **WHEN** abre una dirección sin parecido con las páginas de la tienda
+- **THEN** la página no sugiere nada y conserva el buscador y los enlaces
+
+### Requirement: Estado del pedido como sello
+El detalle del pedido SHALL mostrar su estado actual como un sello con el texto del estado, y la confirmación de la compra SHALL llevar el sello «Confirmado» con la fecha. Al cambiar el estado con la página abierta, el sello SHALL cambiar sin recargar y anunciarse a un lector de pantalla. Con movimiento reducido el sello SHALL aparecer sin animación.
+
+#### Scenario: El taller despacha
+- **GIVEN** un comprador con el detalle de su pedido abierto
+- **WHEN** el taller despacha el pedido
+- **THEN** el sello pasa a «Despachado» sin recargar la página
+
+### Requirement: Resumen de compra como recibo
+El resumen del checkout, el detalle del pedido y la confirmación SHALL mostrar los montos como un recibo, con una fila por concepto, el total destacado y el código del pedido en texto. Las barras del recibo son decorativas y SHALL quedar ocultas para un lector de pantalla. El checkout no SHALL salirse a lo ancho en pantallas desde 280 px.
+
+#### Scenario: Resumen en el celular
+- **GIVEN** un comprador en el checkout con un celular de 390 px
+- **WHEN** llega al paso de dirección
+- **THEN** la página no se desplaza a lo ancho y el total se ve sin desplegar el resumen
+
+### Requirement: Productos destacados en pila
+Con tres o más productos destacados, la portada SHALL mostrarlos como una pila vertical con uno al frente, y junto a ella su taller, nombre, precio, enlace al detalle, favorito y WhatsApp si el taller lo tiene. El producto del frente SHALL poder cambiarse arrastrando la foto, con botones y con el teclado. La pila no SHALL cambiar sola ni impedir el desplazamiento de la página, y con movimiento reducido SHALL cambiar sin animación.
+
+#### Scenario: Siguiente producto
+- **GIVEN** la portada con 12 productos destacados y el primero al frente
+- **WHEN** una persona pulsa «Producto siguiente»
+- **THEN** ve la foto, el nombre y el precio del segundo
+- **AND** un lector de pantalla anuncia «Producto 2 de 12» con su nombre
+
+#### Scenario: Desplazar la página sobre la pila
+- **GIVEN** el cursor o el dedo sobre la pila
+- **WHEN** la persona se desplaza hacia abajo en la página
+- **THEN** la página avanza y el producto del frente sigue siendo el mismo
+
+#### Scenario: Arrastrar no abre el producto
+- **WHEN** la persona arrastra la foto y la suelta
+- **THEN** cambia el producto del frente y la página no navega
+
+#### Scenario: Pocos productos
+- **GIVEN** una tienda con dos productos destacados
+- **WHEN** se abre la portada
+- **THEN** los dos se ven lado a lado, sin pila
+
+### Requirement: Descripción de la ficha con altura máxima
+La descripción de la ficha del producto SHALL tener una altura máxima. Si no cabe, SHALL desplazarse en vertical dentro de su área, SHALL poder alcanzarse con el teclado y SHALL mostrar una señal de que hay más texto.
+
+#### Scenario: Descripción larga
+- **GIVEN** un producto con una descripción más alta que el área
+- **WHEN** el cliente abre la ficha
+- **THEN** las opciones y el botón de compra siguen a la misma altura, y la descripción se desplaza dentro de su área
+
+### Requirement: Rueda de fotos en el inicio
+El inicio SHALL abrir con una rueda de fotos de modelos del catálogo con foto y precio, en un orden distinto en cada carga. Cada foto SHALL mostrar el nombre y el precio del modelo y enlazar a su ficha. La rueda SHALL girar sola, detenerse con el cursor o el foco encima y tener un botón para pausarla. La rueda no SHALL impedir el desplazamiento de la página. Con movimiento reducido, la rueda no SHALL girar sola.
+
+#### Scenario: Orden nuevo en cada carga
+- **GIVEN** un catálogo con varios modelos con foto
+- **WHEN** el comprador recarga el inicio
+- **THEN** la rueda muestra los mismos modelos en otro orden, cada uno con su nombre y su precio
+
+#### Scenario: Desplazar la página sobre la rueda
+- **WHEN** el comprador gira la rueda del ratón con el cursor sobre las fotos
+- **THEN** la página se desplaza y las fotos avanzan por la rueda
+
+### Requirement: Cinta de talleres en el inicio
+Bajo el hero, el inicio SHALL mostrar una cinta con el logo y el nombre de cada taller activo, o sus iniciales si no tiene logo. Cada uno SHALL enlazar a su taller. La cinta SHALL detenerse con el cursor o el foco y tener un botón para pausarla.
+
+#### Scenario: Taller sin logo
+- **GIVEN** un taller activo sin logo
+- **WHEN** el comprador ve la cinta
+- **THEN** el taller aparece con sus iniciales y su nombre
+
+### Requirement: Categorías del inicio en acordeón
+«¿Qué calzado buscas?» SHALL mostrar las categorías principales como un acordeón de imágenes: cada panel con una foto de la categoría, la cantidad de modelos y el precio más bajo, y enlace a la categoría. El panel SHALL abrirse con el cursor o con el foco. Una categoría sin modelos no SHALL aparecer.
+
+#### Scenario: Abrir una categoría con el teclado
+- **WHEN** el comprador enfoca el panel «Mujer» con Tab
+- **THEN** el panel se abre con su foto, sus modelos y su precio más bajo
+
+### Requirement: Foto de perfil del cliente
+Un cliente con sesión SHALL poder subir, encuadrar y quitar su foto de perfil desde «Perfil». La foto elegida SHALL ser JPG, PNG o WebP de hasta 5 MB y SHALL encuadrarse en un círculo con arrastre o flechas, zoom de 1 a 3 y giros de 90 grados. El servidor SHALL aceptar solo un recorte de hasta 512 KB cuyos bytes coincidan con el tipo declarado y que mida de 64 a 4096 px por lado, y SHALL guardarlo como WebP de 320 px sin metadatos. Solo el dueño SHALL poder consultar su foto.
+
+#### Scenario: Guardar una foto encuadrada
+- **GIVEN** un cliente con sesión en «Perfil»
+- **WHEN** elige una foto JPG, la mueve con las flechas, la gira y pulsa «Guardar la foto»
+- **THEN** la tarjeta muestra la foto en círculo y el aviso «Foto de perfil guardada.»
+
+#### Scenario: Archivo de otro tipo
+- **WHEN** el cliente elige un GIF
+- **THEN** la tarjeta indica «Usa una foto JPG, PNG o WebP.» y no abre el recorte
+
+#### Scenario: Bytes que no coinciden con el tipo
+- **WHEN** la Shop API recibe un JPEG declarado como PNG
+- **THEN** rechaza la foto con «El archivo no es la imagen que dice ser. Elige otra foto.»
+
+### Requirement: Registro con ayudas en los campos
+El registro SHALL mostrar un ícono en cada campo, una marca cuando el correo tiene un formato válido y el aviso del tratamiento de datos con enlace a su página. La marca no SHALL consultar si el correo ya tiene cuenta. Mientras se envía, el botón SHALL mostrar un indicador de carga sin quedar deshabilitado.
+
+#### Scenario: Correo con formato válido
+- **WHEN** el visitante escribe «nuevo@ejemplo.com»
+- **THEN** el campo muestra la marca de formato válido, sin consultar el servidor
+
+### Requirement: Bandeja de carga del comprobante
+El paso de pago SHALL ofrecer una zona para soltar el comprobante o buscarlo en el equipo. El archivo elegido SHALL aparecer en una tarjeta con su tipo (PDF o imagen), su nombre y su estado: leyendo con avance, comprimiendo, listo con el peso final, o error con el motivo. La tarjeta SHALL tener un botón para retirar el archivo y, tras un error de lectura, uno para reintentar. Las reglas de tipo y tamaño del comprobante no SHALL cambiar.
+
+#### Scenario: Foto pesada comprimida
+- **GIVEN** el comprador en el paso de pago con una reserva vigente
+- **WHEN** suelta una foto de 3,7 MB
+- **THEN** la tarjeta muestra que comprime y luego el peso antes y después de comprimir
+
+#### Scenario: Archivo no admitido
+- **WHEN** el comprador elige un GIF o un PDF de más de 512 KB
+- **THEN** la tarjeta muestra el motivo y el comprobante no se envía
+
+### Requirement: Estados vacíos y sin conexión ilustrados
+El carrito lateral vacío SHALL mostrar una bolsa ilustrada, un título, una descripción y un enlace para explorar el calzado. La pila de avisos del comprador sin avisos SHALL mostrar una campana dormida. Sin conexión, la tienda SHALL mostrar un aviso «Sin conexión a internet» con un botón para reconectar, y al volver la red SHALL anunciar «Conectado» y retirar el aviso. Las ilustraciones no SHALL animarse en bucle.
+
+#### Scenario: Se pierde la conexión
+- **GIVEN** el comprador navegando la tienda
+- **WHEN** el equipo pierde la conexión
+- **THEN** aparece el aviso sin conexión y el botón «Reconectar» no lo retira mientras no haya red
+
+#### Scenario: Vuelve la conexión
+- **WHEN** la red vuelve
+- **THEN** el aviso anuncia «Conectado» y se retira solo
+
+### Requirement: Vitrina de modelos del taller
+La página de un taller con dos o más modelos con foto SHALL mostrar bajo su encabezado una vitrina con hasta 6 de sus modelos en un orden distinto en cada carga. Cada miniatura SHALL mostrar el nombre y el precio; al pasar el cursor, enfocarla o moverse con las flechas, la vitrina SHALL mostrar la foto grande, la descripción y un enlace a la ficha del modelo.
+
+#### Scenario: Taller con varios modelos
+- **GIVEN** un taller con 5 modelos con foto
+- **WHEN** el comprador abre la página del taller
+- **THEN** la vitrina muestra los 5 modelos con nombre y precio, y al recargar cambia el orden
+
+#### Scenario: Taller con un solo modelo
+- **GIVEN** un taller con un solo modelo con foto
+- **WHEN** el comprador abre la página del taller
+- **THEN** la página no muestra la vitrina
+
+### Requirement: Tarjeta de producto con disponibilidad y botón principal
+Las tarjetas de producto de la tienda SHALL mostrar la foto en proporción 4:3, el taller dueño como enlace a su página, el nombre en dos líneas como máximo, el precio, la disponibilidad con ícono y texto, y el botón «Elegir talla» a lo ancho. El nombre SHALL ser el enlace a la ficha y SHALL abrirla también desde la foto. Con 5 pares o menos en total, la disponibilidad SHALL decir cuántos quedan. La tarjeta no SHALL mostrar calificaciones ni datos que la tienda no tenga.
+
+#### Scenario: Producto disponible
+- **GIVEN** un modelo con más de 5 pares a la venta
+- **WHEN** el comprador ve su tarjeta en la búsqueda
+- **THEN** la tarjeta muestra «Disponible» con un ícono de visto, el nombre lleva a su ficha y el botón «Elegir talla» abre el panel
+
+#### Scenario: Producto agotado
+- **GIVEN** un modelo sin existencias
+- **WHEN** el comprador ve su tarjeta
+- **THEN** la tarjeta muestra «Agotado» con un ícono, el botón «Agotado» está deshabilitado y el nombre sigue llevando a la ficha
+
+#### Scenario: Pocas unidades
+- **GIVEN** un modelo con 3 pares a la venta entre todas sus variantes
+- **WHEN** el comprador ve su tarjeta
+- **THEN** la tarjeta muestra «Quedan 3 pares» con un ícono de advertencia
+
+### Requirement: Borde degradado al pasar el cursor
+Al pasar el cursor o enfocar una tarjeta de producto, SHALL aparecer un borde con un degradado de colores y un resplandor detrás de la tarjeta. La transición no SHALL superar 500 ms ni repetirse en bucle, y con movimiento reducido el borde SHALL aparecer sin transición.
+
+#### Scenario: Cursor sobre la tarjeta
+- **WHEN** el comprador pasa el cursor sobre una tarjeta
+- **THEN** aparece el borde degradado y se retira al salir
+
+#### Scenario: Foco con teclado
+- **WHEN** el comprador llega con Tab al botón de la tarjeta
+- **THEN** la tarjeta muestra el borde degradado y el contorno de foco
+
+### Requirement: Trabaja con nosotros en el inicio
+El inicio SHALL mostrar la sección «Trabaja con nosotros» con los pasos del registro de un taller en el orden del formulario: confirmar Cevallos, negocio, tributación SRI, administrador, pagos y bancos, y revisión. La sección SHALL terminar con un enlace a `/seller-registration`, y los lectores de pantalla SHALL recibir los pasos como una lista.
+
+#### Scenario: Registrarse desde la sección
+- **WHEN** el comprador pulsa «Registrar mi taller» al final de la sección
+- **THEN** se abre el registro de taller
+
+#### Scenario: Lector de pantalla
+- **WHEN** un lector de pantalla recorre la sección
+- **THEN** anuncia los seis pasos en orden, con su número, título y descripción
+
+### Requirement: Pasos que suben al desplazar
+Al desplazar la página por «Trabaja con nosotros», los pasos SHALL subir uno a uno y apilarse siguiendo el desplazamiento, y la animación SHALL detenerse cuando la página deja de moverse. Ninguna animación SHALL repetirse en bucle. Con movimiento reducido, los pasos SHALL mostrarse como tarjetas fijas.
+
+#### Scenario: Recorrer los pasos
+- **WHEN** el comprador desplaza la página por la sección
+- **THEN** los seis pasos suben uno a uno, se apilan y la animación se detiene cuando deja de desplazar
+
+#### Scenario: Movimiento reducido
+- **GIVEN** el sistema pide reducir el movimiento
+- **WHEN** el comprador abre el inicio
+- **THEN** los seis pasos aparecen como tarjetas fijas, sin animación
+
+### Requirement: Elegir talla y agregar al carrito desde la tarjeta
+El botón «Elegir talla» SHALL abrir un panel con las características que cambian entre las variantes del producto, como grupos de opciones, el precio de la combinación y el botón «Agregar al carrito». Las opciones sin existencias compatibles SHALL verse tachadas y no poder elegirse. El panel SHALL decir cuántos pares quedan de la combinación elegida, descontando los del carrito, y agregar un par validado por el servidor.
+
+#### Scenario: Agregar un par
+- **GIVEN** un comprador con sesión y un modelo con la talla 22 disponible
+- **WHEN** elige la talla 22 en el panel y pulsa «Agregar al carrito»
+- **THEN** el par se agrega, el contador del carrito sube y el botón dice «Agregado al carrito»
+
+#### Scenario: Sin sesión
+- **WHEN** un visitante sin sesión pulsa «Agregar al carrito» en el panel
+- **THEN** el panel se cierra y se le pide iniciar sesión o registrarse, sin tocar el carrito
+
+#### Scenario: Ya tiene todos los pares
+- **GIVEN** el carrito ya tiene los 3 pares que quedan de una combinación
+- **WHEN** el comprador elige esa combinación en el panel
+- **THEN** el panel lo explica y el botón queda deshabilitado
+
+### Requirement: Avisos del comprador sin repetir
+La campana de avisos, el modal de despacho y el modal de pago aprobado SHALL mostrar cada pedido de taller una sola vez. Las consultas SHALL pedir solo los pedidos del comprador, sin los pedidos de taller que los componen. Descartar un aviso SHALL quitar solo ese aviso.
+
+#### Scenario: Pedido con tres talleres despachados
+- **GIVEN** un comprador con un pedido de tres talleres, los tres despachados
+- **WHEN** abre la campana
+- **THEN** la campana cuenta 3 avisos, uno por taller, y al descartar uno quedan 2
+
+#### Scenario: Modal de despacho
+- **GIVEN** el mismo pedido sin avisos previos en ese navegador
+- **WHEN** el comprador abre «Mis pedidos»
+- **THEN** el modal de despacho lista los tres talleres, cada uno una vez
+
+### Requirement: Selección limpia al agregar al carrito
+En la ficha del producto, cuando todos los pares pedidos se agregan al carrito, la tienda SHALL limpiar las características elegidas y quitarlas de la dirección sin dejar una entrada en el historial. Si el botón «Agregar al carrito» tenía el foco, este SHALL pasar al bloque de características. Mientras agrega, el botón SHALL seguir activo y anunciar que está ocupado.
+
+#### Scenario: Agregar y elegir otra combinación
+- **GIVEN** talla 40, color negro, capellada y suela elegidos
+- **WHEN** el comprador pulsa «Agregar al carrito» y se agregan los pares
+- **THEN** aparece «Agregado al carrito» y ninguna característica queda elegida
+
+#### Scenario: Menos pares de los pedidos
+- **GIVEN** una combinación con menos pares disponibles que los pedidos
+- **WHEN** el comprador la agrega al carrito
+- **THEN** se avisa cuántos pares se agregaron y la selección se queda

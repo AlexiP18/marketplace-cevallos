@@ -14,12 +14,21 @@ Un superadministrador SHALL poder crear un vendedor mediante un formulario por f
 - **THEN** se crean el vendedor, su canal, el acceso administrativo y el perfil asociado
 
 ### Requirement: Slug derivado del negocio
-El formulario SHALL generar el slug desde el nombre del negocio y SHALL mostrarlo sin permitir foco ni edición directa.
+El formulario SHALL generar el identificador URL (slug) desde el nombre comercial y SHALL recalcularlo completo con cada cambio del nombre: al escribirlo, editarlo en medio, pegarlo o borrarlo. Si el solicitante escribe otro identificador a mano, el formulario SHALL respetarlo hasta que lo vacíe; vacío, SHALL volver a seguir al nombre.
 
 #### Scenario: Cambio del nombre
-- **GIVEN** la primera fase abierta
-- **WHEN** el administrador cambia el nombre del negocio
-- **THEN** el slug visible se actualiza automáticamente
+- **GIVEN** la primera fase abierta con «Calzados Andes» y el identificador «calzados-andes»
+- **WHEN** el solicitante escribe «Los » en medio del nombre
+- **THEN** el identificador muestra «calzados-los-andes»
+
+#### Scenario: Nombre borrado
+- **WHEN** el solicitante borra el nombre comercial
+- **THEN** el identificador queda vacío
+
+#### Scenario: Identificador escrito a mano
+- **GIVEN** el identificador cambiado a mano a «mi-taller»
+- **WHEN** el solicitante cambia el nombre comercial
+- **THEN** el identificador sigue en «mi-taller»
 
 ### Requirement: Validación de contacto y enlaces
 El formulario SHALL validar correo, números móviles ecuatorianos y redes sociales en el paso donde se escriben; los campos de celular SHALL limitarse a diez dígitos. Instagram, Facebook y TikTok SHALL aceptar el usuario (@tutienda) o el enlace con o sin https de su propia red, y el servidor SHALL guardar el enlace completo. Llegar al último paso MUST NOT enviar el formulario.
@@ -271,11 +280,19 @@ El registro de talleres SHALL informar, con un aviso fijo y un modal al entrar, 
 - **THEN** ve el aviso «Registro privado para talleres de Cevallos» y puede continuar o volver al inicio
 
 ### Requirement: Identificador y dirección del taller
-El identificador de la tienda SHALL admitir solo letras minúsculas, números y guiones mientras se escribe. La dirección del taller SHALL pedirse como calle principal (obligatoria), número y calle secundaria, y SHALL guardarse unida.
+El identificador de la tienda SHALL admitir solo letras minúsculas, números y guiones mientras se escribe. La dirección del taller SHALL pedirse como calle principal (obligatoria), número y calle secundaria, y SHALL guardarse unida. El mismo bloque SHALL pedir el enlace de Google Maps del local, opcional; el formulario y el servidor SHALL aceptar solo enlaces https de Google Maps.
 
 #### Scenario: Identificador con espacios y tildes
 - **WHEN** el solicitante escribe «Calzados Los Ándes» en el identificador
 - **THEN** el campo muestra «calzados-los-andes»
+
+#### Scenario: Enlace de Google Maps del local
+- **WHEN** el solicitante pega «https://maps.app.goo.gl/AbC123» en «Ubicación en Google Maps» y envía el registro
+- **THEN** el perfil guarda ese enlace en sus redes y la página del taller lo muestra
+
+#### Scenario: Enlace de otro sitio
+- **WHEN** el solicitante escribe «https://example.com/maps» en «Ubicación en Google Maps»
+- **THEN** el campo muestra el error y el paso 1 no avanza
 
 ### Requirement: Cuenta bancaria única entre talleres
 Una cuenta bancaria (institución y número, sin separadores ni ceros a la izquierda) SHALL pertenecer a un solo taller. El registro y la edición del perfil SHALL rechazar una cuenta de otro taller que no esté rechazado, y el formulario SHALL marcar el campo con ese error. La Shop API no SHALL ofrecer una consulta pública para saber si una cuenta ya es de un taller.
@@ -346,11 +363,23 @@ El almacén SHALL configurar su horario con un día de inicio y uno final con su
 - **THEN** se rechaza sin guardar cambios
 
 ### Requirement: Tabla de tallas por rangos
-El dashboard SHALL mostrar la tabla de tallas en bloques Pequeño (20–26), Mediano (27–36) y Grande (37–45), en dos columnas. Las medidas SHALL verse como texto y editarse solo tras pulsar «Editar» en su bloque, donde SHALL poder agregarse tallas con su medida. Un número escrito en un bloque que no le corresponde SHALL rechazarse.
+El dashboard SHALL mostrar la tabla de tallas en un bloque por cada rango de talla visible del taller (los de Precios › «Ajuste por rango de talla»), ordenados y en dos columnas, y un bloque «Otros números» para los números que no caen en ningún rango. Precios SHALL avisar que cada rango tiene su bloque en la Tabla de tallas.
+
+#### Scenario: Rango nuevo
+- **GIVEN** un taller que crea el rango Extra Grande 46–50 en Precios
+- **WHEN** abre la Tabla de tallas
+- **THEN** ve el bloque «Extra Grande (46–50)» y puede cargar del 46 al 50 con un botón
+
+### Requirement: Edición de la tabla de tallas
+Las medidas de la tabla de tallas SHALL verse como texto y editarse solo tras pulsar «Editar» en su bloque, donde SHALL poder agregarse tallas con su medida o todos los números del rango de una vez, sin pasar de 40. Un número escrito en un bloque que no le corresponde SHALL rechazarse.
 
 #### Scenario: Agregar una talla
-- **WHEN** el almacén pulsa «Editar» en Grande, agrega el 46 con 29 cm y guarda
-- **THEN** la tabla guarda el 46 y el bloque vuelve a mostrarse como texto
+- **WHEN** el almacén pulsa «Editar» en Grande, agrega el 45 con 29 cm y guarda
+- **THEN** la tabla guarda el 45 y el bloque vuelve a mostrarse como texto
+
+#### Scenario: Número en otro bloque
+- **WHEN** el almacén escribe 47 en «Otros números» con el rango 46–50 creado
+- **THEN** la tabla no se guarda y el aviso pide agregarlo en el bloque de Extra Grande
 
 ### Requirement: Taller con ventas en curso
 Mientras un taller tenga una venta en curso (un pedido suyo que espera el pago, o pagado y sin despachar), el superadministrador no SHALL poder suspenderlo ni editar sus datos. El dashboard SHALL mostrar esas acciones bloqueadas, con cuántas ventas hay en curso, y el servidor SHALL rechazarlas. El propio taller SHALL seguir pudiendo editar sus datos.
@@ -417,3 +446,130 @@ En «Mi almacén», el botón «Guardar cambios» SHALL estar en la cabecera de 
 #### Scenario: Guardar sin bajar
 - **WHEN** el administrador cambia un dato y pulsa «Guardar cambios» en la cabecera
 - **THEN** los datos se guardan y ve «Datos guardados.»
+
+### Requirement: Errores del registro a la vista
+Al pulsar «Completar registro de almacenista» con campos inválidos, el registro SHALL mostrar un aviso en la esquina superior derecha con cada campo que falla, su paso y su mensaje, y SHALL llevar la pantalla al paso y al primer campo con error, que recibe el foco. Cada error del aviso SHALL llevar a su campo. Un error del servidor sobre un campo SHALL marcar ese campo y llevar a él.
+
+#### Scenario: Error en un paso anterior
+- **GIVEN** el RUC inválido en el paso 2
+- **WHEN** el solicitante pulsa «Completar registro de almacenista» en el paso 4
+- **THEN** ve arriba a la derecha «Revisa 1 campo antes de completar el registro» con «Paso 2 · Registro Único de Contribuyentes (RUC)», y la pantalla muestra el paso 2 con el foco en el RUC
+
+#### Scenario: Identificador en uso
+- **WHEN** el servidor responde que el identificador URL ya está en uso
+- **THEN** el campo del identificador, en el paso 1, muestra ese mensaje y recibe el foco
+
+### Requirement: Espera tras el límite de intentos del registro
+Cuando la API rechaza el registro por el límite de intentos, el formulario SHALL indicar los minutos de espera, SHALL mostrar en el botón de envío una cuenta regresiva y MUST NOT enviar hasta que termine. Los datos del formulario SHALL conservarse.
+
+#### Scenario: Cuarto intento en una hora
+- **GIVEN** tres intentos de registro con el mismo correo en la última hora
+- **WHEN** el solicitante vuelve a enviar
+- **THEN** ve «Demasiados intentos de registro» con los minutos que faltan, el botón dice «Reintentar en» con el tiempo restante y sus datos siguen en el formulario
+
+### Requirement: Guía de bienvenida del almacenista
+La primera vez que el dueño de un taller entra al dashboard de su taller, SHALL abrirse una guía de ocho pasos con un enlace a la página de cada paso. SHALL NOT abrirse al superadministrador, a los usuarios del almacén ni a los dueños que ya habían iniciado sesión antes del cambio. Cerrarla con «Terminar» o «No volver a mostrar» SHALL guardarse en el servidor.
+
+#### Scenario: Primer ingreso del dueño
+- **GIVEN** un taller aprobado cuyo dueño nunca cerró la guía
+- **WHEN** el dueño inicia sesión
+- **THEN** se abre «Bienvenido a <taller>» en el paso 1 de 8, «Revisa los datos de tu almacén»
+
+#### Scenario: Guía terminada
+- **WHEN** el dueño pulsa «Terminar» en el paso 8
+- **THEN** la guía no vuelve a abrirse sola, y «Guía de inicio» en Mi almacén la abre de nuevo
+
+#### Scenario: Ver más tarde
+- **WHEN** el dueño pulsa «Ver más tarde» o el enlace de un paso
+- **THEN** la guía se cierra y vuelve a abrirse en el siguiente inicio de sesión
+
+#### Scenario: Usuario del almacén
+- **WHEN** un despachador del taller inicia sesión
+- **THEN** la guía no se abre
+
+### Requirement: Errores del registro al corregir un campo
+En el registro de talleres, al salir de un campo que muestra un error, el formulario SHALL volver a validarlo y SHALL quitar el mensaje si el valor ya es válido. Un campo sin error MUST NOT mostrar errores nuevos al salir de él. Un valor que el servidor rechazó SHALL conservar su error hasta que se cambie.
+
+#### Scenario: Campo corregido
+- **GIVEN** «Nombre comercial» muestra «es obligatorio» después de pulsar «Siguiente»
+- **WHEN** la persona escribe un nombre y sale del campo
+- **THEN** el mensaje desaparece
+
+#### Scenario: Valor rechazado por el servidor
+- **GIVEN** el servidor rechazó la calificación JNDA porque es de otro taller
+- **WHEN** la persona sale del campo sin cambiar el valor
+- **THEN** el error se mantiene
+
+### Requirement: Datos del almacén y del vendedor en pestañas
+El formulario de datos del almacén (Mi almacén y la edición del superadministrador) SHALL agrupar sus secciones en pestañas: Negocio, Tributación, Administrador (solo si se puede editar) y Cobros. Al guardar, SHALL enviar los campos de todas las pestañas y, si un campo es inválido, SHALL abrir su pestaña y señalarlo. El detalle del vendedor SHALL mostrar su información en pestañas: Negocio, Tributación, Administrador, Pagos y cuentas, Aceptaciones y Sistema.
+
+#### Scenario: Campo obligatorio en otra pestaña
+- **GIVEN** el almacenista está en la pestaña Negocio y el número de la cuenta principal está vacío
+- **WHEN** pulsa «Guardar cambios»
+- **THEN** se abre la pestaña Cobros con el campo señalado y no se guarda
+
+#### Scenario: Guardar desde una pestaña
+- **WHEN** el almacenista cambia el celular del negocio en Negocio y guarda
+- **THEN** se guardan también los datos de las otras pestañas sin cambios
+
+#### Scenario: Detalle del vendedor
+- **WHEN** el superadministrador abre el detalle de un vendedor
+- **THEN** ve la pestaña Negocio y puede pasar a las demás
+
+### Requirement: Vista previa de la página del taller mientras se edita
+En «Página en la tienda», en pantallas anchas, la vista previa SHALL seguir el desplazamiento vertical del formulario y SHALL mostrar el horario de atención. Las opciones de «Mostrar en la página» SHALL ser interruptores con un icono y un texto que indique si el dato está visible u oculto.
+
+#### Scenario: Editar abajo del formulario
+- **GIVEN** una pantalla de 1280 px de ancho
+- **WHEN** el almacenista se desplaza hasta «Mostrar en la página» y apaga «Teléfono»
+- **THEN** la vista previa sigue a la vista y deja de mostrar «Llamar»
+
+#### Scenario: Horario
+- **WHEN** el almacenista configura lunes a viernes de 08:00 a 17:00
+- **THEN** la vista previa muestra «Lunes a viernes: 08:00 a 17:00», y el formulario no repite el resultado en otro bloque
+
+### Requirement: Celular repetido señalado en el registro
+Si el servidor rechaza el registro porque un celular ya es de otro taller, el formulario SHALL abrir el paso del celular repetido y SHALL señalar ese campo. El número SHALL compararse por sus últimos nueve dígitos con el celular del negocio, el WhatsApp, el tributario y el del administrador, aunque el mensaje lo escriba con espacios.
+
+#### Scenario: Celular tributario de otro taller
+- **GIVEN** el celular tributario 097 465 4654 ya es de otro taller
+- **WHEN** la persona pulsa «Completar registro de almacenista»
+- **THEN** se abre el paso 2 con el foco en el celular tributario y su mensaje de error
+
+### Requirement: Progreso de la guía de inicio
+El dueño de un taller SHALL ver en la barra superior del dashboard el botón «Guía de inicio · N de 8» con los pasos hechos. Cada paso SHALL marcarse según los datos del almacén. El botón SHALL desaparecer cuando los pasos obligatorios estén hechos; el paso del equipo es opcional. La guía SHALL seguir disponible desde «Recorridos». El paso «Prepara tu catálogo» SHALL explicar el bloque «Peso» del producto.
+
+#### Scenario: Primer producto
+- **GIVEN** un taller sin variantes y con 3 pasos hechos
+- **WHEN** el dueño crea su primera variante y cambia de página
+- **THEN** el botón muestra «Guía de inicio · 4 de 8» y la guía marca el paso como hecho
+
+#### Scenario: Usuario del almacén
+- **WHEN** un bodeguero entra al dashboard del taller
+- **THEN** no ve el botón de la guía
+
+### Requirement: Interruptores en los datos y la página del almacén
+Las modalidades de cobro, las billeteras digitales y la cuenta secundaria de Mi almacén SHALL usar interruptores con su texto. En Página en la tienda, sábado, domingo y feriados SHALL abrirse con un interruptor que indique «Abierto» o «Cerrado». La página SHALL permitir cambiar el logo del negocio, SHALL mostrar Guardar página, Restablecer valores y Ver mi página debajo de la vista previa, y MUST NOT ofrecer el enlace al catálogo mayorista.
+
+#### Scenario: Cambiar el logo
+- **WHEN** el almacenista elige otro logo en Página en la tienda y guarda
+- **THEN** la vista previa y Mi almacén muestran el logo nuevo
+
+### Requirement: Modalidades de cobro reflejan lo guardado
+Los interruptores de modalidades de cobro y billeteras SHALL mostrar lo que el taller tiene guardado y SHALL cambiar al pulsarlos. El valor elegido SHALL enviarse al guardar.
+
+#### Scenario: Modalidades del registro
+- **GIVEN** un taller registrado con PayPal y transferencia
+- **WHEN** abre Mi almacén, pestaña Cobros
+- **THEN** esos dos interruptores están activados y «Pago en local» no
+
+### Requirement: Matriz de permisos por perfil
+«Usuarios del almacén» SHALL mostrar el personal con su perfil y una matriz de solo lectura con lo que puede hacer cada perfil (Administrador, Bodeguero y Despachador) y cuántas personas lo tienen. La matriz SHALL salir de los mismos permisos con los que el servidor crea los roles y protege las acciones del almacén.
+
+#### Scenario: Perfil de despacho
+- **WHEN** el administrador revisa la matriz
+- **THEN** el Despachador figura con consulta y despacho, sin bodega ni administración
+
+#### Scenario: Sin roles personalizados
+- **WHEN** el administrador revisa la matriz
+- **THEN** no puede cambiar permisos desde ella; para cambiar lo que hace una persona, cambia su perfil
