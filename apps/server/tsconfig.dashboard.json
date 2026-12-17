@@ -59,6 +59,7 @@
     "src/plugins/footwear-catalog/product-rules.ts",
     "src/plugins/footwear-catalog/product-code.ts",
     "src/plugins/footwear-catalog/price-tax.ts",
+    "src/plugins/footwear-catalog/pricing.ts",
     "src/gql/**/*.ts",
     "vite.*.*ts"
   ]

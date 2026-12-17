@@ -105,7 +105,8 @@ test('ECOMM-195: Precios a ancho completo al final, con precio base y margen arr
     assert.match(pricing, /\{ value: 'rangoTallas', label: 'Rangos de talla' \}, \{ value: 'capellada', label: 'Capellada' \}, \{ value: 'suela', label: 'Suela' \}, \{ value: 'extras', label: 'Extras' \}/);
     assert.match(pricing, /<CardTitle>Precios<\/CardTitle>/);
     assert.ok(pricing.indexOf('product-base-price') < pricing.indexOf('<Tabs value={tab}'), 'precio base antes de las pestañas');
-    assert.ok(pricing.indexOf('<Tabs value={tab}') < pricing.indexOf('Precios estimados por configuración'));
+    // ECOMM-239: la tabla pasa a llamarse «Precios por configuración» porque ahora se edita.
+    assert.ok(pricing.indexOf('<Tabs value={tab}') < pricing.indexOf('Precios por configuración'));
     const css = read('footwear-catalog/dashboard/catalog-fields.css');
     assert.match(css, /\[class\*="col-span-5"\]:has\(\[data-product-pricing\]\) \{\s*order: 1;/);
 });

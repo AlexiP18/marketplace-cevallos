@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { Channel, ProductVariant, ProductVariantPrice, RequestContext, TaxCategory, TaxRate, TaxRateService, TransactionalConnection, UserInputError } from '@vendure/core';
+import { Channel, Product, ProductVariant, ProductVariantPrice, RequestContext, TaxCategory, TaxRate, TaxRateService, TransactionalConnection, UserInputError } from '@vendure/core';
 import { changedRateName, isValidRate } from '../price-tax';
 
 export type FootwearPriceTax = { ratePercent: number; pricesIncludeTax: boolean; categoryName: string | null };
@@ -51,6 +51,21 @@ export class PriceTaxService {
                 `UPDATE product_variant_price SET price = round(round(price * 100 / (100 + $1::numeric)) * (100 + $2::numeric) / 100)
                  WHERE "channelId" = ANY($3) AND "variantId" IN (SELECT id FROM product_variant WHERE "taxCategoryId" = $4)`,
                 [previous, input.ratePercent, gross, category.id]);
+        }
+        // ECOMM-239: los precios manuales de la ficha son PVP. Se ajustan como el precio que guarda la variante: en un
+        // canal con IVA incluido, solo si se recalculan los precios; en uno sin IVA incluido siempre, porque ahí la
+        // variante guarda el precio sin IVA y su PVP cambia con la tasa.
+        const manualChannels = channels.filter(channel => !channel.pricesIncludeTax || input.recalculatePrices).map(channel => channel.id);
+        if (manualChannels.length) {
+            await this.connection.getRepository(ctx, Product).query(
+                `UPDATE product SET "customFieldsPreciosmanuales" = (
+                     SELECT jsonb_agg(CASE WHEN jsonb_typeof(item -> 'precio') = 'number'
+                         THEN jsonb_set(item, '{precio}', to_jsonb(round(round((item ->> 'precio')::numeric * 100 / (100 + $1::numeric)) * (100 + $2::numeric) / 100)::int))
+                         ELSE item END ORDER BY position)
+                       FROM jsonb_array_elements("customFieldsPreciosmanuales") WITH ORDINALITY AS entry(item, position))
+                 WHERE jsonb_typeof("customFieldsPreciosmanuales") = 'array' AND jsonb_array_length("customFieldsPreciosmanuales") > 0
+                   AND id IN (SELECT "productId" FROM product_channels_channel WHERE "channelId" = ANY($3))`,
+                [previous, input.ratePercent, manualChannels]);
         }
         // El nombre de la categoría lleva el porcentaje y se ve en el dashboard.
         await this.connection.getRepository(ctx, TaxCategory).update(category.id, { name: changedRateName(category.name, input.ratePercent) });

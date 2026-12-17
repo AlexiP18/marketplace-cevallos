@@ -1,6 +1,7 @@
 import { CustomFields, Injector, LanguageCode, RequestContext } from '@vendure/core';
 import type { VocabularyKind } from './catalog-vocabulary';
 import { WorkshopVocabularyService } from './services/workshop-vocabulary.service';
+import { configurationKey, MANUAL_PRICE_LIMITS } from './pricing';
 import { COLOR_NAME_MAX, COMBINATION_NAME_MAX, MAX_COLOR_COMBINATIONS, repeatedCombinationMessage, repeatedCombinations } from './product-rules';
 
 /** Vendure llama a `validate` con el inyector y el contexto también en las listas, aunque su tipo no lo diga. */
@@ -209,6 +210,28 @@ export const footwearCustomFields: CustomFields = {
                 { languageCode: LanguageCode.en, value: 'Sole price adjustments' },
                 { languageCode: LanguageCode.es, value: 'Ajustes de precio por suela' },
             ],
+        },
+        {
+            // ECOMM-239: PVP escrito a mano para una configuración; manda sobre la sugerencia de la fórmula. Límites en
+            // MANUAL_PRICE_LIMITS (pricing.ts).
+            name: 'preciosManuales',
+            type: 'struct', list: true, nullable: true,
+            ui: { component: 'hidden-dashboard-field' },
+            fields: [
+                { name: 'rangoTalla', type: 'string' },
+                { name: 'capellada', type: 'string' },
+                { name: 'suela', type: 'string' },
+                {
+                    name: 'precio', type: 'int',
+                    validate: (value: number | null | undefined) => value != null && Number.isInteger(value) && value >= MANUAL_PRICE_LIMITS.min && value <= MANUAL_PRICE_LIMITS.max
+                        ? undefined : 'Un precio manual debe estar entre $0,01 y $10.000.',
+                },
+            ],
+            validate: (value: Array<{ rangoTalla?: string | null; capellada?: string | null; suela?: string | null } | null> | null) => {
+                const keys = (value ?? []).map(item => configurationKey({ range: item?.rangoTalla, upper: item?.capellada, sole: item?.suela }));
+                return new Set(keys).size === keys.length ? undefined : 'Hay dos precios manuales para la misma configuración.';
+            },
+            label: [{ languageCode: LanguageCode.es, value: 'Precios manuales por configuración' }],
         },
     ],
     ProductOption: [

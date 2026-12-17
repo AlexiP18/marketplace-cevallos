@@ -269,3 +269,13 @@ export function stockTitle(sku: string, split: StockSplit) {
         ? `${sku}: ${split.sellable} pares en percha se venden; ${split.unlocated} sin ubicar no se venden hasta ubicarlos en Bodega → Recepción y perchas.`
         : `${sku}: ${split.sellable} pares en percha`;
 }
+
+export type VariantOptionKind = 'color' | 'size' | 'capellada' | 'suela';
+
+/** Grupo de opciones de la variante por su código. ECOMM-239: aquí para que también lo use el servidor al aplicar precios. */
+export function optionGroupMatches(code: string, kind: VariantOptionKind) {
+    const normalized = code.toLowerCase();
+    if (kind === 'color') return ['calzado-color', 'color', 'colour'].includes(normalized) || normalized.startsWith('calzado-color-');
+    if (kind === 'size') return ['calzado-talla', 'talla', 'size'].includes(normalized) || normalized.startsWith('calzado-talla-');
+    return normalized === `calzado-${kind}` || normalized === kind || normalized.startsWith(`calzado-${kind}-`);
+}
