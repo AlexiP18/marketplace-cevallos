@@ -1,6 +1,6 @@
-import { Button, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, useQueryClient } from '@vendure/dashboard';
+import { Button, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger, useChannel, usePermissions, useQueryClient } from '@vendure/dashboard';
 import { Boxes, ScanLine } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MoveBoxes } from './move-boxes';
 import { RecentReceiptsCard, SerializationCard } from './pair-operations';
 import { pendingOrders, type PendingReception } from './pending-reception';
@@ -56,6 +56,13 @@ export function ReceiptsView() {
     const unlocatedRows = unlocatedData?.warehouseUnlocatedStock ?? [];
     const pending = pendingData?.warehousePendingReception;
     const pendingPairs = pending ? pendingOrders(pending).reduce((sum, order) => sum + order.pairs, 0) : 0;
+    /** ECOMM-242: ubicar necesita una percha activa. `undefined` mientras cargan las perchas. */
+    const shelves = shelvesData?.warehouseShelves;
+    const noActiveShelf = shelves ? !shelves.some(shelf => shelf.active) : undefined;
+    const canCreateShelf = usePermissions().hasPermissions(['UpdateSeller']);
+    const noShelfText = canCreateShelf
+        ? 'Crea una percha activa antes de ubicar pares. Mientras tanto, los pares esperan en recepción.'
+        : 'Este almacén no tiene perchas activas. Pide a un administrador del almacén que cree una; mientras tanto, los pares esperan en recepción.';
 
     /** Lee un código y aplica la variante encontrada al formulario indicado. */
     async function scanInto(code: string, apply: (found: ScanLookup) => string | { text: string; error?: boolean }) {
@@ -76,6 +83,26 @@ export function ReceiptsView() {
         setModal(next);
         window.history.replaceState(window.history.state, '', `${window.location.pathname}${next ? `?pestana=${next}` : ''}`);
     }
+    /** ECOMM-242: sin una percha activa no se abre el modal de ubicar; se lleva al formulario para crear la primera. */
+    function focusShelfDesigner() {
+        openTab('perchas');
+        window.requestAnimationFrame(() => {
+            const field = document.querySelector<HTMLElement>('[data-new-shelf] input, [data-new-shelf] select');
+            field?.scrollIntoView({ block: 'center' });
+            field?.focus({ preventScroll: true });
+        });
+    }
+    function openPlacement() {
+        if (noActiveShelf === false) return openModal('ubicar');
+        if (noActiveShelf === undefined) return;
+        setFailure(noShelfText);
+        if (canCreateShelf) focusShelfDesigner();
+    }
+    // Un enlace guardado a `?pestana=ubicar` tampoco abre el modal sin perchas activas.
+    useEffect(() => {
+        if (modal === 'ubicar' && noActiveShelf) { openModal(null); setFailure(noShelfText); }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [modal, noActiveShelf]);
     /** Consultas que cambian con un ingreso, un ajuste o un traslado, incluidos los diagramas de las perchas y las tablas de ingreso y traslado. */
     const refreshStock = () => Promise.all(['warehouse-inventory', 'warehouse-unlocated', 'warehouse-pending', 'warehouse-shelves', 'warehouse-shelf-map', 'warehouse-shelf-products', 'warehouse-movable', 'warehouse-receipt-grid', 'warehouse-kardex', 'warehouse-receipts', 'warehouse-serialization'].map(key => client.invalidateQueries({ queryKey: [key, activeChannel?.id] })));
 
@@ -84,9 +111,10 @@ export function ReceiptsView() {
     return <div className="mx-auto max-w-7xl space-y-5 p-6">
         <div><h1 className="text-2xl font-semibold">Recepción física y perchas</h1><p className="max-w-[75ch] text-sm text-muted-foreground">Canal: {activeChannel?.code || 'Selecciona tu almacén'}. Cada par ingresado recibe su propio QR y espera en recepción, sin venderse, hasta que se escanea al dejarlo en su percha.</p></div>
         {shelvesError && <p role="alert" className="text-destructive">No se pudieron cargar las perchas. Selecciona el canal de tu almacén.</p>}
-        {shelvesData && !shelvesData.warehouseShelves.length && <p role="alert" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
-            <strong>Este almacén aún no tiene perchas.</strong> La tienda solo vende los pares ubicados en una percha activa: crea la primera en {tab === 'perchas' ? '«Perchas y ubicaciones»' : <button type="button" className={linkButton} onClick={() => openTab('perchas')}>Perchas y ubicaciones</button>} y después ubica tu stock en ella.
-        </p>}
+        {shelves && noActiveShelf && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-no-active-shelf>
+            <p className="min-w-0 flex-1 basis-80"><strong>{shelves.length ? 'Este almacén no tiene perchas activas.' : 'Este almacén aún no tiene perchas.'}</strong> La tienda solo vende los pares ubicados en una percha activa y no se pueden ubicar pares hasta que exista una. {canCreateShelf ? (shelves.length ? 'Activa una percha o crea otra en «Perchas y ubicaciones».' : 'Crea la primera en «Perchas y ubicaciones» y después ubica tu stock en ella.') : 'Pide a un administrador del almacén que cree una.'}</p>
+            {canCreateShelf && <Button type="button" size="sm" variant="outline" onClick={focusShelfDesigner}>Crear una percha</Button>}
+        </div>}
         {pendingPairs > 0 && tab !== 'perchas' && <p role="status" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
             <strong>{pendingPairs === 1 ? '1 par sin percha no se vende.' : `${pendingPairs} pares sin percha no se venden.`}</strong> Elígelos en <button type="button" className={linkButton} onClick={() => openTab('perchas')}>Perchas y ubicaciones</button> para generar sus etiquetas y ubicarlos.
         </p>}
@@ -101,11 +129,12 @@ export function ReceiptsView() {
             </TabsList>
             <TabsContent value="perchas" keepMounted className="space-y-5">
                 <div className="flex flex-wrap gap-2">
-                    <PermissionGuard requires="ReadProduct"><Button type="button" variant="outline" aria-haspopup="dialog" data-tour="place-boxes" onClick={() => openModal('ubicar')}><ScanLine className="size-4" aria-hidden="true" />Ubicar cajas escaneando{relocations > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">{relocations}<span className="sr-only"> por reubicar</span></span>}</Button></PermissionGuard>
+                    <PermissionGuard requires="ReadProduct"><Button type="button" variant="outline" aria-haspopup={noActiveShelf ? undefined : 'dialog'} aria-describedby={noActiveShelf ? 'place-needs-shelf' : undefined} data-tour="place-boxes" onClick={openPlacement}><ScanLine className="size-4" aria-hidden="true" />Ubicar cajas escaneando{relocations > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">{relocations}<span className="sr-only"> por reubicar</span></span>}</Button></PermissionGuard>
                     <Button type="button" variant="outline" aria-haspopup="dialog" data-tour="located-stock" onClick={() => openModal('existencias')}><Boxes className="size-4" aria-hidden="true" />Existencias ubicadas</Button>
+                    {noActiveShelf && <p id="place-needs-shelf" className="basis-full text-sm text-muted-foreground">Para ubicar cajas, el almacén necesita una percha activa.</p>}
                 </div>
                 <PermissionGuard requires="ReadProduct">{Boolean(pendingError) && <p role="alert" className="text-sm text-destructive">No se pudieron cargar los pares sin percha. Recarga la página para intentarlo de nuevo.</p>}</PermissionGuard>
-                {pending && <PendingReceptionPanel data={pending} focusOrder={focusOrder} onFocused={() => setFocusOrder('')} onPlace={() => openModal('ubicar')} onMessage={setMessage} onFailure={setFailure} />}
+                {pending && <PendingReceptionPanel data={pending} focusOrder={focusOrder} onFocused={() => setFocusOrder('')} onPlace={openPlacement} onMessage={setMessage} onFailure={setFailure} />}
                 <ShelvesPanel unlocated={unlocatedRows} onMessage={setMessage} onFailure={setFailure} />
             </TabsContent>
             <TabsContent value="movimiento" keepMounted>
@@ -116,7 +145,7 @@ export function ReceiptsView() {
                 <PermissionGuard requires="ReadProduct"><MoveBoxes active={tab === 'trasladar'} onMessage={setMessage} onFailure={setFailure} /></PermissionGuard>
             </TabsContent>
         </Tabs>
-        {modal === 'ubicar' && <PlacementDialog shelves={shelvesData?.warehouseShelves ?? []} unlocated={unlocatedRows} scanInto={scanInto} onClose={() => openModal(null)} onMessage={setMessage} onFailure={setFailure} />}
+        {modal === 'ubicar' && noActiveShelf === false && <PlacementDialog shelves={shelvesData?.warehouseShelves ?? []} unlocated={unlocatedRows} scanInto={scanInto} onClose={() => openModal(null)} onMessage={setMessage} onFailure={setFailure} />}
         {modal === 'existencias' && <LocatedStockDialog stock={stockData?.warehouseInventory ?? []} loading={stockLoading} scanInto={scanInto} onClose={() => openModal(null)} />}
     </div>;
 }

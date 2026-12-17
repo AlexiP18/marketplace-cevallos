@@ -18,13 +18,18 @@ export function showActionToast(text: string, kind: ToastKind = 'auto', descript
     const clean = text.trim().replace(/^[✓✗]\s*/, '');
     if (!clean) return;
     const error = kind === 'error' || (kind === 'auto' && isErrorText(text));
-    const style = darkStyle(error ? '--destructive' : '--success');
+    const style = toneStyle(error ? '--destructive' : '--success');
     (error ? toast.error : toast.success)(clean, { description, duration: error ? ACTION_TOAST_MS.error : ACTION_TOAST_MS.success, ...(id && { id }), ...(style && { style }) });
 }
 
-/** El contenedor de avisos de Vendure no sigue el tema elegido: en oscuro queda claro y la ficha del producto no se lee. */
-function darkStyle(tone: '--success' | '--destructive') {
-    if (typeof document === 'undefined' || !document.documentElement.classList.contains('dark')) return undefined;
+/**
+ * El contenedor de avisos de Vendure no sigue el tema elegido: en oscuro queda claro y la ficha del producto no se lee.
+ * ECOMM-242: en claro, los colores por tipo de sonner dejan el texto en 4,35:1 (error) y 4,3:1 (éxito), bajo el 4,5:1
+ * de WCAG; el texto se oscurece mezclando su tono con el color del texto.
+ */
+function toneStyle(tone: '--success' | '--destructive') {
+    if (typeof document === 'undefined') return undefined;
+    if (!document.documentElement.classList.contains('dark')) return { color: `color-mix(in oklab, var(${tone}) 70%, var(--foreground))` };
     return { background: `color-mix(in oklab, var(${tone}) 12%, var(--popover))`, color: `var(${tone})`, borderColor: `var(${tone})` };
 }
 

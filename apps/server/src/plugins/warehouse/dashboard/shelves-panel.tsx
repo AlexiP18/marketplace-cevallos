@@ -54,7 +54,7 @@ export function ShelvesPanel({ unlocated, onMessage, onFailure }: { unlocated: U
     if (isLoading) return <p className="py-6 text-sm text-muted-foreground" aria-busy="true">Cargando perchas…</p>;
     return <div className="space-y-5">
         {shelves.length > 0 && <ShelfCarousel anchor={carousel} shelves={shelves} cells={cells} onOpen={setOpenId} onPrint={() => print(shelves.filter(shelf => shelf.active))} />}
-        <PermissionGuard requires="UpdateSeller"><div ref={designer}><Card><CardHeader><CardTitle>{shelves.length ? 'Agregar una percha' : 'Crea tu primera percha'}</CardTitle></CardHeader><CardContent>
+        <PermissionGuard requires="UpdateSeller"><div ref={designer} data-new-shelf><Card><CardHeader><CardTitle>{shelves.length ? 'Agregar una percha' : 'Crea tu primera percha'}</CardTitle></CardHeader><CardContent>
             <ShelfDesigner key={round} initialColumns={lastColumns} codes={shelves.map(shelf => shelf.code)} sources={sources} onSaved={(code, linked, columns) => void saved(code, linked, columns)} />
         </CardContent></Card></div></PermissionGuard>
         {open && <ShelfDetailDialog shelf={open} cells={cells.filter(cell => cell.shelfId === open.id)} onClose={() => setOpenId('')} onSaved={text => { onMessage(text); void refresh(); }} onPrint={shelf => print([shelf])} />}
