@@ -35,7 +35,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FIELD_LABELS, isImageField, LABEL_FIELDS, type LabelField } from '../shared/label-fields';
 import { parseReprintList } from '../shared/receipt-reprint';
-import { areaContentBox, barcodeImage, boxBarcodePreview, labelColors, labelFields, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
+import { areaContentBox, barcodeImage, type LabelGrid, boxBarcodePreview, labelColors, labelFields, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
 
 export type SavedTemplate = LabelTemplateDraft & { id: string };
 export type ProductChoice = { id: string; name: string; customFields?: { codigo?: string | null } | null };
@@ -96,8 +96,6 @@ export const variantsQuery = `query FootwearLabelVariants($productId: ID!, $skip
     }
 }`;
 
-export const COLUMNS = 12;
-export const ROWS = 8;
 export const SCALE = 4;
 
 /** ECOMM-142: ícono de cada variable; las variables y sus pestañas viven en `shared/label-fields.ts`. */
@@ -199,14 +197,11 @@ export function isTextArea(area: GridArea) {
 
 export function textSizing(
     area: GridArea,
-    widthMm: number,
-    heightMm: number,
-    density: number,
-    labelMargin: number,
+    layout: LabelGrid,
     sample?: ReturnType<typeof labelFields>,
     sampleColors: ReturnType<typeof labelColors> = [],
 ) {
-    const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, area, area.marginMm, area.paddingMm, density, labelMargin);
+    const box = areaContentBox(area, area.marginMm, area.paddingMm, layout);
     const sideways = area.rotation === 90 || area.rotation === 270;
     const availableWidth = sideways ? box.height : box.width;
     const availableHeight = sideways ? box.width : box.height;
@@ -379,10 +374,11 @@ export function gridAreasFromDesign(design: string): GridArea[] {
     }
 }
 
-export function createDesign(areas: GridArea[], widthMm: number, heightMm: number, density: number, labelMargin: number, cutMarks: boolean) {
+/** ECOMM-236: el diseño guarda la celda en densidad normal; con ella el renderizador arma la misma cuadrícula. */
+export function createDesign(areas: GridArea[], layout: LabelGrid, cutMarks: boolean) {
     const objects = areas.map(area => {
         const grid = { fromColumn: area.fromColumn, toColumn: area.toColumn, fromRow: area.fromRow, toRow: area.toRow };
-        const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, grid, area.marginMm, area.paddingMm, density, labelMargin);
+        const box = areaContentBox(grid, area.marginMm, area.paddingMm, layout);
         const rotated = area.rotation === 90 || area.rotation === 270;
         const style = {
             grid,
@@ -440,7 +436,7 @@ export function createDesign(areas: GridArea[], widthMm: number, heightMm: numbe
         const content = text.toObject(['data']);
         return border ? [background, content, border] : [background, content];
     }).flat();
-    return JSON.stringify({ version: fabric.version, gridDensity: density, labelMargin, cutMarks, objects, background: '#ffffff' });
+    return JSON.stringify({ version: fabric.version, gridDensity: layout.density, labelMargin: layout.labelMargin, cellWidthMm: layout.baseWidthMm, cellHeightMm: layout.baseHeightMm, cutMarks, objects, background: '#ffffff' });
 }
 
 /** ECOMM-200: reimpresión de un ingreso de bodega, desde el enlace «Imprimir etiquetas» de Recepción. */

@@ -1,23 +1,16 @@
-import { areaContentBox } from '../label-renderer';
-import { COLUMNS, ROWS, SCALE, type GridArea } from '../labeling-model';
+import { areaContentBox, type LabelGrid } from '../label-renderer';
+import type { GridArea } from '../labeling-model';
 
 export function SelectedSpacing({
     area,
-    widthMm,
-    heightMm,
-    density,
-    labelMargin,
+    layout,
 }: {
     area: GridArea;
-    widthMm: number;
-    heightMm: number;
-    density: number;
-    labelMargin: number;
+    layout: LabelGrid;
 }) {
     const grid = { fromColumn: area.fromColumn, toColumn: area.toColumn, fromRow: area.fromRow, toRow: area.toRow };
-    const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, grid, area.marginMm, area.paddingMm, density, labelMargin);
-    const outerWidth = (area.toColumn - area.fromColumn + 1) * (widthMm - labelMargin * 2) * SCALE / (COLUMNS * density);
-    const outerHeight = (area.toRow - area.fromRow + 1) * (heightMm - labelMargin * 2) * SCALE / (ROWS * density);
+    const box = areaContentBox(grid, area.marginMm, area.paddingMm, layout);
+    const { outerWidth, outerHeight } = box;
     const marginX = Math.max(0, (outerWidth - box.borderWidth) / outerWidth * 50);
     const marginY = Math.max(0, (outerHeight - box.borderHeight) / outerHeight * 50);
     const paddingX = Math.max(0, (box.borderWidth - box.width) / box.borderWidth * 50);

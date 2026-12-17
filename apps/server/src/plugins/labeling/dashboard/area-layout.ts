@@ -1,6 +1,7 @@
 import { BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_WIDTH_MM } from '../shared/barcode-size';
 import { isImageField, type LabelField } from '../shared/label-fields';
 import { suggestedLabelSize, type LabelSize } from '../shared/sheet-layout';
+import { labelGrid, type LabelGrid } from '../shared/area-box';
 
 /**
  * ECOMM-206: geometría de las áreas del lienzo sin dependencias del navegador: mover un área por la cuadrícula sin salir
@@ -69,14 +70,18 @@ export function textSizeWithin(value: number, maxMm: number) {
  * ECOMM-217: celdas que necesita un código de barras para que lo lea una pistola 1D en la hoja sugerida. Parte de las
  * elegidas y crece lo justo, sin salir de la cuadrícula ni pisar otra área. `null` si no hay espacio libre para crecer.
  */
-export function readableBarcodeBounds(area: AreaBounds & { rotation: AreaRotation; marginMm: number; paddingMm: number }, others: readonly AreaBounds[], label: LabelSize, totalColumns: number, totalRows: number, labelMargin: number): AreaBounds | null {
+/**
+ * ECOMM-236: `cell` es la medida de una celda cuando no se reparte la etiqueta entre `totalColumns` × `totalRows` (celdas
+ * de medida fija). Sin ella se calcula como antes.
+ */
+export function readableBarcodeBounds(area: AreaBounds & { rotation: AreaRotation; marginMm: number; paddingMm: number }, others: readonly AreaBounds[], label: LabelSize, totalColumns: number, totalRows: number, labelMargin: number, cell?: { widthMm: number; heightMm: number }): AreaBounds | null {
     const printed = suggestedLabelSize(label);
     const sideways = area.rotation === 90 || area.rotation === 270;
     const [width, height] = sideways ? [BARCODE_MIN_HEIGHT_MM, BARCODE_MIN_WIDTH_MM] : [BARCODE_MIN_WIDTH_MM, BARCODE_MIN_HEIGHT_MM];
     const inset = (area.marginMm + area.paddingMm) * 2;
-    const cells = (size: number, printedSize: number, labelSize: number, total: number) => Math.ceil((size / printedSize * labelSize + inset) / ((labelSize - labelMargin * 2) / total) - 1e-6);
-    const columns = Math.max(area.toColumn - area.fromColumn + 1, cells(width, printed.widthMm, label.widthMm, totalColumns));
-    const rows = Math.max(area.toRow - area.fromRow + 1, cells(height, printed.heightMm, label.heightMm, totalRows));
+    const cells = (size: number, printedSize: number, labelSize: number, cellSize: number) => Math.ceil((size / printedSize * labelSize + inset) / cellSize - 1e-6);
+    const columns = Math.max(area.toColumn - area.fromColumn + 1, cells(width, printed.widthMm, label.widthMm, cell?.widthMm ?? (label.widthMm - labelMargin * 2) / totalColumns));
+    const rows = Math.max(area.toRow - area.fromRow + 1, cells(height, printed.heightMm, label.heightMm, cell?.heightMm ?? (label.heightMm - labelMargin * 2) / totalRows));
     let best: { bounds: AreaBounds; shift: number } | null = null;
     for (let fromColumn = Math.max(0, area.toColumn - columns + 1); fromColumn <= Math.min(area.fromColumn, totalColumns - columns); fromColumn++) {
         for (let fromRow = Math.max(0, area.toRow - rows + 1); fromRow <= Math.min(area.fromRow, totalRows - rows); fromRow++) {
@@ -86,4 +91,47 @@ export function readableBarcodeBounds(area: AreaBounds & { rotation: AreaRotatio
         }
     }
     return best?.bounds ?? null;
+}
+
+/** ECOMM-236: tamaños usuales de etiqueta, en unidades (ancho × alto). */
+export const LABEL_SIZE_PRESETS = [
+    { key: 'S', widthMm: 40, heightMm: 25 },
+    { key: 'M', widthMm: 50, heightMm: 30 },
+    { key: 'L', widthMm: 70, heightMm: 40 },
+    { key: 'XL', widthMm: 100, heightMm: 50 },
+    { key: 'XXL', widthMm: 100, heightMm: 70 },
+] as const;
+/** Más celdas que esto vuelven lento el lienzo (cada celda es un botón): se pide una densidad más gruesa. */
+export const MAX_GRID_CELLS = 2600;
+export const LABEL_WIDTH_RANGE = { min: 20, max: 200 } as const;
+export const LABEL_HEIGHT_RANGE = { min: 15, max: 287 } as const;
+export const DENSITY_NAMES: Record<number, string> = { 1: 'Normal', 2: 'Fina', 3: 'Muy fina', 4: 'Máxima' };
+
+/** Medida con hasta dos decimales y coma decimal. */
+export function unitsText(value: number) {
+    return (Math.round(value * 100) / 100).toLocaleString('es-EC', { maximumFractionDigits: 2 });
+}
+
+/**
+ * ECOMM-236: cuadrícula de la etiqueta con otra medida. La celda no cambia: cambia cuántas entran. `error` dice por qué no
+ * se puede (fuera de rango, demasiadas celdas o áreas que quedarían fuera) y `grid` es la cuadrícula si se puede.
+ */
+export function resizedGrid(areas: readonly AreaBounds[], next: { widthMm: number; heightMm: number; labelMargin: number }, cell: { gridDensity: number; cellWidthMm: number; cellHeightMm: number }):
+    { error: string; grid: null } | { error: null; grid: LabelGrid } {
+    const { widthMm, heightMm } = next;
+    if (![widthMm, heightMm].every(Number.isFinite) || widthMm < LABEL_WIDTH_RANGE.min || widthMm > LABEL_WIDTH_RANGE.max || heightMm < LABEL_HEIGHT_RANGE.min || heightMm > LABEL_HEIGHT_RANGE.max) {
+        return { error: `La etiqueta mide entre ${LABEL_WIDTH_RANGE.min} × ${LABEL_HEIGHT_RANGE.min} y ${LABEL_WIDTH_RANGE.max} × ${LABEL_HEIGHT_RANGE.max} unidades.`, grid: null };
+    }
+    const grid = labelGrid(widthMm, heightMm, { ...cell, labelMargin: next.labelMargin });
+    if (grid.columns * grid.rows > MAX_GRID_CELLS) {
+        return { error: `Con la densidad ${DENSITY_NAMES[grid.density]}, esta medida tendría ${grid.columns * grid.rows} celdas. Elige una densidad más gruesa para una etiqueta de este tamaño.`, grid: null };
+    }
+    const usedColumns = Math.max(0, ...areas.map(area => area.toColumn + 1));
+    const usedRows = Math.max(0, ...areas.map(area => area.toRow + 1));
+    if (usedColumns > grid.columns || usedRows > grid.rows) {
+        const minimumWidth = Math.ceil((usedColumns * grid.cellWidthMm + grid.labelMargin * 2) * 10) / 10;
+        const minimumHeight = Math.ceil((usedRows * grid.cellHeightMm + grid.labelMargin * 2) * 10) / 10;
+        return { error: `Las áreas ocupan hasta ${unitsText(minimumWidth)} × ${unitsText(minimumHeight)} unidades con este margen. Muévelas o achícalas para reducir la etiqueta.`, grid: null };
+    }
+    return { error: null, grid };
 }

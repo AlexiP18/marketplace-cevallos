@@ -1,4 +1,4 @@
-import { areaContentBox, type AreaGrid } from './area-box';
+import { areaContentBox, labelGrid, type AreaGrid, type GridSettings } from './area-box';
 import { labelSheetMetrics, MAX_SHEET_COUNT, recommendedSheetGrid, suggestedLabelSize, usableSheet, type LabelSheetLayout, type LabelSize, type SheetLimits } from './sheet-layout';
 
 /**
@@ -25,7 +25,7 @@ export const BARCODE_MIN_HEIGHT_MM = Math.ceil((BARCODE_MIN_BAR_HEIGHT_MM + BARC
 
 const PX_PER_UNIT = 4;
 const EPSILON = 1e-6;
-type Design = { objects?: unknown; gridDensity?: unknown; labelMargin?: unknown };
+type Design = GridSettings & { objects?: unknown };
 type BarcodeObject = { width?: unknown; height?: unknown; scaleX?: unknown; scaleY?: unknown; data?: { field?: unknown; grid?: AreaGrid; marginMm?: number; paddingMm?: number; rotation?: number; contentScale?: number } };
 /** Parte de la etiqueta (0 a 1) que ocupa el contenido de un área del código de barras. */
 export type BarcodeArea = { widthShare: number; heightShare: number; sideways: boolean; contentScale: number };
@@ -51,10 +51,11 @@ export function barcodeAreas(design: Design, label: LabelSize): BarcodeArea[] {
     const objects = Array.isArray(design.objects) ? design.objects as BarcodeObject[] : [];
     const canvasWidth = label.widthMm * PX_PER_UNIT;
     const canvasHeight = label.heightMm * PX_PER_UNIT;
+    const layout = labelGrid(label.widthMm, label.heightMm, design);
     return objects.filter(object => object?.data?.field === 'barcode').flatMap(object => {
         const data = object.data!;
         const box = data.grid
-            ? areaContentBox(canvasWidth, canvasHeight, data.grid, data.paddingMm === undefined ? 0 : data.marginMm ?? 0, data.paddingMm ?? data.marginMm ?? 0, number(design.gridDensity, 1), number(design.labelMargin, 0))
+            ? areaContentBox(data.grid, data.paddingMm === undefined ? 0 : data.marginMm ?? 0, data.paddingMm ?? data.marginMm ?? 0, layout)
             : typeof object.width === 'number' && typeof object.height === 'number' ? { width: object.width * number(object.scaleX, 1), height: object.height * number(object.scaleY, 1) } : null;
         if (!box) return [];
         const rotation = ((number(data.rotation, 0) % 360) + 360) % 360;
