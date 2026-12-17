@@ -4,7 +4,7 @@ import Image from 'next/image';
 import {Suspense} from 'react';
 import {notFound} from 'next/navigation';
 import {cacheLife, cacheTag} from 'next/cache';
-import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, LayoutGrid, Clock, Navigation, Mail} from 'lucide-react';
+import {Store, MapPin, Phone, MessageCircle, Users, Camera, Music2, Globe, Clock, Navigation, Mail} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
 import {Link, permanentRedirect} from '@/platform/i18n/navigation';
 import {routing} from '@/platform/i18n/routing';
@@ -23,6 +23,7 @@ import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
 import {RatingBadge} from '@/features/reviews/rating-badge';
 import {ReviewSection, ReviewSectionSkeleton} from '@/features/reviews/review-section';
 import {getWorkshop} from '../data';
+import {WorkshopShowcase} from '../showcase';
 import {safeGoogleMapsUrl, workshopContactLinks, type WorkshopContactKind} from '../contact';
 import {visibleContactLinks, workshopHeaderTheme} from '../theme';
 
@@ -96,7 +97,6 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
     const theme = workshopHeaderTheme(storefront);
     const contacts = visibleContactLinks(workshopContactLinks(workshop.contactPhone, workshop.socialLinks), storefront);
     const showAddress = !!workshop.address && (storefront?.showAddress ?? true);
-    const showWholesale = storefront?.showWholesaleLink ?? true;
     // Ubicación en Google Maps (ECOMM-76): acompaña a la dirección y respeta si el taller la oculta.
     const mapsUrl = (storefront?.showAddress ?? true) ? safeGoogleMapsUrl(workshop.socialLinks?.googleMaps) : null;
     // ECOMM-121: correo y teléfono en texto, además de los botones, para copiarlos o anotarlos.
@@ -167,14 +167,15 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                             </li>;
                         })}
                     </ul>}
-                    {showWholesale && <Link href={`/storefront/catalogo?modo=b2b&taller=${encodeURIComponent(workshop.slug)}`}
-                        style={theme ? {backgroundColor: theme.accent, color: theme.accentForeground} : undefined}
-                        className={theme ? 'inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90' : 'inline-flex items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline'}>
-                        <LayoutGrid className="size-4" aria-hidden="true"/>{t('wholesaleCatalog')}
-                    </Link>}
                 </div>
             </div>
+            {/* ECOMM-198: sin enlace al catálogo mayorista (la página ya muestra el catálogo del taller); el color de acento
+                queda como franja al pie de la cabecera. */}
+            {theme && <span aria-hidden="true" data-workshop-accent className="absolute inset-x-0 bottom-0 h-1.5" style={{backgroundColor: theme.accent}}/>}
         </header>
+
+        {/* ECOMM-229: vitrina con modelos al azar del taller, debajo del encabezado. */}
+        <Suspense fallback={null}><WorkshopShowcase slug={workshop.slug} locale={locale} accent={theme?.accent}/></Suspense>
 
         {(about || schedule) && <section className="mb-10 grid gap-4 md:grid-cols-3" aria-label={t('aboutTitle')}>
             {about && <div className={`rounded-2xl border bg-card p-5 md:p-6 ${schedule ? 'md:col-span-2' : 'md:col-span-3'}`}>

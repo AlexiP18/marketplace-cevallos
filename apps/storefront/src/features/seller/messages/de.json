@@ -25,7 +25,6 @@
       "tiktok": "TikTok",
       "website": "Website"
     },
-    "wholesaleCatalog": "Im Großhandelskatalog ansehen",
     "productsTitle": "Produkte von {name}",
     "metaDescription": "Lerne {name} kennen, eine Schuhwerkstatt aus Cevallos, und kaufe ihre Produkte bei CalzArte.",
     "productWorkshop": "Werkstatt",
@@ -64,15 +63,24 @@
     "carousel": {
       "region": "Werkstätten aus Cevallos",
       "roledescription": "Karussell",
-      "pause": "Werkstatt-Karussell anhalten",
-      "play": "Werkstatt-Karussell fortsetzen",
       "products": "{count, plural, =0 {Noch keine Produkte} one {# Produkt} other {# Produkte}}"
+    },
+    "ring": {
+      "previous": "Vorherige Werkstatt",
+      "next": "Nächste Werkstatt",
+      "position": "Werkstatt {current} von {total}. Mit den Pfeiltasten drehen.",
+      "unit": "{count, plural, one {Produkt} other {Produkte}}"
     },
     "quoteWhatsapp": "Größenlauf per WhatsApp anfragen",
     "quoteWhatsappLabel": "Größenlauf von {product} bei {workshop} per WhatsApp anfragen",
     "productAskTitle": "Fragen zu diesem Modell? Frag {workshop}",
     "productAskBody": "Frage direkt bei der Werkstatt nach Größen, Farben oder Verfügbarkeit.",
-    "whatsappWholesaleAskPrice": "Wie ist Ihr Großhandelspreis für diesen Größenlauf?"
+    "whatsappWholesaleAskPrice": "Wie ist Ihr Großhandelspreis für diesen Größenlauf?",
+    "showcaseRegion": "Modelle der Werkstatt",
+    "showcaseTabs": "Modell wählen",
+    "showcaseView": "Modell ansehen",
+    "showcaseModel": "Modell {n} von {total}",
+    "showcaseFrom": "Ab {price}"
   },
   "SellerRegistration": {
     "metaTitle": "Registrierung als Verkäufer / Lagerhalter | Schuh-Marktplatz",
@@ -106,7 +114,7 @@
     "businessNamePlaceholder": "z. B. Calzados Artesanales Los Andes",
     "businessNameHelp": "Der öffentliche Name, unter dem dein Shop erscheint.",
     "slugLabel": "URL-Kennung (Slug) *",
-    "slugHelp": "Nur Kleinbuchstaben, Zahlen und Bindestriche. Dies wird die Adresse deines eigenen Kanals.",
+    "slugHelp": "Wird aus dem Firmennamen übernommen. Änderst du sie von Hand, folgt sie dem Namen nicht mehr; leere sie, damit sie ihm wieder folgt. Nur Kleinbuchstaben, Zahlen und Bindestriche.",
     "addressLabel": "Physische Adresse des Geschäfts oder der Werkstatt *",
     "businessPhoneLabel": "Geschäftliche Mobilnummer *",
     "phoneHint": "Höchstens 10 Ziffern (Format: 096 264 6958)",
@@ -179,6 +187,10 @@
     "addressNumberPlaceholder": "Z. B. 12-45 oder S/N",
     "addressCrossLabel": "Querstraße",
     "addressCrossPlaceholder": "Z. B. Montalvo",
+    "addressMapsLabel": "Standort in Google Maps (optional)",
+    "addressMapsPlaceholder": "https://maps.app.goo.gl/…",
+    "addressMapsHelp": "Öffne deinen Laden in Google Maps, tippe auf „Teilen“ und füge den Link hier ein. Er erscheint auf der Seite deiner Werkstatt.",
+    "vAddressMaps": "Füge einen Google-Maps-Link ein, der mit https:// beginnt (google.com/maps, maps.google.com oder maps.app.goo.gl).",
     "vAddressMain": "Gib die Hauptstraße der Werkstatt ein (mindestens 3 Zeichen).",
     "cevallosNoticeTitle": "Private Registrierung für Werkstätten aus Cevallos",
     "cevallosNoticeText": "Dieser Bereich und der Marktplatz sind derzeit Schuhherstellern und Geschäften im Kanton Cevallos, Provinz Tungurahua, vorbehalten. Jede Anfrage wird vor der Freigabe geprüft.",
@@ -258,6 +270,14 @@
     "paymentWallets": "Digitale Wallets",
     "bankNameHint": "Wähle aus der Liste der Finanzinstitute des Marktplatzes.",
     "bankNameEmpty": "Kein Institut entspricht deiner Suche.",
-    "bankNameUnavailable": "Die Liste der Institute konnte nicht geladen werden. Lade die Seite neu."
+    "bankNameUnavailable": "Die Liste der Institute konnte nicht geladen werden. Lade die Seite neu.",
+    "errorToastTitle": "Prüfe {count, plural, one {# Feld} other {# Felder}}, bevor du die Registrierung abschließt",
+    "errorToastMore": "und {count, plural, one {# weiteres Feld} other {# weitere Felder}}",
+    "secondaryFieldLabel": "{label} (Zweitkonto)",
+    "rateLimitTitle": "Zu viele Registrierungsversuche",
+    "rateLimitWait": "Aus Sicherheitsgründen pausiert die Registrierung nach mehreren Versuchen hintereinander. Deine Daten bleiben im Formular: Du kannst es in {minutes, plural, one {# Minute} other {# Minuten}} erneut senden.",
+    "rateLimitUnknown": "Aus Sicherheitsgründen pausiert die Registrierung nach mehreren Versuchen hintereinander. Deine Daten bleiben im Formular: Warte ein paar Minuten und sende es erneut.",
+    "rateLimitReady": "Du kannst die Registrierung erneut senden. Deine Daten bleiben im Formular.",
+    "retryIn": "Erneut in {time}"
   }
 }

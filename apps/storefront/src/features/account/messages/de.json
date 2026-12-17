@@ -218,6 +218,79 @@
     "strikeNoticeDismiss": "Verstanden",
     "workshopWhatsapp": "{workshop} per WhatsApp schreiben",
     "workshopWhatsappMessage": "Hallo {workshop}, ich habe eine Frage zu meinen Paaren der Bestellung {code} bei CalzArte.",
-    "workshopWhatsappPill": "WhatsApp"
+    "workshopWhatsappPill": "WhatsApp",
+    "photoTitle": "Profilfoto",
+    "photoDescription": "JPG, PNG oder WebP bis 5 MB. Wird als Kreis mit 320 px gespeichert.",
+    "photoCurrent": "Dein Profilfoto",
+    "photoChoose": "Foto auswählen",
+    "photoChange": "Foto ändern",
+    "photoDrop": "oder hierher ziehen",
+    "photoRemove": "Foto entfernen",
+    "photoCropHint": "Ziehe das Foto oder nutze die Pfeiltasten; + und − ändern den Zoom.",
+    "photoCropRole": "Fotozuschnitt",
+    "photoCropLabel": "Ausschnitt von {name}",
+    "photoZoom": "Zoom",
+    "photoZoomIn": "Vergrößern",
+    "photoZoomOut": "Verkleinern",
+    "photoRotate": "Um 90 Grad drehen",
+    "photoCancel": "Abbrechen",
+    "photoSave": "Foto speichern",
+    "photoSaving": "Wird gespeichert…",
+    "photoSaved": "Profilfoto gespeichert.",
+    "photoRemoved": "Profilfoto entfernt.",
+    "photoTypeError": "Verwende ein JPG-, PNG- oder WebP-Foto.",
+    "photoSizeError": "Das Foto ist größer als 5 MB. Wähle ein kleineres.",
+    "photoReadError": "Das Foto konnte nicht geöffnet werden. Wähle ein anderes JPG-, PNG- oder WebP-Foto.",
+    "photoSmallError": "Das Foto ist kleiner als 64 Pixel pro Seite. Wähle ein größeres."
+  },
+  "BuyerNotices": {
+    "title": "Hinweise",
+    "bell": "{count, plural, =0 {Hinweise, nichts Neues} one {Hinweise, # neu} other {Hinweise, # neu}}",
+    "unread": "{count, plural, =0 {Keine offenen Hinweise} one {# Hinweis der letzten 14 Tage} other {# Hinweise der letzten 14 Tage}}",
+    "dismissAll": "Alle verwerfen",
+    "dismiss": "Verwerfen: {title}",
+    "hint": "Wische oder schließe einen Hinweis, um den nächsten zu sehen.",
+    "emptyTitle": "Alles erledigt",
+    "emptyBody": "Hier siehst du Änderungen deiner Bestellungen.",
+    "restore": "{count, plural, one {# Hinweis wieder anzeigen} other {# Hinweise wieder anzeigen}}",
+    "error": "Deine Hinweise konnten nicht geladen werden. Prüfe deine Verbindung.",
+    "retry": "Erneut versuchen",
+    "actionPay": "Zur Zahlung",
+    "actionReason": "Nächste Schritte",
+    "actionAppeal": "Prüfen oder Einspruch",
+    "actionOrder": "Bestellung ansehen",
+    "PENDING_PAYMENT": {
+      "title": "Deine Zahlung fehlt",
+      "body": "Bestellung {orderCode} wartet auf die Zahlung an {workshop}."
+    },
+    "PAYMENT_APPROVED": {
+      "title": "{workshop} hat deine Zahlung bestätigt",
+      "body": "Bestellung {orderCode} wird nun vorbereitet."
+    },
+    "PICKING": {
+      "title": "{workshop} bereitet deine Paare vor",
+      "body": "Bestellung {orderCode}. Du wirst beim Versand benachrichtigt."
+    },
+    "SHIPPED": {
+      "title": "{workshop} hat deine Bestellung versandt",
+      "body": "Bestellung {orderCode} ist unterwegs."
+    },
+    "DELIVERED": {
+      "title": "Deine Bestellung von {workshop} wurde zugestellt",
+      "body": "Bestellung {orderCode}. Du kannst deinen Einkauf jetzt bewerten."
+    },
+    "CANCELLED": {
+      "title": "Deine Bestellung von {workshop} wurde storniert",
+      "body": "Sieh dir die Details der Bestellung {orderCode} an."
+    },
+    "REJECTED": {
+      "title": "{workshop} hat deinen Zahlungsbeleg abgelehnt",
+      "body": "Bestellung {orderCode}. Grund: {reason}"
+    },
+    "STRIKE": {
+      "title": "{workshop} hat einen Strike für dein Konto erfasst",
+      "body": "Grund: {reason}"
+    },
+    "quietBell": "Keine neuen Hinweise. Läute die Glocke"
   }
 }

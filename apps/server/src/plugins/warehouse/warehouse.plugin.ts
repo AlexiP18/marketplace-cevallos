@@ -16,13 +16,29 @@ import { WarehouseDispatchDocument } from './entities/warehouse-dispatch-documen
 import { APP_GUARD } from '@nestjs/core';
 import { WarehouseManualPaymentGuard } from './api/warehouse-manual-payment.guard';
 import { WarehouseReservation } from './services/warehouse-reservation';
+import { WarehousePair } from './entities/warehouse-pair.entity';
+import { WarehousePairEvent } from './entities/warehouse-pair-event.entity';
+import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
+import { WarehouseReceptionArea } from './entities/warehouse-reception-area.entity';
+import { WarehousePairService } from './services/warehouse-pair.service';
+import { WarehouseCount } from './entities/warehouse-count.entity';
+import { WarehouseCountScan } from './entities/warehouse-count-scan.entity';
+import { WarehouseControlService } from './services/warehouse-control.service';
+import { WarehouseRelabelService } from './services/warehouse-relabel.service';
+import { WarehouseProductInfoService } from './services/warehouse-product-info.service';
+import { WarehouseReceptionService } from './services/warehouse-reception.service';
+import { WarehouseReceptionResolver } from './api/warehouse-reception.resolver';
+import { WarehouseMoveService } from './services/warehouse-move.service';
+import { WarehouseMoveResolver } from './api/warehouse-move.resolver';
+import { WarehouseControlResolver } from './api/warehouse-control.resolver';
+import { warehouseOrderProcess } from './warehouse-order-process';
 
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
-    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument],
-    providers: [WarehouseService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
+    entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument, WarehousePair, WarehousePairEvent, WarehouseReceipt, WarehouseReceptionArea, WarehouseCount, WarehouseCountScan],
+    providers: [WarehouseService, WarehousePairService, WarehouseControlService, WarehouseRelabelService, WarehouseProductInfoService, WarehouseReceptionService, WarehouseMoveService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
     exports: [WarehouseReservation, WarehouseService],
-    adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver] },
+    adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver, WarehouseControlResolver, WarehouseReceptionResolver, WarehouseMoveResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',
     configuration: config => {
@@ -30,6 +46,8 @@ import { WarehouseReservation } from './services/warehouse-reservation';
         // documents of up to 1 MB (about 1.4 MB as base64); the public Shop API keeps 1 MB.
         const limits: Array<[string, string]> = [[config.apiOptions.shopApiPath || 'shop-api', '1mb'], [config.apiOptions.adminApiPath || 'admin-api', '2mb']];
         config.apiOptions.middleware = [...(config.apiOptions.middleware || []), ...limits.map(([route, limit]) => ({route: '/' + route, beforeListen: true, handler: json({limit})}))];
+        // ECOMM-200: libera los escaneos de alistamiento de un pedido cancelado.
+        config.orderOptions.process = [...(config.orderOptions.process ?? []), warehouseOrderProcess];
         config.authOptions.customPermissions.push(new PermissionDefinition({ name: 'ManageWarehouseDispatch', description: 'Validar pagos y despachar pedidos del almacén' }));
         return config;
     },

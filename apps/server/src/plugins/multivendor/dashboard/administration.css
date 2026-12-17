@@ -1,3 +1,6 @@
+/* ECOMM-216: Vendure solo busca clases de Tailwind en la carpeta `dashboard` de cada plugin; los componentes comunes están aparte. */
+@source "../../shared/dashboard";
+
 /* Public SDK slots only. Role/channel visibility belongs to navigation-scope.css. */
 :root { color-scheme: light; }
 :root.dark {

@@ -20,6 +20,7 @@ import { Asset, Role, SessionService, User } from '@vendure/core';
 import { In } from 'typeorm';
 import { formatEcuadorMobile, whatsappNumber } from '../../shared/ecuador-mobile';
 import { ACTIVE_SALE_STATES, activeSalesBlock, type ActiveSaleAction } from '../active-sales';
+import { WELCOME_STEP_KEYS, welcomeStepsDone, type WelcomeStepKey } from '../welcome-progress';
 import { SellerProfile } from '../entities/seller-profile.entity';
 import { DIGITAL_WALLETS, DigitalWalletEntry, digitalWalletName, isWalletLinkHost, PAYMENT_URL_MAX_LENGTH, safePaymentUrl, WALLET_LINK_DOMAINS } from '../digital-wallets';
 import { FinancialInstitution } from '../entities/financial-institution.entity';
@@ -306,6 +307,74 @@ export class SellerProfileService {
             where: { administrator: { id: administratorId } },
             relations: ['seller', 'channel', 'administrator', 'logo'],
         });
+    }
+
+    /**
+     * ECOMM-195: perfil del taller activo si quien consulta es su dueño. Los usuarios del almacén y el superadministrador
+     * no lo tienen: la guía de bienvenida es para quien configura el taller.
+     */
+    private async ownProfileInActiveChannel(ctx: RequestContext): Promise<SellerProfile | null> {
+        if (!ctx.activeUserId) return null;
+        const administrator = await this.administratorService.findOneByUserId(ctx, ctx.activeUserId);
+        if (!administrator) return null;
+        const profile = await this.findOneByAdministratorId(ctx, administrator.id);
+        return profile && String(profile.channel?.id) === String(ctx.channelId) ? profile : null;
+    }
+
+    /**
+     * ECOMM-195: si se muestra la guía de bienvenida: solo al dueño del taller, hasta que la cierre.
+     * ECOMM-198: también qué pasos de la guía ya están hechos, según los datos del almacén (`steps`, vacío si no es el dueño).
+     */
+    async warehouseWelcome(ctx: RequestContext): Promise<{ show: boolean; businessName: string | null; steps: Array<{ key: WelcomeStepKey; done: boolean }> }> {
+        const profile = await this.ownProfileInActiveChannel(ctx);
+        const done = profile ? await this.welcomeProgress(ctx, profile) : null;
+        return {
+            show: Boolean(profile && !profile.welcomeCompletedAt),
+            businessName: profile?.businessName ?? null,
+            steps: done ? WELCOME_STEP_KEYS.map(key => ({ key, done: done[key] })) : [],
+        };
+    }
+
+    /**
+     * ECOMM-198: consulta de reporte del canal del taller que lee tablas de Envíos, Catálogo y Bodega solo para saber si
+     * cada paso tiene datos; no las modifica (documentada en docs/architecture.md).
+     */
+    private async welcomeProgress(ctx: RequestContext, profile: SellerProfile): Promise<Record<WelcomeStepKey, boolean>> {
+        const [row] = await this.connection.getRepository(ctx, SellerProfile).query(
+            `SELECT EXISTS (SELECT 1 FROM workshop_storefront ws WHERE ws."sellerProfileId" = $2) AS storefront,
+                    EXISTS (SELECT 1 FROM seller_paypal_account pp WHERE pp."channelId" = $1 AND pp."verifiedAt" IS NOT NULL) AS paypal,
+                    (EXISTS (SELECT 1 FROM warehouse_shipping_settings s WHERE s."channelId" = $1)
+                        OR EXISTS (SELECT 1 FROM shipping_carrier c WHERE c."channelId" = $1)) AS shipping,
+                    (EXISTS (SELECT 1 FROM workshop_catalog_value v WHERE v."channelId" = $1)
+                        OR EXISTS (SELECT 1 FROM workshop_size_chart sc WHERE sc."sellerProfileId" = $2)) AS catalog,
+                    EXISTS (SELECT 1 FROM product_variant pv JOIN product_variant_channels_channel pvc ON pvc."productVariantId" = pv.id
+                             WHERE pvc."channelId" = $1 AND pv."deletedAt" IS NULL) AS product,
+                    EXISTS (SELECT 1 FROM stock_level sl JOIN warehouse_shelf sh ON sh."stockLocationId" = sl."stockLocationId"
+                             WHERE sh."channelId" = $1 AND sl."stockOnHand" > 0) AS stock,
+                    EXISTS (SELECT 1 FROM warehouse_user wu WHERE wu."sellerProfileId" = $2) AS team`,
+            [profile.channel.id, profile.id],
+        );
+        const truthy = (value: unknown) => value === true || value === 't' || value === 1;
+        return welcomeStepsDone({
+            profile,
+            storefront: truthy(row?.storefront),
+            paypal: truthy(row?.paypal),
+            shipping: truthy(row?.shipping),
+            catalog: truthy(row?.catalog),
+            product: truthy(row?.product),
+            stock: truthy(row?.stock),
+            team: truthy(row?.team),
+        });
+    }
+
+    /** ECOMM-195: el dueño cerró la guía; no vuelve a abrirse sola (se puede abrir desde «Mi almacén»). */
+    async completeWarehouseWelcome(ctx: RequestContext): Promise<boolean> {
+        const profile = await this.ownProfileInActiveChannel(ctx);
+        if (!profile) return false;
+        if (!profile.welcomeCompletedAt) {
+            await this.connection.getRepository(ctx, SellerProfile).update({ id: profile.id }, { welcomeCompletedAt: new Date() });
+        }
+        return true;
     }
 
     /**

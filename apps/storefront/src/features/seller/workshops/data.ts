@@ -34,7 +34,7 @@ const WORKSHOP_PAGE_SIZE = 100;
 const STOREFRONT_FIELDS = `storefront {
     backgroundType backgroundCss backgroundImage { preview } overlayOpacity textColor
     primaryColor primaryForeground accentColor accentForeground tagline about schedule
-    showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink
+    showAddress showPhone showEmail showWhatsapp showSocial
 }`;
 
 const WorkshopListQuery = parse(`query StorefrontWorkshopList($skip: Int!, $take: Int!) {

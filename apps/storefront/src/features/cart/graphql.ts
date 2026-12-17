@@ -47,6 +47,9 @@ export const AddToCartMutation = graphql(`
     mutation AddToCart($variantId: ID!, $quantity: Int!) {
         addItemToOrder(productVariantId: $variantId, quantity: $quantity) {
             __typename
+            ... on InsufficientStockError {
+                quantityAvailable
+            }
             ... on Order {
                 id
                 code

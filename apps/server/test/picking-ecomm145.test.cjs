@@ -43,7 +43,7 @@ test('ECOMM-145/149: la cámara de alistamiento se cierra al validar; el buscado
     const page = read('src/plugins/warehouse/dashboard/picking-view.tsx');
     // ECOMM-149: la cámara se abre desde el botón de QR de cada pedido, en un diálogo. Desde la revisión del 2026-12-04
     // sigue abierta hasta validar todos los pares del pedido (antes se cerraba con cada par).
-    assert.match(page, /<CodeScanner kinds=\{\['qr'\]\} continuous autoStart rejectedText=\{rejected\} onCode=\{value => scan\(scanning, value\)\}/);
+    assert.match(page, /<CodeScanner continuous autoStart rejectedText=\{rejected\} onCode=\{value => scan\(scanning, value\)\}/);
     assert.doesNotMatch(page, /<CodeScanner[^>]*closeOnSuccess/, 'un par validado no cierra el modal');
     assert.match(page, /const scanningDone = Boolean\(scanning\) && pickComplete\(scanning\);/);
     assert.match(page, /if \(!scanningDone\) return;\s*const timer = window\.setTimeout\(\(\) => setScanningId\(''\), 900\);/);

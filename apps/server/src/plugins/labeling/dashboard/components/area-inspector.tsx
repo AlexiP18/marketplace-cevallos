@@ -1,4 +1,6 @@
+import type { barcodeFit, barcodeShares } from '../../shared/barcode-size';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import type { RefObject } from 'react';
 import { isImageField, validLabelLink, type LabelField } from '../../shared/label-fields';
 import {
@@ -11,6 +13,7 @@ import {
     type GridArea,
     type Rotation,
 } from '../labeling-model';
+import { textSizeWithin } from '../area-layout';
 
 export function AreaInspector({
     areaPanel,
@@ -22,6 +25,9 @@ export function AreaInspector({
     onReplaceSelectedImage,
     onUpdateSelectedArea,
     onRemoveSelectedArea,
+    onMoveSelectedArea,
+    barcodeSize = null,
+    onGrowBarcode,
 }: {
     areaPanel: RefObject<HTMLDivElement | null>;
     selectedArea: GridArea;
@@ -32,13 +38,29 @@ export function AreaInspector({
     onReplaceSelectedImage: (file?: File) => void;
     onUpdateSelectedArea: (update: Partial<AreaStyle> & { text?: string; image?: string; field?: LabelField; link?: string }) => void;
     onRemoveSelectedArea: () => void;
+    /** ECOMM-206: mueve el área una celda; alternativa al arrastre con el mouse. */
+    onMoveSelectedArea: (columns: number, rows: number) => void;
+    /** ECOMM-208 y ECOMM-217: el código de barras del área elegida en la hoja sugerida, y qué parte de la etiqueta ocupa. */
+    barcodeSize?: { size: ReturnType<typeof barcodeFit>; share: ReturnType<typeof barcodeShares> } | null;
+    /** ECOMM-217: agranda el área hasta el mínimo legible. */
+    onGrowBarcode?: () => void;
 }) {
+    const measure = (value: number) => new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 }).format(value);
+    // ECOMM-206: el tamaño de texto no pasa del que entra en el área; un valor guardado mayor se avisa.
+    const maxTextMm = selectedTextSizing?.maxMm ?? 30;
+    const textTooBig = selectedArea.textSizeMm !== null && selectedArea.textSizeMm > maxTextMm;
     return (
         <div ref={areaPanel} className="scroll-mt-4 rounded-md border p-4 text-sm" data-area-panel>
             <div className="font-medium">{areaLabel(selectedArea)}</div>
             <p className="text-xs text-muted-foreground">
                 Columnas {selectedArea.fromColumn + 1} a {selectedArea.toColumn + 1} · filas {selectedArea.fromRow + 1} a {selectedArea.toRow + 1}
             </p>
+            {barcodeSize && <div role={barcodeSize.size.readable ? 'status' : 'alert'} data-barcode-size className={`mt-2 space-y-1 rounded-md border px-3 py-2 text-xs ${barcodeSize.size.readable ? 'border-border bg-muted/40 text-muted-foreground' : 'border-destructive/50 bg-destructive/10 text-destructive'}`}>
+                <p><strong className="font-medium">{barcodeSize.size.readable ? 'Lo lee una pistola 1D.' : 'Muy chico para una pistola 1D.'}</strong> Ocupa el {barcodeSize.share.width} % del ancho y el {barcodeSize.share.height} % del alto de la etiqueta; el mínimo es {barcodeSize.share.minWidth} % y {barcodeSize.share.minHeight} %.</p>
+                {barcodeSize.size.readable
+                    ? <p>En una hoja A4 de {barcodeSize.share.columns} × {barcodeSize.share.rows} mide {measure(barcodeSize.size.width)} × {measure(barcodeSize.size.height)} mm. Al imprimir cambia con la hoja, sin bajar del mínimo legible.</p>
+                    : onGrowBarcode && <Button type="button" size="sm" variant="outline" className="text-foreground" onClick={onGrowBarcode}>Agrandar al mínimo</Button>}
+            </div>}
             <Tabs
                 key={`${selectedArea.id}-${isTextArea(selectedArea)}`}
                 value={areaTab === 'texto' && !isTextArea(selectedArea) ? 'area' : areaTab}
@@ -51,6 +73,17 @@ export function AreaInspector({
                     {isTextArea(selectedArea) && <TabsTrigger value="texto">Texto</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="area" className="mt-3 space-y-3">
+                    <div data-area-move>
+                        <p className="text-xs">Posición</p>
+                        <p className="text-xs text-muted-foreground">Arrastra el área en el lienzo o muévela una celda con estos botones.</p>
+                        <div className="mt-1 grid grid-cols-4 gap-1">
+                            {([[-1, 0, 'Mover a la izquierda', ArrowLeft], [0, -1, 'Mover arriba', ArrowUp], [0, 1, 'Mover abajo', ArrowDown], [1, 0, 'Mover a la derecha', ArrowRight]] as const).map(([columns, rows, label, Icon]) => (
+                                <Button key={label} type="button" size="sm" variant="outline" aria-label={label} title={`${label} (Alt + flecha)`} onClick={() => onMoveSelectedArea(columns, rows)}>
+                                    <Icon className="size-4" aria-hidden="true" />
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
                     <label className="block text-xs">
                         Margen exterior (unidades)
                         <input
@@ -258,6 +291,7 @@ export function AreaInspector({
                                 }
                                 className="mt-1 h-9 w-full rounded-md border px-2"
                             />
+                            {barcodeSize?.size.readable && <span className="mt-1 block text-muted-foreground">{barcodeSize.size.minScale < 100 ? `Por debajo de ${barcodeSize.size.minScale} % no se achica más: es el mínimo legible.` : 'Está en el mínimo legible: no se achica más.'}</span>}
                         </label>
                     )}
                 </TabsContent>
@@ -293,19 +327,28 @@ export function AreaInspector({
                                 <input
                                     type="number"
                                     min="0.5"
-                                    max="30"
+                                    max={maxTextMm}
                                     step="0.5"
                                     value={selectedArea.textSizeMm ?? selectedTextSizing?.automaticMm ?? 0.5}
                                     onChange={event =>
                                         onUpdateSelectedArea({
-                                            textSizeMm: event.target.value === '' ? null : Math.max(0.5, Math.min(30, Number(event.target.value) || 0.5)),
+                                            textSizeMm: event.target.value === '' ? null : textSizeWithin(Number(event.target.value) || 0.5, maxTextMm),
                                         })
                                     }
-                                    className="mt-1 h-9 w-full rounded-md border px-2"
+                                    aria-describedby="area-text-size-max"
+                                    aria-invalid={textTooBig || undefined}
+                                    className={`mt-1 h-9 w-full rounded-md border px-2 ${textTooBig ? 'border-destructive' : ''}`}
+                                    data-text-size
                                 />
                             </label>
+                            {textTooBig && (
+                                <div role="status" className="space-y-1 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs">
+                                    <p>Este tamaño no entra en el área: el texto se cortaría. El máximo es {maxTextMm} unidades.</p>
+                                    <Button type="button" size="sm" variant="outline" onClick={() => onUpdateSelectedArea({ textSizeMm: maxTextMm })}>Ajustar al máximo</Button>
+                                </div>
+                            )}
                             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span>Tamaño recomendado: {selectedTextSizing?.maxMm ?? 30} unidades</span>
+                                <span id="area-text-size-max">Máximo para esta área: {maxTextMm} unidades</span>
                                 <Button type="button" size="sm" variant={selectedArea.textSizeMm === null ? 'secondary' : 'outline'} onClick={() => onUpdateSelectedArea({ textSizeMm: null })}>
                                     Automático
                                 </Button>

@@ -3,7 +3,7 @@ import {Suspense} from 'react';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/platform/i18n/navigation';
-import { CheckCircle } from 'lucide-react';
+import { Envelope } from '@/components/ui/envelope';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
 import {ResendVerification} from '../verify/resend-verification';
@@ -26,9 +26,8 @@ async function VerifyPendingContent({searchParams}: {searchParams: Promise<Recor
     return (
         <Card>
             <CardContent className="pt-6 space-y-4">
-                <div className="flex justify-center">
-                    <CheckCircle className="h-16 w-16 text-green-600" />
-                </div>
+                {/* ECOMM-213: el sobre se abre una vez; lo que dice la carta también está en el texto. */}
+                <Envelope title={t('letter.verifyTitle')} message={t('letter.verifyBody')} from={t('letter.from')} openLabel={t('letter.open')} closeLabel={t('letter.close')}/>
                 <div className="space-y-2 text-center">
                     <h1 className="text-2xl font-bold">{t('pending.title')}</h1>
                     <p className="text-muted-foreground">

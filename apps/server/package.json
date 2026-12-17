@@ -42,7 +42,10 @@
     "test:coupons": "node test/run-isolated.cjs coupons.integration.ts",
     "test:reputation-cases": "node test/run-isolated.cjs reputation-cases.integration.ts",
     "test:partial-cancellation": "node test/run-isolated.cjs partial-cancellation.integration.ts",
-    "test:community-dispatch": "node test/run-isolated.cjs community-dispatch.integration.ts"
+    "test:community-dispatch": "node test/run-isolated.cjs community-dispatch.integration.ts",
+    "test:warehouse-pairs": "node test/run-isolated.cjs warehouse-pairs.integration.ts",
+    "test:warehouse-control": "node test/run-isolated.cjs warehouse-control.integration.ts",
+    "test:warehouse-relabel": "node test/run-isolated.cjs warehouse-relabel.integration.ts"
   },
   "dependencies": {
     "@formepdf/core": "0.25.0",
@@ -58,6 +61,7 @@
     "bwip-js": "^4.11.4",
     "canvas": "^3.2.3",
     "dotenv": "18.0.4",
+    "driver.js": "^1.14.0",
     "fabric": "^5.3.0",
     "handlebars": "4.7.10",
     "ioredis": "^5.11.1",

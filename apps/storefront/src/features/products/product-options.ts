@@ -89,10 +89,14 @@ export function toggleOption(selectedOptions: Record<string, string>, groupId: s
 
 /**
  * ECOMM-171: reemplaza el `stockLevel` guardado en caché por el consultado al momento. Una variante que ya no aparece
- * en la consulta (se quitó de la tienda) se marca agotada; sin consulta se deja lo que había.
+ * en la consulta (se quitó de la tienda) se marca agotada; sin consulta se deja lo que había y no se conoce el número de pares.
  */
-export function withLiveStock<T extends {id: string; stockLevel: string}>(variants: T[], live: Array<{id: string; stockLevel: string}> | null | undefined): T[] {
+export function withLiveStock<T extends {id: string; stockLevel: string}>(variants: T[], live: Array<{id: string; stockLevel: string; saleableQuantity?: number | null}> | null | undefined): Array<T & {saleableQuantity?: number | null}> {
     if (!live) return variants;
-    const levels = new Map(live.map(variant => [String(variant.id), variant.stockLevel]));
-    return variants.map(variant => ({...variant, stockLevel: levels.get(String(variant.id)) ?? 'OUT_OF_STOCK'}));
+    const levels = new Map(live.map(variant => [String(variant.id), variant]));
+    // ECOMM-225: con los pares vendibles, la ficha limita el contador de cantidad.
+    return variants.map(variant => {
+        const found = levels.get(String(variant.id));
+        return {...variant, stockLevel: found?.stockLevel ?? 'OUT_OF_STOCK', saleableQuantity: found ? found.saleableQuantity ?? null : 0};
+    });
 }

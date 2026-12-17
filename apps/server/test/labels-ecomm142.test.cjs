@@ -98,7 +98,8 @@ test('ECOMM-142: el PDF dibuja una vez cada variante, emite los códigos en lote
     const service = new LabelPdfService(
         { getRepository: () => ({ findOne: async () => ({ businessName: 'Wonderland', contactPhone: '099 123 4567', adminEmail: 'v@w.ec', slug: 'wonderland', socialLinks: {}, logo: null }) }) },
         { findOne: async (_ctx, id) => ({ ...variant, id, options: [{ name: '38', group: { code: 'calzado-talla' }, translations: [] }] }) },
-        { issueMany: async (_ctx, variantId, batch, from, count) => { issued.push([variantId, from, count]); return Array.from({ length: count }, (_, index) => `SBX1:${from + index}`); }, complete: async () => {} },
+        // ECOMM-207: el PDF pide también el código de barras de cada caja.
+        { issueLabels: async (_ctx, variantId, batch, from, count) => { issued.push([variantId, from, count]); return Array.from({ length: count }, (_, index) => ({ code: `SBX1:${from + index}`, barcode: `SBC${String(from + index).padStart(12, '0')}` })); }, complete: async () => {}, markPrinted: async () => {}, markBatchesPrinted: async () => {} },
         { assetOptions: { assetStorageStrategy: { readFileToBuffer: async () => { throw new Error('sin imágenes'); } } } },
         { privateFiles: os.tmpdir(), storefrontUrl: 'https://tienda.ec' },
     );
@@ -119,10 +120,12 @@ test('ECOMM-142: el PDF dibuja una vez cada variante, emite los códigos en lote
 });
 
 test('ECOMM-142: la plantilla rechaza un QR de enlace sin https y una variable desconocida', async () => {
-    const service = new LabelPdfService({}, { findOne: async () => ({}) }, {}, {}, { privateFiles: os.tmpdir() });
+    // ECOMM-208: Etiquetas imprime cajas de Bodega (`pairPrint`); la variante tiene una.
+    const service = new LabelPdfService({}, { findOne: async () => ({}) }, { pairCount: async () => 1 }, {}, { privateFiles: os.tmpdir() });
     const ctx = { userHasAllPermissions: permissions => !permissions.includes('SuperAdmin') };
-    const base = { layout: { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 }, items: [{ variantId: '1', quantity: 1 }] };
-    const make = data => ({ ...base, draft: { name: 'x', widthMm: 60, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'group', data }] }) } });
+    const base = { layout: { paper: 'a4', columns: 1, rows: 1, marginTopMm: 0, marginRightMm: 0, marginBottomMm: 0, marginLeftMm: 0 }, items: [{ variantId: '1', quantity: 1 }], pairPrint: { onlyUnprinted: true } };
+    // ECOMM-205: el diseño lleva también las variables obligatorias (QR de alistamiento y código de barras).
+    const make = data => ({ ...base, draft: { name: 'x', widthMm: 60, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'group', data }, { type: 'group', data: { field: 'qr' } }, { type: 'group', data: { field: 'barcode' } }] }) } });
     await assert.rejects(service.validate(ctx, make({ field: 'qrLink', link: 'http://x.ec' })), /https/);
     await assert.rejects(service.validate(ctx, make({ field: 'contrasena' })), /variable desconocida/);
     await service.validate(ctx, make({ field: 'qrLink', link: 'https://x.ec' }));
@@ -130,14 +133,15 @@ test('ECOMM-142: la plantilla rechaza un QR de enlace sin https y una variable d
 
 test('ECOMM-142: el editor tiene Editar y Eliminar junto a Guardar plantilla, pestañas y barra de avance', () => {
     const page = read('src/plugins/labeling/dashboard/labeling-page.tsx');
-    assert.match(page, /\{selectedArea && <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick=\{\(\) => editSelectedArea\(\)\}>[\s\S]*Editar área<\/Button><Button[^>]*onClick=\{removeSelectedArea\}>[\s\S]*Eliminar área<\/Button><\/div>\}/);
+    // ECOMM-199: son botones de solo ícono en la barra del lienzo, junto al zoom.
+    assert.match(page, /aria-label="Editar área"[^>]*onClick=\{\(\) => editSelectedArea\(\)\}[^>]*data-area-edit/);
+    assert.match(page, /aria-label="Eliminar área"[^>]*onClick=\{removeSelectedArea\}[^>]*data-area-delete/);
     // ECOMM-168: «Guardar plantilla» pasó al pie del modal del editor.
-    // Revisión del 2026-12-04: «Guardar plantilla» sin el QR muestra el aviso sobre el lienzo y no guarda (el servidor
-    // también lo rechaza, ver labels-ecomm168); los grupos de variables van en acordeones.
+    // Revisión del 2026-12-04: «Guardar plantilla» sin el QR avisa y no guarda (el servidor también lo rechaza, ver
+    // labels-ecomm168); los grupos de variables van en acordeones. ECOMM-206: el aviso es un mensaje flotante.
     assert.match(page, /<DialogFooter[\s\S]*<Button disabled=\{busy\} onClick=\{requestSave\}>Guardar plantilla/);
-    assert.match(page, /function requestSave\(\) \{\s+if \(!hasPickingQr\) \{ setSaveAttempted\(true\); return; \}\s+void save\(\);/);
-    assert.match(page, /\{saveAttempted && !hasPickingQr && <div role="alert"[^>]*data-picking-qr-missing>/, 'el aviso solo tras pulsar Guardar');
-    assert.match(page, /useEffect\(\(\) => \{ if \(editorOpen\) setSaveAttempted\(false\); \}, \[editorOpen\]\);/);
+    assert.match(page, /function requestSave\(\) \{\s+if \(warnMissingCodes\(\)\) return;\s+void save\(\);/, 'el aviso solo tras pulsar Guardar');
+    assert.match(page, /const missing = \[!hasPickingQr && 'QR de alistamiento', !hasBarcode && 'Código de barras'\]/);
     assert.match(page, /LABEL_FIELD_GROUPS\.filter\(group => group\.id !== 'GENERAL'\)\.map\(group => <AccordionItem/);
     assert.match(page, /role="progressbar"/);
     assert.match(page, /progress => \{ if \(active\) setPdfProgress\(progress\); \}/);

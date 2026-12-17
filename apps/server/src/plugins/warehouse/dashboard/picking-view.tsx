@@ -1,8 +1,9 @@
 import { api, Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, PermissionGuard, useChannel, useQueryClient } from '@vendure/dashboard';
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Footprints, MapPin, Phone, QrCode, Search, UserRound, XCircle } from 'lucide-react';
+import { CalendarDays, Check, MapPin, Phone, QrCode, Search, UserRound, XCircle } from 'lucide-react';
 import { matchesPickOrder, PICK_STATUS_LABELS, pickComplete, pickDate, pickSummary, pickTarget, sortPickOrders, type PickStatus } from './pick-orders';
 import { CodeScanner } from '../../shared/dashboard/code-scanner';
+import { ShoeThumb } from './product-info';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import {
     fieldClass,
@@ -24,14 +25,6 @@ const STATUS_STYLES: Record<PickStatus, string> = {
 
 type PickLine = PickOrder['lines'][number];
 const lineName = (line: PickLine) => `${line.productName || line.sku}${line.productCode ? ` (${line.productCode})` : ''}`;
-
-/** ECOMM-169: foto del calzado; sin foto (o si no carga), un icono del mismo tamaño. */
-function ShoeThumb({ src, alt, size = 'md' }: { src?: string | null; alt: string; size?: 'sm' | 'md' | 'lg' }) {
-    const [failed, setFailed] = useState(false);
-    const box = size === 'sm' ? 'size-8' : size === 'lg' ? 'size-16' : 'size-11';
-    if (!src || failed) return <span className={`grid ${box} shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground`} role="img" aria-label={`${alt} (sin foto)`}><Footprints className="size-4" aria-hidden="true" /></span>;
-    return <img src={`${src}${src.includes('?') ? '&' : '?'}preset=thumb`} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`${box} shrink-0 rounded-md border bg-white object-contain p-0.5`} data-shoe-photo />;
-}
 
 /** ECOMM-180: talla, color, capellada y suela del par, cada uno con su nombre, para identificarlo en la percha. */
 const ATTRIBUTE_LABELS = [['talla', 'Talla'], ['color', 'Color'], ['capellada', 'Capellada'], ['suela', 'Suela']] as const;
@@ -68,6 +61,7 @@ function ScanList({ order, fixed }: { order: PickOrder; fixed: { lineId: string;
                                 ? <span className="inline-flex items-center gap-1 font-medium text-green-700 dark:text-green-400"><Check className="size-3.5" aria-hidden="true" />Completo</span>
                                 : <span className="font-medium tabular-nums">{line.scanned} de {line.quantity} pares</span>}
                             {!done && shelves.length > 0 && <span className="text-muted-foreground">Percha {shelves.join(', ')}</span>}
+                            {!done && <PositionHint line={line} />}
                             {isFixed && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 font-medium text-primary">Percha fijada</span>}
                         </p>
                     </div>
@@ -75,6 +69,16 @@ function ScanList({ order, fixed }: { order: PickOrder; fixed: { lineId: string;
             })}
         </ul>
     </section>;
+}
+
+/**
+ * ECOMM-205: nivel y columna donde hay cajas libres de la variante (en orden de recorrido), con las que están por
+ * reubicar marcadas con texto, no solo con color.
+ */
+function PositionHint({ line, shelfId }: { line: PickLine; shelfId?: string }) {
+    const positions = (line.positions ?? []).filter(position => position.code && (!shelfId || position.shelfId === shelfId)).slice(0, 4);
+    if (!positions.length) return null;
+    return <span className="block text-xs font-normal text-muted-foreground" data-pick-positions>{positions.map(position => `${shelfId ? '' : `${position.shelfCode} `}${position.code} (${position.pairs})${position.relocation ? ', por reubicar' : ''}`).join(' · ')}</span>;
 }
 
 /** ECOMM-149: quién compró, cuándo y cuánto falta, en la cabecera del modal de escaneo. */
@@ -155,6 +159,8 @@ function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmi
             <Button type="button" onClick={onCamera} disabled={summary.status === 'READY' || summary.status === 'BLOCKED'}><QrCode className="mr-1 size-4" />Escanear con la cámara</Button>
         </CardHeader>
         <CardContent className="space-y-4">
+            {order.lines.filter(line => (line.relocationPending ?? 0) > 0 && line.scanned < line.quantity).map(line => <p key={`relocation-${line.id}`} role="status" className="rounded-md border border-amber-500/60 bg-amber-500/10 p-3 text-sm" data-relocation-warning>
+                <strong>{line.sku}:</strong> {line.relocationPending === 1 ? '1 caja de esta variante está por reubicar' : `${line.relocationPending} cajas de esta variante están por reubicar`} (volvieron de un pedido cancelado). Puede que no esté en su posición; búscala también en la zona de despacho.</p>)}
             {order.lines.filter(line => line.unlocated > 0).map(line => <p key={line.id} role="alert" className="rounded-md bg-amber-100 p-3 text-sm text-amber-950 dark:bg-amber-950/50 dark:text-amber-200">{line.sku}: {line.unlocated} pares reservados sin percha activa. El administrador debe regularizar esta reserva antes del alistamiento y despacho.</p>)}
             <div className="overflow-x-auto rounded-md border">
                 <table className="w-full min-w-[620px] text-sm">
@@ -172,6 +178,7 @@ function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmi
                                         <span>{shelf.code}</span>
                                         <span className={`text-xs ${isFixed ? 'text-primary' : 'text-muted-foreground'}`}>{isFixed ? '(fijada)' : '(fijar)'}</span>
                                     </button>}
+                                {!done && <PositionHint line={line} shelfId={shelf.shelfId} />}
                             </td>
                             <td className="p-2 text-right">{shelf.quantity}</td>
                             <td className="p-2 text-right">{shelf.scanned}</td>
@@ -182,7 +189,7 @@ function PickDetail({ order, fixed, onFix, code, onCode, busy, rejected, onSubmi
             </div>
             <p className="text-xs text-muted-foreground">Cada QR se asigna solo a la percha pendiente de su variante. Para fijar otra percha, pulsa su botón de percha.</p>
             <form onSubmit={event => { event.preventDefault(); onSubmit(); }} className="flex gap-2">
-                <input className={fieldClass} value={code} onChange={event => onCode(event.target.value)} placeholder="QR individual de la caja (lector conectado)" aria-label="Código QR leído" />
+                <input className={fieldClass} value={code} onChange={event => onCode(event.target.value)} placeholder="QR o código de barras de la caja (lector conectado)" aria-label="Código de la caja leído" />
                 <Button type="submit" disabled={busy || !code.trim()}>Validar</Button>
             </form>
             {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200"><XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}</p>}
@@ -228,7 +235,13 @@ export function PickingView() {
             const found = await lookupScan(value);
             const target = pickTarget(order, found.variantId, order.id === selected?.id ? fixed : null);
             if (!target) throw new Error(`${found.sku} (${found.variantName}) no corresponde a un par pendiente del pedido ${order.code}.`);
-            const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string } };
+            // ECOMM-200: con un QR de par, el servidor usa la percha donde está registrado; shelfId solo cuenta para etiquetas anteriores.
+            const response = await api.mutate(scanMutation, { input: { orderLineId: target.lineId, shelfId: target.shelfId, code: value } }) as { scanWarehousePair: { scanned: number; expected: number; shelfCode: string; repeated?: boolean | null } };
+            if (response.scanWarehousePair.repeated) {
+                showActionToast(`Ese par ya estaba validado en ${response.scanWarehousePair.shelfCode}; no se contó dos veces.`, 'success');
+                setCode('');
+                return true;
+            }
             const done = response.scanWarehousePair.scanned >= response.scanWarehousePair.expected;
             // ECOMM-149: el modal de escaneo se cierra solo cuando el pedido completo queda alistado.
             const summary = pickSummary(order);
@@ -279,7 +292,7 @@ export function PickingView() {
                 {/* ECOMM-169: a la izquierda la cámara; a la derecha (debajo en el celular), los zapatos por escanear con su foto. */}
                 {scanning && <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
                     <div className="min-w-0 space-y-3">
-                        <CodeScanner kinds={['qr']} continuous autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} label="Abrir la cámara" hint="Apunta a cada caja; la cámara sigue abierta hasta completar el pedido" />
+                        <CodeScanner continuous autoStart rejectedText={rejected} onCode={value => scan(scanning, value)} manual={false} label="Abrir la cámara" hint="Apunta a cada caja; la cámara sigue abierta hasta completar el pedido" />
                         {rejected && <p role="alert" className="flex items-start gap-2 rounded-md border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-500 dark:bg-red-950/50 dark:text-red-200" data-pick-rejected>
                             <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />{rejected}
                         </p>}

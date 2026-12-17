@@ -1,4 +1,9 @@
-/** Enlaces de contacto de un taller, construidos solo con datos válidos (sin dependencias, probado en tests/seller). */
+/**
+ * Enlaces de contacto de un taller, construidos solo con datos válidos (probado en tests/seller). Solo depende de
+ * `lib/whatsapp-link.mjs`, que en desarrollo puede llevar WhatsApp a la bandeja local (ECOMM-194).
+ */
+import {whatsappHref} from '../../../lib/whatsapp-link.mjs';
+
 export interface WorkshopSocialLinks {
     facebook?: string | null;
     instagram?: string | null;
@@ -43,7 +48,7 @@ export function workshopContactLinks(contactPhone: string | null | undefined, so
     const phone = ecuadorPhoneDigits(contactPhone);
     if (phone) links.push({kind: 'phone', href: `tel:+${phone}`, label: (contactPhone ?? '').trim()});
     const whatsapp = ecuadorPhoneDigits(social?.whatsapp);
-    if (whatsapp) links.push({kind: 'whatsapp', href: `https://wa.me/${whatsapp}`, label: (social?.whatsapp ?? '').trim()});
+    if (whatsapp) links.push({kind: 'whatsapp', href: whatsappHref(whatsapp), label: (social?.whatsapp ?? '').trim()});
     for (const kind of ['facebook', 'instagram', 'tiktok', 'website'] as const) {
         const href = safeHttpsUrl(social?.[kind]);
         if (href) links.push({kind, href, label: new URL(href).hostname.replace(/^www\./, '')});
@@ -61,28 +66,10 @@ export interface ProductWhatsappContact {
 /** Enlace `wa.me` con el mensaje ya escrito; null si el número no es un celular de Ecuador en formato internacional. */
 export function productWhatsappHref(whatsapp: string | null | undefined, message: string): string | null {
     if (!whatsapp || !/^5939\d{8}$/.test(whatsapp)) return null;
-    return `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`;
+    return whatsappHref(whatsapp, message);
 }
 
-const MAPS_HOSTS = new Set(['maps.google.com', 'maps.google.com.ec', 'maps.app.goo.gl']);
-const GOOGLE_HOSTS = new Set(['google.com', 'www.google.com', 'google.com.ec', 'www.google.com.ec']);
-
-/** Enlace de Google Maps del taller (ECOMM-76): solo https y dominios de Google Maps, igual que valida el servidor. */
-export function safeGoogleMapsUrl(value: string | null | undefined): string | null {
-    const raw = (value ?? '').trim();
-    if (!raw || raw.length > 500) return null;
-    try {
-        const url = new URL(raw);
-        if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
-        const host = url.hostname.toLowerCase();
-        const ok = MAPS_HOSTS.has(host)
-            || (GOOGLE_HOSTS.has(host) && (url.pathname === '/maps' || url.pathname.startsWith('/maps/')))
-            || (host === 'goo.gl' && url.pathname.startsWith('/maps'));
-        return ok ? url.toString() : null;
-    } catch {
-        return null;
-    }
-}
+export { safeGoogleMapsUrl } from './google-maps';
 
 /** Talla y pares de una curva mayorista (ECOMM-83). */
 export interface CurvePair {

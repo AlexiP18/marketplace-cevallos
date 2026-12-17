@@ -2,9 +2,11 @@
 
 import {primeFeedback, playFeedback} from '@/features/shopping/preferences';
 import {SaveProductButton} from '@/features/shopping/widgets';
-import {safeHtml} from '@/lib/safe-html';
+import {ProductDescription} from '@/features/products/components/product-description';
+import {clampQuantity, MAX_ORDER_QUANTITY, orderLimit, quantityInCart} from '@/features/products/order-quantity';
+import {catalogCart} from '@/features/catalog/actions';
 
-import {useEffect, useMemo, useState, useTransition} from 'react';
+import {useEffect, useMemo, useRef, useState, useTransition} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {usePathname, useRouter} from '@/platform/i18n/navigation';
 import {Button} from '@/components/ui/button';
@@ -16,7 +18,7 @@ import {optionGroupKind, swatchBackground, swatchColors, type OptionColor, type 
 import {addToCart} from '@/features/products/add-to-cart';
 import {useLoginRequired} from '@/features/authentication/login-required';
 import {toast} from 'sonner';
-import {useQueryClient} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {Price} from '@/features/pricing/price';
 import {useLocale, useTranslations} from 'next-intl';
 import {SizeGuidePanel} from '@/features/products/size-guide-panel';
@@ -37,6 +39,8 @@ interface ProductInfoProps {
             sku: string;
             priceWithTax: number;
             stockLevel: string;
+            /** ECOMM-225: pares que se pueden comprar ahora; sin dato, el servidor valida al agregar. */
+            saleableQuantity?: number | null;
             options: Array<{
                 id: string;
                 code: string;
@@ -128,19 +132,30 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
         [product.variants, product.optionGroups, selectedOptions],
     );
 
-    const clearSelection = () => {
+    /** `replace`: tras agregar al carrito no se deja en el historial una entrada con la selección anterior (ECOMM-241). */
+    const clearSelection = (mode: 'push' | 'replace' = 'push') => {
         setSelectedOptions({});
         const params = new URLSearchParams(currentSearchParams);
         product.optionGroups.forEach((group) => params.delete(group.code));
         const query = params.toString();
-        router.push(query ? `${pathname}?${query}` : pathname, {scroll: false});
+        router[mode](query ? `${pathname}?${query}` : pathname, {scroll: false});
     };
+    const optionsRef = useRef<HTMLDivElement>(null);
+    const addButtonRef = useRef<HTMLButtonElement>(null);
 
     const [quantity, setQuantity] = useState(1);
 
     useEffect(() => {
         setQuantity(1);
     }, [selectedVariant?.id]);
+
+    // ECOMM-225: el contador no pasa de los pares que quedan, descontando los que ya están en el carrito.
+    const cart = useQuery({queryKey: ['catalog-cart'], queryFn: catalogCart});
+    const inCart = quantityInCart(cart.data?.lines, selectedVariant?.id);
+    const limit = orderLimit(selectedVariant?.saleableQuantity, inCart);
+    useEffect(() => {
+        setQuantity(current => clampQuantity(current, limit.remaining));
+    }, [limit.remaining]);
 
     const handleOptionChange = (groupId: string, optionId: string) => {
         const deselecting = selectedOptions[groupId] === optionId;
@@ -163,7 +178,9 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
     };
 
     const handleAddToCart = async () => {
-        if (!selectedVariant) return;
+        if (!selectedVariant || isPending) return;
+        // ECOMM-241: se mira antes de esperar la respuesta; el botón conserva el foco mientras agrega.
+        const hadFocus = document.activeElement === addButtonRef.current;
 
         primeFeedback();
         startTransition(async () => {
@@ -171,6 +188,14 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
 
             if (!result.success && result.requiresLogin) {
                 requireLogin();
+                return;
+            }
+            if (result.success && result.limited) {
+                // ECOMM-225: quedaban menos pares de los pedidos; Vendure agregó los que había.
+                void queryClient.invalidateQueries({queryKey: ['catalog-cart']});
+                playFeedback('error');
+                toast.warning(t('limitedTitle', {count: result.limited}), {description: t('limitedDescription', {count: result.limited, name: product.name})});
+                router.refresh();
                 return;
             }
             if (result.success) {
@@ -181,6 +206,10 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                 toast.success(t('addedToCartMessage'), {
                     description: t('addedToCartDescription', {name: product.name}),
                 });
+                // ECOMM-241: agregado el par, las características se limpian para armar la siguiente selección. El botón
+                // queda desactivado sin selección: si tenía el foco, este pasa a las características y no se pierde.
+                clearSelection('replace');
+                if (hadFocus) window.requestAnimationFrame(() => optionsRef.current?.focus());
 
                 // Reset the added state after 2 seconds
                 setTimeout(() => setIsAdded(false), 2000);
@@ -196,7 +225,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
     };
 
     const isInStock = selectedVariant && selectedVariant.stockLevel !== 'OUT_OF_STOCK';
-    const canAddToCart = selectedVariant && isInStock;
+    const canAddToCart = selectedVariant && isInStock && limit.remaining > 0;
     const displayPrice = selectedVariant?.priceWithTax ?? (product.variants.length ? Math.min(...product.variants.map(v => v.priceWithTax)) : null);
 
     return (
@@ -215,13 +244,11 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             <Separator />
 
             {/* Product Description */}
-            <div className="product-description max-w-none text-sm leading-relaxed text-muted-foreground">
-                <div dangerouslySetInnerHTML={{__html: safeHtml(product.description)}}/>
-            </div>
+            <ProductDescription html={product.description}/>
 
             {/* Option Groups */}
             {product.optionGroups.length > 0 && (
-                <div className="space-y-5">
+                <div ref={optionsRef} tabIndex={-1} aria-label={t('optionsRegion')} data-product-options className="space-y-5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
                     {product.optionGroups.map((group) => (
                         <fieldset key={group.id} className="min-w-0 space-y-3">
                             <legend className="flex items-center gap-2 text-base font-semibold">
@@ -304,7 +331,7 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             )}
 
             {Object.keys(selectedOptions).length > 0 && product.optionGroups.length > 1 && (
-                <Button type="button" variant="link" size="sm" className="h-auto gap-1.5 px-0" onClick={clearSelection}>
+                <Button type="button" variant="link" size="sm" className="h-auto gap-1.5 px-0" onClick={() => clearSelection()}>
                     <RotateCcw className="size-4" aria-hidden="true"/>
                     {t('clearSelection')}
                 </Button>
@@ -313,10 +340,12 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
             {/* Stock Status */}
             {selectedVariant && (
                 <div className="text-sm">
-                    {isInStock ? (
+                    {isInStock && limit.cartHasAll ? (
+                        <p className="font-medium" role="status" data-cart-has-all>{t('cartHasAll', {count: inCart})}</p>
+                    ) : isInStock ? (
                         <span className="inline-flex items-center gap-1.5 font-medium text-green-700 dark:text-green-400">
                             <span className="h-2 w-2 rounded-full bg-green-700 dark:bg-green-400" />
-                            {t('inStock')}
+                            {limit.few ? t('fewLeft', {count: limit.remaining}) : t('inStock')}
                         </span>
                     ) : (
                         <span className="inline-flex items-center gap-1.5 text-destructive font-medium">
@@ -348,17 +377,20 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('increaseQuantity')}
-                            disabled={!canAddToCart || isPending || quantity >= 99}
-                            onClick={() => setQuantity(current => Math.min(99, current + 1))}
+                            disabled={!canAddToCart || isPending || quantity >= Math.min(MAX_ORDER_QUANTITY, limit.remaining)}
+                            onClick={() => setQuantity(current => Math.min(MAX_ORDER_QUANTITY, limit.remaining, current + 1))}
                         >
                             <Plus className="size-4" aria-hidden="true"/>
                         </Button>
                     </div>
                 </div>
                 <Button
+                    ref={addButtonRef}
                     size="lg"
                     className="w-full h-12 text-base font-semibold rounded-lg"
-                    disabled={!canAddToCart || isPending}
+                    // Cargar no es deshabilitar (reglas de componentes): mientras agrega, el botón sigue activo y anuncia `aria-busy`.
+                    disabled={!canAddToCart && !isPending}
+                    aria-busy={isPending || undefined}
                     onClick={handleAddToCart}
                 >
                     {isAdded ? (
@@ -375,10 +407,13 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                     ? t('selectOptions')
                                     : !isInStock
                                         ? t('outOfStock')
-                                        : t('addToCart')}
+                                        : limit.cartHasAll
+                                            ? t('allInCart')
+                                            : t('addToCart')}
                         </>
                     )}
                 </Button>
+                {canAddToCart && quantity >= limit.remaining && limit.remaining < MAX_ORDER_QUANTITY && <p className="text-xs text-muted-foreground" aria-live="polite" data-quantity-max>{t('maxReached', {count: limit.remaining})}</p>}
                 {loginDialog}
             </div>
 

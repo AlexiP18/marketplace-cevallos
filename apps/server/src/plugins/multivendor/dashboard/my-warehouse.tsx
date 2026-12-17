@@ -1,5 +1,5 @@
-import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, useAuth, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
-import { Building2, ExternalLink, MapPin, Palette, Phone, Store } from 'lucide-react';
+import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, Switch, useAuth, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { Building2, ExternalLink, Globe, Mail, MapPin, MessageCircle, Palette, Phone, RotateCcw, Store, type LucideIcon } from 'lucide-react';
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import './my-warehouse.css';
 import { institutionsQuery, type Institution } from './financial-institutions';
@@ -24,10 +24,12 @@ type Storefront = Omit<WorkshopStorefrontSettings, 'backgroundImageId'> & { back
 type Current = { sellerProfileId: string; slug: string; businessName: string; storefront: Storefront };
 
 const STOREFRONT_FIELDS = `backgroundType backgroundPreset gradientFrom gradientTo gradientAngle solidColor backgroundImage { id preview } overlayOpacity
-    primaryColor accentColor tagline about schedule scheduleRules showAddress showPhone showEmail showWhatsapp showSocial showWholesaleLink configured`;
+    primaryColor accentColor tagline about schedule scheduleRules showAddress showPhone showEmail showWhatsapp showSocial configured`;
 const currentQuery = `query CurrentWorkshopStorefront { currentWorkshopStorefront { sellerProfileId slug businessName storefront { ${STOREFRONT_FIELDS} } } }`;
 const presetsQuery = `query WorkshopBackgroundPresets { workshopBackgroundPresets { code name css tone } }`;
 const saveMutation = `mutation UpdateWorkshopStorefront($input: UpdateWorkshopStorefrontInput!) { updateCurrentWorkshopStorefront(input: $input) { sellerProfileId } }`;
+/** ECOMM-198: el logo es del perfil del almacén; se cambia con la misma mutación de «Mi almacén», solo con el logo. */
+const saveLogoMutation = `mutation UpdateSellerLogo($input: UpdateSellerProfileInput!) { updateSellerProfile(input: $input) { id } }`;
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
 const field = 'mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm';
 
@@ -78,7 +80,10 @@ function MyWarehousePage() {
     const isOwner = !!data?.administrator && String(data.administrator.id) === String(user?.id);
 
     // ECOMM-184: «Guardar cambios» va en la cabecera y envía el formulario de abajo (atributo `form`).
-    const saveButton = data ? <Button type="submit" form={MY_WAREHOUSE_FORM} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button> : null;
+    const saveButton = data ? <div className="flex flex-wrap gap-2">
+        {/* ECOMM-198: la guía de inicio se abre desde la barra superior, con su progreso. */}
+        <Button type="submit" form={MY_WAREHOUSE_FORM} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button>
+    </div> : null;
     return <PageShell title="Mi almacén" description="Datos de tu negocio, contacto, tributación y cuentas para cobrar." icon={<Building2 className="size-6" aria-hidden="true" />} actions={saveButton}>
         {loading ? <p>Cargando datos…</p> : failed ? <p role="alert">{reason(failed, 'No se pudieron cargar los datos del almacén.')}</p> : data ? <>
             {!isOwner && <p className="text-sm text-muted-foreground">La cuenta de acceso del dueño ({data.adminEmail}) solo la cambia el propio dueño.</p>}
@@ -114,8 +119,10 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
 }
 
 const BACKGROUND_TYPES: Array<[WorkshopBackgroundType, string]> = [['PRESET', 'Galería'], ['GRADIENT', 'Degradado'], ['SOLID', 'Color sólido'], ['IMAGE', 'Imagen propia']];
-const VISIBILITY: Array<[keyof Pick<WorkshopStorefrontSettings, 'showAddress' | 'showPhone' | 'showEmail' | 'showWhatsapp' | 'showSocial' | 'showWholesaleLink'>, string]> = [
-    ['showAddress', 'Dirección'], ['showPhone', 'Teléfono'], ['showEmail', 'Correo'], ['showWhatsapp', 'WhatsApp'], ['showSocial', 'Redes sociales y sitio web'], ['showWholesaleLink', 'Enlace al catálogo mayorista'],
+// ECOMM-198: sin «Enlace al catálogo mayorista»: la página del taller ya muestra su catálogo.
+const VISIBILITY: Array<[keyof Pick<WorkshopStorefrontSettings, 'showAddress' | 'showPhone' | 'showEmail' | 'showWhatsapp' | 'showSocial'>, string, LucideIcon]> = [
+    ['showAddress', 'Dirección', MapPin], ['showPhone', 'Teléfono', Phone], ['showEmail', 'Correo', Mail], ['showWhatsapp', 'WhatsApp', MessageCircle],
+    ['showSocial', 'Redes sociales y sitio web', Globe],
 ];
 
 /** Réplica simplificada de la cabecera de `/workshops/[slug]` para ver el resultado antes de guardar. */
@@ -144,7 +151,8 @@ function StorefrontPreview({ settings, image, name, logo, address, phone }: { se
                 {settings.showWhatsapp && <span className="rounded-full px-2.5 py-1" style={pill}>WhatsApp</span>}
                 {settings.showSocial && <span className="rounded-full px-2.5 py-1" style={pill}>Redes</span>}
             </div>
-            {settings.showWholesaleLink && <span className="mt-3 inline-block rounded-md px-3 py-1.5 text-xs font-semibold" style={{ backgroundColor: settings.accentColor, color: theme.accentForeground }}>Catálogo mayorista</span>}
+            {/* ECOMM-198: el color de acento es la franja al pie de la cabecera, como en la tienda. */}
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5" style={{ backgroundColor: settings.accentColor }} />
         </div>
         {(settings.about || settings.schedule) && <div className="space-y-2 border-t p-4 text-xs">
             {settings.about && <p className="line-clamp-4 whitespace-pre-line"><span className="font-semibold" style={{ color: settings.primaryColor === '#ffffff' ? undefined : settings.primaryColor }}>Sobre nosotros. </span>{settings.about}</p>}
@@ -154,10 +162,12 @@ function StorefrontPreview({ settings, image, name, logo, address, phone }: { se
     </div>;
 }
 
-function StorefrontForm({ current, presets, profile }: { current: Current; presets: WorkshopBackgroundPreset[]; profile: { logo: string | null; address: string; phone: string } }) {
+function StorefrontForm({ current, presets, profile }: { current: Current; presets: WorkshopBackgroundPreset[]; profile: { logo: SellerLogo | null; address: string; phone: string } }) {
     const client = useQueryClient();
     const [settings, setSettings] = useState<WorkshopStorefrontSettings>(() => toSettings(current.storefront));
     const [image, setImage] = useState<SellerLogo | null>(current.storefront.backgroundImage);
+    const [logo, setLogo] = useState<SellerLogo | null>(profile.logo);
+    const logoChanged = (logo?.id ?? null) !== (profile.logo?.id ?? null);
     const [busy, setBusy] = useState(false);
     const [confirmReset, setConfirmReset] = useState(false);
     const [message, setMessage] = useState('');
@@ -176,6 +186,10 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
         setBusy(true); setError(''); setMessage('');
         try {
             await api.mutate(saveMutation, { input: draft });
+            if (logoChanged) {
+                await api.mutate(saveLogoMutation, { input: { id: current.sellerProfileId, business: { logoAssetId: logo?.id ?? null } } });
+                await client.invalidateQueries({ queryKey: ['sellerProfile', String(current.sellerProfileId)] });
+            }
             await client.invalidateQueries({ queryKey: ['current-workshop-storefront'] });
             setMessage('Página guardada. La tienda la muestra en unos minutos.');
         } catch (cause) { setError(reason(cause, 'No se pudo guardar la página.')); }
@@ -184,6 +198,10 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
 
     return <form onSubmit={event => void save(event)} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
         <div className="space-y-5">
+            <Card data-storefront-logo>
+                <CardHeader><CardTitle>Logo del negocio</CardTitle><CardDescription>Aparece en la cabecera de tu página, en el carrusel del inicio y en tus etiquetas. Es el mismo logo de Mi almacén.</CardDescription></CardHeader>
+                <CardContent><SellerLogoPicker label="Logo del negocio" value={logo} onChange={value => { setLogo(value); setMessage(''); }} /></CardContent>
+            </Card>
             <Card>
                 <CardHeader><CardTitle>Fondo</CardTitle><CardDescription>El fondo de la cabecera de tu página en la tienda.</CardDescription></CardHeader>
                 <CardContent className="space-y-4">
@@ -239,27 +257,37 @@ function StorefrontForm({ current, presets, profile }: { current: Current; prese
                     </fieldset>
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-medium">Mostrar en la página</legend>
+                        {/* ECOMM-197: interruptores con su icono; el estado también se lee en el texto «Visible» u «Oculto». */}
                         <div className="grid gap-2 sm:grid-cols-2">
-                            {VISIBILITY.map(([key, label]) => <label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings[key]} onChange={event => set(key, event.target.checked)} />{label}</label>)}
+                            {VISIBILITY.map(([key, label, Icon]) => <label key={key} data-visibility={key}
+                                className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted/50 has-[[data-checked]]:border-primary/50">
+                                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block font-medium">{label}</span>
+                                    <span className="block text-xs text-muted-foreground">{settings[key] ? 'Visible' : 'Oculto'}</span>
+                                </span>
+                                <Switch checked={settings[key]} onCheckedChange={checked => set(key, checked)} />
+                            </label>)}
                         </div>
                     </fieldset>
                 </CardContent>
             </Card>
-            <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar página'}</Button>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReset(true)}>Restablecer valores</Button>
-                <Button variant="outline" render={<a href={storefrontUrl(current.slug)} target="_blank" rel="noopener noreferrer" />}><ExternalLink className="mr-2 size-4" aria-hidden="true" />Ver mi página</Button>
-            </div>
         </div>
         <aside className="my-warehouse-preview space-y-2" aria-label="Vista previa">
             <h2 className="text-sm font-medium">Vista previa</h2>
-            <StorefrontPreview settings={settings} image={image} name={current.businessName} logo={profile.logo} address={profile.address} phone={profile.phone} />
+            <StorefrontPreview settings={settings} image={image} name={current.businessName} logo={logo?.preview ?? null} address={profile.address} phone={profile.phone} />
+            {/* ECOMM-198: las acciones van bajo la vista previa, que sigue el desplazamiento. */}
+            <div className="grid gap-2 pt-1 sm:grid-cols-2" data-storefront-actions>
+                <Button type="submit" disabled={busy} className="sm:col-span-2">{busy ? 'Guardando…' : 'Guardar página'}</Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReset(true)}><RotateCcw className="size-4" aria-hidden="true" />Restablecer valores</Button>
+                <Button variant="outline" render={<a href={storefrontUrl(current.slug)} target="_blank" rel="noopener noreferrer" />}><ExternalLink className="size-4" aria-hidden="true" />Ver mi página</Button>
+            </div>
         </aside>
         <ConfirmDialog
             open={confirmReset}
             onOpenChange={setConfirmReset}
             title="Restablecer valores de la tienda"
-            description="Se restaurarán los colores, textos y opciones de visibilidad predeterminados en este borrador."
+            description="Se restaurarán los colores, textos y opciones de visibilidad predeterminados en este borrador. El logo no cambia."
             confirmLabel="Restablecer"
             variant="destructive"
             onConfirm={() => { setSettings({ ...DEFAULT_WORKSHOP_STOREFRONT }); setImage(null); setMessage(''); setError(''); setConfirmReset(false); }}
@@ -278,7 +306,7 @@ function StorefrontPage() {
     const seller = profile.data?.sellerProfile;
     return <PageShell title="Página en la tienda" description="Personaliza cómo ven los compradores la página de tu taller: fondo, colores e información." icon={<Palette className="size-6" aria-hidden="true" />}>
         {loading ? <p>Cargando…</p> : failed ? <p role="alert">{reason(failed, 'No se pudo cargar la página del taller.')}</p> : data && <StorefrontForm key={data.sellerProfileId} current={data} presets={presets.data?.workshopBackgroundPresets ?? []}
-            profile={{ logo: seller?.logo?.preview ?? null, address: seller?.address ?? '', phone: seller?.contactPhone ?? '' }} />}
+            profile={{ logo: seller?.logo ? { id: String(seller.logo.id), preview: seller.logo.preview } : null, address: seller?.address ?? '', phone: seller?.contactPhone ?? '' }} />}
     </PageShell>;
 }
 

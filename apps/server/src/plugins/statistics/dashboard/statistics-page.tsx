@@ -245,7 +245,7 @@ export function StatisticsPage() {
             <TabsList className="h-auto flex-wrap"><TabsTrigger value="resumen">Resumen</TabsTrigger><TabsTrigger value="productos">Productos y variantes</TabsTrigger><TabsTrigger value="matriz">Tallas y colores</TabsTrigger><TabsTrigger value="inventario">Inventario y reposición</TabsTrigger><TabsTrigger value="catalogo">Catálogo y rotación</TabsTrigger></TabsList>
             <div className="calzarte-report-actions flex flex-wrap items-center gap-3"><Button type="button" onClick={() => void generateReport()} disabled={statistics.isFetching || pdfBusy}><FileDown className="size-4" aria-hidden="true" />{pdfBusy ? 'Generando informe…' : 'Generar informe PDF'}</Button><span className="text-xs text-muted-foreground">El PDF incluye la pestaña y filtros actuales.</span><Button type="button" variant="outline" onClick={() => void exportExcel()} disabled={excelBusy || statistics.isFetching}><Sheet className="size-4" aria-hidden="true" />{excelBusy ? 'Generando Excel en el Worker…' : 'Descargar Excel del período'}</Button></div>
             {pdfError && <p className="text-sm text-destructive" role="alert">{pdfError}</p>}
-            <SummaryTab summary={report.summary} currency={currency} grouping={grouping} onGroupingChange={setGrouping} chart={chart} />
+            <SummaryTab summary={report.summary} currency={currency} grouping={grouping} onGroupingChange={setGrouping} chart={chart} days={report.days} />
             {generalOnly && <GeneralStatisticsTabs report={report} generalDimension={generalDimension} onGeneralDimensionChange={setGeneralDimension} matrixValue={matrixValue} onMatrixValueChange={setMatrixValue} />}
             {!generalOnly && (
                 <ChannelStatisticsTabs

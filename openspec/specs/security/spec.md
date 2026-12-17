@@ -79,8 +79,15 @@ La API SHALL limitar los intentos de inicio de sesión (contando solo los fallid
 
 #### Scenario: Contraseña equivocada repetida
 - **WHEN** alguien intenta 11 veces en 15 minutos iniciar sesión con el mismo usuario
-- **THEN** el intento 11 responde «Demasiados intentos. Espera unos minutos e inténtalo de nuevo»; otro usuario, y el mismo usuario desde otro origen, siguen pudiendo entrar
+- **THEN** el intento 11 responde «Demasiados intentos. Espera N minutos e inténtalo de nuevo», con N los minutos hasta que vence el primer fallo; otro usuario, y el mismo usuario desde otro origen, siguen pudiendo entrar
 
+### Requirement: Espera tras el límite de intentos
+La respuesta «Demasiados intentos» SHALL indicar cuántos minutos faltan para el siguiente intento admitido y SHALL llevar los segundos en `extensions.retryAfterSeconds`; si la espera no se puede calcular, SHALL decir «Espera unos minutos».
+
+#### Scenario: Espera del registro de talleres
+- **GIVEN** tres intentos de registro con el mismo correo a los 0, 10 y 20 minutos
+- **WHEN** a los 30 minutos llega un cuarto intento
+- **THEN** la API responde «Demasiados intentos. Espera 30 minutos e inténtalo de nuevo» con `retryAfterSeconds` 1800
 
 ### Requirement: Tienda solo para clientes
 La Shop API SHALL rechazar el inicio de sesión de un usuario que sea administrador, sea superadministrador, de un taller o personal de bodega, con el error genérico de credenciales, sin importar el estado del taller.

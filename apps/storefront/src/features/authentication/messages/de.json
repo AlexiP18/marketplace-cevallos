@@ -56,7 +56,38 @@
     "resetPassword": "Passwort zurücksetzen",
     "resettingPassword": "Wird zurückgesetzt...",
     "identificationLabel": "Ausweisnummer oder RUC (optional)",
-    "identificationHint": "Optional für Einzelkäufe; erforderlich für Großhandelsanfragen (B2B). Ausweisnummer mit 10 Ziffern oder RUC mit 13."
+    "identificationHint": "Optional für Einzelkäufe; erforderlich für Großhandelsanfragen (B2B). Ausweisnummer mit 10 Ziffern oder RUC mit 13.",
+    "passwordMaxLength": "Das Passwort darf höchstens 72 Zeichen lang sein",
+    "exampleTitle": "Bestellverfolgung",
+    "exampleBadge": "Beispiel",
+    "exampleSteps": {
+      "approved": "Zahlung bestätigt",
+      "picking": "Wird vorbereitet",
+      "shipped": "Versandt",
+      "delivered": "Zugestellt"
+    },
+    "exampleWorkshops": "{count, plural, one {# Werkstatt verkauft} other {# Werkstätten verkaufen}} auf CalzArte, darunter {names}.",
+    "showBenefit": "Anzeigen: {title}",
+    "benefits": {
+      "orders": {
+        "title": "Verfolge jede Bestellung, Werkstatt für Werkstatt",
+        "description": "Du siehst, wann jede Werkstatt deine Zahlung bestätigt, deine Paare vorbereitet und versendet."
+      },
+      "addresses": {
+        "title": "Speichere deine Adressen",
+        "description": "Einmal eingeben und beim nächsten Einkauf auswählen."
+      },
+      "favorites": {
+        "title": "Sammle deine Favoriten",
+        "description": "Merke dir Modelle und vergleiche sie später."
+      },
+      "reviews": {
+        "title": "Bewerte deine Einkäufe",
+        "description": "Bewerte Produkt und Werkstatt, sobald deine Bestellung da ist."
+      }
+    },
+    "emailLooksValid": "E-Mail-Format ist gültig",
+    "dataNotice": "Mit deinem Konto akzeptierst du die <link>Verarbeitung deiner personenbezogenen Daten</link>. Wir nutzen sie nur für Bestellungen und Hinweise des Shops."
   },
   "Verify": {
     "invalidLink": "Ungültiger Bestätigungslink",
@@ -85,6 +116,15 @@
       "invalidEmail": "Gib eine gültige E-Mail ein, zum Beispiel name@mail.com.",
       "limited": "Du hast bereits mehrere Links angefordert. Warte eine Stunde und versuche es erneut.",
       "failed": "Der Link konnte nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut."
+    },
+    "letter": {
+      "verifyTitle": "Bestätige deine E-Mail",
+      "verifyBody": "Öffne den Link, um dein Konto zu aktivieren. Er läuft nach 15 Minuten ab.",
+      "resetTitle": "Passwort zurücksetzen",
+      "resetBody": "Öffne den Link in der E-Mail und gib dein neues Passwort ein.",
+      "from": "CalzArte",
+      "open": "Umschlag öffnen",
+      "close": "Brief zurücklegen"
     }
   },
   "LoginRequired": {
@@ -98,5 +138,44 @@
     "favoritesDescription": "Favoriten gibt es für Kundinnen und Kunden mit Konto. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück.",
     "cartTitle": "Anmelden, um deinen Warenkorb zu sehen",
     "cartDescription": "Der Warenkorb steht Kundinnen und Kunden mit Konto zur Verfügung. Melde dich an oder registriere dich; danach kehrst du zu dieser Seite zurück."
+  },
+  "PasswordStrength": {
+    "level0": "Sehr schwach",
+    "level1": "Schwach",
+    "level2": "Ausreichend",
+    "level3": "Gut",
+    "level4": "Stark",
+    "levelAnnounce": "Passwortstärke: {level}",
+    "empty": "Verwende mindestens {min} Zeichen. Ein langer Satz ist sicherer als ein Wort mit Sonderzeichen.",
+    "tooShort": "{count} von {min} erforderlichen Zeichen.",
+    "tooLong": "Mehr als {max} Zeichen sind nicht erlaubt. Kürze das Passwort.",
+    "common": "Es gehört zu den häufigsten Passwörtern. Wähle ein anderes.",
+    "patterns": "Enthält {findings} und ist schnell zu erraten. Ergänze etwas weniger Vorhersehbares.",
+    "case": "Kombiniere Groß- und Kleinbuchstaben.",
+    "mix": "Ergänze eine Zahl oder ein Sonderzeichen.",
+    "longer": "Mach es länger: Ein weiteres Wort hilft mehr als ein Sonderzeichen.",
+    "strong": "Verwende es nicht auf anderen Websites.",
+    "and": " und ",
+    "findingWord": "das Wort „{value}“",
+    "findingYear": "das Jahr {value}",
+    "findingRun": "die Folge „{value}“",
+    "findingRepeat": "ein wiederholtes „{value}“",
+    "crack": {
+      "instant": "Schätzung: sofort zu knacken.",
+      "second": "Schätzung: in {count, plural, one {# Sekunde} other {# Sekunden}} zu knacken.",
+      "minute": "Schätzung: in {count, plural, one {# Minute} other {# Minuten}} zu knacken.",
+      "hour": "Schätzung: in {count, plural, one {# Stunde} other {# Stunden}} zu knacken.",
+      "day": "Schätzung: in {count, plural, one {# Tag} other {# Tagen}} zu knacken.",
+      "month": "Schätzung: in {count, plural, one {# Monat} other {# Monaten}} zu knacken.",
+      "year": "Schätzung: in {count, plural, one {# Jahr} other {# Jahren}} zu knacken.",
+      "century": "Schätzung: in {count, plural, one {# Jahrhundert} other {# Jahrhunderten}} zu knacken.",
+      "ages": "Schätzung: mehr als tausend Jahrhunderte."
+    },
+    "checkLength": "Mindestens {min} Zeichen (Pflicht)",
+    "checkCase": "Groß- und Kleinbuchstaben",
+    "checkMix": "Zahl oder Sonderzeichen",
+    "checkPattern": "Keine häufigen Wörter",
+    "done": "erfüllt",
+    "missing": "fehlt"
   }
 }

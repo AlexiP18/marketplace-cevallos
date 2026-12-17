@@ -15,6 +15,16 @@ const paths = { genero: 'customFields.genero', tipo: 'customFields.tipo', estilo
  * estilos dependen del tipo (o del género) y suman los propios del taller (ECOMM-186), que sirven para cualquier tipo.
  * También deja «Habilitado» activo al crear un producto.
  */
+/**
+ * ECOMM-208: estilos del selector. Los visibles del taller (comunes que no ocultó ni eliminó, y los propios), más el que
+ * el producto ya tiene aunque esté oculto. Primero los sugeridos para el tipo o el género, en su orden, y luego el resto.
+ */
+export function orderedEstilos(estilos: ReadonlyArray<{ value: string; label: string; hidden?: boolean }>, filter: string | null | undefined, current: string | null | undefined) {
+    const offered = estilos.filter(option => !option.hidden || option.value === current);
+    const suggested = (filter ? ESTILO_OPTIONS_BY_TIPO[filter] ?? [] : []).map(item => offered.find(option => option.value === item.value)).filter((option): option is typeof offered[number] => Boolean(option));
+    return [...suggested, ...offered.filter(option => !suggested.includes(option))].map(option => ({ value: option.value, label: option.label }));
+}
+
 export function ProductClassificationBlock({ creating }: { creating: boolean }) {
     const form = useFormContext();
     const { vocabulary, isLoading } = useWorkshopVocabulary();
@@ -23,16 +33,9 @@ export function ProductClassificationBlock({ creating }: { creating: boolean }) 
     const estilo = form.watch(paths.estilo) as string | null | undefined;
     const filter = tipo || genero;
     const { missing } = useMissingProductData();
-    const estilos = useMemo(() => {
-        if (!filter) return [];
-        // ECOMM-187: sin los estilos comunes que el taller eliminó u ocultó (salvo el que el producto ya tiene).
-        const offered = (option: { value: string; hidden?: boolean }) => !option.hidden || option.value === estilo;
-        const common = (ESTILO_OPTIONS_BY_TIPO[filter] ?? []).filter(item => {
-            const option = vocabulary.estilos.find(candidate => candidate.value === item.value);
-            return option ? offered(option) : item.value === estilo;
-        });
-        return [...common, ...vocabulary.estilos.filter(option => !option.common && offered(option) && !common.some(item => item.value === option.value))];
-    }, [filter, vocabulary.estilos, estilo]);
+    // ECOMM-208: el selector ofrece todos los estilos que el taller dejó visibles en «Administrar» (comunes y propios),
+    // no solo los comunes asociados al tipo. Los sugeridos para el tipo o el género van primero.
+    const estilos = useMemo(() => orderedEstilos(vocabulary.estilos, filter, estilo), [filter, vocabulary.estilos, estilo]);
     const set = (path: string, value: string | null) => form.setValue(path, value, { shouldDirty: true, shouldValidate: true });
 
     useEffect(() => {
@@ -41,9 +44,9 @@ export function ProductClassificationBlock({ creating }: { creating: boolean }) 
     }, [creating, form]);
 
     useEffect(() => {
-        if (estilo && filter && !isLoading && !estilos.some(option => option.value === estilo)) set(paths.estilo, null);
+        if (estilo && !isLoading && vocabulary.estilos.length && !estilos.some(option => option.value === estilo)) set(paths.estilo, null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [estilo, filter, estilos, isLoading]);
+    }, [estilo, estilos, isLoading]);
 
     const select = (id: string, label: string, value: string | null | undefined, items: Record<string, string>, onChange: (next: string | null) => void, placeholder: string, disabled = false, missingText?: string) =>
         <div className="space-y-1">
@@ -63,9 +66,9 @@ export function ProductClassificationBlock({ creating }: { creating: boolean }) 
         {select('product-genero', 'Género', genero, GENEROS, next => set(paths.genero, next), 'Elige un género', false, missing.has('genero') ? 'Elige el género.' : undefined)}
         {select('product-tipo', 'Tipo', tipo, TIPOS, next => set(paths.tipo, next), 'Elige un tipo', false, missing.has('tipo') ? 'Elige el tipo.' : undefined)}
         <div className="space-y-1">
-            {select('product-estilo', 'Estilo', estilo, Object.fromEntries(estilos.map(option => [option.value, option.label])), next => set(paths.estilo, next), filter ? 'Elige un estilo' : 'Elige género o tipo', !filter, missing.has('estilo') ? 'Elige el estilo.' : undefined)}
+            {select('product-estilo', 'Estilo', estilo, Object.fromEntries(estilos.map(option => [option.value, option.label])), next => set(paths.estilo, next), 'Elige un estilo', false, missing.has('estilo') ? 'Elige el estilo.' : undefined)}
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">{filter ? 'Si falta tu estilo, agrégalo para tu taller.' : 'Primero elige el género o el tipo.'}</p>
+                <p className="text-xs text-muted-foreground">Aparecen los estilos visibles de tu taller{filter ? `; primero, los sugeridos para ${TIPOS[filter as keyof typeof TIPOS] ?? filter}` : ''}. Si falta uno, agrégalo con «Administrar».</p>
                 <WorkshopVocabularyManager kind="ESTILO" />
             </div>
         </div>

@@ -1,5 +1,5 @@
 import { toast } from '@vendure/dashboard';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 /**
  * ECOMM-148: el resultado de una acción del dashboard (guardado, error, aprobado…) se muestra como mensaje flotante en la
@@ -13,11 +13,19 @@ export const isErrorText = (text: string) => ERROR_START.test(text.trim());
 
 export const ACTION_TOAST_MS = { success: 5000, error: 8000 } as const;
 
-export function showActionToast(text: string, kind: ToastKind = 'auto', description?: string) {
+/** `id`: el aviso nuevo reemplaza al anterior con el mismo id en lugar de apilarse (ECOMM-216, lecturas seguidas). */
+export function showActionToast(text: string, kind: ToastKind = 'auto', description?: ReactNode, id?: string) {
     const clean = text.trim().replace(/^[✓✗]\s*/, '');
     if (!clean) return;
     const error = kind === 'error' || (kind === 'auto' && isErrorText(text));
-    (error ? toast.error : toast.success)(clean, { description, duration: error ? ACTION_TOAST_MS.error : ACTION_TOAST_MS.success });
+    const style = darkStyle(error ? '--destructive' : '--success');
+    (error ? toast.error : toast.success)(clean, { description, duration: error ? ACTION_TOAST_MS.error : ACTION_TOAST_MS.success, ...(id && { id }), ...(style && { style }) });
+}
+
+/** El contenedor de avisos de Vendure no sigue el tema elegido: en oscuro queda claro y la ficha del producto no se lee. */
+function darkStyle(tone: '--success' | '--destructive') {
+    if (typeof document === 'undefined' || !document.documentElement.classList.contains('dark')) return undefined;
+    return { background: `color-mix(in oklab, var(${tone}) 12%, var(--popover))`, color: `var(${tone})`, borderColor: `var(${tone})` };
 }
 
 /**

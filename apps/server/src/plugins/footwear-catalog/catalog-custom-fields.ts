@@ -1,7 +1,8 @@
 import { CustomFields, Injector, LanguageCode, RequestContext } from '@vendure/core';
 import type { VocabularyKind } from './catalog-vocabulary';
 import { WorkshopVocabularyService } from './services/workshop-vocabulary.service';
-import { repeatedCombinationMessage, repeatedCombinations } from './product-rules';
+import { configurationKey, MANUAL_PRICE_LIMITS } from './pricing';
+import { COLOR_NAME_MAX, COMBINATION_NAME_MAX, MAX_COLOR_COMBINATIONS, repeatedCombinationMessage, repeatedCombinations } from './product-rules';
 
 /** Vendure llama a `validate` con el inyector y el contexto también en las listas, aunque su tipo no lo diga. */
 function vocabularyValidator(kind: VocabularyKind) {
@@ -26,15 +27,23 @@ export const footwearCustomFields: CustomFields = {
                 { name: 'secundarioCodigo', type: 'string' },
                 { name: 'terciarioNombre', type: 'string' },
                 { name: 'terciarioCodigo', type: 'string' },
+                // ECOMM-195: nombre opcional de la combinación; sin nombre, la ficha la muestra como «Color N».
+                { name: 'nombre', type: 'string' },
+                // ECOMM-203: rangos de talla en que se fabrica esta combinación (de los de la ficha). Vacío: todos.
+                { name: 'rangosTalla', type: 'string', list: true },
             ],
             validate: value => {
                 if (value == null) return;
                 if (!Array.isArray(value)) return 'Las combinaciones deben ser una lista.';
+                if (value.length > MAX_COLOR_COMBINATIONS) return `Un producto admite hasta ${MAX_COLOR_COMBINATIONS} combinaciones de color.`;
                 for (const combination of value as Array<Record<string, string | undefined>>) {
                     if (!combination.primarioNombre?.trim() || !combination.primarioCodigo?.trim()) return 'Cada combinación necesita un color primario y su código.';
+                    if ((combination.nombre?.trim().length ?? 0) > COMBINATION_NAME_MAX) return `El nombre de una combinación admite hasta ${COMBINATION_NAME_MAX} caracteres.`;
                     if (Boolean(combination.secundarioNombre?.trim()) !== Boolean(combination.secundarioCodigo?.trim())) return 'El color secundario necesita nombre y código.';
                     if (Boolean(combination.terciarioNombre?.trim()) !== Boolean(combination.terciarioCodigo?.trim())) return 'El color terciario necesita nombre y código.';
                     if (combination.terciarioNombre?.trim() && !combination.secundarioNombre?.trim()) return 'Indica el color secundario antes del terciario.';
+                    const ranges = (combination as { rangosTalla?: unknown }).rangosTalla;
+                    if (ranges != null && (!Array.isArray(ranges) || ranges.length > 20 || ranges.some(range => typeof range !== 'string' || range.length > 40))) return 'Los rangos de talla de una combinación no son válidos.';
                 }
                 // ECOMM-187: una combinación no repite a otra, ni por los nombres ni por los códigos de color.
                 const [repeated] = repeatedCombinations(value as Array<Record<string, string | undefined>>);
@@ -147,7 +156,7 @@ export const footwearCustomFields: CustomFields = {
             nullable: true,
             // ECOMM-185: lo pinta el bloque «Precios» de la ficha del producto.
             ui: { component: 'hidden-dashboard-field' },
-            label: [{ languageCode: LanguageCode.es, value: 'Precio base' }],
+            label: [{ languageCode: LanguageCode.es, value: 'Costo base por par' }],
         },
         {
             name: 'margenGanancia',
@@ -191,6 +200,28 @@ export const footwearCustomFields: CustomFields = {
                 { languageCode: LanguageCode.en, value: 'Sole price adjustments' },
                 { languageCode: LanguageCode.es, value: 'Ajustes de precio por suela' },
             ],
+        },
+        {
+            // ECOMM-239: PVP escrito a mano para una configuración; manda sobre la sugerencia de la fórmula. Límites en
+            // MANUAL_PRICE_LIMITS (pricing.ts).
+            name: 'preciosManuales',
+            type: 'struct', list: true, nullable: true,
+            ui: { component: 'hidden-dashboard-field' },
+            fields: [
+                { name: 'rangoTalla', type: 'string' },
+                { name: 'capellada', type: 'string' },
+                { name: 'suela', type: 'string' },
+                {
+                    name: 'precio', type: 'int',
+                    validate: (value: number | null | undefined) => value != null && Number.isInteger(value) && value >= MANUAL_PRICE_LIMITS.min && value <= MANUAL_PRICE_LIMITS.max
+                        ? undefined : 'Un precio manual debe estar entre $0,01 y $10.000.',
+                },
+            ],
+            validate: (value: Array<{ rangoTalla?: string | null; capellada?: string | null; suela?: string | null } | null> | null) => {
+                const keys = (value ?? []).map(item => configurationKey({ range: item?.rangoTalla, upper: item?.capellada, sole: item?.suela }));
+                return new Set(keys).size === keys.length ? undefined : 'Hay dos precios manuales para la misma configuración.';
+            },
+            label: [{ languageCode: LanguageCode.es, value: 'Precios manuales por configuración' }],
         },
     ],
     ProductOption: [
@@ -248,23 +279,16 @@ export const footwearCustomFields: CustomFields = {
             list: true,
             nullable: true,
             fields: [
-                {
-                    name: 'nombre',
-                    type: 'string',
-                    options: [
-                        'Negro', 'Blanco', 'Café', 'Beige', 'Azul', 'Rojo',
-                        'Rosa', 'Miel', 'Gris', 'Verde', 'Amarillo', 'Morado',
-                    ].map(value => ({
-                        value,
-                        label: [
-                            { languageCode: LanguageCode.es, value },
-                            { languageCode: LanguageCode.en, value },
-                        ],
-                    })),
-                },
+                // ECOMM-203: el nombre viene de la paleta del taller (ECOMM-195), no de una lista fija: antes solo admitía los
+                // 12 colores comunes y rechazaba al crear variantes los colores propios («Aqua Marina»).
+                { name: 'nombre', type: 'string' },
                 { name: 'codigo', type: 'string' },
             ],
-            validate: value => value.length <= 3 ? undefined : 'Se permite un máximo de 3 colores por variante.',
+            validate: (value: Array<{ nombre?: string | null } | null> | null) => {
+                if (!value) return;
+                if (value.length > 3) return 'Se permite un máximo de 3 colores por variante.';
+                if (value.some(color => (color?.nombre?.trim().length ?? 0) > COLOR_NAME_MAX)) return `El nombre de un color admite hasta ${COLOR_NAME_MAX} caracteres.`;
+            },
             label: [
                 { languageCode: LanguageCode.es, value: 'Colores de la variante' },
                 { languageCode: LanguageCode.en, value: 'Variant colors' },

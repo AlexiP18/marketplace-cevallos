@@ -123,7 +123,8 @@ test('ECOMM-141: aviso al iniciar sesión y API del despacho', () => {
     const page = fs.readFileSync(path.join(__dirname, '../src/plugins/warehouse/dashboard/dispatch-page.tsx'), 'utf8');
     assert.match(page, /lg:grid-cols-\[22rem_minmax\(0,1fr\)\]/, 'lista a la izquierda y vista previa a la derecha');
     assert.match(page, /max-h-\[70vh\] space-y-2 overflow-y-auto/);
-    assert.match(page, /const order = list\.find\(item => item\.id === selected\) \?\? list\[0\];/, 'por defecto, el primero');
+    // ECOMM-192: con filtros activos, el pedido elegido sigue a la vista aunque no esté en la lista filtrada.
+    assert.match(page, /const order = list\.find\(item => item\.id === selected\) \?\? tabList\.find\(item => item\.id === selected\) \?\? list\[0\];/, 'por defecto, el primero');
 });
 
 test('ECOMM-146 (revisión 2026-12-04): las tarjetas de «Despachados» muestran la fecha del despacho', () => {

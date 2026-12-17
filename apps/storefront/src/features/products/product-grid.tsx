@@ -10,6 +10,9 @@ import {buttonVariants} from '@/components/ui/button-variants';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
 import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller/workshops/data';
+import {getActiveCampaigns} from '@/features/campaigns/data';
+import {campaignsByWorkshop} from '@/features/campaigns/pricing';
+import {getProductCardStock} from './product-data';
 
 interface ProductGridProps {
     productDataPromise: Promise<{
@@ -27,7 +30,9 @@ export async function ProductGrid({productDataPromise, currentPage, take}: Produ
 
     const searchResult = result.data.search;
     const productIds = searchResult.items.map(item => readFragment(ProductCardFragment, item).productId);
-    const [whatsapp, workshops] = await Promise.all([getProductWhatsappContacts(productIds), getProductWorkshops(productIds)]);
+    // ECOMM-233: sin `await`; cada tarjeta espera estas existencias dentro de su propio `Suspense`.
+    const stock = getProductCardStock(productIds);
+    const [whatsapp, workshops, campaigns] = await Promise.all([getProductWhatsappContacts(productIds), getProductWorkshops(productIds), getActiveCampaigns().then(campaignsByWorkshop)]);
     const totalPages = Math.ceil(searchResult.totalItems / take);
 
     if (!searchResult.items.length) {
@@ -54,7 +59,8 @@ export async function ProductGrid({productDataPromise, currentPage, take}: Produ
             <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5">
                 {searchResult.items.map((product, i) => (
                     <ProductCard key={'product-grid-item' + i} product={product} whatsapp={whatsapp[readFragment(ProductCardFragment, product).productId]}
-                                 workshop={workshops[readFragment(ProductCardFragment, product).productId]}/>
+                                 workshop={workshops[readFragment(ProductCardFragment, product).productId]}
+                                 campaign={campaigns[workshops[readFragment(ProductCardFragment, product).productId]?.workshopSlug ?? ''] ?? null} stock={stock}/>
                 ))}
             </div>
 

@@ -185,7 +185,11 @@ async function main() {
             }
             return buffer;
         };
-        const labelJob = await fileService.labels(sellerCtx, { draft: { name: 'Prueba', widthMm: 70, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'textbox', text: '{{codigo}}', width: 200, fontSize: 20, left: 10, top: 10 }, { type: 'rect', width: 50, height: 50, data: { field: 'qr', grid: { fromColumn: 0, toColumn: 3, fromRow: 2, toRow: 5 } } }, { type: 'rect', width: 150, height: 40, data: { field: 'barcode', grid: { fromColumn: 0, toColumn: 11, fromRow: 6, toRow: 7 } } }] }) }, items: [{ variantId: variants[0].id, quantity: 24, copiesPerPair: 2 }], layout: { paper: 'a4', columns: 2, rows: 4, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0 } });
+        // ECOMM-208: Etiquetas ya no emite códigos nuevos; imprime los de un ingreso de Bodega. Aquí el ingreso de 12 pares
+        // se simula emitiendo su lote, como hace la recepción.
+        const receiptBatch = randomUUID();
+        await app.get(LabelCodeService).issueLabels(sellerCtx, variants[0].id, receiptBatch, 0, 12, true);
+        const labelJob = await fileService.labels(sellerCtx, { reprintBatch: receiptBatch, draft: { name: 'Prueba', widthMm: 70, heightMm: 40, design: JSON.stringify({ objects: [{ type: 'textbox', text: '{{codigo}}', width: 200, fontSize: 20, left: 10, top: 10 }, { type: 'rect', width: 50, height: 50, data: { field: 'qr', grid: { fromColumn: 0, toColumn: 3, fromRow: 2, toRow: 5 } } }, { type: 'rect', width: 150, height: 40, data: { field: 'barcode', grid: { fromColumn: 0, toColumn: 11, fromRow: 6, toRow: 7 } } }] }) }, items: [{ variantId: variants[0].id, quantity: 24, copiesPerPair: 2 }], layout: { paper: 'a4', columns: 2, rows: 4, marginLeftMm: 0, marginRightMm: 0, marginTopMm: 0, marginBottomMm: 0 } });
         const queuedLabels = (await fileQueue.getJob(labelJob.id!))!;
         let label: any;
         try { label = await queuedLabels.waitUntilFinished(fileEvent, 60000); }
@@ -213,8 +217,13 @@ async function main() {
         const allocation = await connection.getRepository(sellerCtx, Allocation).findOneOrFail({ where: { orderLine: { id: paidLine.id } }, relations: ['stockLocation'] });
         const shelf = await connection.getRepository(sellerCtx, WarehouseShelf).findOneOrFail({ where: { stockLocation: { id: allocation.stockLocation.id } } });
         const scans = await Promise.allSettled([0, 1].map(() => connection.withTransaction(sellerCtx, tx => app.get(WarehouseService).scan(tx, { orderLineId: paidLine.id, shelfId: shelf.id, code: issued[0].code }))));
-        assert.equal(scans.filter(result => result.status === 'fulfilled').length, 1, 'Solo una lectura simultánea puede consumir la etiqueta');
-        assert.match((scans.find(result => result.status === 'rejected') as PromiseRejectedResult).reason.message, /ya fue utilizada/);
+        // ECOMM-200: la segunda lectura simultánea en la misma línea se reconoce como repetida: no falla ni consume la
+        // etiqueta otra vez. La misma etiqueta en otra línea sigue rechazándose («ya fue utilizada», warehouse-dispatch.test.cjs).
+        assert.deepEqual(scans.map(result => result.status), ['fulfilled', 'fulfilled'], 'Un doble escaneo simultáneo no falla');
+        const reads = scans.map(result => (result as PromiseFulfilledResult<{ repeated: boolean; scanned: number }>).value);
+        assert.equal(reads.filter(read => !read.repeated).length, 1, 'Solo una lectura simultánea puede consumir la etiqueta');
+        assert.deepEqual(reads.map(read => read.scanned), [1, 1]);
+        assert.equal(await connection.getRepository(sellerCtx, WarehousePickScan).count({ where: { scanCode: issued[0].code } }), 1);
         assert.equal((await connection.getRepository(sellerCtx, WarehousePickScan).findOneByOrFail({ scanCode: issued[0].code })).labelCodeId, issued[0].id);
         await assert.rejects(fileService.download(ctx, labelJob.id!), /Forbidden|prohib|permi/i);
         assert.equal((await readFile(path.join(files, label.name))).subarray(0, 4).toString(), '%PDF');

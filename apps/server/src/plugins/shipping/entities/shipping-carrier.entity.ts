@@ -21,7 +21,11 @@ export class ShippingCarrier extends VendureEntity {
     @Column({ type: 'varchar', length: 20, default: 'COURIER' }) kind: CarrierKind;
     @Column({ type: 'varchar', length: 100 }) name: string;
     @Column({ type: 'varchar', length: 120, default: '' }) service: string;
+    /** Teléfono fijo (ECOMM-203: con formato `0X XXX XXXX`; los anteriores pueden ser texto libre). */
     @Column({ type: 'varchar', length: 30, default: '' }) phone: string;
+    /** ECOMM-203: celular y WhatsApp de la operadora, con formato `09X XXX XXXX`. */
+    @Column({ type: 'varchar', length: 20, default: '' }) mobilePhone: string;
+    @Column({ type: 'varchar', length: 20, default: '' }) whatsapp: string;
     @Column({ type: 'varchar', length: 120, default: '' }) email: string;
     @Column({ type: 'varchar', length: 255, default: '' }) website: string;
     /** Enlace de rastreo; `{guia}` se reemplaza por el número de guía. */

@@ -12,6 +12,18 @@
     "phone": "Telefon",
     "whatsapp": "WhatsApp",
     "hours": "Servicezeiten",
-    "empty": "Noch keine Fragen veröffentlicht."
+    "empty": "Noch keine Fragen veröffentlicht.",
+    "searchLabel": "Fragen durchsuchen",
+    "searchPlaceholder": "Zum Beispiel: Versand, Zahlung, Größe",
+    "clearSearch": "Suche löschen",
+    "searchResults": "{count, plural, =0 {Keine Frage passt} one {# Frage passt} other {# Fragen passen}}",
+    "topics": "Themen",
+    "allTopics": "Alle Themen",
+    "copyLink": "Link kopieren",
+    "linkCopied": "Link kopiert",
+    "linkFailed": "Kopieren fehlgeschlagen. Der Link steht in der Adressleiste.",
+    "nothingFound": "Nichts gefunden für „{query}“",
+    "nothingFoundHint": "Versuche ein anderes Wort oder sieh alle Themen an.",
+    "showAll": "Alle Fragen anzeigen"
   }
 }

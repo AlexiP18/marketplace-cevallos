@@ -4,7 +4,7 @@ import {use, type ReactNode} from 'react';
 import {ArrowUpRight, CalendarDays, ChevronLeft, CreditCard, MapPin, Package, Phone, ReceiptText, Store, Truck, Users} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
-import {Separator} from '@/components/ui/separator';
+import {Receipt, ReceiptBarcode, ReceiptRow, ReceiptRule} from '@/components/ui/receipt';
 import {Badge} from '@/components/ui/badge';
 import {ProductImage} from '@/components/product-image';
 import {Link} from '@/platform/i18n/navigation';
@@ -237,37 +237,25 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                         </CardContent>
                     </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><ReceiptText className="size-5 text-muted-foreground" aria-hidden="true"/>{t('orderSummary')}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="space-y-2">
-                                <div className="flex justify-between gap-4 text-sm">
-                                    <span className="text-muted-foreground">{t('subtotal')}</span>
-                                    <span><Price value={order.subTotalWithTax} currencyCode={order.currencyCode}/></span>
-                                </div>
-                                <div className="flex justify-between gap-4 text-sm">
-                                    <span className="text-muted-foreground">{t('shipping')}</span>
-                                    {/* ECOMM-166: el costo del envío; si una promoción lo descuenta, el descuento va abajo con los demás. */}
-                                    <span><Price value={shipping.list} currencyCode={order.currencyCode}/></span>
-                                </div>
-                                {order.discounts?.length > 0 && order.discounts.map((discount: OrderDiscount, idx: number) => (
-                                    <div key={idx} className="flex justify-between gap-4 text-sm">
-                                        <span className="min-w-0 break-words text-muted-foreground">{discount.description}</span>
-                                        <span className="shrink-0 text-green-600">
-                                            -<Price value={Math.abs(discount.amountWithTax)} currencyCode={order.currencyCode}/>
-                                        </span>
-                                    </div>
-                                ))}
-                                <Separator className="my-2"/>
-                                <div className="flex justify-between font-bold text-lg">
-                                    <span>{t('total')}</span>
-                                    <span><Price value={order.totalWithTax} currencyCode={order.currencyCode}/></span>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
+                    {/* ECOMM-213: el resumen del pedido como recibo, con el código al pie. */}
+                    <section aria-labelledby="order-receipt-title">
+                        <Receipt className="space-y-3">
+                            <h2 id="order-receipt-title" className="flex items-center gap-2 font-semibold"><ReceiptText className="size-5 text-muted-foreground" aria-hidden="true"/>{t('orderSummary')}</h2>
+                            <ReceiptRule double/>
+                            <ReceiptRow label={t('subtotal')} value={<span><Price value={order.subTotalWithTax} currencyCode={order.currencyCode}/></span>}/>
+                            {/* ECOMM-166: el costo del envío; si una promoción lo descuenta, el descuento va abajo con los demás. */}
+                            <ReceiptRow label={t('shipping')} value={<span><Price value={shipping.list} currencyCode={order.currencyCode}/></span>}/>
+                            {order.discounts?.length > 0 && order.discounts.map((discount: OrderDiscount, idx: number) => (
+                                <ReceiptRow key={idx} label={discount.description} value={<span className="text-success">
+                                    -<Price value={Math.abs(discount.amountWithTax)} currencyCode={order.currencyCode}/>
+                                </span>}/>
+                            ))}
+                            <ReceiptRule double/>
+                            <ReceiptRow strong className="text-lg" label={t('total')} value={<Price value={order.totalWithTax} currencyCode={order.currencyCode}/>}/>
+                            <ReceiptRule/>
+                            <ReceiptBarcode code={order.code} className="pt-1"/>
+                        </Receipt>
+                    </section>
                 </div>
 
                 <div className="min-w-0 space-y-6">

@@ -15,10 +15,11 @@ export async function generateWorkerFile(kind: 'labels' | 'report', variables: R
         const job = status.marketplaceFileJob;
         onProgress?.({ state: job.state, progress: Math.max(0, Math.min(100, job.progress ?? 0)) });
         if (job.state === 'failed') throw new Error(job.message || 'No se pudo generar el archivo.');
-        if (job.state === 'completed' && job.downloadUrl) {
+        // ECOMM-210: sin el resultado el trabajo no está listo para esta vista; se consulta de nuevo.
+        if (job.state === 'completed' && job.downloadUrl && job.result) {
             const file = await fetch(job.downloadUrl, { headers: { Authorization: `Bearer ${localStorage.getItem(LS_KEY_SESSION_TOKEN) || ''}`, 'vendure-token': localStorage.getItem(LS_KEY_SELECTED_CHANNEL_TOKEN) || '' } });
             if (!file.ok) throw new Error('No se pudo descargar el archivo del almacén.');
-            return { blob: await file.blob(), result: job.result };
+            return { id, blob: await file.blob(), result: job.result };
         }
         // Las primeras consultas, más seguidas: un lote chico termina en menos de un segundo.
         await new Promise(resolve => window.setTimeout(resolve, attempt < 5 ? 400 : 1000));

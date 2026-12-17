@@ -167,11 +167,11 @@ test('ECOMM-138: migración, API, dashboard y peso del producto en libras', () =
     const page = read('src/plugins/shipping/dashboard/shipping-page.tsx');
     // ECOMM-150: el interruptor va en la cabecera con el siguiente turno.
     assert.match(page, /<CommunityHeader enabled=\{settings \? settings\.communityShipping : null\} \/>/, 'interruptor en la cabecera');
-    assert.match(page, /<select value=\{ORIGIN_PROVINCE\} disabled/);
+    // ECOMM-198: sin el bloque «Tu origen y peso por par»: el cantón se elige en la calculadora y el peso es el del producto.
+    assert.doesNotMatch(page, /function SettingsCard|Tu origen y peso por par|<WeightCounter id="pair-weight"/);
     assert.match(page, /\{cantons\.map\(item => <option key=\{item\} value=\{item\}>\{item\}<\/option>\)\}/);
-    assert.match(page, /<WeightCounter id="pair-weight"/);
-    assert.match(page, /<ReferenceTable carriers=\{offered\}/);
-    assert.match(page, /<ShippingCalculator carriers=\{offered\}/);
+    assert.match(page, /<CalculatorTab carriers=\{offered\}/);
+    assert.match(page, /<ShippingCalculator carriers=\{carriers\}/);
     // ECOMM-187: el peso del producto pasó a su propio bloque (kg o lb); su celda de campos personalizados se oculta.
     assert.match(read('src/plugins/shipping/shipping.plugin.ts'), /ui: \{ component: 'pair-weight-hidden-field' \}/);
     assert.match(read('src/plugins/shipping/dashboard/index.tsx'), /\{ id: 'pair-weight-hidden-field', component: HiddenDashboardField \}/);

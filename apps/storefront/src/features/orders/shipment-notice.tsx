@@ -2,8 +2,9 @@
 
 import {useEffect, useState} from 'react';
 import {useTranslations} from 'next-intl';
-import {PackageCheck, Store, Truck} from 'lucide-react';
+import {PackageCheck, Store} from 'lucide-react';
 import {Button} from '@/components/ui/button';
+import {InkStamp, StampSurface} from '@/components/ui/ink-stamp';
 import {buttonVariants} from '@/components/ui/button-variants';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {Link} from '@/platform/i18n/navigation';
@@ -46,13 +47,13 @@ export function ShippedDialog({shipped, onClose, showOrderLink = false}: {shippe
     const single = shipped.length === 1 ? shipped[0] : null;
     return <Dialog open={shipped.length > 0} onOpenChange={open => { if (!open) onClose(); }}>
         <DialogContent className="sm:max-w-md" data-shipped-notice>
-            <div className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200"><Truck className="size-5" aria-hidden="true"/></span>
+            <StampSurface className="space-y-3">
+                {shipped[0] && <div className="flex justify-center pt-4 pb-3"><InkStamp label={t('SHIPPED')} tone="transit" stampKey={`shipped-${shipped[0].orderCode}`} slamOnMount/></div>}
                 <div className="min-w-0 space-y-1">
                     <DialogTitle>{single ? t('shippedTitle') : t('shippedTitleMany', {count: shipped.length})}</DialogTitle>
                     <DialogDescription>{single ? t('shippedBody', {workshop: single.workshop, orderCode: single.orderCode}) : t('shippedBodyMany')}</DialogDescription>
                 </div>
-            </div>
+            </StampSurface>
             {!single && <ul className="space-y-2" aria-label={t('byWorkshop')}>
                 {shipped.map(entry => <li key={entry.orderCode} className="flex items-center gap-2 rounded-md border p-2 text-sm">
                     <Store className="size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>

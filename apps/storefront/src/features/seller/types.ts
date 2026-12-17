@@ -8,6 +8,8 @@ export interface SocialLinksInput {
     tiktok?: string;
     whatsapp?: string;
     website?: string;
+    /** ECOMM-195: enlace de Google Maps del local. */
+    googleMaps?: string;
 }
 
 export interface BusinessDataInput {
@@ -92,4 +94,6 @@ export interface RegisterSellerResult {
     message: string;
     profile?: RegisteredSellerProfile;
     error?: string;
+    /** ECOMM-192: segundos que faltan para volver a enviar, cuando el límite de intentos rechazó el registro. */
+    retryAfterSeconds?: number;
 }

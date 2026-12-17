@@ -26,7 +26,9 @@ import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {LabelCodeService} from '../src/plugins/labeling/services/label-code.service';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {CommunityDispatchService} from '../src/plugins/warehouse/services/community-dispatch.service';
+import {CommunityShipmentService} from '../src/plugins/shipping/services/community-shipment.service';
 import {marketplaceShippingMethod} from './shipping-fixture';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 async function until(check:()=>Promise<boolean>,message:string){
     const end=Date.now()+60000;
@@ -65,7 +67,7 @@ async function main(){
             const product=await app.get(ProductService).create(sellerCtx,{translations:[{languageCode:ctx.languageCode,name:`Prueba envío comunitario ${index}`,slug:`comunitario-${stamp}-${index}`,description:''}]});
             const [variant]=await app.get(ProductVariantService).create(sellerCtx,[{productId:product.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:`Par comunitario ${index}`}]}]);
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`COM-${stamp}-${index}`}));
-            await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:2,reason:'Fixture de envío comunitario'}));
+            await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variant.id,shelf,quantity:2,reason:'Fixture de envío comunitario'});
             const batch=randomUUID();
             const codes=await connection.withTransaction(sellerCtx,async tx=>{const issued=await labels.issueMany(tx,variant.id,batch,0,2);await labels.complete(tx,batch);return issued;});
             workshops.push({ctx:sellerCtx,channelId:String(seller.id),variantId:String(variant.id),shelfId:String(shelf.id),codes});
@@ -145,6 +147,12 @@ async function main(){
         assert.equal(entry.blocker,null,JSON.stringify(entry));
         assert.deepEqual(entry.orders.map((item:any)=>item.status),['HANDED_OVER','HANDED_OVER']);
         assert.ok(!entry.orders.some((item:any)=>item.channelId===separate.channelId),'el pedido que va aparte no está en el envío');
+        // ECOMM-193: el pedido del almacén de turno se marca listo, no se le «entrega»; el detalle muestra el pedido de cada taller.
+        assert.deepEqual(entry.orders.filter((item:any)=>item.consolidates).map((item:any)=>item.channelId),[consolidator.channelId]);
+        const shipments=app.get(CommunityShipmentService);
+        const detail=await connection.withTransaction(other.ctx,tx=>shipments.shipment(tx,shipmentId)) as any;
+        assert.deepEqual(detail.participants.map((item:any)=>[item.channelId,item.orderState]).sort(),members.map(item=>[item.channelId,'PAID']).sort(),'cada taller del envío con su pedido pagado; el que va aparte no figura');
+        assert.equal(detail.ownOrderId,String((await orderOf(other)).id),'el taller llega a su pedido');
         assert.equal(await connection.withTransaction(consolidator.ctx,tx=>community.dispatch(tx,shipmentId,'COM-GUIA-1',true)),true);
 
         const after=await connection.rawConnection.query('SELECT status,"trackingCode" FROM community_shipment WHERE id=$1',[shipmentId]);

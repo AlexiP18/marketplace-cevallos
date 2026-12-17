@@ -23,6 +23,9 @@ import { customerIdentityFields } from './customer-identity';
 import { WholesalePurchaseService } from './wholesale-purchase.service';
 import { EcuadorRegionsResolver } from './ecuador-regions.resolver';
 import { EcuadorRegionsService } from './ecuador-regions.service';
+import { CustomerAvatar } from './customer-avatar.entity';
+import { CustomerAvatarService } from './customer-avatar.service';
+import { CustomerAvatarResolver, customerAvatarShopSchema } from './customer-avatar.resolver';
 
 export type { MarketplaceOptions } from './marketplace.options';
 const reservationSchema = gql`
@@ -48,12 +51,13 @@ const reservationSchema = gql`
 `;
 @VendurePlugin({
     imports: [PluginCommonModule, LabelingPlugin, StatisticsPlugin, WarehousePlugin, MultivendorPlugin, CouponsPlugin],
-    entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount],
-    providers: [ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }, PurchaseStateService, { provide: APP_INTERCEPTOR, useClass: CustomerProfileLockInterceptor }],
+    entities: [MarketplaceReservation, MarketplaceCheckoutHold, SellerPayPalAccount, CustomerAvatar],
+    providers: [CustomerAvatarService, ReservationService, EcuadorRegionsService, MarketplaceFileService, SellerPayPalService, WholesalePurchaseService, { provide: MARKETPLACE_OPTIONS, useFactory: () => MarketplacePlugin.options }, CheckoutStockService, {provide:APP_INTERCEPTOR,useClass:CheckoutHoldInterceptor}, { provide: APP_INTERCEPTOR, useClass: CustomerPhoneInterceptor }, PurchaseStateService, { provide: APP_INTERCEPTOR, useClass: CustomerProfileLockInterceptor }],
     exports: [PurchaseStateService],
     controllers: [MarketplaceFilesController],
     shopApiExtensions: { schema: gql`
         ${reservationSchema}
+        ${customerAvatarShopSchema}
         type MarketplaceCheckoutJob { id: String! state: String! result: JSON errorCode: String message: String }
         extend type Mutation {
             "Agrega una curva del catálogo Mayorista B2B (6 o 12 pares); exige cédula o RUC válidos (ECOMM-82)."
@@ -76,12 +80,15 @@ const reservationSchema = gql`
             "ECOMM-170: código del pedido que mantiene una compra en proceso (los datos personales no se pueden cambiar), o null."
             activeCustomerPurchaseInProgress: String
         }
-    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver] },
+    `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver, CustomerAvatarResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}
+        type MarketplaceLabelPrint { labels: Int! reprint: Boolean! }
         type MarketplaceFileJob { id: ID! state: String! "Avance de 0 a 100 (ECOMM-142)." progress: Int message: String result: JSON downloadUrl: String }
         extend type Mutation {
             generateMarketplaceLabels(input: JSON!): MarketplaceFileJob!
+            "ECOMM-223: anota como impresas las etiquetas de un PDF ya generado, al descargarlo o imprimirlo. Una sola vez por PDF."
+            confirmMarketplaceLabels(id: ID!): MarketplaceLabelPrint!
             generateMarketplaceReport(startDate: DateTime!, endDate: DateTime!): MarketplaceFileJob!
             "Extiende el plazo de pago de un pedido del almacén activo por acuerdo con el comprador (1 a 72 horas, ECOMM-127)."
             extendWarehouseReservation(orderId: ID!, hours: Int!, reason: String!): DateTime!

@@ -1,12 +1,16 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
+import { Card, CardContent, CardHeader, CardTitle, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tabs, TabsContent, TabsList, TabsTrigger } from '@vendure/dashboard';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { rangeLabel, visibleOptions, type Vocabulary, type VocabularyKind } from '../../catalog-vocabulary';
 import { MissingHint, RequiredMark, useMissingProductData } from './product-required';
 import { sortPriceRows } from './price-sort';
 import { DecimalCentsInput, PriceAdjustedMultiInput, ProductBasePriceInput } from './price-adjusted-multi-input';
 import { useWorkshopVocabulary, WorkshopVocabularyManager } from './workshop-vocabulary';
+import { usePriceTax } from './price-tax';
+import { configurationKey, configurationPrice, type ManualPrice, type PriceRules } from './variant-grid';
+import { ManualPricesBar, money, PriceCell, ScrollTable, type CellPrice, VariantPriceSync } from './price-table';
+import { Link } from '@tanstack/react-router';
 
 type Extra = { nombre: string; ajuste: number };
 type Adjustment = { ajuste?: number; rangoTalla?: string; capellada?: string; suela?: string };
@@ -31,14 +35,22 @@ function optionsFor(field: keyof typeof fields, vocabulary: Vocabulary, selected
     return visibleOptions(field === 'capellada' ? vocabulary.capelladas : vocabulary.suelas, fields[field].kind, selected);
 }
 
+type PricingTab = keyof typeof fields | 'extras';
+const PRICING_TABS: Array<{ value: PricingTab; label: string }> = [
+    { value: 'rangoTallas', label: 'Rangos de talla' }, { value: 'capellada', label: 'Capellada' }, { value: 'suela', label: 'Suela' }, { value: 'extras', label: 'Extras' },
+];
+
 const MISSING_TEXT: Record<keyof typeof fields, string> = { rangoTallas: 'Elige al menos un rango de talla.', capellada: 'Elige al menos una capellada.', suela: 'Elige al menos una suela.' };
 
 /**
  * ECOMM-185: precios en un bloque propio (antes compartía tarjeta con los colores). Las columnas de precios estimados
- * se ordenan de menor a mayor o al revés al hacer clic en su encabezado.
+ * se ordenan de menor a mayor o al revés al hacer clic en su encabezado. ECOMM-195: el bloque ocupa el ancho completo
+ * al final de la ficha (catalog-fields.css); arriba van el precio base y el margen, y los ajustes en pestañas.
  */
-export function ProductPricingBlock() {
+export function ProductPricingBlock({ context }: { context?: { entity?: { id?: string | number } | null } } = {}) {
     const form = useFormContext();
+    // ECOMM-239: un producto nuevo todavía no tiene variantes; el bloque para aplicarles precios aparece al guardarlo.
+    const productId = context?.entity?.id != null ? String(context.entity.id) : undefined;
     const disabled = false;
     const prefix = 'customFields';
     const basePath = `${prefix}.precioBase`;
@@ -47,6 +59,10 @@ export function ProductPricingBlock() {
     const { vocabulary } = useWorkshopVocabulary();
     const { missing } = useMissingProductData();
     const [sort, setSort] = useState<SortState>(null);
+    const [tab, setTab] = useState<PricingTab>('rangoTallas');
+    // Al intentar guardar con datos faltantes, se abre la primera pestaña que los tiene.
+    const firstMissing = (['rangoTallas', 'capellada', 'suela'] as const).find(field => missing.has(field));
+    useEffect(() => { if (firstMissing) setTab(firstMissing); }, [firstMissing]);
     const fieldProps = (field: keyof typeof fields) => {
         const config = fields[field];
         const path = `${prefix}.${field}`;
@@ -65,7 +81,6 @@ export function ProductPricingBlock() {
     const marginPath = `${prefix}.margenGanancia`;
     const margin = Number(form.watch(marginPath) ?? 0);
     const extraTotal = extras.reduce((total, extra) => total + (extra.ajuste ?? 0), 0);
-    const money = (amount: number) => new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(amount / 100);
     const selectedAdjustments = (field: keyof typeof fields): PriceOption[] => {
         const config = fields[field];
         const selected = form.watch(`${prefix}.${field}`) as string[] | undefined;
@@ -86,13 +101,38 @@ export function ProductPricingBlock() {
     const activeRange = rangePrices.find(option => option.value === selectedRange) ?? rangePrices[0];
     const activeUpper = upperPrices.find(option => option.value === selectedUpper) ?? upperPrices[0];
     const activeSole = solePrices.find(option => option.value === selectedSole) ?? solePrices[0];
-    const estimatedPrice = (range: { amount: number }, upper: { amount: number }, sole: { amount: number }) =>
-        Math.round(((typeof value === 'number' ? value : 0) + range.amount + upper.amount + sole.amount + extraTotal) * (1 + margin / 10000));
+    // ECOMM-208: costo + margen = precio sin IVA; + IVA del almacén = PVP. Las tablas muestran el PVP.
+    const { tax } = usePriceTax();
+    const ratePercent = tax?.ratePercent ?? 0;
+    const rateText = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(ratePercent);
+    // ECOMM-239: el mismo cálculo que la variante guardada (pricing.ts): un precio manual de la configuración manda sobre
+    // la sugerencia de la fórmula.
+    const [cellError, setCellError] = useState('');
+    const manualPath = `${prefix}.preciosManuales`;
+    const manualPrices: ManualPrice[] = form.watch(manualPath) ?? [];
+    const rules: PriceRules = {
+        precioBase: typeof value === 'number' ? value : 0, margenGanancia: margin, extrasPrecio: extras, preciosManuales: manualPrices,
+        ajustesRangoTalla: form.watch(`${prefix}.ajustesRangoTalla`), ajustesCapellada: form.watch(`${prefix}.ajustesCapellada`), ajustesSuela: form.watch(`${prefix}.ajustesSuela`),
+    };
+    const priceOf = (range: PriceOption, upper: PriceOption, sole: PriceOption) => configurationPrice(rules, { range: range.value, upper: upper.value, sole: sole.value }, ratePercent);
+    // ECOMM-239: «Sin ajuste» aparece cuando falta elegir opciones; esa configuración no se puede fijar a mano.
+    const editable = (range: PriceOption, upper: PriceOption, sole: PriceOption) => ![range, upper, sole].some(option => option.value === 'sin-ajuste');
+    const setManual = (range: PriceOption, upper: PriceOption, sole: PriceOption, cents: number | null) => {
+        const key = configurationKey({ range: range.value, upper: upper.value, sole: sole.value });
+        const next = manualPrices.filter(item => configurationKey({ range: item.rangoTalla, upper: item.capellada, sole: item.suela }) !== key);
+        if (cents !== null) next.push({ rangoTalla: range.value, capellada: upper.value, suela: sole.value, precio: cents });
+        form.setValue(manualPath, next, { shouldDirty: true, shouldValidate: true });
+        setCellError('');
+    };
+    const active = priceOf(activeRange, activeUpper, activeSole);
+    const visibleManual = rangePrices.reduce((total, range) => total + upperPrices.reduce((sum, upper) => sum + solePrices.filter(sole => priceOf(range, upper, sole).manual).length, 0), 0);
     const columnsByHeader: Record<PriceHeader, PriceOption[]> = { rangoTallas: rangePrices, capellada: upperPrices, suela: solePrices };
-    const matrixRows: Record<PriceHeader, Array<{ label: string; prices: number[] }>> = {
-        rangoTallas: upperPrices.flatMap(upper => solePrices.map(sole => ({ label: `${upper.label} · ${sole.label}`, prices: rangePrices.map(range => estimatedPrice(range, upper, sole)) }))),
-        capellada: rangePrices.flatMap(range => solePrices.map(sole => ({ label: `${range.label} · ${sole.label}`, prices: upperPrices.map(upper => estimatedPrice(range, upper, sole)) }))),
-        suela: rangePrices.flatMap(range => upperPrices.map(upper => ({ label: `${range.label} · ${upper.label}`, prices: solePrices.map(sole => estimatedPrice(range, upper, sole)) }))),
+    type MatrixCell = { range: PriceOption; upper: PriceOption; sole: PriceOption; price: CellPrice };
+    const cell = (range: PriceOption, upper: PriceOption, sole: PriceOption): MatrixCell => ({ range, upper, sole, price: priceOf(range, upper, sole) });
+    const matrixRows: Record<PriceHeader, Array<{ label: string; prices: number[]; cells: MatrixCell[] }>> = {
+        rangoTallas: upperPrices.flatMap(upper => solePrices.map(sole => ({ label: `${upper.label} · ${sole.label}`, cells: rangePrices.map(range => cell(range, upper, sole)) }))).map(row => ({ ...row, prices: row.cells.map(item => item.price.pvp) })),
+        capellada: rangePrices.flatMap(range => solePrices.map(sole => ({ label: `${range.label} · ${sole.label}`, cells: upperPrices.map(upper => cell(range, upper, sole)) }))).map(row => ({ ...row, prices: row.cells.map(item => item.price.pvp) })),
+        suela: rangePrices.flatMap(range => upperPrices.map(upper => ({ label: `${range.label} · ${upper.label}`, cells: solePrices.map(sole => cell(range, upper, sole)) }))).map(row => ({ ...row, prices: row.cells.map(item => item.price.pvp) })),
     };
     const rowLabelByHeader: Record<PriceHeader, string> = { rangoTallas: 'Capellada · Suela', capellada: 'Rango de talla · Suela', suela: 'Rango de talla · Capellada' };
 
@@ -105,19 +145,26 @@ export function ProductPricingBlock() {
         </div>
         <PriceAdjustedMultiInput {...fieldProps(field)} />
         <MissingHint show={missing.has(field)}>{MISSING_TEXT[field]}</MissingHint>
+        {field === 'rangoTallas' && <p className="mt-2 text-xs text-muted-foreground" data-size-chart-hint>
+            Cada rango tiene su bloque en <Link to="/my-size-chart" className="font-medium text-foreground underline underline-offset-4">Tabla de tallas</Link>: si creas un rango nuevo, carga ahí cuánto mide cada número para que los compradores elijan bien.
+        </p>}
     </section>;
 
-    return <div className="product-pricing-block" data-product-pricing>
+    return <Card className="product-pricing-block" data-product-pricing>
+        <CardHeader>
+            <CardTitle>Precios</CardTitle>
+        </CardHeader>
+        <CardContent>
             <div className="space-y-6">
-                <p className="text-sm text-muted-foreground">Define el precio base y los ajustes según las características del calzado. Elige al menos un rango de talla, una capellada y una suela. Si falta alguno, usa «Administrar».</p>
-                <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+                <p className="text-sm text-muted-foreground">El costo base y los ajustes son lo que te cuesta cada par. El margen se suma al costo y da el precio sin IVA; con el <Link to="/iva" className="font-medium text-foreground underline underline-offset-4">IVA</Link> ({tax ? `${rateText} %` : 'cargando'}) resulta el precio de venta al público (PVP), que es lo que paga el comprador. Elige al menos un rango de talla, una capellada y una suela en sus pestañas; si falta alguno, usa «Administrar».</p>
+                <div className="grid max-w-3xl gap-4 sm:grid-cols-2 sm:items-start" data-tour="pricing-header">
                     <div className="text-sm font-medium">
-                        <label htmlFor="product-base-price" className="mb-1 block">Precio base<RequiredMark /></label>
+                        <label htmlFor="product-base-price" className="mb-1 block">Costo base por par<RequiredMark /></label>
                         <ProductBasePriceInput id="product-base-price" value={value} onChange={onChange} disabled={disabled} invalid={missing.has('precioBase')} />
-                        <MissingHint show={missing.has('precioBase')}>Escribe un precio base mayor que cero.</MissingHint>
+                        <MissingHint show={missing.has('precioBase')}>Escribe un costo base mayor que cero.</MissingHint>
                     </div>
                     <div className="text-sm font-medium">
-                        <label htmlFor="product-margin" className="mb-1 block">Margen de ganancia</label>
+                        <label htmlFor="product-margin" className="mb-1 block">Margen de ganancia sobre el costo</label>
                         <DecimalCentsInput
                             id="product-margin"
                             value={margin}
@@ -130,13 +177,19 @@ export function ProductPricingBlock() {
                         />
                     </div>
                 </div>
-                <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-                    <div className="space-y-6">
-                        {section('rangoTallas')}
-                        {section('capellada')}
-                    </div>
-                    <div className="space-y-6">
-                        {section('suela')}
+                {/* ECOMM-195: los ajustes van en pestañas; arriba quedan solo el precio base y el margen. */}
+                <Tabs value={tab} onValueChange={next => setTab(String(next) as PricingTab)} data-tour="pricing-tabs">
+                    <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 group-data-horizontal/tabs:h-auto" aria-label="Ajustes de precio">
+                        {PRICING_TABS.map(item => <TabsTrigger key={item.value} value={item.value} className="h-8 flex-none gap-1.5">
+                            {item.label}
+                            {item.value !== 'extras' && missing.has(item.value) && <span className="text-xs font-medium text-destructive">Falta</span>}
+                            {item.value === 'extras' && extras.length > 0 && <span className="text-xs text-muted-foreground tabular-nums">{extras.length}</span>}
+                        </TabsTrigger>)}
+                    </TabsList>
+                    {(['rangoTallas', 'capellada', 'suela'] as const).map(field => <TabsContent key={field} value={field} className="mt-4">
+                        {section(field)}
+                    </TabsContent>)}
+                    <TabsContent value="extras" className="mt-4">
                         <section className="space-y-2" aria-labelledby="pricing-extras">
                             <h3 id="pricing-extras" className="text-sm font-medium">Extras u otros ajustes</h3>
                             {extras.length > 0 && <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_auto] gap-2 text-xs text-muted-foreground" aria-hidden="true"><span>Concepto</span><span className="text-right">Ajuste</span><span className="w-14" /></div>}
@@ -159,10 +212,13 @@ export function ProductPricingBlock() {
                                 <strong className="tabular-nums">{money(extraTotal)}</strong>
                             </div>
                         </section>
-                    </div>
-                </div>
+                    </TabsContent>
+                </Tabs>
                 <section className="space-y-2">
-                    <h3 className="text-sm font-medium">Precios estimados por configuración</h3>
+                    <h3 className="text-sm font-medium">Precios por configuración</h3>
+                    <p className="max-w-[75ch] text-xs text-muted-foreground" data-price-table-help>PVP con IVA {tax ? `${rateText} %` : ''} incluido: lo que paga el comprador. Cada precio es una sugerencia calculada con los datos de arriba; escribe otro en la celda para fijarlo a mano y queda marcado «Manual». Las variantes nuevas toman el precio de esta tabla. El desglose de cada configuración está en «Vista específica».</p>
+                    <ManualPricesBar visible={visibleManual} total={manualPrices.length} onClearAll={() => { form.setValue(manualPath, [], { shouldDirty: true, shouldValidate: true }); setCellError(''); }} />
+                    {cellError && <p role="alert" className="text-sm text-destructive" data-price-cell-error>{cellError}</p>}
                     <Tabs defaultValue="general">
                         <TabsList>
                             <TabsTrigger value="general">Vista general</TabsTrigger>
@@ -175,7 +231,7 @@ export function ProductPricingBlock() {
                                     <TabsTrigger value="suela">Columnas: suela</TabsTrigger>
                                 </TabsList>
                                 {(['capellada', 'suela'] as PriceHeader[]).map(header => <TabsContent key={header} value={header} className="mt-3">
-                                    <div className="overflow-x-auto rounded-md border">
+                                    <ScrollTable label={`Precios por configuración, ${header === 'capellada' ? 'columnas por capellada' : 'columnas por suela'}`}>
                                         <table className="w-full text-sm">
                                             <thead className="bg-muted/50 text-left text-muted-foreground"><tr><th scope="col" className="px-3 py-2 font-medium">{rowLabelByHeader[header]}</th>{columnsByHeader[header].map((column, index) => {
                                                 const direction = sort?.header === header && sort.column === index ? sort.direction : undefined;
@@ -187,9 +243,15 @@ export function ProductPricingBlock() {
                                                     </button>
                                                 </th>;
                                             })}</tr></thead>
-                                            <tbody>{sortPriceRows(matrixRows[header], sort?.header === header ? sort.column : undefined, sort?.header === header ? sort.direction : undefined).map(row => <tr key={row.label} className="border-t"><td className="px-3 py-2">{row.label}</td>{row.prices.map((price, index) => <td key={columnsByHeader[header][index].value} className="px-3 py-2 text-right font-medium">{money(price)}</td>)}</tr>)}</tbody>
+                                            <tbody>{sortPriceRows(matrixRows[header], sort?.header === header ? sort.column : undefined, sort?.header === header ? sort.direction : undefined).map(row => <tr key={row.label} className="border-t">
+                                                <th scope="row" className="px-3 py-2 text-left align-top font-normal">{row.label}</th>
+                                                {row.cells.map((item, index) => <td key={columnsByHeader[header][index].value} className="px-2 py-1.5 text-right align-top">
+                                                    <PriceCell price={item.price} label={`${row.label} · ${columnsByHeader[header][index].label}`} editable={editable(item.range, item.upper, item.sole)}
+                                                        onCommit={cents => setManual(item.range, item.upper, item.sole, cents)} onInvalid={setCellError} />
+                                                </td>)}
+                                            </tr>)}</tbody>
                                         </table>
-                                    </div>
+                                    </ScrollTable>
                                 </TabsContent>)}
                             </Tabs>
                         </TabsContent>
@@ -217,13 +279,19 @@ export function ProductPricingBlock() {
                                     </Select>
                                 </div>
                             </div>
-                            <div className="rounded-md border bg-muted/30 px-4 py-3 text-sm">
-                                <div className="text-muted-foreground">Precio para esta configuración</div>
-                                <strong className="text-xl">{money(estimatedPrice(activeRange, activeUpper, activeSole))}</strong>
-                            </div>
+                            <dl className="grid gap-3 rounded-md border bg-muted/30 px-4 py-3 text-sm sm:grid-cols-4" data-price-breakdown>
+                                <div><dt className="text-muted-foreground">Costo</dt><dd className="font-medium tabular-nums">{money(active.cost)}</dd></div>
+                                <div><dt className="text-muted-foreground">Precio sin IVA <span className="text-xs">{active.manual
+                                    ? `(sale del PVP manual; ${active.net >= active.cost ? `ganancia ${money(active.net - active.cost)}` : `pérdida ${money(active.cost - active.net)}`} sobre el costo)`
+                                    : `(costo + ${new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(margin / 100)} %)`}</span></dt><dd className={`font-medium tabular-nums ${active.net < active.cost ? 'text-destructive' : ''}`}>{money(active.net)}</dd></div>
+                                <div><dt className="text-muted-foreground">IVA {tax ? `${rateText} %` : ''}</dt><dd className="font-medium tabular-nums">{money(active.tax)}</dd></div>
+                                <div><dt className="font-medium">PVP {active.manual && <span className="text-xs font-normal text-muted-foreground" data-breakdown-manual>(manual; sugerido {money(active.suggested)})</span>}</dt><dd><strong className="text-xl tabular-nums">{money(active.pvp)}</strong></dd></div>
+                            </dl>
                         </TabsContent>
                     </Tabs>
+                    {productId && <VariantPriceSync productId={productId} dirty={form.formState.isDirty} />}
                 </section>
             </div>
-    </div>;
+        </CardContent>
+    </Card>;
 }

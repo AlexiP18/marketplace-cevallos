@@ -31,6 +31,18 @@ export function opensModal(item: { kind: string; orderId: string | null }, handl
     return MODAL_KINDS.includes(item.kind) || (item.kind === 'PAYMENT_CONFIRMED' && !handled(item.orderId));
 }
 
+/** Código del canal principal de Vendure (`DEFAULT_CHANNEL_CODE`). */
+const DEFAULT_CHANNEL_CODE = '__default_channel__';
+
+/**
+ * ECOMM-195: el modal de pedidos es para quien trabaja en un almacén: no para el superadministrador ni en el canal
+ * principal. Sin los permisos del canal todavía cargados, no se decide (false).
+ */
+export function warehouseNoticeAudience(permissions: readonly string[] | undefined, channelCode: string | undefined) {
+    if (!permissions || !channelCode) return false;
+    return channelCode !== DEFAULT_CHANNEL_CODE && !permissions.includes('SuperAdmin');
+}
+
 function readSeen(key: string) { try { return sessionStorage.getItem(key); } catch { return null; } }
 function writeSeen(key: string, value: string) { try { sessionStorage.setItem(key, value); } catch { /* sin almacenamiento: dura esta carga */ } }
 
@@ -42,15 +54,19 @@ function writeSeen(key: string, value: string) { try { sessionStorage.setItem(ke
  * Antes (ECOMM-141) se marcaba como mostrado aunque no hubiera nada por revisar y ya no volvía a aparecer en la sesión.
  */
 export function PendingReviewNotice({ children }: { children: ReactNode }) {
-    const { user, isAuthenticated } = useAuth();
+    const { user, isAuthenticated, channels } = useAuth();
     const { activeChannel } = useChannel();
     const client = useQueryClient();
     const [notices, setNotices] = useState<Notice[]>([]);
     const [pending, setPending] = useState(0);
     const [work, setWork] = useState<PendingWork | null>(null);
     const [open, setOpen] = useState(false);
-    const userId = user?.id ? String(user.id) : '';
-    const channelId = activeChannel?.id ? String(activeChannel.id) : '';
+    // ECOMM-195: el modal es del almacén. Se espera a que carguen los permisos del canal activo: antes se consultaba sin
+    // ellos y, en el canal principal, el superadministrador veía los pedidos pendientes de todos los talleres.
+    const permissions = (channels ?? []).find(channel => String(channel.id) === String(activeChannel?.id))?.permissions;
+    const warehouse = warehouseNoticeAudience(permissions, activeChannel?.code);
+    const userId = user?.id && warehouse ? String(user.id) : '';
+    const channelId = activeChannel?.id && warehouse ? String(activeChannel.id) : '';
 
     useEffect(() => {
         if (!isAuthenticated || !userId || !channelId) return;

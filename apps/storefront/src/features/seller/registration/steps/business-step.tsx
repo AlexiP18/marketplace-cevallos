@@ -123,6 +123,21 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                 </FormItem>
                             )}
                         />
+                        {/* ECOMM-195: enlace de Google Maps del local, opcional; la página del taller lo muestra. */}
+                        <FormField
+                            control={form.control}
+                            name="addressMaps"
+                            render={({ field }) => (
+                                <FormItem className="sm:col-span-4">
+                                    <FormLabel className="text-xs">{t("addressMapsLabel")}</FormLabel>
+                                    <FormControl>
+                                        <Input type="url" inputMode="url" autoComplete="url" placeholder={t("addressMapsPlaceholder")} maxLength={500} {...field} value={field.value ?? ""} />
+                                    </FormControl>
+                                    <FormDescription className="text-xs">{t("addressMapsHelp")}</FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
                     </fieldset>
 
                     <FormField

@@ -1,5 +1,6 @@
 import { Button, TabsContent } from '@vendure/dashboard';
 import type { Report } from '../statistics-model';
+import { SegmentDonut } from './segment-donut';
 
 export function GeneralStatisticsTabs({
     report,
@@ -43,6 +44,7 @@ export function GeneralStatisticsTabs({
                         <option value="sole">Suela</option>
                     </select>
                 </label>
+                <SegmentDonut key={generalDimension} segments={report.segments} dimension={generalDimension} />
                 <div className="overflow-x-auto rounded-md border">
                     <table className="w-full text-sm">
                         <caption className="sr-only">Distribución general de ventas y stock por atributo</caption>

@@ -4,12 +4,13 @@ import { Check, Loader2, Pencil, Plus, RotateCcw, Settings2, Trash2, Undo2, X } 
 import { type FormEvent, useMemo, useState } from 'react';
 import { showActionToast } from '../../../shared/dashboard/action-toast';
 import { NumberStepper } from '../../../shared/dashboard/number-stepper';
+import { hexFromColorCode } from '../../product-rules';
 import {
     buildVocabulary, KIND_NOUN, LABEL_MAX, optionsOf, rangeLabel, removedCommonOptions, SIZE_LIMITS, sizeRangeError,
     type SizeRange, type VocabularyKind, type VocabularyOption, type WorkshopVocabularyValue,
 } from '../../catalog-vocabulary';
 
-const fieldsOf = 'id kind value label sizeFrom sizeTo hidden removed';
+const fieldsOf = 'id kind value label sizeFrom sizeTo hidden removed colorCode';
 const valuesQuery = `query WorkshopCatalogValues { workshopCatalogValues { ${fieldsOf} } }`;
 const saveMutation = `mutation SaveWorkshopCatalogValue($input: SaveWorkshopCatalogValueInput!) { saveWorkshopCatalogValue(input: $input) { ${fieldsOf} } }`;
 const deleteMutation = `mutation DeleteWorkshopCatalogValue($id: ID!) { deleteWorkshopCatalogValue(id: $id) }`;
@@ -17,7 +18,7 @@ const hiddenMutation = `mutation SetWorkshopCatalogValueHidden($kind: WorkshopCa
 const removeCommonMutation = `mutation RemoveCommonWorkshopCatalogValue($kind: WorkshopCatalogValueKind!, $value: String!) { removeCommonWorkshopCatalogValue(kind: $kind, value: $value) { ${fieldsOf} } }`;
 export const WORKSHOP_VOCABULARY_KEY = ['workshop-catalog-values'] as const;
 
-/** ECOMM-186: estilos, suelas, capelladas y rangos de talla del taller activo (comunes más los propios). */
+/** ECOMM-186: estilos, suelas, capelladas y rangos de talla del taller activo (comunes más los propios). ECOMM-195: y su paleta de colores. */
 export function useWorkshopVocabulary() {
     const query = useQuery({
         queryKey: WORKSHOP_VOCABULARY_KEY,
@@ -29,13 +30,14 @@ export function useWorkshopVocabulary() {
     return { vocabulary, rows: rows ?? [], isLoading: query.isLoading };
 }
 
-const TITLES: Record<VocabularyKind, string> = { ESTILO: 'Estilos', SUELA: 'Suelas', CAPELLADA: 'Capelladas', RANGO_TALLA: 'Rangos de talla' };
+const TITLES: Record<VocabularyKind, string> = { ESTILO: 'Estilos', SUELA: 'Suelas', CAPELLADA: 'Capelladas', RANGO_TALLA: 'Rangos de talla', COLOR: 'Colores' };
+const PLACEHOLDER: Record<VocabularyKind, string> = { ESTILO: 'Ej.: Mocasines', SUELA: 'Ej.: Poliuretano', CAPELLADA: 'Ej.: Gamuza', RANGO_TALLA: 'Ej.: Juvenil', COLOR: 'Ej.: Vino' };
 /** Concordancia de género: «la suela agregada», «el estilo agregado». */
 const feminine = (kind: VocabularyKind) => kind === 'SUELA' || kind === 'CAPELLADA';
 const inputClass = 'h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm';
 
-type Draft = { label: string; from: string; to: string };
-const emptyDraft: Draft = { label: '', from: '', to: '' };
+type Draft = { label: string; from: string; to: string; code: string };
+const emptyDraft: Draft = { label: '', from: '', to: '', code: '' };
 const toInt = (value: string) => value.trim() === '' ? NaN : Number(value);
 type Option = VocabularyOption & Partial<SizeRange>;
 
@@ -45,11 +47,11 @@ type Option = VocabularyOption & Partial<SizeRange>;
  * solo para su taller. Un valor en uso en algún producto o en sus variantes no se elimina. Ningún otro taller ve estos
  * cambios.
  */
-export function WorkshopVocabularyManager({ kind, disabled }: { kind: VocabularyKind; disabled?: boolean }) {
+export function WorkshopVocabularyManager({ kind, disabled, label = 'Administrar' }: { kind: VocabularyKind; disabled?: boolean; label?: string }) {
     const [open, setOpen] = useState(false);
     return <>
         <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2" disabled={disabled} onClick={() => setOpen(true)}>
-            <Settings2 className="size-4" aria-hidden="true" />Administrar<span className="sr-only"> {TITLES[kind].toLowerCase()}</span>
+            <Settings2 className="size-4" aria-hidden="true" />{label}{label === 'Administrar' && <span className="sr-only"> {TITLES[kind].toLowerCase()}</span>}
         </Button>
         {open && <VocabularyDialog kind={kind} onClose={() => setOpen(false)} />}
     </>;
@@ -63,6 +65,7 @@ function VocabularyDialog({ kind, onClose }: { kind: VocabularyKind; onClose: ()
     const [busy, setBusy] = useState('');
     const [error, setError] = useState('');
     const isRange = kind === 'RANGO_TALLA';
+    const isColor = kind === 'COLOR';
     const options = optionsOf(vocabulary, kind) as Option[];
     const removed = removedCommonOptions(rows, kind);
     const visibleCount = options.filter(option => !option.hidden).length;
@@ -86,7 +89,10 @@ function VocabularyDialog({ kind, onClose }: { kind: VocabularyKind; onClose: ()
         }
     }
 
-    const localError = (value: Draft) => !value.label.trim() ? 'Escribe un nombre.' : isRange ? sizeRangeError(toInt(value.from), toInt(value.to)) : undefined;
+    const localError = (value: Draft) => !value.label.trim() ? 'Escribe un nombre.'
+        : isRange ? sizeRangeError(toInt(value.from), toInt(value.to))
+        : isColor && !hexFromColorCode(value.code) ? 'Indica el tono en HEX (#RRGGBB), RGB o CMYK, o elígelo en la muestra.' : undefined;
+    const extra = (value: Draft) => isRange ? { sizeFrom: toInt(value.from), sizeTo: toInt(value.to) } : isColor ? { colorCode: value.code } : {};
 
     async function add(event: FormEvent) {
         event.preventDefault();
@@ -94,7 +100,7 @@ function VocabularyDialog({ kind, onClose }: { kind: VocabularyKind; onClose: ()
         event.stopPropagation();
         const problem = localError(draft);
         if (problem) { setError(problem); return; }
-        const ok = await run('new', () => api.mutate(saveMutation, { input: { kind, label: draft.label, ...(isRange ? { sizeFrom: toInt(draft.from), sizeTo: toInt(draft.to) } : {}) } }), `«${draft.label.trim()}» agregad${ending}. Ya puedes elegirl${ending} en el producto.`);
+        const ok = await run('new', () => api.mutate(saveMutation, { input: { kind, label: draft.label, ...extra(draft) } }), `«${draft.label.trim()}» agregad${ending}. Ya puedes elegirl${ending} en el producto.`);
         if (ok) setDraft(emptyDraft);
     }
 
@@ -103,7 +109,7 @@ function VocabularyDialog({ kind, onClose }: { kind: VocabularyKind; onClose: ()
         const problem = localError(editing.draft);
         if (problem) { setError(problem); return; }
         const ok = await run(option.value, () => api.mutate(saveMutation, {
-            input: { id: option.id ?? null, kind, value: option.value, label: editing.draft.label, ...(isRange ? { sizeFrom: toInt(editing.draft.from), sizeTo: toInt(editing.draft.to) } : {}) },
+            input: { id: option.id ?? null, kind, value: option.value, label: editing.draft.label, ...extra(editing.draft) },
         }), 'Cambios guardados.');
         if (ok) setEditing(null);
     }
@@ -117,15 +123,18 @@ function VocabularyDialog({ kind, onClose }: { kind: VocabularyKind; onClose: ()
     const restore = (option: VocabularyOption) => run(`restore-${option.value}`, () => api.mutate(deleteMutation, { id: option.id }), `«${option.label}» restaurad${ending}.`);
 
     return <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
-        <DialogContent className="sm:max-w-2xl" data-workshop-vocabulary={kind}>
+        <DialogContent className="dialog-fixed-frame sm:max-w-2xl" data-workshop-vocabulary={kind}>
             <DialogHeader>
                 <DialogTitle>{TITLES[kind]} de tu taller</DialogTitle>
                 <DialogDescription>
                     Marca los que quieres ver en la lista de la ficha. Los comunes son de todos los talleres: si los eliminas, solo
                     desaparecen para tu taller. No se puede eliminar {art} {noun} que usa un producto o sus variantes.
                     {isRange ? ` Las tallas van de ${SIZE_LIMITS.min} a ${SIZE_LIMITS.max} y una talla pertenece a un solo rango.` : ''}
+                    {isColor ? ' Las combinaciones de color del producto se eligen de esta paleta. Un color en uso puede cambiar de tono, no de nombre.' : ''}
                 </DialogDescription>
             </DialogHeader>
+            {/* ECOMM-195: el título y «Cerrar» quedan fijos; solo este cuerpo se desplaza (dialog-frame.css). */}
+            <div className="space-y-4">
             {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>En la lista: {visibleCount} de {options.length}</span>
@@ -142,19 +151,22 @@ function VocabularyDialog({ kind, onClose }: { kind: VocabularyKind; onClose: ()
                                 ? <span className="min-w-0 flex-1 font-medium">{option.label}</span>
                                 : <input aria-label={`Nombre de ${option.label}`} className={`${inputClass} flex-1 basis-40`} maxLength={LABEL_MAX} value={current.label} onChange={event => setEditing({ key, draft: { ...current, label: event.target.value } })} />}
                             {isRange && <SizeInputs draft={current} onChange={next => setEditing({ key, draft: next })} name={option.label} />}
+                            {isColor && <ColorCodeInputs draft={current} onChange={next => setEditing({ key, draft: next })} name={option.label} />}
                             <Button type="button" size="sm" className="h-9" disabled={!!busy} onClick={() => void saveEdit(option)}>
                                 {busy === key ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}Guardar
                             </Button>
                             <Button type="button" size="sm" variant="ghost" className="h-9" onClick={() => setEditing(null)}><X className="size-4" aria-hidden="true" /><span className="sr-only">Cancelar</span></Button>
                         </> : <>
                             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                {isColor && <ColorSwatch code={option.code} />}
                                 <span className={`font-medium ${option.hidden ? 'text-muted-foreground' : ''}`}>{name}</span>
+                                {isColor && option.code && <span className="ml-2 font-mono text-xs text-muted-foreground">{option.code}</span>}
                                 <span className="ml-2 text-xs text-muted-foreground">
                                     {option.common ? (option.adjusted ? 'Común, ajustado por tu taller' : 'Común') : 'De tu taller'}{option.hidden ? ' · oculto' : ''}
                                 </span>
                             </span>
                             {(isRange || !option.common) && <Button type="button" size="sm" variant="ghost" className="size-8 p-0" disabled={!!busy}
-                                onClick={() => { setError(''); setEditing({ key, draft: { label: option.label, from: String(option.from ?? ''), to: String(option.to ?? '') } }); }}>
+                                onClick={() => { setError(''); setEditing({ key, draft: { label: option.label, from: String(option.from ?? ''), to: String(option.to ?? ''), code: option.code ?? '' } }); }}>
                                 <Pencil className="size-4" aria-hidden="true" /><span className="sr-only">Editar {option.label}</span>
                             </Button>}
                             {isRange && option.common && option.adjusted && <Button type="button" size="sm" variant="ghost" className="size-8 p-0" disabled={!!busy} onClick={() => void reset(option)}>
@@ -190,14 +202,16 @@ function VocabularyDialog({ kind, onClose }: { kind: VocabularyKind; onClose: ()
                 <p className="text-sm font-medium">{`${feminine(kind) ? 'Nueva' : 'Nuevo'} ${noun}`}</p>
                 <div className="flex flex-wrap items-end gap-2">
                     <label className="min-w-0 flex-1 basis-40 text-sm">Nombre
-                        <input className={`${inputClass} mt-1`} maxLength={LABEL_MAX} value={draft.label} onChange={event => setDraft({ ...draft, label: event.target.value })} placeholder={isRange ? 'Ej.: Juvenil' : kind === 'ESTILO' ? 'Ej.: Mocasines' : kind === 'SUELA' ? 'Ej.: Poliuretano' : 'Ej.: Gamuza'} />
+                        <input className={`${inputClass} mt-1`} maxLength={LABEL_MAX} value={draft.label} onChange={event => setDraft({ ...draft, label: event.target.value })} placeholder={PLACEHOLDER[kind]} />
                     </label>
                     {isRange && <SizeInputs draft={draft} onChange={setDraft} name="el rango nuevo" labelled />}
+                    {isColor && <ColorCodeInputs draft={draft} onChange={setDraft} name="el color nuevo" labelled />}
                     <Button type="submit" className="h-9" disabled={!!busy}>
                         {busy === 'new' ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}Agregar
                     </Button>
                 </div>
             </form>
+            </div>
             <DialogFooter>
                 <Button type="button" variant="outline" onClick={onClose}>Cerrar</Button>
             </DialogFooter>
@@ -216,4 +230,22 @@ function SizeInputs({ draft: value, onChange, name, labelled }: { draft: Draft; 
             : <div className="w-32">{input}</div>;
     };
     return <>{field('from', 'Desde')}{field('to', 'Hasta')}</>;
+}
+
+/** ECOMM-195: muestra del tono de un color; el nombre siempre va al lado (el color no es la única pista). */
+export function ColorSwatch({ code }: { code?: string | null }) {
+    return <span className="mr-2 inline-block size-4 shrink-0 rounded-full border border-foreground/30 align-[-0.2em]" style={{ background: code ?? 'transparent' }} aria-hidden="true" />;
+}
+
+/** ECOMM-195: tono de un color de la paleta: texto (HEX, RGB o CMYK) y selector nativo. */
+function ColorCodeInputs({ draft: value, onChange, name, labelled }: { draft: Draft; onChange: (next: Draft) => void; name: string; labelled?: boolean }) {
+    const id = `color-code-${name.replace(/\W+/g, '-')}`;
+    const hex = hexFromColorCode(value.code);
+    const text = <input id={id} className={`${inputClass} font-mono`} value={value.code} placeholder="#8b1e3f" aria-invalid={value.code && !hex ? true : undefined}
+        aria-label={labelled ? undefined : `Tono de ${name}`} onChange={event => onChange({ ...value, code: event.target.value })} />;
+    const picker = <input type="color" value={hex ?? '#000000'} onChange={event => onChange({ ...value, code: event.target.value })}
+        className="h-9 w-12 shrink-0 cursor-pointer rounded border bg-background" aria-label={`Elegir el tono de ${name}`} />;
+    return labelled
+        ? <div className="w-44 text-sm"><label htmlFor={id}>Tono</label><div className="mt-1 flex gap-2">{text}{picker}</div></div>
+        : <div className="flex w-44 gap-2">{text}{picker}</div>;
 }

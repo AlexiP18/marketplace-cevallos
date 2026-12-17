@@ -103,10 +103,12 @@ function FormLabel({
 }
 
 function FormControl({ children, ...props }: React.ComponentProps<"div"> & { children?: React.ReactNode }) {
-  const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
+  const { error, name, formItemId, formDescriptionId, formMessageId } = useFormField()
 
   const childProps = {
     "data-slot": "form-control",
+    // ECOMM-192: permite llevar la pantalla al campo con error por su nombre.
+    "data-field": name,
     id: formItemId,
     "aria-describedby": !error
       ? `${formDescriptionId}`

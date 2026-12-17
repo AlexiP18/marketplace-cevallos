@@ -20,7 +20,8 @@ export const communityQuery = `query CommunityDispatch { warehouseCommunityDispa
     orders { orderId code channelId workshop state pairs scanned invoice handedOver status own } documents { id createdAt kind fileName mimeType size } } }`;
 export const fetchCommunity = () => api.query<{ warehouseCommunityDispatch: CommunityShipment[] }>(communityQuery);
 
-const DOCUMENT_LABELS = { GUIA_REMISION: 'Guía de remisión', GUIA_ENVIO: 'Guía de envío', FACTURA: 'Tu factura electrónica' } as const;
+// ECOMM-193: la factura del envío es distinta de la factura de tus pares, que va en tu pedido (pestaña Despacho).
+const DOCUMENT_LABELS = { GUIA_REMISION: 'Guía de remisión', GUIA_ENVIO: 'Guía de envío', FACTURA: 'Tu factura electrónica del envío' } as const;
 const DOCUMENT_KINDS = ['GUIA_REMISION', 'GUIA_ENVIO', 'FACTURA'] as const;
 const STATUS: Record<CommunityOrderStatus, { label: string; tone: string }> = {
     CANCELLED: { label: 'Cancelado · fuera del envío', tone: 'bg-muted text-muted-foreground' },
@@ -31,6 +32,9 @@ const STATUS: Record<CommunityOrderStatus, { label: string; tone: string }> = {
     HANDED_OVER: { label: 'Entregado al turno', tone: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200' },
     SHIPPED: { label: 'Despachado', tone: 'bg-purple-100 text-purple-900 dark:bg-purple-950/60 dark:text-purple-200' },
 };
+/** ECOMM-193: los pares del propio almacén de turno no se le entregan: se marcan listos para el envío. */
+const OWN_LABELS: Partial<Record<CommunityOrderStatus, string>> = { READY_TO_HAND_OVER: 'Por marcar como listo', HANDED_OVER: 'Listo para el envío' };
+const statusLabel = (order: CommunityOrder) => (order.own && OWN_LABELS[order.status]) || STATUS[order.status].label;
 const money = (cents: number) => new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(cents / 100);
 const dateTime = (value: string) => new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const errorText = (error: unknown) => String(error instanceof Error ? error.message : error).replace(/^GraphQL Request Error:\s*/, '').split('\n')[0];
@@ -102,11 +106,11 @@ function ShipmentCard({ shipment, refetch }: { shipment: CommunityShipment; refe
                     </span>
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[order.status].tone}`}>
                         {order.status === 'HANDED_OVER' || order.status === 'SHIPPED' ? <CheckCircle2 className="size-3.5" aria-hidden="true" /> : <Clock3 className="size-3.5" aria-hidden="true" />}
-                        {STATUS[order.status].label}
+                        {statusLabel(order)}
                     </span>
                 </li>)}
             </ul>
-            {pending && shipment.orders.some(order => order.own && order.status !== 'HANDED_OVER' && order.status !== 'CANCELLED') && <p className="text-xs text-muted-foreground">Tus propios pares también se registran como entregados: hazlo desde la pestaña Despacho, en tu pedido, con tu factura de esos pares.</p>}
+            {pending && shipment.orders.some(order => order.own && order.status !== 'HANDED_OVER' && order.status !== 'CANCELLED') && <p className="text-xs text-muted-foreground">Marca tus propios pares como listos para el envío desde la pestaña Despacho, en tu pedido, con la factura de esos pares.</p>}
         </div>
 
         <div className="space-y-2">

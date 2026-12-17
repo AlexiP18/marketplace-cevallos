@@ -5,6 +5,16 @@
 
 /** Fotos (recursos) que admite un producto. */
 export const MAX_PRODUCT_ASSETS = 4;
+/** ECOMM-195: combinaciones de color que admite un producto, y largo del nombre opcional de cada una. */
+export const MAX_COLOR_COMBINATIONS = 20;
+export const COMBINATION_NAME_MAX = 40;
+/** ECOMM-203: largo máximo del nombre de un color guardado en una variante: el mismo de un valor de la paleta (LABEL_MAX). */
+export const COLOR_NAME_MAX = 60;
+
+/** ECOMM-195: nombre de una combinación en la ficha: el que le dio el almacenista o, si no tiene, «Color N». */
+export function combinationTitle(combination: { nombre?: string | null }, index: number) {
+    return combination.nombre?.trim() || `Color ${index + 1}`;
+}
 
 export const presetColors: Record<string, string> = {
     Negro: '#000000', Blanco: '#ffffff', Café: '#6f4e37', Beige: '#f5f5dc',
@@ -105,7 +115,7 @@ export function missingProductData(product: ProductSnapshot): MissingProductData
     require(filled(product.estilo), 'estilo', 'estilo', 'clasificacion');
     require(product.assetCount > 0, 'fotos', 'al menos una foto', 'fotos');
     require((product.combinacionesColores ?? []).some(item => filled(item.primarioNombre) && filled(item.primarioCodigo)), 'colores', 'al menos una combinación de color', 'colores');
-    require(product.precioBase != null && product.precioBase > 0, 'precioBase', 'precio base', 'precios');
+    require(product.precioBase != null && product.precioBase > 0, 'precioBase', 'costo base', 'precios');
     require(some(product.rangoTallas), 'rangoTallas', 'al menos un rango de talla', 'precios');
     require(some(product.capellada), 'capellada', 'al menos una capellada', 'precios');
     require(some(product.suela), 'suela', 'al menos una suela', 'precios');

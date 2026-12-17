@@ -1,25 +1,27 @@
-import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardAlertDefinition, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
+import { api, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, type DashboardRouteDefinition, useChannel, useQuery, useQueryClient } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { showActionToast, useActionToast } from '../../shared/dashboard/action-toast';
+import { BellQuiet } from '../../shared/dashboard/bell-quiet';
 
 type Notification = { id: string; createdAt: string; kind: string; title: string; body: string; communityShipmentId: string | null; orderId: string | null; readAt: string | null };
 /** ECOMM-144: los avisos de pedidos se consultan cada 15 s, también la campana. */
 const LIVE_MS = 15_000;
 const KIND_LABELS: Record<string, string> = { NEW_ORDER: 'Compra nueva', PAYMENT_PROOF: 'Comprobante', PAYMENT_CONFIRMED: 'Pago confirmado', COMMUNITY_SHIPMENT: 'Envío comunitario', COMMUNITY_MESSAGE: 'Mensaje', COMMUNITY_STATUS: 'Envío comunitario' };
-type Participant = { channelId: string; workshop: string; weightKg: number; share: number; handedOver: boolean };
+type Participant = { channelId: string; workshop: string; weightKg: number; share: number; handedOver: boolean; orderState?: OrderState | null };
+type OrderState = 'AWAITING_PAYMENT' | 'PAID' | 'SHIPPED' | 'CANCELLED';
 type Message = { id: string; createdAt: string; channelId: string; author: string; body: string };
 type Shipment = {
     id: string; createdAt: string; orderCode: string; consolidatorChannelId: string; isConsolidator: boolean; carrierName: string; carrierPhone: string; trackingUrl: string;
     destination: string; totalWeightKg: number; cost: number; status: 'PENDING' | 'SHIPPED' | 'CANCELLED'; trackingCode: string;
-    participants: Participant[]; messages?: Message[] | null;
+    participants: Participant[]; messages?: Message[] | null; ownOrderId?: string | null;
 };
 
 const shipmentFields = 'id createdAt orderCode consolidatorChannelId isConsolidator carrierName carrierPhone trackingUrl destination totalWeightKg cost status trackingCode participants { channelId workshop weightKg share handedOver }';
 const listQuery = `query ShippingNotifications { shippingNotifications { id createdAt kind title body communityShipmentId orderId readAt } communityShipments { ${shipmentFields} } activeChannel { id } }`;
-const detailQuery = `query CommunityShipment($id: ID!) { communityShipment(id: $id) { ${shipmentFields} messages { id createdAt channelId author body } } }`;
-const unreadQuery = `query UnreadShippingNotifications { unreadShippingNotifications }`;
+// ECOMM-193: el detalle trae el estado del pedido de cada taller y el pedido del almacén activo.
+const detailQuery = `query CommunityShipment($id: ID!) { communityShipment(id: $id) { ${shipmentFields} participants { channelId orderState } ownOrderId messages { id createdAt channelId author body } } }`;
 const markRead = `mutation MarkShippingNotificationsRead($ids: [ID!]) { markShippingNotificationsRead(ids: $ids) }`;
 const sendMessage = `mutation SendCommunityShipmentMessage($id: ID!, $body: String!) { sendCommunityShipmentMessage(id: $id, body: $body) { id } }`;
 
@@ -27,6 +29,16 @@ const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const when = (value: string) => new Date(value).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
 const reason = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message.replace(/^GraphQL Request Error:\s*/, '') : fallback);
 const STATUS: Record<Shipment['status'], string> = { PENDING: 'Por despachar', SHIPPED: 'Despachado', CANCELLED: 'Cancelado' };
+const ORDER_STATE: Record<OrderState, string> = { AWAITING_PAYMENT: 'Pago pendiente', PAID: 'Pago confirmado', SHIPPED: 'Despachado', CANCELLED: 'Cancelado' };
+/** ECOMM-193: peso legible, sin decimales de más por la suma de pares. */
+const kilograms = (value: number) => `${Math.round(value * 100) / 100} kg`;
+
+/** ECOMM-193: entrega de cada taller: el turno no se entrega a sí mismo y un pedido cancelado ya no entrega. */
+function handoverText(item: Participant, consolidates: boolean) {
+    if (consolidates) return item.weightKg > 0 ? (item.handedOver ? 'Listo para el envío' : 'Por marcar como listo') : '—';
+    if (item.orderState === 'CANCELLED') return 'No aplica';
+    return item.handedOver ? 'Sí' : 'Todavía no';
+}
 
 /**
  * Detalle de un envío comunitario: talleres, entrega de pares al que consolida, guía y mensajes (ECOMM-118). ECOMM-190:
@@ -58,18 +70,21 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
         <dl className="grid gap-2 text-sm @md:grid-cols-2">
             <div><dt className="text-muted-foreground">Transportista</dt><dd className="font-medium">{shipment.carrierName}{shipment.carrierPhone ? ` · ${shipment.carrierPhone}` : ''}</dd></div>
             <div><dt className="text-muted-foreground">Destino</dt><dd className="font-medium">{shipment.destination || '—'}</dd></div>
-            <div><dt className="text-muted-foreground">Peso y costo total</dt><dd className="font-medium">{shipment.totalWeightKg} kg · {money(shipment.cost)}</dd></div>
+            <div><dt className="text-muted-foreground">Peso y costo total</dt><dd className="font-medium">{kilograms(shipment.totalWeightKg)} · {money(shipment.cost)}</dd></div>
             <div><dt className="text-muted-foreground">Estado</dt><dd className="font-medium">{STATUS[shipment.status]}{shipment.trackingCode ? ` · guía ${shipment.trackingCode}` : ''}</dd></div>
         </dl>
         <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Taller</th><th>Peso</th><th>Su parte</th><th>Entregado al turno</th></tr></thead>
+            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1">Taller</th><th>Peso</th><th>Su parte</th><th>Pedido</th><th>Entregado al turno</th></tr></thead>
             <tbody>{shipment.participants.map(item => {
                 const consolidates = String(item.channelId) === String(shipment.consolidatorChannelId);
-                return <tr key={item.channelId} className="border-t">
-                    <td className="py-2">{item.workshop}{item.channelId === myChannelId ? ' (tú)' : ''}{consolidates ? ' · consolida' : ''}</td>
-                    <td>{item.weightKg} kg</td>
-                    <td>{money(item.share)}</td>
-                    <td>{item.handedOver ? 'Sí' : 'Todavía no'}</td>
+                // ECOMM-193: el almacén de turno sin pares solo consolida; no tiene pedido ni parte del envío.
+                const onlyConsolidates = consolidates && item.weightKg <= 0;
+                return <tr key={item.channelId} className="border-t" data-participant={item.channelId}>
+                    <td className="py-2">{item.workshop}{item.channelId === myChannelId ? ' (tú)' : ''}{consolidates ? (onlyConsolidates ? ' · consolida (sin pares)' : ' · consolida') : ''}</td>
+                    <td>{onlyConsolidates ? '—' : kilograms(item.weightKg)}</td>
+                    <td>{onlyConsolidates ? '—' : money(item.share)}</td>
+                    <td>{item.orderState ? ORDER_STATE[item.orderState] : '—'}</td>
+                    <td>{handoverText(item, consolidates)}</td>
                 </tr>;
             })}</tbody>
         </table>
@@ -77,7 +92,8 @@ function ShipmentDetail({ id, myChannelId }: { id: string; myChannelId: string }
             <p className="min-w-0">{shipment.isConsolidator
                 ? 'Despacha el envío en Pagos y despacho → Envío comunitario, con las dos guías y tu factura.'
                 : 'Entrega tus pares al almacén de turno en Pagos y despacho, con tu factura electrónica.'}</p>
-            <Button type="button" variant="outline" size="sm" render={<Link to="/warehouse/dispatch" search={{ vista: shipment.isConsolidator ? 'comunitario' : 'despacho' } as never} />}>Ir a Pagos y despacho</Button>
+            {/* ECOMM-193: el taller llega a su pedido; el almacén de turno, a la sección del envío. */}
+            <Button type="button" variant="outline" size="sm" render={<Link to="/warehouse/dispatch" search={(shipment.isConsolidator || !shipment.ownOrderId ? { vista: shipment.isConsolidator ? 'comunitario' : 'despacho' } : { vista: 'despacho', pedido: shipment.ownOrderId }) as never} />}>Ir a Pagos y despacho</Button>
         </div>}
         <section className="space-y-2">
             <h3 className="text-sm font-semibold">Coordinación entre talleres</h3>
@@ -128,7 +144,7 @@ function NotificationsPage() {
         <Card>
             <CardHeader>
                 <CardTitle>Envíos comunitarios</CardTitle>
-                <CardDescription>Cuando todos los talleres de un pedido tienen envío comunitario, el que consolida recibe los pares de los demás y despacha un solo paquete.</CardDescription>
+                <CardDescription>Los talleres de un pedido que tienen el envío comunitario activado, si son dos o más, van en un solo paquete: el almacén de turno recibe sus pares y lo despacha. Los demás talleres del pedido envían por separado.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
                 {data.communityShipments.length === 0 && <p className="text-sm text-muted-foreground">Todavía no participas en envíos comunitarios. Actívalo en Multivendedor → Envíos.</p>}
@@ -147,7 +163,12 @@ function NotificationsPage() {
             </CardHeader>
             <CardContent className="space-y-2">
                 {unread.length > 0 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void read(null)}>Marcar todo como leído</Button>}
-                {data.shippingNotifications.length === 0 && <p className="text-sm text-muted-foreground">No tienes avisos.</p>}
+                {data.shippingNotifications.length === 0 && <div className="flex flex-col items-center gap-2 py-6 text-center" data-notifications-empty>
+                    {/* ECOMM-230: sin avisos, la campana dormida del panel del encabezado. */}
+                    <BellQuiet label="Campana dormida: no hay avisos" className="max-w-52" />
+                    <p className="font-medium">Todo en calma</p>
+                    <p className="max-w-[40ch] text-sm text-muted-foreground">Aquí llegan las compras nuevas, los comprobantes por revisar, los pagos confirmados y los envíos comunitarios.</p>
+                </div>}
                 <ul className="space-y-2">
                     {data.shippingNotifications.map(item => <li key={item.id} className={`rounded-md border p-3 text-sm ${item.readAt ? '' : 'border-primary bg-primary/5'}`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -172,23 +193,4 @@ export const notificationsRoute: DashboardRouteDefinition = {
     navMenuItem: { sectionId: 'multivendor', id: 'warehouse-notifications', title: 'Notificaciones', icon: Bell, requiresPermission: 'ReadOrder' },
     loader: () => ({ breadcrumb: 'Notificaciones' }),
     component: NotificationsPage,
-};
-
-function NotificationsLink({ dismiss }: { dismiss: () => void }) {
-    return <Button size="sm" variant="outline" render={<Link to="/notifications" onClick={dismiss} />}>Ver notificaciones</Button>;
-}
-
-/** Aviso en la campana del dashboard cuando hay notificaciones sin leer (ECOMM-118). */
-export const unreadNotificationsAlert: DashboardAlertDefinition<number> = {
-    id: 'warehouse-unread-notifications',
-    title: count => count === 1 ? 'Tienes 1 notificación sin leer' : `Tienes ${count} notificaciones sin leer`,
-    description: 'Compras nuevas, comprobantes, pagos y envíos comunitarios. Revísalos en Multivendedor → Notificaciones.',
-    severity: 'info',
-    check: async () => {
-        try { return ((await api.query(unreadQuery)) as { unreadShippingNotifications: number }).unreadShippingNotifications; }
-        catch { return 0; }
-    },
-    shouldShow: count => count > 0,
-    recheckInterval: LIVE_MS,
-    actions: [{ component: NotificationsLink }],
 };

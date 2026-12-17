@@ -270,6 +270,7 @@ sudo apt install build-essential pkg-config libcairo2-dev libpango1.0-dev libjpe
 | 6543 | PostgreSQL |
 | 6479 | Redis |
 | 1025 / 8025 | Mailpit (SMTP y bandeja web) |
+| 8026 | WhatsApp local (`npm run dev:whatsapp`, opcional) |
 
 ### Nube (producción)
 

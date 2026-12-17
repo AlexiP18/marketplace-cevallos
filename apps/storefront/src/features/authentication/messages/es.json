@@ -56,7 +56,38 @@
     "resetPassword": "Restablecer contraseña",
     "resettingPassword": "Restableciendo…",
     "identificationLabel": "Cédula o RUC (opcional)",
-    "identificationHint": "Opcional para comprar al detal; necesaria para cotizar al por mayor (Mayorista B2B). Cédula de 10 dígitos o RUC de 13."
+    "identificationHint": "Opcional para comprar al detal; necesaria para cotizar al por mayor (Mayorista B2B). Cédula de 10 dígitos o RUC de 13.",
+    "passwordMaxLength": "La contraseña admite hasta 72 caracteres",
+    "exampleTitle": "Seguimiento de un pedido",
+    "exampleBadge": "Ejemplo",
+    "exampleSteps": {
+      "approved": "Pago aprobado",
+      "picking": "Alistamiento",
+      "shipped": "Despachado",
+      "delivered": "Entregado"
+    },
+    "exampleWorkshops": "{count, plural, one {# taller vende} other {# talleres venden}} en CalzArte, entre ellos {names}.",
+    "showBenefit": "Mostrar: {title}",
+    "benefits": {
+      "orders": {
+        "title": "Sigue cada pedido, taller por taller",
+        "description": "Ves cuándo cada taller aprueba tu pago, alista tus pares y los despacha."
+      },
+      "addresses": {
+        "title": "Guarda tus direcciones",
+        "description": "Escríbelas una vez y elígelas en la siguiente compra."
+      },
+      "favorites": {
+        "title": "Reúne tus favoritos",
+        "description": "Guarda los modelos que te gustan para compararlos después."
+      },
+      "reviews": {
+        "title": "Opina sobre lo que compraste",
+        "description": "Califica el producto y al taller cuando recibas tu pedido."
+      }
+    },
+    "emailLooksValid": "Correo con formato válido",
+    "dataNotice": "Al crear tu cuenta aceptas el <link>tratamiento de tus datos personales</link>. Solo los usamos para tus pedidos y avisos de la tienda."
   },
   "Verify": {
     "invalidLink": "Enlace de verificación inválido",
@@ -85,6 +116,15 @@
       "invalidEmail": "Escribe un correo válido, por ejemplo nombre@correo.com.",
       "limited": "Ya pediste varios enlaces. Espera una hora e inténtalo de nuevo.",
       "failed": "No se pudo enviar el enlace. Revisa tu conexión e inténtalo de nuevo."
+    },
+    "letter": {
+      "verifyTitle": "Verifica tu correo",
+      "verifyBody": "Abre el enlace para activar tu cuenta. Vence a los 15 minutos.",
+      "resetTitle": "Cambia tu contraseña",
+      "resetBody": "Abre el enlace del correo y escribe tu contraseña nueva.",
+      "from": "CalzArte",
+      "open": "Abrir el sobre",
+      "close": "Guardar la carta"
     }
   },
   "LoginRequired": {
@@ -98,5 +138,44 @@
     "favoritesDescription": "Los favoritos están disponibles para clientes con cuenta. Inicia sesión o regístrate; después volverás a esta página.",
     "cartTitle": "Inicia sesión para ver tu carrito",
     "cartDescription": "El carrito está disponible para clientes con cuenta. Inicia sesión o regístrate; después volverás a esta página para continuar."
+  },
+  "PasswordStrength": {
+    "level0": "Muy débil",
+    "level1": "Débil",
+    "level2": "Aceptable",
+    "level3": "Buena",
+    "level4": "Fuerte",
+    "levelAnnounce": "Fuerza de la contraseña: {level}",
+    "empty": "Usa al menos {min} caracteres. Una frase larga es más segura que una palabra con símbolos.",
+    "tooShort": "Tiene {count} de los {min} caracteres que se exigen.",
+    "tooLong": "Supera el máximo de {max} caracteres. Acórtala.",
+    "common": "Es una de las contraseñas más usadas. Elige otra.",
+    "patterns": "Contiene {findings}, que se adivina pronto. Agrega algo menos previsible.",
+    "case": "Combina mayúsculas y minúsculas para reforzarla.",
+    "mix": "Agrega un número o un símbolo para reforzarla.",
+    "longer": "Alárgala para reforzarla: otra palabra ayuda más que otro símbolo.",
+    "strong": "No la uses en otros sitios.",
+    "and": " y ",
+    "findingWord": "la palabra «{value}»",
+    "findingYear": "el año {value}",
+    "findingRun": "la secuencia «{value}»",
+    "findingRepeat": "«{value}» repetido",
+    "crack": {
+      "instant": "Estimación: se descifraría al instante.",
+      "second": "Estimación: se descifraría en {count, plural, one {# segundo} other {# segundos}}.",
+      "minute": "Estimación: se descifraría en {count, plural, one {# minuto} other {# minutos}}.",
+      "hour": "Estimación: se descifraría en {count, plural, one {# hora} other {# horas}}.",
+      "day": "Estimación: se descifraría en {count, plural, one {# día} other {# días}}.",
+      "month": "Estimación: se descifraría en {count, plural, one {# mes} other {# meses}}.",
+      "year": "Estimación: se descifraría en {count, plural, one {# año} other {# años}}.",
+      "century": "Estimación: se descifraría en {count, plural, one {# siglo} other {# siglos}}.",
+      "ages": "Estimación: tardaría más de mil siglos en descifrarse."
+    },
+    "checkLength": "{min} caracteres o más (obligatorio)",
+    "checkCase": "Mayúsculas y minúsculas",
+    "checkMix": "Un número o un símbolo",
+    "checkPattern": "Sin palabras comunes",
+    "done": "cumplido",
+    "missing": "falta"
   }
 }

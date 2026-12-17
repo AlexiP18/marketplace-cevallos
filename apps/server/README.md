@@ -135,6 +135,19 @@ Notas:
 - **Volver a archivos:** sin `SMTP_HOST`, los correos se guardan como archivos en `static/email/test-emails` y se ven en `/mailbox`.
 - **Producción:** usa el SMTP del proveedor (Mailgun) con sus propias credenciales en `server.env`. Mailpit es solo para desarrollo.
 
+### WhatsApp local
+
+En desarrollo, los talleres y clientes de prueba tienen celulares inventados. La bandeja local de WhatsApp (ECOMM-194) muestra el mensaje que recibiría cada número cuando se toca un botón de WhatsApp de la tienda.
+
+1. Inicia la bandeja desde la raíz del repositorio: `npm run dev:whatsapp`.
+2. En `apps/storefront/.env.local`, agrega `NEXT_PUBLIC_WHATSAPP_URL=http://localhost:8026` y reinicia la tienda.
+3. Toca un botón de WhatsApp de la tienda. Se abre <http://localhost:8026> con el mensaje en el chat de ese número.
+
+Notas:
+- **Puerto:** escucha solo en `127.0.0.1:8026` (otro puerto con `WHATSAPP_INBOX_PORT`). Guarda hasta 1000 mensajes en `apps/storefront/.whatsapp-inbox/`, fuera de Git.
+- **Pruebas automáticas:** `GET /api/messages` devuelve los mensajes en JSON y `DELETE /api/messages` vacía la bandeja.
+- **Producción:** sin la variable, o si no apunta a esta computadora, los enlaces van a `wa.me`.
+
 ## Plugins
 
 In Vendure, your custom functionality will live in [plugins](https://www.vendure.io/docs/plugins/).

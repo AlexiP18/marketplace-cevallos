@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { UseFormReturn } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
+import { NewPasswordInput } from '@/features/authentication/password-strength';
 import {
     FormControl,
     FormDescription,
@@ -108,7 +109,7 @@ export function AdminStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                             <FormItem>
                                 <FormLabel>{t("passwordLabel")}</FormLabel>
                                 <FormControl>
-                                    <PasswordInput placeholder={t("passwordPlaceholder")} data-openreplay-obscured="" {...field} />
+                                    <NewPasswordInput placeholder={t("passwordPlaceholder")} data-openreplay-obscured="" {...field} />
                                 </FormControl>
                                 <FormDescription>{t("passwordHelp")}</FormDescription>
                                 <FormMessage />

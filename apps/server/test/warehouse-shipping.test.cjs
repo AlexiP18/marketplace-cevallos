@@ -83,7 +83,8 @@ test('coordinación del envío comunitario: solo participantes, y solo el que co
         CommunityShipment: { findOne: async () => shipment, save: async value => value, createQueryBuilder: () => {
             const query = { where: () => query, setLock: mode => (locks.push(mode), query), getOne: async () => shipment };
             return query;
-        } },
+        // ECOMM-193: el detalle que devuelve sendMessage lee los pedidos de los participantes.
+        }, query: async () => [] },
         CommunityShipmentMessage: { save: async value => (messages.push(value), value), find: async () => messages },
         ShippingNotification: { save: async values => (notices.push(...values), values) },
     };

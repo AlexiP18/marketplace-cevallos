@@ -31,6 +31,7 @@ test('las listas muestran primero lo importante para el taller', () => {
 test('el kardex usa tarjetas en el celular y las etiquetas avisan que el diseño es para pantallas grandes', () => {
     const warehouse = read('warehouse/dashboard/kardex-view.tsx');
     assert.match(warehouse, /<ul className="space-y-2 md:hidden">\{data\?\.warehouseKardex\.items\.map/);
-    assert.match(warehouse, /<div className="hidden overflow-x-auto md:block"><table className="w-full min-w-\[850px\]/);
+    // ECOMM-226: la tabla pasó a un marco desplazable con más columnas; en el celular siguen las tarjetas.
+    assert.match(warehouse, /<div className="relative hidden md:block">\s*<div [^>]*className="max-h-\[70vh\] overflow-auto [^"]*"[^>]*data-kardex-table>\s*<table className="w-full min-w-\[1100px\]/);
     assert.match(read('labeling/dashboard/labeling-page.tsx'), /role="note"[^>]*md:hidden">En el celular puedes imprimir con tus plantillas guardadas/);
 });

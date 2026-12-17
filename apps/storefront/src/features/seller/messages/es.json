@@ -25,7 +25,6 @@
       "tiktok": "TikTok",
       "website": "Sitio web"
     },
-    "wholesaleCatalog": "Ver en el catálogo mayorista",
     "productsTitle": "Productos de {name}",
     "metaDescription": "Conoce {name}, taller de calzado de Cevallos, y compra sus productos en CalzArte.",
     "productWorkshop": "Taller",
@@ -64,15 +63,24 @@
     "carousel": {
       "region": "Talleres de Cevallos",
       "roledescription": "carrusel",
-      "pause": "Pausar el carrusel de talleres",
-      "play": "Reanudar el carrusel de talleres",
       "products": "{count, plural, =0 {Aún sin productos} one {# producto} other {# productos}}"
+    },
+    "ring": {
+      "previous": "Taller anterior",
+      "next": "Taller siguiente",
+      "position": "Taller {current} de {total}. Usa las flechas para girar.",
+      "unit": "{count, plural, one {producto} other {productos}}"
     },
     "quoteWhatsapp": "Cotizar curva por WhatsApp",
     "quoteWhatsappLabel": "Cotizar la curva de {product} con {workshop} por WhatsApp",
     "productAskTitle": "¿Dudas sobre este modelo? Pregunta a {workshop}",
     "productAskBody": "Consulta tallas, colores o disponibilidad directamente con el taller.",
-    "whatsappWholesaleAskPrice": "¿Cuál es su precio mayorista para esta curva?"
+    "whatsappWholesaleAskPrice": "¿Cuál es su precio mayorista para esta curva?",
+    "showcaseRegion": "Modelos del taller",
+    "showcaseTabs": "Elige un modelo",
+    "showcaseView": "Ver el modelo",
+    "showcaseModel": "Modelo {n} de {total}",
+    "showcaseFrom": "Desde {price}"
   },
   "SellerRegistration": {
     "metaTitle": "Registro de Vendedor / Almacenista | Marketplace de Calzado",
@@ -106,7 +114,7 @@
     "businessNamePlaceholder": "Ej: Calzados Artesanales Los Andes",
     "businessNameHelp": "El nombre público con el que se identificará tu tienda.",
     "slugLabel": "Identificador URL (Slug) *",
-    "slugHelp": "Solo letras minúsculas, números y guiones. Será la dirección de tu canal propio.",
+    "slugHelp": "Se completa con el nombre comercial. Si lo cambias a mano, deja de seguirlo; bórralo para que vuelva a seguirlo. Solo letras minúsculas, números y guiones.",
     "addressLabel": "Dirección Física del Local o Taller *",
     "businessPhoneLabel": "Teléfono Celular Comercial *",
     "phoneHint": "Máximo 10 caracteres numéricos (Formato: 096 264 6958)",
@@ -179,6 +187,10 @@
     "addressNumberPlaceholder": "Ej.: 12-45 o S/N",
     "addressCrossLabel": "Calle secundaria",
     "addressCrossPlaceholder": "Ej.: Montalvo",
+    "addressMapsLabel": "Ubicación en Google Maps (opcional)",
+    "addressMapsPlaceholder": "https://maps.app.goo.gl/…",
+    "addressMapsHelp": "Abre tu local en Google Maps, toca «Compartir» y pega aquí el enlace. Se muestra en la página de tu taller.",
+    "vAddressMaps": "Pega un enlace de Google Maps que empiece con https:// (google.com/maps, maps.google.com o maps.app.goo.gl).",
     "vAddressMain": "Escribe la calle principal del taller (al menos 3 caracteres).",
     "cevallosNoticeTitle": "Registro privado para talleres de Cevallos",
     "cevallosNoticeText": "Por ahora, este espacio y el marketplace están reservados para fabricantes y locales de calzado ubicados en el cantón Cevallos, provincia de Tungurahua. Cada solicitud se revisa antes de aprobarse.",
@@ -258,6 +270,14 @@
     "paymentWallets": "Billeteras digitales",
     "bankNameHint": "Elige de la lista de instituciones financieras del marketplace.",
     "bankNameEmpty": "Ninguna institución coincide con tu búsqueda.",
-    "bankNameUnavailable": "No se pudo cargar la lista de instituciones. Recarga la página."
+    "bankNameUnavailable": "No se pudo cargar la lista de instituciones. Recarga la página.",
+    "errorToastTitle": "Revisa {count, plural, one {# campo} other {# campos}} antes de completar el registro",
+    "errorToastMore": "y {count, plural, one {# campo más} other {# campos más}}",
+    "secondaryFieldLabel": "{label} (cuenta secundaria)",
+    "rateLimitTitle": "Demasiados intentos de registro",
+    "rateLimitWait": "Por seguridad, el registro se pausa tras varios intentos seguidos. Tus datos siguen en el formulario: podrás enviarlo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
+    "rateLimitUnknown": "Por seguridad, el registro se pausa tras varios intentos seguidos. Tus datos siguen en el formulario: espera unos minutos y vuelve a enviarlo.",
+    "rateLimitReady": "Ya puedes volver a enviar el registro. Tus datos siguen en el formulario.",
+    "retryIn": "Reintentar en {time}"
   }
 }

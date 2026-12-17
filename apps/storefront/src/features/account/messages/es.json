@@ -218,6 +218,79 @@
     "strikeNoticeDismiss": "Entendido",
     "workshopWhatsapp": "Escribir a {workshop} por WhatsApp",
     "workshopWhatsappMessage": "Hola {workshop}, tengo una consulta sobre mis pares del pedido {code} en CalzArte.",
-    "workshopWhatsappPill": "WhatsApp"
+    "workshopWhatsappPill": "WhatsApp",
+    "photoTitle": "Foto de perfil",
+    "photoDescription": "JPG, PNG o WebP de hasta 5 MB. Se guarda recortada en un círculo de 320 px.",
+    "photoCurrent": "Tu foto de perfil",
+    "photoChoose": "Elegir una foto",
+    "photoChange": "Cambiar la foto",
+    "photoDrop": "o arrástrala hasta aquí",
+    "photoRemove": "Quitar la foto",
+    "photoCropHint": "Arrastra la foto o usa las flechas para encuadrarla; + y − cambian el zoom.",
+    "photoCropRole": "recorte de la foto",
+    "photoCropLabel": "Encuadre de {name}",
+    "photoZoom": "Zoom",
+    "photoZoomIn": "Acercar",
+    "photoZoomOut": "Alejar",
+    "photoRotate": "Girar 90 grados",
+    "photoCancel": "Cancelar",
+    "photoSave": "Guardar la foto",
+    "photoSaving": "Guardando…",
+    "photoSaved": "Foto de perfil guardada.",
+    "photoRemoved": "Foto de perfil quitada.",
+    "photoTypeError": "Usa una foto JPG, PNG o WebP.",
+    "photoSizeError": "La foto pesa más de 5 MB. Elige una más liviana.",
+    "photoReadError": "No se pudo abrir la foto. Elige otra foto JPG, PNG o WebP.",
+    "photoSmallError": "La foto mide menos de 64 píxeles por lado. Elige una más grande."
+  },
+  "BuyerNotices": {
+    "title": "Avisos",
+    "bell": "{count, plural, =0 {Avisos, sin novedades} one {Avisos, # nuevo} other {Avisos, # nuevos}}",
+    "unread": "{count, plural, =0 {Sin avisos pendientes} one {# aviso de los últimos 14 días} other {# avisos de los últimos 14 días}}",
+    "dismissAll": "Descartar todos",
+    "dismiss": "Descartar: {title}",
+    "hint": "Desliza el aviso o ciérralo para ver el siguiente.",
+    "emptyTitle": "Estás al día",
+    "emptyBody": "Aquí verás los cambios de tus pedidos.",
+    "restore": "{count, plural, one {Volver a mostrar # aviso} other {Volver a mostrar # avisos}}",
+    "error": "No se pudieron cargar tus avisos. Revisa tu conexión.",
+    "retry": "Reintentar",
+    "actionPay": "Ir a pagar",
+    "actionReason": "Ver qué hacer",
+    "actionAppeal": "Revisar o apelar",
+    "actionOrder": "Ver pedido",
+    "PENDING_PAYMENT": {
+      "title": "Falta tu pago",
+      "body": "El pedido {orderCode} espera el pago a {workshop}."
+    },
+    "PAYMENT_APPROVED": {
+      "title": "{workshop} aprobó tu pago",
+      "body": "El pedido {orderCode} pasa a alistamiento."
+    },
+    "PICKING": {
+      "title": "{workshop} está alistando tus pares",
+      "body": "Pedido {orderCode}. Te avisaremos al despacharlo."
+    },
+    "SHIPPED": {
+      "title": "{workshop} despachó tu pedido",
+      "body": "El pedido {orderCode} va en camino."
+    },
+    "DELIVERED": {
+      "title": "Tu pedido de {workshop} fue entregado",
+      "body": "Pedido {orderCode}. Ya puedes opinar sobre tu compra."
+    },
+    "CANCELLED": {
+      "title": "Se canceló tu pedido de {workshop}",
+      "body": "Revisa el detalle del pedido {orderCode}."
+    },
+    "REJECTED": {
+      "title": "{workshop} rechazó tu comprobante",
+      "body": "Pedido {orderCode}. Motivo: {reason}"
+    },
+    "STRIKE": {
+      "title": "{workshop} registró un strike en tu cuenta",
+      "body": "Motivo: {reason}"
+    },
+    "quietBell": "Sin avisos nuevos. Toca la campana"
   }
 }

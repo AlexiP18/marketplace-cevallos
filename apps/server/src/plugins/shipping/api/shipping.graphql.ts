@@ -15,6 +15,8 @@ export const shippingAdminApi = gql`
         name: String!
         service: String!
         phone: String!
+        mobilePhone: String!
+        whatsapp: String!
         email: String!
         website: String!
         trackingUrl: String!
@@ -53,6 +55,8 @@ export const shippingAdminApi = gql`
         logoAssetId: ID
         service: String
         phone: String
+        mobilePhone: String
+        whatsapp: String
         email: String
         website: String
         trackingUrl: String
@@ -60,9 +64,13 @@ export const shippingAdminApi = gql`
         active: Boolean
         rates: [ShippingCarrierRateInput!]!
     }
-    input WarehouseShippingSettingsInput { originProvince: String originCanton: String! defaultPairWeightKg: Float! communityShipping: Boolean }
+    input WarehouseShippingSettingsInput { originProvince: String originCanton: String! "ECOMM-198: opcional; sin él se conserva el peso guardado." defaultPairWeightKg: Float communityShipping: Boolean }
     type ShippingNotification { id: ID! createdAt: DateTime! kind: String! title: String! body: String! communityShipmentId: ID "Pedido del taller (ECOMM-144)." orderId: ID readAt: DateTime }
-    type CommunityShipmentParticipant { channelId: ID! workshop: String! weightKg: Float! share: Int! handedOver: Boolean! }
+    type CommunityShipmentParticipant {
+        channelId: ID! workshop: String! weightKg: Float! share: Int! handedOver: Boolean!
+        "Estado del pedido del taller en el detalle del envío: AWAITING_PAYMENT, PAID, SHIPPED o CANCELLED; null sin pedido (ECOMM-193)."
+        orderState: String
+    }
     type CommunityShipmentMessage { id: ID! createdAt: DateTime! channelId: ID! author: String! body: String! }
     type CommunityShipment {
         id: ID!
@@ -80,6 +88,8 @@ export const shippingAdminApi = gql`
         trackingCode: String!
         participants: [CommunityShipmentParticipant!]!
         messages: [CommunityShipmentMessage!]
+        "Pedido del almacén activo en este envío, en el detalle (ECOMM-193)."
+        ownOrderId: ID
     }
     extend type Query {
         "Envíos del almacén activo, o la lista base en el canal del marketplace (ECOMM-118)."

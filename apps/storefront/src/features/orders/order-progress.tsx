@@ -4,6 +4,7 @@ import {useEffect, useRef, useState, useTransition, type ReactNode} from 'react'
 import {useTranslations} from 'next-intl';
 import {AlertTriangle, CheckCircle, Clock, CreditCard, Mail, PackageCheck, Phone, ScanLine, Search, ShoppingCart, Store, Truck, X, XCircle, type LucideIcon} from 'lucide-react';
 import {Badge} from '@/components/ui/badge';
+import {InkStamp, StampSurface, type InkStampTone} from '@/components/ui/ink-stamp';
 import {Button} from '@/components/ui/button';
 import {buttonVariants} from '@/components/ui/button-variants';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
@@ -21,6 +22,10 @@ const STAGES: Record<OrderStage, {color: string; icon: LucideIcon}> = {
     SHIPPED: {color: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200', icon: Truck},
     DELIVERED: {color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200', icon: PackageCheck},
     CANCELLED: {color: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200', icon: XCircle},
+};
+/** ECOMM-213: tinta del sello según el avance; el texto del sello dice el estado, el color solo acompaña. */
+const STAMP_TONES: Record<OrderStage, InkStampTone> = {
+    PENDING_PAYMENT: 'warning', PAYMENT_REVIEW: 'warning', PAYMENT_APPROVED: 'success', PICKING: 'info', SHIPPED: 'transit', DELIVERED: 'success', CANCELLED: 'destructive',
 };
 /** ECOMM-147: rechazos ya mostrados en este navegador, para no repetir el modal en cada visita. */
 export const rejectionSeenKey = (orderCode: string) => `calzarte:proof-rejected:${orderCode}`;
@@ -88,11 +93,12 @@ export function OrderProgressBadge({code, initial, initialState, children}: {cod
     const several = (progress?.workshops.length ?? 0) > 1;
     // ECOMM-166: a la derecha del título, el estado general y el «en vivo»; debajo del título y la fecha, una sola fila con
     // el avance de cada taller (antes, una columna de tarjetas junto al estado general, ECOMM-155).
-    return <div className="space-y-3" data-order-progress>
+    return <StampSurface><div className="space-y-3" data-order-progress>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">{children}</div>
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                <span role="status" aria-live="polite"><StageBadge stage={stage}/></span>
+                {/* ECOMM-213: el estado general es un sello; se estampa de nuevo cuando el pedido avanza. */}
+                <span role="status" aria-live="polite" data-order-stage={stage}><InkStamp label={t(stage)} tone={STAMP_TONES[stage] ?? 'info'} stampKey={stage}/></span>
                 {!FINAL.includes(stage) && <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span className="size-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true"/>{t('live')}
                 </span>}
@@ -113,7 +119,7 @@ export function OrderProgressBadge({code, initial, initialState, children}: {cod
         {rejected.length > 0 && <ProofRejectedDialog open={rejectionOpen} onOpenChange={setRejectionOpen} rejected={rejected}/>}
         <ShippedDialog shipped={shipments.shipped} onClose={shipments.close}/>
         {!shipments.shipped.length && <PaymentApprovedDialog approved={approvals.approved} onClose={approvals.close}/>}
-    </div>;
+    </div></StampSurface>;
 }
 
 /**

@@ -5,10 +5,14 @@
  * - Un pedido cancelado queda fuera del envío. Un pedido que espera el pago o la revisión bloquea el despacho hasta que
  *   se confirme o se cancele (regla confirmada el 2026-12-05, como en ECOMM-172).
  * - El almacén de turno despacha cuando todos los pedidos pagados están entregados.
+ * - ECOMM-193: los pares del propio almacén de turno no se le «entregan»: se marcan listos para el envío, con las mismas
+ *   condiciones. `consolidates` distingue ese pedido para los textos.
  */
 export type CommunityOrderRow = {
     orderId: string; code: string; channelId: string; workshop: string; state: string;
     pairs: number; scanned: number; invoice: boolean; handedOver: boolean;
+    /** ECOMM-193: pedido del propio almacén de turno. */
+    consolidates?: boolean;
 };
 
 /** Situación de cada pedido de taller en la sección del almacén de turno. */
@@ -44,7 +48,11 @@ export function communityDispatchPlan(rows: CommunityOrderRow[]): { included: Co
     if (waiting.length) return { included: [], blocker: `Espera a que ${list(waiting)} ${waiting.length === 1 ? 'confirme o cancele su' : 'confirmen o cancelen su'} pago.` };
     const included = rows.filter(row => row.state === 'PaymentSettled');
     if (!included.length) return { included, blocker: 'Ningún taller del envío tiene el pago confirmado.' };
-    const missing = included.filter(row => !row.handedOver).map(row => row.workshop);
-    if (missing.length) return { included, blocker: `Falta la entrega de ${list(missing)}.` };
-    return { included, blocker: null };
+    const missing = included.filter(row => !row.handedOver && !row.consolidates).map(row => row.workshop);
+    const ownPending = included.some(row => !row.handedOver && row.consolidates);
+    const blocker = [
+        missing.length ? `Falta la entrega de ${list(missing)}.` : '',
+        ownPending ? 'Marca tus pares como listos para el envío en la pestaña Despacho.' : '',
+    ].filter(Boolean).join(' ');
+    return { included, blocker: blocker || null };
 }

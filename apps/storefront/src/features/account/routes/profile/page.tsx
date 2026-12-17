@@ -8,6 +8,8 @@ import {LockKeyhole} from 'lucide-react';
 import { ChangePasswordForm } from './change-password-form';
 import { EditProfileForm } from './edit-profile-form';
 import { EditEmailForm } from './edit-email-form';
+import {getCustomerAvatar} from '@/features/account/avatar/actions';
+import {ProfilePhoto} from '@/features/account/avatar/profile-photo';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
 
@@ -20,10 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProfilePage() {
-    const [customer, contact, purchase] = await Promise.all([
+    const [customer, contact, purchase, avatar] = await Promise.all([
         getActiveCustomer(),
         getCustomerContact(),
         query(PurchaseInProgressQuery, {}, {useAuthToken: true}).then(result => result.data.activeCustomerPurchaseInProgress).catch(() => null),
+        getCustomerAvatar(),
     ]);
     const locked = Boolean(purchase);
     const locale = await getRouteLocale();
@@ -46,6 +49,9 @@ export default async function ProfilePage() {
                     <Link href={`/account/orders/${purchase}`} className="font-medium underline underline-offset-4">{t('profileLockedOrder', {code: purchase})}</Link>
                 </p>
             </div>}
+
+            {/* ECOMM-228: la foto no es un dato personal bloqueado por una compra en proceso. */}
+            <ProfilePhoto image={avatar} name={`${customer?.firstName ?? ''} ${customer?.lastName ?? ''}`.trim()}/>
 
             <EditProfileForm customer={customer} contact={contact} locked={locked} />
 

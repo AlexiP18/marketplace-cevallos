@@ -121,12 +121,55 @@ export class WarehouseResolver {
     @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
-    createWarehouseShelf(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; description?: string; sourceLocationId?: string }) { return this.warehouse.createShelf(ctx, input); }
+    createWarehouseShelf(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; description?: string; sourceLocationId?: string; levels?: number | null; columnsPerLevel?: number[] | null }) { return this.warehouse.createShelf(ctx, input); }
+
+    @Allow(ADMIN_ONLY)
+    @Transaction()
+    @Mutation()
+    updateWarehouseShelf(@Ctx() ctx: RequestContext, @Args('input') input: { id: string; description?: string | null; levels: number; columnsPerLevel?: number[] | null }) { return this.warehouse.updateShelf(ctx, input); }
+
+    @Allow(ANY_STAFF)
+    @Query()
+    warehouseShelfMap(@Ctx() ctx: RequestContext) { return this.warehouse.shelfMap(ctx); }
+
+    @Allow(ANY_STAFF)
+    @Query()
+    warehouseShelfProducts(@Ctx() ctx: RequestContext, @Args('shelfId') shelfId: string) { return this.warehouse.shelfProducts(ctx, shelfId); }
+
+    @Allow(ANY_STAFF)
+    @Query()
+    warehousePairs(@Ctx() ctx: RequestContext, @Args('filter') filter?: { shelfId?: string | null; level?: number | null; column?: number | null; state?: string | null; search?: string | null; skip?: number | null; take?: number | null }) { return this.warehouse.pairList(ctx, filter ?? {}); }
+
+    @Allow(ANY_STAFF)
+    @Query()
+    warehouseRelocationTasks(@Ctx() ctx: RequestContext) { return this.warehouse.relocationTasks(ctx); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string }) { return this.warehouse.receive(ctx, input); }
+    receiveWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; quantity: number; reason?: string; requestKey?: string | null; orderKey?: string | null }) { return this.warehouse.receive(ctx, input); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Transaction()
+    @Mutation()
+    serializeWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; requestKey?: string | null }) { return this.warehouse.serialize(ctx, input); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Transaction()
+    @Mutation()
+    placeWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { code: string; shelf: string; level?: number | null; column?: number | null }) { return this.warehouse.placePair(ctx, input); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Query()
+    warehouseSerializationPending(@Ctx() ctx: RequestContext) { return this.warehouse.pendingSerialization(ctx); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Query()
+    warehouseReceivedVariants(@Ctx() ctx: RequestContext, @Args('productId') productId: string) { return this.warehouse.receivedVariants(ctx, productId); }
+
+    @Allow(ADMIN_OR_STOCK)
+    @Query()
+    warehouseReceipts(@Ctx() ctx: RequestContext, @Args('take') take?: number | null) { return this.warehouse.receipts(ctx, take ?? undefined); }
 
     @Allow(ADMIN_ONLY)
     @Transaction()
@@ -141,10 +184,10 @@ export class WarehouseResolver {
     @Allow(ADMIN_ONLY)
     @Transaction()
     @Mutation()
-    adjustWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string }) { return this.warehouse.adjust(ctx, input); }
+    adjustWarehouseStock(@Ctx() ctx: RequestContext, @Args('input') input: { variantId: string; shelfId: string; quantity: number; reason?: string; reasonCode?: string }) { return this.warehouse.adjust(ctx, input); }
 
     @Allow(ADMIN_OR_STOCK)
     @Transaction()
     @Mutation()
-    scanWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { orderLineId: string; shelfId: string; code: string }) { return this.warehouse.scan(ctx, input); }
+    scanWarehousePair(@Ctx() ctx: RequestContext, @Args('input') input: { orderLineId: string; shelfId?: string | null; code: string }) { return this.warehouse.scan(ctx, input); }
 }

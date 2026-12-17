@@ -218,6 +218,79 @@
     "strikeNoticeDismiss": "Got it",
     "workshopWhatsapp": "Message {workshop} on WhatsApp",
     "workshopWhatsappMessage": "Hello {workshop}, I have a question about my pairs in order {code} on CalzArte.",
-    "workshopWhatsappPill": "WhatsApp"
+    "workshopWhatsappPill": "WhatsApp",
+    "photoTitle": "Profile photo",
+    "photoDescription": "JPG, PNG or WebP up to 5 MB. Saved cropped to a 320 px circle.",
+    "photoCurrent": "Your profile photo",
+    "photoChoose": "Choose a photo",
+    "photoChange": "Change photo",
+    "photoDrop": "or drag it here",
+    "photoRemove": "Remove photo",
+    "photoCropHint": "Drag the photo or use the arrow keys to frame it; + and − change the zoom.",
+    "photoCropRole": "photo crop",
+    "photoCropLabel": "Framing of {name}",
+    "photoZoom": "Zoom",
+    "photoZoomIn": "Zoom in",
+    "photoZoomOut": "Zoom out",
+    "photoRotate": "Rotate 90 degrees",
+    "photoCancel": "Cancel",
+    "photoSave": "Save photo",
+    "photoSaving": "Saving…",
+    "photoSaved": "Profile photo saved.",
+    "photoRemoved": "Profile photo removed.",
+    "photoTypeError": "Use a JPG, PNG or WebP photo.",
+    "photoSizeError": "The photo is larger than 5 MB. Choose a smaller one.",
+    "photoReadError": "The photo could not be opened. Choose another JPG, PNG or WebP photo.",
+    "photoSmallError": "The photo is smaller than 64 pixels per side. Choose a larger one."
+  },
+  "BuyerNotices": {
+    "title": "Notices",
+    "bell": "{count, plural, =0 {Notices, nothing new} one {Notices, # new} other {Notices, # new}}",
+    "unread": "{count, plural, =0 {No pending notices} one {# notice from the last 14 days} other {# notices from the last 14 days}}",
+    "dismissAll": "Dismiss all",
+    "dismiss": "Dismiss: {title}",
+    "hint": "Swipe or close a notice to see the next one.",
+    "emptyTitle": "You are all caught up",
+    "emptyBody": "Changes to your orders will show up here.",
+    "restore": "{count, plural, one {Show # notice again} other {Show # notices again}}",
+    "error": "Your notices could not be loaded. Check your connection.",
+    "retry": "Try again",
+    "actionPay": "Go to payment",
+    "actionReason": "See what to do",
+    "actionAppeal": "Review or appeal",
+    "actionOrder": "View order",
+    "PENDING_PAYMENT": {
+      "title": "Your payment is pending",
+      "body": "Order {orderCode} is waiting for payment to {workshop}."
+    },
+    "PAYMENT_APPROVED": {
+      "title": "{workshop} approved your payment",
+      "body": "Order {orderCode} moves on to preparation."
+    },
+    "PICKING": {
+      "title": "{workshop} is preparing your pairs",
+      "body": "Order {orderCode}. You will be notified when it ships."
+    },
+    "SHIPPED": {
+      "title": "{workshop} shipped your order",
+      "body": "Order {orderCode} is on its way."
+    },
+    "DELIVERED": {
+      "title": "Your {workshop} order was delivered",
+      "body": "Order {orderCode}. You can now review your purchase."
+    },
+    "CANCELLED": {
+      "title": "Your {workshop} order was cancelled",
+      "body": "Check the details of order {orderCode}."
+    },
+    "REJECTED": {
+      "title": "{workshop} rejected your payment proof",
+      "body": "Order {orderCode}. Reason: {reason}"
+    },
+    "STRIKE": {
+      "title": "{workshop} added a strike to your account",
+      "body": "Reason: {reason}"
+    },
+    "quietBell": "No new notices. Ring the bell"
   }
 }

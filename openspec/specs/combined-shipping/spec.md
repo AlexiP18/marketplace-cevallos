@@ -36,7 +36,15 @@ Los talleres del carrito con el envío comunitario activado, si son dos o más, 
 - **THEN** Wonderland y GUSMAR van en un solo envío, Rossy elige el suyo por separado y el total suma ambos
 
 ### Requirement: Coordinación y notificaciones
-Cada envío comunitario SHALL avisar a los talleres participantes en «Notificaciones», con la cantidad de no leídas en la campana del dashboard. Los participantes SHALL poder escribirse. Cada taller SHALL registrar en «Pagos y despacho» que entregó sus pares al almacén de turno, y solo el almacén de turno SHALL confirmar el despacho del envío. Si el pedido se cancela, el envío SHALL quedar cancelado y avisado.
+Cada envío comunitario SHALL avisar a los talleres participantes en «Notificaciones», con la cantidad de no leídas en la campana del dashboard. El aviso inicial SHALL indicar a cada taller que entrega sus pares con su factura en «Pagos y despacho», y al almacén de turno que adjunta las guías y su factura en «Pagos y despacho → Envío comunitario». El detalle del envío SHALL mostrar el estado del pedido de cada taller y SHALL señalar al almacén de turno sin pares.
+
+#### Scenario: Detalle con un pedido cancelado
+- **GIVEN** un envío comunitario que consolida Rossy sin pares, con Wonderland pagado y el pedido de GUSMAR cancelado
+- **WHEN** Wonderland abre el detalle del envío en «Notificaciones»
+- **THEN** ve a Rossy como «Consolida (sin pares)», a Wonderland con «Pago confirmado» y a GUSMAR con «Cancelado», sin entrega pendiente
+
+### Requirement: Despacho del envío comunitario
+Los participantes del envío comunitario SHALL poder escribirse. Cada taller SHALL registrar en «Pagos y despacho» que entregó sus pares al almacén de turno, y solo el almacén de turno SHALL confirmar el despacho del envío comunitario. Si el pedido se cancela, el envío SHALL quedar cancelado y avisado.
 
 #### Scenario: Despacho
 - **WHEN** el almacén de turno confirma el despacho con la guía del transportista
@@ -76,7 +84,7 @@ En el envío comunitario, el checkout SHALL mostrar qué taller tiene el siguien
 - **THEN** ve «Taller de turno: GUSMAR» y «Escribir por WhatsApp», que abre el chat de GUSMAR con un mensaje sobre el envío
 
 ### Requirement: Entrega al almacén de turno
-En un envío comunitario pendiente, cada taller con pares en el pedido SHALL entregarlos al almacén de turno, incluido el propio almacén de turno si tiene pares. Para registrar la entrega, el pedido del taller SHALL tener el pago confirmado, todos los pares escaneados y su factura electrónica adjunta. Su pedido SHALL quedar «Entregado al turno», en Pago confirmado.
+En un envío comunitario pendiente, cada taller con pares en el pedido SHALL entregarlos al almacén de turno. Para registrar la entrega, el pedido del taller SHALL tener el pago confirmado, todos los pares escaneados y su factura electrónica adjunta. Su pedido SHALL quedar «Entregado al turno», en Pago confirmado. Si el almacén de turno tiene pares en el pedido, SHALL marcarlos «Listos para el envío» con las mismas condiciones, y las pantallas MUST NOT presentarlo como una entrega a sí mismo.
 
 #### Scenario: Entrega con la factura
 - **GIVEN** el pedido de GUSMAR en un envío comunitario, pagado, con sus 3 pares escaneados y su factura adjunta
@@ -87,6 +95,11 @@ En un envío comunitario pendiente, cada taller con pares en el pedido SHALL ent
 - **GIVEN** el pedido de GUSMAR alistado sin factura electrónica
 - **WHEN** el almacenista intenta registrar la entrega
 - **THEN** el sistema pide adjuntar la factura y no registra la entrega
+
+#### Scenario: Pares del almacén de turno
+- **GIVEN** Wonderland consolida un envío y tiene 2 pares pagados, escaneados y con su factura
+- **WHEN** el almacenista de Wonderland pulsa «Marcar listo para el envío»
+- **THEN** el pedido queda «Listo para el envío» y la sección «Envío comunitario» ya no pide su entrega
 
 ### Requirement: Pedido entregado al turno
 Mientras el envío comunitario esté pendiente, el taller SHALL NOT despachar su pedido por separado y SHALL poder deshacer la entrega. Con la entrega registrada, su factura electrónica SHALL NOT quitarse.

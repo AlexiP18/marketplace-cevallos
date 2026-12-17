@@ -22,7 +22,8 @@
     "total": "Gesamt",
     "shippingAddress": "Lieferadresse",
     "continueShopping": "Weiter einkaufen",
-    "viewOrders": "Bestellungen ansehen"
+    "viewOrders": "Bestellungen ansehen",
+    "stamp": "Bestätigt"
   },
   "OrderReservation": {
     "pending": "Zeit zur Zahlungsbestätigung: {clock}",

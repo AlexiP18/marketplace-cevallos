@@ -3,11 +3,14 @@ import { GqlExecutionContext } from '@nestjs/graphql';
 import { UserInputError } from '@vendure/core';
 import IORedis from 'ioredis';
 import { Observable, catchError, from, mergeMap, throwError } from 'rxjs';
-import { isErrorResult, RATE_LIMIT_MESSAGE, RATE_LIMIT_RULES, RateLimiter, type Reservation } from '../rate-limit';
+import { isErrorResult, rateLimitMessage, RATE_LIMIT_RULES, RateLimiter, type Reservation } from '../rate-limit';
 import { RedisRateLimiter } from '../redis-rate-limit';
 import { SECURITY_OPTIONS, SecurityOptions } from '../security.options';
 
-type Limiter = { reserve(field: string, args: Record<string, any>, request: { authorization: string; ip: string }): Reservation | null | Promise<Reservation | null> };
+type Limiter = {
+    reserve(field: string, args: Record<string, any>, request: { authorization: string; ip: string }): Reservation | null | Promise<Reservation | null>;
+    retryAfter(field: string, args: Record<string, any>, request: { authorization: string; ip: string }): number | Promise<number>;
+};
 
 /**
  * Límite de intentos en inicio de sesión, restablecimiento, registros, comprobantes y cupones (auditoría S5). Revisa el
@@ -35,6 +38,17 @@ export class RateLimitInterceptor implements NestInterceptor, OnApplicationShutd
         await this.redis?.quit().catch(() => undefined);
     }
 
+    /**
+     * ECOMM-192: el rechazo dice cuántos minutos faltan y lleva los segundos en `extensions.retryAfterSeconds`, para que
+     * la tienda muestre la cuenta regresiva. Si la espera no se puede calcular, queda el aviso general.
+     */
+    private async rejection(field: string, args: Record<string, any>, request: { authorization: string; ip: string }) {
+        const wait = await Promise.resolve(this.limiter.retryAfter(field, args, request)).catch(() => 0);
+        const error = new UserInputError(rateLimitMessage(wait));
+        if (wait > 0) (error.extensions as Record<string, unknown>).retryAfterSeconds = Math.ceil(wait / 1000);
+        return error;
+    }
+
     intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
         if (context.getType<string>() !== 'graphql') return next.handle();
         const gql = GqlExecutionContext.create(context);
@@ -45,7 +59,7 @@ export class RateLimitInterceptor implements NestInterceptor, OnApplicationShutd
         const field = info.fieldName;
         const args = gql.getArgs();
         return from(Promise.resolve(this.limiter.reserve(field, args, request))).pipe(mergeMap(reservation => {
-            if (!reservation) return throwError(() => new UserInputError(RATE_LIMIT_MESSAGE));
+            if (!reservation) return from(this.rejection(field, args, request)).pipe(mergeMap(error => throwError(() => error)));
             // Los resolvers de Vendure devuelven una promesa: se espera el resultado para saber si falló.
             return next.handle().pipe(
                 mergeMap(async pending => {

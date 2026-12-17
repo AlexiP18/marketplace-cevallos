@@ -34,7 +34,8 @@ import {
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FIELD_LABELS, isImageField, LABEL_FIELDS, type LabelField } from '../shared/label-fields';
-import { areaContentBox, barcodeImage, labelColors, labelFields, type LabelSheetLayout, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
+import { parseReprintList } from '../shared/receipt-reprint';
+import { areaContentBox, barcodeImage, type LabelGrid, boxBarcodePreview, labelColors, labelFields, type LabelTemplateDraft, type LabelVariant } from './label-renderer';
 
 export type SavedTemplate = LabelTemplateDraft & { id: string };
 export type ProductChoice = { id: string; name: string; customFields?: { codigo?: string | null } | null };
@@ -75,6 +76,13 @@ export const saveTemplateMutation = `mutation SaveFootwearLabelTemplate($input: 
 export const deleteTemplateMutation = `mutation DeleteFootwearLabelTemplate($id: ID!) { deleteLabelTemplate(id: $id) { result message } }`;
 export const productsQuery = `query FootwearLabelProducts($search: String!) { products(options: { take: 30, filter: { _or: [{ name: { contains: $search } }, { codigo: { contains: $search } }] } }) { items { id name customFields { codigo } } } }`;
 export const businessLogoQuery = `query FootwearLabelBusinessLogo($productId: ID!, $sellerProfileId: ID) { labelProductBusinessLogo(productId: $productId, sellerProfileId: $sellerProfileId) { status logo { preview } candidates { id name hasLogo } business { name phone email website storefrontUrl instagram facebook tiktok } } }`;
+const variantFields = `id name sku priceWithTax currencyCode customFields { codigoBarras colores { nombre codigo } }
+            featuredAsset { preview }
+            stockLevels { stockOnHand }
+            product { id name customFields { codigo } featuredAsset { preview } }
+            options { name group { code } customFields { colores { nombre codigo } } }`;
+export const anyVariantQuery = `query FootwearLabelAnyVariant { productVariants(options: { take: 1 }) { items { ${variantFields} } } }`;
+export const warehouseBusinessQuery = `query FootwearLabelWarehouseBusiness { labelWarehouseBusiness { status logo { preview } candidates { id name hasLogo } business { name phone email website storefrontUrl instagram facebook tiktok } } }`;
 export const variantsQuery = `query FootwearLabelVariants($productId: ID!, $skip: Int!, $take: Int!) {
     productVariants(productId: $productId, options: { take: $take, skip: $skip }) {
         totalItems
@@ -88,8 +96,6 @@ export const variantsQuery = `query FootwearLabelVariants($productId: ID!, $skip
     }
 }`;
 
-export const COLUMNS = 12;
-export const ROWS = 8;
 export const SCALE = 4;
 
 /** ECOMM-142: ícono de cada variable; las variables y sus pestañas viven en `shared/label-fields.ts`. */
@@ -155,15 +161,7 @@ export const DEFAULT_AREA_STYLE: AreaStyle = {
     textSizeMm: null,
 };
 
-export const INITIAL_SHEET_LAYOUT: LabelSheetLayout = {
-    paper: 'a4',
-    columns: 2,
-    rows: 5,
-    marginTopMm: 0,
-    marginRightMm: 0,
-    marginBottomMm: 0,
-    marginLeftMm: 0,
-};
+export { INITIAL_SHEET_LAYOUT } from '../shared/sheet-layout';
 
 /** Dibuja un ícono de lucide en PNG de 256 px (el Worker solo acepta imágenes PNG, JPEG o WebP). */
 export async function iconImage(icon: LucideIcon, color: string) {
@@ -188,10 +186,6 @@ export function logoNotice(status: NonNullable<LabelVariant['businessLogo']>['st
     return '';
 }
 
-export function productLabel(product: ProductChoice) {
-    return `${product.name}${product.customFields?.codigo ? ` (${product.customFields.codigo})` : ''}`;
-}
-
 export function areaLabel(area: GridArea) {
     if (area.kind === 'field') return FIELD_LABELS[area.field];
     return area.kind === 'text' ? 'Texto fijo' : 'Imagen fija';
@@ -203,14 +197,11 @@ export function isTextArea(area: GridArea) {
 
 export function textSizing(
     area: GridArea,
-    widthMm: number,
-    heightMm: number,
-    density: number,
-    labelMargin: number,
+    layout: LabelGrid,
     sample?: ReturnType<typeof labelFields>,
     sampleColors: ReturnType<typeof labelColors> = [],
 ) {
-    const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, area, area.marginMm, area.paddingMm, density, labelMargin);
+    const box = areaContentBox(area, area.marginMm, area.paddingMm, layout);
     const sideways = area.rotation === 90 || area.rotation === 270;
     const availableWidth = sideways ? box.height : box.width;
     const availableHeight = sideways ? box.width : box.height;
@@ -251,6 +242,11 @@ export function safeBarcode(value: string) {
     try { return barcodeImage(value); } catch { return ''; }
 }
 
+/** ECOMM-207: ejemplo del código de barras de la caja, con el SKU de la variante debajo. */
+export function safeBoxBarcode(sku: string) {
+    try { return boxBarcodePreview(sku); } catch { return ''; }
+}
+
 export async function fetchVariants(productId: string, sellerProfileId: string, needsLogo: boolean): Promise<LabelVariant[]> {
     const labelProductBusinessLogo = needsLogo
         ? (await api.query<{ labelProductBusinessLogo: NonNullable<LabelVariant['businessLogo']> }>(businessLogoQuery, { productId, sellerProfileId: sellerProfileId || undefined })).labelProductBusinessLogo
@@ -263,14 +259,27 @@ export async function fetchVariants(productId: string, sellerProfileId: string, 
     }
 }
 
-export async function fetchSampleVariant(productId: string, sellerProfileId: string, needsLogo: boolean) {
-    const [response, logo] = await Promise.all([
-        api.query<{ productVariants: { items: LabelVariant[] } }>(variantsQuery, { productId, skip: 0, take: 1 }),
-        needsLogo
-            ? api.query<{ labelProductBusinessLogo: NonNullable<LabelVariant['businessLogo']> }>(businessLogoQuery, { productId, sellerProfileId: sellerProfileId || undefined })
-            : Promise.resolve(undefined),
-    ]);
-    return response.productVariants.items[0] ? { ...response.productVariants.items[0], businessLogo: logo?.labelProductBusinessLogo } : undefined;
+/**
+ * Variante para la vista de ejemplo. ECOMM-199: si el producto indicado no tiene variantes (o no se indicó), se usa la
+ * primera variante del canal; antes el lienzo quedaba sin datos cuando el primer producto aún no tenía variantes.
+ */
+export async function fetchSampleVariant(productId: string, sellerProfileId: string) {
+    let variant = productId
+        ? (await api.query<{ productVariants: { items: LabelVariant[] } }>(variantsQuery, { productId, skip: 0, take: 1 })).productVariants.items[0]
+        : undefined;
+    let owner = productId;
+    if (!variant) {
+        const any = (await api.query<{ productVariants: { items: Array<LabelVariant & { product: { id: string } }> } }>(anyVariantQuery)).productVariants.items[0];
+        variant = any;
+        owner = any?.product.id ?? '';
+    }
+    if (!variant) return null;
+    const logo = (await api.query<{ labelProductBusinessLogo: NonNullable<LabelVariant['businessLogo']> }>(businessLogoQuery, { productId: owner, sellerProfileId: sellerProfileId || undefined })).labelProductBusinessLogo;
+    return { ...variant, businessLogo: logo };
+}
+
+export async function fetchWarehouseBusiness() {
+    return (await api.query<{ labelWarehouseBusiness: NonNullable<LabelVariant['businessLogo']> }>(warehouseBusinessQuery)).labelWarehouseBusiness;
 }
 
 export function range(first: GridPoint, last: GridPoint) {
@@ -365,10 +374,11 @@ export function gridAreasFromDesign(design: string): GridArea[] {
     }
 }
 
-export function createDesign(areas: GridArea[], widthMm: number, heightMm: number, density: number, labelMargin: number, cutMarks: boolean) {
+/** ECOMM-236: el diseño guarda la celda en densidad normal; con ella el renderizador arma la misma cuadrícula. */
+export function createDesign(areas: GridArea[], layout: LabelGrid, cutMarks: boolean) {
     const objects = areas.map(area => {
         const grid = { fromColumn: area.fromColumn, toColumn: area.toColumn, fromRow: area.fromRow, toRow: area.toRow };
-        const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, grid, area.marginMm, area.paddingMm, density, labelMargin);
+        const box = areaContentBox(grid, area.marginMm, area.paddingMm, layout);
         const rotated = area.rotation === 90 || area.rotation === 270;
         const style = {
             grid,
@@ -426,5 +436,66 @@ export function createDesign(areas: GridArea[], widthMm: number, heightMm: numbe
         const content = text.toObject(['data']);
         return border ? [background, content, border] : [background, content];
     }).flat();
-    return JSON.stringify({ version: fabric.version, gridDensity: density, labelMargin, cutMarks, objects, background: '#ffffff' });
+    return JSON.stringify({ version: fabric.version, gridDensity: layout.density, labelMargin: layout.labelMargin, cellWidthMm: layout.baseWidthMm, cellHeightMm: layout.baseHeightMm, cutMarks, objects, background: '#ffffff' });
+}
+
+/** ECOMM-200: reimpresión de un ingreso de bodega, desde el enlace «Imprimir etiquetas» de Recepción. */
+export type ReceiptReprint = { batch: string; variantId: string; pairs: number };
+
+/** Lee `?lote=&variante=&pares=`, con o sin comillas; devuelve `null` si falta algo o no es válido. Un PDF admite hasta 1000 etiquetas. */
+export function readReceiptReprint(search: string): ReceiptReprint | null {
+    const params = new URLSearchParams(search);
+    // El router de TanStack escribe entre comillas los valores que parecen números (`variante="387"`).
+    const read = (name: string) => (params.get(name) ?? '').replace(/^"(.*)"$/, '$1');
+    const batch = read('lote');
+    const variantId = read('variante');
+    const pairs = Number(read('pares'));
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(batch) || !/^\d+$/.test(variantId) || !Number.isInteger(pairs) || pairs < 1) return null;
+    return { batch, variantId, pairs: Math.min(pairs, 1000) };
+}
+
+/**
+ * ECOMM-205: uno o varios ingresos del enlace. `?lotes=` (varios, desde la tabla de combinaciones) o, si falta, el
+ * ingreso único de `?lote=&variante=&pares=`. Vacío si no es válido.
+ */
+export function readReceiptReprints(search: string): ReceiptReprint[] {
+    const list = new URLSearchParams(search).get('lotes');
+    if (list) return parseReprintList(list).map(entry => ({ ...entry, pairs: Math.min(entry.pairs, 1000) }));
+    const single = readReceiptReprint(search);
+    return single ? [single] : [];
+}
+
+/** ECOMM-221: `orden=` es la orden de ingreso de la que vienen las cajas; vacío si falta. */
+export const readReceiptOrder = (search: string) => new URLSearchParams(search).get('orden')?.match(/^"?([a-f0-9-]{36})"?$/)?.[1] ?? '';
+
+/** ECOMM-212: `solo=recepcion` imprime nada más las cajas del ingreso que no tienen percha. */
+export const readOnlyReception = (search: string) => (new URLSearchParams(search).get('solo') ?? '').replace(/"/g, '') === 'recepcion';
+
+export const reprintVariantQuery = `query ReceiptReprintVariant($id: ID!) { productVariant(id: $id) { id sku product { id name customFields { codigo } } } }`;
+
+/** ECOMM-205: impresiones anteriores del ingreso, para avisar antes de reimprimir. */
+/** ECOMM-223: anota como impresas las etiquetas del PDF antes de descargarlo o imprimirlo. */
+export const confirmLabelsMutation = `mutation ConfirmMarketplaceLabels($id: ID!) { confirmMarketplaceLabels(id: $id) { labels reprint } }`;
+export const batchPrintsQuery = `query LabelBatchPrints($batchId: String!) { labelBatchPrints(batchId: $batchId) { createdAt labels actorName } }`;
+export type BatchPrint = { createdAt: string; labels: number; actorName: string };
+
+/** «Ya se imprimió 2 veces; la última, 3 etiquetas el 10/12/26 15:20 por Ana.» o vacío si es la primera. */
+/**
+ * ECOMM-205: un PDF con varios ingresos deja una fila por ingreso. Se cuentan como una impresión las filas del mismo
+ * turno (la primera de cada ingreso, la segunda de cada ingreso…), con la suma de sus etiquetas y la fecha más reciente.
+ */
+export function printRounds(lists: BatchPrint[][]): BatchPrint[] {
+    const rounds = Math.max(0, ...lists.map(list => list.length));
+    return Array.from({ length: rounds }, (_, index) => {
+        const rows = lists.flatMap(list => list[index] ? [list[index]] : []);
+        const latest = rows.reduce((a, b) => new Date(b.createdAt).getTime() > new Date(a.createdAt).getTime() ? b : a);
+        return { createdAt: latest.createdAt, labels: rows.reduce((sum, row) => sum + row.labels, 0), actorName: latest.actorName };
+    });
+}
+
+export function previousPrintsText(prints: BatchPrint[]) {
+    const last = prints[prints.length - 1];
+    if (!last) return '';
+    const when = new Date(last.createdAt).toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' });
+    return `Ya se imprimió ${prints.length === 1 ? '1 vez' : `${prints.length} veces`}; la última, ${last.labels === 1 ? '1 etiqueta' : `${last.labels} etiquetas`} el ${when}${last.actorName ? ` por ${last.actorName}` : ''}.`;
 }

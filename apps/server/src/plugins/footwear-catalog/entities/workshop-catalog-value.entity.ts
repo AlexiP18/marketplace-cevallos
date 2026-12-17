@@ -23,4 +23,6 @@ export class WorkshopCatalogValue extends VendureEntity {
     @Column({ type: 'boolean', default: false }) hidden: boolean;
     /** ECOMM-187: valor común que el taller eliminó (la fila guarda solo esa marca). */
     @Column({ type: 'boolean', default: false }) removed: boolean;
+    /** ECOMM-195: código HEX (#rrggbb) de un color propio de la paleta del taller. */
+    @Column({ type: 'varchar', length: 7, nullable: true }) colorCode: string | null;
 }

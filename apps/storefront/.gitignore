@@ -11,6 +11,8 @@
 !.yarn/versions
 
 # testing
+# Bandeja local de WhatsApp (ECOMM-194)
+/.whatsapp-inbox/
 /coverage
 /test-results/
 /playwright-report/

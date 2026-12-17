@@ -1,12 +1,18 @@
 import { Injector, Order, OrderLine, OrderProcess, OrderSellerStrategy, PaymentProcess, RequestContext, ShippingLine, StockAllocationStrategy, TransactionalConnection, UserInputError } from '@vendure/core';
 import { SellerProfile } from '../multivendor/entities/seller-profile.entity';
 import { MarketplaceShippingService } from '../shipping/services/marketplace-shipping.service';
+import { CampaignService } from '../campaigns/services/campaign.service';
 import { ReservationService } from './reservation.service';
 
 export class MarketplaceSellerStrategy implements OrderSellerStrategy {
     private connection: TransactionalConnection;
     private shipping: MarketplaceShippingService;
-    async init(injector: Injector) { this.connection = injector.get(TransactionalConnection); this.shipping = injector.get(MarketplaceShippingService); }
+    private campaigns: CampaignService;
+    async init(injector: Injector) {
+        this.connection = injector.get(TransactionalConnection);
+        this.shipping = injector.get(MarketplaceShippingService);
+        this.campaigns = injector.get(CampaignService);
+    }
     async setOrderLineSellerChannel(ctx: RequestContext, line: OrderLine) {
         const sellers = await this.connection.getRepository(ctx, SellerProfile).createQueryBuilder('profile')
             .innerJoinAndSelect('profile.channel', 'channel')
@@ -36,15 +42,10 @@ export class MarketplaceSellerStrategy implements OrderSellerStrategy {
             const order = children.map(child => String(child.channels.find(channel => channel.code !== '__default_channel__')?.id ?? ''));
             const keys = order.filter(key => breakdown.shares.has(key));
             if (keys.length !== children.length) throw new UserInputError('El envío elegido no corresponde a los talleres del carrito. Vuelve a elegir el envío.');
-            const split = (total: number) => {
-                const result = new Map<string, number>();
-                let assigned = 0;
-                keys.forEach((key, index) => {
-                    const amount = index === keys.length - 1 ? total - assigned : breakdown.total ? Math.floor(total * breakdown.shares.get(key)! / breakdown.total) : 0;
-                    result.set(key, amount); assigned += amount;
-                });
-                return result;
-            };
+            // ECOMM-235: con el envío gratis de una campaña, los talleres que se sumaron quedan en cero (absorben su parte)
+            // y lo cobrado se reparte entre los demás, en proporción a su parte.
+            const free = await this.campaigns.freeShippingChannels(ctx, aggregate);
+            const split = (total: number) => apportionShipping(total, keys, breakdown.shares, breakdown.total, free);
             const net = split(aggregate.shipping), gross = split(aggregate.shippingWithTax);
             for (const key of keys) amounts.set(key, { shipping: net.get(key)!, shippingWithTax: gross.get(key)! });
         }
@@ -68,6 +69,24 @@ export class MarketplaceSellerStrategy implements OrderSellerStrategy {
         if (children.reduce((sum, child) => sum + child.totalWithTax, 0) !== aggregate.totalWithTax) throw new UserInputError('Los precios o promociones de los canales no coinciden con el total de la compra. Revisa la configuración antes de reservar.');
         aggregate.sellerOrders = children;
     }
+}
+
+/**
+ * Reparte el envío cobrado entre los pedidos de cada taller, en proporción a su parte (`shares`); los centavos sobrantes
+ * van al último. ECOMM-235: los talleres de `free` (envío gratis de una campaña) quedan en cero y el reparto es entre los
+ * demás. Si todos están en `free`, se reparte entre todos (el total cobrado ya es cero).
+ */
+export function apportionShipping(total: number, keys: readonly string[], shares: ReadonlyMap<string, number>, sharesTotal: number, free: ReadonlySet<string> = new Set()): Map<string, number> {
+    const result = new Map<string, number>(keys.map(key => [key, 0]));
+    const payers = keys.filter(key => !free.has(key));
+    const targets = payers.length ? payers : keys;
+    const weight = payers.length === keys.length ? sharesTotal : targets.reduce((sum, key) => sum + (shares.get(key) ?? 0), 0);
+    let assigned = 0;
+    targets.forEach((key, index) => {
+        const amount = index === targets.length - 1 ? total - assigned : weight ? Math.floor(total * (shares.get(key) ?? 0) / weight) : 0;
+        result.set(key, amount); assigned += amount;
+    });
+    return result;
 }
 
 export class MarketplaceAllocationStrategy implements StockAllocationStrategy {

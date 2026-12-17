@@ -7,7 +7,37 @@
     "browseProducts": "Explorar calzado",
     "exploreWorkshops": "Ver talleres",
     "quickLinksLabel": "Accesos rápidos",
-    "popularCollections": "Categorías populares"
+    "popularCollections": "Categorías populares",
+    "pathLabel": "Dirección:",
+    "didYouMean": "¿Quisiste decir…?",
+    "searchLabel": "Busca una página o un producto",
+    "searchPlaceholder": "Por ejemplo: botines",
+    "searchCatalog": "Buscar «{query}» en el catálogo",
+    "sectionStore": "Tienda",
+    "sectionAccount": "Tu cuenta",
+    "sectionCategory": "Categoría",
+    "sectionWorkshop": "Taller",
+    "pageProfile": "Mi perfil",
+    "pageCart": "Carrito",
+    "pageSell": "Registrar un taller",
+    "quick": {
+      "search": {
+        "title": "Explorar calzado",
+        "description": "Modelos, tallas y colores de todos los talleres."
+      },
+      "workshops": {
+        "title": "Ver talleres",
+        "description": "Los productores de Cevallos y sus catálogos."
+      },
+      "orders": {
+        "title": "Mis pedidos",
+        "description": "El estado de tus compras."
+      },
+      "help": {
+        "title": "Ayuda y soporte",
+        "description": "Preguntas frecuentes y contactos."
+      }
+    }
   },
   "Footer": {
     "description": "Calzado de los talleres de Cevallos, Ecuador. Conoce a los productores locales y encuentra tu próximo par.",
@@ -27,6 +57,18 @@
     "makersDescription": "Ofrece tu calzado en el marketplace y gestiona tu propio almacén.",
     "joinMarketplace": "Registrar un taller",
     "help": "Ayuda y soporte",
-    "dataPolicy": "Tratamiento de datos personales"
+    "dataPolicy": "Tratamiento de datos personales",
+    "headlineFirst": "Del taller",
+    "headlineSecond": "a tu próximo paso.",
+    "noteFirst": "¿Dudas con la talla o con tu pedido?",
+    "noteSecond": "Levanta esta nota:",
+    "noteThird": "debajo está la ayuda.",
+    "sketch": "Boceto de un zapato con su talla, suela y capellada",
+    "sketchSize": "talla",
+    "sketchSole": "suela",
+    "sketchUpper": "capellada",
+    "taglineFirst": "Elige tu par.",
+    "taglineSecond": "Conoce quién lo hace.",
+    "taglineThird": "Síguelo hasta tu puerta."
   }
 }

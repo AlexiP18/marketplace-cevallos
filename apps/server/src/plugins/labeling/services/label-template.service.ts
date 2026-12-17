@@ -5,7 +5,8 @@ import { SellerProfile } from '../../multivendor/entities/seller-profile.entity'
 import { LabelTemplate } from '../entities/label-template.entity';
 import { LABELING_OPTIONS, type LabelingOptions } from '../labeling.options';
 import { labelBusiness } from './label-business';
-import { designHasPickingQr, PICKING_QR_REQUIRED_MESSAGE } from '../shared/label-fields';
+import { missingRequiredField } from '../shared/label-fields';
+import { barcodeSizeError } from '../shared/barcode-size';
 
 export interface SaveLabelTemplateInput {
     id?: ID;
@@ -50,6 +51,15 @@ export class LabelTemplateService {
     }
 
 
+    /** ECOMM-199: solo el perfil del canal activo; en el canal principal no hay almacén. */
+    async warehouseBusiness(ctx: RequestContext) {
+        const profile = await this.connection.getRepository(ctx, SellerProfile).findOne({
+            where: { channel: { id: ctx.channelId } }, relations: ['logo'],
+        });
+        if (!profile) return { status: 'NO_SELLER', logo: null, candidates: [], business: null };
+        return { status: profile.logo ? 'AVAILABLE' : 'MISSING', logo: profile.logo ?? null, candidates: [], business: labelBusiness(profile, this.options?.storefrontUrl) };
+    }
+
     findAll(ctx: RequestContext) {
         return this.connection.getRepository(ctx, LabelTemplate).find({
             where: { channel: { id: ctx.channelId } },
@@ -76,7 +86,12 @@ export class LabelTemplateService {
             throw new UserInputError('El diseño debe contener un máximo de 100 elementos.');
         }
         // ECOMM-168: sin el QR de alistamiento, las etiquetas impresas no se podrían escanear en Alistamiento.
-        if (!designHasPickingQr(design.objects)) throw new UserInputError(PICKING_QR_REQUIRED_MESSAGE);
+        // ECOMM-205: el código de barras con el SKU también es obligatorio.
+        const missing = missingRequiredField(design.objects);
+        if (missing) throw new UserInputError(missing);
+        // ECOMM-208: el código de barras de la caja debe tener el tamaño que lee una pistola 1D.
+        const small = barcodeSizeError(design, { widthMm: Number(input.widthMm), heightMm: Number(input.heightMm) });
+        if (small) throw new UserInputError(small);
 
         const repository = this.connection.getRepository(ctx, LabelTemplate);
         const template = input.id ? await this.findOne(ctx, input.id) : new LabelTemplate({ channel: ctx.channel });

@@ -17,6 +17,7 @@ import {MarketplaceReservation} from '../src/plugins/marketplace/marketplace-res
 import {ReservationService} from '../src/plugins/marketplace/reservation.service';
 import {WarehouseOrderOperation} from '../src/plugins/warehouse/entities/warehouse-order-operation.entity';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 async function until(check:()=>Promise<boolean>,message:string) {
     const end=Date.now()+60000;
@@ -48,7 +49,7 @@ async function main(){
         const [variant]=await app.get(ProductVariantService).create(sellerCtx,[{productId:product.id,sku:'',price:1000,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name:'Par web'}]}]);
         for(let index=0;index<2;index++){
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`WEB-${stamp}-${index}`}));
-            await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:2,reason:'Fixture de reserva distribuida entre dos perchas'}));
+            await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variant.id,shelf,quantity:2,reason:'Fixture de reserva distribuida entre dos perchas'});
         }
         const shipping=await marketplaceShippingMethod(connection,ctx);assert.ok(shipping);
         const port=(app.getHttpServer().address() as any).port,url=`http://localhost:${port}/shop-api`;

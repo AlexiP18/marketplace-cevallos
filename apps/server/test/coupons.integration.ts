@@ -13,6 +13,7 @@ import {LabelingPlugin} from '../src/plugins/labeling/labeling.plugin';
 import {StatisticsPlugin} from '../src/plugins/statistics/statistics.plugin';
 import {WarehouseService} from '../src/plugins/warehouse/services/warehouse.service';
 import {CouponService} from '../src/plugins/coupons/services/coupon.service';
+import { receiveOnShelf } from './support/receive-on-shelf';
 
 /** ECOMM-157: un cupón del taller aplicado en el paso «Pago» baja el importe de su parte, y se puede quitar. */
 async function until(check:()=>Promise<boolean>,message:string) {
@@ -45,7 +46,7 @@ async function main(){
             const product=await app.get(ProductService).create(sellerCtx,{translations:[{languageCode:ctx.languageCode,name,slug:`cupon-${name.toLowerCase().replace(/\s+/g,'-')}-${stamp}`,description:''}]});
             const [variant]=await app.get(ProductVariantService).create(sellerCtx,[{productId:product.id,sku:'',price,trackInventory:GlobalFlag.TRUE,useGlobalOutOfStockThreshold:false,outOfStockThreshold:0,translations:[{languageCode:ctx.languageCode,name}]}]);
             const shelf=await connection.withTransaction(sellerCtx,tx=>warehouse.createShelf(tx,{code:`CUP-${stamp}-${product.id}`}));
-            await connection.withTransaction(sellerCtx,tx=>warehouse.receive(tx,{variantId:variant.id,shelfId:shelf.id,quantity:5,reason:'Fixture de cupones'}));
+            await receiveOnShelf(connection, warehouse, sellerCtx, {variantId:variant.id,shelf,quantity:5,reason:'Fixture de cupones'});
             return {product,variant};
         };
         const discounted=await variantOf('Bota cupon',4000),full=await variantOf('Sandalia sin cupon',2000);

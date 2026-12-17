@@ -42,6 +42,12 @@
     "errorTitleLong": "El título admite hasta {max} caracteres.",
     "unexpectedError": "No se pudo guardar tu opinión. Inténtalo de nuevo.",
     "ratingLink": "{count, plural, one {# opinión} other {# opiniones}}",
-    "edited": "editada"
+    "edited": "editada",
+    "ratingPick": "Elige de 1 a 5 estrellas",
+    "word1": "Muy mala",
+    "word2": "Mala",
+    "word3": "Regular",
+    "word4": "Buena",
+    "word5": "Excelente"
   }
 }

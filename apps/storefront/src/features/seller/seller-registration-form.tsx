@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState, useTransition, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type FocusEvent, type FormEvent } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -17,7 +18,8 @@ import type { LegalDocument } from '@/features/legal/types';
 import { ConsentFlow } from './registration/consent-flow';
 import { PendingApprovalCard } from './pending-approval-card';
 import { LegalConsentInput, RegisteredSellerProfile, RegisterSellerInput } from './types';
-import { slugify } from './registration/ruc';
+import { followBusinessName } from './registration/slug';
+import { FIELD_LABEL_KEYS, SOCIAL_LABELS, clock, orderedErrors, plainLabel, rateLimitWait, serverErrorField, shouldRevalidateOnBlur, stepOfField, type FieldError } from './registration/form-errors';
 import { createSellerSchema, type SellerFormData } from './registration/schema';
 import { BusinessStep } from './registration/steps/business-step';
 import { TaxStep } from './registration/steps/tax-step';
@@ -34,11 +36,12 @@ import {
     Loader2,
     ArrowRight,
     ArrowLeft,
+    Clock,
 } from 'lucide-react';
 
 /** Campos que valida cada paso antes de avanzar; el paso 4 se valida al enviar. */
 const STEP_FIELDS: Record<number, Array<keyof SellerFormData>> = {
-    1: ['businessName', 'slug', 'addressMain', 'addressNumber', 'addressCross', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'],
+    1: ['businessName', 'slug', 'addressMain', 'addressNumber', 'addressCross', 'addressMaps', 'businessContactPhone', 'socialWhatsapp', 'socialInstagram', 'socialFacebook', 'socialTiktok', 'socialWebsite'],
     2: ['ruc', 'taxContactPhone', 'regimenSri'],
     3: ['firstName', 'lastName', 'emailAddress', 'password', 'confirmPassword', 'adminContactPhone'],
 };
@@ -49,6 +52,7 @@ const DEFAULT_VALUES: SellerFormData = {
     addressMain: '',
     addressNumber: '',
     addressCross: '',
+    addressMaps: '',
     businessContactPhone: '',
     socialFacebook: '',
     socialInstagram: '',
@@ -105,6 +109,11 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
     const [consentOpen, setConsentOpen] = useState(false);
     const [acceptedConsents, setAcceptedConsents] = useState<LegalConsentInput[] | null>(null);
     const [checkingAccounts, setCheckingAccounts] = useState(false);
+    // ECOMM-192: campo al que se lleva la pantalla cuando su paso ya está a la vista, y espera del límite de intentos.
+    const stepsRef = useRef<HTMLDivElement>(null);
+    const [focusTarget, setFocusTarget] = useState<{ field: string | null; token: number } | null>(null);
+    const [rateLimit, setRateLimit] = useState<{ until: number | null; minutes: number | null } | null>(null);
+    const [now, setNow] = useState(() => Date.now());
 
     // Current step in the multi-step form (1 to 4)
     const [currentStep, setCurrentStep] = useState<number>(1);
@@ -115,25 +124,116 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         defaultValues: DEFAULT_VALUES,
     });
 
+    /** ECOMM-197: valores que el servidor rechazó, por campo; su error se conserva hasta que el valor cambie. */
+    const serverRejected = useRef(new Map<string, { value: unknown }>());
+    const rememberRejected = (field: keyof SellerFormData) => serverRejected.current.set(field, { value: form.getValues(field) });
+    /** ECOMM-197: al salir de un campo con error se vuelve a validar; si ya se corrigió, el mensaje se quita. */
+    const revalidateOnBlur = (event: FocusEvent<HTMLElement>) => {
+        const name = (event.target as HTMLElement).closest('[data-field]')?.getAttribute('data-field') as keyof SellerFormData | null | undefined;
+        if (!name) return;
+        if (!shouldRevalidateOnBlur(Boolean(form.getFieldState(name).error), form.getValues(name), serverRejected.current.get(name))) return;
+        serverRejected.current.delete(name);
+        void form.trigger(name);
+    };
 
-    // Auto-generate slug when user types business name if slug was not manually touched
+
+    /**
+     * ECOMM-192: el identificador sigue al nombre comercial al escribirlo, editarlo, pegarlo o borrarlo. Si se escribió
+     * otro identificador a mano, se respeta hasta que se vacíe.
+     */
     const handleBusinessNameChange = (val: string) => {
-        form.setValue('businessName', val);
         const currentSlug = form.getValues('slug');
-        if (!currentSlug || currentSlug === slugify(val.slice(0, -1))) {
-            form.setValue('slug', slugify(val));
-        }
+        const nextSlug = followBusinessName(form.getValues('businessName'), val, currentSlug);
+        form.setValue('businessName', val, { shouldDirty: true, shouldValidate: Boolean(form.formState.errors.businessName) });
+        if (nextSlug !== currentSlug) form.setValue('slug', nextSlug, { shouldDirty: true, shouldValidate: Boolean(form.formState.errors.slug) });
+    };
+
+    /** Lleva la pantalla al paso del campo; el efecto de abajo le da el foco cuando el paso ya se muestra. */
+    const goToField = (field: string | null, step: number) => {
+        setCurrentStep(step);
+        setFocusTarget({ field, token: Date.now() });
+    };
+
+    useEffect(() => {
+        if (!focusTarget) return;
+        let frame = 0;
+        let tries = 0;
+        // El paso nuevo aparece tras la salida animada del anterior: se busca el campo cuadro a cuadro, solo en el paso visible.
+        const find = () => {
+            const scope = stepsRef.current?.querySelector(`[data-step="${currentStep}"]`);
+            const target = focusTarget.field ? scope?.querySelector(`[data-field="${focusTarget.field}"]`) : scope?.querySelector('[aria-invalid="true"]');
+            const control = target && (target.matches('input, select, textarea, button')
+                ? target
+                : target.querySelector('input:not([type="hidden"]), select, textarea, button, [tabindex]:not([tabindex="-1"])'));
+            if (control instanceof HTMLElement) {
+                control.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+                control.focus({ preventScroll: true });
+                setFocusTarget(null);
+                return;
+            }
+            if (++tries < 90) frame = requestAnimationFrame(find);
+            else setFocusTarget(null);
+        };
+        frame = requestAnimationFrame(find);
+        return () => cancelAnimationFrame(frame);
+    }, [focusTarget, currentStep, reduced]);
+
+    // ECOMM-192: cuenta regresiva del límite de intentos; al terminar, el botón vuelve a enviar.
+    useEffect(() => {
+        if (!rateLimit?.until) return;
+        const timer = window.setInterval(() => {
+            const current = Date.now();
+            setNow(current);
+            if (current >= (rateLimit.until ?? 0)) window.clearInterval(timer);
+        }, 1000);
+        return () => window.clearInterval(timer);
+    }, [rateLimit?.until]);
+    const waitSeconds = rateLimit?.until ? Math.max(0, Math.ceil((rateLimit.until - now) / 1000)) : 0;
+
+    const fieldLabel = (field: string) => {
+        if (SOCIAL_LABELS[field]) return SOCIAL_LABELS[field];
+        const key = FIELD_LABEL_KEYS[field];
+        const label = key ? plainLabel(t(key)) : field;
+        return field.startsWith('secondary') ? t('secondaryFieldLabel', { label }) : label;
+    };
+
+    /** ECOMM-192: aviso en la esquina superior derecha con los campos que fallan; cada uno lleva a su campo. */
+    const showErrorToast = (list: FieldError[], title: string) => {
+        toast.error(title, {
+            id: 'seller-registration-errors',
+            position: 'top-right',
+            duration: 10000,
+            description: (
+                <ul className="mt-1 space-y-1" data-registration-error-toast>
+                    {list.slice(0, 4).map(item => (
+                        <li key={item.field}>
+                            <button
+                                type="button"
+                                className="min-h-6 text-left underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                                onClick={() => goToField(item.field, item.step)}
+                            >
+                                <span className="font-medium">{t('stepShort', { step: item.step })} · {fieldLabel(item.field)}:</span>{' '}
+                                {item.message}
+                            </button>
+                        </li>
+                    ))}
+                    {list.length > 4 && <li>{t('errorToastMore', { count: list.length - 4 })}</li>}
+                </ul>
+            ),
+        });
     };
 
     const validateStep = async (step: number) => form.trigger(STEP_FIELDS[step] ?? []);
 
-    /** Al enviar con errores en un paso anterior, vuelve a ese paso para que el mensaje se vea (ECOMM-95). */
+    /**
+     * Al enviar con errores, vuelve al paso del primer error para que el mensaje se vea (ECOMM-95). ECOMM-192: además
+     * muestra un aviso arriba a la derecha con los campos que fallan y lleva el foco al primero.
+     */
     const onInvalid = (errors: FieldErrors<SellerFormData>) => {
-        const step = [1, 2, 3].find(index => STEP_FIELDS[index]!.some(name => name in errors));
-        if (step) {
-            setCurrentStep(step);
-            window.scrollTo({ top: 150, behavior: reduced ? 'auto' : 'smooth' });
-        }
+        const list = orderedErrors(errors as Record<string, { message?: unknown }>, STEP_FIELDS);
+        if (!list.length) return;
+        showErrorToast(list, t('errorToastTitle', { count: list.length }));
+        goToField(list[0]!.field, list[0]!.step);
     };
 
     const nextStep = async () => {
@@ -141,6 +241,9 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
         if (isValid) {
             setCurrentStep((prev) => Math.min(prev + 1, 4));
             window.scrollTo({ top: 150, behavior: reduced ? 'auto' : 'smooth' });
+        } else {
+            // ECOMM-192: el primer campo con error del paso puede quedar arriba de la pantalla; se lleva allí.
+            goToField(null, currentStep);
         }
     };
 
@@ -165,6 +268,8 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
      * cuenta bancaria o la calificación JNDA son de otro taller; lo comprueba el registro, que tiene su propio límite.
      */
     const onValid = async (data: SellerFormData) => {
+        // ECOMM-192: durante la espera del límite de intentos, Enter tampoco envía.
+        if (waitSeconds > 0) return;
         setServerError(null);
         if (!legalDocuments.length) {
             setServerError(t('consentUnavailable'));
@@ -210,6 +315,8 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                         tiktok: data.socialTiktok?.trim() || undefined,
                         whatsapp: data.socialWhatsapp?.trim() || undefined,
                         website: data.socialWebsite?.trim() || undefined,
+                        // ECOMM-195: enlace de Google Maps del local; la página del taller lo muestra.
+                        googleMaps: data.addressMaps?.trim() || undefined,
                     },
                 },
                 tax: {
@@ -256,16 +363,48 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
 
             if (!result.success || result.error || !result.profile) {
                 const message = result.error || result.message || t('serverErrorFallback');
+                // ECOMM-192: el límite de intentos no es un error de datos: se espera y los datos se conservan.
+                const wait = rateLimitWait(message, result.retryAfterSeconds);
+                if (wait !== null) {
+                    const minutes = wait > 0 ? Math.max(1, Math.ceil(wait / 60)) : null;
+                    setServerError(null);
+                    setNow(Date.now());
+                    setRateLimit({ until: wait > 0 ? Date.now() + wait * 1000 : null, minutes });
+                    toast.warning(t('rateLimitTitle'), {
+                        id: 'seller-registration-errors',
+                        position: 'top-right',
+                        duration: 10000,
+                        description: minutes ? t('rateLimitWait', { minutes }) : t('rateLimitUnknown'),
+                    });
+                    return;
+                }
                 // ECOMM-176: el registro avisa si la calificación JNDA o la cuenta ya son de otro taller; se marca el campo.
                 if (/JNDA/.test(message)) {
                     setCurrentStep(2);
                     form.setError('calificacionArtesanalJnda', { message: t('jndaTaken') }, { shouldFocus: true });
+                    rememberRejected('calificacionArtesanalJnda');
                 } else if (/cuenta bancaria/i.test(message)) {
                     form.setError('primaryAccountNumber', { message: t('bankAccountTaken') }, { shouldFocus: true });
+                    rememberRejected('primaryAccountNumber');
+                } else {
+                    // ECOMM-192: otros errores del servidor sobre un campo (slug en uso, celular repetido, RUC) también lo marcan.
+                    const field = serverErrorField(message, data);
+                    if (field) { form.setError(field as keyof SellerFormData, { message }); rememberRejected(field as keyof SellerFormData); }
                 }
                 setServerError(message);
+                const field = serverErrorField(message, data);
+                if (field) {
+                    const step = stepOfField(field, STEP_FIELDS);
+                    showErrorToast([{ field, step, message: form.getFieldState(field as keyof SellerFormData).error?.message || message }], t('serverErrorTitle'));
+                    goToField(field, step);
+                } else {
+                    toast.error(t('serverErrorTitle'), { id: 'seller-registration-errors', position: 'top-right', duration: 10000, description: message });
+                    window.scrollTo({ top: 150, behavior: reduced ? 'auto' : 'smooth' });
+                }
                 return;
             }
+
+            setRateLimit(null);
 
             setSuccessResult({
                 profile: result.profile,
@@ -354,7 +493,18 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
 
             <Form {...form}>
                 <form onSubmit={handleFormSubmit}>
-                    <CardContent className="p-6 sm:p-8 space-y-6">
+                    <CardContent ref={stepsRef} className="p-6 sm:p-8 space-y-6" onBlur={revalidateOnBlur}>
+                        {rateLimit && (
+                            <Alert className="border-amber-500/50 bg-amber-500/10" data-rate-limit>
+                                <Clock className="h-4 w-4" aria-hidden="true" />
+                                <AlertTitle>{t('rateLimitTitle')}</AlertTitle>
+                                <AlertDescription>
+                                    {waitSeconds > 0 || !rateLimit.until
+                                        ? (rateLimit.minutes ? t('rateLimitWait', { minutes: rateLimit.minutes }) : t('rateLimitUnknown'))
+                                        : t('rateLimitReady')}
+                                </AlertDescription>
+                            </Alert>
+                        )}
                         {serverError && (
                             <Alert variant="destructive">
                                 <AlertCircle className="h-4 w-4" aria-hidden="true" />
@@ -366,6 +516,7 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                         <AnimatePresence mode="wait" initial={false}>
                             <m.div
                                 key={currentStep}
+                                data-step={currentStep}
                                 initial={reduced ? false : { opacity: 0, y: 6 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={reduced ? undefined : { opacity: 0, y: -4 }}
@@ -414,10 +565,15 @@ export function SellerRegistrationForm({ institutions, legalDocuments }: { insti
                                 <Button
                                     key="submit"
                                     type="submit"
-                                    disabled={isPending || checkingAccounts || consentOpen}
+                                    disabled={isPending || checkingAccounts || consentOpen || waitSeconds > 0}
                                     className="w-full sm:w-auto bg-primary text-primary-foreground font-semibold px-6"
                                 >
-                                    {isPending || checkingAccounts ? (
+                                    {waitSeconds > 0 ? (
+                                        <>
+                                            <Clock className="h-4 w-4 mr-2" aria-hidden="true" />
+                                            {t('retryIn', { time: clock(waitSeconds) })}
+                                        </>
+                                    ) : isPending || checkingAccounts ? (
                                         <>
                                             <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
                                             {t('submitting')}

@@ -72,10 +72,13 @@ export async function registerSellerAction(input: RegisterSellerInput): Promise<
 
         if (json.errors && json.errors.length > 0) {
             const errorMsg = json.errors.map((e: { message: string }) => e.message).join(', ');
+            // ECOMM-192: el límite de intentos indica en cuántos segundos se puede volver a enviar.
+            const retryAfter = json.errors.map((e: { extensions?: { retryAfterSeconds?: unknown } }) => Number(e.extensions?.retryAfterSeconds)).find((value: number) => Number.isFinite(value) && value > 0);
             return {
                 success: false,
                 message: errorMsg,
                 error: errorMsg,
+                ...(retryAfter ? { retryAfterSeconds: retryAfter } : {}),
             };
         }
 

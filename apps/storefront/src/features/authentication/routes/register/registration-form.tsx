@@ -8,7 +8,7 @@ import { registerAction } from './actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { NewPasswordInput } from '@/features/authentication/password-strength';
 import {
     Form,
     FormControl,
@@ -20,6 +20,8 @@ import {
 } from '@/components/ui/form';
 import { Link } from '@/platform/i18n/navigation';
 import {useTranslations} from 'next-intl';
+import {ArrowRight, Check, IdCard, Loader2, LockKeyhole, Mail, Smartphone, UserRound, type LucideIcon} from 'lucide-react';
+import {cloneElement, type ReactElement, type ReactNode} from 'react';
 import {ECUADOR_MOBILE, formatEcuadorianMobile} from '@/lib/ecuador-mobile';
 import {ecuadorIdErrorCode, formatEcuadorId} from '@/lib/ecuador-id';
 
@@ -34,12 +36,27 @@ function createRegistrationSchema(t: ReturnType<typeof useTranslations<'Auth'>>,
             const code = ecuadorIdErrorCode(value);
             if (code) issue.addIssue({code: 'custom', message: errors(`ecuadorId.${code}`)});
         }),
-        password: z.string().min(8, t('passwordMinLength')),
+        password: z.string().min(8, t('passwordMinLength')).max(72, t('passwordMaxLength')),
         confirmPassword: z.string(),
     }).refine((data) => data.password === data.confirmPassword, {
         message: t('passwordsMismatch'),
         path: ["confirmPassword"],
     });
+}
+
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * ECOMM-228: campo con ícono al inicio, como «Split Sign-up»; `end` muestra una marca al final (correo con formato
+ * válido). `FormControl` le pasa el id y los atributos aria, y aquí siguen hasta el campo para no romper la etiqueta.
+ */
+function IconField({icon: Icon, end, children, ...control}: {icon: LucideIcon; end?: ReactNode; children: ReactElement<Record<string, unknown>>} & Record<string, unknown>) {
+    return <div className="relative [&_input]:ps-9">
+        <Icon className="pointer-events-none absolute start-3 top-2.5 z-10 size-4 text-muted-foreground" aria-hidden="true"/>
+        {cloneElement(children, control)}
+        {end}
+    </div>;
 }
 
 type RegistrationFormData = z.infer<ReturnType<typeof createRegistrationSchema>>;
@@ -70,6 +87,8 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
     });
 
     const onSubmit = (data: RegistrationFormData) => {
+        // Cargar no es deshabilitar: el botón sigue a la vista, y un segundo envío se ignora.
+        if (isPending) return;
         setServerError(null);
 
         startTransition(async () => {
@@ -96,10 +115,9 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
         : '/sign-in';
 
     return (
-        <Card>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)}>
-                    <CardContent className="space-y-4">
+                <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+                    <div className="space-y-5">
                         <FormField
                             control={form.control}
                             name="emailAddress"
@@ -107,19 +125,21 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                 <FormItem>
                                     <FormLabel>{t('emailAddressLabel')}</FormLabel>
                                     <FormControl>
-                                        <Input
-                                            type="email"
-                                            placeholder={t('emailPlaceholder')}
-                                            disabled={isPending}
-                                            {...field}
-                                        />
+                                        <IconField icon={Mail} end={EMAIL_SHAPE.test(form.watch('emailAddress')) && <span className="pointer-events-none absolute end-3 top-2.5 grid size-4 place-items-center rounded-full bg-success text-white" title={t('emailLooksValid')}><Check className="size-2.5" strokeWidth={3.5} aria-hidden="true"/></span>}>
+                                            <Input
+                                                type="email"
+                                                placeholder={t('emailPlaceholder')}
+                                                disabled={isPending}
+                                                {...field}
+                                            />
+                                        </IconField>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 items-start gap-4 min-[380px]:grid-cols-2">
                             <FormField
                                 control={form.control}
                                 name="firstName"
@@ -127,12 +147,14 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                     <FormItem>
                                         <FormLabel>{t('firstNameLabel')}</FormLabel>
                                         <FormControl>
-                                            <Input
-                                                type="text"
-                                                placeholder={t('firstNamePlaceholder')}
-                                                disabled={isPending}
-                                                {...field}
-                                            />
+                                            <IconField icon={UserRound}>
+                                                <Input
+                                                    type="text"
+                                                    placeholder={t('firstNamePlaceholder')}
+                                                    disabled={isPending}
+                                                    {...field}
+                                                />
+                                            </IconField>
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -146,12 +168,14 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                     <FormItem>
                                         <FormLabel>{t('lastNameLabel')}</FormLabel>
                                         <FormControl>
-                                            <Input
-                                                type="text"
-                                                placeholder={t('lastNamePlaceholder')}
-                                                disabled={isPending}
-                                                {...field}
-                                            />
+                                            <IconField icon={UserRound}>
+                                                <Input
+                                                    type="text"
+                                                    placeholder={t('lastNamePlaceholder')}
+                                                    disabled={isPending}
+                                                    {...field}
+                                                />
+                                            </IconField>
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -166,15 +190,17 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                 <FormItem>
                                     <FormLabel>{t('phoneNumberLabel')}</FormLabel>
                                     <FormControl>
-                                        <Input
-                                            type="tel"
-                                            inputMode="numeric"
-                                            autoComplete="tel-national"
-                                            placeholder="096 264 6958"
-                                            disabled={isPending}
-                                            {...field}
-                                            onChange={event => field.onChange(formatEcuadorianMobile(event.target.value))}
-                                        />
+                                        <IconField icon={Smartphone}>
+                                            <Input
+                                                type="tel"
+                                                inputMode="numeric"
+                                                autoComplete="tel-national"
+                                                placeholder="096 264 6958"
+                                                disabled={isPending}
+                                                {...field}
+                                                onChange={event => field.onChange(formatEcuadorianMobile(event.target.value))}
+                                            />
+                                        </IconField>
                                     </FormControl>
                                     <FormDescription>{t('phoneNumberHint')}</FormDescription>
                                     <FormMessage />
@@ -189,14 +215,16 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                 <FormItem>
                                     <FormLabel>{t('identificationLabel')}</FormLabel>
                                     <FormControl>
-                                        <Input
-                                            inputMode="numeric"
-                                            autoComplete="off"
-                                            placeholder={common('ecuadorIdPlaceholder')}
-                                            disabled={isPending}
-                                            {...field}
-                                            onChange={event => field.onChange(formatEcuadorId(event.target.value))}
-                                        />
+                                        <IconField icon={IdCard}>
+                                            <Input
+                                                inputMode="numeric"
+                                                autoComplete="off"
+                                                placeholder={common('ecuadorIdPlaceholder')}
+                                                disabled={isPending}
+                                                {...field}
+                                                onChange={event => field.onChange(formatEcuadorId(event.target.value))}
+                                            />
+                                        </IconField>
                                     </FormControl>
                                     <FormDescription>{t('identificationHint')}</FormDescription>
                                     <FormMessage />
@@ -211,11 +239,13 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                 <FormItem>
                                     <FormLabel>{t('passwordLabel')}</FormLabel>
                                     <FormControl>
-                                        <PasswordInput
-                                            placeholder="••••••••"
-                                            disabled={isPending}
-                                            {...field}
-                                        />
+                                        <IconField icon={LockKeyhole}>
+                                            <NewPasswordInput
+                                                placeholder="••••••••"
+                                                disabled={isPending}
+                                                {...field}
+                                            />
+                                        </IconField>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -229,11 +259,13 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                 <FormItem>
                                     <FormLabel>{t('confirmPasswordLabel')}</FormLabel>
                                     <FormControl>
-                                        <PasswordInput
-                                            placeholder="••••••••"
-                                            disabled={isPending}
-                                            {...field}
-                                        />
+                                        <IconField icon={LockKeyhole}>
+                                            <PasswordInput
+                                                placeholder="••••••••"
+                                                disabled={isPending}
+                                                {...field}
+                                            />
+                                        </IconField>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -241,26 +273,31 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                         />
 
                         {serverError && (
-                            <div className="text-sm text-destructive">
+                            <div role="alert" className="text-sm text-destructive">
                                 {serverError}
                             </div>
                         )}
 
-                        <Button type="submit" className="w-full" disabled={isPending}>
-                            {isPending ? t('creatingAccount') : t('createAccount')}
-                        </Button>
-                    </CardContent>
-                    <CardFooter className="flex flex-col space-y-4 mt-4">
+                        {/* ECOMM-228: aviso del tratamiento de datos, como el pie de «Split Sign-up». */}
+                        <p className="text-pretty text-xs text-muted-foreground">
+                            {t.rich('dataNotice', {link: chunks => <Link href="/tratamiento-de-datos" className="font-medium text-foreground underline underline-offset-4">{chunks}</Link>})}
+                        </p>
 
+                        <Button type="submit" size="lg" className="min-h-11 w-full transition-[scale,background-color] duration-150 active:scale-[0.98]" aria-busy={isPending || undefined}>
+                            {isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : null}
+                            {isPending ? t('creatingAccount') : t('createAccount')}
+                            {isPending ? null : <ArrowRight className="size-4" aria-hidden="true"/>}
+                        </Button>
+                    </div>
+                    <div className="mt-5">
                         <div className="text-sm text-center text-muted-foreground">
                             {t('alreadyHaveAccount')}{' '}
                             <Link href={signInHref} className="hover:text-primary underline">
                                 {t('signInLink')}
                             </Link>
                         </div>
-                    </CardFooter>
+                    </div>
                 </form>
             </Form>
-        </Card>
     );
 }

@@ -57,9 +57,28 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule[]> = {
     ],
     // Cada sesión de comprador: los reintentos legítimos (un rechazo, otro taller) caben de sobra.
     submitActiveOrderPaymentProof: [{ name: 'proof', key: (_args, req) => fingerprint(req.authorization), limit: 20, windowMs: HOUR, countOn: 'attempt' }],
+    // ECOMM-228: cambiar la foto de perfil. Cada intento decodifica una imagen; 20 por hora y sesión sobran.
+    updateActiveCustomerAvatar: [{ name: 'avatar', key: (_args, req) => fingerprint(req.authorization), limit: 20, windowMs: HOUR, countOn: 'attempt' }],
 };
 
 export const RATE_LIMIT_MESSAGE = 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
+
+/** ECOMM-192: con la espera conocida, el aviso dice cuántos minutos faltan (redondeado hacia arriba, mínimo 1). */
+export function rateLimitMessage(retryAfterMs?: number | null): string {
+    if (!retryAfterMs || retryAfterMs <= 0) return RATE_LIMIT_MESSAGE;
+    const minutes = Math.max(1, Math.ceil(retryAfterMs / MINUTE));
+    return `Demasiados intentos. Espera ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'} e inténtalo de nuevo.`;
+}
+
+/**
+ * ECOMM-192: milisegundos hasta que una regla en su límite vuelve a tener lugar: cuando vence el intento que deja la
+ * cuenta por debajo del límite. `times` son las horas de los intentos dentro de la ventana, de la más antigua a la última.
+ */
+export function waitForRule(times: number[], limit: number, windowMs: number, now: number): number {
+    if (times.length < limit) return 0;
+    const sorted = [...times].sort((a, b) => a - b);
+    return Math.max(0, sorted[sorted.length - limit] + windowMs - now);
+}
 
 /** Un resultado de error de GraphQL (p. ej. `InvalidCredentialsError`) cuenta como fallo, igual que una excepción. */
 export function isErrorResult(result: unknown): boolean {
@@ -109,6 +128,17 @@ export class RateLimiter {
                 if (times && index >= 0) times.splice(index, 1);
             }
         } };
+    }
+
+    /** ECOMM-192: espera hasta el próximo intento admitido, en milisegundos (0 si ninguna regla está en su límite). */
+    retryAfter(field: string, args: Record<string, any>, request: { authorization: string; ip: string }, now = Date.now()): number {
+        let wait = 0;
+        for (const rule of RATE_LIMIT_RULES[field] ?? []) {
+            const key = rule.key(args, request);
+            if (key === null) continue;
+            wait = Math.max(wait, waitForRule(this.recent(`${rule.name}:${key}`, rule.windowMs, now), rule.limit, rule.windowMs, now));
+        }
+        return wait;
     }
 
     /** Quita las claves sin intentos recientes y, si aún sobran, las más antiguas (el Map conserva el orden de uso). */

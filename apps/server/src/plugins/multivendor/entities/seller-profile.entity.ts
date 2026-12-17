@@ -57,6 +57,10 @@ export class SellerProfile extends VendureEntity {
     @Column({ type: 'simple-json', nullable: true })
     socialLinks: SocialLinks;
 
+    /** ECOMM-195: cuándo el dueño cerró la guía de bienvenida del almacén; sin fecha, se muestra al entrar. */
+    @Column({ type: 'timestamp', nullable: true })
+    welcomeCompletedAt?: Date | null;
+
     // 2. Datos Tributación (Ecuador / SRI / JNDA)
     @Column({ type: 'boolean', default: false })
     obligadoContabilidad: boolean;

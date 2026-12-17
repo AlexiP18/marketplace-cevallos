@@ -13,6 +13,8 @@ import { ReportCustomerDialog, type RejectedPayment } from './report-customer-di
 import { dispatchTab, isPicked, reviewTab, sectionFor, sortForTab, sortReadyToShip, type DispatchFocus, type DispatchTab, type ReviewTab } from './dispatch-tabs';
 import { useRouterState } from '@tanstack/react-router';
 import { CommunityDispatchSection, useCommunityDispatch } from './community-dispatch';
+import { OrderFiltersBar } from './order-filters-bar';
+import { customerOptions, EMPTY_FILTERS, filterOrders, statusOptions, type FilterFields, type OrderFilters } from './order-filters';
 
 type Operation = {
     status?: string; reference?: string; institution?: string; amount?: number; reason?: string; uploadedAt?: string; uploadedBy?: string; reviewedAt?: string;
@@ -57,6 +59,15 @@ const proofLabel = (order: DispatchOrder) => order.operation.status === 'PENDING
     // ECOMM-164: rechazado con la reserva retenida: el comprador debe enviar otro.
     : order.operation.status === 'REJECTED' && order.state === 'ArrangingPayment' ? 'Rechazado · esperando otro comprobante'
     : order.operation.status ? PROOF_LABELS[order.operation.status] ?? order.operation.status : 'Sin comprobante';
+/** ECOMM-192: fecha y estado con los que se filtra cada lista; son los que muestra la tarjeta. */
+const REVIEW_FIELDS: FilterFields<DispatchOrder> = { dateOf: order => order.operation.uploadedAt ?? order.placedAt, statusOf: order => proofLabel(order) };
+const readyStatus = (order: DispatchOrder) => order.community?.status === 'PENDING' && order.community.handedOver ? (order.community.isConsolidator ? 'Listo para el envío' : 'Entregado al turno')
+    : isPicked(order) ? 'Listo' : order.picking?.scanned ? 'Alistando' : 'Por alistar';
+const DISPATCH_FIELDS: Record<DispatchTab, FilterFields<DispatchOrder> & { statusLabel: string; dateLabel: string }> = {
+    READY: { dateOf: order => order.placedAt, statusOf: readyStatus, statusLabel: 'Alistamiento', dateLabel: 'Fecha del pedido' },
+    SHIPPED: { dateOf: order => order.operation.delivery?.date ?? order.placedAt, statusOf: order => order.operation.delivery?.carrier ?? '', statusLabel: 'Transportista', dateLabel: 'Fecha de despacho' },
+};
+const NO_MATCH = 'Ningún pedido coincide con la búsqueda o los filtros.';
 /** ECOMM-164: rechazo que retiene la reserva o que la libera. */
 type RejectMode = 'keep' | 'release';
 const awaitingReview = (order: DispatchOrder) => order.state === 'ArrangingPayment' && order.operation.status === 'PENDING';
@@ -206,8 +217,8 @@ export function DispatchPage() {
                 <p className="text-sm text-muted-foreground">Revisa los comprobantes en orden de llegada. Con el pago aprobado, el pedido pasa a Despacho.</p>
             </div>
             <div role="tablist" className="flex rounded-md border p-1 text-sm">
-                <button type="button" role="tab" aria-selected={view === 'review'} onClick={() => setView('review')} className={`rounded px-3 py-1.5 ${view === 'review' ? 'bg-primary text-primary-foreground' : ''}`}>Revisión de pagos{pending ? ` (${pending})` : ''}</button>
-                <button type="button" role="tab" aria-selected={view === 'dispatch'} onClick={() => setView('dispatch')} className={`rounded px-3 py-1.5 ${view === 'dispatch' ? 'bg-primary text-primary-foreground' : ''}`}>Despacho{toShip ? ` (${toShip})` : ''}</button>
+                <button type="button" role="tab" data-tour="dispatch-review-tab" aria-selected={view === 'review'} onClick={() => setView('review')} className={`rounded px-3 py-1.5 ${view === 'review' ? 'bg-primary text-primary-foreground' : ''}`}>Revisión de pagos{pending ? ` (${pending})` : ''}</button>
+                <button type="button" role="tab" data-tour="dispatch-ship-tab" aria-selected={view === 'dispatch'} onClick={() => setView('dispatch')} className={`rounded px-3 py-1.5 ${view === 'dispatch' ? 'bg-primary text-primary-foreground' : ''}`}>Despacho{toShip ? ` (${toShip})` : ''}</button>
                 {/* ECOMM-190: solo para el almacén al que le toca consolidar algún envío comunitario. */}
                 {consolidating.length > 0 && <button type="button" role="tab" aria-selected={view === 'community'} onClick={() => setView('community')} className={`rounded px-3 py-1.5 ${view === 'community' ? 'bg-primary text-primary-foreground' : ''}`} data-community-tab>Envío comunitario{toConsolidate ? ` (${toConsolidate})` : ''}</button>}
             </div>
@@ -217,7 +228,7 @@ export function DispatchPage() {
         {view !== 'community' && result.isSuccess && !orders.length && <p className="text-sm text-muted-foreground">Todavía no hay pedidos en este almacén.</p>}
         {view !== 'community' && result.isSuccess && orders.length > 0 && (view === 'review'
             ? <ReviewSection orders={orders} refetch={() => result.refetch()} focus={focus?.view === 'review' ? { id: focus.id, tab: focus.tab } : null} />
-            : <DispatchSection orders={orders} refetch={() => result.refetch()} workshop={activeChannel?.code || ''} focus={focus?.view === 'dispatch' ? { id: focus.id, tab: focus.tab } : null} />)}
+            : <DispatchSection orders={orders} refetch={() => result.refetch()} workshop={activeChannel?.code || ''} focus={focus?.view === 'dispatch' ? { id: focus.id, tab: focus.tab } : null} onOpenCommunity={() => setView('community')} />)}
     </div>;
 }
 
@@ -244,11 +255,16 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
         REVIEWED: sortForTab(orders.filter(order => reviewTab(order) === 'REVIEWED'), 'REVIEWED'),
         CANCELLED: sortForTab(orders.filter(order => reviewTab(order) === 'CANCELLED'), 'CANCELLED'),
     }), [orders]);
-    const list = lists[tab];
+    // ECOMM-192: buscador y filtros sobre la pestaña; el cliente se elige entre los de las tres pestañas.
+    const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
+    const tabList = lists[tab];
+    const list = useMemo(() => filterOrders(tabList, filters, REVIEW_FIELDS), [tabList, filters]);
+    const customers = useMemo(() => customerOptions([...lists.PENDING, ...lists.REVIEWED, ...lists.CANCELLED]), [lists]);
     const [selected, setSelected] = useState(initialOrder);
-    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); } }, [focus?.id, focus?.tab]);
-    // Por defecto se muestra el primero de la pestaña (el que llegó antes).
-    const order = list.find(item => item.id === selected) ?? list[0];
+    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); setFilters(EMPTY_FILTERS); } }, [focus?.id, focus?.tab]);
+    // Por defecto se muestra el primero de la pestaña (el que llegó antes). ECOMM-192: el pedido elegido sigue a la vista
+    // aunque los filtros lo oculten de la lista.
+    const order = list.find(item => item.id === selected) ?? tabList.find(item => item.id === selected) ?? list[0];
     const [reason, setReason] = useState('');
     // ECOMM-146: el motivo aparece al pulsar un rechazo; luego se confirma. ECOMM-164: «keep» retiene la reserva y
     // «release» cancela el pedido y libera los pares.
@@ -282,11 +298,13 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
 
     return <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" data-review-section>
         <aside className="space-y-3">
-            <Tabs value={tab} onChange={value => { setTab(value); setSelected(''); }} options={[
+            <Tabs value={tab} onChange={value => { setTab(value); setSelected(''); setFilters(current => ({ ...current, status: '' })); }} options={[
                 { id: 'PENDING', label: 'Por revisar', count: lists.PENDING.length },
                 { id: 'REVIEWED', label: 'Revisado', count: lists.REVIEWED.length },
                 { id: 'CANCELLED', label: 'Cancelado', count: lists.CANCELLED.length },
             ]} />
+            <OrderFiltersBar filters={filters} onChange={setFilters} customers={customers} statuses={statusOptions(tabList, REVIEW_FIELDS.statusOf)}
+                statusLabel="Comprobante" dateLabel="Fecha" shown={list.length} total={tabList.length} />
             {list.length
                 ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" aria-label="Comprobantes" data-review-list>
                     {list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
@@ -294,7 +312,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                         <span className="text-xs text-muted-foreground">{item.operation.uploadedAt ? `Llegó ${dateTime(item.operation.uploadedAt)}` : `Pedido ${dateTime(item.placedAt)}`}</span>
                     </>} />)}
                 </ul>
-                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tab === 'PENDING' ? 'No hay comprobantes por revisar.' : 'No hay pedidos en esta pestaña.'}</p>}
+                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tabList.length ? NO_MATCH : tab === 'PENDING' ? 'No hay comprobantes por revisar.' : 'No hay pedidos en esta pestaña.'}</p>}
         </aside>
         {order ? <div className="min-w-0 space-y-4" data-review-preview={order.id}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -400,27 +418,35 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
 
 // ---------- Despacho ----------
 
-function DispatchSection({ orders, refetch, workshop, focus }: { orders: DispatchOrder[]; refetch: () => Promise<unknown>; workshop: string; focus: { id: string; tab: DispatchTab } | null }) {
+function DispatchSection({ orders, refetch, workshop, focus, onOpenCommunity }: { orders: DispatchOrder[]; refetch: () => Promise<unknown>; workshop: string; focus: { id: string; tab: DispatchTab } | null; onOpenCommunity: () => void }) {
     const [tab, setTab] = useState<DispatchTab>('READY');
     const lists = useMemo(() => ({
         READY: sortReadyToShip(orders.filter(order => dispatchTab(order) === 'READY')),
         SHIPPED: sortForTab(orders.filter(order => dispatchTab(order) === 'SHIPPED'), 'REVIEWED'),
     }), [orders]);
-    const list = lists[tab];
+    // ECOMM-192: buscador y filtros sobre la pestaña; el cliente se elige entre los de ambas pestañas.
+    const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
+    const tabList = lists[tab];
+    const fields = DISPATCH_FIELDS[tab];
+    const list = useMemo(() => filterOrders(tabList, filters, fields), [tabList, filters, fields]);
+    const customers = useMemo(() => customerOptions([...lists.READY, ...lists.SHIPPED]), [lists]);
     const [selected, setSelected] = useState(initialOrder);
-    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); } }, [focus?.id, focus?.tab]);
-    const order = list.find(item => item.id === selected) ?? list[0];
+    useEffect(() => { if (focus) { setTab(focus.tab); setSelected(focus.id); setFilters(EMPTY_FILTERS); } }, [focus?.id, focus?.tab]);
+    // ECOMM-192: el pedido recién despachado sigue a la vista en «Despachados» aunque los filtros lo oculten de la lista.
+    const order = list.find(item => item.id === selected) ?? tabList.find(item => item.id === selected) ?? list[0];
     return <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]" data-dispatch-section>
         <aside className="space-y-3">
             <div role="tablist" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1 text-xs">
-                {([['READY', 'Por despachar'], ['SHIPPED', 'Despachados']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setSelected(''); }}
+                {([['READY', 'Por despachar'], ['SHIPPED', 'Despachados']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setSelected(''); setFilters(current => ({ ...current, status: '' })); }}
                     className={`rounded px-2 py-1.5 font-medium ${tab === id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{label} <span className="tabular-nums">({lists[id].length})</span></button>)}
             </div>
+            <OrderFiltersBar filters={filters} onChange={setFilters} customers={customers} statuses={statusOptions(tabList, fields.statusOf)}
+                statusLabel={fields.statusLabel} dateLabel={fields.dateLabel} shown={list.length} total={tabList.length} />
             {list.length
                 ? <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1" aria-label="Pedidos para despachar">{list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
                     {/* ECOMM-190: pedido del envío comunitario, entregado o por entregar al almacén de turno. */}
                     {tab === 'READY' && item.community?.status === 'PENDING' && (item.community.handedOver
-                        ? <Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-handed-over>Entregado al turno</Badge>
+                        ? <Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-handed-over>{item.community.isConsolidator ? 'Listo para el envío' : 'Entregado al turno'}</Badge>
                         : <Badge variant="outline"><Users className="mr-1 size-3" aria-hidden="true" />Envío comunitario</Badge>)}
                     {tab === 'READY' && !item.community?.handedOver && (isPicked(item)
                         ? <Badge className="bg-emerald-700 text-white hover:bg-emerald-700" data-picked>Listo</Badge>
@@ -432,13 +458,13 @@ function DispatchSection({ orders, refetch, workshop, focus }: { orders: Dispatc
                         <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />Despachado el {dateTime(item.operation.delivery.date)}
                     </span>}
                 </>} />)}</ul>
-                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tab === 'READY' ? 'No hay pedidos pagados por despachar.' : 'Aún no despachaste pedidos.'}</p>}
+                : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tabList.length ? NO_MATCH : tab === 'READY' ? 'No hay pedidos pagados por despachar.' : 'Aún no despachaste pedidos.'}</p>}
         </aside>
-        {order ? <DispatchPanel key={order.id} order={order} refetch={refetch} workshop={workshop} onDispatched={() => { setTab('SHIPPED'); setSelected(order.id); }} /> : <p className="text-sm text-muted-foreground">Elige un pedido de la lista.</p>}
+        {order ? <DispatchPanel key={order.id} order={order} refetch={refetch} workshop={workshop} onDispatched={() => { setTab('SHIPPED'); setSelected(order.id); }} onOpenCommunity={onOpenCommunity} /> : <p className="text-sm text-muted-foreground">Elige un pedido de la lista.</p>}
     </div>;
 }
 
-function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: DispatchOrder; refetch: () => Promise<unknown>; workshop: string; onDispatched: () => void }) {
+function DispatchPanel({ order, refetch, workshop, onDispatched, onOpenCommunity }: { order: DispatchOrder; refetch: () => Promise<unknown>; workshop: string; onDispatched: () => void; onOpenCommunity: () => void }) {
     const client = useQueryClient();
     const details = useQuery({ queryKey: ['warehouse-dispatch-details', order.id], queryFn: () => api.query<{ warehouseDispatchDetails: DispatchDetails }>(detailsQuery, { id: order.id }) });
     const info = details.data?.warehouseDispatchDetails;
@@ -543,7 +569,9 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             })}
         </ul>
         <p className="text-xs text-muted-foreground">{handover
-            ? `Las guías las adjunta ${handover.consolidator}, que despacha el envío. Hasta 1 MB. Con los pares entregados, la factura no se puede quitar.`
+            ? (handover.isConsolidator
+                ? 'Las guías y la factura del envío se adjuntan en la pestaña Envío comunitario. Hasta 1 MB. Con los pares listos para el envío, la factura no se puede quitar.'
+                : `Las guías las adjunta ${handover.consolidator}, que despacha el envío. Hasta 1 MB. Con los pares entregados, la factura no se puede quitar.`)
             : 'Los tres son obligatorios para despachar. Uno de cada tipo, de hasta 1 MB. Para cambiar un documento, quítalo y adjunta el nuevo.'}</p>
     </Section>
     </>;
@@ -560,7 +588,7 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
             </Section>
         </div>
         {!delivery && documentsSection}
-        {handover && <HandoverPanel orderId={order.id} community={handover} picked={isPicked(order)} invoice={missingDocuments.length === 0} busy={busy} action={action} />}
+        {handover && <HandoverPanel orderId={order.id} community={handover} picked={isPicked(order)} invoice={missingDocuments.length === 0} busy={busy} action={action} onOpenCommunity={onOpenCommunity} />}
         {!delivery && !handover && <form onSubmit={event => void dispatch(event)} className="grid gap-3 rounded-md border p-4 sm:grid-cols-2" data-dispatch-form>
             <p className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><Truck className="size-4 text-muted-foreground" />Datos del despacho</p>
             <label className="text-sm">Transportista
@@ -619,27 +647,41 @@ function DispatchPanel({ order, refetch, workshop, onDispatched }: { order: Disp
 
 /**
  * ECOMM-190: el pedido va en el envío comunitario. Con el pago confirmado, todos los pares escaneados y la factura, el
- * taller registra que entregó sus pares al almacén de turno; hasta el despacho puede deshacerlo.
+ * taller registra que entregó sus pares al almacén de turno; hasta el despacho puede deshacerlo. ECOMM-193: si este
+ * almacén es el de turno, sus pares no se le entregan: los marca listos para el envío y lo despacha en «Envío comunitario».
  */
-function HandoverPanel({ orderId, community, picked, invoice, busy, action }: {
-    orderId: string; community: Community; picked: boolean; invoice: boolean; busy: boolean;
+function HandoverPanel({ orderId, community, picked, invoice, busy, action, onOpenCommunity }: {
+    orderId: string; community: Community; picked: boolean; invoice: boolean; busy: boolean; onOpenCommunity: () => void;
     action: (run: () => Promise<unknown>, success?: string | null) => Promise<boolean>;
 }) {
     const mutation = `mutation HandOver($id: ID!, $handedOver: Boolean!) { handOverWarehouseCommunityOrder(orderId: $id, handedOver: $handedOver) }`;
-    const who = community.isConsolidator ? 'tu envío comunitario (te toca consolidarlo)' : community.consolidator;
-    if (community.handedOver) return <Section icon={<Users className="size-4" />} title="Entregado al almacén de turno">
+    const own = community.isConsolidator;
+    const toCommunity = own && <Button type="button" variant="outline" onClick={onOpenCommunity}>
+        <Truck className="mr-1 size-4" />Ir a Envío comunitario
+    </Button>;
+    if (community.handedOver) return <Section icon={<Users className="size-4" />} title={own ? 'Listo para el envío comunitario' : 'Entregado al almacén de turno'}>
         <p className="flex items-start gap-2 text-sm" data-handed-over-panel><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-            Entregaste tus pares y tu factura a {who}. {community.isConsolidator ? 'Despacha el envío en la pestaña Envío comunitario.' : 'El pedido queda despachado cuando el almacén de turno confirme el envío.'}</p>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void action(() => api.mutate(mutation, { id: orderId, handedOver: false }), 'Entrega deshecha: el pedido vuelve a quedar por entregar.')}>
-            <RotateCcw className="mr-1 size-4" />Deshacer entrega
-        </Button>
+            {own
+                ? 'Tus pares y su factura están listos en el envío que consolidas. Despacha el envío en la pestaña Envío comunitario.'
+                : `Entregaste tus pares y tu factura a ${community.consolidator}. El pedido queda despachado cuando el almacén de turno confirme el envío.`}</p>
+        <div className="flex flex-wrap gap-2">
+            {toCommunity}
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void action(() => api.mutate(mutation, { id: orderId, handedOver: false }), own ? 'Tus pares vuelven a quedar por marcar como listos.' : 'Entrega deshecha: el pedido vuelve a quedar por entregar.')}>
+                <RotateCcw className="mr-1 size-4" />{own ? 'Quitar de listos' : 'Deshacer entrega'}
+            </Button>
+        </div>
     </Section>;
     const missing = [!picked && 'escanear todos los pares en Alistamiento', !invoice && 'adjuntar tu factura electrónica'].filter(Boolean) as string[];
-    return <Section icon={<Users className="size-4" />} title="Entrega al almacén de turno">
-        <p className="text-sm" data-handover-panel>Este pedido va en el envío comunitario. No lo despaches por separado: entrega tus pares y tu factura a <strong>{who}</strong>, que despacha un solo paquete al cliente.</p>
-        {missing.length > 0 && <p role="status" className="flex items-start gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />Antes de entregar, falta {missing.join(' y ')}.</p>}
-        <Button type="button" aria-busy={busy} disabled={missing.length > 0} onClick={() => { if (!busy) void action(() => api.mutate(mutation, { id: orderId, handedOver: true }), `Pares entregados a ${community.consolidator}.`); }}>
-            <Users className="mr-1 size-4" />Registrar entrega al almacén de turno
-        </Button>
+    return <Section icon={<Users className="size-4" />} title={own ? 'Tus pares en el envío que consolidas' : 'Entrega al almacén de turno'}>
+        <p className="text-sm" data-handover-panel>{own
+            ? <>Este pedido va en el envío comunitario que consolidas. No lo despaches por separado: márcalo como listo con tu factura y despacha todo junto en la pestaña <strong>Envío comunitario</strong>.</>
+            : <>Este pedido va en el envío comunitario. No lo despaches por separado: entrega tus pares y tu factura a <strong>{community.consolidator}</strong>, que despacha un solo paquete al cliente.</>}</p>
+        {missing.length > 0 && <p role="status" className="flex items-start gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{own ? 'Antes de marcarlo como listo' : 'Antes de entregar'}, falta {missing.join(' y ')}.</p>}
+        <div className="flex flex-wrap gap-2">
+            <Button type="button" aria-busy={busy} disabled={missing.length > 0} onClick={() => { if (!busy) void action(() => api.mutate(mutation, { id: orderId, handedOver: true }), own ? 'Tus pares quedan listos para el envío comunitario.' : `Pares entregados a ${community.consolidator}.`); }}>
+                <Users className="mr-1 size-4" />{own ? 'Marcar listo para el envío' : 'Registrar entrega al almacén de turno'}
+            </Button>
+            {toCommunity}
+        </div>
     </Section>;
 }

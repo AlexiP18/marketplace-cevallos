@@ -23,10 +23,21 @@ export const labelingAdminApi = gql`
         design: String!
     }
 
+    "ECOMM-205: una impresión de las etiquetas de un ingreso de bodega: quién, cuándo y cuántas."
+    type LabelPrintRecord { createdAt: DateTime! labels: Int! actorName: String! }
+
+    "ECOMM-208: cajas de Bodega de una variante con etiqueta vigente: las que están en el almacén y cuántas nunca se imprimieron."
+    type LabelPairStock { variantId: ID! boxes: Int! unprinted: Int! }
     extend type Query {
+        "ECOMM-205: impresiones anteriores de un lote ya emitido (ingreso de bodega), de la más antigua a la más reciente."
+        labelBatchPrints(batchId: String!): [LabelPrintRecord!]!
+        "ECOMM-208: cajas de Bodega de cada variante de un producto, para imprimir sus etiquetas desde Etiquetas."
+        labelPairStock(productId: ID!): [LabelPairStock!]!
         labelTemplates: [LabelTemplate!]!
         labelTemplate(id: ID!): LabelTemplate
         labelProductBusinessLogo(productId: ID!, sellerProfileId: ID): LabelBusinessLogo!
+        "ECOMM-199: datos y logo del almacén del canal activo, para la vista de ejemplo del editor aunque no haya productos."
+        labelWarehouseBusiness: LabelBusinessLogo!
     }
 
     extend type Mutation {

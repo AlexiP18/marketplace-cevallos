@@ -15,5 +15,19 @@
     "emptyTitle": "Hier ist Platz für deine Favoriten",
     "emptyDescription": "Tippe auf das Herz eines Produkts, um es für später zu merken.",
     "browse": "Katalog entdecken"
+  },
+  "OfflineNotice": {
+    "title": "Keine Internetverbindung",
+    "description": "Bereits Geladenes bleibt sichtbar. Dein Warenkorb ist im Shop gespeichert und kommt beim Verbinden zurück.",
+    "onlineTitle": "Wieder online",
+    "onlineDescription": "Du kannst dort weiter einkaufen, wo du aufgehört hast.",
+    "action": "Neu verbinden",
+    "connecting": "Verbinde",
+    "connected": "Verbunden",
+    "pillOffline": "Offline",
+    "pillConnecting": "Verbinde neu",
+    "pillOnline": "Verbunden",
+    "imageOffline": "Ein Stecker, aus der Steckdose gezogen",
+    "imageOnline": "Der Stecker steckt wieder"
   }
 }

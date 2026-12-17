@@ -1,10 +1,10 @@
+import { Switch } from '@vendure/dashboard';
 import { Clock } from 'lucide-react';
 import {
     DEFAULT_WORKSHOP_SCHEDULE,
     rangeIncludes,
     WEEKDAY_LABELS,
     WEEKDAYS,
-    workshopScheduleLines,
     type DayHours,
     type Weekday,
     type WorkshopSchedule,
@@ -14,13 +14,14 @@ const select = 'mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm';
 const time = 'mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm tabular-nums';
 
 function DayRow({ label, value, onChange }: { label: string; value: DayHours; onChange: (value: DayHours) => void }) {
-    return <div className="grid items-end gap-2 rounded-md border p-3 sm:grid-cols-[8rem_1fr_1fr]" data-schedule-day={label}>
-        <label className="flex items-center gap-2 text-sm font-medium sm:self-center">
-            <input type="checkbox" checked={!value.closed} onChange={event => onChange({ ...value, closed: !event.target.checked })} />
-            {label}
+    // ECOMM-198: interruptor «Abierto» por día, con el mismo formato de fila para sábado, domingo y feriados.
+    return <div className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[10rem_1fr_1fr]" data-schedule-day={label}>
+        <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm sm:self-center">
+            <Switch checked={!value.closed} onCheckedChange={open => onChange({ ...value, closed: !open })} />
+            <span><span className="block font-medium">{label}</span><span className="block text-xs text-muted-foreground">{value.closed ? 'Cerrado' : 'Abierto'}</span></span>
         </label>
         {value.closed
-            ? <p className="text-sm text-muted-foreground sm:col-span-2 sm:self-center">Cerrado</p>
+            ? <p className="text-sm text-muted-foreground sm:col-span-2 sm:self-center">No atiendes este día.</p>
             : <>
                 <label className="block text-xs text-muted-foreground">Abre<input type="time" className={time} value={value.open} onChange={event => onChange({ ...value, open: event.target.value })} /></label>
                 <label className="block text-xs text-muted-foreground">Cierra<input type="time" className={time} value={value.close} onChange={event => onChange({ ...value, close: event.target.value })} /></label>
@@ -68,9 +69,9 @@ export function ScheduleEditor({ value, legacyText, onChange }: { value: Worksho
         {!rangeIncludes(value, 'SAT') && <DayRow label="Sábado" value={value.saturday} onChange={saturday => patch({ saturday })} />}
         {!rangeIncludes(value, 'SUN') && <DayRow label="Domingo" value={value.sunday} onChange={sunday => patch({ sunday })} />}
         <DayRow label="Feriados" value={value.holidays} onChange={holidays => patch({ holidays })} />
-        <div className="flex flex-wrap items-start justify-between gap-2 rounded-md bg-muted/50 p-3 text-xs">
-            <div><p className="font-semibold">Así se verá en tu página</p><ul className="mt-1 space-y-0.5">{workshopScheduleLines(value).map(line => <li key={line}>{line}</li>)}</ul></div>
-            <button type="button" className="text-destructive underline" onClick={() => onChange(null)}>Quitar horario</button>
+        {/* ECOMM-197: el horario resultante se ve en la vista previa de la derecha, que sigue el desplazamiento. */}
+        <div className="flex justify-end">
+            <button type="button" className="min-h-8 rounded-md px-2 text-sm text-destructive underline" onClick={() => onChange(null)}>Quitar horario</button>
         </div>
     </div>;
 }

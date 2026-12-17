@@ -6,6 +6,7 @@
     "dev": "concurrently -n server,storefront -c blue,magenta \"npm run dev -w server\" \"npm run dev -w storefront\"",
     "dev:server": "npm run dev -w server",
     "dev:storefront": "npm run dev -w storefront",
+    "dev:whatsapp": "npm run dev:whatsapp -w storefront",
     "build": "npm run build -w server && npm run build -w storefront",
     "build:server": "npm run build -w server",
     "build:storefront": "npm run build -w storefront",

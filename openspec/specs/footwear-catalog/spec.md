@@ -32,20 +32,42 @@ La búsqueda SHALL aceptar `SearchInput.footwear` con talla, color, capellada y 
 - **AND** el informe identifica muestras, calentamiento, infraestructura y exclusiones; una medición SQL o interna no se presenta como latencia HTTP de producción
 
 ### Requirement: Código del modelo
-El producto SHALL admitir un código de modelo independiente del SKU de sus variantes.
+El producto SHALL admitir un código de modelo independiente del SKU de sus variantes. Dos productos no eliminados de un almacén MUST NOT compartir código, sin distinguir mayúsculas ni espacios de más. La ficha SHALL avisar del código repetido mientras se escribe y SHALL detener el guardado; el servidor SHALL rechazarlo al crear o guardar la ficha. La copia de un producto SHALL recibir un código libre.
 
 #### Scenario: Identificación de un modelo
 - **GIVEN** un producto con código `HN-05`
 - **WHEN** el administrador consulta su ficha y sus variantes
 - **THEN** el código del modelo se conserva separado de los SKU de las variantes
 
+#### Scenario: Código de otro producto del almacén
+- **GIVEN** un producto del almacén con código `CU-01`
+- **WHEN** el almacenista escribe `cu-01` en otro producto
+- **THEN** el campo dice qué producto lo usa, con un enlace, y la ficha no se guarda
+
+#### Scenario: Dos guardados a la vez
+- **WHEN** dos personas guardan a la vez el mismo código en dos productos del almacén
+- **THEN** uno se guarda y el otro recibe el aviso de código repetido
+
+#### Scenario: El mismo código en otro almacén
+- **WHEN** un almacén usa un código que ya usa otro almacén
+- **THEN** la ficha se guarda
+
+#### Scenario: Duplicar un producto
+- **WHEN** el almacenista duplica el producto con código `CU-01`
+- **THEN** la copia se crea con `CU-01-copia`
+
 ### Requirement: Clasificación de calzado
-El producto SHALL permitir elegir género, tipo y estilo; el tipo SHALL ofrecer Adulto, Teen, Niño e Infantil. Estos campos SHALL estar en el bloque «Clasificación» de la columna derecha de la ficha.
+El producto SHALL permitir elegir género, tipo y estilo; el tipo SHALL ofrecer Adulto, Teen, Niño e Infantil. Estos campos SHALL estar en el bloque «Clasificación» de la columna derecha de la ficha. El selector de estilo SHALL ofrecer todos los estilos visibles del taller, comunes y propios, primero los sugeridos para el tipo o el género, y el estilo actual aunque esté oculto.
 
 #### Scenario: Edición de la clasificación
 - **GIVEN** un producto abierto en el administrador
 - **WHEN** el administrador elige género, tipo y estilo en el bloque «Clasificación»
 - **THEN** la ficha conserva esas elecciones para el producto
+
+#### Scenario: Estilos de un producto Teen
+- **GIVEN** un taller con 11 estilos visibles
+- **WHEN** el administrador elige el tipo Teen y abre el selector de estilo
+- **THEN** ve los 11, primero los sugeridos para Teen
 
 ### Requirement: Materiales y rangos disponibles
 El producto SHALL permitir seleccionar materiales de capellada y suela, y los rangos de tallas que se ofrecen para ese modelo: los comunes 21–26, 27–36 y 37–45 (con el desde/hasta que haya ajustado el taller) y los rangos propios del taller.
@@ -61,11 +83,11 @@ El producto SHALL permitir seleccionar materiales de capellada y suela, y los ra
 - **THEN** se ofrecen las tallas 16 a 20
 
 ### Requirement: Combinaciones de color del producto
-El producto SHALL permitir varias combinaciones de uno a tres colores; cada combinación requiere nombre y código del color primario, y los colores adicionales requieren nombre y código. El bloque «Combinaciones de color» SHALL mostrar una pestaña por combinación («Color 1», «Color 2», …) y marcar la que tenga incompleto el color primario.
+El producto SHALL permitir hasta 20 combinaciones de uno a tres colores; cada combinación requiere nombre y código del color primario, y los colores adicionales requieren nombre y código. Cada color SHALL elegirse con un selector con búsqueda sobre la paleta del taller, que copia su nombre y su tono; un color que el producto ya tiene fuera de la paleta SHALL seguir disponible. El servidor SHALL rechazar más de 20 combinaciones.
 
 #### Scenario: Combinación de tres colores
 - **GIVEN** una combinación con color primario y secundario completos
-- **WHEN** el administrador añade un color terciario con nombre y código
+- **WHEN** el administrador añade un color terciario de la paleta
 - **THEN** la combinación queda disponible para variantes de ese producto
 
 #### Scenario: Combinación incompleta
@@ -73,9 +95,21 @@ El producto SHALL permitir varias combinaciones de uno a tres colores; cada comb
 - **WHEN** el administrador intenta guardar el producto
 - **THEN** se rechaza la combinación y se indica qué dato falta
 
+#### Scenario: Tope de combinaciones
+- **GIVEN** un producto con 20 combinaciones
+- **WHEN** el administrador mira el bloque
+- **THEN** «Agregar color» no agrega más y se lee «20 de 20 combinaciones. Llegaste al máximo.»
+
+### Requirement: Pestañas de las combinaciones de color
+Cada combinación de color SHALL admitir un nombre opcional de hasta 40 caracteres. El bloque «Combinaciones de color» SHALL mostrar una pestaña por combinación, con su nombre o «Color 1», «Color 2», …, y marcar la que tenga incompleto el color primario. Las pestañas SHALL ocupar su propia fila y no tapar «Agregar color».
+
 #### Scenario: Agregar un color
 - **WHEN** el administrador pulsa «Agregar color»
 - **THEN** aparece la pestaña «Color N» seleccionada, vacía
+
+#### Scenario: Combinación con nombre
+- **WHEN** el administrador escribe «Clásico» como nombre de la combinación 2
+- **THEN** la pestaña se llama «Clásico» y al crear una variante la combinación se lee «Clásico (Negro / Blanco)»
 
 ### Requirement: Opciones derivadas del producto
 Los grupos de opciones de color, talla, capellada y suela SHALL derivarse de la configuración de cada producto y sincronizarse al gestionar sus variantes.
@@ -175,16 +209,24 @@ La búsqueda SHALL aceptar varias suelas en `SearchInput.footwear.suelas`, hasta
 - **THEN** la API rechaza la búsqueda con «Elige hasta 10 suelas»
 
 ### Requirement: Ficha del producto por bloques
-La ficha del producto SHALL mostrar Nombre, Slug y Código en una fila alineada, y «Combinaciones de color» y «Precios» como bloques propios. A la derecha SHALL mostrar «Peso por par con caja», «Clasificación» y «Fotos», sin «Valores de faceta». Un producto nuevo SHALL empezar habilitado. Ningún modal del dashboard SHALL ser más alto que la pantalla. Al guardar el producto, los bloques de variantes SHALL usar sus datos nuevos sin recargar la página.
+La ficha del producto SHALL mostrar Nombre, Slug y Código en una fila alineada, y «Combinaciones de color» y «Precios» como bloques propios. «Precios» SHALL ocupar el ancho completo al final de la ficha, debajo de la columna principal y de la lateral. A la derecha SHALL mostrar «Peso por par con caja», «Clasificación» y «Fotos», sin «Valores de faceta». Un producto nuevo SHALL empezar habilitado. Al guardar el producto, los bloques de variantes SHALL usar sus datos nuevos sin recargar la página.
 
 #### Scenario: Color nuevo y variantes
 - **GIVEN** un producto con variantes y el color Negro
 - **WHEN** el administrador agrega «Color 2» Rojo y pulsa «Actualizar»
 - **THEN** «Gestionar variantes» ofrece Negro y Rojo
 
+### Requirement: Modales del dashboard dentro de la pantalla
+Ningún modal del dashboard SHALL ser más alto que la pantalla; el modal «Insertar imagen» de la descripción y los de valores del taller SHALL mantener fijos su título y sus botones, y desplazar solo su contenido.
+
 #### Scenario: Insertar imagen en una pantalla baja
 - **WHEN** el administrador abre «Insertar imagen» en la descripción con una ventana de 560 px de alto
-- **THEN** el modal cabe en la pantalla, se puede cerrar y su contenido se desplaza por dentro
+- **THEN** el modal cabe en la pantalla, el título y «Insertar» quedan a la vista y su contenido se desplaza por dentro
+
+#### Scenario: Muchos valores del taller
+- **GIVEN** un taller con 30 capelladas
+- **WHEN** el administrador abre «Administrar» capelladas
+- **THEN** el título y «Cerrar» quedan a la vista y solo la lista se desplaza
 
 ### Requirement: Valores propios de cada taller
 Cada taller SHALL poder agregar estilos, suelas, capelladas y rangos de talla propios, y ajustar los rangos comunes. Estos valores SHALL NOT verse ni usarse en otros talleres. El servidor SHALL rechazar un producto con un valor que no sea común ni del taller del canal activo, o un común que el taller eliminó. SHALL rechazar también un nombre repetido, tallas fuera de 15 a 50, y un rango que comparta tallas con otro. Un valor que usa un producto vigente o sus variantes SHALL NOT eliminarse.
@@ -285,3 +327,60 @@ El catálogo público SHALL mostrar solo variantes a las que el almacén ya les 
 - **GIVEN** un producto cuyo último par se vendió
 - **WHEN** un comprador abre la portada
 - **THEN** el producto aparece como agotado
+
+### Requirement: Paleta de colores del taller
+Cada taller SHALL tener una paleta de colores: los doce predefinidos más los propios, cada uno con su tono en HEX, que ningún otro taller ve. Un color propio SHALL tener un tono válido y un nombre que no repita otro de la paleta. Un color en uso en las combinaciones del taller SHALL NOT cambiar de nombre ni eliminarse; su tono sí puede cambiar.
+
+#### Scenario: Color propio
+- **WHEN** el taller agrega «Vino» con rgb(139, 30, 63)
+- **THEN** la paleta guarda «Vino» con #8b1e3f y los selectores de color lo ofrecen
+
+#### Scenario: Color común
+- **WHEN** el taller elimina «Morado» de su paleta sin productos que lo usen
+- **THEN** «Morado» deja de ofrecerse solo en ese taller y puede restaurarse
+
+#### Scenario: Color en uso
+- **GIVEN** dos productos del taller usan «Vino» en sus combinaciones
+- **WHEN** el taller intenta renombrarlo a «Burdeos»
+- **THEN** se rechaza indicando que 2 productos lo usan y que puede cambiar su tono o crear un color nuevo
+
+### Requirement: Colores de la paleta del taller en las variantes
+El color de una variante SHALL admitir cualquier nombre de la paleta del taller, de hasta 60 caracteres, con un máximo de 3 colores por variante. No SHALL limitarse a una lista fija de colores.
+
+#### Scenario: Color propio del taller
+- **WHEN** el almacén crea variantes de una combinación con el color «Aqua Marina» de su paleta
+- **THEN** las variantes se crean sin error de validación
+
+### Requirement: Tono copiable y rangos por combinación
+Cada color de una combinación SHALL tener un botón para copiar su tono. Cada combinación SHALL poder limitarse a algunos rangos de talla del producto; sin rangos marcados, se fabrica en todos.
+
+#### Scenario: Combinación solo en un rango
+- **WHEN** el almacén marca solo el rango «Pequeño» en una combinación
+- **THEN** «Gestionar variantes» no ofrece las tallas de los demás rangos para esa combinación
+
+### Requirement: «Gestionar variantes» con muchas variantes
+«Gestionar variantes» SHALL leer las variantes de la tabla, con su SKU, sus opciones y su stock en el canal, en una sola consulta, sin importar cuántas tenga el producto.
+
+#### Scenario: Producto con 675 variantes
+- **GIVEN** un producto con 675 variantes
+- **WHEN** el almacenista abre «Gestionar variantes»
+- **THEN** la tabla se arma con una sola consulta de variantes y muestra las 675 con su stock
+
+### Requirement: Tamaño de las imágenes de la descripción
+«Insertar imagen» SHALL ofrecer tres formas de elegir el tamaño: pequeña, mediana o grande; un control deslizante que mantiene la proporción; o ancho y alto exactos, con opción de mantener la proporción. Los tamaños proporcionales MUST NOT ampliar la foto más allá de su tamaño real. El editor y la tienda SHALL mostrar la imagen con la misma forma, recortando lo que sobra en lugar de deformarla.
+
+#### Scenario: Foto recién elegida
+- **WHEN** el almacenista elige una foto de 3000 × 2000
+- **THEN** el modal propone «Mediana», de 320 × 213 px
+
+#### Scenario: Control deslizante
+- **WHEN** el almacenista elige «Proporcional» y mueve el control a 450 px
+- **THEN** el alto pasa a 300 px
+
+#### Scenario: Medida exacta
+- **WHEN** el almacenista quita «Mantener la proporción» y escribe 300 × 120
+- **THEN** la imagen ocupa 300 × 120 px en el editor y en la tienda, recortada y sin deformarse
+
+#### Scenario: Pantalla angosta
+- **WHEN** un comprador abre la descripción en un celular más angosto que la imagen
+- **THEN** la imagen se reduce al ancho de la pantalla y conserva su forma

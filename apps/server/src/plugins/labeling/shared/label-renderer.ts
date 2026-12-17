@@ -1,6 +1,10 @@
 import { fabric } from 'fabric';
 import bwipjs from 'bwip-js';
+import { BOX_BARCODE_PREVIEW } from '../../shared/box-barcode';
+import { areaContentBox, labelGrid, type AreaGrid, type GridSettings } from './area-box';
+import { barcodeFit } from './barcode-size';
 import { code128Options, QR_PREVIEW } from './label-symbols';
+import { suggestedLabelSize, type LabelSize } from './sheet-layout';
 import QRCode from 'qrcode';
 import { isImageField, LINK_QR_FIELDS, validLabelLink, type LabelBusiness } from './label-fields';
 
@@ -19,84 +23,14 @@ export type LabelVariant = {
 };
 
 export type LabelTemplateDraft = { name: string; widthMm: number; heightMm: number; design: string };
-export type LabelSheetLayout = {
-    paper: 'a4' | 'a3' | 'letter' | 'legal';
-    columns: number;
-    rows: number;
-    marginTopMm: number;
-    marginRightMm: number;
-    marginBottomMm: number;
-    marginLeftMm: number;
-};
-
-export type LabelSheetMetrics = {
-    pageWidthMm: number;
-    pageHeightMm: number;
-    usableWidthMm: number;
-    usableHeightMm: number;
-    automaticRows: number;
-    labelWidthMm: number;
-    labelHeightMm: number;
-};
-
-const paperDimensions: Record<LabelSheetLayout['paper'], { width: number; height: number }> = {
-    a4: { width: 210, height: 297 },
-    a3: { width: 297, height: 420 },
-    letter: { width: 215.9, height: 279.4 },
-    legal: { width: 215.9, height: 355.6 },
-};
-
-export function labelSheetMetrics(draft: Pick<LabelTemplateDraft, 'widthMm' | 'heightMm'>, layout: LabelSheetLayout): LabelSheetMetrics {
-    if (![layout.columns, layout.rows].every(value => Number.isInteger(value) && value >= 1 && value <= 20)) {
-        throw new Error('Indica entre 1 y 20 columnas y filas.');
-    }
-    if ([layout.marginTopMm, layout.marginRightMm, layout.marginBottomMm, layout.marginLeftMm].some(value => !Number.isFinite(value) || value < 0 || value > 100)) {
-        throw new Error('Cada margen debe estar entre 0 y 100 mm.');
-    }
-    const page = paperDimensions[layout.paper];
-    const usableWidthMm = page.width - layout.marginLeftMm - layout.marginRightMm;
-    const usableHeightMm = page.height - layout.marginTopMm - layout.marginBottomMm;
-    if (usableWidthMm <= 0 || usableHeightMm <= 0) throw new Error('Los márgenes no dejan espacio para las etiquetas.');
-    const ratio = draft.widthMm / draft.heightMm;
-    if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('El tamaño de la etiqueta no es válido.');
-    const cellWidth = usableWidthMm / layout.columns;
-    const automaticRows = Math.max(1, Math.min(20, Math.round(usableHeightMm / (cellWidth / ratio))));
-    const cellHeight = usableHeightMm / layout.rows;
-    return {
-        pageWidthMm: page.width,
-        pageHeightMm: page.height,
-        usableWidthMm,
-        usableHeightMm,
-        automaticRows,
-        labelWidthMm: cellWidth,
-        labelHeightMm: cellHeight,
-    };
-}
-
-export function recommendedSheetGrid(draft: Pick<LabelTemplateDraft, 'widthMm' | 'heightMm'>, layout: LabelSheetLayout) {
-    const page = paperDimensions[layout.paper];
-    const width = page.width - layout.marginLeftMm - layout.marginRightMm;
-    const height = page.height - layout.marginTopMm - layout.marginBottomMm;
-    if (width <= 0 || height <= 0) throw new Error('Los márgenes no dejan espacio para las etiquetas.');
-    const ratio = draft.widthMm / draft.heightMm;
-    if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('El tamaño de la etiqueta no es válido.');
-    let best = { columns: 1, rows: 1, score: Infinity };
-    for (let columns = 1; columns <= 10; columns++) {
-        for (let rows = 1; rows <= 20; rows++) {
-            const cellRatio = (width / columns) / (height / rows);
-            const score = Math.abs(Math.log(cellRatio / ratio)) + Math.abs(columns * rows - 10) * 0.02;
-            if (score < best.score) best = { columns, rows, score };
-        }
-    }
-    return { columns: best.columns, rows: best.rows };
-}
+export { labelSheetMetrics, recommendedSheetGrid, type LabelSheetLayout, type LabelSheetMetrics } from './sheet-layout';
 
 /**
  * Código de barras como SVG. ECOMM-142: bwip-js no le pone ancho ni alto, y sin ellos el navegador lo carga sin tamaño y
  * no se ve en el lienzo; se toman del viewBox.
  */
-export function barcodeImage(value: string): string {
-    const svg = bwipjs.toSVG(code128Options(value)).replace(/^<svg viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/, '<svg width="$1" height="$2" viewBox="0 0 $1 $2"');
+export function barcodeImage(value: string, caption?: string, aspect?: number): string {
+    const svg = bwipjs.toSVG(code128Options(value, caption, aspect)).replace(/^<svg viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/, '<svg width="$1" height="$2" viewBox="0 0 $1 $2"');
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
@@ -174,32 +108,24 @@ export function linkForQr(field: string, fields: ReturnType<typeof labelFields>,
     return validLabelLink(value) ?? '';
 }
 
+/**
+ * ECOMM-210: en el Worker la imagen incrustada (`data:`) se abre desde sus bytes con node-canvas. Por la URL, jsdom
+ * recorría el texto completo letra por letra en cada variante: era la mayor parte del tiempo del PDF.
+ */
+async function loadEmbeddedImage(url: string, nodeCanvas: { loadImage(source: Buffer): Promise<HTMLImageElement> }) {
+    return new fabric.Image(await nodeCanvas.loadImage(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')));
+}
+
 function loadImage(url: string) {
+    const nodeCanvas = (fabric as unknown as { nodeCanvas?: { loadImage(source: Buffer): Promise<HTMLImageElement> } }).nodeCanvas;
+    if (nodeCanvas && typeof document === 'undefined' && /^data:image\/[a-z+]+;base64,/.test(url)) return loadEmbeddedImage(url, nodeCanvas);
     return new Promise<fabric.Image>((resolve, reject) => {
         fabric.Image.fromURL(url, image => image ? resolve(image) : reject(new Error('No se pudo cargar una imagen de la etiqueta.')), { crossOrigin: 'anonymous' });
     });
 }
 
-type AreaGrid = { fromColumn: number; toColumn: number; fromRow: number; toRow: number };
-
-export function areaContentBox(canvasWidth: number, canvasHeight: number, grid: AreaGrid, marginMm: number, paddingMm: number, density = 1, labelMargin = 0) {
-    const inset = labelMargin * 4;
-    const cellWidth = (canvasWidth - inset * 2) / (12 * density);
-    const cellHeight = (canvasHeight - inset * 2) / (8 * density);
-    const outerLeft = inset + grid.fromColumn * cellWidth;
-    const outerTop = inset + grid.fromRow * cellHeight;
-    const outerWidth = (grid.toColumn - grid.fromColumn + 1) * cellWidth;
-    const outerHeight = (grid.toRow - grid.fromRow + 1) * cellHeight;
-    const margin = Math.min(Math.max(0, marginMm * 4), Math.max(0, (outerWidth - 1) / 2), Math.max(0, (outerHeight - 1) / 2));
-    const borderWidth = outerWidth - margin * 2;
-    const borderHeight = outerHeight - margin * 2;
-    const padding = Math.min(Math.max(0, paddingMm * 4), Math.max(0, (borderWidth - 1) / 2), Math.max(0, (borderHeight - 1) / 2));
-    return {
-        borderLeft: outerLeft + margin, borderTop: outerTop + margin, borderWidth, borderHeight,
-        left: outerLeft + margin + padding, top: outerTop + margin + padding,
-        width: Math.max(1, borderWidth - padding * 2), height: Math.max(1, borderHeight - padding * 2),
-    };
-}
+export { areaContentBox, cellsSize, DEFAULT_CELL_MM, GRID_DENSITIES, labelGrid } from './area-box';
+export type { GridSettings, LabelGrid } from './area-box';
 
 type ObjectData = {
     field?: string; kind?: string; image?: string; link?: string; contentScale?: number; grid?: AreaGrid;
@@ -245,35 +171,48 @@ function colorContent(variant: LabelVariant, text: fabric.Textbox, data?: Object
 
 /** Lugar del QR de alistamiento en la etiqueta, en px del lienzo (4 px por unidad). */
 export type QrPlacement = { left: number; top: number; size: number };
+/**
+ * ECOMM-207: lugar del código de barras de la caja, en px del lienzo: centro, tamaño sin girar y giro. Todos los códigos
+ * de caja miden lo mismo, así que el lugar sirve para cada par. ECOMM-217: `widthMm` y `heightMm` son su medida impresa y
+ * `aspect`, la proporción con la que se dibuja la imagen.
+ */
+export type BarcodePlacement = { centerX: number; centerY: number; width: number; height: number; angle: number; widthMm: number; heightMm: number; aspect: number };
 
-export async function renderLabel(draft: LabelTemplateDraft, variant: LabelVariant, boxCode = QR_PREVIEW, encoded?: { barcode: string; qr: string }) {
-    return (await renderLabelCanvas(draft, variant, boxCode, encoded, false)).image;
+/** ECOMM-207: imagen de ejemplo del código de barras de la caja, con el SKU debajo (lienzo y vista previa). */
+export function boxBarcodePreview(sku: string, aspect?: number) {
+    return barcodeImage(BOX_BARCODE_PREVIEW, sku, aspect);
+}
+
+export async function renderLabel(draft: LabelTemplateDraft, variant: LabelVariant, boxCode = QR_PREVIEW) {
+    return (await renderLabelCanvas(draft, variant, boxCode, false)).image;
 }
 
 /**
- * ECOMM-142: la etiqueta de una variante sin el QR de alistamiento (lo único que cambia entre pares), y dónde va ese QR.
- * El Worker la dibuja una vez por variante y pone encima el QR de cada par.
+ * ECOMM-142: la etiqueta de una variante sin el QR de alistamiento, y dónde va ese QR. ECOMM-207: tampoco lleva el
+ * código de barras, que también es de cada caja. El Worker la dibuja una vez por variante y pone encima el QR y el código
+ * de barras de cada par. ECOMM-217: `printed` es la medida de la etiqueta en la hoja, de la que sale la del código.
  */
-export async function renderLabelBase(draft: LabelTemplateDraft, variant: LabelVariant, encoded?: { barcode: string }) {
-    return renderLabelCanvas(draft, variant, QR_PREVIEW, encoded ? { barcode: encoded.barcode, qr: '' } : undefined, true);
+export async function renderLabelBase(draft: LabelTemplateDraft, variant: LabelVariant, printed?: LabelSize) {
+    return renderLabelCanvas(draft, variant, QR_PREVIEW, true, printed);
 }
 
-async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVariant, boxCode: string, encoded: { barcode: string; qr: string } | undefined, omitQr: boolean): Promise<{ image: string; qr: QrPlacement[] }> {
+async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVariant, boxCode: string, omitQr: boolean, printed: LabelSize = suggestedLabelSize(draft)): Promise<{ image: string; qr: QrPlacement[]; barcode: BarcodePlacement[] }> {
     const placements: QrPlacement[] = [];
+    const barcodePlacements: BarcodePlacement[] = [];
     const width = Math.round(draft.widthMm * 4);
     const height = Math.round(draft.heightMm * 4);
     const element = typeof document === 'undefined' ? null : document.createElement('canvas');
-    const canvas = new fabric.StaticCanvas(element, { width, height, backgroundColor: '#fff' });
+    const canvas = new fabric.StaticCanvas(element, { width, height, backgroundColor: '#fff', renderOnAddRemove: false });
     try {
-        const design = JSON.parse(draft.design) as { gridDensity?: number; labelMargin?: number };
-        const density = [1, 2, 3, 4].includes(design.gridDensity ?? 1) ? design.gridDensity ?? 1 : 1;
-        const labelMargin = typeof design.labelMargin === 'number' && Number.isFinite(design.labelMargin) ? Math.max(0, Math.min(design.labelMargin, Math.min(draft.widthMm, draft.heightMm) / 2 - 0.5)) : 0;
+        const design = JSON.parse(draft.design) as GridSettings;
+        // ECOMM-236: celdas de medida fija; un diseño anterior conserva su cuadrícula de 12 × 8.
+        const layout = labelGrid(draft.widthMm, draft.heightMm, design);
         await new Promise<void>(resolve => canvas.loadFromJSON(design, () => resolve()));
         const fields = labelFields(variant);
         for (const object of [...canvas.getObjects()]) {
             const data = (object as fabric.Object & { data?: ObjectData }).data;
             const field = data?.field;
-            const box = data?.grid ? areaContentBox(width, height, data.grid, data.paddingMm === undefined ? 0 : data.marginMm ?? 0, data.paddingMm ?? data.marginMm ?? 0, density, labelMargin) : null;
+            const box = data?.grid ? areaContentBox(data.grid, data.paddingMm === undefined ? 0 : data.marginMm ?? 0, data.paddingMm ?? data.marginMm ?? 0, layout) : null;
             const rotation = data?.rotation === 90 || data?.rotation === 180 || data?.rotation === 270 ? data.rotation : 0;
             const sideways = rotation === 90 || rotation === 270;
             if (field === 'color' && box && object instanceof fabric.Textbox) {
@@ -301,18 +240,43 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                 const center = alignedCenter(contentBox, size, size, data);
                 placements.push({ left: center.left - size / 2, top: center.top - size / 2, size });
                 canvas.remove(object);
+            } else if (field === 'barcode') {
+                // ECOMM-217: el código se mide en los milímetros de la hoja, no en las unidades de la plantilla: llena su área
+                // sin deformarse y no baja del mínimo legible. En el PDF, el de cada caja se pone encima (ECOMM-207).
+                const contentBox = box || { left: object.left || 0, top: object.top || 0, width: object.getScaledWidth(), height: object.getScaledHeight() };
+                const mmX = printed.widthMm / width;
+                const mmY = printed.heightMm / height;
+                const [along, across] = sideways ? [contentBox.height * mmY, contentBox.width * mmX] : [contentBox.width * mmX, contentBox.height * mmY];
+                const size = barcodeFit(along, across, data?.contentScale ?? 100);
+                const targetWidth = size.width / (sideways ? mmY : mmX);
+                const targetHeight = size.height / (sideways ? mmX : mmY);
+                const center = alignedCenter(contentBox, sideways ? targetHeight : targetWidth, sideways ? targetWidth : targetHeight, data);
+                if (omitQr) {
+                    barcodePlacements.push({ centerX: center.left, centerY: center.top, width: targetWidth, height: targetHeight, angle: rotation, widthMm: size.width, heightMm: size.height, aspect: size.aspect });
+                    canvas.remove(object);
+                    continue;
+                }
+                const image = await loadImage(boxBarcodePreview(fields.sku, size.aspect)).catch(() => null);
+                if (!image) { canvas.remove(object); continue; }
+                const scale = Math.min(targetWidth / (image.width || 1), targetHeight / (image.height || 1));
+                image.set({ ...center, originX: 'center', originY: 'center', angle: rotation, scaleX: scale, scaleY: scale });
+                const index = canvas.getObjects().indexOf(object);
+                canvas.remove(object);
+                canvas.insertAt(image, index, false);
             } else if ((field && isImageField(field)) || (data?.kind === 'image' && data.image)) {
                 const qrLink = field && (LINK_QR_FIELDS as readonly string[]).includes(field) ? linkForQr(field, fields, data?.link) : '';
                 const source = data?.kind === 'image' ? data.image
-                    : field === 'qr' ? encoded?.qr || await QRCode.toDataURL(boxCode, { margin: 4, errorCorrectionLevel: 'M' })
-                        : field === 'barcode' ? encoded?.barcode || barcodeImage(fields.codigoBarras)
-                            : qrLink ? await QRCode.toDataURL(qrLink, { margin: 2, errorCorrectionLevel: 'M', width: 512 })
-                                : field === 'logoNegocio' ? fields.logoNegocio : field === 'foto' ? fields.foto : '';
+                    : field === 'qr' ? await QRCode.toDataURL(boxCode, { margin: 4, errorCorrectionLevel: 'M' })
+                        : qrLink ? await QRCode.toDataURL(qrLink, { margin: 2, errorCorrectionLevel: 'M', width: 512 })
+                            : field === 'logoNegocio' ? fields.logoNegocio : field === 'foto' ? fields.foto : '';
                 if (!source) { canvas.remove(object); continue; }
-                const image = await loadImage(source);
+                // ECOMM-199: en la vista de ejemplo, un recurso que no carga no deja en blanco toda la etiqueta. El PDF
+                // (omitQr) sigue fallando, para no imprimir etiquetas incompletas.
+                const image = await loadImage(source).catch(error => { if (omitQr) throw error; return null; });
+                if (!image) { canvas.remove(object); continue; }
                 const contentBox = box || { left: object.left || 0, top: object.top || 0, width: object.getScaledWidth(), height: object.getScaledHeight() };
                 const fit = Math.min((sideways ? contentBox.height : contentBox.width) / (image.width || 1), (sideways ? contentBox.width : contentBox.height) / (image.height || 1));
-                const scale = fit * Math.max(0.25, Math.min(field === 'qr' || field === 'barcode' || qrLink ? 1 : 2, (data?.contentScale ?? 100) / 100));
+                const scale = fit * Math.max(0.25, Math.min(field === 'qr' || qrLink ? 1 : 2, (data?.contentScale ?? 100) / 100));
                 const targetWidth = (image.width || 1) * scale;
                 const targetHeight = (image.height || 1) * scale;
                 const displayWidth = sideways ? targetHeight : targetWidth;
@@ -333,8 +297,11 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                     object.set({ width: sideways ? box.height : box.width, angle: 0 });
                     object.initDimensions();
                     const availableHeight = sideways ? box.width : box.height;
-                    while (object.getScaledHeight() > availableHeight && (object.fontSize || 0) > 2) {
-                        object.set('fontSize', Math.max(2, (object.fontSize || 2.5) - 0.5));
+                    const availableWidth = sideways ? box.height : box.width;
+                    // ECOMM-199: también por ancho. Una palabra que no se puede partir (un enlace, un correo, un SKU)
+                    // ensancha el Textbox más allá del área y salía cortada.
+                    while ((object.getScaledHeight() > availableHeight || (object.width || 0) > availableWidth + 0.5) && (object.fontSize || 0) > 2) {
+                        object.set({ fontSize: Math.max(2, (object.fontSize || 2.5) - 0.5), width: availableWidth });
                         object.initDimensions();
                     }
                     const displayWidth = sideways ? object.getScaledHeight() : object.getScaledWidth();
@@ -349,8 +316,8 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
                 }
             }
         }
-        canvas.renderAll();
-        return { image: canvas.toDataURL({ format: 'png', multiplier: 3 }), qr: placements };
+        // ECOMM-210: `toDataURL` ya dibuja el lienzo; dibujarlo antes, o con cada cambio, repetía el trabajo.
+        return { image: canvas.toDataURL({ format: 'png', multiplier: 3 }), qr: placements, barcode: barcodePlacements };
     } finally {
         canvas.dispose();
     }
