@@ -11,5 +11,16 @@ export const SHIPPED_ANNOUNCED_KEY = 'calzarte:shipped-announced';
  */
 export function shipmentsToAnnounce(entries, announced) {
     const seen = new Set(announced);
-    return entries.filter(entry => entry.stage === 'SHIPPED' && !seen.has(entry.orderCode));
+    return uniqueByOrderCode(entries).filter(entry => entry.stage === 'SHIPPED' && !seen.has(entry.orderCode));
+}
+
+/**
+ * ECOMM-241: una entrada por pedido de taller, la primera que llega. Evita avisar dos veces la misma tienda.
+ * @template {{orderCode: string}} T
+ * @param {T[]} entries
+ * @returns {T[]}
+ */
+export function uniqueByOrderCode(entries) {
+    const seen = new Set();
+    return entries.filter(entry => !seen.has(entry.orderCode) && seen.add(entry.orderCode));
 }

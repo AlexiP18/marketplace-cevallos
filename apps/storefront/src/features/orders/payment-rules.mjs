@@ -1,3 +1,5 @@
+import {uniqueByOrderCode} from './shipment-rules.mjs';
+
 /** ECOMM-189: pedidos de taller cuyo pago aprobado ya se avisó en este navegador. */
 export const APPROVED_ANNOUNCED_KEY = 'calzarte:payment-approved-announced';
 /** ECOMM-189: pedidos del comprador cuyo «Todos los pagos fueron confirmados» ya se avisó en este navegador. */
@@ -15,7 +17,7 @@ const BEFORE_DISPATCH = ['PAYMENT_APPROVED', 'PICKING'];
  */
 export function approvalsToAnnounce(entries, announced) {
     const seen = new Set(announced);
-    return entries.filter(entry => Boolean(entry.approvedAt) && BEFORE_DISPATCH.includes(entry.stage) && !seen.has(entry.orderCode));
+    return uniqueByOrderCode(entries).filter(entry => Boolean(entry.approvedAt) && BEFORE_DISPATCH.includes(entry.stage) && !seen.has(entry.orderCode));
 }
 
 /**
