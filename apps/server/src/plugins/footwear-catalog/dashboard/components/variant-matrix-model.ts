@@ -1,7 +1,7 @@
 import { api, useQuery } from '@vendure/dashboard';
 import { graphql } from '@/gql';
 import type { ResultOf } from 'gql.tada';
-import type { SavedChoice } from '../../../shared/variant-grid';
+import { optionGroupMatches, type SavedChoice, type VariantOptionKind } from '../../../shared/variant-grid';
 
 export const variantMatrixDocument = graphql(`
     query FootwearVariantMatrix($productId: ID, $options: ProductVariantListOptions) {
@@ -38,6 +38,7 @@ export const colorOptionsDocument = graphql(`
                 ajustesCapellada { capellada ajuste }
                 ajustesSuela { suela ajuste }
                 extrasPrecio { nombre ajuste }
+                preciosManuales { rangoTalla capellada suela precio }
                 combinacionesColores { primarioNombre primarioCodigo secundarioNombre secundarioCodigo terciarioNombre terciarioCodigo nombre rangosTalla }
             }
             optionGroups {
@@ -90,8 +91,7 @@ export const deleteFootwearVariantsDocument = graphql(`
 `);
 
 export type Variant = ResultOf<typeof variantMatrixDocument>['productVariants']['items'][number];
-export type VariantOptionKind = 'color' | 'size' | 'capellada' | 'suela';
-export { stockSplit, stockTitle, type StockSplit } from '../../../shared/variant-grid';
+export { optionGroupMatches, stockSplit, stockTitle, type StockSplit, type VariantOptionKind } from '../../../shared/variant-grid';
 export type Color = { nombre: string; codigo: string };
 export type PendingVariant = {
     id: string;
@@ -128,12 +128,6 @@ export function useShelfLocations() {
     return data ?? null;
 }
 
-export function optionGroupMatches(code: string, kind: VariantOptionKind) {
-    const normalized = code.toLowerCase();
-    if (kind === 'color') return ['calzado-color', 'color', 'colour'].includes(normalized) || normalized.startsWith('calzado-color-');
-    if (kind === 'size') return ['calzado-talla', 'talla', 'size'].includes(normalized) || normalized.startsWith('calzado-talla-');
-    return normalized === `calzado-${kind}` || normalized === kind || normalized.startsWith(`calzado-${kind}-`);
-}
 
 export async function fetchVariants(productId?: string) {
     const variants: Variant[] = [];

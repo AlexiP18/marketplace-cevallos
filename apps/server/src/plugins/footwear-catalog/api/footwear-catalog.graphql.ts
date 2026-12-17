@@ -30,7 +30,13 @@ export const workshopVocabularyAdminSchema = gql`
     "ECOMM-220: combinaciones elegidas para un producto. Una lista nula son todas las opciones de la ficha, también las que se agreguen después; excluded son filas color|capellada|suela que se quitaron de la tabla."
     type FootwearCombinationChoice { colors: [ID!] uppers: [ID!] soles: [ID!] ranges: [String!] excluded: [String!]! }
     input SaveFootwearCombinationChoiceInput { productId: ID! colors: [ID!] uppers: [ID!] soles: [ID!] ranges: [String!] excluded: [String!]! }
+    "ECOMM-239: un cambio de precio de variante, en centavos, en el canal activo."
+    type FootwearVariantPriceChange { variantId: ID! sku: String! current: Int! next: Int! }
+    "ECOMM-239: variantes que cambian de precio al aplicar la tabla de precios de la ficha; skipped son las que no tienen talla, capellada o suela reconocible, o cuya talla está fuera de los rangos del producto."
+    type FootwearVariantPricePreview { changed: Int! unchanged: Int! skipped: Int! examples: [FootwearVariantPriceChange!]! }
     extend type Query {
+        "ECOMM-239: cuántas variantes cambiarían de precio con los datos guardados del producto. No cambia nada."
+        footwearVariantPricePreview(productId: ID!): FootwearVariantPricePreview!
         "Nula si el almacén todavía no elige."
         footwearCombinationChoice(productId: ID!): FootwearCombinationChoice
         workshopCatalogValues: [WorkshopCatalogValue!]!
@@ -41,6 +47,8 @@ export const workshopVocabularyAdminSchema = gql`
         footwearProductCodeConflict(code: String!, productId: ID): FootwearProductCodeConflict
     }
     extend type Mutation {
+        "ECOMM-239: pone en cada variante del producto el precio de la tabla (manual o sugerido) con los datos guardados."
+        applyFootwearVariantPrices(productId: ID!): FootwearVariantPricePreview!
         "ECOMM-220: guarda la elección; no crea ni elimina variantes."
         saveFootwearCombinationChoice(input: SaveFootwearCombinationChoiceInput!): FootwearCombinationChoice!
         "ECOMM-219: cambia el IVA de todos los almacenes."

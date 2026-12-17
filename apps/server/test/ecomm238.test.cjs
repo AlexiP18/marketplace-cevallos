@@ -73,8 +73,8 @@ test('ECOMM-238: la ficha edita el porcentaje por rango y estima con el mismo c√
     assert.match(input, /data-material-factor-hint/);
     const pricing = read('src/plugins/footwear-catalog/dashboard/components/product-pricing-input.tsx');
     assert.match(pricing, /materialFactor=\{field === 'rangoTallas'\}/);
-    assert.match(pricing, /priceBreakdown\(configurationCost\(\{/);
-    assert.match(pricing, /materialFactor: range\.factor/);
+    assert.match(pricing, /configurationPrice\(rules, \{ range: range\.value, upper: upper\.value, sole: sole\.value \}, ratePercent\)/, 'ECOMM-239: la ficha calcula con configurationPrice, que usa configurationCost');
+    assert.match(pricing, /ajustesRangoTalla: form\.watch\(`\$\{prefix\}\.ajustesRangoTalla`\)/, 'el porcentaje del rango llega al c√°lculo con los ajustes del formulario');
     assert.match(pricing, /data-material-factor-applied/);
     assert.match(read('src/plugins/footwear-catalog/dashboard/components/variant-matrix-model.ts'), /ajustesRangoTalla \{ rangoTalla ajuste factorMaterial \}/);
 });

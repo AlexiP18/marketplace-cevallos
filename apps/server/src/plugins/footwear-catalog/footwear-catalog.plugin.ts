@@ -15,6 +15,8 @@ import { ProductCodeService } from './services/product-code.service';
 import { replaceProductDuplicator } from './product-duplicator';
 import { VariantGridResolver } from './api/variant-grid.resolver';
 import { VariantGridService } from './services/variant-grid.service';
+import { VariantPricingService } from './services/variant-pricing.service';
+import { VariantPricingResolver } from './api/variant-pricing.resolver';
 import { CatalogPublicationService } from './services/catalog-publication.service';
 import { VariantSkuSubscriber } from './services/variant-sku.subscriber';
 import { CatalogAttribute } from './services/catalog-attribute';
@@ -30,10 +32,10 @@ import { ProductCompletenessSubscriber } from './services/product-completeness.s
 @VendurePlugin({
     imports: [PluginCommonModule],
     entities: [MarketplaceHiddenProduct, WorkshopCatalogValue, FootwearCombinationChoice],
-    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService, WorkshopVocabularyService, ProductCodeService, ProductCompletenessSubscriber, PriceTaxService, VariantGridService, CombinationChoiceService, VariantRemovalSubscriber],
+    providers: [VariantSkuSubscriber, CatalogPublicationService, CatalogAttribute, PublicCatalogService, FootwearCategorySyncService, WorkshopVocabularyService, ProductCodeService, ProductCompletenessSubscriber, PriceTaxService, VariantGridService, VariantPricingService, CombinationChoiceService, VariantRemovalSubscriber],
     exports: [CatalogAttribute, WorkshopVocabularyService],
     shopApiExtensions: { schema: footwearShopApiSchema, resolvers: [FootwearFiltersResolver, VariantStockResolver] },
-    adminApiExtensions: { schema: gql`${footwearFiltersSchema} ${workshopVocabularyAdminSchema}`, resolvers: [WorkshopVocabularyResolver, PriceTaxResolver, ProductCodeResolver, VariantGridResolver, CombinationChoiceResolver] },
+    adminApiExtensions: { schema: gql`${footwearFiltersSchema} ${workshopVocabularyAdminSchema}`, resolvers: [WorkshopVocabularyResolver, PriceTaxResolver, ProductCodeResolver, VariantGridResolver, VariantPricingResolver, CombinationChoiceResolver] },
     dashboard: './dashboard/index.tsx',
     configuration: config => {
         for (const entity of ['Product', 'ProductVariant', 'ProductOption'] as const) {

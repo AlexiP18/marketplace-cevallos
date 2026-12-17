@@ -16,8 +16,8 @@ const count = (value: number, one: string, many: string) => `${new Intl.NumberFo
 const SAMPLE = 4600;
 
 const POLICIES = [
-    { value: true, title: 'Recalcular el PVP', text: 'El precio sin IVA de cada par se mantiene y el comprador paga el IVA nuevo. Es la cuenta que hace la ficha del producto.' },
-    { value: false, title: 'Mantener el PVP', text: 'El comprador paga lo mismo y cambia el precio sin IVA que le queda a cada almacén. Las variantes nuevas sí usan el IVA nuevo.' },
+    { value: true, title: 'Recalcular el PVP', text: 'El precio sin IVA de cada par se mantiene y el comprador paga el IVA nuevo. Es la cuenta que hace la ficha del producto; los precios escritos a mano en la ficha también cambian.' },
+    { value: false, title: 'Mantener el PVP', text: 'El comprador paga lo mismo y cambia el precio sin IVA que le queda a cada almacén. Los precios escritos a mano en la ficha no cambian; las variantes nuevas con precio sugerido sí usan el IVA nuevo.' },
 ] as const;
 
 /**
