@@ -39,7 +39,9 @@ export function buyerNotices(orders, strikes, now) {
         if (strike.status !== 'ACTIVE' || !recent(strike.createdAt)) continue;
         notices.push({id: `strike:${strike.id}`, kind: 'STRIKE', tone: 'destructive', orderCode: strike.orderCode ?? '', workshop: strike.workshopName, reason: strike.reason, parentCode: null, at: strike.createdAt, sortAt: strike.createdAt});
     }
-    return notices.sort((a, b) => Date.parse(b.sortAt) - Date.parse(a.sortAt));
+    // ECOMM-241: un ID repetido mostraba el mismo aviso dos veces y, al descartar uno, se iban los dos.
+    const seen = new Set();
+    return notices.filter(notice => !seen.has(notice.id) && seen.add(notice.id)).sort((a, b) => Date.parse(b.sortAt) - Date.parse(a.sortAt));
 }
 
 /** Avisos descartados en este navegador, por cuenta. Sin un ID de cliente válido no hay clave. */

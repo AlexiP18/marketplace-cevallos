@@ -6,8 +6,10 @@ import {query} from '@/platform/vendure/api';
 import {buyerNotices, type BuyerNotice, type NoticeOrder} from './buyer-notices.mjs';
 import {strikeNoticeAction} from './strike-notice-actions';
 
+// ECOMM-241: el pedido de cada taller también pertenece al canal de la tienda y ya viene dentro del avance del pedido del
+// comprador; sin el filtro de tipo, cada aviso de taller salía dos veces con el mismo ID.
 const RecentOrdersQuery = parse(`query BuyerNotices {
-    activeCustomer { orders(options: {take: 10, sort: {updatedAt: DESC}, filter: {state: {notEq: "AddingItems"}}}) {
+    activeCustomer { orders(options: {take: 10, sort: {updatedAt: DESC}, filter: {state: {notEq: "AddingItems"}, type: {notEq: "Seller"}}}) {
         items { code updatedAt marketplaceProgress { stage workshops { orderCode workshop stage approvedAt rejection { reason reviewedAt } } } } } }
 }`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: NoticeOrder[]}} | null}, Record<string, never>>;
 

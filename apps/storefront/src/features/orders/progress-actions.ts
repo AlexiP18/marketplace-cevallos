@@ -1,6 +1,7 @@
 'use server';
 
 import {parse} from 'graphql';
+import {uniqueByOrderCode} from './shipment-rules.mjs';
 import type {TadaDocumentNode} from 'gql.tada';
 import {query} from '@/platform/vendure/api';
 import {addToCart} from '@/features/products/add-to-cart';
@@ -57,7 +58,7 @@ export async function rebuyLines(lines: Array<{productVariantId: string; quantit
 export type ShipmentEntry = {orderCode: string; workshop: string; stage: OrderStage; parentCode: string; approvedAt?: string | null};
 
 const recentProgressQuery = parse(`query RecentOrderProgress {
-    activeCustomer { orders(options: {take: 10, sort: {createdAt: DESC}, filter: {state: {notEq: "AddingItems"}}}) {
+    activeCustomer { orders(options: {take: 10, sort: {createdAt: DESC}, filter: {state: {notEq: "AddingItems"}, type: {notEq: "Seller"}}}) {
         items { code marketplaceProgress { workshops { orderCode workshop stage approvedAt } } } } }
 }`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{code: string; marketplaceProgress: {workshops: Array<{orderCode: string; workshop: string; stage: OrderStage; approvedAt: string | null}>}}>}} | null}, Record<string, never>>;
 
@@ -68,7 +69,10 @@ const recentProgressQuery = parse(`query RecentOrderProgress {
 export async function readRecentShipments(): Promise<ShipmentEntry[]> {
     try {
         const customer = (await query(recentProgressQuery, {}, {useAuthToken: true, fetch: {cache: 'no-store'}})).data.activeCustomer;
-        return (customer?.orders.items ?? []).flatMap(order => order.marketplaceProgress.workshops.map(item => ({...item, parentCode: order.code})));
+        // ECOMM-241: sin pedidos de taller en la lista (ya vienen dentro del pedido del comprador); un pedido de taller repetido
+        // abría el aviso de despacho o de pago con la misma tienda dos veces.
+        const entries = (customer?.orders.items ?? []).flatMap(order => order.marketplaceProgress.workshops.map(item => ({...item, parentCode: order.code})));
+        return uniqueByOrderCode(entries);
     } catch {
         return [];
     }
