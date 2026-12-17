@@ -8,12 +8,13 @@ import { sortPriceRows } from './price-sort';
 import { DecimalCentsInput, PriceAdjustedMultiInput, ProductBasePriceInput } from './price-adjusted-multi-input';
 import { useWorkshopVocabulary, WorkshopVocabularyManager } from './workshop-vocabulary';
 import { usePriceTax } from './price-tax';
-import { priceBreakdown } from './variant-grid';
+import { configurationCost, MATERIAL_FULL, priceBreakdown } from './variant-grid';
 import { Link } from '@tanstack/react-router';
 
 type Extra = { nombre: string; ajuste: number };
-type Adjustment = { ajuste?: number; rangoTalla?: string; capellada?: string; suela?: string };
-type PriceOption = { value: string; label: string; amount: number };
+type Adjustment = { ajuste?: number; factorMaterial?: number | null; rangoTalla?: string; capellada?: string; suela?: string };
+/** ECOMM-238: `factor` es el porcentaje de material del rango (en centésimas de punto); en capellada y suela no se usa. */
+type PriceOption = { value: string; label: string; amount: number; factor: number };
 type PriceHeader = 'rangoTallas' | 'capellada' | 'suela';
 
 type SortState = { header: PriceHeader; column: number; direction: 'asc' | 'desc' } | null;
@@ -83,12 +84,11 @@ export function ProductPricingBlock() {
         const config = fields[field];
         const selected = form.watch(`${prefix}.${field}`) as string[] | undefined;
         const adjustments = (form.watch(`${prefix}.${config.adjustmentsField}`) as Adjustment[] | undefined) ?? [];
-        const options = optionsFor(field, vocabulary, selected).filter(option => selected?.includes(option.value)).map(option => ({
-            value: option.value,
-            label: option.label,
-            amount: adjustments.find(item => item[config.optionField] === option.value)?.ajuste ?? 0,
-        }));
-        return options.length ? options : [{ value: 'sin-ajuste', label: 'Sin ajuste', amount: 0 }];
+        const options = optionsFor(field, vocabulary, selected).filter(option => selected?.includes(option.value)).map(option => {
+            const saved = adjustments.find(item => item[config.optionField] === option.value);
+            return { value: option.value, label: option.label, amount: saved?.ajuste ?? 0, factor: field === 'rangoTallas' ? saved?.factorMaterial ?? MATERIAL_FULL : MATERIAL_FULL };
+        });
+        return options.length ? options : [{ value: 'sin-ajuste', label: 'Sin ajuste', amount: 0, factor: MATERIAL_FULL }];
     };
     const rangePrices = selectedAdjustments('rangoTallas');
     const upperPrices = selectedAdjustments('capellada');
@@ -103,9 +103,12 @@ export function ProductPricingBlock() {
     const { tax } = usePriceTax();
     const ratePercent = tax?.ratePercent ?? 0;
     const rateText = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(ratePercent);
-    const breakdownFor = (range: { amount: number }, upper: { amount: number }, sole: { amount: number }) =>
-        priceBreakdown((typeof value === 'number' ? value : 0) + range.amount + upper.amount + sole.amount + extraTotal, margin, ratePercent);
-    const estimatedPrice = (range: { amount: number }, upper: { amount: number }, sole: { amount: number }) => breakdownFor(range, upper, sole).pvp;
+    // ECOMM-238: el mismo cálculo que la variante guardada (variant-grid.ts): el porcentaje del rango escala capellada y suela.
+    const breakdownFor = (range: PriceOption, upper: PriceOption, sole: PriceOption) => priceBreakdown(configurationCost({
+        base: typeof value === 'number' ? value : 0, rangeAdjustment: range.amount, materialFactor: range.factor, upper: upper.amount, sole: sole.amount, extras: extraTotal,
+    }), margin, ratePercent);
+    const estimatedPrice = (range: PriceOption, upper: PriceOption, sole: PriceOption) => breakdownFor(range, upper, sole).pvp;
+    const percentText = (basis: number) => new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(basis / 100);
     const active = breakdownFor(activeRange, activeUpper, activeSole);
     const columnsByHeader: Record<PriceHeader, PriceOption[]> = { rangoTallas: rangePrices, capellada: upperPrices, suela: solePrices };
     const matrixRows: Record<PriceHeader, Array<{ label: string; prices: number[] }>> = {
@@ -122,7 +125,7 @@ export function ProductPricingBlock() {
             <h3 id={`pricing-${field}`} className="text-sm font-medium">{fields[field].title}<RequiredMark /></h3>
             <WorkshopVocabularyManager kind={fields[field].kind} disabled={disabled} />
         </div>
-        <PriceAdjustedMultiInput {...fieldProps(field)} />
+        <PriceAdjustedMultiInput {...fieldProps(field)} materialFactor={field === 'rangoTallas'} />
         <MissingHint show={missing.has(field)}>{MISSING_TEXT[field]}</MissingHint>
         {field === 'rangoTallas' && <p className="mt-2 text-xs text-muted-foreground" data-size-chart-hint>
             Cada rango tiene su bloque en <Link to="/my-size-chart" className="font-medium text-foreground underline underline-offset-4">Tabla de tallas</Link>: si creas un rango nuevo, carga ahí cuánto mide cada número para que los compradores elijan bien.
@@ -251,7 +254,7 @@ export function ProductPricingBlock() {
                                 </div>
                             </div>
                             <dl className="grid gap-3 rounded-md border bg-muted/30 px-4 py-3 text-sm sm:grid-cols-4" data-price-breakdown>
-                                <div><dt className="text-muted-foreground">Costo</dt><dd className="font-medium tabular-nums">{money(active.cost)}</dd></div>
+                                <div><dt className="text-muted-foreground">Costo{activeRange.factor !== MATERIAL_FULL && <span className="text-xs" data-material-factor-applied> (material al {percentText(activeRange.factor)} %)</span>}</dt><dd className="font-medium tabular-nums">{money(active.cost)}</dd></div>
                                 <div><dt className="text-muted-foreground">Precio sin IVA <span className="text-xs">(costo + {new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(margin / 100)} %)</span></dt><dd className="font-medium tabular-nums">{money(active.net)}</dd></div>
                                 <div><dt className="text-muted-foreground">IVA {tax ? `${rateText} %` : ''}</dt><dd className="font-medium tabular-nums">{money(active.tax)}</dd></div>
                                 <div><dt className="font-medium">PVP</dt><dd><strong className="text-xl tabular-nums">{money(active.pvp)}</strong></dd></div>
