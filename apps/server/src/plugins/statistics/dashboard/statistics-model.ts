@@ -122,6 +122,54 @@ export function change(previous: number, current: number) {
     return `${percent > 0 ? '+' : ''}${percent}% frente al período anterior`;
 }
 
+/** ECOMM-237: períodos que suma el promedio móvil de «Evolución de ventas» según la agrupación. */
+export const MOVING_WINDOW: Record<'day' | 'week' | 'month', { size: number; label: string; recent: string }> = {
+    day: { size: 7, label: '7 días', recent: 'los últimos 7 días' },
+    week: { size: 4, label: '4 semanas', recent: 'las últimas 4 semanas' },
+    month: { size: 3, label: '3 meses', recent: 'los últimos 3 meses' },
+};
+
+/** Promedio de los últimos `size` valores; null hasta juntar la ventana completa. */
+export function movingAverage(values: number[], size: number): Array<number | null> {
+    let sum = 0;
+    return values.map((value, index) => {
+        sum += value;
+        if (index >= size) sum -= values[index - size];
+        return index + 1 >= size ? Math.round(sum / size) : null;
+    });
+}
+
+export type Trend = 'up' | 'down' | 'flat';
+
+/** Sentido de la cifra frente al período anterior; acompaña al texto de `change`, nunca lo reemplaza. */
+export function trend(previous: number, current: number): Trend {
+    if (current > previous) return 'up';
+    if (current < previous) return 'down';
+    return 'flat';
+}
+
+/** Promedio por pedido de cada día; null en los días sin pedidos para no dibujar caídas a cero. */
+export function averagePerOrder(days: Day[]) {
+    return days.map(day => (day.orderCount > 0 ? Math.round(day.articleSales / day.orderCount) : null));
+}
+
+export type Slice = { key: string; label: string; pairCount: number; others: number };
+
+/** Las `limit` categorías con más pares vendidos y el resto sumado en «Otros». */
+export function segmentSlices(segments: Segment[], dimension: string, limit = 5): Slice[] {
+    const rows = segments
+        .filter(row => row.dimension === dimension && row.pairCount > 0)
+        .sort((a, b) => b.pairCount - a.pairCount || a.value.localeCompare(b.value, 'es'));
+    const slices: Slice[] = rows.slice(0, limit).map(row => ({ key: row.value, label: row.value || 'Sin dato', pairCount: row.pairCount, others: 0 }));
+    const rest = rows.slice(limit);
+    if (rest.length) slices.push({ key: '\u0000otros', label: 'Otros', pairCount: rest.reduce((sum, row) => sum + row.pairCount, 0), others: rest.length });
+    return slices;
+}
+
+export function percentOf(part: number, total: number) {
+    return total > 0 ? Math.round(part / total * 100) : 0;
+}
+
 export function periodKey(date: string, grouping: 'day' | 'week' | 'month') {
     if (grouping === 'day') return date;
     if (grouping === 'month') return date.slice(0, 7);
