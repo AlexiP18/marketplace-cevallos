@@ -32,7 +32,8 @@ export interface CollectionHeroData {
     lowestPrice: number | null;
     currencyCode: string;
     subcategories: Array<{slug: string; label: string; count: number}>;
-    samples: Array<{id: string; name: string; slug: string; image: string}>;
+    /** ECOMM-244: hasta tres modelos con foto y su precio más bajo, para la galería del encabezado. */
+    samples: Array<{id: string; name: string; slug: string; image: string; price: number | null; currencyCode: string}>;
 }
 
 /**
@@ -61,6 +62,6 @@ export async function getCollectionHero(slug: string, locale: string, currencyCo
         currencyCode: cheapest.items[0]?.currencyCode ?? currencyCode,
         subcategories: subcategories(collection.name, collection.children ?? [], sample.collections),
         samples: sample.items.filter(item => item.productAsset?.preview)
-            .map(item => ({id: String(item.productId), name: item.productName, slug: item.slug, image: item.productAsset!.preview})),
+            .map(item => ({id: String(item.productId), name: item.productName, slug: item.slug, image: item.productAsset!.preview, price: lowestPrice([item.priceWithTax]), currencyCode: item.currencyCode})),
     };
 }

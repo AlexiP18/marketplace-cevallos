@@ -349,7 +349,7 @@ Los textos SHALL estar en es, en y de.
 
 #### Scenario: Listado de talleres
 - **WHEN** el comprador abre Talleres
-- **THEN** ve cuántos talleres activos y modelos publicados hay, cómo se compra, los logos que llevan a cada taller (en pantallas medianas o mayores) y el enlace «Vende con nosotros»
+- **THEN** ve cuántos talleres activos y modelos publicados hay, cómo se compra, la galería de talleres que lleva a cada uno (en cualquier tamaño de pantalla) y el enlace «Vende con nosotros»
 
 ### Requirement: Carrusel de talleres en el inicio
 El inicio SHALL mostrar los talleres activos en un anillo 3D que gira una tarjeta a la vez. Cada tarjeta SHALL mostrar el logo (o las iniciales), el nombre y la cantidad de productos, y la tarjeta del frente SHALL abrir su taller al pulsarla. El anillo SHALL girar con botones, con las flechas del teclado, arrastrando o pulsando una tarjeta lateral, en 450 ms como máximo, y MUST NOT avanzar solo.
@@ -1124,12 +1124,17 @@ El inicio SHALL abrir con una rueda de fotos de modelos del catálogo con foto y
 - **THEN** la página se desplaza y las fotos avanzan por la rueda
 
 ### Requirement: Cinta de talleres en el inicio
-Bajo el hero, el inicio SHALL mostrar una cinta con el logo y el nombre de cada taller activo, o sus iniciales si no tiene logo. Cada uno SHALL enlazar a su taller. La cinta SHALL detenerse con el cursor o el foco y tener un botón para pausarla.
+Bajo el hero, el inicio SHALL mostrar una cinta con una tarjeta por taller activo. Cada tarjeta SHALL mostrar el logo grande y centrado sobre el fondo de la página del taller, o sus iniciales si no tiene logo, el nombre, el lema o la dirección, los modelos publicados y el precio desde. Cada tarjeta SHALL enlazar a su taller. La cinta SHALL detenerse con el cursor o el foco y tener un botón para pausarla.
 
 #### Scenario: Taller sin logo
 - **GIVEN** un taller activo sin logo
 - **WHEN** el comprador ve la cinta
 - **THEN** el taller aparece con sus iniciales y su nombre
+
+#### Scenario: Cifras del taller
+- **GIVEN** Nike con 5 modelos publicados, el más barato a $31,25
+- **WHEN** el comprador ve la cinta
+- **THEN** la tarjeta de Nike dice «5 modelos» y «desde $31,25»
 
 ### Requirement: Categorías del inicio en acordeón
 «¿Qué calzado buscas?» SHALL mostrar las categorías principales como un acordeón de imágenes: cada panel con una foto de la categoría, la cantidad de modelos y el precio más bajo, y enlace a la categoría. El panel SHALL abrirse con el cursor o con el foco. Una categoría sin modelos no SHALL aparecer.
@@ -1228,7 +1233,7 @@ Al pasar el cursor o enfocar una tarjeta de producto, SHALL aparecer un borde co
 - **THEN** la tarjeta muestra el borde degradado y el contorno de foco
 
 ### Requirement: Trabaja con nosotros en el inicio
-El inicio SHALL mostrar la sección «Trabaja con nosotros» con los pasos del registro de un taller en el orden del formulario: confirmar Cevallos, negocio, tributación SRI, administrador, pagos y bancos, y revisión. La sección SHALL terminar con un enlace a `/seller-registration`, y los lectores de pantalla SHALL recibir los pasos como una lista.
+El inicio SHALL mostrar la sección «Trabaja con nosotros» con los pasos del registro de un taller en el orden del formulario: confirmar Cevallos, negocio, tributación SRI, administrador, pagos y bancos, y revisión. La sección MUST NOT mostrar antetítulo, título, descripción ni la cinta con el texto «Trabaja con nosotros»; su título SHALL quedar solo para lectores de pantalla. SHALL terminar con un enlace a `/seller-registration`, y los lectores SHALL recibir los pasos como una lista.
 
 #### Scenario: Registrarse desde la sección
 - **WHEN** el comprador pulsa «Registrar mi taller» al final de la sección
@@ -1292,3 +1297,23 @@ En la ficha del producto, cuando todos los pares pedidos se agregan al carrito, 
 - **GIVEN** una combinación con menos pares disponibles que los pedidos
 - **WHEN** el comprador la agrega al carrito
 - **THEN** se avisa cuántos pares se agregaron y la selección se queda
+
+### Requirement: Galería que se expande en los encabezados
+Los encabezados de categoría y de talleres SHALL mostrar hasta tres fotos en dos filas: dos arriba y una abajo a todo el ancho. Al ampliar una foto SHALL ocupar todo el ancho de su fila y su vecina SHALL pasar a la otra fila. Cada foto SHALL tener un botón para ampliarla y un enlace a su producto o taller. El cambio SHALL durar 500 ms o menos y MUST NOT animarse con «reducir movimiento».
+
+#### Scenario: Ampliar con el teclado
+- **GIVEN** la categoría Hombre con Samba, Zapatilla Aero y Oxford Clásico en su encabezado
+- **WHEN** el comprador enfoca «Ampliar Samba» y pulsa Enter
+- **THEN** Samba ocupa la primera fila y Zapatilla Aero y Oxford Clásico comparten la segunda, cada una con su enlace a la ficha
+
+#### Scenario: Talleres en el encabezado
+- **WHEN** el comprador abre Talleres
+- **THEN** la galería muestra tres talleres, primero los que tienen logo, con el logo centrado sobre el fondo de su página
+
+### Requirement: Tarjetas de talleres que se inclinan
+En el listado de talleres, cada tarjeta SHALL inclinarse hacia el cursor del mouse, hasta 6 grados, y volver a su lugar cuando el cursor sale. Con pantalla táctil, lápiz o «reducir movimiento», la tarjeta MUST NOT moverse.
+
+#### Scenario: Movimiento reducido
+- **GIVEN** el sistema pide reducir el movimiento
+- **WHEN** el comprador pasa el mouse por una tarjeta de taller
+- **THEN** la tarjeta no se inclina

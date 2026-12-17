@@ -17,7 +17,10 @@
         "women": "Heels, flats, ankle boots and sneakers for women, finished by the workshops of Cevallos.",
         "kids": "School shoes and sturdy sneakers that keep up with every day.",
         "baby": "Soft footwear for babies and first steps, made for feet that are just starting out."
-      }
+      },
+      "gallery": "Models in this category",
+      "expand": "Enlarge {name}",
+      "view": "View {name}"
     }
   }
 }

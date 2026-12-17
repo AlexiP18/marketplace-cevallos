@@ -45,7 +45,8 @@ test('ECOMM-227: acordeón de categorías y cinta de talleres en el inicio', () 
     assert.match(accordion, /duration-300/);
     const ticker = read('components/ui/wordmark-ticker.tsx');
     assert.match(ticker, /onClickCapture=\{event => \{ if \(moved\.current > 4\)/, 'tras arrastrar no navega');
-    assert.match(ticker, /<Wordmark logo=\{logo\} focusable=\{copy === 0\}\/>/);
+    // ECOMM-244: cada taller es una tarjeta.
+    assert.match(ticker, /<TickerCard logo=\{logo\} focusable=\{copy === 0\}\/>/);
     for (const locale of ['es', 'en', 'de']) {
         const messages = json(`site/home/messages/${locale}.json`);
         for (const key of ['wheelLabel', 'wheelPause', 'wheelPlay', 'wheelFrom']) assert.ok(messages.Hero[key], `${locale} Hero.${key}`);

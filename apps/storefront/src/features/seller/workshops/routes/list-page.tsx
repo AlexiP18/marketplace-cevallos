@@ -7,6 +7,7 @@ import {routing} from '@/platform/i18n/routing';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {SITE_NAME, buildCanonicalUrl} from '@/config/metadata';
+import {TiltEffect} from '@/components/ui/tilt-effect';
 import {Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator} from '@/components/ui/breadcrumb';
 import {getPublishedModelCount, getWorkshops} from '../data';
 import {WorkshopsHero} from '../workshops-hero';
@@ -44,8 +45,9 @@ export default async function WorkshopListPage() {
         {workshops.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {workshops.map(workshop => {
                 const theme = workshopHeaderTheme(workshop.storefront);
-                return <li key={workshop.id}>
-                <Link href={`/workshops/${workshop.slug}`} className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                // ECOMM-244: la tarjeta se inclina hacia el cursor; con pantalla táctil o «reducir movimiento» queda quieta.
+                return <li key={workshop.id}><TiltEffect className="h-full">
+                <Link href={`/workshops/${workshop.slug}`} className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card transition-[border-color,box-shadow] hover:border-primary hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                     {/* Franja con el fondo elegido por el taller (ECOMM-68); sin personalización, un tono neutro. */}
                     <div className="relative isolate h-16 bg-muted" style={theme?.backgroundCss ? {background: theme.backgroundCss} : undefined} aria-hidden="true">
                         {theme?.image && <>
@@ -65,7 +67,7 @@ export default async function WorkshopListPage() {
                         <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold text-primary group-hover:underline underline-offset-4">{t('viewWorkshop')}<ArrowRight className="size-4" aria-hidden="true"/></span>
                     </div>
                 </Link>
-            </li>;
+            </TiltEffect></li>;
             })}
         </ul> : <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground">{t('empty')}</p>}
     </div>;

@@ -64,12 +64,14 @@ test('categorías y talleres usan el encabezado con cifras del catálogo', () =>
     assert.match(collection, /hero\.models \? \[/, 'sin modelos no se muestran cifras vacías');
     assert.match(collection, /\{hero\.models === 0 && /);
     assert.match(collection, /<span className="sr-only">\{t\('hero\.modelCount', \{count: sub\.count\}\)\}<\/span>/);
-    assert.match(collection, /alt=\{sample\.name\}/, 'cada foto enlaza a su producto con su nombre');
+    // ECOMM-244: la foto va en la galería que se expande; su título y su enlace llevan el nombre del modelo.
+    assert.match(collection, /id: sample\.id, title: sample\.name, href: `\/product\/\$\{sample\.slug\}`/, 'cada foto enlaza a su producto con su nombre');
+    assert.match(collection, /linkLabel: t\('hero\.view', \{name: sample\.name\}\)/);
     assert.match(read('features/collections/routes/page.tsx'), /hero \? <CollectionHero slug=\{slug\} hero=\{hero\} locale=\{locale\}\/>/);
     assert.match(read('features/collections/collection-icon.tsx'), /men: \{icon: Mars, accent: '#A04018'\}/);
     const workshops = read('features/seller/workshops/workshops-hero.tsx');
     assert.match(workshops, /href="\/seller-registration"/);
-    assert.match(workshops, /aria-label=\{t\('hero\.logos'\)\}/);
+    assert.match(workshops, /label=\{t\('hero\.logos'\)\}/);
     assert.match(read('features/seller/workshops/routes/list-page.tsx'), /<WorkshopsHero workshops=\{workshops\} models=\{models\} locale=\{locale\}\/>/);
 });
 

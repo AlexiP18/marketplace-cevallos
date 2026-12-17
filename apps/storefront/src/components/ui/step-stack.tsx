@@ -13,8 +13,8 @@ export type Step = {
 
 type Props = {
     steps: Step[];
-    /** La línea gigante que se desliza detrás del mazo. Decorativa. */
-    marquee: string;
+    /** La línea gigante que se desliza detrás del mazo. Decorativa; sin ella, el mazo va solo (ECOMM-244). */
+    marquee?: string;
     /** Alto de la sección, en pantallas. Más es más lento. */
     length?: number;
     /** Alto de la tarjeta como fracción de su ancho. */
@@ -240,14 +240,14 @@ export function StepStack({steps, marquee, length = 4, aspect = 1.12, radius = 2
     <section ref={section} className={`relative motion-reduce:hidden ${className}`} style={{height: `calc(${length} * 100svh)`}}>
         <div ref={panel} className="sticky top-0 h-svh overflow-hidden" style={{'--tint': tint, '--tint-ink': tintInk, '--radius': `${radius}px`, '--p': 0} as CSSProperties}>
             {children}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden">
+            {marquee && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden">
                 <div data-band="" className={`flex w-max whitespace-nowrap will-change-transform ${marqueeClassName}`}>
                     {[0, 1, 2, 3, 4].map(u => <span key={u} data-unit={u === 0 ? '' : undefined} className="flex items-center">
                         {marquee}
                         <span className="mx-[0.35em] inline-block h-[0.16em] w-[0.16em] rounded-full bg-[var(--tint)]"/>
                     </span>)}
                 </div>
-            </div>
+            </div>}
             {/* Cada tarjeta se dibuja aparte y en orden: una nueva siempre queda sobre una anterior. */}
             <div data-deck="" className="pointer-events-none absolute left-1/2 top-[62%] h-0 w-0 sm:top-1/2" style={{perspectiveOrigin: '0 0'}} aria-hidden="true">
                 {steps.map((step, i) => <div key={i} data-step="" className="absolute left-0 top-0 will-change-transform [transform-style:preserve-3d]" style={{visibility: 'hidden', transformOrigin: '50% 0%'}}>

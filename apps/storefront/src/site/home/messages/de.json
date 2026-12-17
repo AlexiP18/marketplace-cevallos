@@ -46,10 +46,7 @@
     "tickerPause": "Werkstattband anhalten",
     "tickerPlay": "Werkstattband fortsetzen",
     "joinUs": {
-      "eyebrow": "Arbeite mit uns",
       "title": "Registriere deine Werkstatt in sechs Schritten",
-      "intro": "So registriert sich eine Schuhwerkstatt oder ein Schuhgeschäft aus Cevallos, von Anfang bis Ende.",
-      "marquee": "Arbeite mit uns",
       "stepLabel": "Schritt {n} von {total}: {title}. {line}",
       "steps": {
         "place": {
@@ -77,6 +74,8 @@
           "line": "Du akzeptierst die Bedingungen und das Team gibt deine Werkstatt frei."
         }
       }
-    }
+    },
+    "tickerModels": "{count, plural, =0 {Bald mit Modellen} one {# Modell} other {# Modelle}}",
+    "tickerFrom": "ab {price}"
   }
 }

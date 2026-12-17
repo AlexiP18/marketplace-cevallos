@@ -1,16 +1,18 @@
-import Image from 'next/image';
 import {ArrowRight, CreditCard, Handshake, Layers, Store} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
 import {PageHero, type PageHeroStat} from '@/components/page-hero';
+import {FluidExpandingGrid, type FluidGridItem} from '@/components/ui/fluid-expanding-grid';
 import {Link} from '@/platform/i18n/navigation';
 import type {WorkshopSummary} from './data';
+import {workshopHeaderTheme} from './theme';
 
-const LOGO_LIMIT = 6;
+const GALLERY_LIMIT = 3;
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]!.toLocaleUpperCase()).join('');
 
 /**
  * Encabezado de Talleres (ECOMM-88): cuántos talleres y modelos hay, cómo se compra y un mosaico de logos que lleva a
- * cada taller, con la invitación a vender en el marketplace.
+ * cada taller, con la invitación a vender en el marketplace. ECOMM-244: el mosaico pasa a una galería que amplía el taller
+ * elegido, con su logo centrado sobre el fondo de su página.
  */
 export async function WorkshopsHero({workshops, models, locale}: {workshops: WorkshopSummary[]; models: number | null; locale: string}) {
     const t = await getTranslations({locale, namespace: 'Workshops'});
@@ -23,20 +25,20 @@ export async function WorkshopsHero({workshops, models, locale}: {workshops: Wor
         {icon: Layers, text: t('hero.benefits.wholesale')},
         {icon: CreditCard, text: t('hero.benefits.payments')},
     ];
-    // En móvil la lista de talleres está justo debajo: el mosaico solo se muestra desde pantallas medianas.
-    const shown = workshops.slice(0, LOGO_LIMIT);
+    // Primero los que tienen logo: la galería se lee mejor con marcas que con iniciales.
+    const shown = [...workshops].sort((a, b) => Number(Boolean(b.logo)) - Number(Boolean(a.logo))).slice(0, GALLERY_LIMIT);
+    const gallery: FluidGridItem[] = shown.map(workshop => {
+        const theme = workshopHeaderTheme(workshop.storefront);
+        return {
+            id: workshop.id, title: workshop.businessName, href: `/workshops/${workshop.slug}`,
+            subtitle: workshop.storefront?.tagline || ((workshop.storefront?.showAddress ?? true) ? workshop.address : '') || undefined,
+            media: {kind: 'logo', src: workshop.logo?.preview ?? null, initials: initials(workshop.businessName), background: theme?.backgroundCss, backgroundImage: theme?.image},
+            expandLabel: t('hero.expand', {name: workshop.businessName}), linkLabel: t('hero.view', {name: workshop.businessName}),
+        };
+    });
 
     const aside = <div className="space-y-3">
-        {shown.length > 0 && <ul className="hidden grid-cols-3 gap-3 sm:grid" aria-label={t('hero.logos')}>
-            {shown.map(workshop => <li key={workshop.id}>
-                <Link href={`/workshops/${workshop.slug}`} className="group flex aspect-square flex-col items-center justify-center gap-2 rounded-xl bg-white p-3 text-center text-[#0F172A] shadow-lg ring-1 ring-white/20 transition-transform motion-safe:hover:-translate-y-0.5">
-                    <span className="relative grid size-12 place-items-center overflow-hidden rounded-lg bg-[#F3E4D8] text-sm font-bold text-[#843210] sm:size-14" aria-hidden="true">
-                        {workshop.logo ? <Image src={workshop.logo.preview} alt="" fill sizes="56px" className="bg-white object-contain p-1"/> : initials(workshop.businessName) || <Store className="size-6"/>}
-                    </span>
-                    <span className="line-clamp-2 text-xs font-semibold leading-tight">{workshop.businessName}</span>
-                </Link>
-            </li>)}
-        </ul>}
+        {gallery.length > 0 && <FluidExpandingGrid id="workshops-gallery" items={gallery} label={t('hero.logos')}/>}
         <Link href="/seller-registration" className="flex flex-col items-start gap-3 rounded-xl border border-white/20 bg-white/5 p-4 transition-colors hover:border-white hover:bg-white/10 sm:flex-row sm:items-center sm:justify-between">
             <span>
                 <span className="block text-sm font-semibold text-white">{t('hero.sellTitle')}</span>
