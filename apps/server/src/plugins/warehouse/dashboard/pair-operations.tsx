@@ -1,4 +1,4 @@
-import { api, Button, Card, CardContent, CardHeader, CardTitle, usePermissions } from '@vendure/dashboard';
+import { Button, Card, CardContent, CardHeader, CardTitle, usePermissions } from '@vendure/dashboard';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react';
@@ -9,10 +9,9 @@ import { labelSheets, orderKeyOf, orderName, type LabelSheet } from './pending-r
 import { pendingAt, targetKey, type PlacementTarget } from './placement-queue';
 import type { PlacementQueue } from './placement-save';
 import { ProductSummary } from './product-info';
-import { useRefreshPairs } from './use-refresh-pairs';
 import {
-    fieldClass, messageOf, newRequestKey, receiptsQuery, relocationTasksQuery, reprintSearch, serializationQuery, serializeMutation, shelfFromInput, shelfMapQuery, shelvesQuery, useWarehouseQuery,
-    type ReceiptRecord, type ReceiptResult, type ReceptionStock, type RelocationTask, type SerializationRow, type Shelf, type ShelfCell,
+    fieldClass, receiptsQuery, relocationTasksQuery, reprintSearch, shelfFromInput, shelfMapQuery, shelvesQuery, useWarehouseQuery,
+    type ReceiptRecord, type ReceptionStock, type RelocationTask, type Shelf, type ShelfCell,
 } from './warehouse-queries';
 import { isSimpleShelf, layoutSummary, levelColumns, positionText, type ShelfPosition } from '../shelf-layout';
 import { ShelfDiagram } from './shelf-diagram';
@@ -21,17 +20,6 @@ import { ShelfPicker } from './shelf-picker';
 /** Enlace a Etiquetas que imprime los QR ya emitidos de un ingreso. ECOMM-223: `reprint` incluye los ya impresos (administrador). */
 export function ReprintLink({ receipt, children, reprint = false }: { receipt: { labelBatchId: string; variantId: string; pairs: number }; children: string; reprint?: boolean }) {
     return <Link to="/etiquetas" search={reprintSearch(receipt, reprint) as never} className="inline-flex min-h-6 items-center text-sm font-medium text-primary underline underline-offset-2">{children}</Link>;
-}
-
-/** Aviso tras una serialización, con el enlace para imprimir sus etiquetas. */
-export function ReceiptNotice({ result, onClose }: { result: ReceiptResult; onClose: () => void }) {
-    if (!result.labelBatchId || !result.pairs) return null;
-    const receipt = { labelBatchId: result.labelBatchId, variantId: result.variantId, pairs: result.pairs };
-    const count = result.pairs === 1 ? '1 par con QR registrado' : `${result.pairs} pares con QR registrados`;
-    return <div role="status" className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
-        <p><strong>{result.repeated ? 'Este ingreso ya estaba registrado; no se volvió a sumar.' : `${count}.`}</strong> Están en {result.shelfCode}.</p>
-        <div className="flex flex-wrap items-center gap-3"><ReprintLink receipt={receipt}>Imprimir etiquetas de este ingreso</ReprintLink><Button type="button" size="sm" variant="ghost" onClick={onClose}>Cerrar aviso</Button></div>
-    </div>;
 }
 
 /**
@@ -316,48 +304,4 @@ function ReceiptGroupRows({ rows, admin }: { rows: ReceiptRecord[]; admin: boole
             </span>}{choosing && <LabelSheetsDialog sheets={choosing} onClose={() => setChoosing(null)} />}</td></tr>
         {open && rows.map(row => <ReceiptRow key={row.id} receipt={row} nested admin={admin} />)}
     </tbody>;
-}
-
-/**
- * ECOMM-200: existencias de perchas sin QR por par (stock anterior a la serialización). «Dar QR» crea los pares sin
- * mover stock; después se imprimen sus etiquetas y se pegan en las cajas de esa percha.
- */
-export function SerializationCard() {
-    const refresh = useRefreshPairs();
-    const { data } = useWarehouseQuery<{ warehouseSerializationPending: SerializationRow[] }>('warehouse-serialization', serializationQuery);
-    const rows = data?.warehouseSerializationPending ?? [];
-    const keys = useRef(new Map<string, string>());
-    const [busyRow, setBusyRow] = useState('');
-    const [error, setError] = useState('');
-    const [done, setDone] = useState<ReceiptResult | null>(null);
-    if (!rows.length && !done) return null;
-    const pendingPairs = rows.reduce((sum, row) => sum + Math.max(0, row.pending), 0);
-
-    async function serialize(row: SerializationRow, quantity: number) {
-        const id = `${row.shelfId}:${row.variantId}`;
-        if (busyRow) return;
-        if (!keys.current.has(id)) keys.current.set(id, newRequestKey());
-        setBusyRow(id); setError(''); setDone(null);
-        try {
-            const result = (await api.mutate(serializeMutation, { input: { shelfId: row.shelfId, variantId: row.variantId, quantity, requestKey: keys.current.get(id) } }) as { serializeWarehouseStock: ReceiptResult }).serializeWarehouseStock;
-            keys.current.delete(id);
-            setDone(result);
-            await refresh();
-        } catch (cause) { setError(messageOf(cause)); } finally { setBusyRow(''); }
-    }
-
-    return <Card><CardHeader><CardTitle>Pares sin QR</CardTitle></CardHeader><CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground">{pendingPairs > 0 ? `${pendingPairs} pares en perchas todavía no tienen QR propio. Cuenta la percha, dales QR, imprime sus etiquetas y pégalas en las cajas.` : 'Todos los pares ubicados tienen QR.'} Dar QR no mueve stock.</p>
-        {done && <ReceiptNotice result={done} onClose={() => setDone(null)} />}
-        {error && <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">{error}</p>}
-        {!!rows.length && <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-2">Percha</th><th className="p-2">Variante</th><th className="p-2 text-right">Existencias</th><th className="p-2 text-right">Con QR</th><th className="p-2 text-right">Sin QR</th><th className="p-2">Acción</th></tr></thead>
-            <tbody>{rows.map(row => {
-                const id = `${row.shelfId}:${row.variantId}`;
-                return <tr key={id} className="border-t"><td className="p-2 font-medium">{row.shelfCode}</td><td className="p-2"><span className="font-medium">{row.sku}</span><br />{row.variantName}</td><td className="p-2 text-right">{row.onHand}</td><td className="p-2 text-right">{row.serialized}</td>
-                    <td className="p-2 text-right">{row.pending >= 0 ? row.pending : `Sobran ${-row.pending} QR`}</td>
-                    <td className="p-2">{row.pending > 0
-                        ? <Button type="button" size="sm" variant="outline" aria-busy={busyRow === id} onClick={() => void serialize(row, Math.min(row.pending, 1000))}>{busyRow === id ? 'Creando…' : `Dar QR a ${Math.min(row.pending, 1000)}`}</Button>
-                        : <span className="text-xs text-muted-foreground">Revisa el conteo de la percha.</span>}</td></tr>;
-            })}</tbody></table></div>}
-    </CardContent></Card>;
 }

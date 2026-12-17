@@ -1077,7 +1077,8 @@ export class WarehouseService {
 
     async pendingSerialization(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'BODEGUERO']);
-        return this.pairs.pendingSerialization(ctx);
+        // ECOMM-243: con la ficha del producto, la tabla filtra por producto y las etiquetas se agrupan por producto.
+        return this.productInfo.attach(ctx, await this.pairs.pendingSerialization(ctx));
     }
 
     /** ECOMM-221: `take` órdenes de ingreso, de la más reciente a la más antigua. */
