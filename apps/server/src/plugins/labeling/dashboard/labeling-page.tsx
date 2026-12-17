@@ -11,9 +11,9 @@ import { templateVariables } from './template-variables';
 import { barcodeAreas, barcodeInLabel, barcodeSheetError, barcodeSheetLimits, barcodeShares, barcodeSizeError, fitSheet, labelSizeText, minimumLabelSize, sizeText } from '../shared/barcode-size';
 import { recommendedSheetGrid, suggestedLabelSize } from '../shared/sheet-layout';
 import { BARCODE_FIELD, BARCODE_REQUIRED_MESSAGE, FIELD_LABELS, isImageField, LABEL_FIELD_GROUPS, LABEL_FIELDS, missingBusinessData, PICKING_QR_FIELD, PICKING_QR_REQUIRED_MESSAGE, validLabelLink, type LabelField } from '../shared/label-fields';
-import { areaContentBox, labelColors, labelFields, labelSheetMetrics, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
+import { areaContentBox, cellsSize, DEFAULT_CELL_MM, GRID_DENSITIES, labelColors, labelGrid, labelFields, labelSheetMetrics, renderLabel, type LabelSheetLayout, type LabelTemplateDraft, type LabelPdfSummary, type LabelVariant } from './label-renderer';
 import { ACTION_TOAST_MS, useActionToast } from '../../shared/dashboard/action-toast';
-import { automaticRotation, boundsSize, moveArea, readableBarcodeBounds, sameBounds, type AreaBounds } from './area-layout';
+import { automaticRotation, DENSITY_NAMES, LABEL_HEIGHT_RANGE, LABEL_SIZE_PRESETS, LABEL_WIDTH_RANGE, MAX_GRID_CELLS, moveArea, resizedGrid, unitsText as units, readableBarcodeBounds, sameBounds, type AreaBounds } from './area-layout';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { AreaInspector } from './components/area-inspector';
 import { LabelBatchGenerator } from './components/label-batch-generator';
@@ -21,7 +21,6 @@ import { SelectedSpacing } from './components/selected-spacing';
 import { exampleVariant as buildExample, missingExample } from './label-example';
 import { createHistory, recordHistory, redoHistory, undoHistory } from './label-history';
 import {
-    COLUMNS,
     contains,
     createDesign,
     DEFAULT_AREA_STYLE,
@@ -49,7 +48,6 @@ import {
     type ReceiptReprint,
     productsQuery,
     range,
-    ROWS,
     safeBoxBarcode,
     saveTemplateMutation,
     SCALE,
@@ -76,7 +74,8 @@ const WHEEL_THRESHOLD = 40;
 const HISTORY_MERGE_MS = 500;
 /** ECOMM-206: celdas que avanza el área elegida con Alt + cada flecha. */
 const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-type Snapshot = { areas: GridArea[]; widthMm: number; heightMm: number; labelMargin: number; cutMarks: boolean; gridDensity: number };
+type Snapshot = { areas: GridArea[]; widthMm: number; heightMm: number; labelMargin: number; cutMarks: boolean; gridDensity: number; cellWidthMm: number; cellHeightMm: number };
+
 
 /** Revisión del 2026-12-04: oculta o muestra una columna lateral del editor (solo en pantallas anchas). */
 function ColumnToggle({ side, collapsed, controls, label, onToggle }: { side: 'left' | 'right'; collapsed: boolean; controls: string; label: string; onToggle: () => void }) {
@@ -114,6 +113,11 @@ export function LabelingPage() {
     const [labelMargin, setLabelMargin] = useState(0);
     const [cutMarks, setCutMarks] = useState(false);
     const [gridDensity, setGridDensity] = useState(1);
+    // ECOMM-236: celda en densidad normal. El ancho y el alto deciden cuántas celdas entran; la celda no se estira.
+    const [cellWidthMm, setCellWidthMm] = useState(DEFAULT_CELL_MM);
+    const [cellHeightMm, setCellHeightMm] = useState(DEFAULT_CELL_MM);
+    const [sizeDraft, setSizeDraft] = useState<{ width: string; height: string } | null>(null);
+    const [sizeNotice, setSizeNotice] = useState('');
     const [areas, setAreas] = useState<GridArea[]>([]);
     const [selectionStart, setSelectionStart] = useState<GridPoint | null>(null);
     const [selectionEnd, setSelectionEnd] = useState<GridPoint | null>(null);
@@ -167,7 +171,7 @@ export function LabelingPage() {
     const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false);
     // ECOMM-199: deshacer y rehacer. `historyKey` cambia al abrir otra plantilla: ahí el historial empieza de nuevo.
     const [historyKey, setHistoryKey] = useState(0);
-    const [history, setHistory] = useState(() => createHistory<Snapshot>({ areas: [], widthMm: 70, heightMm: 40, labelMargin: 0, cutMarks: false, gridDensity: 1 }));
+    const [history, setHistory] = useState(() => createHistory<Snapshot>({ areas: [], widthMm: 70, heightMm: 40, labelMargin: 0, cutMarks: false, gridDensity: 1, cellWidthMm: DEFAULT_CELL_MM, cellHeightMm: DEFAULT_CELL_MM }));
     const historySeen = useRef({ key: 0, time: 0, areas: 0 });
     // ECOMM-168: el editor de la plantilla va en un modal que abren «Nueva» y cada plantilla guardada.
     const [editorOpen, setEditorOpen] = useState(false);
@@ -324,15 +328,16 @@ export function LabelingPage() {
     const hasBarcode = areas.some(area => area.kind === 'field' && area.field === BARCODE_FIELD);
     const canvasScale = labelCanvasWidth && widthMm > 0 ? labelCanvasWidth / (widthMm * SCALE) : 1;
     const visibleLabelMargin = [widthMm, heightMm, labelMargin].every(Number.isFinite) ? Math.max(0, Math.min(labelMargin, Math.min(widthMm, heightMm) / 2 - 0.5)) : 0;
+    const grid = useMemo(() => labelGrid(widthMm, heightMm, { gridDensity, labelMargin: visibleLabelMargin, cellWidthMm, cellHeightMm }), [widthMm, heightMm, gridDensity, visibleLabelMargin, cellWidthMm, cellHeightMm]);
     // ECOMM-208: un código de barras más chico de lo que lee una pistola 1D no se guarda. ECOMM-217: se compara con la etiqueta
     // y no en milímetros, porque las medidas de la plantilla son relativas.
     const barcodeSize = useMemo(() => {
         const label = { widthMm, heightMm };
         if (!hasBarcode || !(widthMm > 0) || !(heightMm > 0)) return { error: null, selected: null };
-        const measure = (list: GridArea[]) => JSON.parse(createDesign(list, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks));
+        const measure = (list: GridArea[]) => JSON.parse(createDesign(list, grid, cutMarks));
         const own = selectedArea?.kind === 'field' && selectedArea.field === BARCODE_FIELD ? barcodeAreas(measure([selectedArea]), label)[0] : undefined;
         return { error: barcodeSizeError(measure(areas), label), selected: own ? { size: barcodeInLabel(own, suggestedLabelSize(label)), share: barcodeShares(own, label) } : null };
-    }, [areas, selectedArea, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks, hasBarcode]);
+    }, [areas, selectedArea, widthMm, heightMm, grid, cutMarks, hasBarcode]);
     const labelsPerSheet = sheetEdit.columns * sheetEdit.rows;
     const sheetDirty = JSON.stringify(sheetEdit) !== JSON.stringify(sheetLayout);
     // ECOMM-179: ancho de la etiqueta con zoom 100 %: entra entera en el área del lienzo (descontando su relleno).
@@ -342,8 +347,8 @@ export function LabelingPage() {
     // ECOMM-209: variables de la plantilla elegida, para detallarlas junto a su vista.
     const usedVariables = useMemo(() => templateVariables(areas, exampleFields), [areas, exampleFields]);
     const selectedTextSizing = useMemo(() => selectedArea && isTextArea(selectedArea)
-        ? textSizing(selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields, labelColors(example))
-        : null, [selectedArea, widthMm, heightMm, gridDensity, labelMargin, exampleFields, example]);
+        ? textSizing(selectedArea, grid, exampleFields, labelColors(example))
+        : null, [selectedArea, grid, exampleFields, example]);
 
     useEffect(() => {
         let active = true;
@@ -351,16 +356,16 @@ export function LabelingPage() {
         // las áreas se mostraban con la vista aproximada, con otros tamaños).
         if (!areas.length || !(widthMm > 0) || !(heightMm > 0)) { setRenderedLabel(null); return; }
         const timer = window.setTimeout(() => {
-            const design = createDesign(areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks);
+            const design = createDesign(areas, grid, cutMarks);
             void renderLabel({ name, widthMm, heightMm, design }, example)
                 .then(image => { if (active) setRenderedLabel(image); })
                 .catch(() => { if (active) setRenderedLabel(null); });
         }, 150);
         return () => { active = false; window.clearTimeout(timer); };
-    }, [areas, widthMm, heightMm, gridDensity, visibleLabelMargin, cutMarks, example, name]);
+    }, [areas, widthMm, heightMm, grid, cutMarks, example, name]);
 
     useEffect(() => {
-        const snapshot: Snapshot = { areas, widthMm, heightMm, labelMargin, cutMarks, gridDensity };
+        const snapshot: Snapshot = { areas, widthMm, heightMm, labelMargin, cutMarks, gridDensity, cellWidthMm, cellHeightMm };
         const now = Date.now();
         const seen = historySeen.current;
         if (seen.key !== historyKey) {
@@ -371,7 +376,7 @@ export function LabelingPage() {
         const merge = now - seen.time < HISTORY_MERGE_MS && seen.areas === areas.length;
         historySeen.current = { key: historyKey, time: now, areas: areas.length };
         setHistory(current => recordHistory(current, snapshot, merge));
-    }, [historyKey, areas, widthMm, heightMm, labelMargin, cutMarks, gridDensity]);
+    }, [historyKey, areas, widthMm, heightMm, labelMargin, cutMarks, gridDensity, cellWidthMm, cellHeightMm]);
 
     /** Aplica un paso del historial al editor. */
     function travel(next: ReturnType<typeof createHistory<Snapshot>>) {
@@ -380,7 +385,8 @@ export function LabelingPage() {
         // El efecto que registra cambios ve el mismo estado que `present` y no agrega otro paso.
         historySeen.current = { ...historySeen.current, time: 0, areas: state.areas.length };
         setHistory(next);
-        setAreas(state.areas); setWidthMm(state.widthMm); setHeightMm(state.heightMm); setLabelMargin(state.labelMargin); setCutMarks(state.cutMarks); setGridDensity(state.gridDensity);
+        setAreas(state.areas); setWidthMm(state.widthMm); setHeightMm(state.heightMm); setLabelMargin(state.labelMargin); setCutMarks(state.cutMarks); setGridDensity(state.gridDensity); setCellWidthMm(state.cellWidthMm); setCellHeightMm(state.cellHeightMm);
+        setSizeDraft(null); setSizeNotice('');
         setSelectionStart(null); setSelectionEnd(null);
         if (!state.areas.some(area => area.id === selectedAreaId)) setSelectedAreaId('');
     }
@@ -422,6 +428,45 @@ export function LabelingPage() {
         }
     }
 
+    /**
+     * ECOMM-236: cambia la medida de la etiqueta. La celda no cambia: cambia cuántas entran, así las áreas conservan su
+     * tamaño. Devuelve por qué no se puede, o `null` si se aplicó.
+     */
+    function resizeLabel(nextWidth: number, nextHeight: number, nextMargin = labelMargin): string | null {
+        const margin = Math.max(0, Math.min(Math.min(nextWidth, nextHeight) / 2 - 0.5, Number.isFinite(nextMargin) ? nextMargin : 0));
+        const { error, grid: next } = resizedGrid(areas, { widthMm: nextWidth, heightMm: nextHeight, labelMargin: margin }, { gridDensity, cellWidthMm, cellHeightMm });
+        if (!next) return error;
+        setWidthMm(nextWidth); setHeightMm(nextHeight); setLabelMargin(margin);
+        setActiveCell(cell => ({ column: Math.min(cell.column, next.columns - 1), row: Math.min(cell.row, next.rows - 1) }));
+        setSelectionStart(null); setSelectionEnd(null);
+        return null;
+    }
+
+    /** Mientras se escribe, la medida se aplica cuando es válida; al salir del campo, una inválida vuelve a la actual y se explica. */
+    function typeSize(axis: 'width' | 'height', text: string) {
+        const next = { width: sizeDraft?.width ?? String(widthMm), height: sizeDraft?.height ?? String(heightMm), [axis]: text };
+        if (text.trim() && !resizeLabel(Number(next.width), Number(next.height))) { setSizeDraft(null); setSizeNotice(''); return; }
+        setSizeDraft(next);
+    }
+
+    function commitSize() {
+        if (!sizeDraft) return;
+        const error = resizeLabel(Number(sizeDraft.width), Number(sizeDraft.height));
+        setSizeDraft(null);
+        setSizeNotice(error ? `Se mantuvo ${units(widthMm)} × ${units(heightMm)}. ${error}` : '');
+    }
+
+    function applyPreset(preset: typeof LABEL_SIZE_PRESETS[number]) {
+        const error = resizeLabel(preset.widthMm, preset.heightMm);
+        setSizeDraft(null);
+        setSizeNotice(error ? `No se aplicó ${preset.key} (${preset.widthMm} × ${preset.heightMm}). ${error}` : '');
+    }
+
+    function changeMargin(value: number) {
+        const error = resizeLabel(widthMm, heightMm, value || 0);
+        setSizeNotice(error ? `Se mantuvo el margen de ${units(labelMargin)}. ${error}` : '');
+    }
+
     function changeDensity(next: number) {
         if (next === gridDensity) return;
         const remapped = areas.map(area => ({
@@ -433,6 +478,16 @@ export function LabelingPage() {
         }));
         if (remapped.some((area, index) => remapped.some((other, otherIndex) => otherIndex > index && overlaps(other, area)))) {
             setFailure('Esta densidad uniría áreas distintas. Sepáralas o elimina una antes de reducir la cuadrícula.');
+            return;
+        }
+        // ECOMM-236: con celdas de medida fija, la otra densidad puede tener una celda menos en el borde.
+        const nextGrid = labelGrid(widthMm, heightMm, { gridDensity: next, labelMargin: visibleLabelMargin, cellWidthMm, cellHeightMm });
+        if (nextGrid.columns * nextGrid.rows > MAX_GRID_CELLS) {
+            setFailure(`La densidad ${DENSITY_NAMES[next]} tendría ${nextGrid.columns * nextGrid.rows} celdas en esta etiqueta. Elige una más gruesa o achica la etiqueta.`);
+            return;
+        }
+        if (remapped.some(area => area.toColumn >= nextGrid.columns || area.toRow >= nextGrid.rows)) {
+            setFailure('Con esta densidad, un área del borde quedaría fuera de la etiqueta. Muévela una celda hacia adentro o agranda la etiqueta.');
             return;
         }
         setAreas(remapped);
@@ -478,19 +533,23 @@ export function LabelingPage() {
     function resetTemplate() {
         setHistoryKey(key => key + 1);
         setTemplateId(''); setName('Etiqueta de calzado'); setWidthMm(70); setHeightMm(40); setLabelMargin(0); setCutMarks(false); setGridDensity(1); setAreas([]);
+        setCellWidthMm(DEFAULT_CELL_MM); setCellHeightMm(DEFAULT_CELL_MM); setSizeDraft(null); setSizeNotice('');
         setActiveCell({ column: 0, row: 0 }); setSelectionStart(null); setSelectionEnd(null); setSelectedAreaId(''); setMessage(''); setFailure('');
     }
 
     /** ECOMM-179: pulsar una plantilla solo la elige para generar etiquetas; «Editar» abre el editor. */
     function selectTemplate(template: SavedTemplate) {
         const loadedAreas = gridAreasFromDesign(template.design);
-        const settings = JSON.parse(template.design) as { gridDensity?: number; labelMargin?: number; cutMarks?: boolean; objects?: unknown[] };
+        const settings = JSON.parse(template.design) as { gridDensity?: number; labelMargin?: number; cellWidthMm?: number; cellHeightMm?: number; cutMarks?: boolean; objects?: unknown[] };
+        // ECOMM-236: una plantilla anterior conserva la celda de su cuadrícula de 12 × 8; si se agranda, suma celdas de esa medida.
+        const loadedGrid = labelGrid(template.widthMm, template.heightMm, settings);
         const density = settings.gridDensity;
         setHistoryKey(key => key + 1);
         setTemplateId(template.id); setName(template.name); setWidthMm(template.widthMm); setHeightMm(template.heightMm);
         setLabelMargin(typeof settings.labelMargin === 'number' && Number.isFinite(settings.labelMargin) ? Math.max(0, Math.min(settings.labelMargin, Math.min(template.widthMm, template.heightMm) / 2 - 0.5)) : 0);
         setCutMarks(settings.cutMarks === true);
         setGridDensity(density && [1, 2, 3, 4].includes(density) ? density : 1);
+        setCellWidthMm(loadedGrid.baseWidthMm); setCellHeightMm(loadedGrid.baseHeightMm); setSizeDraft(null); setSizeNotice('');
         setAreas(loadedAreas); setActiveCell({ column: 0, row: 0 }); setSelectionStart(null); setSelectionEnd(null); setSelectedAreaId(loadedAreas[0]?.id || '');
         setFailure('');
         setMessage(loadedAreas.length || !settings.objects?.length ? '' : 'Esta plantilla usaba el editor libre anterior. Asígnale nuevamente las áreas en la cuadrícula para actualizarla.');
@@ -521,7 +580,7 @@ export function LabelingPage() {
     function dragArea(point: GridPoint) {
         const move = moving.current;
         if (!move) return;
-        const result = moveArea(areas, move.id, move.start, point.column - move.origin.column, point.row - move.origin.row, COLUMNS * gridDensity, ROWS * gridDensity);
+        const result = moveArea(areas, move.id, move.start, point.column - move.origin.column, point.row - move.origin.row, grid.columns, grid.rows);
         if (!result.bounds) { setMoveNotice(`No se puede mover ahí: ese espacio lo usa «${areaName(result.blockedBy)}».`); return; }
         setMoveNotice('');
         placeArea(move.id, result.bounds);
@@ -530,7 +589,7 @@ export function LabelingPage() {
     /** ECOMM-206: mueve el área elegida una celda con Alt + flechas o con los botones de «Posición». */
     function moveSelectedArea(columns: number, rows: number) {
         if (!selectedArea) return;
-        const result = moveArea(areas, selectedArea.id, selectedArea, columns, rows, COLUMNS * gridDensity, ROWS * gridDensity);
+        const result = moveArea(areas, selectedArea.id, selectedArea, columns, rows, grid.columns, grid.rows);
         if (!result.bounds) { setMoveNotice(`No se puede mover ahí: ese espacio lo usa «${areaName(result.blockedBy)}».`); return; }
         if (sameBounds(result.bounds, selectedArea)) { setMoveNotice('El área ya llegó al borde de la etiqueta.'); return; }
         setMoveNotice('');
@@ -544,8 +603,8 @@ export function LabelingPage() {
     function handleCellKeyDown(event: KeyboardEvent<HTMLButtonElement>, point: GridPoint) {
         // Alt + flechas mueve el área elegida: lo atiende el editor.
         if (event.altKey && ARROW_STEPS[event.key]) return;
-        const totalCols = COLUMNS * gridDensity;
-        const totalRows = ROWS * gridDensity;
+        const totalCols = grid.columns;
+        const totalRows = grid.rows;
         let nextCol = point.column;
         let nextRow = point.row;
         if (event.key === 'ArrowRight') nextCol = Math.min(totalCols - 1, point.column + 1);
@@ -585,7 +644,7 @@ export function LabelingPage() {
         }
         const id = `area-${Date.now()}`;
         // ECOMM-206: el código de barras y el texto se giran solos en un área más alta que ancha.
-        const rotation = automaticRotation(area, boundsSize(selectedRange, widthMm, heightMm, COLUMNS * gridDensity, ROWS * gridDensity, visibleLabelMargin));
+        const rotation = automaticRotation(area, cellsSize(selectedRange, grid));
         const placed = { id, ...selectedRange, ...area, rotation } as GridArea;
         // ECOMM-217: un área chica para el código de barras crece hasta el mínimo legible, si tiene espacio libre.
         const bounds = area.kind === 'field' && area.field === BARCODE_FIELD ? readableBounds(placed) : null;
@@ -599,7 +658,7 @@ export function LabelingPage() {
 
     /** ECOMM-217: celdas del área del código de barras con el mínimo legible; `null` si no hay espacio libre. */
     function readableBounds(area: GridArea) {
-        return readableBarcodeBounds(area, areas.filter(other => other.id !== area.id), { widthMm, heightMm }, COLUMNS * gridDensity, ROWS * gridDensity, visibleLabelMargin);
+        return readableBarcodeBounds(area, areas.filter(other => other.id !== area.id), { widthMm, heightMm }, grid.columns, grid.rows, visibleLabelMargin, { widthMm: grid.cellWidthMm, heightMm: grid.cellHeightMm });
     }
 
     function growSelectedBarcode() {
@@ -679,7 +738,7 @@ export function LabelingPage() {
         if (!hasBarcode) throw new Error(BARCODE_REQUIRED_MESSAGE);
         if (!printing && barcodeSize.error) throw new Error(barcodeSize.error);
         if (areas.some(area => area.kind === 'field' && area.field === 'qrLink' && !validLabelLink(area.link))) throw new Error('Escribe un enlace https para el QR de un enlace.');
-        return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, widthMm, heightMm, gridDensity, labelMargin, cutMarks) };
+        return { name: name.trim(), widthMm, heightMm, design: createDesign(areas, grid, cutMarks) };
     }
 
     /** Lleva a la variable obligatoria: abre la columna izquierda en «Variables» con el grupo «Códigos» desplegado. */
@@ -870,16 +929,35 @@ export function LabelingPage() {
                         <section className="space-y-3 rounded-md border p-3" data-label-properties>
                             <h2 className="font-medium">Propiedades de la etiqueta</h2>
                             <label className="block text-xs">Nombre<input value={name} onChange={event => setName(event.target.value)} maxLength={100} className="mt-1 h-9 w-full rounded-md border bg-background px-2" /></label>
-                            <div className="grid grid-cols-3 gap-2">
-                                <label className="min-w-0 text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" type="number" min="20" max="200" value={widthMm} onChange={event => setWidthMm(Number(event.target.value))} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" /></label>
-                                <label className="min-w-0 text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" type="number" min="15" max="287" value={heightMm} onChange={event => setHeightMm(Number(event.target.value))} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" /></label>
-                                <label className="min-w-0 text-xs">Margen<input aria-label="Margen de la etiqueta en unidades" type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => setLabelMargin(Math.max(0, Math.min(Math.min(widthMm, heightMm) / 2 - 0.5, Number(event.target.value) || 0)))} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" /></label>
+                            {/* ECOMM-236: tamaños usuales; el que coincide con la medida actual queda marcado. */}
+                            <div className="space-y-1">
+                                <p id="label-size-presets" className="text-xs">Tamaño predefinido</p>
+                                <div role="group" aria-labelledby="label-size-presets" className="grid grid-cols-5 gap-1.5" data-label-size-presets>
+                                    {LABEL_SIZE_PRESETS.map(preset => {
+                                        const active = widthMm === preset.widthMm && heightMm === preset.heightMm;
+                                        return <Button key={preset.key} type="button" size="sm" variant={active ? 'default' : 'outline'} aria-pressed={active} aria-label={`${preset.key}: ${preset.widthMm} × ${preset.heightMm} unidades`} onClick={() => applyPreset(preset)} className="h-auto min-h-11 min-w-0 flex-col gap-0 px-1 py-1" data-label-size-preset={preset.key}>
+                                            <span className="text-sm font-semibold leading-tight">{preset.key}</span>
+                                            <span className="text-[10px] font-normal leading-tight tabular-nums">{preset.widthMm}×{preset.heightMm}</span>
+                                        </Button>;
+                                    })}
+                                </div>
                             </div>
+                            <div className="grid grid-cols-3 items-start gap-2">
+                                <label className="min-w-0 text-xs">Ancho<input aria-label="Ancho de la etiqueta en unidades" aria-describedby="label-size-hint" type="number" min={LABEL_WIDTH_RANGE.min} max={LABEL_WIDTH_RANGE.max} value={sizeDraft?.width ?? widthMm} onChange={event => typeSize('width', event.target.value)} onBlur={commitSize} onKeyDown={event => { if (event.key === 'Enter') commitSize(); }} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" data-label-width /></label>
+                                <label className="min-w-0 text-xs">Alto<input aria-label="Alto de la etiqueta en unidades" aria-describedby="label-size-hint" type="number" min={LABEL_HEIGHT_RANGE.min} max={LABEL_HEIGHT_RANGE.max} value={sizeDraft?.height ?? heightMm} onChange={event => typeSize('height', event.target.value)} onBlur={commitSize} onKeyDown={event => { if (event.key === 'Enter') commitSize(); }} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" data-label-height /></label>
+                                <label className="min-w-0 text-xs">Margen<input aria-label="Margen de la etiqueta en unidades" type="number" min="0" max={Math.max(0, Math.min(widthMm, heightMm) / 2 - 0.5)} step="0.5" value={labelMargin} onChange={event => changeMargin(Number(event.target.value))} className="mt-1 h-9 w-full min-w-0 rounded-md border bg-background px-2" /></label>
+                            </div>
+                            <p id="label-size-hint" className="text-xs text-muted-foreground" data-label-grid-size>Cuadrícula de {grid.columns} × {grid.rows} celdas de {units(grid.cellWidthMm)} × {units(grid.cellHeightMm)} unidades. Al cambiar el ancho o el alto se agregan o quitan celdas; las áreas conservan su tamaño.</p>
+                            {sizeNotice && <p role="status" className="text-xs text-destructive" data-label-size-notice>{sizeNotice}</p>}
                             <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs" data-cut-marks><Switch checked={cutMarks} onCheckedChange={(value: boolean) => setCutMarks(value)} />Cruces de corte</label>
                             <div className="space-y-2 border-t pt-3" data-label-areas>
                                 <h3 className="font-medium">Áreas de la etiqueta</h3>
                                 <p className="text-xs text-muted-foreground">Arrastra sobre las celdas del lienzo para seleccionar un área y elige qué variable la ocupa en la pestaña <button type="button" className="underline underline-offset-2" onClick={() => setLeftTab('VARIABLES')}>Variables</button>.</p>
-                                <label className="block text-xs">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2"><option value={1}>Normal · 12 × 8</option><option value={2}>Fina · 24 × 16</option><option value={3}>Muy fina · 36 × 24</option><option value={4}>Máxima · 48 × 32</option></select></label>
+                                <label className="block text-xs">Densidad de cuadrícula<select value={gridDensity} onChange={event => changeDensity(Number(event.target.value))} className="mt-1 h-9 w-full rounded-md border bg-background px-2">{GRID_DENSITIES.map(density => {
+                                    const option = labelGrid(widthMm, heightMm, { gridDensity: density, labelMargin: visibleLabelMargin, cellWidthMm, cellHeightMm });
+                                    const tooMany = option.columns * option.rows > MAX_GRID_CELLS;
+                                    return <option key={density} value={density} disabled={tooMany && density !== gridDensity}>{DENSITY_NAMES[density]} · {option.columns} × {option.rows}{tooMany ? ' · demasiadas celdas para esta medida' : ''}</option>;
+                                })}</select></label>
                             </div>
                         </section>
                             </TabsContent>
@@ -945,23 +1023,22 @@ export function LabelingPage() {
                             </div>
                         </div>
                         <div ref={setViewportElement} className="min-h-[18rem] flex-1 overflow-auto rounded-md border bg-slate-100 p-4 lg:min-h-0" data-label-canvas-viewport>
-                            <div ref={element => { labelCanvas.current = element; setCanvasElement(element); }} className="relative mx-auto bg-white shadow" style={{ width: fitWidth ? `${Math.round(fitWidth * zoom / 100)}px` : '100%', aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>{renderedLabel && <img src={renderedLabel} alt="Vista previa de la etiqueta" className="pointer-events-none absolute inset-0 h-full w-full" />}<div ref={gridRef} role="grid" aria-label="Cuadrícula de áreas de la etiqueta" className="absolute grid select-none" data-moving={movingId || undefined} style={{ touchAction: 'none', cursor: movingId ? 'grabbing' : undefined, left: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, right: `${visibleLabelMargin / Math.max(1, widthMm) * 100}%`, top: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, bottom: `${visibleLabelMargin / Math.max(1, heightMm) * 100}%`, gridTemplateColumns: `repeat(${COLUMNS * gridDensity}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS * gridDensity}, minmax(0, 1fr))` }} onPointerMove={event => {
+                            <div ref={element => { labelCanvas.current = element; setCanvasElement(element); }} className="relative mx-auto bg-white shadow" style={{ width: fitWidth ? `${Math.round(fitWidth * zoom / 100)}px` : '100%', aspectRatio: `${Math.max(1, widthMm)} / ${Math.max(1, heightMm)}` }}>{renderedLabel && <img src={renderedLabel} alt="Vista previa de la etiqueta" className="pointer-events-none absolute inset-0 h-full w-full" />}<div ref={gridRef} role="grid" aria-label="Cuadrícula de áreas de la etiqueta" className="absolute grid select-none" data-moving={movingId || undefined} style={{ touchAction: 'none', cursor: movingId ? 'grabbing' : undefined, left: `${grid.leftMm / Math.max(1, widthMm) * 100}%`, top: `${grid.topMm / Math.max(1, heightMm) * 100}%`, width: `${grid.columns * grid.cellWidthMm / Math.max(1, widthMm) * 100}%`, height: `${grid.rows * grid.cellHeightMm / Math.max(1, heightMm) * 100}%`, gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }} onPointerMove={event => {
                             if (!dragging && !moving.current) return;
                             const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-grid-cell]');
                             if (!target?.dataset.col || !target.dataset.row) return;
                             const point = { column: Number(target.dataset.col), row: Number(target.dataset.row) };
                             if (moving.current) dragArea(point); else extendSelection(point);
                         }}>
-                        {Array.from({ length: COLUMNS * ROWS * gridDensity * gridDensity }, (_, index) => {
-                            const point = { column: index % (COLUMNS * gridDensity), row: Math.floor(index / (COLUMNS * gridDensity)) };
+                        {Array.from({ length: grid.columns * grid.rows }, (_, index) => {
+                            const point = { column: index % grid.columns, row: Math.floor(index / grid.columns) };
                             const area = areas.find(value => contains(value, point));
                             const isSelected = selectedRange && contains(selectedRange, point);
                             return <button key={index} type="button" data-grid-cell data-col={point.column} data-row={point.row} tabIndex={activeCell.column === point.column && activeCell.row === point.row ? 0 : -1} aria-label={`Columna ${point.column + 1}, fila ${point.row + 1}${area ? ` · ${areaName(area)}` : ''}`} title={area ? areaName(area) : undefined} onPointerDown={event => { event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); setActiveCell(point); startSelection(point, true); }} onPointerEnter={() => extendSelection(point)} onKeyDown={event => handleCellKeyDown(event, point)} style={{ gridColumn: point.column + 1, gridRow: point.row + 1 }} className={`z-10 ${area && !movingId ? 'cursor-grab' : ''} ${!area ? `border border-slate-200/70 ${point.column % gridDensity === 0 ? 'border-l-slate-400/70' : ''} ${point.row % gridDensity === 0 ? 'border-t-slate-400/70' : ''}` : ''} ${isSelected && !selectedArea ? (selectionConflict ? 'bg-destructive/25 ring-2 ring-inset ring-destructive' : 'bg-blue-200/30 ring-2 ring-inset ring-primary') : ''}`} />;
                         })}
                         {!renderedLabel && areas.map(area => {
-                            const box = areaContentBox(widthMm * SCALE, heightMm * SCALE, area, area.marginMm, area.paddingMm, gridDensity, visibleLabelMargin);
-                            const outerWidth = (area.toColumn - area.fromColumn + 1) * (widthMm - visibleLabelMargin * 2) * SCALE / (COLUMNS * gridDensity);
-                            const outerHeight = (area.toRow - area.fromRow + 1) * (heightMm - visibleLabelMargin * 2) * SCALE / (ROWS * gridDensity);
+                            const box = areaContentBox(area, area.marginMm, area.paddingMm, grid);
+                            const { outerWidth } = box;
                             const marginPx = Math.max(0, (outerWidth - box.borderWidth) / 2) * canvasScale;
                             const paddingPx = Math.max(0, (box.borderWidth - box.width) / 2) * canvasScale;
                             const sideways = area.rotation === 90 || area.rotation === 270;
@@ -980,7 +1057,7 @@ export function LabelingPage() {
                         })}
                         {/* ECOMM-199: un área sin dato de ejemplo muestra el nombre de su variable en vez de quedar en blanco. */}
                         {renderedLabel && areas.map(area => area.kind === 'field' && missingExample(area.field, example, area.link) ? <div key={`empty-${area.id}`} className="pointer-events-none z-20 flex min-h-0 min-w-0 items-center justify-center overflow-hidden p-0.5 text-center text-[10px] leading-tight text-slate-500" style={{ gridColumn: `${area.fromColumn + 1} / ${area.toColumn + 2}`, gridRow: `${area.fromRow + 1} / ${area.toRow + 2}` }} data-empty-example={area.field}>{FIELD_LABELS[area.field]}</div> : null)}
-                        {selectedArea && <SelectedSpacing area={selectedArea} widthMm={widthMm} heightMm={heightMm} density={gridDensity} labelMargin={visibleLabelMargin} />}
+                        {selectedArea && <SelectedSpacing area={selectedArea} layout={grid} />}
                     </div>{cutMarks && <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible" viewBox={`0 0 ${Math.max(1, widthMm)} ${Math.max(1, heightMm)}`} preserveAspectRatio="none">{[0, Math.max(1, widthMm)].flatMap(x => [0, Math.max(1, heightMm)].map(y => <g key={`${x}-${y}`} stroke="#111827" strokeWidth="0.35"><line x1={x - 1.5} y1={y} x2={x + 1.5} y2={y} /><line x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} /></g>))}</svg>}</div>
                         </div>
                         {/* ECOMM-199: alto fijo. Antes la leyenda aparecía al elegir un área, el lienzo perdía altura y la etiqueta se encogía. */}

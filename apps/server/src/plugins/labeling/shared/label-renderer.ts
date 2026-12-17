@@ -1,7 +1,7 @@
 import { fabric } from 'fabric';
 import bwipjs from 'bwip-js';
 import { BOX_BARCODE_PREVIEW } from '../../shared/box-barcode';
-import { areaContentBox, type AreaGrid } from './area-box';
+import { areaContentBox, labelGrid, type AreaGrid, type GridSettings } from './area-box';
 import { barcodeFit } from './barcode-size';
 import { code128Options, QR_PREVIEW } from './label-symbols';
 import { suggestedLabelSize, type LabelSize } from './sheet-layout';
@@ -124,7 +124,8 @@ function loadImage(url: string) {
     });
 }
 
-export { areaContentBox } from './area-box';
+export { areaContentBox, cellsSize, DEFAULT_CELL_MM, GRID_DENSITIES, labelGrid } from './area-box';
+export type { GridSettings, LabelGrid } from './area-box';
 
 type ObjectData = {
     field?: string; kind?: string; image?: string; link?: string; contentScale?: number; grid?: AreaGrid;
@@ -203,15 +204,15 @@ async function renderLabelCanvas(draft: LabelTemplateDraft, variant: LabelVarian
     const element = typeof document === 'undefined' ? null : document.createElement('canvas');
     const canvas = new fabric.StaticCanvas(element, { width, height, backgroundColor: '#fff', renderOnAddRemove: false });
     try {
-        const design = JSON.parse(draft.design) as { gridDensity?: number; labelMargin?: number };
-        const density = [1, 2, 3, 4].includes(design.gridDensity ?? 1) ? design.gridDensity ?? 1 : 1;
-        const labelMargin = typeof design.labelMargin === 'number' && Number.isFinite(design.labelMargin) ? Math.max(0, Math.min(design.labelMargin, Math.min(draft.widthMm, draft.heightMm) / 2 - 0.5)) : 0;
+        const design = JSON.parse(draft.design) as GridSettings;
+        // ECOMM-236: celdas de medida fija; un diseño anterior conserva su cuadrícula de 12 × 8.
+        const layout = labelGrid(draft.widthMm, draft.heightMm, design);
         await new Promise<void>(resolve => canvas.loadFromJSON(design, () => resolve()));
         const fields = labelFields(variant);
         for (const object of [...canvas.getObjects()]) {
             const data = (object as fabric.Object & { data?: ObjectData }).data;
             const field = data?.field;
-            const box = data?.grid ? areaContentBox(width, height, data.grid, data.paddingMm === undefined ? 0 : data.marginMm ?? 0, data.paddingMm ?? data.marginMm ?? 0, density, labelMargin) : null;
+            const box = data?.grid ? areaContentBox(data.grid, data.paddingMm === undefined ? 0 : data.marginMm ?? 0, data.paddingMm ?? data.marginMm ?? 0, layout) : null;
             const rotation = data?.rotation === 90 || data?.rotation === 180 || data?.rotation === 270 ? data.rotation : 0;
             const sideways = rotation === 90 || rotation === 270;
             if (field === 'color' && box && object instanceof fabric.Textbox) {

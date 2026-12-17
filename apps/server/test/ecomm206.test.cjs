@@ -66,13 +66,13 @@ test('ECOMM-206: el lienzo arrastra áreas, Alt + flechas y los botones de «Pos
     assert.match(page, /startSelection\(point, true\)/, 'presionar con el mouse empieza el arrastre');
     assert.match(page, /moving\.current = area && fromPointer \?/);
     assert.match(page, /if \(moving\.current\) dragArea\(point\); else extendSelection\(point\);/);
-    assert.match(page, /const result = moveArea\(areas, move\.id, move\.start, point\.column - move\.origin\.column, point\.row - move\.origin\.row, COLUMNS \* gridDensity, ROWS \* gridDensity\);/);
+    assert.match(page, /const result = moveArea\(areas, move\.id, move\.start, point\.column - move\.origin\.column, point\.row - move\.origin\.row, grid\.columns, grid\.rows\);/, 'ECOMM-236: el total de celdas sale de la cuadrícula de la etiqueta');
     assert.match(page, /No se puede mover ahí: ese espacio lo usa «\$\{areaName\(result\.blockedBy\)\}»\./);
     assert.match(page, /const finishSelection = \(\) => \{ setDragging\(false\); moving\.current = null; setMovingId\(''\); \};/);
     assert.match(page, /event\.altKey && selectedAreaId && ARROW_STEPS\[event\.key\]/);
     assert.match(page, /if \(event\.altKey && ARROW_STEPS\[event\.key\]\) return;/, 'la celda deja pasar Alt + flechas');
     assert.match(page, /onMoveSelectedArea=\{moveSelectedArea\}/);
-    assert.match(page, /const rotation = automaticRotation\(area, boundsSize\(selectedRange, widthMm, heightMm, COLUMNS \* gridDensity, ROWS \* gridDensity, visibleLabelMargin\)\);/);
+    assert.match(page, /const rotation = automaticRotation\(area, cellsSize\(selectedRange, grid\)\);/, 'ECOMM-236: medida física de las celdas elegidas');
     const inspector = read('src/plugins/labeling/dashboard/components/area-inspector.tsx');
     for (const label of ['Mover a la izquierda', 'Mover arriba', 'Mover abajo', 'Mover a la derecha']) assert.ok(inspector.includes(`'${label}'`), label);
 });
