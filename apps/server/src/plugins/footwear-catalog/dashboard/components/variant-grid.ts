@@ -7,7 +7,7 @@ export * from '../../../shared/variant-grid';
 export type PriceRules = {
     precioBase?: number | null;
     margenGanancia?: number | null;
-    ajustesRangoTalla?: Array<{ rangoTalla?: string | null; ajuste?: number | null } | null> | null;
+    ajustesRangoTalla?: Array<{ rangoTalla?: string | null; ajuste?: number | null; factorMaterial?: unknown } | null> | null;
     ajustesCapellada?: Array<{ capellada?: string | null; ajuste?: number | null } | null> | null;
     ajustesSuela?: Array<{ suela?: string | null; ajuste?: number | null } | null> | null;
     extrasPrecio?: Array<{ ajuste?: number | null } | null> | null;
@@ -27,13 +27,38 @@ export function priceBreakdown(cost: number, marginBasis: number, ratePercent: n
     return { cost, net, tax: pvp - net, pvp };
 }
 
-/** Costo de una configuración: base + ajuste de rango, capellada y suela + extras. En centavos. */
+/**
+ * ECOMM-238: porcentaje de material de un rango de talla, en centésimas de punto (10000 = 100 %). Sin dato vale 100 %,
+ * así los productos anteriores conservan sus precios. Los límites también los revisa el servidor (catalog-custom-fields.ts).
+ */
+export const MATERIAL_FULL = 10000;
+export const MATERIAL_LIMITS = { min: 1000, max: 30000 } as const;
+
+/** Partes de una configuración, en centavos; `materialFactor` en centésimas de punto. */
+export type CostParts = { base: number; rangeAdjustment: number; materialFactor: number; upper: number; sole: number; extras: number };
+
+/**
+ * Costo de una configuración: base + ajuste fijo del rango + (capellada + suela) × porcentaje de material del rango +
+ * extras. ECOMM-238: el porcentaje solo escala la capellada y la suela, que son lo que crece con la talla; el material
+ * escalado se redondea al centavo.
+ */
+export function configurationCost(parts: CostParts): number {
+    const material = Math.round((parts.upper + parts.sole) * parts.materialFactor / MATERIAL_FULL);
+    return parts.base + parts.rangeAdjustment + material + parts.extras;
+}
+
+/** Costo de una configuración según las reglas de la ficha. En centavos. */
 export function variantCost(rules: PriceRules, choice: { range?: string; upper: string; sole: string }): number {
-    const range = rules.ajustesRangoTalla?.find(item => item?.rangoTalla === choice.range)?.ajuste ?? 0;
-    const upper = rules.ajustesCapellada?.find(item => item?.capellada === choice.upper)?.ajuste ?? 0;
-    const sole = rules.ajustesSuela?.find(item => item?.suela === choice.sole)?.ajuste ?? 0;
-    const extras = rules.extrasPrecio?.reduce((total, item) => total + (item?.ajuste ?? 0), 0) ?? 0;
-    return (rules.precioBase ?? 0) + range + upper + sole + extras;
+    const range = rules.ajustesRangoTalla?.find(item => item?.rangoTalla === choice.range);
+    return configurationCost({
+        base: rules.precioBase ?? 0,
+        rangeAdjustment: range?.ajuste ?? 0,
+        // El tipo generado de la consulta puede no conocer el campo todavía: se acepta solo un número.
+        materialFactor: typeof range?.factorMaterial === 'number' ? range.factorMaterial : MATERIAL_FULL,
+        upper: rules.ajustesCapellada?.find(item => item?.capellada === choice.upper)?.ajuste ?? 0,
+        sole: rules.ajustesSuela?.find(item => item?.suela === choice.sole)?.ajuste ?? 0,
+        extras: rules.extrasPrecio?.reduce((total, item) => total + (item?.ajuste ?? 0), 0) ?? 0,
+    });
 }
 
 /**
