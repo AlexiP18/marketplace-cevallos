@@ -34,7 +34,7 @@ export const colorOptionsDocument = graphql(`
             name
             customFields {
                 codigo rangoTallas capellada suela precioBase margenGanancia
-                ajustesRangoTalla { rangoTalla ajuste factorMaterial }
+                ajustesRangoTalla { rangoTalla ajuste }
                 ajustesCapellada { capellada ajuste }
                 ajustesSuela { suela ajuste }
                 extrasPrecio { nombre ajuste }

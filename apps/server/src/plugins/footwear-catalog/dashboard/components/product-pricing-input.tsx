@@ -8,14 +8,13 @@ import { sortPriceRows } from './price-sort';
 import { DecimalCentsInput, PriceAdjustedMultiInput, ProductBasePriceInput } from './price-adjusted-multi-input';
 import { useWorkshopVocabulary, WorkshopVocabularyManager } from './workshop-vocabulary';
 import { usePriceTax } from './price-tax';
-import { configurationKey, configurationPrice, MATERIAL_FULL, type ManualPrice, type PriceRules } from './variant-grid';
+import { configurationKey, configurationPrice, type ManualPrice, type PriceRules } from './variant-grid';
 import { ManualPricesBar, money, PriceCell, ScrollTable, type CellPrice, VariantPriceSync } from './price-table';
 import { Link } from '@tanstack/react-router';
 
 type Extra = { nombre: string; ajuste: number };
-type Adjustment = { ajuste?: number; factorMaterial?: number | null; rangoTalla?: string; capellada?: string; suela?: string };
-/** ECOMM-238: `factor` es el porcentaje de material del rango (en centésimas de punto); en capellada y suela no se usa. */
-type PriceOption = { value: string; label: string; amount: number; factor: number };
+type Adjustment = { ajuste?: number; rangoTalla?: string; capellada?: string; suela?: string };
+type PriceOption = { value: string; label: string; amount: number };
 type PriceHeader = 'rangoTallas' | 'capellada' | 'suela';
 
 type SortState = { header: PriceHeader; column: number; direction: 'asc' | 'desc' } | null;
@@ -86,11 +85,12 @@ export function ProductPricingBlock({ context }: { context?: { entity?: { id?: s
         const config = fields[field];
         const selected = form.watch(`${prefix}.${field}`) as string[] | undefined;
         const adjustments = (form.watch(`${prefix}.${config.adjustmentsField}`) as Adjustment[] | undefined) ?? [];
-        const options = optionsFor(field, vocabulary, selected).filter(option => selected?.includes(option.value)).map(option => {
-            const saved = adjustments.find(item => item[config.optionField] === option.value);
-            return { value: option.value, label: option.label, amount: saved?.ajuste ?? 0, factor: field === 'rangoTallas' ? saved?.factorMaterial ?? MATERIAL_FULL : MATERIAL_FULL };
-        });
-        return options.length ? options : [{ value: 'sin-ajuste', label: 'Sin ajuste', amount: 0, factor: MATERIAL_FULL }];
+        const options = optionsFor(field, vocabulary, selected).filter(option => selected?.includes(option.value)).map(option => ({
+            value: option.value,
+            label: option.label,
+            amount: adjustments.find(item => item[config.optionField] === option.value)?.ajuste ?? 0,
+        }));
+        return options.length ? options : [{ value: 'sin-ajuste', label: 'Sin ajuste', amount: 0 }];
     };
     const rangePrices = selectedAdjustments('rangoTallas');
     const upperPrices = selectedAdjustments('capellada');
@@ -105,8 +105,8 @@ export function ProductPricingBlock({ context }: { context?: { entity?: { id?: s
     const { tax } = usePriceTax();
     const ratePercent = tax?.ratePercent ?? 0;
     const rateText = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(ratePercent);
-    // ECOMM-238 y 239: el mismo cálculo que la variante guardada (pricing.ts): el porcentaje del rango escala capellada y
-    // suela, y un precio manual de la configuración manda sobre la sugerencia de la fórmula.
+    // ECOMM-239: el mismo cálculo que la variante guardada (pricing.ts): un precio manual de la configuración manda sobre
+    // la sugerencia de la fórmula.
     const [cellError, setCellError] = useState('');
     const manualPath = `${prefix}.preciosManuales`;
     const manualPrices: ManualPrice[] = form.watch(manualPath) ?? [];
@@ -124,7 +124,6 @@ export function ProductPricingBlock({ context }: { context?: { entity?: { id?: s
         form.setValue(manualPath, next, { shouldDirty: true, shouldValidate: true });
         setCellError('');
     };
-    const percentText = (basis: number) => new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(basis / 100);
     const active = priceOf(activeRange, activeUpper, activeSole);
     const visibleManual = rangePrices.reduce((total, range) => total + upperPrices.reduce((sum, upper) => sum + solePrices.filter(sole => priceOf(range, upper, sole).manual).length, 0), 0);
     const columnsByHeader: Record<PriceHeader, PriceOption[]> = { rangoTallas: rangePrices, capellada: upperPrices, suela: solePrices };
@@ -144,7 +143,7 @@ export function ProductPricingBlock({ context }: { context?: { entity?: { id?: s
             <h3 id={`pricing-${field}`} className="text-sm font-medium">{fields[field].title}<RequiredMark /></h3>
             <WorkshopVocabularyManager kind={fields[field].kind} disabled={disabled} />
         </div>
-        <PriceAdjustedMultiInput {...fieldProps(field)} materialFactor={field === 'rangoTallas'} />
+        <PriceAdjustedMultiInput {...fieldProps(field)} />
         <MissingHint show={missing.has(field)}>{MISSING_TEXT[field]}</MissingHint>
         {field === 'rangoTallas' && <p className="mt-2 text-xs text-muted-foreground" data-size-chart-hint>
             Cada rango tiene su bloque en <Link to="/my-size-chart" className="font-medium text-foreground underline underline-offset-4">Tabla de tallas</Link>: si creas un rango nuevo, carga ahí cuánto mide cada número para que los compradores elijan bien.
@@ -281,7 +280,7 @@ export function ProductPricingBlock({ context }: { context?: { entity?: { id?: s
                                 </div>
                             </div>
                             <dl className="grid gap-3 rounded-md border bg-muted/30 px-4 py-3 text-sm sm:grid-cols-4" data-price-breakdown>
-                                <div><dt className="text-muted-foreground">Costo{activeRange.factor !== MATERIAL_FULL && <span className="text-xs" data-material-factor-applied> (material al {percentText(activeRange.factor)} %)</span>}</dt><dd className="font-medium tabular-nums">{money(active.cost)}</dd></div>
+                                <div><dt className="text-muted-foreground">Costo</dt><dd className="font-medium tabular-nums">{money(active.cost)}</dd></div>
                                 <div><dt className="text-muted-foreground">Precio sin IVA <span className="text-xs">{active.manual
                                     ? `(sale del PVP manual; ${active.net >= active.cost ? `ganancia ${money(active.net - active.cost)}` : `pérdida ${money(active.cost - active.net)}`} sobre el costo)`
                                     : `(costo + ${new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(margin / 100)} %)`}</span></dt><dd className={`font-medium tabular-nums ${active.net < active.cost ? 'text-destructive' : ''}`}>{money(active.net)}</dd></div>
