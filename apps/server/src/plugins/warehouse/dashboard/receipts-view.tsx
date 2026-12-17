@@ -2,7 +2,8 @@ import { Button, PermissionGuard, Tabs, TabsContent, TabsList, TabsTrigger, useC
 import { Boxes, ScanLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MoveBoxes } from './move-boxes';
-import { RecentReceiptsCard, SerializationCard } from './pair-operations';
+import { RecentReceiptsCard } from './pair-operations';
+import { SerializationCard } from './serialization-card';
 import { pendingOrders, type PendingReception } from './pending-reception';
 import { PendingReceptionPanel } from './pending-reception-panel';
 import { ShelvesPanel } from './shelves-panel';
