@@ -1,54 +1,33 @@
-import {ArrowRight} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
-import {PageHero, type PageHeroStat} from '@/components/page-hero';
-import {FluidExpandingGrid, type FluidGridItem} from '@/components/ui/fluid-expanding-grid';
 import {Link} from '@/platform/i18n/navigation';
-import {Price} from '@/features/pricing/price';
-import {collectionTheme} from './collection-icon';
-import {categoryKey, isRootCategory} from './collection-facts';
-import type {CollectionHeroData} from './data';
+import {priceText} from '@/features/pricing/price-text';
+import {categoryKey} from './collection-facts';
+import {getCollectionRack, type CollectionHeroData} from './data';
+import {BandTrail, RackBand} from './rack-band';
 
 /**
- * Encabezado de una categoría (ECOMM-88): ícono y color de la categoría, presentación, cifras del catálogo
- * (modelos, tallas, precio desde), subcategorías con modelos y fotos de muestra. Sin modelos todavía, invita a
- * recorrer el catálogo en lugar de mostrar cifras vacías. ECOMM-244: las fotos de muestra van en una galería que amplía
- * la elegida a todo el ancho de su fila.
+ * Encabezado de una categoría (ECOMM-245): su nombre y un zapato por estilo en la misma percha, y una oración con
+ * cuántos modelos hay, en qué tallas y desde qué precio. Una subcategoría muestra la percha de su categoría con el
+ * estilo actual marcado. Sin modelos todavía, invita a ver todo el calzado en lugar de mostrar cifras vacías.
  */
 export async function CollectionHero({slug, hero, locale}: {slug: string; hero: CollectionHeroData; locale: string}) {
     const t = await getTranslations({locale, namespace: 'Collection'});
-    const {icon, accent} = collectionTheme(slug);
     const key = categoryKey(slug);
-    const description = isRootCategory(slug) && key ? t(`hero.taglines.${key}`) : hero.description;
-    const stats: PageHeroStat[] = hero.models ? [
-        {label: t('hero.models', {count: hero.models}), value: hero.models},
-        ...(hero.sizes ? [{label: t('hero.sizes'), value: hero.sizes.min === hero.sizes.max ? hero.sizes.min : `${hero.sizes.min}–${hero.sizes.max}`}] : []),
-        ...(hero.lowestPrice !== null ? [{label: t('hero.from'), value: <Price value={hero.lowestPrice} currencyCode={hero.currencyCode}/>}] : []),
-    ] : [];
-    const gallery: FluidGridItem[] = hero.samples.map(sample => ({
-        id: sample.id, title: sample.name, href: `/product/${sample.slug}`, media: {kind: 'photo', src: sample.image},
-        subtitle: sample.price !== null ? <>{t('hero.from')} <Price value={sample.price} currencyCode={sample.currencyCode}/></> : undefined,
-        expandLabel: t('hero.expand', {name: sample.name}), linkLabel: t('hero.view', {name: sample.name}),
-    }));
+    const rack = hero.parent || hero.models ? await getCollectionRack(hero.parent?.slug ?? slug, locale).catch(() => []) : [];
+    const price = hero.lowestPrice !== null ? priceText(locale, hero.lowestPrice, hero.currencyCode) : null;
+    const facts = !price ? t('hero.modelCount', {count: hero.models})
+        : !hero.sizes ? t('hero.factsPlain', {count: hero.models, price})
+            : hero.sizes.min === hero.sizes.max ? t('hero.factsOneSize', {count: hero.models, size: hero.sizes.min, price})
+                : t('hero.facts', {count: hero.models, min: hero.sizes.min, max: hero.sizes.max, price});
 
-    return <PageHero id="collection-title" eyebrow={t('hero.eyebrow')} title={hero.name} description={description} icon={icon} accent={accent} stats={stats}
-                     aside={gallery.length ? <FluidExpandingGrid id={`collection-${slug}`} items={gallery} label={t('hero.gallery')}/> : undefined}>
-        {hero.models === 0 && <div className="max-w-xl">
-            <p className="text-sm text-white/80">{t('hero.empty')}</p>
-            <Link href="/search" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-[#F3E4D8]">
-                {t('hero.emptyCta')}<ArrowRight className="size-4" aria-hidden="true"/>
-            </Link>
-        </div>}
-        {hero.subcategories.length > 0 && <nav aria-label={t('hero.explore')}>
-            <p className="text-xs font-semibold uppercase tracking-wider text-white/60">{t('hero.explore')}</p>
-            <ul className="mt-2 flex flex-wrap gap-2">
-                {hero.subcategories.map(sub => <li key={sub.slug}>
-                    <Link href={`/collection/${sub.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/5 py-1.5 pl-4 pr-1.5 text-sm font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-[#0F172A]">
-                        {sub.label}
-                        <span className="grid min-w-7 place-items-center rounded-full bg-white/15 px-2 py-0.5 text-xs tabular-nums" aria-hidden="true">{sub.count}</span>
-                        <span className="sr-only">{t('hero.modelCount', {count: sub.count})}</span>
-                    </Link>
-                </li>)}
-            </ul>
-        </nav>}
-    </PageHero>;
+    return <RackBand id="collection-title" paper={key ?? 'catalog'} title={hero.name}
+                     trail={<BandTrail current={hero.name} steps={[{label: t('home'), href: '/'}, ...(hero.parent ? [{label: hero.parent.name, href: `/collection/${hero.parent.slug}`}] : [])]}/>}
+                     navLabel={t('hero.styles', {name: hero.parent?.name ?? hero.name})}
+                     items={rack.map(item => ({href: `/collection/${item.slug}`, label: item.label, detail: t('hero.modelCount', {count: item.count}), photo: item.photo, current: item.slug === slug}))}>
+        {hero.models ? <p>{facts}</p> : <>
+            <p>{t('hero.empty')}</p>
+            <p className="mt-2"><Link href="/search" className="band-link">{t('hero.emptyCta')}</Link></p>
+        </>}
+        {!key && hero.description && <p className="mt-2">{hero.description}</p>}
+    </RackBand>;
 }

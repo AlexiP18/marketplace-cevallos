@@ -51,7 +51,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
             {activeOrder.lines.map((line) => (
                 <div
                     key={line.id}
-                    className="flex flex-col sm:flex-row gap-4 p-4 first:rounded-t-xl last:rounded-b-xl border-x first:border-t last:border-b bg-card transition-colors duration-200 hover:bg-muted/30"
+                    className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 p-4 sm:flex sm:gap-4 first:rounded-t-xl last:rounded-b-xl border-x first:border-t last:border-b bg-card transition-colors duration-200 hover:bg-muted/30"
                 >
                     {line.productVariant.product.featuredAsset && (
                         <Link
@@ -63,12 +63,13 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                 alt={line.productVariant.name}
                                 width={120}
                                 height={120}
-                                className="rounded-xl object-contain bg-white p-2 w-full sm:w-[120px] h-[120px]"
+                                className="size-20 rounded-xl object-contain bg-white p-1.5 sm:size-[120px] sm:p-2"
                             />
                         </Link>
                     )}
 
-                    <div className="flex-grow min-w-0">
+                    <div className="contents sm:block sm:flex-grow sm:min-w-0">
+                        <div className={line.productVariant.product.featuredAsset ? 'min-w-0' : 'col-span-2 min-w-0'}>
                         <Link
                             href={`/product/${line.productVariant.product.slug}`}
                             className="font-semibold hover:underline block"
@@ -80,14 +81,15 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                 {line.productVariant.name}
                             </p>
                         )}
-                        <p className="text-sm text-muted-foreground mt-1">
+                        <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere] sm:text-sm">
                             {t('sku', {sku: line.productVariant.sku})}
                         </p>
-                        <p className="text-sm text-muted-foreground mt-2 sm:hidden">
+                        <p className="text-sm text-muted-foreground mt-1 sm:hidden">
                             <Price value={line.unitPriceWithTax} currencyCode={activeOrder.currencyCode}/> {t('each')}
                         </p>
+                        </div>
 
-                        <div className="flex items-center gap-3 mt-4">
+                        <div className="col-span-2 flex items-center gap-2 sm:mt-4 sm:gap-3">
                             <div className="flex items-center gap-1 border rounded-full bg-muted/50">
                                 <CartMutation
                                     action={async () => {
@@ -107,7 +109,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                                     </Button>
                                 </CartMutation>
 
-                                <span className="w-10 text-center font-semibold tabular-nums transition-all duration-200">{line.quantity}</span>
+                                <span className="w-8 text-center font-semibold tabular-nums transition-all duration-200 sm:w-10">{line.quantity}</span>
 
                                 <CartMutation
                                     action={async () => {
@@ -145,7 +147,7 @@ export async function CartItems({activeOrder}: { activeOrder: ActiveOrder | null
                             </CartMutation>
 
                             <div className="sm:hidden ml-auto">
-                                <p className="font-semibold text-lg">
+                                <p className="whitespace-nowrap text-base font-semibold tabular-nums">
                                     <Price value={line.linePriceWithTax}
                                            currencyCode={activeOrder.currencyCode}/>
                                 </p>

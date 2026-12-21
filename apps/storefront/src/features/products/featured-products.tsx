@@ -12,6 +12,7 @@ import {getActiveCampaigns} from '@/features/campaigns/data';
 import {campaignsByWorkshop} from '@/features/campaigns/pricing';
 import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller/workshops/data';
 import {getProductCardStock} from './product-data';
+import {getShoePhoto} from './shoe-photos';
 import {preconnect} from 'react-dom';
 import {readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
@@ -48,7 +49,7 @@ async function getFeaturedCollectionProducts(currencyCode: string) {
 
 /**
  * ECOMM-227: hasta 30 modelos con foto para la rueda del inicio. El grupo va en caché; el navegador lo baraja en cada
- * carga. La foto se pide cuadrada y entera (`mode=resize`) en WebP.
+ * carga. La foto se pide cuadrada y entera (`mode=resize`) en WebP. ECOMM-245: un modelo cuya foto no carga no entra.
  */
 export async function getHeroWheelProducts(currencyCode: string) {
     'use cache'
@@ -59,9 +60,13 @@ export async function getHeroWheelProducts(currencyCode: string) {
     cacheTag('products');
 
     const result = await query(FeaturedProductsQuery, {input: {take: 30, skip: 0, groupByProduct: true}}, {languageCode: locale, currencyCode});
-    return result.data.search.items.flatMap(item => {
+    const photos = await Promise.all(result.data.search.items.map(item => {
+        const asset = readFragment(ProductCardFragment, item).productAsset;
+        return asset ? getShoePhoto(asset.preview) : null;
+    }));
+    return result.data.search.items.flatMap((item, index) => {
         const product = readFragment(ProductCardFragment, item);
-        if (!product.productAsset) return [];
+        if (!product.productAsset || !photos[index]) return [];
         const image = new URL(product.productAsset.preview);
         image.searchParams.set('w', '480');
         image.searchParams.set('h', '480');

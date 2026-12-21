@@ -1,7 +1,7 @@
 export function ProductGridSkeleton() {
     return (
-        <div className="space-y-8">
-            <div className="flex items-center justify-between">
+        <div className="space-y-4 lg:space-y-8">
+            <div className="flex h-11 items-center justify-between lg:h-9">
                 <div className="h-5 w-32 bg-muted animate-pulse rounded" />
             </div>
 

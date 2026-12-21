@@ -33,9 +33,12 @@ export function NewPasswordInput({value, defaultValue, onChange, className, 'ari
     const analysis = useMemo(() => analysePassword(password), [password]);
     const level = LEVELS[analysis.score];
 
-    // Al limpiar el formulario tras guardar, el medidor también vuelve al inicio.
+    // Al limpiar el formulario tras guardar, el medidor también vuelve al inicio. ECOMM-245: si la contraseña se escribió
+    // antes de que la página terminara de cargar, empieza midiendo esa.
     useEffect(() => {
         const form = root.current?.closest('form');
+        const typed = root.current?.querySelector('input')?.value;
+        if (typed) setInner(typed);
         const reset = () => setInner('');
         form?.addEventListener('reset', reset);
         return () => form?.removeEventListener('reset', reset);

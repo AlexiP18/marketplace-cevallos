@@ -313,10 +313,10 @@ export function ProductInfo({product, searchParams, currencyCode, sizeChart = nu
                                                     const length = isSizeOptionGroup(group.code) ? lengthForSize(sizeChart, option.name) : null;
                                                     return length ? <span className="flex flex-col items-center leading-tight">
                                                         <span>{option.name}</span>
-                                                        <span className="text-[11px] font-normal text-muted-foreground">{t(sizeChart?.isReference ? 'sizeLengthApprox' : 'sizeLength', {length: formatCm(length, locale)})}</span>
+                                                        <span className="text-xs font-normal text-muted-foreground">{t(sizeChart?.isReference ? 'sizeLengthApprox' : 'sizeLength', {length: formatCm(length, locale)})}</span>
                                                     </span> : option.name;
                                                 })()}
-                                                {unavailable && <span id={`${option.id}-unavailable`} className="absolute -top-2 right-1 rounded bg-background px-1 text-[10px] font-semibold uppercase not-italic text-muted-foreground no-underline [text-decoration:none]">
+                                                {unavailable && <span id={`${option.id}-unavailable`} className="absolute -top-2 right-1 rounded bg-background px-1 text-xs font-semibold uppercase not-italic text-muted-foreground no-underline [text-decoration:none]">
                                                     {t('optionUnavailable')}
                                                 </span>}
                                             </Label>

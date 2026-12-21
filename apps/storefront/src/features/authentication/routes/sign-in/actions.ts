@@ -7,33 +7,45 @@ import {setAuthToken} from '@/platform/vendure/auth-token';
 import {redirect} from '@/platform/i18n/navigation';
 import {revalidatePath} from "next/cache";
 import {getLocale, getTranslations} from 'next-intl/server';
+import {formError} from '@/features/authentication/early-submit';
+import type {EarlyError} from '@/features/authentication/early-errors';
 
 export async function loginAction(prevState: { error?: string } | undefined, formData: FormData) {
     const t = await getTranslations('Errors');
     const username = formData.get('username') as string;
     const password = formData.get('password') as string;
     const redirectTo = formData.get('redirectTo') as string | null;
+    // Validate redirectTo is a safe internal path
+    const safeRedirect = redirectTo?.startsWith('/') && !redirectTo.startsWith('//')
+        ? redirectTo
+        : '/';
+    const fail = (code: EarlyError<'signIn'>) => formError('signIn', code, t(code), {redirectTo: safeRedirect === '/' ? null : safeRedirect});
 
-    const result = await mutate(LoginMutation, {
-        username,
-        password,
-    }, { useAuthToken: true });
+    let result;
+    try {
+        result = await mutate(LoginMutation, {
+            username,
+            password,
+        }, { useAuthToken: true });
+    } catch {
+        return fail('unexpectedError');
+    }
 
     const loginResult = result.data.login;
 
     if (loginResult.__typename !== 'CurrentUser') {
         if (loginResult.__typename === 'NotVerifiedError') {
-            return { error: t('verifyEmailFirst') };
+            return fail('verifyEmailFirst');
         }
         // ECOMM-152: con 3 strikes la cuenta está bloqueada; la contraseña era correcta.
         if (loginResult.__typename === 'InvalidCredentialsError' && loginResult.authenticationError === CUSTOMER_BLOCKED_CODE) {
-            return { error: t('accountBlocked') };
+            return fail('accountBlocked');
         }
         // ECOMM-173: el GAD Cevallos suspendió la cuenta al decidir un reporte de un taller.
         if (loginResult.__typename === 'InvalidCredentialsError' && loginResult.authenticationError === CUSTOMER_SUSPENDED_CODE) {
-            return { error: t('accountSuspended') };
+            return fail('accountSuspended');
         }
-        return { error: t('invalidCredentials') };
+        return fail('invalidCredentials');
     }
 
     // Store the token in a cookie if returned
@@ -43,11 +55,6 @@ export async function loginAction(prevState: { error?: string } | undefined, for
 
     const locale = await getLocale();
     revalidatePath(`/${locale}`, 'layout');
-
-    // Validate redirectTo is a safe internal path
-    const safeRedirect = redirectTo?.startsWith('/') && !redirectTo.startsWith('//')
-        ? redirectTo
-        : '/';
 
     redirect({href: safeRedirect, locale});
 }

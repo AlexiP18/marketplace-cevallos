@@ -113,13 +113,200 @@
 @media (min-width: 64rem) { .search-filter-panel { top: calc(var(--header-offset, 9rem) + 1.25rem); max-height: calc(100svh - var(--header-offset, 9rem) - 2.5rem); transition: top .25s ease, max-height .25s ease; } }
 @media (prefers-reduced-motion: reduce) { .header-menubar, .product-gallery, .search-filter-panel { transition: none; } }
 .marketplace-header [data-slot="badge"] { background: #f2c46d; color: #142b39; }
-/* Encabezado destacado de categorías y talleres (ECOMM-88): azul noche, brillo del acento y costura punteada. */
-.page-hero { --hero-accent: #A04018; color: #fff; background: radial-gradient(120% 150% at 100% 0%, color-mix(in oklab, var(--hero-accent) 48%, transparent) 0%, transparent 58%), radial-gradient(80% 120% at 0% 100%, rgb(243 180 140 / .12), transparent 62%), #0F172A; }
-.page-hero::before { content: ""; position: absolute; inset: 10px; border: 1.5px dashed rgb(255 255 255 / .16); border-radius: calc(2rem - 10px); pointer-events: none; }
-.page-hero-eyebrow { font-family: var(--font-jetbrains-mono), monospace; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #F3B48C; }
-.page-hero-badge { display: grid; place-items: center; flex: none; width: 3.5rem; height: 3.5rem; border-radius: 1rem; background: var(--hero-accent); color: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .1), 0 10px 24px rgb(0 0 0 / .25); }
-.page-hero a:focus-visible { outline: 2px solid #F3B48C; outline-offset: 2px; }
-.dark .page-hero { box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+/* ECOMM-245: encabezados de categoría, catálogo y talleres. Una franja de papel de color, el título sobre una línea de
+   tinta y, apoyado en ella, el calzado. En modo oscuro el papel sigue siendo papel, más apagado: la foto de estudio se
+   funde con él al multiplicarse y la tinta conserva su contraste. */
+.paper-band { --paper: #E7E1D4; --ink: #0F172A; --ink-soft: #334155; --foreground: var(--ink); --muted-foreground: var(--ink-soft); --ring: var(--ink); position: relative; overflow-x: clip; background: var(--paper); color: var(--ink); }
+.paper-band[data-paper="men"] { --paper: #EBDDB8; }
+.paper-band[data-paper="women"] { --paper: #F0D3C9; }
+.paper-band[data-paper="kids"] { --paper: #CADDE9; }
+.paper-band[data-paper="baby"] { --paper: #D3E1C6; }
+.paper-band[data-paper="kraft"] { --paper: #E6D3BA; }
+.dark .paper-band { --paper: #C3BCAD; --ink-soft: #1E293B; }
+.dark .paper-band[data-paper="men"] { --paper: #CDBC8F; }
+.dark .paper-band[data-paper="women"] { --paper: #D3ADA0; }
+.dark .paper-band[data-paper="kids"] { --paper: #A2BACA; }
+.dark .paper-band[data-paper="baby"] { --paper: #AEC29C; }
+.dark .paper-band[data-paper="kraft"] { --paper: #C8B090; }
+.paper-band :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+.paper-band ::selection { background: var(--ink); color: var(--paper); }
+/* El tamaño del título sale de su largo, para que «Hombre» y «Primeros pasos» llenen su lugar sin cortarse. */
+.band-title { font-family: var(--font-jakarta), sans-serif; font-weight: 800; line-height: 1; letter-spacing: -.05em; word-spacing: .06em; font-size: clamp(2.125rem, calc((100vw - 2rem) / (var(--chars) * .56)), 4.25rem); overflow-wrap: anywhere; }
+.band-title.band-title-text { font-size: clamp(1.75rem, 6vw, 3rem); letter-spacing: -.035em; line-height: 1.1; }
+.band-title span:first-child { margin-inline-start: var(--bearing); }
+.band-link { display: inline-flex; min-height: 1.75rem; align-items: center; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.band-link:hover { text-decoration-thickness: 2px; }
+/* Percha. Celular: título, oración y una fila de zapatos que se desplaza de lado; el último se corta en el borde de la
+   pantalla y la línea sigue, para mostrar que hay más. */
+.rack { --row: 6.75rem; display: grid; grid-template-columns: minmax(0, 1fr); padding-top: .25rem; }
+.rack-copy { margin-top: .875rem; max-width: 24rem; text-wrap: balance; }
+.rack-nav { grid-area: 3 / 1; margin: .75rem -1rem 0 0; min-width: 0; }
+.rack-line { grid-area: 3 / 1; width: 100vw; height: 2px; margin-top: calc(.75rem + var(--row) - 2px); background: var(--ink); }
+.rack[data-count="0"] .rack-title { grid-area: 1 / 1; }
+.rack[data-count="0"] .rack-line { grid-area: 1 / 1; align-self: end; margin: 0; }
+.rack[data-count="0"] .band-title { margin-bottom: -.092em; padding-inline-end: .12em; background: var(--paper); justify-self: start; z-index: 1; }
+.rack[data-count="0"] .rack-copy { margin-top: 1.25rem; }
+.rack-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(8.5rem, 37%); margin: -4px; padding: 4px 1rem 4px 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: none; }
+.rack-list::-webkit-scrollbar { display: none; }
+.rack:is([data-count="1"], [data-count="2"]) .rack-list { grid-auto-columns: 50%; }
+.rack-list > li { display: grid; min-width: 0; scroll-snap-align: start; }
+.rack-item { display: grid; grid-template-rows: var(--row) auto; min-width: 0; padding-inline-end: 1rem; }
+.rack-shoe { position: relative; display: flex; align-items: flex-end; padding-bottom: 2px; }
+.rack-label { display: block; padding-top: .625rem; line-height: 1.35; }
+.rack-name { display: block; font-size: 1.0625rem; font-weight: 600; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.rack-detail { display: block; font-size: .875rem; color: var(--ink-soft); }
+.rack-item:hover .rack-name { text-decoration: underline; }
+.rack-item[aria-current="page"] .rack-shoe::after { content: ""; position: absolute; inset: auto 0 -4px; height: 6px; background: var(--ink); }
+/* El calzado: su recuadro tiene la proporción medida y la foto completa se coloca detrás. */
+.shoe { --shoe-height: calc(var(--row) - .75rem); position: relative; display: block; width: calc(100% * var(--shoe-size)); max-width: calc(var(--shoe-height) * var(--shoe-ratio)); aspect-ratio: var(--shoe-ratio); clip-path: inset(-1.5%); mix-blend-mode: multiply; transition: transform .18s ease-out; }
+.shoe img { position: absolute; max-width: none; height: auto; }
+.shoe-scene { width: auto; max-width: 100%; height: auto; max-height: calc(var(--row) - .75rem); object-fit: contain; transition: transform .18s ease-out; }
+.shoe-missing { display: block; padding-bottom: .5rem; color: var(--ink-soft); }
+@media (hover: hover) { .rack-item:hover :is(.shoe, .shoe-scene) { transform: translateY(-6px); } }
+@media (min-width: 40rem) {
+  .rack { --row: 7.5rem; }
+  .band-title { font-size: clamp(2.5rem, calc((100vw - 2rem) / (var(--chars) * .56)), 5.25rem); }
+  .rack-nav { margin-inline-end: 0; }
+  .rack-list { grid-auto-columns: minmax(0, 1fr); padding-inline-end: 4px; overflow: visible; }
+  .rack:is([data-count="1"], [data-count="2"], [data-count="3"]) .rack-list { grid-auto-columns: minmax(0, 15rem); }
+}
+/* Escritorio: el título y los zapatos comparten la línea, que sale por el borde derecho de la pantalla. */
+@media (min-width: 64rem) {
+  .rack { --row: 9.25rem; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(var(--row), auto) auto; column-gap: 3.5rem; padding-top: 1rem; }
+  .rack[data-count="4"] { --row: 10.5rem; }
+  .rack:is([data-count="1"], [data-count="2"], [data-count="3"]) { --row: 12rem; }
+  .rack[data-count="6"] { --row: 8rem; }
+  .band-title { font-size: clamp(3.5rem, calc(34vw / (var(--line-chars) * .56)), 7.75rem); overflow-wrap: normal; }
+  .band-title span { display: block; white-space: nowrap; margin-inline-start: var(--bearing); }
+  .rack .rack-title { grid-area: 1 / 1; align-self: end; margin-bottom: -.092em; padding: 0; }
+  .rack .rack-copy { grid-area: 2 / 1; margin-top: 2.125rem; max-width: 23rem; }
+  .rack .rack-line { grid-area: 1 / 2; align-self: end; margin: 0; }
+  .rack-nav { grid-area: 1 / 2 / span 2; display: grid; grid-template-rows: subgrid; margin: 0; }
+  .rack-list { grid-row: span 2; grid-template-rows: subgrid; column-gap: 1.5rem; margin: 0; padding: 0; }
+  .rack:is([data-count="1"], [data-count="2"], [data-count="3"]) .rack-list { grid-auto-columns: minmax(0, 18.5rem); justify-content: end; }
+  .rack-list > li, .rack-item { grid-row: span 2; grid-template-rows: subgrid; }
+  .rack-item { padding: 0; }
+  .rack-shoe { align-self: end; }
+  .rack-label { padding-top: .75rem; }
+}
+/* La altura de la percha en cada ancho, para reservar su lugar mientras carga. */
+.rack-skeleton { height: 21.625rem; }
+@media (min-width: 40rem) { .rack-skeleton { height: 23.375rem; } }
+@media (min-width: 64rem) { .rack-skeleton { height: 19.5rem; } }
+@media (prefers-reduced-motion: reduce) { .rack-item:hover :is(.shoe, .shoe-scene) { transform: none; } }
+/* Plano de Cevallos en Talleres. El dibujo conserva su escala en cada ancho y muestra más pueblo hacia el este; el centro
+   queda siempre a la vista, junto al título. */
+.plan { --map-scale: .46; --map-height: 12.5rem; display: grid; grid-template-columns: minmax(0, 1fr); }
+.plan-title.band-title { font-size: clamp(2.5rem, calc((100vw - 2rem) / (var(--line-chars) * .56)), 4.25rem); line-height: .96; }
+.plan-title.band-title span { display: block; margin-inline-start: var(--bearing); }
+.plan-copy { margin-top: 1rem; max-width: 34rem; text-wrap: pretty; }
+.plan-map { position: relative; width: 100vw; height: var(--map-height); margin: .75rem 0 0 calc(50% - 50vw); overflow: hidden; border-bottom: 2px solid var(--ink); }
+.town-map { position: absolute; left: 0; top: 0; width: calc(3200px * var(--map-scale)); height: calc(700px * var(--map-scale)); max-width: none; }
+.town-map path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.town-map-road { stroke: #FBF7F0; }
+.town-map-marked { stroke: #A04018; }
+.town-map-rail { stroke: var(--ink); }
+.town-map .town-map-rail { stroke-linecap: butt; }
+.town-map .town-map-park { fill: #8FB08A; }
+.town-map .town-map-station { fill: var(--ink); }
+.town-map-name { font-size: calc(13px / var(--map-scale)); font-weight: 600; fill: var(--ink); stroke: var(--paper); stroke-width: calc(4px / var(--map-scale)); stroke-linejoin: round; paint-order: stroke; }
+.town-map-place { display: none; font-weight: 500; }
+.plan-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; margin-top: .5rem; font-size: .875rem; }
+.plan-legend > * { display: inline-flex; min-height: 1.5rem; align-items: center; }
+.plan-legend a { margin-inline-start: auto; text-decoration: underline; text-underline-offset: 3px; }
+.plan-key::before { content: ""; width: 1.75rem; height: 6px; margin-inline-end: .5rem; border-radius: 3px; background: #A04018; }
+.dark .town-map-road { stroke: #EDE3D3; }
+.dark .town-map .town-map-park { fill: #7D9C78; }
+@media (min-width: 40rem) { .plan { --map-scale: .56; --map-height: 13rem; } .plan-title.band-title { font-size: 4.75rem; } }
+@media (min-width: 64rem) {
+  .plan { --map-scale: .62; --map-height: 19.5rem; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 3rem; }
+  .plan .plan-title { grid-area: 1 / 1; align-self: end; margin-bottom: -.072em; font-size: clamp(3.5rem, calc(38vw / (var(--line-chars) * .5)), 6.75rem); }
+  .plan-copy { grid-area: 2 / 1; margin-top: 1.75rem; max-width: min(34rem, 38vw); }
+  .plan-map { grid-area: 1 / 2; align-self: end; margin: -2.75rem 0 0; }
+  .town-map { mask-image: linear-gradient(to right, transparent, #000 4rem); }
+  .town-map-place { display: block; }
+  .plan-legend { grid-area: 2 / 2; align-content: flex-start; margin-top: .75rem; }
+}
+/* Bodega de cajas en las páginas de acceso (ECOMM-245): cajas planas con los papeles de las categorías; la del frente, en
+   terracota, lleva el formulario en su etiqueta. La etiqueta es papel claro también en modo oscuro y fija sus colores. */
+.stockroom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(8rem, 1fr); gap: 6px; min-height: calc(100svh - 11rem); padding-bottom: 6px; background: #0F172A; }
+.shoebox { --box: #EBDDB8; display: grid; grid-template-rows: 22% minmax(0, 1fr); min-width: 0; container-type: inline-size; background: var(--box); }
+.shoebox::before { content: ""; border-bottom: 2px solid rgb(15 23 42 / .24); background: rgb(255 255 255 / .2); }
+.shoebox[data-paper="women"] { --box: #F0D3C9; }
+.shoebox[data-paper="kids"] { --box: #CADDE9; }
+.shoebox[data-paper="baby"] { --box: #D3E1C6; }
+.shoebox[data-paper="kraft"] { --box: #E6D3BA; }
+.stockroom > .shoebox:nth-child(n + 4) { display: none; }
+.stockroom-front { --box: #A04018; grid-column: 1 / -1; grid-template-rows: 1.75rem auto; padding-bottom: 1.5rem; }
+.stockroom-front::before { border-color: rgb(15 23 42 / .4); background: rgb(255 255 255 / .06); }
+.stockroom-front > * { margin: 1.25rem 1rem 0; }
+.shoebox-label { display: flex; align-items: center; justify-content: center; gap: .875rem; width: 86%; max-width: 20rem; height: 70%; max-height: 9rem; place-self: center; padding: .25rem .75rem; overflow: hidden; background: #FFF; color: #0F172A; }
+.shoebox-shoe { --row: 4.5rem; flex: 0 1 6.5rem; display: grid; align-items: end; }
+.shoebox-text { display: none; flex: 1; min-width: 0; font-size: .875rem; line-height: 1.35; }
+.shoebox-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shoebox-text > span { font-size: .8125rem; color: #475569; }
+@container (min-width: 15rem) { .shoebox-label { justify-content: flex-start; padding-inline: 1rem; } .shoebox-text { display: block; } }
+.box-label { --background: #FFF; --foreground: #0F172A; --card: #FFF; --muted: #EFECE6; --muted-foreground: #475569; --border: #CBD5E1; --input: #CBD5E1; --ring: #0F172A; --destructive: #B42331; --success: #166534; --warning: #92400E; align-self: start; width: auto; border: 2px solid #0F172A; background: var(--card); color: var(--foreground); }
+.box-title { padding: 1.125rem 1.125rem .875rem; font-family: var(--font-jakarta), sans-serif; font-size: 3.25rem; font-weight: 800; line-height: 1; letter-spacing: -.045em; }
+.box-title[data-long] { font-size: clamp(1.75rem, 8.2vw, 2.25rem); line-height: 1.08; letter-spacing: -.035em; }
+.box-note, .box-letter, .box-field, .box-links { border-top: 2px solid #0F172A; }
+.box-note { display: flex; gap: .625rem; padding: .875rem 1.25rem; text-wrap: pretty; }
+.box-note[role="alert"] { background: #FBE9E7; color: #8F1B27; font-weight: 500; }
+.box-done { background: #E4F0E0; color: #14532D; font-weight: 500; }
+.box-letter { padding: 1rem 1.25rem; }
+/* El campo ocupa toda la celda: el nombre va encima, sin tapar el toque. */
+.box-field { position: relative; display: block; }
+.box-field-name.box-field-name { position: absolute; inset-inline-start: 1.25rem; top: .8125rem; z-index: 1; pointer-events: none; }
+.box-field input { display: block; width: 100%; height: 4.75rem; padding: 2.125rem 1.25rem .625rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 1.1875rem; font-weight: 500; color: var(--foreground); }
+.box-field input::placeholder { color: #64748B; font-weight: 400; }
+.box-field input:focus-visible { outline: 3px solid #0F172A; outline-offset: -3px; background: #FBF3EA; }
+.box-field input[aria-invalid="true"]:not(:focus-visible) { box-shadow: inset 0 0 0 2px var(--destructive); }
+.box-field .relative > input { padding-inline-end: 3.75rem; }
+.box-field .relative > button { inset-block: auto .375rem; inset-inline-end: .5rem; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; margin: 0; color: var(--foreground); }
+.box-field .relative > button svg { width: 1.25rem; height: 1.25rem; }
+.box-field-error.box-field-error { padding: .5rem 1.25rem .75rem; }
+.box-field [data-password-strength] > :not(:first-child) { margin-inline: 1.25rem; }
+.box-field [data-password-strength] > :last-child { margin-bottom: 1rem; }
+.box-submit { display: flex; width: 100%; min-height: 4rem; align-items: center; justify-content: space-between; padding: .75rem 1.25rem; background: #0F172A; color: #FFF; font-size: 1.125rem; font-weight: 600; text-align: start; transition: background-color .15s; }
+.box-submit:hover { background: #24324D; }
+.box-submit:focus-visible { outline: 3px solid #F2C46D; outline-offset: -7px; }
+.box-links { display: grid; grid-auto-columns: auto; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); }
+.box-submit + .box-links { border-top: 0; }
+.box-links a { display: flex; min-height: 3.25rem; align-items: center; padding: .625rem .75rem .625rem 1.25rem; font-size: .875rem; text-decoration: underline; text-underline-offset: 4px; }
+.box-links a + a { border-inline-start: 2px solid #0F172A; }
+.box-links a:hover { background: #F4EFE7; }
+.box-links a:focus-visible { outline: 3px solid #0F172A; outline-offset: -3px; }
+.box-label-skeleton { height: 16.75rem; border-top: 2px solid #0F172A; }
+.dark .shoebox { --box: #CDBC8F; }
+.dark .shoebox[data-paper="women"] { --box: #D3ADA0; }
+.dark .shoebox[data-paper="kids"] { --box: #A2BACA; }
+.dark .shoebox[data-paper="baby"] { --box: #AEC29C; }
+.dark .shoebox[data-paper="kraft"] { --box: #C8B090; }
+.dark .stockroom-front { --box: #7E3313; }
+.dark .shoebox-label { background: #F1ECE2; }
+.dark .box-label { --card: #F4F0E8; --background: #F4F0E8; }
+@media (min-width: 40rem) {
+  .stockroom { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stockroom > .shoebox:nth-child(-n + 5) { display: grid; }
+  .stockroom-front { padding-bottom: 2.5rem; }
+  .stockroom-front > * { width: 30rem; margin: 2rem auto 0; }
+  .box-title { font-size: 3.5rem; }
+  .box-links a { padding-inline: 1.25rem; font-size: .9375rem; }
+}
+@media (min-width: 64rem) {
+  .stockroom { grid-template-columns: minmax(0, 1fr) minmax(30rem, 35rem) minmax(0, 1fr); grid-template-rows: repeat(4, minmax(10rem, 1fr)); min-height: calc(100svh - 9.8125rem); padding-block: 6px; }
+  .stockroom > .shoebox:nth-child(n) { display: grid; }
+  .stockroom > .stockroom-front { grid-area: 1 / 2 / span 4; grid-template-rows: 4rem 1fr; padding-bottom: 4rem; }
+  .stockroom-front > * { width: calc(100% - 5rem); max-width: 30rem; margin: auto; align-self: center; }
+}
+/* Lista que se desplaza de lado (ECOMM-245): sus bordes se desvanecen mientras queda algo hacia ese lado. Sin desborde, o en
+   navegadores sin líneas de tiempo de desplazamiento, se ve igual que siempre. */
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes scroll-fade { from { --fade-start: 0px; --fade-end: 2.5rem; } 15%, 85% { --fade-start: 2.5rem; --fade-end: 2.5rem; } to { --fade-start: 2.5rem; --fade-end: 0px; } }
+.scroll-fade { scrollbar-width: none; }
+.scroll-fade::-webkit-scrollbar { display: none; }
+@supports (animation-timeline: scroll()) { .scroll-fade { mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); animation: scroll-fade linear both; animation-timeline: scroll(self inline); } }
 /* Anillo de talleres del inicio (ECOMM-232, «Spin Ring Stats»). Las bandas toman el color de la tarjeta del frente y
    los botones deslizan su flecha al pasar el cursor; todo en 300 ms. Sin bucles. */
 .spin-ring-stage:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 1rem; }
@@ -153,16 +340,15 @@
 .background-gradient:hover::before, .background-gradient:focus-within::before { opacity: .8; background-position: 100% 50%; }
 @media (prefers-reduced-motion: reduce) { .background-gradient::before, .background-gradient::after { transition: none; } }
 .save-product { position: absolute; right: .6rem; top: .6rem; z-index: 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--card); }
-.shopping-count { position: absolute; top: 0; right: 0; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 .2rem; background: #f2c46d; color: #142b39; font-size: .6rem; font-weight: 700; border-radius: 1rem; }
+.shopping-count { position: absolute; top: 0; right: 0; display: grid; place-items: center; min-width: 1.125rem; height: 1.125rem; padding: 0 .2rem; background: #f2c46d; color: #142b39; font-size: .75rem; font-weight: 700; border-radius: 1rem; }
 /* ECOMM-213: el pie es azul noche en los dos temas; el aro de foco usa el blanco cálido del pie. */
 .storefront-footer { --primary: #E49A70; --ring: #E49A70; background: #0F172A; color: #f8fafc; }
 .join-us-night { background: #0F172A; color: #fff; }
-/* ECOMM-227: hero con la rueda de fotos. Superficie de marca oscura en ambos modos, como .page-hero; las fotos sobre
+/* ECOMM-227: hero con la rueda de fotos. Superficie de marca oscura en ambos modos; las fotos sobre
    blanco y su nombre y precio en una banda oscura (contraste AA sobre cualquier foto). */
 .photo-wheel-hero { --wheel-bg: #0F172A; background: radial-gradient(90% 70% at 100% 100%, rgb(160 64 24 / .28), transparent 60%), var(--wheel-bg); color: #fff; }
-@media (max-width: 639px) { .photo-wheel-copy { background: linear-gradient(to bottom, var(--wheel-bg) 70%, transparent); } }
 .photo-wheel-muted { color: rgb(255 255 255 / .72); }
-.photo-wheel-eyebrow { font-family: var(--font-jetbrains-mono), monospace; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #F3B48C; }
+.photo-wheel-eyebrow { font-family: var(--font-jetbrains-mono), monospace; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #F3B48C; }
 .photo-wheel-frame { background: #fff; color: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
 .photo-wheel-frame:focus-visible { outline: 3px solid #F3B48C; outline-offset: 3px; }
 .photo-wheel-caption { background: rgb(15 23 42 / .86); }
@@ -194,10 +380,10 @@ li:not([data-open]) > .image-accordion-link .image-accordion-shade { background:
 .catalog-shell button:disabled { cursor: not-allowed; opacity: .45; }
 .catalog-shell :is(button,input,select,a):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .catalog-topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.catalog-label { font-family: var(--font-jetbrains-mono), monospace; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-foreground); }
+.catalog-label { font-family: var(--font-jetbrains-mono), monospace; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-foreground); }
 .purchase-mode { display: flex; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); padding: 4px; gap: 4px; }
 .purchase-mode button { padding: 8px 16px; border-radius: var(--radius); text-align: left; font-size: 13px; font-weight: 600; transition: background-color .18s, color .18s; }
-.purchase-mode button span { display: block; font-size: 11px; font-weight: 400; }
+.purchase-mode button span { display: block; font-size: 12px; font-weight: 400; }
 .purchase-mode [aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
 .catalog-hero { display: grid; grid-template-columns: 1.6fr 1fr; gap: 36px; padding: 32px; background: linear-gradient(90deg, transparent calc(75% - 1px), var(--border) 75%, transparent calc(75% + 1px)); }
 .catalog-hero h1 { font-family: var(--font-jakarta), sans-serif; font-size: clamp(32px, 3.7vw, 56px); line-height: 1.07; font-weight: 800; letter-spacing: -.035em; margin: 14px 0; }
@@ -207,9 +393,9 @@ li:not([data-open]) > .image-accordion-link .image-accordion-shade { background:
 .catalog-metrics div { padding: 20px; border-bottom: 1px solid var(--border); }
 .catalog-metrics div:first-child { border-right: 1px solid var(--border); }
 .catalog-metrics div:last-child { grid-column: span 2; border-bottom: 0; }
-.catalog-metrics dt { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted-foreground); }
+.catalog-metrics dt { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted-foreground); }
 .catalog-metrics dd { font-family: var(--font-jetbrains-mono), monospace; font-size: 36px; font-weight: 600; margin-top: 8px; }
-.sync-bar { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-block: 1px solid var(--border); padding: 12px 24px; font-size: 11px; color: var(--muted-foreground); }
+.sync-bar { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-block: 1px solid var(--border); padding: 12px 24px; font-size: 12px; color: var(--muted-foreground); }
 .sync-bar span:first-child { display: flex; align-items: center; gap: 8px; }
 .sync-bar i { width: 6px; height: 6px; border-radius: 100%; }
 .catalog-toolbar { display: flex; align-items: center; gap: 20px; padding: 20px 24px; border-bottom: 1px solid var(--border); }
@@ -224,7 +410,7 @@ li:not([data-open]) > .image-accordion-link .image-accordion-shade { background:
 .catalog-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 12px 16px; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 600; transition: background-color 180ms, color 180ms; }
 .catalog-cta:hover:not(:disabled) { background: #843210; color: #FAF8F5; }
 .dark .catalog-cta:hover:not(:disabled) { background: #d4865c; color: #181c23; }
-.stock-signal { display: inline-flex; align-items: center; gap: 6px; border: 1px solid; border-radius: 9999px; padding: 4px 9px; font-size: 11px; font-weight: 600; }
+.stock-signal { display: inline-flex; align-items: center; gap: 6px; border: 1px solid; border-radius: 9999px; padding: 4px 9px; font-size: 12px; font-weight: 600; }
 .stock-dot { width: 5px; height: 5px; border-radius: 100%; background: currentColor; }
 .stock-available { color: #166534; background: #f0fdf4; border-color: #bbf7d0; }
 .dark .stock-available { color: #86efac; background: #052e16; border-color: #166534; }
@@ -267,7 +453,7 @@ body:has(.catalog-shell) .marketplace-header a { min-height: 44px; }
   .catalog-metrics div { padding: 10px; border-bottom: 0; }
   .catalog-metrics div:last-child { grid-column: auto; border-left: 1px solid var(--border); }
   .catalog-metrics dd { font-size: 24px; }
-  .catalog-metrics dt { font-size: 10px; }
+  .catalog-metrics dt { font-size: 12px; }
   .catalog-metrics :is(dt,dd) { overflow-wrap: anywhere; }
   .catalog-layout { padding: 16px; }
   .catalog-toolbar { padding: 16px; gap: 8px; }

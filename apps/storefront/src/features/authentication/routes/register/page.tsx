@@ -8,6 +8,7 @@ import { RegisterShowcase } from "./register-showcase";
 import { getWorkshops } from "@/features/seller/workshops/data";
 import { SITE_NAME } from "@/config/metadata";
 import { Skeleton } from "@/components/ui/skeleton";
+import {earlyError} from '@/features/authentication/early-errors';
 
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getRouteLocale();
@@ -35,8 +36,14 @@ function RegistrationFormSkeleton() {
 async function RegisterContent({searchParams}: {searchParams: Promise<Record<string, string | string[] | undefined>>}) {
     const resolvedParams = await searchParams;
     const redirectTo = resolvedParams?.redirectTo as string | undefined;
+    // ECOMM-245: el error de un envío anterior a la carga vuelve como código (ver `early-submit.ts`).
+    const error = earlyError('register', resolvedParams?.error);
+    const locale = await getRouteLocale();
+    const message = error === 'phoneNumberValidation'
+        ? (await getTranslations({locale, namespace: 'Auth'}))(error)
+        : error && (await getTranslations({locale, namespace: 'Errors'}))(error);
 
-    return <RegistrationForm redirectTo={redirectTo} />;
+    return <RegistrationForm redirectTo={redirectTo} initialError={message} />;
 }
 
 export default async function RegisterPage({searchParams}: PageProps<'/[locale]/register'>) {

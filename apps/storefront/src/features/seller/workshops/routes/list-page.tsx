@@ -8,7 +8,6 @@ import {getRouteLocale} from '@/platform/i18n/server';
 import {toOgLocale} from '@/platform/i18n/locale-utils';
 import {SITE_NAME, buildCanonicalUrl} from '@/config/metadata';
 import {TiltEffect} from '@/components/ui/tilt-effect';
-import {Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator} from '@/components/ui/breadcrumb';
 import {getPublishedModelCount, getWorkshops} from '../data';
 import {WorkshopsHero} from '../workshops-hero';
 import {workshopHeaderTheme} from '../theme';
@@ -33,15 +32,9 @@ export default async function WorkshopListPage() {
     const t = await getTranslations({locale, namespace: 'Workshops'});
     const [workshops, models] = await Promise.all([getWorkshops(locale), getPublishedModelCount(locale)]);
 
-    return <div className="container mx-auto px-4 py-8">
-        <Breadcrumb className="mb-6">
-            <BreadcrumbList>
-                <BreadcrumbItem><BreadcrumbLink render={<Link href="/"/>}>{t('home')}</BreadcrumbLink></BreadcrumbItem>
-                <BreadcrumbSeparator/>
-                <BreadcrumbItem><BreadcrumbPage>{t('breadcrumb')}</BreadcrumbPage></BreadcrumbItem>
-            </BreadcrumbList>
-        </Breadcrumb>
+    return <>
         <WorkshopsHero workshops={workshops} models={models} locale={locale}/>
+        <div className="container mx-auto px-4 pb-12 pt-5 lg:pt-8">
         {workshops.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {workshops.map(workshop => {
                 const theme = workshopHeaderTheme(workshop.storefront);
@@ -70,5 +63,6 @@ export default async function WorkshopListPage() {
             </TiltEffect></li>;
             })}
         </ul> : <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground">{t('empty')}</p>}
-    </div>;
+        </div>
+    </>;
 }

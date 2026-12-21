@@ -14,7 +14,9 @@ export function ProductImage({className, alt, onError, ...props}: ImageProps) {
     const [failedSrc, setFailedSrc] = useState<string | null>(null);
     if (failedSrc !== null && failedSrc === src) {
         const size = props.fill ? undefined : {width: Number(props.width) || undefined, height: Number(props.height) || undefined};
-        return <span role="img" aria-label={alt} data-image-fallback style={size}
+        // Con `alt=""` la foto era decorativa (el nombre ya está al lado): el icono también lo es.
+        const label = alt ? {role: 'img', 'aria-label': alt} : {'aria-hidden': true};
+        return <span {...label} data-image-fallback style={size}
                      className={cn('grid place-items-center bg-muted text-muted-foreground', props.fill && 'absolute inset-0', className)}>
             <Footprints className="size-1/3 min-h-5 min-w-5" aria-hidden="true"/>
         </span>;

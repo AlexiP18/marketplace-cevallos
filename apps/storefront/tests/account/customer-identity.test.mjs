@@ -27,7 +27,7 @@ test('el registro exige el celular y ofrece la cédula o el RUC opcional', () =>
     assert.match(form, /field\.onChange\(formatEcuadorId\(event\.target\.value\)\)/);
     assert.match(form, /errors\(`ecuadorId\.\$\{code\}`\)/);
     const action = read('features/authentication/routes/register/actions.ts');
-    assert.match(action, /if \(!phoneNumber\) \{\s*return \{error: t\('phoneRequired'\)\};/);
+    assert.match(action, /if \(!phoneNumber\) \{\s*return fail\('phoneRequired'\);/);
     assert.match(action, /customFields: \{identificacion: id\.value\}/);
 });
 

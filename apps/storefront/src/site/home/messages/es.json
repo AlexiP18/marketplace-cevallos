@@ -38,7 +38,7 @@
     "sellTitle": "Tu taller también tiene un lugar aquí",
     "sellDescription": "Registra tu negocio y gestiona tu catálogo, inventario y pedidos desde tu propio canal.",
     "sellAction": "Registrar mi taller",
-    "categoriesDescription": "Elige una categoría para ver sus modelos, tallas y precios. Pasa el cursor o usa el teclado para abrir cada una.",
+    "categoriesDescription": "Elige una categoría para ver sus modelos, tallas y precios.",
     "categoriesAction": "Ver todo el calzado",
     "categoryModels": "{count, plural, =0 {Sin modelos por ahora} one {# modelo} other {# modelos}}",
     "categoryFrom": "desde {price}",

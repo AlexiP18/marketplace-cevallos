@@ -16,7 +16,7 @@ export async function HeroSection() {
     const t = await getTranslations({locale, namespace: 'Hero'});
     const products = await getHeroWheelProducts(await getActiveCurrencyCode()).catch(() => []);
     return <HeroWheel products={products} labels={{region: t('wheelLabel'), pause: t('wheelPause'), play: t('wheelPlay'), from: t('wheelFrom')}}>
-        <header className="photo-wheel-copy relative z-10 px-[4vw] pt-[9svh] pb-10 sm:pt-[12svh]">
+        <header className="photo-wheel-copy relative z-10 px-[4vw] pt-10 sm:pb-10 sm:pt-[12svh]">
             <div className="max-w-[min(40rem,100%)] [animation:wheel-rise_1.1s_cubic-bezier(0.22,1,0.36,1)_both]">
                 <p className="photo-wheel-eyebrow mb-3">{t('origin')}</p>
                 <h1 className="text-[clamp(2.25rem,4.6vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.03em]">

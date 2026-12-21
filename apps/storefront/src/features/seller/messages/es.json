@@ -32,6 +32,7 @@
     "viewOnMaps": "Ver en Google Maps",
     "opensInNewTab": "se abre en otra pestaña",
     "askWhatsapp": "Consultar por WhatsApp",
+    "askWhatsappShort": "WhatsApp",
     "askWhatsappLabel": "Consultar por WhatsApp a {workshop} sobre {product}",
     "whatsappProductMessage": "Hola, {workshop}. Quiero información sobre el producto «{product}»: {url}",
     "aboutTitle": "Sobre el taller",
@@ -46,21 +47,15 @@
     "whatsappWholesaleTotal": "Total: {count, plural, one {# par} other {# pares}}",
     "whatsappWholesaleLink": "Ficha del producto: {url}",
     "hero": {
-      "eyebrow": "Cevallos · Tungurahua · Ecuador",
-      "description": "Compra directo a los talleres de calzado de Cevallos: cada uno publica sus modelos, tallas y formas de pago.",
-      "workshops": "{count, plural, one {Taller activo} other {Talleres activos}}",
-      "models": "{count, plural, one {Modelo publicado} other {Modelos publicados}}",
-      "benefits": {
-        "direct": "Tu pedido va directo al taller que lo fabrica",
-        "wholesale": "Al detal o por mayor, en curvas de 6 o 12 pares",
-        "payments": "PayPal, DeUna, Peigo o transferencia, según el taller"
-      },
-      "logos": "Talleres del marketplace",
-      "sellTitle": "¿Tienes un taller de calzado?",
-      "sellBody": "Publica tus modelos y recibe pedidos.",
+      "facts": "{workshops, plural, one {# taller} other {# talleres}} con {models, plural, one {# modelo publicado} other {# modelos publicados}}.",
+      "factsWorkshops": "{workshops, plural, one {# taller} other {# talleres}} de Cevallos.",
+      "how": "Compras directo a quien fabrica tu calzado, al detal o por mayor.",
       "sellCta": "Vende con nosotros",
-      "expand": "Ampliar {name}",
-      "view": "Ver el taller {name}"
+      "streets": "Calles con talleres",
+      "map": "Plano de calles del centro de Cevallos. Hay talleres en {streets}.",
+      "mapEmpty": "Plano de calles del centro de Cevallos.",
+      "station": "Estación del Tren",
+      "osm": "© Colaboradores de OpenStreetMap"
     },
     "carousel": {
       "region": "Talleres de Cevallos",
@@ -74,6 +69,7 @@
       "unit": "{count, plural, one {producto} other {productos}}"
     },
     "quoteWhatsapp": "Cotizar curva por WhatsApp",
+    "quoteWhatsappShort": "Cotizar",
     "quoteWhatsappLabel": "Cotizar la curva de {product} con {workshop} por WhatsApp",
     "productAskTitle": "¿Dudas sobre este modelo? Pregunta a {workshop}",
     "productAskBody": "Consulta tallas, colores o disponibilidad directamente con el taller.",

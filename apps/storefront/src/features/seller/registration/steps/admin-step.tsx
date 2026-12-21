@@ -92,7 +92,7 @@ export function AdminStep({ form }: { form: UseFormReturn<SellerFormData> }) {
                                         onChange={(e) => field.onChange(formatEcuadorianMobile(e.target.value))}
                                     />
                                 </FormControl>
-                                <FormDescription className="text-[11px]">
+                                <FormDescription className="text-xs">
                                     {t("phoneHint")}
                                 </FormDescription>
                                 <FormMessage />

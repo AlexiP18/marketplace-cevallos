@@ -53,7 +53,7 @@ export function EditEmailForm({ currentEmail, locked = false }: EditEmailFormPro
                             id="newEmailAddress"
                             name="newEmailAddress"
                             type="email"
-                            placeholder="new.email@example.com"
+                            autoComplete="email"
                             required
                             disabled={isPending}
                         />

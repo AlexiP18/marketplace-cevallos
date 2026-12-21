@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { startTransition, useActionState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -24,6 +24,7 @@ import {ArrowRight, Check, IdCard, Loader2, LockKeyhole, Mail, Smartphone, UserR
 import {cloneElement, type ReactElement, type ReactNode} from 'react';
 import {ECUADOR_MOBILE, formatEcuadorianMobile} from '@/lib/ecuador-mobile';
 import {ecuadorIdErrorCode, formatEcuadorId} from '@/lib/ecuador-id';
+import {useKeepTypedValues} from '@/lib/use-keep-typed-values';
 
 function createRegistrationSchema(t: ReturnType<typeof useTranslations<'Auth'>>, errors: ReturnType<typeof useTranslations<'Errors'>>) {
     return z.object({
@@ -53,7 +54,7 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
  */
 function IconField({icon: Icon, end, children, ...control}: {icon: LucideIcon; end?: ReactNode; children: ReactElement<Record<string, unknown>>} & Record<string, unknown>) {
     return <div className="relative [&_input]:ps-9">
-        <Icon className="pointer-events-none absolute start-3 top-2.5 z-10 size-4 text-muted-foreground" aria-hidden="true"/>
+        <Icon className="pointer-events-none absolute start-3 top-2.5 z-10 size-4 text-muted-foreground pointer-coarse:top-3.5" aria-hidden="true"/>
         {cloneElement(children, control)}
         {end}
     </div>;
@@ -63,14 +64,18 @@ type RegistrationFormData = z.infer<ReturnType<typeof createRegistrationSchema>>
 
 interface RegistrationFormProps {
     redirectTo?: string;
+    /** ECOMM-245: el error de un envío anterior a la carga, hasta el siguiente envío. */
+    initialError?: string;
 }
 
-export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
+export function RegistrationForm({ redirectTo, initialError }: RegistrationFormProps) {
     const t = useTranslations('Auth');
     const errors = useTranslations('Errors');
     const common = useTranslations('Common');
-    const [isPending, startTransition] = useTransition();
-    const [serverError, setServerError] = useState<string | null>(null);
+    const formRef = useRef<HTMLFormElement>(null);
+    // ECOMM-245: con `action`, el formulario también se envía si la página aún no termina de cargar, y siempre por POST.
+    const [state, register, isPending] = useActionState(registerAction, undefined);
+    const error = state ? state.error : initialError;
 
     const registrationSchema = createRegistrationSchema(t, errors);
     const form = useForm<RegistrationFormData>({
@@ -85,29 +90,23 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
             confirmPassword: '',
         },
     });
+    useKeepTypedValues(form, formRef, {phoneNumber: formatEcuadorianMobile, identificacion: formatEcuadorId});
 
     const onSubmit = (data: RegistrationFormData) => {
         // Cargar no es deshabilitar: el botón sigue a la vista, y un segundo envío se ignora.
         if (isPending) return;
-        setServerError(null);
-
-        startTransition(async () => {
-            const formData = new FormData();
-            formData.append('emailAddress', data.emailAddress);
-            if (data.firstName) formData.append('firstName', data.firstName);
-            if (data.lastName) formData.append('lastName', data.lastName);
-            formData.append('phoneNumber', data.phoneNumber);
-            if (data.identificacion) formData.append('identificacion', data.identificacion);
-            formData.append('password', data.password);
-            if (redirectTo) {
-                formData.append('redirectTo', redirectTo);
-            }
-
-            const result = await registerAction(undefined, formData);
-            if (result?.error) {
-                setServerError(result.error);
-            }
-        });
+        const formData = new FormData();
+        formData.append('emailAddress', data.emailAddress);
+        if (data.firstName) formData.append('firstName', data.firstName);
+        if (data.lastName) formData.append('lastName', data.lastName);
+        formData.append('phoneNumber', data.phoneNumber);
+        if (data.identificacion) formData.append('identificacion', data.identificacion);
+        formData.append('password', data.password);
+        formData.append('confirmPassword', data.confirmPassword);
+        if (redirectTo) {
+            formData.append('redirectTo', redirectTo);
+        }
+        startTransition(() => register(formData));
     };
 
     const signInHref = redirectTo
@@ -116,7 +115,8 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
 
     return (
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+                <form ref={formRef} action={register} onSubmit={form.handleSubmit(onSubmit)} noValidate>
+                    {redirectTo && <input type="hidden" name="redirectTo" value={redirectTo}/>}
                     <div className="space-y-5">
                         <FormField
                             control={form.control}
@@ -125,11 +125,14 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                 <FormItem>
                                     <FormLabel>{t('emailAddressLabel')}</FormLabel>
                                     <FormControl>
-                                        <IconField icon={Mail} end={EMAIL_SHAPE.test(form.watch('emailAddress')) && <span className="pointer-events-none absolute end-3 top-2.5 grid size-4 place-items-center rounded-full bg-success text-white" title={t('emailLooksValid')}><Check className="size-2.5" strokeWidth={3.5} aria-hidden="true"/></span>}>
+                                        <IconField icon={Mail} end={EMAIL_SHAPE.test(form.watch('emailAddress')) && <span className="pointer-events-none absolute end-3 top-2.5 pointer-coarse:top-3.5 grid size-4 place-items-center rounded-full bg-success text-white" title={t('emailLooksValid')}><Check className="size-2.5" strokeWidth={3.5} aria-hidden="true"/></span>}>
                                             <Input
                                                 type="email"
+                                                autoComplete="email"
+                                                autoCapitalize="none"
+                                                spellCheck={false}
                                                 placeholder={t('emailPlaceholder')}
-                                                disabled={isPending}
+                                                readOnly={isPending}
                                                 {...field}
                                             />
                                         </IconField>
@@ -150,8 +153,9 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                             <IconField icon={UserRound}>
                                                 <Input
                                                     type="text"
+                                                    autoComplete="given-name"
                                                     placeholder={t('firstNamePlaceholder')}
-                                                    disabled={isPending}
+                                                    readOnly={isPending}
                                                     {...field}
                                                 />
                                             </IconField>
@@ -171,8 +175,9 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                             <IconField icon={UserRound}>
                                                 <Input
                                                     type="text"
+                                                    autoComplete="family-name"
                                                     placeholder={t('lastNamePlaceholder')}
-                                                    disabled={isPending}
+                                                    readOnly={isPending}
                                                     {...field}
                                                 />
                                             </IconField>
@@ -196,7 +201,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                                 inputMode="numeric"
                                                 autoComplete="tel-national"
                                                 placeholder="096 264 6958"
-                                                disabled={isPending}
+                                                readOnly={isPending}
                                                 {...field}
                                                 onChange={event => field.onChange(formatEcuadorianMobile(event.target.value))}
                                             />
@@ -220,7 +225,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                                 inputMode="numeric"
                                                 autoComplete="off"
                                                 placeholder={common('ecuadorIdPlaceholder')}
-                                                disabled={isPending}
+                                                readOnly={isPending}
                                                 {...field}
                                                 onChange={event => field.onChange(formatEcuadorId(event.target.value))}
                                             />
@@ -242,7 +247,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                         <IconField icon={LockKeyhole}>
                                             <NewPasswordInput
                                                 placeholder="••••••••"
-                                                disabled={isPending}
+                                                readOnly={isPending}
                                                 {...field}
                                             />
                                         </IconField>
@@ -261,8 +266,9 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                                     <FormControl>
                                         <IconField icon={LockKeyhole}>
                                             <PasswordInput
+                                                autoComplete="new-password"
                                                 placeholder="••••••••"
-                                                disabled={isPending}
+                                                readOnly={isPending}
                                                 {...field}
                                             />
                                         </IconField>
@@ -272,9 +278,9 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                             )}
                         />
 
-                        {serverError && (
+                        {error && !isPending && (
                             <div role="alert" className="text-sm text-destructive">
-                                {serverError}
+                                {error}
                             </div>
                         )}
 
@@ -292,7 +298,7 @@ export function RegistrationForm({ redirectTo }: RegistrationFormProps) {
                     <div className="mt-5">
                         <div className="text-sm text-center text-muted-foreground">
                             {t('alreadyHaveAccount')}{' '}
-                            <Link href={signInHref} className="hover:text-primary underline">
+                            <Link href={signInHref} className="inline-flex min-h-11 items-center px-1 font-medium text-foreground underline underline-offset-4 hover:text-primary">
                                 {t('signInLink')}
                             </Link>
                         </div>

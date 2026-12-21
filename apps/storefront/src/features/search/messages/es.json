@@ -15,14 +15,13 @@
     "metaCatalogDescription": "Busca en el catálogo de calzado de {siteName}",
     "placeholder": "Busca por nombre, código, estilo o tipo…",
     "placeholderWholesale": "Busca modelos para cotizar al por mayor…",
-    "heroEyebrow": "Catálogo · Compra al detal",
-    "heroTitle": "Todo el calzado de Cevallos",
-    "heroDescription": "Modelos de los talleres locales, con sus tallas, colores y materiales. Filtra por lo que buscas y compra por par.",
-    "heroResultsDescription": "Modelos de los talleres de Cevallos que coinciden con tu búsqueda.",
-    "heroModels": "Modelos",
-    "heroWorkshops": "Talleres",
-    "heroExplore": "Explora por categoría",
-    "heroClear": "Ver todo el catálogo"
+    "heroHome": "Inicio",
+    "heroTitle": "Catálogo",
+    "heroSearch": "Búsqueda",
+    "heroCategories": "Categorías",
+    "heroCount": "{count, plural, one {# modelo} other {# modelos}}",
+    "heroFacts": "{models, plural, one {# modelo} other {# modelos}} de {workshops, plural, one {# taller} other {# talleres}} de Cevallos.",
+    "heroClear": "Ver todo el calzado"
   },
   "FootwearFilters": {
     "title": "Características del calzado",

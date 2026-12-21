@@ -12,7 +12,7 @@ export async function RatingBadge({kind, reviewKey, className = ''}: {kind: Revi
     const t = await getTranslations({locale, namespace: 'Reviews'});
     const format = await getFormatter({locale});
     const average = format.number(summary.average, {minimumFractionDigits: 1, maximumFractionDigits: 1});
-    return <a href="#opiniones" className={`inline-flex items-center gap-2 text-sm underline-offset-4 hover:underline ${className}`}>
+    return <a href="#opiniones" className={`inline-flex min-h-6 items-center gap-2 text-sm underline-offset-4 pointer-coarse:min-h-11 hover:underline ${className}`}>
         <ReviewStars rating={summary.average} label={t('starsAria', {rating: average})}/>
         <span className="font-semibold">{average}</span>
         <span className="opacity-80">({t('ratingLink', {count: summary.count})})</span>

@@ -324,7 +324,7 @@ export default function ReviewStep({ onEditStep, onReserved, jobId }: ReviewStep
                 <div className="flex items-center gap-2">
                   <p className="font-medium">{selectedPaymentMethod.name}</p>
                   {isPayPal && (
-                    <span className="text-[10px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 px-2 py-0.5 rounded-full">
                       {t("paymentBadgeInternationalShort")}
                     </span>
                   )}

@@ -38,7 +38,7 @@
     "sellTitle": "Your workshop belongs here, too",
     "sellDescription": "Register your business and manage your catalog, inventory and orders in your own channel.",
     "sellAction": "Register my workshop",
-    "categoriesDescription": "Pick a category to see its models, sizes and prices. Hover or use the keyboard to open each one.",
+    "categoriesDescription": "Pick a category to see its models, sizes and prices.",
     "categoriesAction": "See all footwear",
     "categoryModels": "{count, plural, =0 {No models yet} one {# model} other {# models}}",
     "categoryFrom": "from {price}",

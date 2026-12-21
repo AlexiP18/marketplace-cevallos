@@ -156,7 +156,7 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                         onChange={(e) => field.onChange(formatEcuadorianMobile(e.target.value))}
                                     />
                                 </FormControl>
-                                <FormDescription className="text-[11px]">
+                                <FormDescription className="text-xs">
                                     {t("phoneHint")}
                                 </FormDescription>
                                 <FormMessage />
@@ -179,7 +179,7 @@ export function BusinessStep({ form, onBusinessNameChange }: { form: UseFormRetu
                                         onChange={(e) => field.onChange(formatEcuadorianMobile(e.target.value))}
                                     />
                                 </FormControl>
-                                <FormDescription className="text-[11px]">
+                                <FormDescription className="text-xs">
                                     {t("whatsappHint")}
                                 </FormDescription>
                                 <FormMessage />

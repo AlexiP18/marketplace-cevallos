@@ -22,6 +22,7 @@ const label = (value: string) => value.length <= 3 ? value.toLocaleUpperCase('es
  * Botón para pedir información de un producto al taller por WhatsApp (ECOMM-72). Sirve en componentes de servidor
  * y de cliente; va fuera del enlace de la tarjeta para no anidar enlaces. Con una curva mayorista armada, el mensaje
  * lleva la imagen, cada talla con sus pares y el total de pares, y pide el precio mayorista (ECOMM-83, ECOMM-93).
+ * ECOMM-245: en una tarjeta angosta muestra solo «WhatsApp», en una línea; el nombre accesible no cambia.
  */
 export function ProductWhatsappButton({contact, productName, productSlug, wholesale, className = ''}: {
     contact?: ProductWhatsappContact | null;
@@ -62,10 +63,11 @@ export function ProductWhatsappButton({contact, productName, productSlug, wholes
     if (!href) return null;
     // Con una curva armada, Mayorista B2B cotiza (ECOMM-91): no hay compra al por mayor en la tienda.
     const quoting = Boolean(wholesale && lines.length);
-    return <a href={href} target="_blank" rel="noopener noreferrer"
+    return <div className="@container w-full"><a href={href} target="_blank" rel="noopener noreferrer"
               aria-label={t(quoting ? 'quoteWhatsappLabel' : 'askWhatsappLabel', {product: productName, workshop: contact.workshopName})}
-              className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0E6F3A] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0A562C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6F3A] ${className}`}>
+              className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0E6F3A] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0A562C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6F3A] ${className}`}>
         <MessageCircle className="size-4 shrink-0" aria-hidden="true"/>
-        <span>{t(quoting ? 'quoteWhatsapp' : 'askWhatsapp')}</span>
-    </a>;
+        <span className="@min-[13.5rem]:hidden">{t(quoting ? 'quoteWhatsappShort' : 'askWhatsappShort')}</span>
+        <span className="hidden @min-[13.5rem]:inline">{t(quoting ? 'quoteWhatsapp' : 'askWhatsapp')}</span>
+    </a></div>;
 }

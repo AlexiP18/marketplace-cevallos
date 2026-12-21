@@ -56,7 +56,7 @@ export function SearchInput({className = "w-64"}: {className?: string}) {
             <Input
                 type="search"
                 placeholder={t(wholesale ? 'placeholderWholesale' : 'placeholder')}
-                className={`h-12 w-full rounded-xl border-0 pr-14 text-slate-900 placeholder:text-slate-500 focus-visible:ring-2 ${wholesale
+                className={`h-12 w-full rounded-xl border-0 pr-14 text-ellipsis text-slate-900 placeholder:text-slate-500 focus-visible:ring-2 ${wholesale
                     ? 'bg-amber-50 dark:bg-amber-50 pl-20 ring-2 ring-[#C86428] focus-visible:ring-[#C86428]'
                     : 'bg-white dark:bg-white pl-10 ring-1 ring-slate-300 focus-visible:ring-amber-500'}`}
                 aria-label={t(wholesale ? 'placeholderWholesale' : 'placeholder')}

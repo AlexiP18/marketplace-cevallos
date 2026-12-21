@@ -15,14 +15,13 @@
     "metaCatalogDescription": "Search our product catalog at {siteName}",
     "placeholder": "Search by name, code, style or type…",
     "placeholderWholesale": "Search models to quote wholesale…",
-    "heroEyebrow": "Catalog · Retail",
-    "heroTitle": "All footwear from Cevallos",
-    "heroDescription": "Models from local workshops, with their sizes, colors and materials. Filter by what you need and buy by the pair.",
-    "heroResultsDescription": "Models from Cevallos workshops that match your search.",
-    "heroModels": "Models",
-    "heroWorkshops": "Workshops",
-    "heroExplore": "Browse by category",
-    "heroClear": "See the whole catalog"
+    "heroHome": "Home",
+    "heroTitle": "Catalog",
+    "heroSearch": "Search",
+    "heroCategories": "Categories",
+    "heroCount": "{count, plural, one {# model} other {# models}}",
+    "heroFacts": "{models, plural, one {# model} other {# models}} from {workshops, plural, one {# workshop} other {# workshops}} in Cevallos.",
+    "heroClear": "See all footwear"
   },
   "FootwearFilters": {
     "title": "Footwear attributes",

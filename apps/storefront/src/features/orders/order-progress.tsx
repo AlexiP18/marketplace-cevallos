@@ -99,7 +99,7 @@ export function OrderProgressBadge({code, initial, initialState, children}: {cod
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {/* ECOMM-213: el estado general es un sello; se estampa de nuevo cuando el pedido avanza. */}
                 <span role="status" aria-live="polite" data-order-stage={stage}><InkStamp label={t(stage)} tone={STAMP_TONES[stage] ?? 'info'} stampKey={stage}/></span>
-                {!FINAL.includes(stage) && <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                {!FINAL.includes(stage) && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                     <span className="size-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true"/>{t('live')}
                 </span>}
                 {!several && progress?.workshops[0]?.stage === 'PICKING' && <span className="w-full text-xs text-muted-foreground sm:text-right">{t('pairs', {scanned: progress.workshops[0].scanned, pairs: progress.workshops[0].pairs})}</span>}

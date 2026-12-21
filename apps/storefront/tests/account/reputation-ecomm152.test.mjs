@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url
 test('ECOMM-152: con la contraseña correcta y 3 strikes, la tienda explica que la cuenta está bloqueada', () => {
     assert.match(read('features/authentication/graphql.ts'), /\.\.\. on InvalidCredentialsError \{\s*authenticationError\s*\}/);
     const action = read('features/authentication/routes/sign-in/actions.ts');
-    assert.match(action, /loginResult\.authenticationError === CUSTOMER_BLOCKED_CODE\) \{\s*return \{ error: t\('accountBlocked'\) \};/);
+    assert.match(action, /loginResult\.authenticationError === CUSTOMER_BLOCKED_CODE\) \{\s*return fail\('accountBlocked'\);/);
     assert.match(read('features/account/reputation.ts'), /export const CUSTOMER_BLOCKED_CODE = 'CUSTOMER_BLOCKED';/);
     assert.match(readFileSync(new URL('../../../server/src/plugins/reputation/reputation-rules.ts', import.meta.url), 'utf8'), /export const CUSTOMER_BLOCKED_CODE = 'CUSTOMER_BLOCKED';/, 'el mismo código que el servidor');
     for (const locale of ['es', 'en', 'de']) {

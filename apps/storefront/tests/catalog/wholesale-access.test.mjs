@@ -40,5 +40,5 @@ test('las tarjetas muestran su taller y las tallas de la ficha se ordenan', () =
     assert.match(card, /\{workshop && <Link href=\{`\/workshops\/\$\{workshop\.workshopSlug\}`\} className="product-card-workshop/);
     assert.match(read('features/seller/workshops/data.ts'), /productWorkshops\(productIds: \$ids\) \{ productId workshopSlug workshopName \}/);
     assert.match(read('features/products/product-grid.tsx'), /getProductWorkshops\(productIds\)/);
-    assert.match(read('features/search/routes/search-term.tsx'), /<PageHero id="catalog-title"/);
+    assert.match(read('features/search/routes/search-term.tsx'), /<RackBand id="catalog-title"/);
 });

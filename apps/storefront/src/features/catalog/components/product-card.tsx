@@ -151,7 +151,7 @@ export function ProductCard({
             <p className="mt-2 text-xs">{t("noPhoto")}</p>
           </div>
         )}
-        <span className="absolute bottom-3 left-3 max-w-[90%] truncate border bg-white px-2 py-1 font-mono text-[10px] text-slate-900">
+        <span className="absolute bottom-3 left-3 max-w-[90%] truncate border bg-white px-2 py-1 font-mono text-xs text-slate-900">
           {variant.sku}
         </span>
       </div>
@@ -172,7 +172,7 @@ export function ProductCard({
               if (options.length < 2) return null;
               return (
                 <div key={attribute} role="group" aria-label={t(ATTRIBUTE_LABEL[attribute])}>
-                  <p className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">
                     {t(ATTRIBUTE_LABEL[attribute])}
                   </p>
                   <div className="flex flex-wrap gap-2">

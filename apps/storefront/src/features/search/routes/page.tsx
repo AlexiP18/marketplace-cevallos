@@ -3,7 +3,8 @@ import {Suspense} from 'react';
 import {getTranslations} from 'next-intl/server';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {SearchResults} from "@/features/search/routes/search-results";
-import {SearchTerm, SearchTermSkeleton} from "@/features/search/routes/search-term";
+import {RackBandSkeleton} from '@/features/collections/rack-band';
+import {SearchTerm} from "@/features/search/routes/search-term";
 import {SearchResultsSkeleton} from "@/features/search/components/search-results-skeleton";
 import {SITE_NAME, noIndexRobots} from '@/config/metadata';
 
@@ -30,13 +31,15 @@ export async function generateMetadata({
 
 export default async function SearchPage({searchParams}: PageProps<'/[locale]/search'>) {
     return (
-        <div className="container mx-auto px-4 py-12">
-            <Suspense fallback={<SearchTermSkeleton/>}>
+        <>
+            <Suspense fallback={<RackBandSkeleton/>}>
                 <SearchTerm searchParams={searchParams}/>
             </Suspense>
-            <Suspense fallback={<SearchResultsSkeleton />}>
-                <SearchResults searchParams={searchParams}/>
-            </Suspense>
-        </div>
+            <div className="container mx-auto px-4 pb-12 pt-5 lg:pt-8">
+                <Suspense fallback={<SearchResultsSkeleton />}>
+                    <SearchResults searchParams={searchParams}/>
+                </Suspense>
+            </div>
+        </>
     );
 }

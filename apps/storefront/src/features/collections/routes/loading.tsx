@@ -1,12 +1,14 @@
+import {RackBandSkeleton} from '@/features/collections/rack-band';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
 
 export default function CollectionLoading() {
     return (
-        <div className="container mx-auto px-4 py-8">
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        <>
+            <RackBandSkeleton/>
+            <div className="container mx-auto grid grid-cols-1 gap-x-8 gap-y-4 px-4 pb-12 pt-5 lg:grid-cols-4 lg:pt-8">
                 {/* Filters Sidebar Skeleton */}
                 <aside className="lg:col-span-1">
-                    <div className="h-64 animate-pulse bg-muted rounded-lg" />
+                    <div className="h-14 animate-pulse rounded-lg bg-muted lg:h-64" />
                 </aside>
 
                 {/* Product Grid Skeleton */}
@@ -14,6 +16,6 @@ export default function CollectionLoading() {
                     <ProductGridSkeleton />
                 </div>
             </div>
-        </div>
+        </>
     );
 }

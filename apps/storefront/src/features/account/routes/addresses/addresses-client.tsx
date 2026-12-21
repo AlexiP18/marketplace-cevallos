@@ -152,13 +152,12 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
 
     return (
         <>
-            <div className="flex justify-between items-center">
-                <div></div>
-                <Button onClick={handleAddNew}>
+            {addresses.length > 0 && <div className="flex sm:justify-end">
+                <Button onClick={handleAddNew} className="w-full sm:w-auto">
                     <Plus className="mr-2 h-4 w-4" />
                     {t('addNewAddress')}
                 </Button>
-            </div>
+            </div>}
 
             {addresses.length === 0 ? (
                 <Card>

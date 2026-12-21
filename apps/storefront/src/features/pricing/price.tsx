@@ -1,7 +1,7 @@
 'use client';
 
 import {useLocale} from 'next-intl';
-import {toIntlLocale} from '@/platform/i18n/locale-utils';
+import {priceText} from './price-text';
 
 interface PriceProps {
     value: number;
@@ -10,14 +10,11 @@ interface PriceProps {
 
 /** El precio como texto, para los componentes que animan sus cifras (ECOMM-213). */
 export function usePriceText() {
-    const intlLocale = toIntlLocale(useLocale());
-    return (value: number, currencyCode = 'USD') => new Intl.NumberFormat(intlLocale, {
-        style: 'currency',
-        currency: currencyCode,
-    }).format(value / 100);
+    const locale = useLocale();
+    return (value: number, currencyCode = 'USD') => priceText(locale, value, currencyCode);
 }
 
 export function Price({value, currencyCode = 'USD'}: PriceProps) {
-    const priceText = usePriceText();
-    return <>{priceText(value, currencyCode)}</>;
+    const text = usePriceText();
+    return <>{text(value, currencyCode)}</>;
 }

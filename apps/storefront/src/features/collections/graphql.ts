@@ -39,7 +39,7 @@ export const GetCollectionProductsQuery = graphql(`
     }
 `, [ProductCardFragment]);
 
-/** Encabezado de la categoría (ECOMM-88): subcategorías, conteo, fotos de muestra y el precio más bajo. */
+/** Encabezado de la categoría (ECOMM-88): su categoría principal, cuántos modelos tiene, una foto y el precio más bajo. */
 export const CollectionHeroQuery = graphql(`
     query CollectionHero($slug: String!, $sample: SearchInput!, $cheapest: SearchInput!) {
         collection(slug: $slug) {
@@ -47,7 +47,7 @@ export const CollectionHeroQuery = graphql(`
             name
             slug
             description
-            children {
+            parent {
                 id
                 name
                 slug
@@ -57,30 +57,10 @@ export const CollectionHeroQuery = graphql(`
             totalItems
             items {
                 productId
-                productName
-                slug
-                currencyCode
                 productAsset {
                     id
                     preview
                 }
-                priceWithTax {
-                    __typename
-                    ... on PriceRange {
-                        min
-                        max
-                    }
-                    ... on SinglePrice {
-                        value
-                    }
-                }
-            }
-            collections {
-                collection {
-                    id
-                    slug
-                }
-                count
             }
         }
         cheapest: search(input: $cheapest) {
@@ -95,6 +75,40 @@ export const CollectionHeroQuery = graphql(`
                         value
                     }
                 }
+            }
+        }
+    }
+`);
+
+/** Percha del encabezado (ECOMM-245): los modelos de una categoría con sus colecciones, para elegir uno por estilo. */
+export const CollectionRackQuery = graphql(`
+    query CollectionRack($slug: String!, $models: SearchInput!) {
+        collection(slug: $slug) {
+            id
+            name
+            slug
+            children {
+                id
+                name
+                slug
+            }
+        }
+        search(input: $models) {
+            items {
+                productId
+                productName
+                collectionIds
+                productAsset {
+                    id
+                    preview
+                }
+            }
+            collections {
+                collection {
+                    id
+                    slug
+                }
+                count
             }
         }
     }

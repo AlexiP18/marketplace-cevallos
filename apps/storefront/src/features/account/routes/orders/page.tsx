@@ -80,8 +80,8 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                                 href={`/account/orders/${order.code}`}
                                 className="block border rounded-xl p-4 bg-card hover:bg-muted/30 transition-colors duration-200"
                             >
-                                <div className="flex items-center justify-between mb-3">
-                                    <span className="font-semibold">#{order.code}</span>
+                                <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                                    <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">#{order.code}</span>
                                     <OrderStatusBadge state={states.get(String(order.id))?.state ?? order.state} workshops={states.get(String(order.id))}/>
                                 </div>
                                 <div className="flex items-center justify-between text-sm">

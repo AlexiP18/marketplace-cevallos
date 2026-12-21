@@ -2,7 +2,7 @@ import {getCollectionHero, getTopCollections} from '@/features/collections/data'
 import {getActiveCurrencyCode} from '@/features/currency/currency-server';
 import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
-import {toIntlLocale} from '@/platform/i18n/locale-utils';
+import {priceText} from '@/features/pricing/price-text';
 import {Link} from '@/platform/i18n/navigation';
 import {ArrowRight} from 'lucide-react';
 import {InteractiveImageAccordion, type AccordionPanel} from '@/components/ui/interactive-image-accordion';
@@ -15,17 +15,14 @@ import {buttonVariants} from '@/components/ui/button-variants';
 export async function CategoryNavigation() {
     const locale = await getRouteLocale();
     const [t, currencyCode] = await Promise.all([getTranslations({locale, namespace: 'Home'}), getActiveCurrencyCode()]);
-    // El mismo formato que los precios del resto de la tienda (`usePriceText`).
-    const money = (cents: number, currency: string) => new Intl.NumberFormat(toIntlLocale(locale), {style: 'currency', currency}).format(cents / 100);
     const categories = (await getTopCollections(locale)).slice(0, 6);
     if (!categories.length) return null;
     const heroes = await Promise.all(categories.map(category => getCollectionHero(category.slug, locale, currencyCode).catch(() => null)));
     const panels: Array<AccordionPanel & {models: number | null}> = categories.map((category, index) => {
         const hero = heroes[index];
-        const sample = hero?.samples[0];
         let image: string | null = null;
-        if (sample) {
-            const url = new URL(sample.image);
+        if (hero?.image) {
+            const url = new URL(hero.image);
             url.searchParams.set('w', '720');
             url.searchParams.set('h', '900');
             url.searchParams.set('mode', 'crop');
@@ -34,7 +31,7 @@ export async function CategoryNavigation() {
         }
         const models = t('categoryModels', {count: hero?.models ?? 0});
         const detail = hero?.lowestPrice != null
-            ? `${models} · ${t('categoryFrom', {price: money(hero.lowestPrice, hero.currencyCode)})}`
+            ? `${models} · ${t('categoryFrom', {price: priceText(locale, hero.lowestPrice, hero.currencyCode)})}`
             : models;
         return {id: category.id, title: category.name, detail, image, href: `/collection/${category.slug}`, models: hero?.models ?? null};
     })

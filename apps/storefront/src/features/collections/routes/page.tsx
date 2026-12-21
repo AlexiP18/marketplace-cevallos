@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { Link } from '@/platform/i18n/navigation';
 import { query } from '@/platform/vendure/api';
 import {SearchProductsQuery} from '@/features/search/graphql';
 import {GetCollectionProductsQuery} from '@/features/collections/graphql';
@@ -10,14 +9,6 @@ import {FootwearFiltersData} from '@/features/search/footwear-filters-data';
 import {ProductGridSkeleton} from '@/features/products/product-grid-skeleton';
 import { buildSearchInput, getCurrentPage } from '@/features/search/search-helpers';
 import { cacheLife, cacheTag } from 'next/cache';
-import {
-    Breadcrumb,
-    BreadcrumbList,
-    BreadcrumbItem,
-    BreadcrumbLink,
-    BreadcrumbPage,
-    BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import { routing } from '@/platform/i18n/routing';
 import {
     SITE_NAME,
@@ -31,6 +22,7 @@ import {getRouteLocale} from '@/platform/i18n/server';
 import {getTranslations} from 'next-intl/server';
 import {getCollectionHero} from '@/features/collections/data';
 import {CollectionHero} from '@/features/collections/collection-hero';
+import {BandTitle, BandTrail} from '@/features/collections/rack-band';
 
 async function getCollectionProducts(slug: string, searchParams: { [key: string]: string | string[] | undefined }, currencyCode: string) {
     'use cache';
@@ -124,26 +116,16 @@ export default async function CollectionPage({params, searchParams}: PageProps<'
     const collectionName = collectionResult.data.collection?.name ?? slug;
 
     return (
-        <div className="container mx-auto px-4 py-8">
-            {/* Breadcrumbs */}
-            <Breadcrumb className="mb-6">
-                <BreadcrumbList>
-                    <BreadcrumbItem>
-                        <BreadcrumbLink render={<Link href="/" />}>{t('home')}</BreadcrumbLink>
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem>
-                        <BreadcrumbPage>{collectionName}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                </BreadcrumbList>
-            </Breadcrumb>
+        <>
+            {/* Encabezado de la categoría (ECOMM-245); sin datos de la categoría, solo su nombre. */}
+            {hero ? <CollectionHero slug={slug} hero={hero} locale={locale}/> : <section aria-labelledby="collection-title" className="paper-band">
+                <div className="container mx-auto px-4 pb-6 pt-4">
+                    <BandTrail steps={[{label: t('home'), href: '/'}]} current={collectionName}/>
+                    <BandTitle id="collection-title" className="mt-1">{collectionName}</BandTitle>
+                </div>
+            </section>}
 
-            {/* Encabezado de la categoría (ECOMM-88); sin datos de la categoría, solo su nombre. */}
-            {hero ? <CollectionHero slug={slug} hero={hero} locale={locale}/> : <div className="mb-8">
-                <h1 className="text-3xl font-bold tracking-tight">{collectionName}</h1>
-            </div>}
-
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            <div className="container mx-auto grid grid-cols-1 gap-x-8 gap-y-4 px-4 pb-12 pt-5 lg:grid-cols-4 lg:pt-8">
                 {/* Filters Sidebar */}
                 {/* Compra al detal: solo talla, color, capellada y suela de esta categoría (ECOMM-80). */}
                 <FilterPanel>
@@ -157,6 +139,6 @@ export default async function CollectionPage({params, searchParams}: PageProps<'
                     </Suspense>
                 </div>
             </div>
-        </div>
+        </>
     );
 }

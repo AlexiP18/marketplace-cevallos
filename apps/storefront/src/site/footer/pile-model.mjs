@@ -11,7 +11,7 @@ export const PILE = [
     {id: 'photo-2', kind: 'photo', photo: 1, cx: 0.268, ncx: 0.31, rest: 0.46, nrest: 0.42, lift: 1.45, nlift: 1.36, rr: -14, lr: -5, dx: 0, z: 2},
     {id: 'note', kind: 'note', cx: 0.42, ncx: 0.46, rest: 0.86, nrest: 1.02, lift: 1.46, nlift: 1.56, rr: 3, lr: 4, dx: 0, z: 7},
     {id: 'sketch', kind: 'sketch', cx: 0.565, ncx: 0.6, rest: 0.54, nrest: 0.46, lift: 1.5, nlift: 1.42, rr: -3, lr: 5, dx: 0.02, z: 5},
-    {id: 'photo-3', kind: 'photo', photo: 2, cx: 0.703, ncx: 0.73, rest: 1.02, nrest: 0.86, lift: 1.54, nlift: 1.46, rr: -4, lr: 5, dx: 0.1, z: 4},
+    {id: 'photo-3', kind: 'photo', photo: 2, cx: 0.703, ncx: 0.73, rest: 1.02, nrest: 0.94, lift: 1.54, nlift: 1.46, rr: -4, lr: 5, dx: 0.1, z: 4},
     {id: 'photo-4', kind: 'photo', photo: 3, cx: 0.86, ncx: 0.8, rest: 0.72, nrest: 0.6, lift: 1.48, nlift: 1.4, rr: 9, lr: 6, dx: -0.05, z: 6},
 ];
 
