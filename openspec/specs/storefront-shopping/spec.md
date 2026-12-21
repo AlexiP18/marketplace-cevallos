@@ -326,30 +326,37 @@ Al pagar a cada taller, la tienda SHALL mostrar el QR de cada billetera si exist
 - **THEN** ve los dos QR y un solo botón «Pagar con DeUna», con el dominio del enlace
 
 ### Requirement: Encabezado de categoría
-Cada página de categoría SHALL abrir con un encabezado destacado y un único `h1`. El encabezado SHALL mostrar el ícono y el color de la categoría, un texto de presentación en es, en o de, y las cifras del catálogo: modelos, rango de tallas con existencias y precio desde. SHALL incluir accesos a las subcategorías con modelos y fotos que enlazan a cada ficha. Sin modelos, MUST NOT mostrar cifras vacías y SHALL llevar al catálogo completo.
+Cada categoría SHALL abrir con su nombre como único `h1` y, en la misma línea, un zapato real por subcategoría con modelos. Cada zapato SHALL llevar a su subcategoría, con su nombre y su cantidad. Una oración SHALL decir los modelos, las tallas con existencias y el precio desde. Sin modelos, MUST NOT mostrar cifras vacías y SHALL llevar al catálogo completo.
 
 #### Scenario: Categoría con modelos
 - **GIVEN** la categoría Hombre con 9 modelos en tallas 21 a 43, el más barato a $23,60, y modelos en Zapatillas, Casual, Urbano, Botas y Sandalias
 - **WHEN** el comprador abre Hombre
-- **THEN** ve «9 Modelos», «21–43 Tallas», «$23,60 Desde» y un acceso a cada una de esas subcategorías con su cantidad
+- **THEN** ve «9 modelos en tallas 21 a 43, desde $23,60» y un zapato de cada una de esas subcategorías, con su nombre y su cantidad
 
 #### Scenario: Categoría sin modelos
 - **GIVEN** la categoría Infantil sin modelos publicados
 - **WHEN** el comprador la abre
-- **THEN** el encabezado explica que aún no hay modelos y ofrece ver todo el catálogo, sin cifras ni subcategorías
+- **THEN** el encabezado explica que aún no hay modelos y ofrece ver todo el calzado, sin cifras ni subcategorías
+
+#### Scenario: Subcategoría
+- **WHEN** el comprador abre Botas dentro de Hombre
+- **THEN** el título es «Botas», la miga dice «Inicio / Hombre / Botas» y los demás estilos de Hombre siguen a la vista, con Botas marcada como la página actual
+
+#### Scenario: Primera pantalla del celular
+- **WHEN** el comprador abre Hombre en un celular de 390 × 844
+- **THEN** ve el comienzo de los productos sin desplazarse
 
 ### Requirement: Encabezado de talleres
-El listado de talleres SHALL abrir con un encabezado destacado y un único `h1` que muestre:
-- la cantidad de talleres activos y de modelos publicados;
-- cómo se compra (directo al taller, al detal o por mayor, y formas de pago);
-- accesos a los talleres;
-- la invitación a vender en el marketplace.
-
-Los textos SHALL estar en es, en y de.
+El listado de talleres SHALL abrir con un único `h1` y el plano de calles del centro de Cevallos, con las calles que tienen talleres resaltadas según la dirección que cada taller muestra. El encabezado SHALL decir cuántos talleres y modelos hay, cómo se compra y cómo vender en el marketplace. El plano SHALL tener un texto alternativo y atribuir sus datos a OpenStreetMap. Los textos SHALL estar en es, en y de.
 
 #### Scenario: Listado de talleres
 - **WHEN** el comprador abre Talleres
-- **THEN** ve cuántos talleres activos y modelos publicados hay, cómo se compra, la galería de talleres que lleva a cada uno (en cualquier tamaño de pantalla) y el enlace «Vende con nosotros»
+- **THEN** ve cuántos talleres y modelos publicados hay, cómo se compra, el plano con las calles que tienen talleres y el enlace «Vende con nosotros»
+
+#### Scenario: Dirección oculta
+- **GIVEN** un taller que ocultó su dirección en su página de la tienda
+- **WHEN** el comprador abre Talleres
+- **THEN** la calle de ese taller no se resalta por él
 
 ### Requirement: Carrusel de talleres en el inicio
 El inicio SHALL mostrar los talleres activos en un anillo 3D que gira una tarjeta a la vez. Cada tarjeta SHALL mostrar el logo (o las iniciales), el nombre y la cantidad de productos, y la tarjeta del frente SHALL abrir su taller al pulsarla. El anillo SHALL girar con botones, con las flechas del teclado, arrastrando o pulsando una tarjeta lateral, en 450 ms como máximo, y MUST NOT avanzar solo.
@@ -799,12 +806,22 @@ Si un taller rechaza el comprobante y retiene la reserva, el paso «Pago» y «M
 - **THEN** ve arriba a la derecha «Tu pago se está revisando de nuevo» y el badge de Wonderland pasa a «En revisión»
 
 ### Requirement: Miniaturas sin imágenes rotas
-Si la foto de un producto no carga, las miniaturas del checkout, el carrito, la confirmación y «Mis pedidos» SHALL mostrar un icono de calzado con el nombre del producto como texto accesible, en lugar de una imagen rota.
+Si la foto de un producto no carga, las tarjetas, la ficha, el checkout, el carrito, la confirmación y «Mis pedidos» SHALL mostrar un icono de calzado con el nombre del producto como texto accesible, en lugar de una imagen rota. La rueda del inicio y la vitrina de cada taller SHALL omitir ese modelo.
 
 #### Scenario: Foto ausente en el CDN
 - **GIVEN** un producto cuya foto responde 404 en el CDN
 - **WHEN** el comprador abre el resumen del checkout
 - **THEN** ve el icono de calzado en el lugar de la foto, con el mismo tamaño
+
+#### Scenario: Foto ausente en el listado
+- **GIVEN** un producto cuya foto responde 404
+- **WHEN** el comprador abre su categoría
+- **THEN** la tarjeta muestra el icono de calzado y sigue llevando a la ficha
+
+#### Scenario: Foto ausente en la rueda del inicio
+- **GIVEN** un producto cuya foto responde 404
+- **WHEN** el comprador abre el inicio
+- **THEN** la rueda muestra los demás modelos y ningún espacio vacío
 
 ### Requirement: Iconos en la sesión de la cabecera
 La cabecera de la tienda SHALL mostrar «Ingresar» con un icono de inicio de sesión. El menú de la cuenta SHALL mostrar cada opción con su icono: perfil, pedidos y cerrar sesión.
@@ -1298,18 +1315,6 @@ En la ficha del producto, cuando todos los pares pedidos se agregan al carrito, 
 - **WHEN** el comprador la agrega al carrito
 - **THEN** se avisa cuántos pares se agregaron y la selección se queda
 
-### Requirement: Galería que se expande en los encabezados
-Los encabezados de categoría y de talleres SHALL mostrar hasta tres fotos en dos filas: dos arriba y una abajo a todo el ancho. Al ampliar una foto SHALL ocupar todo el ancho de su fila y su vecina SHALL pasar a la otra fila. Cada foto SHALL tener un botón para ampliarla y un enlace a su producto o taller. El cambio SHALL durar 500 ms o menos y MUST NOT animarse con «reducir movimiento».
-
-#### Scenario: Ampliar con el teclado
-- **GIVEN** la categoría Hombre con Samba, Zapatilla Aero y Oxford Clásico en su encabezado
-- **WHEN** el comprador enfoca «Ampliar Samba» y pulsa Enter
-- **THEN** Samba ocupa la primera fila y Zapatilla Aero y Oxford Clásico comparten la segunda, cada una con su enlace a la ficha
-
-#### Scenario: Talleres en el encabezado
-- **WHEN** el comprador abre Talleres
-- **THEN** la galería muestra tres talleres, primero los que tienen logo, con el logo centrado sobre el fondo de su página
-
 ### Requirement: Tarjetas de talleres que se inclinan
 En el listado de talleres, cada tarjeta SHALL inclinarse hacia el cursor del mouse, hasta 6 grados, y volver a su lugar cuando el cursor sale. Con pantalla táctil, lápiz o «reducir movimiento», la tarjeta MUST NOT moverse.
 
@@ -1317,3 +1322,53 @@ En el listado de talleres, cada tarjeta SHALL inclinarse hacia el cursor del mou
 - **GIVEN** el sistema pide reducir el movimiento
 - **WHEN** el comprador pasa el mouse por una tarjeta de taller
 - **THEN** la tarjeta no se inclina
+
+### Requirement: Calzado apoyado en la línea de los encabezados
+Los encabezados de categoría y del catálogo SHALL apoyar cada zapato en la línea según el contorno de su foto, sin recortarlo. Si la foto no se puede medir, SHALL mostrarse completa. Si la foto no existe, SHALL usarse otro modelo de la misma subcategoría o el icono de calzado.
+
+#### Scenario: Foto con márgenes
+- **GIVEN** un modelo cuya foto de estudio deja un tercio de la imagen en blanco
+- **WHEN** el comprador abre su categoría
+- **THEN** la suela toca la línea y el blanco de la foto no se ve sobre el color del encabezado
+
+#### Scenario: Foto con escena
+- **GIVEN** un modelo fotografiado en la calle, sin fondo blanco
+- **WHEN** el comprador abre su categoría
+- **THEN** la foto se ve completa, sin recortes
+
+### Requirement: Páginas de acceso en una sola pantalla
+«Ingresar» SHALL mostrar el título, el correo, la contraseña, el botón, «Olvidé mi contraseña» y «Crear una cuenta» en la primera pantalla de un celular de 390 × 844. «Ingresar», «Olvidé mi contraseña» y «Restablecer contraseña» SHALL tener un título principal y sus textos en es, en y de.
+
+#### Scenario: Ingresar en el celular
+- **WHEN** el cliente abre «Ingresar» en un celular de 390 × 844
+- **THEN** ve el formulario completo y los dos enlaces sin desplazarse
+
+### Requirement: Datos escritos antes de que cargue la página
+Los formularios de acceso SHALL conservar lo que el cliente escribió o su navegador completó antes de que la página terminara de cargar. Un formulario con contraseña MUST NOT enviarla en la dirección de la página.
+
+#### Scenario: Conexión lenta
+- **GIVEN** una conexión en la que la página tarda en cargar
+- **WHEN** el cliente escribe su correo y su contraseña apenas aparece el formulario
+- **THEN** los dos campos siguen llenos cuando la página termina de cargar, y al pulsar «Ingresar» entra a su cuenta
+
+#### Scenario: Envío antes de cargar
+- **WHEN** el cliente pulsa «Ingresar» antes de que la página termine de cargar
+- **THEN** la dirección de la página no contiene su contraseña
+
+#### Scenario: Error en un envío antes de cargar
+- **GIVEN** un formulario de acceso enviado antes de que la página termine de cargar
+- **WHEN** el servidor lo rechaza, por ejemplo por una contraseña incorrecta
+- **THEN** la misma página se muestra completa con el mensaje del error, y su dirección lleva solo el código del error, nunca lo escrito
+- **AND** un código que la página no conoce no muestra ningún mensaje
+
+### Requirement: Tamaños para pantalla táctil
+Con pantalla táctil, los campos, las listas y los botones SHALL medir 44 px de alto o más, y los enlaces 24 px o más. El texto SHALL medir 12 px o más. Los elementos de la barra de menús MUST NOT encimarse. Una fila que se desplaza de lado SHALL mostrar una señal de que hay más.
+
+#### Scenario: Barra de menús
+- **WHEN** el comprador abre la tienda en una pantalla de 390 px
+- **THEN** las secciones terminan antes de los botones de sonido, idioma y tema, y la última visible se difumina para indicar que hay más
+
+#### Scenario: Pestañas de la cuenta
+- **GIVEN** un cliente en «Reputación» en una pantalla de 390 px
+- **WHEN** se abre la página
+- **THEN** la pestaña «Reputación» está a la vista y marcada
