@@ -164,6 +164,8 @@ export function CartDrawer({
     refetchInterval: open ? 10000 : 30000,
   });
   const order = demo || !signedIn ? null : q.data;
+  // ECOMM-245: hasta que llega el carrito no se muestra «0»: sería una cifra falsa si ya tiene pares.
+  const counting = !demo && signedIn && q.isPending;
   const groups = new Map<string, NonNullable<CartOrder>["lines"]>();
   for (const line of order?.lines || []) {
     const key = line.marketplaceWorkshop?.code || "Taller";
@@ -195,11 +197,12 @@ export function CartDrawer({
     >
       <SheetTrigger
         render={<Button variant={compact ? "ghost" : "outline"} className="relative min-h-11" />}
-        aria-label={t("cartCount", { count: order?.totalQuantity || 0 })}
+        aria-label={counting ? t("cartName") : t("cartCount", { count: order?.totalQuantity || 0 })}
+        aria-busy={counting || undefined}
       >
         <ShoppingBag className="size-5" />
         {!compact && <span className="hidden sm:inline">{t("cartName")}</span>}
-        <span className="font-mono">{order?.totalQuantity || 0}</span>
+        <span className="min-w-[1ch] font-mono">{counting ? "" : order?.totalQuantity || 0}</span>
         {order?.marketplaceReservations.some((r) => r.status === "PENDING") && (
           <span
             className="absolute -right-1 -top-1 inline-flex rounded-full bg-amber-100 p-1 text-amber-900"

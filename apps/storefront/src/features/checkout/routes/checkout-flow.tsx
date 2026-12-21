@@ -192,7 +192,7 @@ export default function CheckoutFlow() {
                       </m.span>
                     </AnimatePresence>
                   </div>
-                  <span className={`text-[10px] font-medium sm:text-xs ${
+                  <span className={`text-xs font-medium ${
                     completedSteps.has(step) || currentStep === step
                       ? 'text-primary'
                       : 'text-muted-foreground'
@@ -224,7 +224,7 @@ export default function CheckoutFlow() {
         >
           {isGuest && (
             <AccordionItem id="checkout-step-contact" value="contact" className="scroll-mt-28 border rounded-2xl bg-card px-4 sm:px-6">
-              <AccordionTrigger className="hover:no-underline">
+              <AccordionTrigger className="items-center hover:no-underline">
                 <div className="flex items-center gap-3">
                   <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold ${
                     completedSteps.has('contact')
@@ -253,7 +253,7 @@ export default function CheckoutFlow() {
             disabled={!canAccessStep('shipping')}
           >
             <AccordionTrigger
-              className="hover:no-underline"
+              className="items-center hover:no-underline"
               disabled={!canAccessStep('shipping')}
             >
               <div className="flex items-center gap-3">
@@ -283,7 +283,7 @@ export default function CheckoutFlow() {
             disabled={!canAccessStep('delivery')}
           >
             <AccordionTrigger
-              className="hover:no-underline"
+              className="items-center hover:no-underline"
               disabled={!canAccessStep('delivery')}
             >
               <div className="flex items-center gap-3">
@@ -313,7 +313,7 @@ export default function CheckoutFlow() {
             disabled={!canAccessStep('payment')}
           >
             <AccordionTrigger
-              className="hover:no-underline"
+              className="items-center hover:no-underline"
               disabled={!canAccessStep('payment')}
             >
               <div className="flex items-center gap-3">
@@ -343,7 +343,7 @@ export default function CheckoutFlow() {
             disabled={!canAccessStep('review')}
           >
             <AccordionTrigger
-              className="hover:no-underline"
+              className="items-center hover:no-underline"
               disabled={!canAccessStep('review')}
             >
               <div className="flex items-center gap-3">
@@ -377,7 +377,7 @@ export default function CheckoutFlow() {
             disabled={!canAccessStep('pay')}
           >
             <AccordionTrigger
-              className="hover:no-underline"
+              className="items-center hover:no-underline"
               disabled={!canAccessStep('pay')}
             >
               <div className="flex items-center gap-3">

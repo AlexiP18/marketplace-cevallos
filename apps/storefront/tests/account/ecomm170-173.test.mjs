@@ -14,7 +14,8 @@ test('ECOMM-170: al restablecer la contraseña se cierra la sesión y se va a «
     assert.match(action, /mutate\(LogoutMutation, \{\}, \{token: result\.token\}\)/);
     assert.match(action, /redirect\(\{href: '\/sign-in\?reset=1', locale\}\)/);
     assert.match(read('features/authentication/routes/sign-in/page.tsx'), /passwordReset=\{resolvedParams\?\.reset === '1'\}/);
-    assert.match(read('features/authentication/routes/sign-in/login-form.tsx'), /\{passwordReset && <p role="status" data-password-reset/);
+    assert.match(read('features/authentication/routes/sign-in/login-form.tsx'), /\{passwordReset && <BoxDone data-password-reset>\{t\('passwordResetDone'\)\}<\/BoxDone>\}/);
+    assert.match(read('features/authentication/box-label.tsx'), /export function BoxDone\(\{children, \.\.\.props\}: ComponentProps<'p'>\) \{\n    return <p role="status"/, 'el aviso se anuncia como estado');
     for (const locale of ['es', 'en', 'de']) assert.ok(json(`features/authentication/messages/${locale}.json`).Auth.passwordResetDone, locale);
 });
 
@@ -82,5 +83,5 @@ test('ECOMM-173: el cliente reclama al taller desde «Reputación» y desde el c
     const reputationMessageKey = new Function(`${transpiled.replace('export ', '')}; return reputationMessageKey;`)();
     assert.equal(reputationMessageKey({active: 1, max: 3, blocked: true, suspended: true}), 'reputationSuspended');
     assert.equal(reputationMessageKey({active: 3, max: 3, blocked: true}), 'reputationBlocked');
-    assert.match(read('features/authentication/routes/sign-in/actions.ts'), /CUSTOMER_SUSPENDED_CODE\) \{\n\s+return \{ error: t\('accountSuspended'\) \};/);
+    assert.match(read('features/authentication/routes/sign-in/actions.ts'), /CUSTOMER_SUSPENDED_CODE\) \{\n\s+return fail\('accountSuspended'\);/);
 });

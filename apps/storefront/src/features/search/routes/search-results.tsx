@@ -27,7 +27,7 @@ export async function SearchResults({searchParams}: SearchResultsProps) {
 
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-4">
             {/* Filters Sidebar */}
             <FilterPanel>
                 <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-lg"/>}><FootwearFiltersData /></Suspense>

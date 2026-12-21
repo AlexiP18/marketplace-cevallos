@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState, type KeyboardEvent} from 'react';
-import Image from 'next/image';
+import {ProductImage} from '@/components/product-image';
 import useEmblaCarousel from 'embla-carousel-react';
 import {AnimatePresence, LazyMotion, domAnimation, useReducedMotion} from 'motion/react';
 import * as m from 'motion/react-m';
@@ -54,7 +54,7 @@ export function ProductImageCarousel({images, productName}: ProductImageCarousel
                                 {images.map((image, imageIndex) => (
                                     <div key={image.id} inert={imageIndex !== index} className="min-w-0 flex-[0_0_100%]">
                                         <DialogTrigger render={<button type="button" className="relative block aspect-square w-full cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:outline-offset-[-4px]" aria-label={t('gallery.enlarge', {name: productName, index: imageIndex + 1})}/>}>
-                                            <Image src={image.source} alt={t('gallery.imageAlt', {name: productName, index: imageIndex + 1})} fill draggable={false} className="object-contain p-4" sizes="(max-width: 1024px) 100vw, 50vw" priority={imageIndex === 0}/>
+                                            <ProductImage src={image.source} alt={t('gallery.imageAlt', {name: productName, index: imageIndex + 1})} fill draggable={false} className="object-contain p-4" sizes="(max-width: 1024px) 100vw, 50vw" priority={imageIndex === 0}/>
                                             <span className="absolute bottom-3 right-3 rounded-full border bg-background/90 p-2"><ZoomIn className="size-4" aria-hidden="true"/></span>
                                         </DialogTrigger>
                                     </div>
@@ -76,7 +76,7 @@ export function ProductImageCarousel({images, productName}: ProductImageCarousel
                         <div className="flex gap-3 overflow-x-auto p-1">
                             {images.map((image, imageIndex) => (
                                 <button key={image.id} type="button" onClick={() => api?.scrollTo(imageIndex)} aria-pressed={index === imageIndex} aria-label={t('gallery.select', {index: imageIndex + 1})} className={`relative size-20 shrink-0 overflow-hidden rounded-xl border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 ${index === imageIndex ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : 'opacity-70 hover:opacity-100'}`}>
-                                    <Image src={image.preview} alt="" fill className="object-contain p-1" sizes="80px"/>
+                                    <ProductImage src={image.preview} alt="" fill className="object-contain p-1" sizes="80px"/>
                                 </button>
                             ))}
                         </div>
@@ -91,7 +91,7 @@ export function ProductImageCarousel({images, productName}: ProductImageCarousel
                     <div className="relative h-[60vh] overflow-hidden rounded-xl bg-card">
                         <AnimatePresence initial={false} mode="wait">
                             <m.div key={selected.id} initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}} transition={{duration: reducedMotion !== false ? 0 : 0.16}} className="absolute inset-0">
-                                <Image src={selected.source} alt={t('gallery.imageAlt', {name: productName, index: index + 1})} fill className="object-contain" sizes="(max-width: 1024px) 100vw, 1000px"/>
+                                <ProductImage src={selected.source} alt={t('gallery.imageAlt', {name: productName, index: index + 1})} fill className="object-contain" sizes="(max-width: 1024px) 100vw, 1000px"/>
                             </m.div>
                         </AnimatePresence>
                     </div>

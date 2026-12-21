@@ -15,7 +15,7 @@ function PasswordInput({ className, disabled, ...props }: Omit<React.ComponentPr
         <div className="relative">
             <Input
                 type={showPassword ? "text" : "password"}
-                className={cn("pr-10", className)}
+                className={cn("pr-10 pointer-coarse:pr-12", className)}
                 disabled={disabled}
                 {...props}
             />
@@ -27,7 +27,7 @@ function PasswordInput({ className, disabled, ...props }: Omit<React.ComponentPr
                 aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                 aria-pressed={showPassword}
                 disabled={disabled}
-                className="absolute inset-y-0 right-1 my-auto min-h-8 min-w-8 size-8 text-muted-foreground hover:text-foreground"
+                className="absolute inset-y-0 right-1 my-auto min-h-8 min-w-8 size-8 text-muted-foreground hover:text-foreground pointer-coarse:right-0 pointer-coarse:size-11"
             >
                 {showPassword ? (
                     <EyeOff className="size-4" aria-hidden="true" />

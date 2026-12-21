@@ -45,7 +45,7 @@ function AccountFields({ form, prefix, institutions }: { form: UseFormReturn<Sel
                         <FormControl>
                             <InstitutionCombobox institutions={institutions} value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} />
                         </FormControl>
-                        <FormDescription className="text-[11px]">{t('bankNameHint')}</FormDescription>
+                        <FormDescription className="text-xs">{t('bankNameHint')}</FormDescription>
                         <FormMessage />
                     </FormItem>
                 )}

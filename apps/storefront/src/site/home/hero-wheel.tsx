@@ -10,7 +10,8 @@ export type HeroWheelProduct = {id: string; name: string; slug: string; image: s
 /**
  * ECOMM-227: el hero con la rueda de fotos. El servidor manda un grupo de modelos (en caché) y el navegador lo baraja al
  * cargar, así el orden cambia en cada visita sin dejar la portada sin caché. Hasta barajar, la rueda queda vacía y la
- * apertura empieza con el orden nuevo.
+ * apertura empieza con el orden nuevo. ECOMM-245: en el celular la altura sale del texto más el lugar de las fotos, para
+ * que ninguna quede detrás del botón.
  */
 export function HeroWheel({products, labels, children}: {
     products: HeroWheelProduct[];
@@ -33,5 +34,5 @@ export function HeroWheel({products, labels, children}: {
         }));
         // Solo al cargar: un nuevo orden por visita.
     }, [products]);
-    return <PhotoWheel items={items} labels={labels} className="photo-wheel-hero h-[34rem] sm:h-[max(42rem,calc(100svh-7rem))] lg:h-[max(40rem,calc(100svh-7rem))]">{children}</PhotoWheel>;
+    return <PhotoWheel items={items} labels={labels} className="photo-wheel-hero pb-[calc(54vw+3.25rem)] sm:h-[max(42rem,calc(100svh-7rem))] sm:pb-0 lg:h-[max(40rem,calc(100svh-7rem))]">{children}</PhotoWheel>;
 }

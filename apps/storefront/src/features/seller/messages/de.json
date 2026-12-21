@@ -32,6 +32,7 @@
     "viewOnMaps": "In Google Maps ansehen",
     "opensInNewTab": "öffnet in neuem Tab",
     "askWhatsapp": "Per WhatsApp anfragen",
+    "askWhatsappShort": "WhatsApp",
     "askWhatsappLabel": "{workshop} per WhatsApp zu {product} anfragen",
     "whatsappProductMessage": "Hallo, {workshop}. Ich hätte gern Informationen zum Produkt „{product}“: {url}",
     "aboutTitle": "Über die Werkstatt",
@@ -46,21 +47,15 @@
     "whatsappWholesaleTotal": "Gesamt: {count, plural, one {# Paar} other {# Paare}}",
     "whatsappWholesaleLink": "Produktseite: {url}",
     "hero": {
-      "eyebrow": "Cevallos · Tungurahua · Ecuador",
-      "description": "Kaufe direkt bei den Schuhwerkstätten aus Cevallos: Jede veröffentlicht ihre Modelle, Größen und Zahlungsarten.",
-      "workshops": "{count, plural, one {Aktive Werkstatt} other {Aktive Werkstätten}}",
-      "models": "{count, plural, one {Veröffentlichtes Modell} other {Veröffentlichte Modelle}}",
-      "benefits": {
-        "direct": "Deine Bestellung geht direkt an die Werkstatt, die sie fertigt",
-        "wholesale": "Einzeln oder im Großhandel, in Größenläufen zu 6 oder 12 Paar",
-        "payments": "PayPal, DeUna, Peigo oder Überweisung, je nach Werkstatt"
-      },
-      "logos": "Werkstätten des Marktplatzes",
-      "sellTitle": "Hast du eine Schuhwerkstatt?",
-      "sellBody": "Veröffentliche deine Modelle und erhalte Bestellungen.",
+      "facts": "{workshops, plural, one {# Werkstatt} other {# Werkstätten}} mit {models, plural, one {# veröffentlichten Modell} other {# veröffentlichten Modellen}}.",
+      "factsWorkshops": "{workshops, plural, one {# Werkstatt} other {# Werkstätten}} aus Cevallos.",
+      "how": "Du kaufst direkt bei denen, die deine Schuhe fertigen, einzeln oder im Großhandel.",
       "sellCta": "Bei uns verkaufen",
-      "expand": "{name} vergrößern",
-      "view": "{name} besuchen"
+      "streets": "Straßen mit Werkstätten",
+      "map": "Straßenplan des Zentrums von Cevallos. Werkstätten gibt es in {streets}.",
+      "mapEmpty": "Straßenplan des Zentrums von Cevallos.",
+      "station": "Bahnhof",
+      "osm": "© OpenStreetMap-Mitwirkende"
     },
     "carousel": {
       "region": "Werkstätten aus Cevallos",
@@ -74,6 +69,7 @@
       "unit": "{count, plural, one {Produkt} other {Produkte}}"
     },
     "quoteWhatsapp": "Größenlauf per WhatsApp anfragen",
+    "quoteWhatsappShort": "Anfragen",
     "quoteWhatsappLabel": "Größenlauf von {product} bei {workshop} per WhatsApp anfragen",
     "productAskTitle": "Fragen zu diesem Modell? Frag {workshop}",
     "productAskBody": "Frage direkt bei der Werkstatt nach Größen, Farben oder Verfügbarkeit.",

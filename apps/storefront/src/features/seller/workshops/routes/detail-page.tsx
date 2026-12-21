@@ -138,18 +138,18 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                     </div>
                     {(showAddress || mapsUrl) && <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${theme ? 'opacity-90' : 'text-muted-foreground'}`}>
                         {showAddress && <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true"/><span><span className="sr-only">{t('address')}: </span>{workshop.address}</span></p>}
-                        {mapsUrl && <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 hover:no-underline">
+                        {mapsUrl && <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1.5 font-semibold underline underline-offset-4 pointer-coarse:min-h-11 hover:no-underline">
                             <Navigation className="size-4" aria-hidden="true"/>{t('viewOnMaps')}<span className="sr-only"> ({t('opensInNewTab')})</span>
                         </a>}
                     </div>}
                     {(phoneText || email) && <dl className={`flex flex-wrap gap-x-5 gap-y-1.5 text-sm ${theme ? 'opacity-95' : ''}`}>
                         {phoneText && <div className="flex items-center gap-2">
                             <dt><Phone className="size-4 shrink-0" aria-hidden="true"/><span className="sr-only">{t('phoneLabel')}</span></dt>
-                            <dd>{phoneHref ? <a href={phoneHref} className="font-medium underline-offset-4 hover:underline">{phoneText}</a> : <span className="font-medium">{phoneText}</span>}</dd>
+                            <dd>{phoneHref ? <a href={phoneHref} className="inline-flex min-h-6 items-center font-medium underline-offset-4 pointer-coarse:min-h-11 hover:underline">{phoneText}</a> : <span className="font-medium">{phoneText}</span>}</dd>
                         </div>}
                         {email && <div className="flex min-w-0 items-center gap-2">
                             <dt><Mail className="size-4 shrink-0" aria-hidden="true"/><span className="sr-only">{t('emailLabel')}</span></dt>
-                            <dd className="min-w-0 break-all"><a href={`mailto:${email}`} className="font-medium underline-offset-4 hover:underline">{email}</a></dd>
+                            <dd className="min-w-0 break-all"><a href={`mailto:${email}`} className="inline-flex min-h-6 items-center font-medium underline-offset-4 pointer-coarse:min-h-11 hover:underline">{email}</a></dd>
                         </div>}
                     </dl>}
                     {contacts.length > 0 && <ul className="flex flex-wrap gap-2" aria-label={t('contactTitle')}>
@@ -159,7 +159,7 @@ export default async function WorkshopDetailPage({params, searchParams}: PagePro
                             return <li key={contact.kind}>
                                 <a href={contact.href} {...(external ? {target: '_blank', rel: 'noopener noreferrer'} : {})}
                                    style={theme ? {backgroundColor: theme.primary, color: theme.primaryForeground, borderColor: theme.primary} : undefined}
-                                   className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${theme ? 'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2' : 'hover:border-primary hover:text-primary'}`}>
+                                   className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium pointer-coarse:min-h-11 ${theme ? 'hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2' : 'hover:border-primary hover:text-primary'}`}>
                                     <Icon className="size-4" aria-hidden="true"/>
                                     <span>{t(`contactLinks.${contact.kind}`)}</span>
                                     <span className="sr-only">: {contact.label}</span>

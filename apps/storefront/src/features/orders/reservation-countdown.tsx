@@ -128,7 +128,7 @@ export function ReservationFloatingTimer({orderCode, activeOrder = false, payHre
                             className={`${ring} transition-[stroke-dashoffset] duration-1000 ease-linear`}
                             strokeDasharray={circumference} strokeDashoffset={circumference * (1 - remainingFraction(seconds))} data-ring/>
                 </svg>
-                <span role="timer" aria-live="off" className="relative font-mono text-[11px] font-bold tabular-nums">{seconds ? clock : '0:00'}</span>
+                <span role="timer" aria-live="off" className="relative font-mono text-xs font-bold tabular-nums">{seconds ? clock : '0:00'}</span>
             </button>
             {announcement}
         </aside>;

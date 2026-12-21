@@ -105,6 +105,8 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
     // ECOMM-189: WhatsApp de cada taller, solo si lo publica en su página.
     const workshopWhatsapp = new Map((extras?.marketplaceWorkshopWhatsapp ?? []).map(item => [item.code, item.whatsapp]));
     const sameAddress = order.billingAddress && order.shippingAddress && JSON.stringify(order.billingAddress) === JSON.stringify(order.shippingAddress);
+    // ECOMM-245: sin dirección de facturación el servidor devuelve el objeto con los campos vacíos; esa tarjeta no se muestra.
+    const hasBilling = Boolean(order.billingAddress?.fullName || order.billingAddress?.streetLine1);
 
     return (
         <div>
@@ -212,7 +214,7 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                                                         <div className="min-w-0 space-y-0.5">
                                                             <Link
                                                                 href={`/product/${line.productVariant.product.slug}`}
-                                                                className="block break-words font-medium hover:underline"
+                                                                className="block break-words font-medium pointer-coarse:py-1.5 hover:underline"
                                                             >
                                                                 {line.productVariant.product.name}
                                                             </Link>
@@ -265,7 +267,7 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                         </InfoCard>
                     )}
 
-                    {order.billingAddress && (
+                    {order.billingAddress && hasBilling && (
                         <InfoCard icon={<ReceiptText className="size-4"/>} title={t('billingAddress')} testId="billing-address">
                             {sameAddress ? <p className="text-muted-foreground">{t('sameAsShipping')}</p> : <AddressBlock address={order.billingAddress}/>}
                         </InfoCard>

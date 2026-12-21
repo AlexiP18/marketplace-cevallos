@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import {ProductImage} from '@/components/product-image';
 import {FragmentOf, readFragment} from '@/platform/vendure/graphql';
 import {ProductCardFragment} from '@/features/products/graphql';
 import {Suspense} from "react";
@@ -49,7 +49,7 @@ export function ProductCard({product: productProp, preload, horizontal = false, 
         <SaveProductButton product={{id: product.productId, name: product.productName, slug: product.slug, image: product.productAsset?.preview}}/>
         <ProductCardMedia className={cn('aspect-[4/3] w-full shrink-0', horizontal && 'md:aspect-auto md:min-h-44 md:w-[45%]')}>
             {product.productAsset ? (
-                <Image
+                <ProductImage
                     src={product.productAsset.preview}
                     alt=""
                     fill

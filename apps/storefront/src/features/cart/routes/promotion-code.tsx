@@ -53,7 +53,7 @@ export async function PromotionCode({activeOrder}: { activeOrder: ActiveOrder })
                             type="text"
                             name="code"
                             placeholder={t('enterCode')}
-                            className="flex-1"
+                            className="h-11 flex-1"
                             required
                         />
                         <Button type="submit">{t('apply')}</Button>

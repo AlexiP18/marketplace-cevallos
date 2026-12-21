@@ -61,6 +61,8 @@ function LiveStock({stock, productId, fallback}: {stock: Promise<Record<string, 
 function QuickAdd({slug, name, inStock}: {slug: string; name: string; inStock: boolean}) {
     const t = useTranslations('Product');
     const [open, setOpen] = useState(false);
+    // ECOMM-245: el encabezado es fijo; el panel se abre debajo de él para no tapar el buscador ni el carrito.
+    const [headerBottom, setHeaderBottom] = useState(0);
     const {requireLogin, dialog: loginDialog} = useLoginRequired();
     const product = useQuery({queryKey: ['quick-add', slug], queryFn: () => getQuickAddProduct(slug), enabled: open, staleTime: 30_000});
 
@@ -71,11 +73,14 @@ function QuickAdd({slug, name, inStock}: {slug: string; name: string; inStock: b
     }
 
     return <>
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={next => {
+            if (next) setHeaderBottom(document.querySelector('.header-main')?.getBoundingClientRect().bottom ?? 0);
+            setOpen(next);
+        }}>
             <PopoverTrigger render={<Button className="min-h-11 w-full font-semibold"/>}>
                 <ShoppingCart className="size-4" aria-hidden="true"/>{t('chooseSize')}<span className="sr-only">: {name}</span>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] gap-4">
+            <PopoverContent align="start" collisionPadding={{top: headerBottom + 8, right: 8, bottom: 8, left: 8}} className="max-h-(--available-height) w-[min(20rem,calc(100vw-2rem))] gap-4 overflow-y-auto">
                 <PopoverHeader>
                     <PopoverTitle className="line-clamp-2 text-base font-semibold">{name}</PopoverTitle>
                     <PopoverDescription>{t('quickAddHint')}</PopoverDescription>

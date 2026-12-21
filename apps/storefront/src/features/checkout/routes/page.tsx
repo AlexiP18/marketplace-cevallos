@@ -59,7 +59,7 @@ export default async function CheckoutPage() {
 
     return (
         <div className="container mx-auto px-4 py-12">
-            <h1 className="text-4xl font-medium mb-8 md:text-5xl">{t('pageTitle')}</h1>
+            <h1 className="mb-6 text-3xl font-bold tracking-tight sm:mb-8 sm:text-4xl">{t('pageTitle')}</h1>
             <CheckoutProvider
                 order={activeOrder}
                 addresses={addresses}

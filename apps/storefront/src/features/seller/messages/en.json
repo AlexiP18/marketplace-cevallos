@@ -32,6 +32,7 @@
     "viewOnMaps": "View on Google Maps",
     "opensInNewTab": "opens in a new tab",
     "askWhatsapp": "Ask on WhatsApp",
+    "askWhatsappShort": "WhatsApp",
     "askWhatsappLabel": "Ask {workshop} on WhatsApp about {product}",
     "whatsappProductMessage": "Hello, {workshop}. I would like information about the product “{product}”: {url}",
     "aboutTitle": "About the workshop",
@@ -46,21 +47,15 @@
     "whatsappWholesaleTotal": "Total: {count, plural, one {# pair} other {# pairs}}",
     "whatsappWholesaleLink": "Product page: {url}",
     "hero": {
-      "eyebrow": "Cevallos · Tungurahua · Ecuador",
-      "description": "Buy directly from the footwear workshops of Cevallos: each one publishes its models, sizes and payment options.",
-      "workshops": "{count, plural, one {Active workshop} other {Active workshops}}",
-      "models": "{count, plural, one {Published model} other {Published models}}",
-      "benefits": {
-        "direct": "Your order goes straight to the workshop that makes it",
-        "wholesale": "Retail or wholesale, in size runs of 6 or 12 pairs",
-        "payments": "PayPal, DeUna, Peigo or bank transfer, depending on the workshop"
-      },
-      "logos": "Marketplace workshops",
-      "sellTitle": "Do you run a footwear workshop?",
-      "sellBody": "Publish your models and receive orders.",
+      "facts": "{workshops, plural, one {# workshop} other {# workshops}} with {models, plural, one {# published model} other {# published models}}.",
+      "factsWorkshops": "{workshops, plural, one {# workshop} other {# workshops}} in Cevallos.",
+      "how": "Buy straight from the people who make your shoes, retail or wholesale.",
       "sellCta": "Sell with us",
-      "expand": "Enlarge {name}",
-      "view": "Visit {name}"
+      "streets": "Streets with workshops",
+      "map": "Street plan of central Cevallos. There are workshops on {streets}.",
+      "mapEmpty": "Street plan of central Cevallos.",
+      "station": "Train station",
+      "osm": "© OpenStreetMap contributors"
     },
     "carousel": {
       "region": "Workshops of Cevallos",
@@ -74,6 +69,7 @@
       "unit": "{count, plural, one {product} other {products}}"
     },
     "quoteWhatsapp": "Quote size run on WhatsApp",
+    "quoteWhatsappShort": "Quote",
     "quoteWhatsappLabel": "Quote the {product} size run with {workshop} on WhatsApp",
     "productAskTitle": "Questions about this model? Ask {workshop}",
     "productAskBody": "Ask about sizes, colors or availability directly with the workshop.",

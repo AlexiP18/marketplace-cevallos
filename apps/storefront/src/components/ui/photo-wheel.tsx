@@ -252,9 +252,9 @@ export function PhotoWheel({items, speed = 0.6, drift = 4, children, className, 
                                         >
                                             {/* fotos del servidor de imágenes, ya en el tamaño de la rueda */}
                                             <img src={item.src} alt={first ? item.alt : ""} decoding="async" draggable={false} className="size-full object-contain p-[8%]"/>
-                                            <span className="photo-wheel-caption absolute inset-x-0 bottom-0 flex min-w-0 items-baseline justify-between gap-2 px-[6%] py-[4%]">
-                                                <span className="truncate text-[clamp(0.7rem,1.6cqw,0.95rem)] font-semibold">{item.name}</span>
-                                                <span className="shrink-0 text-[clamp(0.7rem,1.5cqw,0.9rem)] font-bold tabular-nums">{item.price}</span>
+                                            <span className="photo-wheel-caption absolute inset-x-0 bottom-0 flex min-w-0 flex-col px-[6%] py-[4%] sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
+                                                <span className="truncate text-[clamp(0.75rem,1.6cqw,0.95rem)] font-semibold">{item.name}</span>
+                                                <span className="shrink-0 text-[clamp(0.75rem,1.5cqw,0.9rem)] font-bold tabular-nums">{item.price}</span>
                                             </span>
                                         </Link>
                                     </div>

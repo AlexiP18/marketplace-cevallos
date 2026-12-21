@@ -71,7 +71,7 @@ export default async function SellerRegistrationPage() {
                         </div>
                         <div>
                             <p className="text-xs font-bold text-foreground">{t('benefitChannelTitle')}</p>
-                            <p className="text-[11px] text-muted-foreground">{t('benefitChannelText')}</p>
+                            <p className="text-xs text-muted-foreground">{t('benefitChannelText')}</p>
                         </div>
                     </div>
 
@@ -81,7 +81,7 @@ export default async function SellerRegistrationPage() {
                         </div>
                         <div>
                             <p className="text-xs font-bold text-foreground">{t('benefitTaxTitle')}</p>
-                            <p className="text-[11px] text-muted-foreground">{t('benefitTaxText')}</p>
+                            <p className="text-xs text-muted-foreground">{t('benefitTaxText')}</p>
                         </div>
                     </div>
 
@@ -91,7 +91,7 @@ export default async function SellerRegistrationPage() {
                         </div>
                         <div>
                             <p className="text-xs font-bold text-foreground">{t('benefitReviewTitle')}</p>
-                            <p className="text-[11px] text-muted-foreground">{t('benefitReviewText')}</p>
+                            <p className="text-xs text-muted-foreground">{t('benefitReviewText')}</p>
                         </div>
                     </div>
                 </div>

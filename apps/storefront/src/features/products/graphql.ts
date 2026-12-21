@@ -101,3 +101,19 @@ export const FeaturedProductsQuery = graphql(`
         }
     }
 `, [ProductCardFragment]);
+
+/** Modelos para las etiquetas de caja de «Ingresar» (ECOMM-245). */
+export const ShelfModelsQuery = graphql(`
+    query ShelfModels($input: SearchInput!) {
+        search(input: $input) {
+            items {
+                productId
+                productName
+                productAsset {
+                    id
+                    preview
+                }
+            }
+        }
+    }
+`);

@@ -143,7 +143,7 @@ export async function Footer() {
 
                 {/* Bottom Section */}
                 <div
-                    className="mt-12 pt-8 border-t border-white/15 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-400">
+                    className="mt-12 flex flex-col items-start justify-between gap-2 border-t border-white/15 pt-8 text-sm text-slate-400 md:flex-row md:items-center md:gap-4">
                     <Copyright/>
                     <span>Cevallos · Tungurahua · Ecuador</span>
                 </div>

@@ -27,7 +27,9 @@ export function LanguagePicker() {
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="gap-1.5" />}>
                 <Globe className="size-4" />
-                <span>{localeNames[locale as keyof typeof localeNames] ?? locale.toUpperCase()}</span>
+                {/* ECOMM-245: en el celular, el código («ES») deja lugar a «Talleres»; el lector de pantalla lee «Español». */}
+                <span className="sm:hidden" aria-hidden="true">{locale.toUpperCase()}</span>
+                <span className="sr-only sm:not-sr-only">{localeNames[locale as keyof typeof localeNames] ?? locale.toUpperCase()}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 {routing.locales.map((loc) => (

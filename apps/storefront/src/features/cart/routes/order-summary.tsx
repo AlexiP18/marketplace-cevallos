@@ -23,7 +23,7 @@ export async function OrderSummary({activeOrder}: { activeOrder: ActiveOrder }) 
             <h2 className="text-2xl font-medium mb-4">{t('orderSummary')}</h2>
 
             <div className="space-y-2 mb-4">
-                <div className="flex justify-between text-sm">
+                <div className="flex justify-between gap-4 text-sm">
                     <span className="text-muted-foreground">{t('subtotal')}</span>
                     <span>
                         <Price value={activeOrder.subTotalWithTax} currencyCode={activeOrder.currencyCode}/>
@@ -32,7 +32,7 @@ export async function OrderSummary({activeOrder}: { activeOrder: ActiveOrder }) 
                 {activeOrder.discounts && activeOrder.discounts.length > 0 && (
                     <>
                         {activeOrder.discounts.map((discount, index) => (
-                            <div key={index} className="flex justify-between text-sm text-green-600">
+                            <div key={index} className="flex justify-between gap-4 text-sm text-green-600">
                                 <span>{discount.description}</span>
                                 <span>
                                     <Price value={discount.amountWithTax} currencyCode={activeOrder.currencyCode}/>
@@ -41,9 +41,9 @@ export async function OrderSummary({activeOrder}: { activeOrder: ActiveOrder }) 
                         ))}
                     </>
                 )}
-                <div className="flex justify-between text-sm">
+                <div className="flex justify-between gap-4 text-sm">
                     <span className="text-muted-foreground">{t('shipping')}</span>
-                    <span>
+                    <span className="text-right">
                         {activeOrder.shippingWithTax > 0
                             ? <Price value={activeOrder.shippingWithTax} currencyCode={activeOrder.currencyCode}/>
                             : t('calculatedAtCheckout')}

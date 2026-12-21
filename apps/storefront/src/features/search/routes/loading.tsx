@@ -1,11 +1,13 @@
-import { SearchTermSkeleton } from '@/features/search/routes/search-term';
+import {RackBandSkeleton} from '@/features/collections/rack-band';
 import { SearchResultsSkeleton } from '@/features/search/components/search-results-skeleton';
 
 export default function SearchLoading() {
     return (
-        <div className="container mx-auto px-4 py-8">
-            <SearchTermSkeleton />
-            <SearchResultsSkeleton />
-        </div>
+        <>
+            <RackBandSkeleton/>
+            <div className="container mx-auto px-4 pb-12 pt-5 lg:pt-8">
+                <SearchResultsSkeleton />
+            </div>
+        </>
     );
 }

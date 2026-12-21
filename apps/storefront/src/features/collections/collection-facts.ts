@@ -17,11 +17,6 @@ export function categoryKey(slug: string): CategoryKey | undefined {
     return ROOT_CATEGORIES[slug] ?? SUBCATEGORY_PREFIXES[slug.split('-')[0]];
 }
 
-/** Solo las categorías principales tienen texto de presentación propio; las demás usan su descripción. */
-export function isRootCategory(slug: string) {
-    return slug in ROOT_CATEGORIES;
-}
-
 /** Talla mínima y máxima entre las disponibles; ignora valores que no son números. */
 export function sizeRange(sizes: readonly string[]): {min: string; max: string} | null {
     const numeric = sizes.map(size => size.trim()).filter(size => /^\d+(?:[.,]\d+)?$/.test(size))
@@ -29,22 +24,24 @@ export function sizeRange(sizes: readonly string[]): {min: string; max: string} 
     return numeric.length ? {min: numeric[0], max: numeric[numeric.length - 1]} : null;
 }
 
-type Child = {slug: string; name: string};
+/** Nombre de una subcategoría sin el de su categoría: «Hombre - Botas» se muestra como «Botas». */
+export function shortName(parentName: string, name: string): string {
+    const full = name.trim();
+    const prefix = `${parentName.trim().toLocaleLowerCase()} - `;
+    return (full.toLocaleLowerCase().startsWith(prefix) && full.slice(prefix.length).trim()) || full;
+}
+
+type Child = {id: string; slug: string; name: string};
 type CollectionCount = {collection: {slug: string}; count: number};
 
 /**
  * Subcategorías con modelos, en el orden del catálogo. La búsqueda devuelve el conteo de todas las colecciones de
  * los resultados (también de otras categorías, por el calzado unisex), así que se filtra por las hijas.
- * «Hombre - Botas» se muestra como «Botas».
  */
 export function subcategories(parentName: string, children: readonly Child[], counts: readonly CollectionCount[]) {
     const bySlug = new Map(counts.map(item => [item.collection.slug, item.count]));
-    const prefix = `${parentName.trim().toLocaleLowerCase()} - `;
-    return children.map(child => {
-        const name = child.name.trim();
-        const label = name.toLocaleLowerCase().startsWith(prefix) ? name.slice(prefix.length).trim() : name;
-        return {slug: child.slug, label: label || name, count: bySlug.get(child.slug) ?? 0};
-    }).filter(child => child.count > 0);
+    return children.map(child => ({id: child.id, slug: child.slug, label: shortName(parentName, child.name), count: bySlug.get(child.slug) ?? 0}))
+        .filter(child => child.count > 0);
 }
 
 type Price = {__typename?: string; min?: number; value?: number} | null | undefined;

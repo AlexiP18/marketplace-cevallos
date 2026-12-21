@@ -48,8 +48,8 @@ export async function ProductGrid({productDataPromise, currentPage, take}: Produ
     }
 
     return (
-        <div className="space-y-8">
-            <div className="flex items-center justify-between">
+        <div className="space-y-4 lg:space-y-8">
+            <div className="flex items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
                     {t('productCount', {count: searchResult.totalItems})}
                 </p>

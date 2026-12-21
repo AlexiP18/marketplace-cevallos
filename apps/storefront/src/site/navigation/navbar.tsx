@@ -29,8 +29,8 @@ export async function Navbar() {
             <div className="container mx-auto flex items-center justify-between px-4 py-2 text-xs">
                 <span className="inline-flex items-center gap-1.5"><MapPin className="size-3.5" aria-hidden="true"/>Cevallos · Tungurahua · Ecuador</span>
                 <div className="flex items-center gap-5">
-                    <NavigationLink href="/help" className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"><LifeBuoy className="size-3.5" aria-hidden="true"/>{t('help')}</NavigationLink>
-                    <NavigationLink href="/seller-registration" className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"><Store className="size-3.5" aria-hidden="true"/>{t('sellWithUs')}</NavigationLink>
+                    <NavigationLink href="/help" className="inline-flex items-center gap-1.5 hover:underline underline-offset-4 pointer-coarse:min-h-6"><LifeBuoy className="size-3.5" aria-hidden="true"/>{t('help')}</NavigationLink>
+                    <NavigationLink href="/seller-registration" className="inline-flex items-center gap-1.5 hover:underline underline-offset-4 pointer-coarse:min-h-6"><Store className="size-3.5" aria-hidden="true"/>{t('sellWithUs')}</NavigationLink>
                 </div>
             </div>
         </div>

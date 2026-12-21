@@ -1,58 +1,40 @@
-import {ArrowRight, CreditCard, Handshake, Layers, Store} from 'lucide-react';
 import {getTranslations} from 'next-intl/server';
-import {PageHero, type PageHeroStat} from '@/components/page-hero';
-import {FluidExpandingGrid, type FluidGridItem} from '@/components/ui/fluid-expanding-grid';
 import {Link} from '@/platform/i18n/navigation';
+import {toIntlLocale} from '@/platform/i18n/locale-utils';
+import {BandTitle, BandTrail} from '@/features/collections/rack-band';
+import {MAP_STREETS} from './cevallos-map';
+import {CevallosPlan} from './cevallos-plan';
 import type {WorkshopSummary} from './data';
-import {workshopHeaderTheme} from './theme';
+import {workshopStreets} from './workshop-streets';
 
-const GALLERY_LIMIT = 3;
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]!.toLocaleUpperCase()).join('');
+/** Con más calles rotuladas, los nombres se encimarían: las demás se resaltan igual, sin rótulo aparte. */
+const MAX_STREETS = 6;
 
 /**
- * Encabezado de Talleres (ECOMM-88): cuántos talleres y modelos hay, cómo se compra y un mosaico de logos que lleva a
- * cada taller, con la invitación a vender en el marketplace. ECOMM-244: el mosaico pasa a una galería que amplía el taller
- * elegido, con su logo centrado sobre el fondo de su página.
+ * Encabezado de Talleres (ECOMM-245): el plano del centro de Cevallos con las calles que tienen talleres, cuántos
+ * talleres y modelos hay, cómo se compra y la invitación a vender. Solo usa las direcciones que los talleres muestran.
  */
 export async function WorkshopsHero({workshops, models, locale}: {workshops: WorkshopSummary[]; models: number | null; locale: string}) {
     const t = await getTranslations({locale, namespace: 'Workshops'});
-    const stats: PageHeroStat[] = [
-        {label: t('hero.workshops', {count: workshops.length}), value: workshops.length},
-        ...(models ? [{label: t('hero.models', {count: models}), value: models}] : []),
-    ];
-    const benefits = [
-        {icon: Handshake, text: t('hero.benefits.direct')},
-        {icon: Layers, text: t('hero.benefits.wholesale')},
-        {icon: CreditCard, text: t('hero.benefits.payments')},
-    ];
-    // Primero los que tienen logo: la galería se lee mejor con marcas que con iniciales.
-    const shown = [...workshops].sort((a, b) => Number(Boolean(b.logo)) - Number(Boolean(a.logo))).slice(0, GALLERY_LIMIT);
-    const gallery: FluidGridItem[] = shown.map(workshop => {
-        const theme = workshopHeaderTheme(workshop.storefront);
-        return {
-            id: workshop.id, title: workshop.businessName, href: `/workshops/${workshop.slug}`,
-            subtitle: workshop.storefront?.tagline || ((workshop.storefront?.showAddress ?? true) ? workshop.address : '') || undefined,
-            media: {kind: 'logo', src: workshop.logo?.preview ?? null, initials: initials(workshop.businessName), background: theme?.backgroundCss, backgroundImage: theme?.image},
-            expandLabel: t('hero.expand', {name: workshop.businessName}), linkLabel: t('hero.view', {name: workshop.businessName}),
-        };
-    });
+    const addresses = workshops.filter(workshop => workshop.storefront?.showAddress ?? true).map(workshop => workshop.address ?? '');
+    const streets = workshopStreets(addresses, MAP_STREETS).slice(0, MAX_STREETS).map(({street}) => street);
+    const names = new Intl.ListFormat(toIntlLocale(locale), {type: 'conjunction'}).format(streets.map(street => street.name));
 
-    const aside = <div className="space-y-3">
-        {gallery.length > 0 && <FluidExpandingGrid id="workshops-gallery" items={gallery} label={t('hero.logos')}/>}
-        <Link href="/seller-registration" className="flex flex-col items-start gap-3 rounded-xl border border-white/20 bg-white/5 p-4 transition-colors hover:border-white hover:bg-white/10 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-                <span className="block text-sm font-semibold text-white">{t('hero.sellTitle')}</span>
-                <span className="mt-0.5 block text-sm text-white/70">{t('hero.sellBody')}</span>
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#0F172A]">{t('hero.sellCta')}<ArrowRight className="size-4" aria-hidden="true"/></span>
-        </Link>
-    </div>;
-
-    return <PageHero id="workshops-title" eyebrow={t('hero.eyebrow')} title={t('listTitle')} description={t('hero.description')} icon={Store} stats={stats} aside={aside}>
-        <ul className="grid gap-2">
-            {benefits.map(({icon: Icon, text}) => <li key={text} className="flex items-center gap-3 text-sm text-white/85">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10" aria-hidden="true"><Icon className="size-4 text-[#F3B48C]"/></span>{text}
-            </li>)}
-        </ul>
-    </PageHero>;
+    return <section aria-labelledby="workshops-title" className="paper-band" data-paper="kraft">
+        <div className="container mx-auto px-4 pb-6 pt-4 lg:pb-8 lg:pt-5">
+            <BandTrail steps={[{label: t('home'), href: '/'}]} current={t('breadcrumb')}/>
+            <div className="plan">
+                <BandTitle id="workshops-title" className="plan-title">{t('listTitle')}</BandTitle>
+                <div className="plan-copy">
+                    {workshops.length > 0 && <p>{models ? t('hero.facts', {workshops: workshops.length, models}) : t('hero.factsWorkshops', {workshops: workshops.length})} {t('hero.how')}</p>}
+                    <p className="mt-1"><Link href="/seller-registration" className="band-link">{t('hero.sellCta')}</Link></p>
+                </div>
+                <div className="plan-map"><CevallosPlan streets={streets} label={streets.length ? t('hero.map', {streets: names}) : t('hero.mapEmpty')} station={t('hero.station')}/></div>
+                <div className="plan-legend">
+                    {streets.length > 0 && <span className="plan-key">{t('hero.streets')}</span>}
+                    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{t('hero.osm')}<span className="sr-only"> ({t('opensInNewTab')})</span></a>
+                </div>
+            </div>
+        </div>
+    </section>;
 }
