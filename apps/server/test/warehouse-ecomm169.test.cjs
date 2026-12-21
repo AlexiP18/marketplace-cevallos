@@ -26,7 +26,7 @@ test('ECOMM-169: foto en las tarjetas, en la tabla y en el modal «Escanear pare
     // ECOMM-180: la variante se muestra con sus atributos (talla, color, capellada, suela).
     for (const piece of ['<ShoeThumb', '{lineName(line)}', '<PairAttributes line={line} />', '{line.sku}', 'Percha {shelves.join', 'de {line.quantity} pares']) assert.ok(list.includes(piece), piece);
     // ECOMM-212: la foto es un componente compartido de Bodega.
-    assert.match(read('src/plugins/warehouse/dashboard/product-info.tsx'), /onError=\{\(\) => setFailed\(true\)\}/, 'una foto que no carga muestra un icono');
+    assert.match(read('src/plugins/shared/dashboard/shoe-thumb.tsx'), /onError=\{\(\) => setFailed\(true\)\}/, 'una foto que no carga muestra un icono');
 });
 
 test('ECOMM-169: los botones de revisión caben en cualquier ancho', () => {

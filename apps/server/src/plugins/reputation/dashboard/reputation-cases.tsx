@@ -1,8 +1,9 @@
 import { api, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, useQuery, useQueryClient } from '@vendure/dashboard';
-import { FileText, Gavel, MessageSquareWarning, ShieldAlert, Store, UserRound } from 'lucide-react';
+import { Gavel, MessageSquareWarning, ShieldAlert, Store, UserRound } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { STRIKE_TEXT_LIMITS, validateStrikeText } from '../reputation-rules';
+import { CaseOrder, Fact } from './case-order';
 import { dateTime, errorText } from './reputation-api';
 
 /** ECOMM-173: caso que decide el GAD Cevallos (reporte de un taller o reclamo de un cliente). */
@@ -19,38 +20,9 @@ const CASE = `id createdAt kind status orderCode orderState orderTotal currencyC
     customerActiveStrikes customerTotalStrikes customerSuspended category categoryLabel description requestStrike evidence hasProof strikeId strikeStatus strikeLabel
     decisions { code label } decision decisionLabel decisionNote decidedAt`;
 export const casesQuery = `query ReputationCases($status: String) { reputationCases(status: $status) { ${CASE} } }`;
-const proofQuery = `query ReputationCaseProof($id: ID!) { reputationCaseProof(id: $id) }`;
 const decideMutation = `mutation DecideReputationCase($id: ID!, $decision: String!, $note: String!, $annul: Boolean) { decideReputationCase(id: $id, decision: $decision, note: $note, annulCustomerStrike: $annul) { id } }`;
 
-const money = (cents: unknown, currency: string | null) => typeof cents === 'number'
-    ? new Intl.NumberFormat('es-EC', { style: 'currency', currency: currency || 'USD' }).format(cents / 100) : '—';
 const STRIKE_STATUS: Record<string, string> = { ACTIVE: 'vigente', ANNULLED: 'anulado', RESOLVED: 'resuelto' };
-
-/** Comprobante copiado al reportar; se carga al pedirlo, porque puede pesar hasta 512 KB. */
-function CaseProof({ id, code }: { id: string; code: string }) {
-    const proof = useQuery({ queryKey: ['reputation-case-proof', id], queryFn: async () => ((await api.query(proofQuery, { id })) as { reputationCaseProof: string }).reputationCaseProof, retry: false });
-    const [url, setUrl] = useState('');
-    const data = proof.data ?? '';
-    useEffect(() => {
-        if (!data) return;
-        let revoke = '';
-        void fetch(data).then(response => response.blob()).then(blob => { revoke = URL.createObjectURL(blob); setUrl(revoke); });
-        return () => { if (revoke) URL.revokeObjectURL(revoke); setUrl(''); };
-    }, [data]);
-    if (proof.isLoading) return <p className="text-sm text-muted-foreground">Cargando comprobante…</p>;
-    if (proof.error || !data) return <p className="text-sm text-muted-foreground">{errorText(proof.error, 'Sin comprobante.')}</p>;
-    const pdf = data.startsWith('data:application/pdf');
-    return <div className="space-y-2" data-case-proof>
-        {url && (pdf
-            ? <iframe src={url} title={`Comprobante del pedido ${code}`} className="h-96 w-full rounded-md border bg-white" />
-            : <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Comprobante del pedido ${code}`} className="max-h-96 w-full rounded-md border bg-white object-contain" /></a>)}
-        {url && <a className="text-sm text-primary underline" href={url} download={`comprobante-${code}.${pdf ? 'pdf' : data.startsWith('data:image/png') ? 'png' : 'jpg'}`}>Descargar comprobante</a>}
-    </div>;
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-    return <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{children}</dd></div>;
-}
 
 /** Decisión final con una nota que ven el taller y el cliente. */
 function DecideDialog({ item, onClose }: { item: ReputationCaseRow | null; onClose: () => void }) {
@@ -110,10 +82,7 @@ function DecideDialog({ item, onClose }: { item: ReputationCaseRow | null; onClo
 }
 
 function CaseCard({ item, onDecide }: { item: ReputationCaseRow; onDecide: () => void }) {
-    const [showProof, setShowProof] = useState(false);
-    const evidence = item.evidence ?? {};
     const report = item.kind === 'REPORT';
-    const mismatch = typeof evidence.amount === 'number' && typeof evidence.orderTotal === 'number' && evidence.amount !== evidence.orderTotal;
     return <li className={`space-y-3 rounded-lg border p-4 ${item.status === 'OPEN' ? 'border-amber-400' : ''}`} data-reputation-case={item.id}>
         <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 space-y-1">
@@ -138,25 +107,12 @@ function CaseCard({ item, onDecide }: { item: ReputationCaseRow; onDecide: () =>
                 {item.strikeLabel && <Fact label={`Strike de este pedido (${STRIKE_STATUS[item.strikeStatus ?? ''] ?? '—'})`}>{item.strikeLabel}</Fact>}
             </dl>
             <dl className="space-y-1 rounded-md border p-3">
-                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground"><Store className="size-3.5" aria-hidden="true" />Taller y pedido</p>
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground"><Store className="size-3.5" aria-hidden="true" />Taller</p>
                 <Fact label="Strikes vigentes del taller">{item.workshopActiveStrikes} de 3</Fact>
-                <Fact label="Estado del pedido">{item.orderState ?? '—'}</Fact>
-                <Fact label="Total del pedido">{money(item.orderTotal, item.currencyCode)}</Fact>
                 {!report && <Fact label="Pide strike al taller">{item.requestStrike ? 'Sí' : 'No'}</Fact>}
             </dl>
         </div>
-        {report && <dl className="space-y-1 rounded-md border p-3" data-case-evidence>
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground"><FileText className="size-3.5" aria-hidden="true" />Evidencia del comprobante</p>
-            <Fact label="Importe del comprobante">{money(evidence.amount, item.currencyCode)}{mismatch ? ' · no coincide con el pedido' : ''}</Fact>
-            <Fact label="Entidad emisora">{String(evidence.institution ?? '—')}</Fact>
-            <Fact label="Referencia"><span className="font-mono">{String(evidence.reference ?? '—')}</span></Fact>
-            <Fact label="Enviado">{dateTime(evidence.uploadedAt as string | undefined)}{evidence.uploadedBy === 'CUSTOMER' ? ' · por el cliente' : ''}</Fact>
-            <Fact label="Rechazado">{dateTime(evidence.reviewedAt as string | undefined)}</Fact>
-            <Fact label="Motivo del rechazo">{String(evidence.rejectionReason ?? '—')}</Fact>
-            {item.hasProof && <div className="pt-2">
-                {showProof ? <CaseProof id={item.id} code={item.orderCode} /> : <Button type="button" size="sm" variant="outline" onClick={() => setShowProof(true)}><FileText className="mr-1 size-4" aria-hidden="true" />Ver comprobante</Button>}
-            </div>}
-        </dl>}
+        <CaseOrder id={item.id} code={item.orderCode} state={item.orderState} open={item.status === 'OPEN'} />
         {item.status === 'DECIDED'
             ? <p className="rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm"><span className="font-medium">{item.decisionLabel}</span> · {dateTime(item.decidedAt)}<span className="mt-1 block whitespace-pre-line text-muted-foreground">{item.decisionNote}</span></p>
             : <div className="flex justify-end"><Button type="button" onClick={onDecide}><Gavel className="mr-1 size-4" aria-hidden="true" />Decidir</Button></div>}
@@ -173,7 +129,7 @@ export function CasesTab() {
     });
     const items = list.data ?? [];
     return <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">Los talleres reportan a un cliente al rechazar su comprobante y los clientes reclaman a un taller. Revisa la evidencia y toma la decisión final.</p>
+        <p className="text-sm text-muted-foreground">Los talleres reportan a un cliente al rechazar su comprobante y los clientes reclaman a un taller. Revisa el comprobante y el pedido, y toma la decisión final.</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Estado de los casos">
             {(['OPEN', 'DECIDED'] as const).map(value => <Button key={value} type="button" size="sm" variant={status === value ? 'default' : 'outline'} aria-pressed={status === value} onClick={() => setStatus(value)}>
                 {value === 'OPEN' ? 'Por decidir' : 'Decididos'}

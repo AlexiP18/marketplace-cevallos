@@ -25,6 +25,11 @@ export class AdminReputationResolver {
         return this.cases.caseProof(ctx, id);
     }
 
+    @Allow(Permission.SuperAdmin) @Query()
+    reputationCaseOrder(@Ctx() ctx: RequestContext, @Args('id') id: ID) {
+        return this.cases.caseOrder(ctx, id);
+    }
+
     /** ECOMM-175 (B2): solo el administrador del taller; el servicio comprueba que sea el dueño del canal. */
     @Allow(Permission.UpdateSeller) @Transaction() @Mutation()
     reportCustomerFromPayment(@Ctx() ctx: RequestContext, @Args('input') input: { orderCode: string; category: string; reason: string }) {

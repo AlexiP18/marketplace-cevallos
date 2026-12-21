@@ -152,3 +152,26 @@ export function customerIsBlocked(activeStrikes: number, suspended: boolean): bo
 }
 
 export const CUSTOMER_SUSPENDED_MESSAGE = 'El GAD Cevallos suspendió tu cuenta mientras revisa un reporte. Acércate al GAD Cevallos para revisar tu caso.';
+
+/** ECOMM-246: línea de un pedido como la guarda la base; `quantity` ya incluye los pares cancelados. */
+export type CaseLineRow = { quantity: number; listPrice: number; listPriceIncludesTax: boolean; taxLines: Array<{ taxRate: number }> | null; adjustments: Array<{ type: string; amount: number }> | null };
+
+const gross = (price: number, includesTax: boolean, taxLines: CaseLineRow['taxLines']) =>
+    includesTax ? price : Math.round(price * (1 + (taxLines ?? []).reduce((sum, line) => sum + line.taxRate, 0) / 100));
+
+/**
+ * Importes de un pedido tal como se compró. Al liberar la reserva, Vendure deja el pedido en 0 (cantidades, envío y
+ * total); los precios de lista y los descuentos se conservan, así que con ellos se vuelve a armar. `total` es el que se
+ * guardó al revisar el comprobante o el del pedido vigente; sin él, se calcula.
+ */
+export function caseOrderAmounts(lines: CaseLineRow[], shippingLines: Array<Pick<CaseLineRow, 'listPrice' | 'listPriceIncludesTax' | 'taxLines'>>, total: number | null) {
+    const priced = lines.map(line => {
+        const unitPrice = gross(line.listPrice, line.listPriceIncludesTax, line.taxLines);
+        return { unitPrice, total: unitPrice * line.quantity };
+    });
+    const subtotal = priced.reduce((sum, line) => sum + line.total, 0);
+    const shipping = shippingLines.reduce((sum, line) => sum + gross(line.listPrice, line.listPriceIncludesTax, line.taxLines), 0);
+    const promotions = lines.flatMap(line => line.adjustments ?? []).filter(item => item.type === 'PROMOTION').reduce((sum, item) => sum + item.amount, 0);
+    const paid = total ?? Math.max(0, subtotal + shipping + promotions);
+    return { lines: priced, subtotal, shipping, discount: Math.max(0, subtotal + shipping - paid), total: paid };
+}

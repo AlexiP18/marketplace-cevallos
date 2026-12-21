@@ -112,6 +112,14 @@ async function main(){
         assert.equal((report.evidence as any).reference,`REP-${stamp}`,'la evidencia guarda la referencia');
         assert.equal((report.evidence as any).orderTotal,amount,'y el total del pedido');
         assert.match(await cases.caseProof(ctx,report.id),/^data:application\/pdf;base64,/,'el GAD ve el comprobante');
+        // ECOMM-246: el pedido ya está cancelado (cantidad 0), pero el caso muestra lo que se compró.
+        const reported=await cases.caseOrder(ctx,report.id);
+        assert.deepEqual(reported.lines.map(line=>[line.quantity,line.product?.productName]),[[1,'Bota reputacion']]);
+        assert.equal(reported.total,amount);assert.equal(reported.subtotal+reported.shipping-reported.discount,amount,'los importes cuadran');
+        assert.ok(reported.cancelledAt);assert.equal(reported.cancelReason,'La referencia no existe en el banco');
+        assert.deepEqual([reported.hasProof,reported.evidence.reference,reported.related],[true,`REP-${stamp}`,null]);
+        await assert.rejects(cases.caseOrder(ownerCtx,report.id),'el taller no lee el pedido de un caso');
+        await assert.rejects(warehouse.proofForCase(ownerCtx,sellerOrder.id,seller.id),'ni el comprobante por esta vía');
         // Un strike vigente por reporte entre el taller y el cliente.
         await assert.rejects(connection.withTransaction(ownerCtx,tx=>cases.reportCustomer(tx,{orderCode:sellerOrder.code,category:'COMPROBANTE_FALSO',reason:'Otra vez el mismo cliente.'})),/ya tiene un strike vigente con este cliente/);
 
@@ -128,6 +136,12 @@ async function main(){
         const claim=(await buyer(`mutation {submitReputationClaim(input:{orderCode:"${sellerOrder.code}",category:"PAGO_RECHAZADO",description:"Pagué por transferencia, adjunto el número del banco.",requestStrike:true}){id status}}`)).data.submitReputationClaim;
         assert.equal(claim.status,'OPEN');
         assert.match((await buyer(`mutation {submitReputationClaim(input:{orderCode:"${sellerOrder.code}",category:"OTRO",description:"Un segundo reclamo igual."}){id}}`,true)).errors?.[0]?.message??'',/Ya tienes un reclamo abierto/);
+
+        // ECOMM-246: el reclamo muestra el comprobante del pedido y el reporte del taller.
+        const [openClaim]=(await cases.cases(ctx,'OPEN')).filter(item=>item.kind==='CLAIM'&&item.orderCode===sellerOrder.code);
+        const claimed=await cases.caseOrder(ctx,openClaim.id);
+        assert.deepEqual([claimed.hasProof,claimed.evidence.reference,claimed.evidence.rejectionReason,claimed.total,claimed.related?.kind],[true,`REP-${stamp}`,'La referencia no existe en el banco',amount,'REPORT']);
+        assert.match(await cases.caseProof(ctx,openClaim.id),/^data:application\/pdf;base64,/);
 
         // El GAD suspende la cuenta: no entra aunque tenga un solo strike.
         // Solo el GAD decide: el resolver exige SuperAdmin (lo comprueba ecomm170-174.test.cjs); aquí el contexto ya es el suyo.

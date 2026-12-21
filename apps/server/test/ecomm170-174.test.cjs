@@ -106,5 +106,5 @@ test('ECOMM-173: tras «Rechazar y liberar reserva» se pregunta si se reporta a
     assert.match(dialog, /Reportar y registrar strike/);
     const reputation = read('src/plugins/reputation/dashboard/reputation-page.tsx');
     assert.match(reputation, /<TabsTrigger value="cases">Casos<\/TabsTrigger>/);
-    assert.match(read('src/plugins/reputation/dashboard/reputation-cases.tsx'), /Evidencia del comprobante/);
+    assert.match(read('src/plugins/reputation/dashboard/case-order.tsx'), /Evidencia del comprobante/);
 });

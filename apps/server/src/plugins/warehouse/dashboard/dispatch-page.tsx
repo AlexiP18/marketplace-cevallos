@@ -3,11 +3,13 @@ import { isSuperadmin } from '../../shared/dashboard/permissions';
 import { showActionToast } from '../../shared/dashboard/action-toast';
 import { ConfirmDialog } from '../../shared/dashboard/confirm-dialog';
 import { markHandled } from './handled-orders';
-import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileText, Mail, MapPin, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileText, Mail, MapPin, MessageCircle, Package, Phone, RotateCcw, Send, Trash2, Truck, Upload, User, Users, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { downloadPdf, renderPdfBlob } from '../../shared/dashboard/pdf/render-pdf';
 import { kgToLb, lbToKg } from '../../shipping/shipping-rules';
 import { DeliveryNotePdf } from './delivery-note-pdf';
+import { paymentContact } from './payment-contact';
+import { OTHER_REASON, REASON_LIMITS, REJECTION_REASONS, rejectionReason } from './rejection-reasons';
 import { ReservationCountdown } from './reservation-countdown';
 import { ReportCustomerDialog, type RejectedPayment } from './report-customer-dialog';
 import { dispatchTab, isPicked, reviewTab, sectionFor, sortForTab, sortReadyToShip, type DispatchFocus, type DispatchTab, type ReviewTab } from './dispatch-tabs';
@@ -22,6 +24,8 @@ type Operation = {
 };
 export type DispatchOrder = {
     id: string; code: string; state: string; total: number; currency: string; customer: string; email: string; phone?: string; placedAt?: string;
+    /** ECOMM-246: nombre del taller, para presentarse al escribir al comprador. */
+    workshop?: string;
     address: Record<string, string>; lines: Array<{ id: string; sku: string; name: string; quantity: number; total: number }>; operation: Operation;
     picking?: { scanned: number; total: number; completedAt: string | null };
     /** ECOMM-190: envío comunitario del pedido. */
@@ -132,9 +136,22 @@ function DetailPanel({ id, tab, value, children }: { id: string; tab: DetailTab;
 /** Productos que muestra cada tarjeta de pedido; el resto se resume. */
 const CARD_LINES = 3;
 
-function OrderCard({ order, selected, onSelect, extra }: { order: DispatchOrder; selected: boolean; onSelect: () => void; extra: ReactNode }) {
-    return <li><button type="button" aria-pressed={selected} onClick={onSelect}
-        className={`w-full rounded-md border p-3 text-left text-sm transition-colors hover:bg-muted ${selected ? 'border-primary ring-2 ring-primary' : ''} ${awaitingReview(order) ? 'border-amber-400 bg-amber-50/60 dark:bg-amber-950/40' : ''}`}>
+/** ECOMM-246: chips para escribir al comprador por su pago; el mensaje ya lleva el pedido y qué pasa. */
+function PaymentContactChips({ order }: { order: DispatchOrder }) {
+    const { whatsapp, email } = paymentContact(order);
+    if (!whatsapp && !email) return null;
+    const chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-background px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11';
+    const who = order.customer || 'el comprador';
+    return <div className="flex flex-wrap gap-2 px-3 pb-3" data-payment-contact>
+        {whatsapp && <a className={chip} href={whatsapp} target="_blank" rel="noreferrer" aria-label={`WhatsApp a ${who} por el pago del pedido ${order.code} (abre otra pestaña)`}><MessageCircle className="size-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />WhatsApp</a>}
+        {email && <a className={chip} href={email} aria-label={`Correo a ${who} por el pago del pedido ${order.code}`}><Mail className="size-3.5" aria-hidden="true" />Correo</a>}
+    </div>;
+}
+
+/** `actions` va debajo del botón y no dentro: un enlace dentro de un botón no funciona con teclado ni lector de pantalla. */
+function OrderCard({ order, selected, onSelect, extra, actions }: { order: DispatchOrder; selected: boolean; onSelect: () => void; extra: ReactNode; actions?: ReactNode }) {
+    return <li className={`rounded-md border transition-colors ${selected ? 'border-primary ring-1 ring-inset ring-primary' : ''} ${awaitingReview(order) ? 'border-amber-400 bg-amber-50/60 dark:bg-amber-950/40' : ''}`}><button type="button" aria-pressed={selected} onClick={onSelect}
+        className="w-full rounded-md p-3 text-left text-sm transition-colors hover:bg-muted">
         <span className="flex items-center justify-between gap-2"><strong className="font-mono">{order.code}</strong><span className="tabular-nums">{money(order.total, order.currency)}</span></span>
         <span className="mt-1 block truncate text-muted-foreground">{order.customer || 'Cliente'} · {pairs(order)} par(es)</span>
         {/* ECOMM-158: los productos de la compra, para reconocer el pedido sin abrirlo. */}
@@ -146,7 +163,7 @@ function OrderCard({ order, selected, onSelect, extra }: { order: DispatchOrder;
             {order.lines.length > CARD_LINES && <span className="block text-xs text-muted-foreground">y {order.lines.length - CARD_LINES} producto(s) más</span>}
         </span>
         <span className="mt-2 flex flex-wrap gap-1">{extra}</span>
-    </button></li>;
+    </button>{actions}</li>;
 }
 
 /** Vista previa del comprobante: imagen en línea o PDF incrustado. Se descarga al seleccionar el pedido. */
@@ -265,7 +282,11 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
     // Por defecto se muestra el primero de la pestaña (el que llegó antes). ECOMM-192: el pedido elegido sigue a la vista
     // aunque los filtros lo oculten de la lista.
     const order = list.find(item => item.id === selected) ?? tabList.find(item => item.id === selected) ?? list[0];
-    const [reason, setReason] = useState('');
+    // ECOMM-246: el motivo se elige de una lista; con «Otro» se escribe.
+    const [reasonChoice, setReasonChoice] = useState('');
+    const [otherReason, setOtherReason] = useState('');
+    const reason = rejectionReason(reasonChoice, otherReason);
+    const clearReason = () => { setReasonChoice(''); setOtherReason(''); };
     // ECOMM-146: el motivo aparece al pulsar un rechazo; luego se confirma. ECOMM-164: «keep» retiene la reserva y
     // «release» cancela el pedido y libera los pares.
     const [rejecting, setRejecting] = useState<RejectMode | null>(null);
@@ -276,7 +297,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
     const { channels } = useAuth();
     const canReport = hasPermissions(['UpdateSeller']) && !isSuperadmin(channels);
     const { busy, action } = useAction(refetch);
-    useEffect(() => { setReason(''); setRejecting(null); }, [order?.id]);
+    useEffect(() => { clearReason(); setRejecting(null); }, [order?.id]);
     // ECOMM-191: tiempo, cliente y comprobante en pestañas. Un pedido por pagar abre en «Tiempo»; los demás, en «Comprobante».
     const pendingPayment = order?.state === 'ArrangingPayment';
     const detailTabs = pendingPayment ? DETAIL_TABS : DETAIL_TABS.filter(item => item.id !== 'time');
@@ -310,7 +331,7 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                     {list.map(item => <OrderCard key={item.id} order={item} selected={item.id === order?.id} onSelect={() => setSelected(item.id)} extra={<>
                         <Badge variant={awaitingReview(item) ? 'destructive' : 'outline'}>{proofLabel(item)}</Badge>
                         <span className="text-xs text-muted-foreground">{item.operation.uploadedAt ? `Llegó ${dateTime(item.operation.uploadedAt)}` : `Pedido ${dateTime(item.placedAt)}`}</span>
-                    </>} />)}
+                    </>} actions={<PaymentContactChips order={item} />} />)}
                 </ul>
                 : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tabList.length ? NO_MATCH : tab === 'PENDING' ? 'No hay comprobantes por revisar.' : 'No hay pedidos en esta pestaña.'}</p>}
         </aside>
@@ -390,17 +411,24 @@ function ReviewSection({ orders, refetch, focus }: { orders: DispatchOrder[]; re
                 </div>
                 </div>
                 {rejecting && <div className={`flex flex-wrap items-end gap-3 rounded-md p-3 ${rejecting === 'release' ? 'bg-destructive/5' : 'bg-amber-50 dark:bg-amber-950/30'}`} data-reject-reason={rejecting}>
-                    <label className="min-w-56 flex-1 text-sm">Motivo de rechazo *<input className={field} value={reason} autoFocus onChange={event => setReason(event.target.value)} maxLength={500} placeholder="Ej.: el importe no coincide con el pedido" /></label>
-                    <Button variant={rejecting === 'release' ? 'destructive' : 'default'} disabled={busy || reason.trim().length < 5}
+                    <label className="min-w-56 flex-1 text-sm">Motivo de rechazo *<select className={field} value={reasonChoice} autoFocus onChange={event => setReasonChoice(event.target.value)}>
+                        <option value="" disabled>Elige el motivo</option>
+                        {REJECTION_REASONS.map(option => <option key={option} value={option}>{option}</option>)}
+                        <option value={OTHER_REASON}>Otro</option>
+                    </select></label>
+                    {reasonChoice === OTHER_REASON && <label className="w-full text-sm" data-other-reason>Escribe el motivo * <span className="text-xs text-muted-foreground">(al menos {REASON_LIMITS.min} caracteres)</span>
+                        <input className={field} value={otherReason} autoFocus required minLength={REASON_LIMITS.min} maxLength={REASON_LIMITS.max} onChange={event => setOtherReason(event.target.value)} />
+                    </label>}
+                    <Button variant={rejecting === 'release' ? 'destructive' : 'default'} disabled={busy || !reason}
                         onClick={() => void action(async () => {
                             await api.mutate(`mutation Reject($id: ID!, $reason: String!, $keep: Boolean) { reviewWarehousePayment(orderId: $id, approve: false, reason: $reason, keepReservation: $keep) }`, { id: order.id, reason, keep: rejecting === 'keep' });
                             if (rejecting === 'release' && canReport) setReportFor({ code: order.code, customer: order.customer, reason: reason.trim() });
-                            setRejecting(null); setReason('');
+                            setRejecting(null); clearReason();
                         },
                             rejecting === 'keep' ? 'Comprobante rechazado: la reserva sigue vigente y el comprador puede enviar otro.' : 'Comprobante rechazado y reserva liberada.')}>
                         {rejecting === 'keep' ? 'Confirmar y retener reserva' : 'Confirmar y liberar reserva'}
                     </Button>
-                    <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(null); setReason(''); }}>Cancelar</Button>
+                    <Button variant="ghost" disabled={busy} onClick={() => { setRejecting(null); clearReason(); }}>Cancelar</Button>
                     <p className="w-full text-xs text-muted-foreground">{rejecting === 'keep'
                         ? 'El comprador recibe el motivo por correo y, en la tienda, un aviso para volver a ingresar sus datos de pago. El plazo de la reserva no cambia: si necesita más tiempo, súmalo arriba.'
                         : `Al rechazar se cancela el pedido de tu taller y se liberan los pares. El comprador recibe el motivo por correo.${canReport ? ' Luego puedes reportarlo ante el GAD Cevallos.' : ''}`}</p>

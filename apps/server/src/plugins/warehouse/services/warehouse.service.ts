@@ -108,6 +108,8 @@ export class WarehouseService {
 
     async dispatchOrders(ctx: RequestContext) {
         await this.actor(ctx, ['ADMINISTRADOR', 'DESPACHADOR']);
+        // ECOMM-246: con qué nombre se presenta el taller al escribir al comprador por su pago.
+        const workshop = (await this.sellerProfiles.findByChannel(ctx, ctx.channelId))?.businessName ?? '';
         const query = () => this.connection.getRepository(ctx, Order).createQueryBuilder('o')
             .innerJoin('o.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
             .leftJoinAndSelect('o.lines', 'line').leftJoinAndSelect('line.productVariant', 'variant')
@@ -130,6 +132,7 @@ export class WarehouseService {
             `SELECT "orderId", count(*)::int AS scanned, max("createdAt") AS "lastAt" FROM warehouse_pick_scan WHERE "orderId" = ANY($1::int[]) GROUP BY "orderId"`, [orders.map(order => Number(order.id))]) : [];
         return orders.filter(order => !order.lines.some(line => line.sellerChannelId && String(line.sellerChannelId) !== String(ctx.channelId))).map(order => ({
             id: String(order.id), code: order.code, state: order.state, total: order.totalWithTax, currency: order.currencyCode,
+            workshop,
             customer: order.customer ? `${order.customer.firstName} ${order.customer.lastName}` : '',
             email: order.customer?.emailAddress || '', address: order.shippingAddress,
             // ECOMM-141: para el visor del comprobante.
@@ -343,8 +346,21 @@ export class WarehouseService {
      */
     async proofEvidence(ctx: RequestContext, orderId: ID): Promise<{ details: Record<string, unknown>; proof: string } | null> {
         await this.operationalOrder(ctx, orderId);
+        return this.proofOf(ctx, orderId, ctx.channelId);
+    }
+
+    /**
+     * ECOMM-246: comprobante actual del pedido de un taller para que el GAD Cevallos decida un reclamo. Solo el
+     * superadministrador, desde cualquier canal. `null` si el pedido no tiene comprobante.
+     */
+    async proofForCase(ctx: RequestContext, orderId: ID, channelId: ID): Promise<{ details: Record<string, unknown>; proof: string } | null> {
+        if (!ctx.userHasAllPermissions([Permission.SuperAdmin])) throw new ForbiddenError();
+        return this.proofOf(ctx, orderId, channelId);
+    }
+
+    private async proofOf(ctx: RequestContext, orderId: ID, channelId: ID) {
         const record = await this.connection.getRepository(ctx, WarehouseOrderOperation).createQueryBuilder('op').addSelect('op.proof')
-            .where('op.channelId = :channel AND op.orderId = :order', { channel: ctx.channelId, order: orderId }).getOne();
+            .where('op.channelId = :channel AND op.orderId = :order', { channel: channelId, order: orderId }).getOne();
         return record ? { details: record.details ?? {}, proof: record.proof ?? '' } : null;
     }
 
