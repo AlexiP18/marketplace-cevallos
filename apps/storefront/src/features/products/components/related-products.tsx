@@ -11,13 +11,16 @@ import {getProductWhatsappContacts, getProductWorkshops} from '@/features/seller
 import {getActiveCampaigns} from '@/features/campaigns/data';
 import {campaignsByWorkshop} from '@/features/campaigns/pricing';
 import {getProductCardStock} from '@/features/products/product-data';
+import {categoryLevels, collectRelated, RELATED_MAX, type RelatedCategory} from '@/features/products/related-categories';
 
 interface RelatedProductsProps {
-    collectionSlug: string;
+    categories: RelatedCategory[];
     currentProductId: string;
 }
 
-async function getRelatedProducts(collectionSlug: string, currentProductId: string, currencyCode: string) {
+const productIdOf = (item: Awaited<ReturnType<typeof getCategoryProducts>>[number]) => readFragment(ProductCardFragment, item).productId;
+
+async function getCategoryProducts(collectionSlug: string, currencyCode: string) {
     'use cache'
     cacheLife('hours')
 
@@ -29,26 +32,21 @@ async function getRelatedProducts(collectionSlug: string, currentProductId: stri
         slug: collectionSlug,
         input: {
             collectionSlug: collectionSlug,
-            take: 13, // Fetch extra to account for filtering out current product
+            take: RELATED_MAX + 1, // Uno más: el producto de la página se quita de la lista.
             skip: 0,
             groupByProduct: true
         }
     }, {languageCode: locale, currencyCode});
 
-    // Filter out the current product and limit to 12
-    return result.data.search.items
-        .filter(item => {
-            const product = readFragment(ProductCardFragment, item);
-            return product.productId !== currentProductId;
-        })
-        .slice(0, 12);
+    return result.data.search.items;
 }
 
-export async function RelatedProducts({ collectionSlug, currentProductId }: RelatedProductsProps) {
+/** Carrusel de productos de la misma categoría, justo debajo del producto (ECOMM-246). */
+export async function RelatedProducts({ categories, currentProductId }: RelatedProductsProps) {
     const locale = await getRouteLocale();
     const currencyCode = await getActiveCurrencyCode();
     const t = await getTranslations({locale, namespace: 'Product'});
-    const products = await getRelatedProducts(collectionSlug, currentProductId, currencyCode);
+    const products = await collectRelated(categoryLevels(categories), currentProductId, slug => getCategoryProducts(slug, currencyCode), productIdOf);
 
     if (products.length === 0) {
         return null;
@@ -59,7 +57,7 @@ export async function RelatedProducts({ collectionSlug, currentProductId }: Rela
             title={t('relatedProducts')}
             products={products}
             whatsapp={await getProductWhatsappContacts(products.map(item => readFragment(ProductCardFragment, item).productId))}
-                workshops={await getProductWorkshops(products.map(item => readFragment(ProductCardFragment, item).productId))}
+            workshops={await getProductWorkshops(products.map(item => readFragment(ProductCardFragment, item).productId))}
             stock={getProductCardStock(products.map(item => readFragment(ProductCardFragment, item).productId))}
             campaigns={campaignsByWorkshop(await getActiveCampaigns())}
         />

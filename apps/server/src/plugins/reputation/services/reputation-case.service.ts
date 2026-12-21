@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ForbiddenError, ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import { SellerProfileService } from '../../multivendor/services/seller-profile.service';
+import { WarehouseProductInfoService } from '../../warehouse/services/warehouse-product-info.service';
 import { WarehouseService } from '../../warehouse/services/warehouse.service';
 import { ReputationCase } from '../entities/reputation-case.entity';
 import {
-    CASE_DECISIONS, claimCategoryLabel, isCaseDecision, isClaimCategory, isStrikeCategory, sellerCategoryForClaim, strikeCategoryLabel,
-    validateStrikeText, type CaseDecision, type CaseKind, type CaseStatus,
+    CASE_DECISIONS, caseOrderAmounts, claimCategoryLabel, isCaseDecision, isClaimCategory, isStrikeCategory, sellerCategoryForClaim, strikeCategoryLabel,
+    validateStrikeText, type CaseDecision, type CaseKind, type CaseLineRow, type CaseStatus,
 } from '../reputation-rules';
 import { ReputationService } from './reputation.service';
 
@@ -13,6 +14,8 @@ const UNIQUE_VIOLATION = '23505';
 export const REPORT_OWNER_ONLY = 'Solo el administrador del taller puede reportar a un cliente ante el GAD Cevallos.';
 /** Estados de un pedido que todavía es un carrito: no admite reclamo. */
 const OPEN_CART_STATES = ['Created', 'Draft', 'AddingItems'];
+/** Estados de un pedido con el pago confirmado, para el historial del cliente. */
+const PAID_STATES = ['PaymentSettled', 'PartiallyShipped', 'Shipped', 'PartiallyDelivered', 'Delivered'];
 
 type CaseRow = {
     id: number; createdAt: Date; kind: CaseKind; status: CaseStatus; sellerProfileId: number; customerId: number; orderCode: string;
@@ -44,7 +47,8 @@ const duplicate = (error: unknown) =>
  *   desestima el reclamo.
  *
  * Consulta de reporte entre dominios (RNF-08): lee `seller_profile`, `customer` y `order` para mostrar el caso; la
- * evidencia sale de `WarehouseService` y los strikes pasan por `ReputationService`.
+ * evidencia sale de `WarehouseService` y los strikes pasan por `ReputationService`. ECOMM-246: `caseOrder` lee además
+ * `order_line`, `shipping_line`, `history_entry`, `marketplace_reservation` y `warehouse_order_operation`, sin escribirlas.
  */
 @Injectable()
 export class ReputationCaseService {
@@ -53,6 +57,7 @@ export class ReputationCaseService {
         private reputation: ReputationService,
         private warehouse: WarehouseService,
         private sellerProfiles: SellerProfileService,
+        private productInfo: WarehouseProductInfoService,
     ) {}
 
     private repo(ctx: RequestContext) {
@@ -165,12 +170,88 @@ export class ReputationCaseService {
         return this.repo(ctx).count({ where: { status: 'OPEN' } });
     }
 
-    /** Imagen o PDF del comprobante de un reporte (data URL), solo para el GAD Cevallos. */
+    /**
+     * Imagen o PDF del comprobante de un caso (data URL), solo para el GAD Cevallos. Un reporte guarda la copia del que se
+     * rechazó; en un reclamo es el comprobante actual del pedido (ECOMM-246).
+     */
     async caseProof(ctx: RequestContext, id: ID): Promise<string> {
         this.reputation.assertSuperadmin(ctx);
         const record = await this.repo(ctx).createQueryBuilder('k').addSelect('k.proof').where('k.id = :id', { id: Number(id) }).getOne();
-        if (!record?.proof) throw new UserInputError('Este caso no tiene un comprobante adjunto.');
-        return record.proof;
+        const proof = record?.proof || (record && (await this.currentProof(ctx, record))?.proof);
+        if (!proof) throw new UserInputError('Este caso no tiene un comprobante adjunto.');
+        return proof;
+    }
+
+    /** Comprobante actual del pedido del caso, en el canal del taller. */
+    private async currentProof(ctx: RequestContext, record: ReputationCase) {
+        if (!record.orderId) return null;
+        const [seller] = await this.repo(ctx).query(`SELECT "channelId" FROM seller_profile WHERE id = $1`, [record.sellerProfileId]);
+        return seller?.channelId ? this.warehouse.proofForCase(ctx, record.orderId, seller.channelId) : null;
+    }
+
+    /**
+     * ECOMM-246: lo que el GAD Cevallos necesita del pedido para decidir: productos con las cantidades compradas (aunque
+     * el pedido esté cancelado), importes, plazo de la reserva, datos del comprobante, historial del cliente y del taller
+     * y el otro caso abierto o decidido por el mismo pedido. Solo lectura.
+     */
+    async caseOrder(ctx: RequestContext, id: ID) {
+        this.reputation.assertSuperadmin(ctx);
+        const record = await this.repo(ctx).createQueryBuilder('k').addSelect('k.proof').where('k.id = :id', { id: Number(id) }).getOne();
+        if (!record) throw new UserInputError('No se encontró el caso.');
+        const query = <T>(sql: string, params: unknown[]): Promise<T[]> => this.repo(ctx).query(sql, params);
+        const [order] = await query<{ state: string; placedAt: Date; total: number; currencyCode: string; couponCodes: string; address: string; phone: string | null; expiresAt: Date | null; cancelledAt: Date | null; cancelReason: string | null }>(
+            `SELECT o.state, COALESCE(o."orderPlacedAt", o."createdAt") AS "placedAt", (o."subTotalWithTax" + o."shippingWithTax") AS total, o."currencyCode", o."couponCodes",
+                    o."shippingAddress" AS address, c."phoneNumber" AS phone, r."expiresAt", h."createdAt" AS "cancelledAt", h.data::jsonb ->> 'reason' AS "cancelReason"
+               FROM "order" o
+               LEFT JOIN customer c ON c.id = o."customerId"
+               LEFT JOIN marketplace_reservation r ON r."orderId" = o.id
+               LEFT JOIN LATERAL (SELECT "createdAt", data FROM history_entry WHERE "orderId" = o.id AND type = 'ORDER_CANCELLATION' ORDER BY id DESC LIMIT 1) h ON true
+              WHERE o.id = $1`, [record.orderId]);
+        const lines = await query<CaseLineRow & { id: number; variantId: number; adjustments: any; taxLines: any }>(
+            `SELECT l.id, l."productVariantId" AS "variantId", (l.quantity + COALESCE(c.quantity, 0))::int AS quantity, l."listPrice", l."listPriceIncludesTax",
+                    l."taxLines"::jsonb AS "taxLines", l.adjustments::jsonb AS adjustments
+               FROM order_line l
+               LEFT JOIN LATERAL (
+                    SELECT sum((x ->> 'quantity')::int) AS quantity
+                      FROM history_entry h, jsonb_array_elements(COALESCE(h.data::jsonb -> 'lines', '[]'::jsonb)) x
+                     WHERE h."orderId" = l."orderId" AND h.type = 'ORDER_CANCELLATION' AND x ->> 'orderLineId' = l.id::text) c ON true
+              WHERE l."orderId" = $1 AND (l.quantity + COALESCE(c.quantity, 0)) > 0
+              ORDER BY l.id`, [record.orderId]);
+        const shippingLines = await query<{ listPrice: number; listPriceIncludesTax: boolean; taxLines: any }>(
+            `SELECT "listPrice", "listPriceIncludesTax", "taxLines"::jsonb AS "taxLines" FROM shipping_line WHERE "orderId" = $1`, [record.orderId]);
+        const [history] = await query<{ customerPaidOrders: number; customerRejectedProofs: number; workshopReviewedProofs: number; workshopRejectedProofs: number; workshopUpheldClaims: number }>(
+            `SELECT (SELECT count(*)::int FROM "order" o WHERE o."customerId" = $1 AND o.type <> 'Aggregate' AND o.state = ANY($3::text[])) AS "customerPaidOrders",
+                    (SELECT count(*)::int FROM warehouse_order_operation op JOIN "order" o ON o.id = op."orderId" WHERE o."customerId" = $1 AND op.details ->> 'status' = 'REJECTED') AS "customerRejectedProofs",
+                    (SELECT count(*)::int FROM warehouse_order_operation op JOIN seller_profile sp ON sp."channelId" = op."channelId" WHERE sp.id = $2 AND op.details ->> 'status' IN ('APPROVED', 'REJECTED')) AS "workshopReviewedProofs",
+                    (SELECT count(*)::int FROM warehouse_order_operation op JOIN seller_profile sp ON sp."channelId" = op."channelId" WHERE sp.id = $2 AND op.details ->> 'status' = 'REJECTED') AS "workshopRejectedProofs",
+                    (SELECT count(*)::int FROM marketplace_reputation_case k WHERE k.kind = 'CLAIM' AND k."sellerProfileId" = $2 AND k.decision = 'SELLER_STRIKE') AS "workshopUpheldClaims"`,
+            [record.customerId, record.sellerProfileId, PAID_STATES]);
+        const [related] = await query<{ kind: CaseKind; status: CaseStatus; description: string; decision: CaseDecision | null }>(
+            `SELECT kind, status, description, decision FROM marketplace_reputation_case WHERE "orderCode" = $1 AND kind <> $2 ORDER BY id DESC LIMIT 1`, [record.orderCode, record.kind]);
+
+        const current = record.proof ? null : await this.currentProof(ctx, record);
+        const details = current?.details ?? {};
+        // En un reporte manda la copia que se guardó al reportar.
+        const evidence: Record<string, unknown> = Object.keys(record.evidence ?? {}).length ? record.evidence : {
+            amount: details.amount ?? null, orderTotal: details.orderTotal ?? null, institution: details.institution ?? null, reference: details.reference ?? null,
+            rejectionReason: details.status === 'REJECTED' ? details.reason ?? null : null, uploadedAt: details.uploadedAt ?? null, uploadedBy: details.uploadedBy ?? null,
+            reviewedAt: details.reviewedAt ?? null, status: details.status ?? null,
+        };
+        const saved = typeof evidence.orderTotal === 'number' ? evidence.orderTotal : order && order.state !== 'Cancelled' ? Number(order.total) : null;
+        const amounts = caseOrderAmounts(lines, shippingLines, saved);
+        const products = await this.productInfo.forVariants(ctx, lines.map(line => line.variantId));
+        let address: { city?: string; province?: string; phoneNumber?: string } = {};
+        try { address = JSON.parse(order?.address || '{}') ?? {}; } catch { /* dirección ilegible: se omite */ }
+        return {
+            placedAt: order?.placedAt ?? null, currencyCode: order?.currencyCode ?? null, reservationExpiresAt: order?.expiresAt ?? null,
+            cancelledAt: order?.cancelledAt ?? null, cancelReason: order?.cancelReason ?? null,
+            couponCodes: (order?.couponCodes ?? '').split(',').filter(Boolean),
+            customerPhone: order?.phone || address.phoneNumber || null, destination: [address.city, address.province].filter(Boolean).join(', ') || null,
+            lines: lines.map((line, index) => ({ id: line.id, quantity: line.quantity, ...amounts.lines[index], product: products.get(String(line.variantId)) ?? null })),
+            subtotal: amounts.subtotal, shipping: amounts.shipping, discount: amounts.discount, total: amounts.total,
+            evidence, hasProof: Boolean(record.proof || current?.proof), ...history,
+            related: related ? { kind: related.kind, status: related.status, description: related.description, decisionLabel: related.decision ? CASE_DECISIONS[related.kind][related.decision] ?? related.decision : null } : null,
+        };
     }
 
     /**

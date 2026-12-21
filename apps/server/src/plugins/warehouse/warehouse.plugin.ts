@@ -37,7 +37,7 @@ import { warehouseOrderProcess } from './warehouse-order-process';
     imports: [PluginCommonModule, LabelingPlugin, MultivendorPlugin, ShippingPlugin],
     entities: [WarehouseShelf, WarehouseMovementNote, WarehousePickScan, WarehouseOrderOperation, WarehouseDispatchDocument, WarehousePair, WarehousePairEvent, WarehouseReceipt, WarehouseReceptionArea, WarehouseCount, WarehouseCountScan],
     providers: [WarehouseService, WarehousePairService, WarehouseControlService, WarehouseRelabelService, WarehouseProductInfoService, WarehouseReceptionService, WarehouseMoveService, CommunityDispatchService, WarehouseStockSubscriber, { provide: APP_GUARD, useClass: WarehouseManualPaymentGuard }, WarehouseReservation],
-    exports: [WarehouseReservation, WarehouseService],
+    exports: [WarehouseReservation, WarehouseService, WarehouseProductInfoService],
     adminApiExtensions: { schema: warehouseAdminApi, resolvers: [WarehouseResolver, WarehouseControlResolver, WarehouseReceptionResolver, WarehouseMoveResolver] },
     dashboard: './dashboard/index.tsx',
     compatibility: '^3.0.0',

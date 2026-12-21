@@ -113,6 +113,50 @@ export const reputationAdminApi = gql`
         sellerStrikeId: ID
     }
 
+    type ReputationCaseOrderLine {
+        id: ID!
+        "Pares comprados, incluidos los que se cancelaron."
+        quantity: Int!
+        unitPrice: Money!
+        total: Money!
+        product: WarehouseProductInfo
+    }
+
+    "ECOMM-246: el otro caso del mismo pedido (el reclamo de un reporte o al revés)."
+    type ReputationRelatedCase {
+        kind: String!
+        status: String!
+        description: String!
+        decisionLabel: String
+    }
+
+    "ECOMM-246: pedido, comprobante e historial de un caso, para que el GAD Cevallos decida. Importes con IVA, como se compró."
+    type ReputationCaseOrder {
+        placedAt: DateTime
+        reservationExpiresAt: DateTime
+        cancelledAt: DateTime
+        cancelReason: String
+        currencyCode: String
+        couponCodes: [String!]!
+        customerPhone: String
+        "Ciudad y provincia de entrega."
+        destination: String
+        lines: [ReputationCaseOrderLine!]!
+        subtotal: Money!
+        shipping: Money!
+        discount: Money!
+        total: Money!
+        "Reporte: la copia guardada al reportar. Reclamo: el comprobante actual del pedido."
+        evidence: JSON!
+        hasProof: Boolean!
+        customerPaidOrders: Int!
+        customerRejectedProofs: Int!
+        workshopReviewedProofs: Int!
+        workshopRejectedProofs: Int!
+        workshopUpheldClaims: Int!
+        related: ReputationRelatedCase
+    }
+
     "Revisión del 2026-12-04: aviso en vivo del GAD Cevallos cuando un taller registra un strike a un cliente."
     type ReputationNotices {
         "Último strike a un cliente; el navegador lo guarda para avisar solo lo posterior."
@@ -169,8 +213,10 @@ export const reputationAdminApi = gql`
         reputationOrderPreview(orderCode: String!): ReputationOrderPreview!
         "ECOMM-173: solo el GAD Cevallos. Sin estado, todos (los abiertos primero)."
         reputationCases(status: String): [ReputationCase!]!
-        "ECOMM-173: imagen o PDF del comprobante de un reporte (data URL); solo el GAD Cevallos."
+        "ECOMM-173: imagen o PDF del comprobante de un caso (data URL); solo el GAD Cevallos."
         reputationCaseProof(id: ID!): String!
+        "ECOMM-246: solo el GAD Cevallos."
+        reputationCaseOrder(id: ID!): ReputationCaseOrder!
         "Solo el GAD Cevallos: strikes nuevos a clientes y casos abiertos, para el aviso del dashboard."
         reputationNotices(afterId: ID): ReputationNotices!
     }

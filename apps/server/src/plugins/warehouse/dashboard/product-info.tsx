@@ -1,5 +1,6 @@
-import { Footprints } from 'lucide-react';
-import { useState } from 'react';
+import { ShoeThumb } from '../../shared/dashboard/shoe-thumb';
+
+export { ShoeThumb };
 
 /** ECOMM-212: ficha del calzado de una caja, como la devuelve el servidor (`WarehouseProductInfo`). */
 export type ProductInfo = {
@@ -8,14 +9,6 @@ export type ProductInfo = {
     /** Tonos HEX del color, en su orden. */ colorCodes: string[];
     featuredAsset: { preview: string } | null;
 };
-
-/** ECOMM-169: foto del calzado; sin foto (o si no carga), un icono del mismo tamaño. */
-export function ShoeThumb({ src, alt, size = 'md' }: { src?: string | null; alt: string; size?: 'sm' | 'md' | 'lg' }) {
-    const [failed, setFailed] = useState(false);
-    const box = size === 'sm' ? 'size-8' : size === 'lg' ? 'size-16' : 'size-11';
-    if (!src || failed) return <span className={`grid ${box} shrink-0 place-items-center rounded-md border bg-muted text-muted-foreground`} role="img" aria-label={`${alt} (sin foto)`}><Footprints className="size-4" aria-hidden="true" /></span>;
-    return <img src={`${src}${src.includes('?') ? '&' : '?'}preset=thumb`} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`${box} shrink-0 rounded-md border bg-white object-contain p-0.5`} data-shoe-photo />;
-}
 
 export const productTitle = (product: ProductInfo | null | undefined, sku: string) => product?.productName ? `${product.productName}${product.productCode ? ` (${product.productCode})` : ''}` : sku;
 

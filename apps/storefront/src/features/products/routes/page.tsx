@@ -170,6 +170,9 @@ export default async function ProductDetailPage({
                 </div>
             </div>
 
+            {/* ECOMM-246: los relacionados van justo debajo del producto, no al final de la página. */}
+            <RelatedProducts categories={product.collections ?? []} currentProductId={product.id} />
+
             {/* Shipping & Trust Badges */}
             <section className="py-8 mt-8 border-y border-border/50">
                 <div className="container mx-auto px-4">
@@ -233,13 +236,6 @@ export default async function ProductDetailPage({
                     <p className="mt-6 text-center"><Link href="/help" className="text-sm font-medium underline underline-offset-4">{t('faq.more')}</Link></p>
                 </div>
             </section>
-
-            {primaryCollection && (
-                <RelatedProducts
-                    collectionSlug={primaryCollection.slug}
-                    currentProductId={product.id}
-                />
-            )}
         </>
     );
 }
