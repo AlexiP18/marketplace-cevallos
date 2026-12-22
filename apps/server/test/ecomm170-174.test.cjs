@@ -36,7 +36,7 @@ test('ECOMM-170: con una compra en proceso la tienda no cambia los datos persona
     assert.match(interceptor, /new Set\(\['updateCustomer', 'updateActiveCustomer', 'requestUpdateCustomerEmailAddress'\]\)/);
     assert.match(interceptor, /getFields\(\)\.registerCustomerAccount\) return next\.handle\(\)/, 'solo la Shop API');
     const service = read('src/plugins/marketplace/purchase-state.service.ts');
-    assert.match(service, /\(o\.type <> 'Aggregate' AND o\.state = ANY\(\$2\)\)/);
+    assert.match(service, /\(o\.type <> 'Aggregate' AND o\.state = ANY\(\$2\) AND NOT \(\s*o\.state = 'PaymentSettled' AND EXISTS \([^)]*s\.state = 'Cancelled'\)\)\)/, 'ECOMM-247: salvo lo ya pagado de una compra con otro taller cancelado');
     assert.match(service, /OR \(o\.type = 'Aggregate' AND o\.active AND o\.state = 'ArrangingPayment'\)/);
 });
 

@@ -33,7 +33,7 @@
     "myOrders": "Meine Bestellungen",
     "noOrders": "Sie haben noch keine Bestellungen aufgegeben.",
     "browseProducts": "Schuhe entdecken",
-    "orderNumber": "Bestellnummer",
+    "orderNumber": "Bestellung Nr.",
     "date": "Datum",
     "status": "Status",
     "itemsHeader": "Artikel",
@@ -173,7 +173,7 @@
     "headerCommunity": "Gemeinschaftsversand",
     "itemsFromWorkshop": "Artikel von {workshop}",
     "workshopPairs": "{count, plural, one {# Paar} other {# Paare}}",
-    "communityTurnWhatsapp": "{workshop} per WhatsApp schreiben",
+    "communityTurnWhatsapp": "{workshop} schreiben",
     "communityTurnMessage": "Hallo {workshop}, ich habe eine Frage zum Gemeinschaftsversand meiner Bestellung {code} bei CalzArte.",
     "profileLockedPurchase": "Du hast einen laufenden Kauf: Deine persönlichen Daten und deine E-Mail können erst geändert werden, wenn die Werkstätten die Bestellung versenden oder sie storniert wird, da die Werkstatt sie zur Prüfung der Zahlung und für den Versand nutzt. Dein Passwort kannst du weiterhin ändern.",
     "profileLockedOrder": "Bestellung {code} ansehen",
@@ -241,7 +241,32 @@
     "photoTypeError": "Verwende ein JPG-, PNG- oder WebP-Foto.",
     "photoSizeError": "Das Foto ist größer als 5 MB. Wähle ein kleineres.",
     "photoReadError": "Das Foto konnte nicht geöffnet werden. Wähle ein anderes JPG-, PNG- oder WebP-Foto.",
-    "photoSmallError": "Das Foto ist kleiner als 64 Pixel pro Seite. Wähle ein größeres."
+    "photoSmallError": "Das Foto ist kleiner als 64 Pixel pro Seite. Wähle ein größeres.",
+    "orderNumbered": "Bestellung Nr. {number}",
+    "openOrder": "Bestellung Nr. {number} öffnen, Code {code}",
+    "orderCodeLabel": "Bestellcode",
+    "orderGroupsLabel": "Bestellungen filtern",
+    "orderGroups": {
+      "todos": "Alle",
+      "confirmados": "Bestätigt",
+      "pendientes": "Unbestätigt",
+      "cancelados-taller": "Von der Werkstatt storniert",
+      "cancelados-mios": "Von mir storniert"
+    },
+    "orderGroupHints": {
+      "confirmados": "Mindestens eine Werkstatt hat Ihre Zahlung bestätigt.",
+      "pendientes": "Ihre Zahlung fehlt oder die Werkstatt prüft sie noch.",
+      "cancelados-taller": "Die Werkstatt hat Ihren Beleg abgelehnt, nicht rechtzeitig geprüft oder die Bestellung storniert.",
+      "cancelados-mios": "Sie haben die Zahlung nicht vor Ablauf der Reservierung gesendet."
+    },
+    "orderGroupEmpty": "In dieser Gruppe gibt es keine Bestellungen.",
+    "orderOutcome": {
+      "CONFIRMED": "Zahlung bestätigt",
+      "PENDING": "Unbestätigt",
+      "WORKSHOP": "Von der Werkstatt storniert",
+      "CUSTOMER": "Von Ihnen storniert"
+    },
+    "workshopUnnamed": "Werkstatt"
   },
   "BuyerNotices": {
     "title": "Hinweise",

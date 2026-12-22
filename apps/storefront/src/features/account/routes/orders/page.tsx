@@ -1,6 +1,8 @@
 import type {Metadata} from 'next';
 import {query} from '@/platform/vendure/api';
-import {GetCustomerOrdersQuery, GetOrderStatesQuery, type OrderMarketplaceState} from '@/features/account/graphql';
+import {GetCustomerOrdersQuery, GetOrderIndexQuery, GetOrderStatesQuery, type OrderMarketplaceState} from '@/features/account/graphql';
+import {entriesWith, ORDER_GROUPS, orderGroup, pageOf} from '@/features/account/order-index.mjs';
+import {OrderWorkshopBadges} from '@/features/account/order-workshop-badges';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from '@/components/ui/table';
 import {
     Pagination,
@@ -35,26 +37,33 @@ const ITEMS_PER_PAGE = 10;
 export default async function OrdersPage(props: PageProps<'/[locale]/account/orders'>) {
     const searchParams = await props.searchParams;
     const locale = await getRouteLocale();
-    const pageParam = searchParams.page;
-    const currentPage = parseInt(Array.isArray(pageParam) ? pageParam[0] : pageParam || '1', 10);
-    const skip = (currentPage - 1) * ITEMS_PER_PAGE;
+    // ECOMM-247: el índice da el número de orden y los talleres de cada compra; los pedidos se leen solo para esta página.
+    const {activeCustomer, activeCustomerOrderIndex: index} = (await query(GetOrderIndexQuery, {}, {useAuthToken: true})).data;
+    if (!activeCustomer) {
+        return redirect({href: '/sign-in', locale});
+    }
+    const group = orderGroup(searchParams.grupo);
+    const {current: currentPage, totalPages, items: entries} = pageOf(entriesWith(index, group?.outcome), searchParams.page, ITEMS_PER_PAGE);
 
-    const options = {take: ITEMS_PER_PAGE, skip, filter: {state: {notEq: 'AddingItems'}}};
+    const options = {take: ITEMS_PER_PAGE, filter: {id: {in: entries.map(entry => entry.id)}}};
     const [{data}, marketplace] = await Promise.all([
         query(GetCustomerOrdersQuery, {options}, {useAuthToken: true}),
         // ECOMM-172: un pedido de varios talleres se muestra con el estado de sus talleres, no con el del principal.
         query(GetOrderStatesQuery, {options}, {useAuthToken: true}).catch(() => null),
     ]);
     const states = new Map<string, OrderMarketplaceState>((marketplace?.data.activeCustomer?.orders.items ?? []).map(item => [String(item.id), item.marketplaceState]));
-
-    if (!data.activeCustomer) {
-        return redirect({href: '/sign-in', locale});
-    }
     const t = await getTranslations({locale, namespace: 'Account'});
 
-    const orders = data.activeCustomer.orders.items;
-    const totalItems = data.activeCustomer.orders.totalItems;
-    const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+    const loaded = new Map((data.activeCustomer?.orders.items ?? []).map(order => [String(order.id), order]));
+    const orders = entries.flatMap(entry => {
+        const order = loaded.get(String(entry.id));
+        return order ? [{...order, number: entry.number, workshops: entry.workshops}] : [];
+    });
+    // «Por confirmar» solo aparece mientras haya compras esperando el pago.
+    const tabs = [{id: '', label: t('orderGroups.todos'), count: index.length},
+        ...ORDER_GROUPS.map(item => ({id: item.id, label: t(`orderGroups.${item.id}`), count: entriesWith(index, item.outcome).length}))
+            .filter(item => item.id !== 'pendientes' || item.count > 0 || group?.id === item.id)];
+    const pageHref = (page: number) => `/account/orders?${new URLSearchParams({...(group ? {grupo: group.id} : {}), page: String(page)})}`;
 
     return (
         <div>
@@ -62,7 +71,24 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
             {/* ECOMM-177: aviso en vivo cuando un taller despacha los pares de un pedido reciente. */}
             {orders.length > 0 && <ShipmentWatcher/>}
 
-            {orders.length === 0 ? (
+            {index.length > 0 && <nav aria-label={t('orderGroupsLabel')} className="mb-4" data-order-groups>
+                <ul className="flex flex-wrap gap-2">
+                    {tabs.map(tab => {
+                        const active = tab.id === (group?.id ?? '');
+                        return <li key={tab.id}>
+                            <Link href={tab.id ? `/account/orders?grupo=${tab.id}` : '/account/orders'} aria-current={active ? 'page' : undefined}
+                                className={buttonVariants({variant: active ? 'default' : 'outline', size: 'sm', className: 'no-underline hover:no-underline pointer-coarse:min-h-11'})}>
+                                {tab.label} <span className="tabular-nums">({tab.count})</span>
+                            </Link>
+                        </li>;
+                    })}
+                </ul>
+                {group && <p className="mt-3 max-w-prose text-sm text-muted-foreground">{t(`orderGroupHints.${group.id}`)}</p>}
+            </nav>}
+
+            {index.length > 0 && orders.length === 0 ? (
+                <p className="rounded-lg border border-dashed px-6 py-16 text-center text-muted-foreground">{t('orderGroupEmpty')}</p>
+            ) : orders.length === 0 ? (
                 <div className="py-12 text-center">
                     <Package className="mx-auto mb-3 size-10 text-muted-foreground" aria-hidden="true"/>
                     <p className="text-muted-foreground">{t('noOrders')}</p>
@@ -80,10 +106,14 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                                 href={`/account/orders/${order.code}`}
                                 className="block border rounded-xl p-4 bg-card hover:bg-muted/30 transition-colors duration-200"
                             >
-                                <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                                    <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">#{order.code}</span>
+                                <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                                    <span className="min-w-0">
+                                        <span className="block text-lg font-bold tabular-nums">{t('orderNumbered', {number: order.number})}</span>
+                                        <span className="block font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{order.code}</span>
+                                    </span>
                                     <OrderStatusBadge state={states.get(String(order.id))?.state ?? order.state} workshops={states.get(String(order.id))}/>
                                 </div>
+                                <div className="mb-3"><OrderWorkshopBadges workshops={order.workshops}/></div>
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="text-muted-foreground">{formatDate(order.createdAt, 'short', locale)}</span>
                                     <span className="font-medium text-base">
@@ -115,10 +145,14 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                             <TableBody>
                                 {orders.map((order) => (
                                     <TableRow key={order.id} className="hover:bg-muted/50">
-                                        <TableCell className="font-medium">
-                                            <Button nativeButton={false} render={<Link href={`/account/orders/${order.code}`} />} variant="outline">
-                                                    {order.code} <ArrowRightIcon/>
-                                            </Button>
+                                        <TableCell className="max-w-80 space-y-2 whitespace-normal" data-order-number={order.number}>
+                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                                <Button nativeButton={false} render={<Link href={`/account/orders/${order.code}`} aria-label={t('openOrder', {number: order.number, code: order.code})} />} variant="outline" className="text-base font-bold tabular-nums">
+                                                        #{order.number} <ArrowRightIcon aria-hidden="true"/>
+                                                </Button>
+                                                <span className="font-mono text-xs text-muted-foreground">{order.code}</span>
+                                            </div>
+                                            <OrderWorkshopBadges workshops={order.workshops}/>
                                         </TableCell>
                                         <TableCell>
                                             {formatDate(order.createdAt, 'short', locale)}
@@ -147,7 +181,7 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                                         <PaginationPrevious
                                             href={
                                                 currentPage > 1
-                                                    ? `/account/orders?page=${currentPage - 1}`
+                                                    ? pageHref(currentPage - 1)
                                                     : '#'
                                             }
                                             className={
@@ -169,7 +203,7 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                                                 return (
                                                     <PaginationItem key={page}>
                                                         <PaginationLink
-                                                            href={`/account/orders?page=${page}`}
+                                                            href={pageHref(page)}
                                                             isActive={page === currentPage}
                                                         >
                                                             {page}
@@ -194,7 +228,7 @@ export default async function OrdersPage(props: PageProps<'/[locale]/account/ord
                                         <PaginationNext
                                             href={
                                                 currentPage < totalPages
-                                                    ? `/account/orders?page=${currentPage + 1}`
+                                                    ? pageHref(currentPage + 1)
                                                     : '#'
                                             }
                                             className={

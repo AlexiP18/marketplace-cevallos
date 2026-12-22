@@ -157,6 +157,17 @@ export const reputationAdminApi = gql`
         related: ReputationRelatedCase
     }
 
+    "ECOMM-247: aviso en vivo al personal de un taller cuando el GAD Cevallos le registra un strike."
+    type WorkshopStrikeNotices {
+        "Último strike vigente del taller; el navegador lo guarda para avisar solo lo posterior."
+        latestId: ID
+        "Strikes vigentes y máximo antes del bloqueo."
+        active: Int!
+        max: Int!
+        "Strikes vigentes posteriores a afterId (sin afterId, los de los últimos 7 días); hasta 10."
+        strikes: [ReputationStrike!]!
+    }
+
     "Revisión del 2026-12-04: aviso en vivo del GAD Cevallos cuando un taller registra un strike a un cliente."
     type ReputationNotices {
         "Último strike a un cliente; el navegador lo guarda para avisar solo lo posterior."
@@ -219,6 +230,8 @@ export const reputationAdminApi = gql`
         reputationCaseOrder(id: ID!): ReputationCaseOrder!
         "Solo el GAD Cevallos: strikes nuevos a clientes y casos abiertos, para el aviso del dashboard."
         reputationNotices(afterId: ID): ReputationNotices!
+        "ECOMM-247: strikes nuevos del taller del canal activo, para el aviso a su personal."
+        workshopStrikeNotices(afterId: ID): WorkshopStrikeNotices!
     }
 
     extend type Mutation {

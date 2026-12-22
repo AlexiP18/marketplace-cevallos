@@ -20,6 +20,12 @@ export class AdminReputationResolver {
         return { ...notices, openCases };
     }
 
+    /** ECOMM-247: para todo el personal del taller del canal activo; el servicio rechaza un canal sin taller. */
+    @Allow(Permission.ReadOrder) @Query()
+    workshopStrikeNotices(@Ctx() ctx: RequestContext, @Args('afterId') afterId?: ID | null) {
+        return this.reputation.workshopStrikeNotices(ctx, afterId);
+    }
+
     @Allow(Permission.SuperAdmin) @Query()
     reputationCaseProof(@Ctx() ctx: RequestContext, @Args('id') id: ID) {
         return this.cases.caseProof(ctx, id);

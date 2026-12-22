@@ -41,3 +41,18 @@ export function effectiveOrderState(own: string, children: readonly string[]): s
 export function cancelledWorkshops(children: readonly string[]) {
     return { cancelled: children.filter(state => state === 'Cancelled').length, total: children.length };
 }
+
+/**
+ * ECOMM-247: cómo terminó la parte de un taller, para separar «Mis pedidos». `WORKSHOP`: la canceló el taller (rechazó el
+ * comprobante, no lo revisó a tiempo o canceló el pedido) o el GAD Cevallos. `CUSTOMER`: el cliente no envió el pago antes
+ * de que venciera la reserva, o canceló la compra.
+ */
+export type OrderOutcome = 'CONFIRMED' | 'PENDING' | 'WORKSHOP' | 'CUSTOMER';
+export type OrderOutcomeRow = { state: string; proof: string | null; cancelReason: string | null; cancelledByStaff: boolean };
+
+export function orderOutcome({ state, proof, cancelReason, cancelledByStaff }: OrderOutcomeRow): OrderOutcome {
+    if (state !== 'Cancelled') return PROGRESS.indexOf(state) >= PROGRESS.indexOf('PaymentSettled') ? 'CONFIRMED' : 'PENDING';
+    // Con un comprobante enviado, el cliente cumplió: la reserva venció sin la revisión del taller o tras su rechazo.
+    if (proof || cancelledByStaff) return 'WORKSHOP';
+    return cancelReason === null ? 'WORKSHOP' : 'CUSTOMER';
+}

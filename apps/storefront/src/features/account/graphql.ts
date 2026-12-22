@@ -281,7 +281,7 @@ export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
         lines { id marketplaceWorkshop }
         marketplaceShippingDetails { channelId workshop carrier kind logo { preview } price community consolidator consolidatorWhatsapp }
         marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned approvedAt
-            rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } }
+            rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } logo { preview } } }
         marketplaceWorkshopWhatsapp { code whatsapp }
     }
 }`) as unknown as TadaDocumentNode<{orderByCode: {lines: Array<{id: string; marketplaceWorkshop: OrderLineWorkshop}>; marketplaceShippingDetails: OrderShippingDetail[]; marketplaceProgress: import('@/features/orders/progress-actions').OrderProgress; marketplaceWorkshopWhatsapp: OrderWorkshopWhatsapp[]} | null}, {code: string}>;
@@ -290,7 +290,16 @@ export const GetOrderExtrasQuery = parse(`query GetOrderExtras($code: String!) {
 export type OrderMarketplaceState = {state: string; cancelled: number; total: number};
 export const GetOrderStatesQuery = parse(`query GetOrderStates($options: OrderListOptions) {
     activeCustomer { orders(options: $options) { items { id marketplaceState { state cancelled total } } } }
-}`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{id: string; marketplaceState: OrderMarketplaceState}>}} | null}, {options: {take: number; skip: number; filter: {state: {notEq: string}}}}>;
+}`) as unknown as TadaDocumentNode<{activeCustomer: {orders: {items: Array<{id: string; marketplaceState: OrderMarketplaceState}>}} | null}, {options: {take: number; filter: {id: {in: string[]}}}}>;
+
+/** ECOMM-247: taller de una compra y cómo quedó: pagado, pendiente, cancelado por el taller o por el cliente. */
+export type OrderIndexWorkshop = {orderCode: string; name: string; pairs: number; outcome: 'CONFIRMED' | 'PENDING' | 'WORKSHOP' | 'CUSTOMER'};
+export type OrderIndexEntry = {id: string; code: string; number: number; workshops: OrderIndexWorkshop[]};
+/** ECOMM-247: compras del cliente con su número de orden, de la más reciente a la más antigua. */
+export const GetOrderIndexQuery = parse(`query GetOrderIndex {
+    activeCustomer { id }
+    activeCustomerOrderIndex { id code number workshops { orderCode name pairs outcome } }
+}`) as unknown as TadaDocumentNode<{activeCustomer: {id: string} | null; activeCustomerOrderIndex: OrderIndexEntry[]}, Record<string, never>>;
 
 /** ECOMM-170: pedido que mantiene una compra en proceso; mientras exista, el perfil no se edita. */
 export const PurchaseInProgressQuery = parse(`query PurchaseInProgress { activeCustomerPurchaseInProgress }`) as unknown as TadaDocumentNode<{activeCustomerPurchaseInProgress: string | null}, Record<string, never>>;

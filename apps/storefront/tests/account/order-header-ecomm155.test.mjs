@@ -41,7 +41,7 @@ test('ECOMM-155: la cabecera del pedido muestra código, fecha y hora, avance, t
     for (const label of ['headerTotal', 'headerPairs', 'headerWorkshops', 'headerShipping']) assert.ok(header.includes(`t('${label}'`), label);
     assert.match(read('platform/i18n/format.ts'), /timeZone: 'America\/Guayaquil'/, 'misma hora en el servidor y el navegador');
     const progress = read('features/orders/order-progress.tsx');
-    assert.match(progress, /<ul className="flex flex-wrap gap-2" aria-label=\{t\('byWorkshop'\)\} data-progress-workshops>/, 'ECOMM-166: el avance de cada taller en una fila');
+    assert.match(progress, /<ul className="divide-y [^"]*" aria-label=\{t\('byWorkshop'\)\} data-progress-workshops>/, 'ECOMM-247: una fila por taller');
     for (const locale of ['es', 'en', 'de']) {
         const {Account} = JSON.parse(read(`features/account/messages/${locale}.json`));
         for (const key of ['orderLabel', 'placedOnAt', 'headerTotal', 'headerPairs', 'headerPairsValue', 'headerWorkshops', 'headerShipping', 'headerShippingFree', 'headerCommunity']) assert.ok(Account[key], `${locale}.${key}`);
