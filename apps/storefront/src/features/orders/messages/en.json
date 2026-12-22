@@ -74,7 +74,7 @@
     "close": "Close",
     "rejectedShort": "Payment proof rejected",
     "seeReason": "See reason and options",
-    "rejectedFooterTip": "You can reopen this notice from “Proof rejected” in the order.",
+    "rejectedFooterTip": "You can reopen this notice from the alert icon in the workshop row.",
     "claimHint": "Was your payment valid?",
     "claimLink": "File a claim with GAD Cevallos",
     "shippedTitle": "Your order is on its way",
@@ -92,6 +92,7 @@
     "confirmedTitle": "All payments were confirmed",
     "confirmedBody": "Every workshop confirmed your payment and is picking your pairs. We will let you know when they ship.",
     "confirmedBodySingle": "The workshop confirmed your payment and is picking your pairs. We will let you know when it ships.",
-    "confirmedToast": "Your pairs move on to picking."
+    "confirmedToast": "Your pairs move on to picking.",
+    "rejectedOpen": "See why {workshop} rejected your receipt"
   }
 }

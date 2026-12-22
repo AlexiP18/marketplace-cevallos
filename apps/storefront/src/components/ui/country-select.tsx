@@ -24,19 +24,21 @@ interface Country {
 }
 
 interface CountrySelectProps {
+  /** Para asociar su etiqueta con `htmlFor`. */
+  id?: string;
   countries: Country[];
   value?: string;
   onValueChange: (value: string) => void;
   disabled?: boolean;
 }
 
-export function CountrySelect({ countries, value, onValueChange, disabled }: CountrySelectProps) {
+export function CountrySelect({ id, countries, value, onValueChange, disabled }: CountrySelectProps) {
   const [open, setOpen] = React.useState(false);
   const selectedCountry = countries.find((country) => country.code === value);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between" disabled={disabled} />}>
+      <PopoverTrigger render={<Button id={id} variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between" disabled={disabled} />}>
           {selectedCountry ? selectedCountry.name : 'Select country...'}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </PopoverTrigger>

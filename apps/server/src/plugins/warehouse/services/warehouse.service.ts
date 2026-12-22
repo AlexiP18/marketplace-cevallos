@@ -452,11 +452,13 @@ export class WarehouseService {
             SELECT o.code, o.state, sp."businessName" AS workshop, line."sellerChannelId" AS "channelId",
                    (SELECT coalesce(sum(l.quantity), 0) FROM order_line l WHERE l."orderId" = o.id)::int AS pairs,
                    (SELECT count(*) FROM warehouse_pick_scan s WHERE s."orderId" = o.id)::int AS scanned,
-                   op.details ->> 'status' AS proof, op.details ->> 'reason' AS reason, op.details ->> 'reviewedAt' AS "reviewedAt"
+                   op.details ->> 'status' AS proof, op.details ->> 'reason' AS reason, op.details ->> 'reviewedAt' AS "reviewedAt",
+                   logo.id AS "logoId", logo.preview AS "logoPreview"
               FROM "order" o
               LEFT JOIN LATERAL (SELECT details FROM warehouse_order_operation w WHERE w."orderId" = o.id LIMIT 1) op ON true
               LEFT JOIN LATERAL (SELECT l."sellerChannelId" FROM order_line l WHERE l."orderId" = o.id LIMIT 1) line ON true
               LEFT JOIN seller_profile sp ON sp."channelId" = line."sellerChannelId"
+              LEFT JOIN asset logo ON logo.id = sp."logoId"
              WHERE ${order.type === 'Aggregate' ? 'o."aggregateOrderId" = $1' : 'o.id = $1'}
              ORDER BY o.id`, [Number(order.id)]);
         const progress = orderProgress(rows);

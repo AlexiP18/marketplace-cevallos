@@ -33,7 +33,7 @@
     "myOrders": "Mis pedidos",
     "noOrders": "Aún no has realizado pedidos.",
     "browseProducts": "Explorar calzado",
-    "orderNumber": "Número de pedido",
+    "orderNumber": "# de orden",
     "date": "Fecha",
     "status": "Estado",
     "itemsHeader": "Productos",
@@ -173,7 +173,7 @@
     "headerCommunity": "Envío comunitario",
     "itemsFromWorkshop": "Productos de {workshop}",
     "workshopPairs": "{count, plural, one {# par} other {# pares}}",
-    "communityTurnWhatsapp": "Escribir a {workshop} por WhatsApp",
+    "communityTurnWhatsapp": "Escribir a {workshop}",
     "communityTurnMessage": "Hola {workshop}, tengo una consulta sobre el envío comunitario de mi pedido {code} en CalzArte.",
     "profileLockedPurchase": "Tienes una compra en proceso: tus datos personales y tu correo no se pueden cambiar hasta que los talleres despachen el pedido o este se cancele, porque el taller los usa para verificar el pago y enviarlo. Tu contraseña sí puedes cambiarla.",
     "profileLockedOrder": "Ver el pedido {code}",
@@ -241,7 +241,32 @@
     "photoTypeError": "Usa una foto JPG, PNG o WebP.",
     "photoSizeError": "La foto pesa más de 5 MB. Elige una más liviana.",
     "photoReadError": "No se pudo abrir la foto. Elige otra foto JPG, PNG o WebP.",
-    "photoSmallError": "La foto mide menos de 64 píxeles por lado. Elige una más grande."
+    "photoSmallError": "La foto mide menos de 64 píxeles por lado. Elige una más grande.",
+    "orderNumbered": "Orden #{number}",
+    "openOrder": "Abrir la orden #{number}, código {code}",
+    "orderCodeLabel": "Código del pedido",
+    "orderGroupsLabel": "Filtrar pedidos",
+    "orderGroups": {
+      "todos": "Todos",
+      "confirmados": "Confirmados",
+      "pendientes": "Por confirmar",
+      "cancelados-taller": "Cancelados por el taller",
+      "cancelados-mios": "Cancelados por mí"
+    },
+    "orderGroupHints": {
+      "confirmados": "Al menos un taller confirmó tu pago.",
+      "pendientes": "Falta tu pago o el taller todavía lo revisa.",
+      "cancelados-taller": "El taller rechazó tu comprobante, no lo revisó a tiempo o canceló el pedido.",
+      "cancelados-mios": "No enviaste el pago antes de que terminara el plazo de la reserva."
+    },
+    "orderGroupEmpty": "No tienes pedidos en este grupo.",
+    "orderOutcome": {
+      "CONFIRMED": "Pago confirmado",
+      "PENDING": "Por confirmar",
+      "WORKSHOP": "Cancelado por el taller",
+      "CUSTOMER": "Cancelado por ti"
+    },
+    "workshopUnnamed": "Taller"
   },
   "BuyerNotices": {
     "title": "Avisos",

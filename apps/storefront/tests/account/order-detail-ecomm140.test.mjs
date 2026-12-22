@@ -17,7 +17,7 @@ test('ECOMM-140: con el comprobante en revisión o aprobado, no se ofrecen los m
 test('ECOMM-140: el detalle del pedido no repite avisos de pago y muestra tarjetas con íconos', () => {
     const detail = read('features/account/routes/orders/[code]/order-detail.tsx');
     assert.doesNotMatch(detail, /paymentSentTitle/, 'el aviso «Recibimos tu pago» lo decide el estado del pago');
-    assert.match(detail, /\{awaitingPayment && <>\s*<ReservationCountdown/);
+    assert.match(detail, /\{awaitingPayment && <>[^<]*<ReservationFloatingTimer/, 'ECOMM-247: el plazo de cada taller pasó a su fila de la cabecera');
     for (const card of ['shipping-address', 'billing-address', 'shipping-method', 'payment']) assert.match(detail, new RegExp(`testId="${card}"`));
     assert.match(detail, /grid-cols-\[4\.5rem_minmax\(0,1fr\)\] gap-x-4 gap-y-2 py-4/, 'las líneas no se desbordan');
     assert.match(read('features/account/graphql.ts'), /marketplaceShippingDetails \{ channelId workshop carrier kind logo \{ preview \} price community consolidator consolidatorWhatsapp \}/, 'ECOMM-160: con el WhatsApp del taller de turno');

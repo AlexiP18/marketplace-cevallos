@@ -89,6 +89,10 @@ async function main(){
         // ECOMM-170: con la compra en proceso no cambia sus datos personales; la consulta da el pedido.
         const inProgress=(await buyer('{activeCustomerPurchaseInProgress}')).data.activeCustomerPurchaseInProgress;
         assert.ok(inProgress,'la compra está en proceso');
+        // ECOMM-247: la primera compra es la orden 1, con su taller y sus pares, y espera el pago.
+        const orderIndex=async()=>(await buyer('{activeCustomerOrderIndex{number code workshops{orderCode name pairs outcome}}}')).data.activeCustomerOrderIndex;
+        const [firstIndex,...rest]=await orderIndex();
+        assert.deepEqual([rest.length,firstIndex.number,firstIndex.code,firstIndex.workshops.map((item:any)=>[item.pairs,item.outcome])],[0,1,inProgress,[[1,'PENDING']]]);
         const locked=await buyer('mutation {updateCustomer(input:{firstName:"Ana María"}){id}}',true);
         assert.match(locked.errors?.[0]?.message??'',/compra en proceso/);
 
@@ -127,6 +131,15 @@ async function main(){
         await until(async()=>(await buyer(`{activeCustomer{orders(options:{filter:{code:{eq:"${inProgress}"}}}){items{state marketplaceState{state}}}}}`)).data.activeCustomer.orders.items[0]?.state==='Cancelled','El pedido principal no se anuló');
         assert.equal((await buyer('{activeCustomerPurchaseInProgress}')).data.activeCustomerPurchaseInProgress,null,'sin compra en proceso');
         assert.equal((await buyer('mutation {updateCustomer(input:{firstName:"Ana María"}){firstName}}')).data.updateCustomer.firstName,'Ana María');
+        // ECOMM-247: el taller rechazó el comprobante; el número y los pares no cambian al cancelarse.
+        assert.deepEqual((await orderIndex()).map((item:any)=>[item.number,item.workshops.map((part:any)=>[part.orderCode,part.pairs,part.outcome])]),[[1,[[sellerOrder.code,1,'WORKSHOP']]]]);
+        // Otro taller de la misma compra: ya cobró y no bloquea el perfil; si todavía espera el pago, sí.
+        const [sibling]=await connection.rawConnection.query(`INSERT INTO "order" SELECT (jsonb_populate_record(NULL::"order",to_jsonb(o)||jsonb_build_object('id',nextval('order_id_seq'),'code',$2::text,'state','PaymentSettled'))).* FROM "order" o WHERE o.id=$1 RETURNING id`,[sellerOrder.id,`OTRO${stamp}`]);
+        assert.equal((await buyer('{activeCustomerPurchaseInProgress}')).data.activeCustomerPurchaseInProgress,null,'un taller pagado y otro cancelado');
+        assert.equal((await buyer('mutation {updateCustomer(input:{firstName:"Ana Lucía"}){firstName}}')).data.updateCustomer.firstName,'Ana Lucía');
+        await connection.rawConnection.query(`UPDATE "order" SET state='ArrangingPayment' WHERE id=$1`,[sibling.id]);
+        assert.equal((await buyer('{activeCustomerPurchaseInProgress}')).data.activeCustomerPurchaseInProgress,inProgress,'un taller que todavía espera el pago');
+        await connection.rawConnection.query('DELETE FROM "order" WHERE id=$1',[sibling.id]);
 
         // ECOMM-173: el cliente reclama; otro cliente no puede reclamar ese pedido.
         const intruder=client();
@@ -154,6 +167,11 @@ async function main(){
         assert.equal(decided.decision,'SELLER_STRIKE');
         assert.equal(decided.strikeStatus,'ANNULLED','el strike del cliente queda anulado');
         assert.equal(decided.workshopActiveStrikes,1,'el taller recibe un strike');
+        // ECOMM-247: el taller se entera en su dashboard, una vez.
+        const notice=await reputation.workshopStrikeNotices(ownerCtx,null);
+        assert.deepEqual([notice.active,notice.max,notice.strikes.map(item=>item.orderCode)],[1,3,[sellerOrder.code]]);
+        assert.deepEqual((await reputation.workshopStrikeNotices(ownerCtx,notice.latestId)).strikes,[]);
+        await assert.rejects(reputation.workshopStrikeNotices(ctx,null),'el GAD Cevallos tiene su propio aviso');
         await assert.rejects(connection.withTransaction(ctx,tx=>cases.decide(tx,claimRow.id,'DISMISS','Otra decisión sobre lo mismo.')),/ya tiene una decisión/);
         await connection.withTransaction(ctx,tx=>reputation.restoreCustomer(tx,customer.id,'Se revisó el caso con el banco y el cliente.'));
         const restored=client();

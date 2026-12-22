@@ -47,8 +47,10 @@ function startFeed(key: string, orderCode: string, activeOrder: boolean): Reserv
         } catch { if (!stopped && request === latest) update({failed: true}); }
     };
     void refresh();
-    const poll = window.setInterval(() => void refresh(), 15000);
-    const tick = window.setInterval(() => { if (feed.state.rows) update({elapsed: performance.now() - receivedAt}); }, 1000);
+    // ECOMM-247: una reserva pagada, vencida o cancelada ya no cambia; un pedido sin plazos pendientes no se vuelve a consultar.
+    const settled = () => !activeOrder && feed.state.rows !== null && feed.state.rows.every(row => row.status !== 'PENDING');
+    const poll = window.setInterval(() => { if (!settled()) void refresh(); }, 15000);
+    const tick = window.setInterval(() => { if (feed.state.rows && !settled()) update({elapsed: performance.now() - receivedAt}); }, 1000);
     window.addEventListener(RESERVATION_CHANGED_EVENT, refresh);
     feed.stop = () => {
         stopped = true;
@@ -201,11 +203,9 @@ function writeAnnounced(ids: string[]) {
     try { localStorage.setItem(PAID_ANNOUNCED_KEY, JSON.stringify(ids.slice(-200))); } catch { /* sin almacenamiento: se avisa en esta visita */ }
 }
 
-export function ReservationCountdown({orderCode, activeOrder = false}: {orderCode: string; activeOrder?: boolean}) {
+/** ECOMM-177: con el pago confirmado, se avisa una vez arriba a la derecha. */
+function usePaidAnnouncement(snapshot: {rows: OrderReservation[]} | undefined) {
     const t = useTranslations('OrderReservation');
-    const {snapshot, elapsed, failed} = useReservations(orderCode, activeOrder);
-    // ECOMM-177: con el pago confirmado, el bloque de ese taller desaparece y se avisa una vez arriba a la derecha.
-    const rows = visibleReservations(snapshot?.rows ?? []);
     const paidKey = (snapshot?.rows ?? []).filter(row => row.status === 'PAID').map(row => row.id).join(',');
     useEffect(() => {
         if (!paidKey || !snapshot) return;
@@ -217,6 +217,24 @@ export function ReservationCountdown({orderCode, activeOrder = false}: {orderCod
             toast.success(t('paidToastTitle', {workshop: row.workshop ?? row.orderCode}), {description: t('paidToastBody'), position: 'top-right', duration: 8000});
         }
     }, [paidKey]);
+}
+
+export type WorkshopReservation = {status: string; seconds: number};
+
+/** ECOMM-247: reserva de cada taller por el código de su pedido, para las filas de la cabecera del pedido. */
+export function useWorkshopReservations(orderCode: string) {
+    const {snapshot, elapsed, failed} = useReservations(orderCode, false);
+    usePaidAnnouncement(snapshot);
+    const reservations = new Map<string, WorkshopReservation>((snapshot?.rows ?? []).map(row => [row.orderCode, {status: row.status, seconds: reservationSecondsLeft(row.expiresAt, row.serverTime, elapsed)}]));
+    return {reservations, failed};
+}
+
+export function ReservationCountdown({orderCode, activeOrder = false}: {orderCode: string; activeOrder?: boolean}) {
+    const t = useTranslations('OrderReservation');
+    const {snapshot, elapsed, failed} = useReservations(orderCode, activeOrder);
+    // ECOMM-177: con el pago confirmado, el bloque de ese taller desaparece.
+    const rows = visibleReservations(snapshot?.rows ?? []);
+    usePaidAnnouncement(snapshot);
     if (!failed && !rows.length) return null;
     return <div className="my-4 space-y-2">
         {failed && <p role="alert" className="text-sm text-destructive">{t('unavailable')}</p>}

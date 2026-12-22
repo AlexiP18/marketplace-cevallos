@@ -74,7 +74,7 @@
     "close": "Cerrar",
     "rejectedShort": "Comprobante rechazado",
     "seeReason": "Ver motivo y opciones",
-    "rejectedFooterTip": "Puedes volver a abrir este aviso desde «Comprobante rechazado» en el pedido.",
+    "rejectedFooterTip": "Puedes volver a abrir este aviso desde el ícono de alerta en la fila del taller.",
     "claimHint": "¿Tu pago era válido?",
     "claimLink": "Presenta un reclamo al GAD Cevallos",
     "shippedTitle": "Tu pedido va en camino",
@@ -92,6 +92,7 @@
     "confirmedTitle": "Todos los pagos fueron confirmados",
     "confirmedBody": "Cada taller confirmó tu pago y alista tus pares. Te avisaremos cuando despachen.",
     "confirmedBodySingle": "El taller confirmó tu pago y alista tus pares. Te avisaremos cuando despache.",
-    "confirmedToast": "Tus pares pasan al alistamiento."
+    "confirmedToast": "Tus pares pasan al alistamiento.",
+    "rejectedOpen": "Ver el motivo del comprobante rechazado por {workshop}"
   }
 }

@@ -72,8 +72,8 @@ export function AddressForm({ countries, address, onSubmit, onCancel, isSubmitti
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)}>
-      <FieldGroup className="my-6">
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="flex min-h-0 flex-1 flex-col">
+      <FieldGroup className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4" data-dialog-body>
         <div className="grid grid-cols-2 gap-4">
           <Field className="col-span-2">
             <FieldLabel htmlFor="fullName">{t('fullName')}</FieldLabel>
@@ -143,6 +143,7 @@ export function AddressForm({ countries, address, onSubmit, onCancel, isSubmitti
               rules={{ required: t('countryRequired') }}
               render={({ field }) => (
                 <CountrySelect
+                  id="countryCode"
                   countries={countries}
                   value={field.value}
                   onValueChange={field.onChange}
@@ -166,7 +167,7 @@ export function AddressForm({ countries, address, onSubmit, onCancel, isSubmitti
         </div>
       </FieldGroup>
 
-      <div className="flex gap-3 justify-end">
+      <div className="flex shrink-0 justify-end gap-3 border-t px-5 py-4 *:flex-1 sm:*:flex-none" data-dialog-footer>
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
           {t('cancel')}
         </Button>

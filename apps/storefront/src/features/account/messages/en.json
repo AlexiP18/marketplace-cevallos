@@ -33,7 +33,7 @@
     "myOrders": "My Orders",
     "noOrders": "You haven't placed any orders yet.",
     "browseProducts": "Browse footwear",
-    "orderNumber": "Order Number",
+    "orderNumber": "Order #",
     "date": "Date",
     "status": "Status",
     "itemsHeader": "Items",
@@ -173,7 +173,7 @@
     "headerCommunity": "Community shipping",
     "itemsFromWorkshop": "Items from {workshop}",
     "workshopPairs": "{count, plural, one {# pair} other {# pairs}}",
-    "communityTurnWhatsapp": "Message {workshop} on WhatsApp",
+    "communityTurnWhatsapp": "Message {workshop}",
     "communityTurnMessage": "Hi {workshop}, I have a question about the community shipment of my order {code} on CalzArte.",
     "profileLockedPurchase": "You have a purchase in progress: your personal details and email cannot be changed until the workshops ship the order or it is cancelled, because the workshop uses them to verify the payment and ship it. You can still change your password.",
     "profileLockedOrder": "View order {code}",
@@ -241,7 +241,32 @@
     "photoTypeError": "Use a JPG, PNG or WebP photo.",
     "photoSizeError": "The photo is larger than 5 MB. Choose a smaller one.",
     "photoReadError": "The photo could not be opened. Choose another JPG, PNG or WebP photo.",
-    "photoSmallError": "The photo is smaller than 64 pixels per side. Choose a larger one."
+    "photoSmallError": "The photo is smaller than 64 pixels per side. Choose a larger one.",
+    "orderNumbered": "Order #{number}",
+    "openOrder": "Open order #{number}, code {code}",
+    "orderCodeLabel": "Order code",
+    "orderGroupsLabel": "Filter orders",
+    "orderGroups": {
+      "todos": "All",
+      "confirmados": "Confirmed",
+      "pendientes": "Awaiting confirmation",
+      "cancelados-taller": "Cancelled by the workshop",
+      "cancelados-mios": "Cancelled by me"
+    },
+    "orderGroupHints": {
+      "confirmados": "At least one workshop confirmed your payment.",
+      "pendientes": "Your payment is missing or the workshop is still reviewing it.",
+      "cancelados-taller": "The workshop rejected your receipt, did not review it in time or cancelled the order.",
+      "cancelados-mios": "You did not send the payment before the reservation ended."
+    },
+    "orderGroupEmpty": "You have no orders in this group.",
+    "orderOutcome": {
+      "CONFIRMED": "Payment confirmed",
+      "PENDING": "Awaiting confirmation",
+      "WORKSHOP": "Cancelled by the workshop",
+      "CUSTOMER": "Cancelled by you"
+    },
+    "workshopUnnamed": "Workshop"
   },
   "BuyerNotices": {
     "title": "Notices",

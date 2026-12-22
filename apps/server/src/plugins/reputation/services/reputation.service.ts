@@ -237,6 +237,22 @@ export class ReputationService {
         return { latestId: latest?.id != null ? String(latest.id) : null, strikes: rows.slice(0, 10).map(row => this.view(row)) };
     }
 
+    /**
+     * ECOMM-247: strikes del taller del canal activo que su equipo todavía no vio, para el aviso en vivo de su dashboard.
+     * Lo lee todo su personal, no solo quien lo administra; con `afterId` funciona como `customerStrikeNotices`.
+     */
+    async workshopStrikeNotices(ctx: RequestContext, afterId?: ID | null) {
+        if (this.isSuperadmin(ctx) || !ctx.userHasAllPermissions([Permission.ReadOrder])) throw new ForbiddenError();
+        const profile = await this.sellerProfiles.findByChannel(ctx, ctx.channelId);
+        if (!profile) throw new ForbiddenError();
+        const after = afterId != null && /^\d+$/.test(String(afterId)) ? Number(afterId) : null;
+        const active = await this.strikeRows(ctx, `s.target = 'SELLER' AND s.status = 'ACTIVE' AND s."sellerProfileId" = $1`, [Number(profile.id)]);
+        const recent = Date.now() - 7 * 86_400_000;
+        const fresh = active.filter(row => (after === null ? new Date(row.createdAt).getTime() > recent : Number(row.id) > after));
+        const latestId = active.reduce((max, row) => Math.max(max, Number(row.id)), after ?? 0);
+        return { latestId: latestId ? String(latestId) : null, active: active.length, max: MAX_STRIKES, strikes: fresh.slice(0, 10).map(row => this.view(row)) };
+    }
+
     /** Reputación del taller del canal activo, para su dashboard. */
     async myWorkshopReputation(ctx: RequestContext) {
         return this.sellerSummary(ctx, await this.ownProfileId(ctx));

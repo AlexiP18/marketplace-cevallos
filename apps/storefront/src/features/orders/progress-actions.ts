@@ -16,12 +16,12 @@ export type ProofRejection = {
     rebuy: Array<{productVariantId: string; quantity: number}>;
 };
 /** `approvedAt` (ECOMM-189): cuándo aprobó el taller el comprobante; null con PayPal, sin pagar o cancelado. */
-export type WorkshopProgress = {orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection?: ProofRejection | null; approvedAt?: string | null};
+export type WorkshopProgress = {orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection?: ProofRejection | null; approvedAt?: string | null; logo?: {preview: string} | null};
 export type OrderProgress = {stage: OrderStage; workshops: WorkshopProgress[]};
 
 const progressQuery = parse(`query OrderProgress($code: String!) {
     orderByCode(code: $code) { state marketplaceProgress { stage workshops { orderCode workshop stage pairs scanned approvedAt
-        rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } } } }
+        rejection { reason reviewedAt workshopContact { slug whatsapp email phone } rebuy { productVariantId quantity } } logo { preview } } } }
 }`) as unknown as TadaDocumentNode<{orderByCode: {state: string; marketplaceProgress: OrderProgress} | null}, {code: string}>;
 
 /** Lo consulta el detalle del pedido cada pocos segundos; sin respuesta, devuelve null y se conserva lo mostrado. */

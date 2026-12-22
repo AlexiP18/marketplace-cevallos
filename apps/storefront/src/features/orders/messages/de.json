@@ -74,7 +74,7 @@
     "close": "Schließen",
     "rejectedShort": "Zahlungsbeleg abgelehnt",
     "seeReason": "Grund und Optionen ansehen",
-    "rejectedFooterTip": "Du kannst diesen Hinweis über „Beleg abgelehnt“ in der Bestellung erneut öffnen.",
+    "rejectedFooterTip": "Sie können diesen Hinweis über das Warnsymbol in der Zeile der Werkstatt erneut öffnen.",
     "claimHint": "War deine Zahlung gültig?",
     "claimLink": "Reiche eine Beschwerde beim GAD Cevallos ein",
     "shippedTitle": "Ihre Bestellung ist unterwegs",
@@ -92,6 +92,7 @@
     "confirmedTitle": "Alle Zahlungen wurden bestätigt",
     "confirmedBody": "Jede Werkstatt hat deine Zahlung bestätigt und stellt deine Paare zusammen. Wir melden uns beim Versand.",
     "confirmedBodySingle": "Die Werkstatt hat deine Zahlung bestätigt und stellt deine Paare zusammen. Wir melden uns beim Versand.",
-    "confirmedToast": "Deine Paare gehen in die Zusammenstellung."
+    "confirmedToast": "Deine Paare gehen in die Zusammenstellung.",
+    "rejectedOpen": "Grund ansehen, warum {workshop} den Beleg abgelehnt hat"
   }
 }

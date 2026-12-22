@@ -250,8 +250,9 @@ export function AddressesClient({ addresses, countries }: AddressesClientProps) 
             )}
 
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
+                {/* ECOMM-247: encabezado y pie fijos; solo los campos se desplazan. */}
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl" data-address-dialog>
+                    <DialogHeader className="shrink-0 border-b py-4 pr-14 pl-5">
                         <DialogTitle>{editingAddress ? t('editAddress') : t('addNewAddressDialog')}</DialogTitle>
                         <DialogDescription>
                             {editingAddress

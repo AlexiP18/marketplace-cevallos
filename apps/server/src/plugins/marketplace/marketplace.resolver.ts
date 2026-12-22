@@ -142,6 +142,8 @@ export class MarketplaceCheckoutResolver {
     @Allow(Permission.Owner) @Query()
     activeCustomerPurchaseInProgress(@Ctx() ctx: RequestContext) { return this.purchases.inProgressOrderCode(ctx, ctx.activeUserId); }
     @Allow(Permission.Owner) @Query()
+    activeCustomerOrderIndex(@Ctx() ctx: RequestContext) { return this.purchases.orderIndex(ctx); }
+    @Allow(Permission.Owner) @Query()
     marketplaceCheckoutJob(@Ctx() ctx: RequestContext, @Args('id') id: string, @Args('wait') wait: boolean) { return this.reservations.status(ctx, id, wait); }
 }
 @Resolver()

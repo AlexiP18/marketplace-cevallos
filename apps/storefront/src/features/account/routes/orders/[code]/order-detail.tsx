@@ -10,7 +10,7 @@ import {ProductImage} from '@/components/product-image';
 import {Link} from '@/platform/i18n/navigation';
 import {Price} from '@/features/pricing/price';
 import {OrderProgressBadge} from '@/features/orders/order-progress';
-import {ReservationCountdown, ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
+import {ReservationFloatingTimer} from '@/features/orders/reservation-countdown';
 import {OrderPaymentPanel} from '@/features/checkout/order-payment';
 import {formatDate, formatTime} from '@/platform/i18n/format';
 import {useLocale, useTranslations} from 'next-intl';
@@ -32,9 +32,12 @@ interface OrderDetailProps {
     orderPromise: Promise<{ data: ResultOf<typeof GetOrderDetailQuery>; token?: string }>;
     extrasPromise?: Promise<OrderExtras>;
     paymentSentPromise?: Promise<boolean>;
+    /** ECOMM-247: número de orden del cliente; null si el pedido no es suyo o no se pudo leer. */
+    numberPromise?: Promise<number | null>;
 }
 
 const NO_NOTICE = Promise.resolve(false);
+const NO_NUMBER = Promise.resolve<number | null>(null);
 const NO_EXTRAS = Promise.resolve<OrderExtras>(null);
 const PAYMENT_STATES = ['Created', 'Authorized', 'Settled', 'Declined', 'Cancelled', 'Error'] as const;
 const PAYMENT_METHODS = ['transferencia-validada', 'paypal', 'payphone'] as const;
@@ -77,10 +80,11 @@ function AddressBlock({address}: {address: OrderAddress}) {
     );
 }
 
-export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSentPromise = NO_NOTICE}: OrderDetailProps) {
+export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSentPromise = NO_NOTICE, numberPromise = NO_NUMBER}: OrderDetailProps) {
     const {data} = use(orderPromise);
     const extras = use(extrasPromise);
     const paymentSent = use(paymentSentPromise);
+    const orderNumber = use(numberPromise);
     const locale = useLocale();
     const t = useTranslations('Account');
     const order = data.orderByCode;
@@ -122,8 +126,13 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
                     <div className="border-b bg-muted/30 px-5 py-4">
                         <OrderProgressBadge code={order.code} initial={extras?.marketplaceProgress ?? null} initialState={order.state}>
                             <div className="min-w-0 space-y-1">
-                                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" aria-hidden="true">{t('orderLabel')}</p>
-                                <h1 className="break-all font-mono text-2xl font-bold sm:text-3xl"><span className="sr-only">{t('orderLabel')} </span>{order.code}</h1>
+                                {/* ECOMM-247: destaca el número de orden; el código queda debajo. Sin número, el código. */}
+                                {orderNumber === null
+                                    ? <h1 className="break-all font-mono text-2xl font-bold sm:text-3xl"><span className="sr-only">{t('orderLabel')} </span>{order.code}</h1>
+                                    : <>
+                                        <h1 className="text-4xl leading-tight font-bold tabular-nums sm:text-5xl">{t('orderNumbered', {number: orderNumber})}</h1>
+                                        <p className="font-mono text-sm font-semibold wrap-anywhere" data-order-code><span className="sr-only">{t('orderCodeLabel')} </span>{order.code}</p>
+                                    </>}
                                 {/* ECOMM-189: la fecha y la hora en una sola fila. */}
                                 <p className="flex items-center gap-1.5 text-sm text-muted-foreground sm:whitespace-nowrap" data-order-date>
                                     <CalendarDays className="size-4 shrink-0" aria-hidden="true"/>
@@ -161,7 +170,7 @@ export function OrderDetail({orderPromise, extrasPromise = NO_EXTRAS, paymentSen
             </header>
 
             {awaitingPayment && <>
-                <ReservationCountdown orderCode={order.code} />
+                {/* ECOMM-247: el plazo de cada taller está en su fila de la cabecera. */}
                 <ReservationFloatingTimer orderCode={order.code} />
                 {/* ECOMM-131: pagar o reenviar un comprobante rechazado; ECOMM-140: con todo enviado, solo el estado. */}
                 <section className="mb-6" aria-label={t('pendingPaymentTitle')}>

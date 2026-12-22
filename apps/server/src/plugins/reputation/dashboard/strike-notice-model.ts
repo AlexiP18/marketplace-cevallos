@@ -24,3 +24,28 @@ export function strikeNoticeDecision(result: ReputationNotices, seen: string | n
     const latest = Math.max(Number(seen || 0), Number(result.latestId || 0), ...fresh.map(strike => Number(strike.id)));
     return { open, fresh, seen: latest > 0 ? String(latest) : seen };
 }
+
+/** ECOMM-247: strikes del propio taller, para su personal. */
+export type WorkshopStrike = Pick<StrikeNotice, 'id' | 'createdAt' | 'categoryLabel' | 'reason' | 'orderCode'>;
+export type WorkshopStrikeNotices = { latestId: string | null; active: number; max: number; strikes: WorkshopStrike[] };
+export const workshopStrikeNoticesQuery = `query WorkshopStrikeNotices($afterId: ID) { workshopStrikeNotices(afterId: $afterId) { latestId active max strikes { id createdAt categoryLabel reason orderCode } } }`;
+/** Último strike del taller ya visto, por usuario y canal: cada persona del taller lo ve una vez en su navegador. */
+export const workshopStrikeSeenKey = (userId: string, channelId: string) => `calzarte:workshop-strikes:${userId}:${channelId}`;
+
+/** Código del canal principal de Vendure: no es un taller. */
+const DEFAULT_CHANNEL_CODE = '__default_channel__';
+/** Personal de un taller con sus permisos ya cargados; el GAD Cevallos tiene su propio aviso. */
+export function workshopStrikeAudience(permissions: readonly string[] | undefined, channelCode: string | undefined) {
+    if (!permissions || !channelCode || channelCode === DEFAULT_CHANNEL_CODE) return false;
+    return permissions.includes('ReadOrder') && !permissions.includes('SuperAdmin');
+}
+
+export function workshopStrikeTitle(count: number) {
+    return count === 1 ? 'Tu taller recibió un strike' : `Tu taller recibió ${count} strikes`;
+}
+
+export function workshopStrikeStanding(active: number, max: number) {
+    const left = Math.max(0, max - active);
+    const count = `Tu taller tiene ${active} de ${max} strikes vigentes.`;
+    return left === 0 ? `${count} El acceso al panel queda bloqueado.` : `${count} Con ${left === 1 ? '1 más' : `${left} más`} pierde el acceso al panel y su tienda deja de mostrarse.`;
+}

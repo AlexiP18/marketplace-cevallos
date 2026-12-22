@@ -40,7 +40,7 @@ test('revisión 2026-12-04: reputationNotices es solo del superadministrador y l
 });
 
 test('revisión 2026-12-04: el aviso vive en el layout del dashboard y solo consulta con permiso de superadministrador', () => {
-    assert.match(read('src/plugins/reputation/dashboard/index.tsx'), /customProviders: \[\{ id: 'reputation-strike-notice', location: 'layout', component: StrikeNoticeProvider \}\]/);
+    assert.match(read('src/plugins/reputation/dashboard/index.tsx'), /customProviders: \[\s*\{ id: 'reputation-strike-notice', location: 'layout', component: StrikeNoticeProvider \},/);
     const notice = read('src/plugins/reputation/dashboard/strike-notice.tsx');
     assert.match(notice, /const superadmin = isAuthenticated && hasPermissions\(\['SuperAdmin'\]\);/);
     assert.match(notice, /if \(!superadmin \|\| !userId\) return;/);

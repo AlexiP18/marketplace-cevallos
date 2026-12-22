@@ -39,7 +39,7 @@ const reservationSchema = gql`
     "Comprobante rechazado por el taller (ECOMM-147): motivo, contacto y pares para volver a comprar."
     type MarketplaceProofRejection { reason: String! reviewedAt: DateTime workshopContact: MarketplaceWorkshopContact rebuy: [MarketplaceRebuyLine!]! }
     "Avance de un taller del pedido (ECOMM-143): PENDING_PAYMENT, PAYMENT_REVIEW, PAYMENT_APPROVED, PICKING, SHIPPED, DELIVERED o CANCELLED."
-    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! rejection: MarketplaceProofRejection "ECOMM-189: cuándo aprobó el taller el comprobante." approvedAt: DateTime }
+    type MarketplaceWorkshopProgress { orderCode: String! workshop: String! stage: String! pairs: Int! scanned: Int! "ECOMM-247: logo del taller." logo: Asset rejection: MarketplaceProofRejection "ECOMM-189: cuándo aprobó el taller el comprobante." approvedAt: DateTime }
     type MarketplaceOrderProgress { stage: String! workshops: [MarketplaceWorkshopProgress!]! }
     extend type Order { marketplaceProgress: MarketplaceOrderProgress! }
     "ECOMM-172: estado para el comprador según los pedidos de cada taller, y cuántos talleres se cancelaron."
@@ -79,7 +79,13 @@ const reservationSchema = gql`
         extend type Query {
             "ECOMM-170: código del pedido que mantiene una compra en proceso (los datos personales no se pueden cambiar), o null."
             activeCustomerPurchaseInProgress: String
+            "ECOMM-247: compras del cliente con sesión, de la más reciente a la más antigua."
+            activeCustomerOrderIndex: [MarketplaceOrderIndexEntry!]!
         }
+        "ECOMM-247: taller de una compra. outcome: CONFIRMED (pagado), PENDING, WORKSHOP (cancelado por el taller) o CUSTOMER (cancelado por el cliente)."
+        type MarketplaceOrderIndexWorkshop { orderCode: String! name: String! pairs: Int! outcome: String! }
+        "ECOMM-247: number es el número de orden del cliente: su primera compra es la 1."
+        type MarketplaceOrderIndexEntry { id: ID! code: String! number: Int! workshops: [MarketplaceOrderIndexWorkshop!]! }
     `, resolvers: [MarketplaceCheckoutResolver, MarketplaceOrderResolver, MarketplaceProofRejectionResolver, MarketplaceLineWorkshopResolver, SellerPaymentInstructionResolver, EcuadorRegionsResolver, CustomerAvatarResolver] },
     adminApiExtensions: { schema: gql`
         ${reservationSchema}

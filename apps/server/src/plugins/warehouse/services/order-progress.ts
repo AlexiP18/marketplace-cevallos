@@ -10,11 +10,13 @@ export type WorkshopOrderRow = {
     code: string; state: string; workshop: string | null; pairs: number; scanned: number; proof: string | null;
     /** ECOMM-147: taller y motivo del rechazo del comprobante, si lo hubo. */
     channelId?: number | null; reason?: string | null; reviewedAt?: string | null;
+    /** ECOMM-247: logo del taller. */
+    logoId?: number | null; logoPreview?: string | null;
 };
 /** ECOMM-147: comprobante rechazado por el taller. `sellerChannelId` es interno (no está en el esquema GraphQL). */
 export type ProofRejection = { reason: string; reviewedAt: string | null; sellerChannelId: number | null; rebuy: Array<{ productVariantId: string; quantity: number }> };
 /** `approvedAt` (ECOMM-189): cuándo aprobó el taller el comprobante; null sin comprobante aprobado (PayPal, sin pagar o cancelado). */
-export type WorkshopProgress = { orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection: ProofRejection | null; approvedAt: string | null };
+export type WorkshopProgress = { orderCode: string; workshop: string; stage: OrderStage; pairs: number; scanned: number; rejection: ProofRejection | null; approvedAt: string | null; logo: { id: number; preview: string } | null };
 
 export function workshopStage(row: Pick<WorkshopOrderRow, 'state' | 'scanned' | 'proof'>): OrderStage {
     switch (row.state) {
@@ -50,6 +52,7 @@ export function orderProgress(rows: WorkshopOrderRow[]) {
         orderCode: row.code, workshop: row.workshop ?? '', stage: workshopStage(row), pairs: Number(row.pairs) || 0, scanned: Math.min(Number(row.scanned) || 0, Number(row.pairs) || 0),
         rejection: proofRejection(row),
         approvedAt: proofApprovedAt(row),
+        logo: row.logoId && row.logoPreview ? { id: row.logoId, preview: row.logoPreview } : null,
     }));
     return { stage: overallStage(workshops.map(item => item.stage)), workshops };
 }
